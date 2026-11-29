@@ -19,8 +19,9 @@ import { check, describe, PACKAGES, sha256, smoke, SUMS, verify } from './check-
 import { draftProblem, findRelease, githubRelease, publishedProblem } from './github-release.mjs';
 import { pack, pnpm } from './pack.mjs';
 import { caller, remoteTags, run as realRun } from './prepare.mjs';
+import { monotonic } from './ci-publish.mjs';
 import { npmPublish, REGISTRY } from './npm-publish.mjs';
-import { higher, highest, manifests, shared } from './version.mjs';
+import { manifests, shared } from './version.mjs';
 
 const POLL = 20_000;
 const NO_RUN = 5 * 60_000;
@@ -68,6 +69,8 @@ export function overview({ repo, tag, commit, head = commit, prerelease, listing
   ];
 }
 
+const runProblem = message => Object.assign(new Error(message), { runState: true });
+
 export async function checks({ api, commit, sleep, now, print = () => {}, wait = true }) {
   const start = now();
   for (;;) {
@@ -88,7 +91,7 @@ export async function checks({ api, commit, sleep, now, print = () => {}, wait =
           problems.push(`its ${name} job is ${job ? (job.conclusion ?? job.status) : 'missing'}`);
       }
       if (problems.length)
-        throw new Error(
+        throw runProblem(
           `the ci.yml push run on main for ${commit} (${latest.html_url}, attempt ${latest.run_attempt}) did not pass: ${problems.join('; ')}`,
         );
       return latest;
@@ -98,7 +101,7 @@ export async function checks({ api, commit, sleep, now, print = () => {}, wait =
       : `there is no ci.yml push run on main for ${commit}`;
     const waited = now() - start;
     if (!wait || waited >= (latest ? LIMIT : NO_RUN))
-      throw new Error(wait ? `${what} after ${Math.round(waited / 60_000)} minutes` : what);
+      throw runProblem(wait ? `${what} after ${Math.round(waited / 60_000)} minutes` : what);
     print(`Waiting: ${what}.`);
     await sleep(POLL);
   }
@@ -255,6 +258,11 @@ export async function release({
           throw new Error(`the tag ${tag} is on ${commit}, whose packages say ${there}, not ${version}`);
       }
     }
+    try {
+      monotonic({ tags, version, commit });
+    } catch (error) {
+      stop(error.message);
+    }
     const held = npm && privateProblem(source, commit);
     if (held) stop(held);
     const notes = notesOf(source, version);
@@ -264,9 +272,6 @@ export async function release({
       const main = git('ls-remote', 'origin', 'refs/heads/main').split('\t')[0].trim();
       if (main !== head)
         stop(`HEAD ${head} is not origin/main (${main || 'missing'}): the commit is not on main`);
-      const top = highest([...tags.keys()]);
-      if (top !== undefined && !higher(version, top))
-        stop(`${version} is not higher than the tag v${top} on origin`);
       if (!notes) stop(noNotes(version));
     }
     const existing = findRelease({ call, repo, tag });

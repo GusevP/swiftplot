@@ -218,6 +218,16 @@ test('a run whose ci.yml push run did not pass stops before packing', async t =>
   });
 });
 
+test('a GitHub API failure while reading the ci.yml runs passes through unchanged', async t => {
+  const s = setup(t);
+  s.runs = () => {
+    throw new Error('HTTP 403: Resource not accessible by integration');
+  };
+  const { error, calls } = await s.go();
+  assert.equal(error.message, 'HTTP 403: Resource not accessible by integration');
+  assert.equal(s.packed(calls), false);
+});
+
 test('the verify-only mode checks existing tarballs and builds nothing', async t => {
   const s = setup(t);
   const built = await s.go();

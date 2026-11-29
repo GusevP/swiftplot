@@ -182,7 +182,7 @@ test('step 1 stops, naming the reason, before anything is written', async t => {
     {
       name: 'a version not higher than the highest tag',
       setup: r => sh(r.dir, 'push', 'origin', 'HEAD:refs/tags/v0.2.0'),
-      error: /0\.1\.0 is not higher than the tag v0\.2\.0 on origin/,
+      error: /v0\.2\.0 was released above 0\.1\.0.*Release a version above v0\.2\.0/,
     },
     {
       name: 'no changelog entries for the version',

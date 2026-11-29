@@ -45,6 +45,7 @@ export async function ciPack({
   try {
     await checks({ api, commit, now, wait: false });
   } catch (error) {
+    if (!error.runState) throw error;
     throw new Error(
       `${error.message}; nothing was packed. Dispatch again once that run has passed, or fix main and release the fixed commit`,
     );
