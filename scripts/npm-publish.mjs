@@ -45,6 +45,8 @@ export const publishArgs = (file, prerelease) => [
   `./${file}`,
   '--access',
   'public',
+  // Without it npm adds provenance only when its own visibility check succeeds, and publishes anyway when it fails.
+  '--provenance',
   // An inherited dry-run=true would exit 0 without publishing.
   '--dry-run=false',
   // npm keeps 10 logs by default, and the checks around a failed publish push its log out.

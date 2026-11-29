@@ -109,6 +109,31 @@ function busyRun(api) {
   }
 }
 
+const SETUP = "set it up as CONTRIBUTING.md's Releasing section says";
+
+export function environmentProblems(api) {
+  let env;
+  try {
+    env = api('environments/npm');
+  } catch (error) {
+    if (!/HTTP 404/.test(error.message)) throw error;
+    return [
+      `the npm environment does not exist, so GitHub would make it unprotected and publish unapproved; ${SETUP}`,
+    ];
+  }
+  const problems = [];
+  if (!env.protection_rules?.some(rule => rule.type === 'required_reviewers' && rule.reviewers?.length))
+    problems.push(`the npm environment has no required reviewer, so publish would run unapproved; ${SETUP}`);
+  const policy = env.deployment_branch_policy;
+  const branches =
+    policy?.custom_branch_policies && !policy.protected_branches
+      ? api('environments/npm/deployment-branch-policies').branch_policies
+      : undefined;
+  if (!(branches?.length === 1 && branches[0].name === 'main' && (branches[0].type ?? 'branch') === 'branch'))
+    problems.push(`the npm environment does not allow main only as its deployment branch; ${SETUP}`);
+  return problems;
+}
+
 const busyProblem = busy =>
   `the release run ${busy.html_url} is ${busy.status}: approve or reject its npm environment, or cancel it, before dispatching another`;
 
@@ -157,6 +182,7 @@ export async function release({ dir, run, dryRun = false, ask, print = console.l
   }
   const busy = busyRun(api);
   if (busy) stop(busyProblem(busy));
+  for (const problem of environmentProblems(api)) stop(problem);
 
   const prerelease = version.includes('-');
   for (const line of overview({ repo, tag, commit, prerelease, notes })) print(line);

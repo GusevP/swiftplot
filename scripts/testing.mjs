@@ -89,6 +89,24 @@ export function github(state, now) {
         })),
       };
     }
+    if (rest === 'environments/npm' && state.environment) {
+      const { reviewers = 1, branches = ['main'] } = state.environment;
+      return {
+        name: 'npm',
+        protection_rules: [
+          ...(reviewers ? [{ type: 'required_reviewers', reviewers: [{ type: 'User' }] }] : []),
+          ...(branches ? [{ type: 'branch_policy' }] : []),
+        ],
+        deployment_branch_policy:
+          branches === 'protected'
+            ? { protected_branches: true, custom_branch_policies: false }
+            : branches && { protected_branches: false, custom_branch_policies: true },
+      };
+    }
+    const branches =
+      state.environment && (state.environment.branches === undefined ? ['main'] : state.environment.branches);
+    if (rest === 'environments/npm/deployment-branch-policies' && Array.isArray(branches))
+      return { branch_policies: branches.map(name => ({ name, type: 'branch' })) };
     const runs = typeof state.runs === 'function' ? state.runs(now()) : (state.runs ?? []);
     if (rest === 'actions/workflows/ci.yml/runs') {
       const q = url.searchParams;
@@ -133,7 +151,8 @@ export function github(state, now) {
 
 const REPO = 'GusevP/swiftplot';
 
-// state.remote is the bare repository standing in for GitHub's git side; state.fail(args) may return
+// state.environment is the npm environment ({ reviewers: count, branches: names | 'protected' | null for all }),
+// missing when undefined. state.remote is the bare repository standing in for GitHub's git side; state.fail(args) may return
 // 'before' (the call never reached GitHub) or 'after' (GitHub applied it, the response was lost).
 export function fakeGh(state, now = () => 0) {
   const api = github(state, now);
@@ -267,7 +286,7 @@ export function fakeNpm(state) {
       integrity: integrity(bytes),
       public: !state.staged,
       bytes,
-      provenance: state.provenance,
+      provenance: args.includes('--provenance') ? state.provenance : undefined,
     };
     return { code: fail === 'after' ? 1 : 0, stdout: '', stderr: '' };
   };

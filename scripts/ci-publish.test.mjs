@@ -157,6 +157,7 @@ test('a clean run tags, publishes core, React and Vue in order, then makes the R
           `./${s.file(name)}`,
           '--access',
           'public',
+          '--provenance',
           '--dry-run=false',
           '--logs-max=50',
           '--registry',

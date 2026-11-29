@@ -24,6 +24,7 @@ function harness(r, state = {}) {
   const printed = [];
   const asked = [];
   state.remote = r.origin;
+  if (!('environment' in state)) state.environment = {};
   const gh = fakeGh(state, now);
   const run = (command, args, options = {}) => {
     const name = basename(command);
@@ -164,6 +165,27 @@ test('it stops, naming the reason, before asking or dispatching', async t => {
       ],
       error: /the release run https:\/\/github\.com\/GusevP\/swiftplot\/actions\/runs\/50 is in_progress/,
     },
+    { name: 'no npm environment', environment: undefined, error: /the npm environment does not exist/ },
+    {
+      name: 'an npm environment with no required reviewer',
+      environment: { reviewers: 0 },
+      error: /the npm environment has no required reviewer, so publish would run unapproved; set it up/,
+    },
+    {
+      name: 'an npm environment open to every branch',
+      environment: { branches: null },
+      error: /the npm environment does not allow main only as its deployment branch/,
+    },
+    {
+      name: 'an npm environment open to protected branches',
+      environment: { branches: 'protected' },
+      error: /does not allow main only/,
+    },
+    {
+      name: 'an npm environment open to main and another branch',
+      environment: { branches: ['main', 'release/*'] },
+      error: /does not allow main only/,
+    },
     {
       name: 'origin is another repository',
       origin: 'git@github.com:someone/swiftplot.git',
@@ -202,6 +224,7 @@ test('it stops, naming the reason, before asking or dispatching', async t => {
         pushUrls: c.pushUrls,
         runs: c.runs ?? [ciRun(r.head())],
         releaseRuns: c.releaseRuns,
+        ...('environment' in c ? { environment: c.environment } : {}),
       });
       await assert.rejects(h.release(), c.error);
       assert.deepEqual(h.dispatched(), []);
@@ -236,7 +259,7 @@ test('--dry-run shows everything, lists every reason, and dispatches nothing', a
   const r = repo(t, { version: '0.0.0' });
   sh(r.dir, 'switch', '-c', 'feature');
   commit(r, 'on a branch', { push: false });
-  const h = harness(r, { runs: [], releaseRuns: [{ id: 9, status: 'in_progress' }] });
+  const h = harness(r, { runs: [], releaseRuns: [{ id: 9, status: 'in_progress' }], environment: undefined });
   const result = await h.release({ dryRun: true });
   assert.deepEqual(h.dispatched(), []);
   assert.deepEqual(h.asked, []);
@@ -248,7 +271,8 @@ test('--dry-run shows everything, lists every reason, and dispatches nothing', a
   assert.match(out, /- HEAD [0-9a-f]+ is not origin\/main .*the commit is not on main/);
   assert.match(out, /- there is no ci\.yml push run on main for [0-9a-f]+: no successful workflow run/);
   assert.match(out, /- the release run \S+\/runs\/9 is in_progress/);
-  assert.equal(result.reasons.length, 4);
+  assert.match(out, /- the npm environment does not exist/);
+  assert.equal(result.reasons.length, 5);
 });
 
 test('a GitHub API failure stops even a dry run, and is not called a missing workflow run', async t => {
