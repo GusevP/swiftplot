@@ -79,14 +79,17 @@ export function github(state, now) {
           digest: a.digest ?? `sha256:${sha256(a.bytes)}`,
         })),
       }));
-    if (rest === 'actions/workflows/release.yml/runs')
+    if (rest === 'actions/workflows/release.yml/runs') {
+      const perPage = Number(url.searchParams.get('per_page') ?? 30);
+      const page = Number(url.searchParams.get('page') ?? 1);
       return {
-        workflow_runs: (state.releaseRuns ?? []).map(run => ({
+        workflow_runs: (state.releaseRuns ?? []).slice((page - 1) * perPage, page * perPage).map(run => ({
           id: run.id,
           status: run.status,
           html_url: `https://github.com/GusevP/swiftplot/actions/runs/${run.id}`,
         })),
       };
+    }
     const runs = typeof state.runs === 'function' ? state.runs(now()) : (state.runs ?? []);
     if (rest === 'actions/workflows/ci.yml/runs') {
       const q = url.searchParams;

@@ -44,13 +44,14 @@ function harness(r, state = {}) {
     asked,
     now,
     dispatched: () => state.dispatches ?? [],
-    release: ({ dryRun = false, answer } = {}) =>
+    release: ({ dryRun = false, answer, onAsk } = {}) =>
       release({
         dir: r.dir,
         run,
         dryRun,
         ask: async question => {
           asked.push(question);
+          onAsk?.();
           return answer === undefined ? question.split(' ')[1] : answer;
         },
         print: line => printed.push(line),
@@ -156,6 +157,14 @@ test('it stops, naming the reason, before asking or dispatching', async t => {
         /the release run https:\/\/github\.com\/GusevP\/swiftplot\/actions\/runs\/9 is waiting: approve or reject its npm environment, or cancel it/,
     },
     {
+      name: 'a release run behind a full page of completed runs',
+      releaseRuns: [
+        ...Array.from({ length: 100 }, (_, i) => ({ id: 200 - i, status: 'completed' })),
+        { id: 50, status: 'in_progress' },
+      ],
+      error: /the release run https:\/\/github\.com\/GusevP\/swiftplot\/actions\/runs\/50 is in_progress/,
+    },
+    {
       name: 'origin is another repository',
       origin: 'git@github.com:someone/swiftplot.git',
       error: /origin is github\.com\/someone\/swiftplot, not github\.com\/GusevP\/swiftplot/,
@@ -199,6 +208,18 @@ test('it stops, naming the reason, before asking or dispatching', async t => {
       assert.deepEqual(h.asked, []);
     });
   }
+});
+
+test('a release run that starts while the prompt is open stops the dispatch', async t => {
+  const r = repo(t);
+  const state = { runs: [ciRun(r.head())], releaseRuns: [] };
+  const h = harness(r, state);
+  await assert.rejects(
+    h.release({ onAsk: () => state.releaseRuns.push({ id: 12, status: 'queued' }) }),
+    /the release run \S+\/runs\/12 is queued: .*; nothing was dispatched/,
+  );
+  assert.equal(h.asked.length, 1);
+  assert.deepEqual(h.dispatched(), []);
 });
 
 test('anything but the exact version stops without dispatching', async t => {

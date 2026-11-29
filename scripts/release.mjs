@@ -99,6 +99,19 @@ export async function checks({ api, commit, sleep, now, print = () => {}, wait =
   }
 }
 
+const PAGE = 100;
+
+function busyRun(api) {
+  for (let page = 1; ; page++) {
+    const { workflow_runs: runs } = api(`actions/workflows/${RELEASE}/runs?per_page=${PAGE}&page=${page}`);
+    const busy = runs.find(r => r.status !== 'completed');
+    if (busy || runs.length < PAGE) return busy;
+  }
+}
+
+const busyProblem = busy =>
+  `the release run ${busy.html_url} is ${busy.status}: approve or reject its npm environment, or cancel it, before dispatching another`;
+
 export async function release({ dir, run, dryRun = false, ask, print = console.log, sleep, now = Date.now }) {
   const call = caller(run, dir);
   const git = (...args) => call('git', args);
@@ -142,11 +155,8 @@ export async function release({ dir, run, dryRun = false, ask, print = console.l
     if (!error.runState) throw error;
     stop(`${error.message}: no successful workflow run`);
   }
-  const busy = api(`actions/workflows/${RELEASE}/runs`).workflow_runs.find(r => r.status !== 'completed');
-  if (busy)
-    stop(
-      `the release run ${busy.html_url} is ${busy.status}: approve or reject its npm environment, or cancel it, before dispatching another`,
-    );
+  const busy = busyRun(api);
+  if (busy) stop(busyProblem(busy));
 
   const prerelease = version.includes('-');
   for (const line of overview({ repo, tag, commit, prerelease, notes })) print(line);
@@ -161,6 +171,8 @@ export async function release({ dir, run, dryRun = false, ask, print = console.l
   }
   const answer = await ask(`Type ${version} to release it, anything else stops: `);
   if (answer !== version) throw new Error('not confirmed; nothing was dispatched');
+  const started = busyRun(api);
+  if (started) throw new Error(`${busyProblem(started)}; nothing was dispatched`);
   const sent = call('gh', [
     'api',
     '--hostname',
