@@ -1,6 +1,6 @@
 import { plot } from '../chart.js';
 import { equal } from '../equal.js';
-import type { Theme } from '../theme.js';
+import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
 import { themeOf } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
@@ -155,8 +155,13 @@ export function create<P extends ControllerProps>(
 
   let theme: Theme;
   const onTheme = (t: Theme) => {
-    theme = t;
-    apply(props, read);
+    if (destroyed) return;
+    if (t !== theme) {
+      theme = t;
+      return apply(props, read);
+    }
+    // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.
+    if (live) guarded(() => chart.update({ theme: { ...((sent.theme as Theme | undefined) ?? light) } }));
   };
   let themed = themeOf(el, props.theme, onTheme);
   theme = themed.theme;
@@ -177,9 +182,13 @@ export function create<P extends ControllerProps>(
   let held: readonly string[] = [];
 
   function apply(next: P, r?: Read) {
+    guarded(() => change(next, r));
+  }
+
+  function guarded(run: () => void) {
     applying = true;
     try {
-      change(next, r);
+      run();
     } finally {
       applying = false;
       flush();

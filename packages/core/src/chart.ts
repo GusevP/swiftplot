@@ -2,7 +2,8 @@ import { extend, resolver, windowOf } from './color.js';
 import { copied, keep, sameData } from './equal.js';
 import { owns, position, presses, released, strayed } from './features/pointer.js';
 import { upTo } from './marks/common.js';
-import { extent, scale } from './scale.js';
+import { extent, fixed, scale } from './scale.js';
+import { resolve as bareScale } from './scales/bare.js';
 import { FONT, textWidth } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
@@ -56,7 +57,7 @@ const same = (a: object, b: object) => {
 
 const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
   if (a.scale) return a.scale(a, of, room);
-  const s = scale(a.domain, typeof a.domain === 'string' ? of() : a.domain, room, a);
+  const s = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, a);
   return { ...s, ticks: s.ticks.map(value => ({ value, label: (a.format ?? String)(value) })) };
 };
 const AUTO: Axis = { domain: 'nice', label: '' };
@@ -81,7 +82,48 @@ const within = (want: Span | undefined, [lo, hi]: Span, least = (hi - lo) * 1e-6
   const step = Math.max(-lo, hi) * Number.EPSILON * 4;
   return s[0] < s[1] || least >= step ? s : within(want, [lo, hi], step);
 };
-const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined => {
+const share = ([lo, hi]: Span) => -lo / (hi - lo);
+const towards = ([lo, hi]: Span, f: number): Span => {
+  const r = f / (1 - f);
+  return -lo < r * hi ? [-r * hi, hi] : [lo, -lo / r];
+};
+/** Both spans widened to take in zero at one height, or undefined where that would move an end in `fixed`. */
+const zeroed = (y: Span, y2: Span, fixed: [boolean, boolean][], lead = 0): [Span, Span] | undefined => {
+  // A reversed span is negated, which keeps zero and its height, so the rest works on ascending spans.
+  const turned = [y, y2].map(([lo, hi]) => lo > hi);
+  const turn = (s: Span, i: number): Span => (turned[i] ? [-s[0], -s[1]] : s);
+  const given = [y, y2].map(turn);
+  const pair = given.map(([lo, hi]): Span => [Math.min(lo, 0), Math.max(hi, 0)]) as [Span, Span];
+  const [fy, f2] = pair.map(share) as [number, number];
+  const inside = (f: number) => f > 0 && f < 1;
+  const [first, then] = lead ? [f2, fy] : [fy, f2];
+  const t = inside(first) ? first : inside(then) ? then : 0.5;
+  const out =
+    fy === f2 ? pair : (pair.map((s, i) => ((i ? f2 : fy) === t ? s : towards(s, t))) as [Span, Span]);
+  const moved = out.some((s, i) => s.some((v, end) => v !== given[i]![end] && fixed[i]![end]));
+  return moved ? undefined : (out.map(turn) as [Span, Span]);
+};
+const ends = (domain: Axis['domain']): [boolean, boolean] =>
+  typeof domain === 'string'
+    ? [false, false]
+    : [typeof domain[0] === 'number', typeof domain[1] === 'number'];
+const linearOnly = (o: Options) => {
+  if (o.y2?.align !== 'zero' || bare(o)) return;
+  for (const k of ['y', 'y2'] as const)
+    if (o[k]?.scale && o[k].scale !== bareScale)
+      throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
+};
+const checked = (o: Options) => {
+  linearOnly(o);
+  if (bare(o)) return;
+  for (const k of ['x', 'y', 'y2'] as const) {
+    const a = o[k];
+    // The scale itself names a domain it cannot take; asked here, update() fails before it commits anything.
+    if (a?.scale && a.scale !== bareScale && typeof a.domain !== 'string' && !fixed(a.domain))
+      a.scale(a, () => [0, 1]);
+  }
+};
+export const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined => {
   if (p <= q) return within(want, [p, q]);
   const s = within(want && [Math.min(...want), Math.max(...want)], [q, p]);
   return s && [s[1], s[0]];
@@ -92,6 +134,7 @@ const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined => {
  * @param el The element the chart fills.
  */
 export function plot(el: HTMLElement, options: Options): Chart {
+  checked(options);
   let o = options;
   const doc = el.ownerDocument;
   const win = windowOf(el);
@@ -410,11 +453,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
   // With every series hidden an axis keeps the extent it last had.
   const last: Partial<Record<Key, Span>> = {};
   const limits: Record<Key, Span> = { x: [0, 1], y: [0, 1], y2: [0, 1] };
+  // The y spans before zero is aligned, shown whole beside a y or y2 window of its own.
+  let plain: Record<YKey, Span> = { y: [0, 1], y2: [0, 1] };
   const wholes = {} as { x: Resolved; y: Resolved; y2?: Resolved };
   // A proposal's scan is kept for the display of the same window that follows it.
   let scanned: Partial<Record<YKey, { key: string; span: Span | undefined }>> = {};
   // Per y axis: whether it is fitted to the x window, what it fits when it is, and the last fit that found a mark.
-  const fits: Record<YKey, { fitted: boolean; fit?: { of: () => Span; room: Room }; last?: Span }> = {
+  const fits: Record<
+    YKey,
+    { fitted: boolean; given?: boolean; fit?: { of: () => Span; room: Room }; last?: Span }
+  > = {
     y: { fitted: false },
     y2: { fitted: false },
   };
@@ -488,7 +536,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return lo <= hi ? [lo, hi] : undefined;
   };
   const sorted = ([a, b]: Span): Span => [Math.min(a, b), Math.max(a, b)];
-  const fitsWindow = (axis: Axis) => axis.fit === 'window' && typeof axis.domain === 'string';
+  const fitsWindow = (axis: Axis) => axis.fit === 'window' && !fixed(axis.domain);
   const scanOnce = (which: YKey, a: number, b: number) => {
     const key = `${a},${b}`;
     const kept = scanned[which];
@@ -500,24 +548,32 @@ export function plot(el: HTMLElement, options: Options): Chart {
     f.last = scanOnce(which, a, b) ?? f.last;
     return f.last ?? whole();
   };
-  const fitted = (which: Key, room: Room): Resolved => {
+  const extentOf = (which: Key) => {
     // Each y axis takes its extent from its own marks.
     const mine = (k: Mark) => which === 'x' || onAxis(k) === which;
     const cols = (list: readonly Mark[]) =>
       list.flatMap(k => (which === 'x' ? k.channels.x : mine(k) ? k.channels.y : []));
-    const of = () =>
+    return () =>
       axisOf(o, which).fit === 'all'
         ? (extents[`${which}All`] ??= extent(cols(every())))
         : (extents[which] ??=
             visible.some(k => !k.backdrop && mine(k)) || !marks.length
               ? (last[which] = extent(cols(visible)))
               : (last[which] ??= extent(cols(every()))));
-    const whole = (wholes[which] = resolve(axisOf(o, which), of, room));
+  };
+  const fitted = (
+    which: Key,
+    room: Room,
+    of = extentOf(which),
+    whole = resolve(axisOf(o, which), of, room),
+  ) => {
+    wholes[which] = whole;
     limits[which] = [whole.lo, whole.hi];
     const w = bare(o) ? undefined : clamp(into(which, o.view?.[which]), limits[which]);
     const f = which === 'x' ? undefined : fits[which];
     if (f) {
       f.fitted = false;
+      f.given = !!w;
       f.fit = { of, room };
     }
     if (!w) {
@@ -537,6 +593,27 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ticks: ticks.filter(t => t.value >= Math.min(...w) && t.value <= Math.max(...w)),
     };
   };
+  const zeroAligned = (
+    y: Span,
+    y2: Span,
+    room: Room,
+    given: (boolean | undefined)[] = [],
+  ): [Resolved, Resolved] | undefined => {
+    const both = zeroed(
+      y,
+      y2,
+      (['y', 'y2'] as const).map((k, i): [boolean, boolean] =>
+        given[i] ? [true, true] : ends(axisOf(o, k).domain),
+      ),
+      given[1] && !given[0] ? 1 : 0,
+    );
+    return (
+      both &&
+      ((['y', 'y2'] as const).map((k, i) =>
+        resolve({ ...axisOf(o, k), domain: both[i]! }, extentOf(k), room),
+      ) as [Resolved, Resolved])
+    );
+  };
   // Before the first layout the room is judged from the margins as given; after it, from the real
   // ones, which is what catches a legend or a wide label taking the room away.
   const rescale = (laidOut: boolean) => {
@@ -546,8 +623,30 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ? [W - m.left - m.right, H - m.top - m.bottom]
       : [W - (g.left ?? 44) - (g.right ?? (has2() ? 44 : 16)), H - (g.top ?? 12) - bottom];
     xs = fitted('x', { length: w, horizontal: true });
-    ys = fitted('y', { length: h, horizontal: false });
-    ys2 = has2() ? fitted('y2', { length: h, horizontal: false }) : undefined;
+    const room = { length: h, horizontal: false };
+    if (!has2() || o.y2?.align !== 'zero') {
+      ys = fitted('y', room);
+      ys2 = has2() ? fitted('y2', room) : undefined;
+      return;
+    }
+    const of = { y: extentOf('y'), y2: extentOf('y2') };
+    const align = (a: Resolved, b: Resolved) => zeroAligned([a.lo, a.hi], [b.lo, b.hi], room) ?? [a, b];
+    const raw = { y: resolve(axisOf(o, 'y'), of.y, room), y2: resolve(axisOf(o, 'y2'), of.y2, room) };
+    const [y, y2] = align(raw.y, raw.y2);
+    ys = fitted('y', room, of.y, y);
+    ys2 = fitted('y2', room, of.y2, y2);
+    plain = { y: [raw.y.lo, raw.y.hi], y2: [raw.y2.lo, raw.y2.hi] };
+    const own = (k: YKey, s: Resolved) => !fits[k].fitted && s !== wholes[k];
+    if (own('y', ys) || own('y2', ys2)) {
+      if (!fits.y.given && ys === wholes.y) ys = raw.y;
+      if (!fits.y2.given && ys2 === wholes.y2) ys2 = raw.y2;
+    } else if (ys !== wholes.y || ys2 !== wholes.y2) {
+      // An axis shown whole holds still, so the span onViewChange reports for it reads back unchanged.
+      const held = [fits.y.given || ys === wholes.y, fits.y2.given || ys2 === wholes.y2];
+      const [y, y2] = zeroAligned([ys.lo, ys.hi], [ys2!.lo, ys2!.hi], room, held) ?? [ys, ys2];
+      if (!held[0]) ys = y;
+      if (!held[1]) ys2 = y2;
+    }
   };
 
   // The theme last taken, kept from later writes in place.
@@ -1071,21 +1170,34 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (bare(o)) return internals.view();
       const next = wanted(loose(linked(asked)));
       const x = clamp(next.x, limits.x) ?? limits.x;
-      const side = (which: YKey): Span => {
+      const isWhole = (s: Span, k: Key) => s[0] === limits[k][0] && s[1] === limits[k][1];
+      const side = (which: YKey): { span: Span; given?: boolean; own?: boolean; moved?: boolean } => {
         const w = clamp(next[which], limits[which]);
-        if (w) return [...w];
-        const whole = x[0] === limits.x[0] && x[1] === limits.x[1];
+        if (w) return { span: [...w], given: true, own: !isWhole(w, which) };
         const f = fits[which];
-        if (whole || !f.fit || !fitsWindow(axisOf(o, which))) return [...limits[which]];
+        if (isWhole(x, 'x') || !f.fit || !fitsWindow(axisOf(o, which))) return { span: [...limits[which]] };
         const { fit } = f;
         const s = resolve(
           axisOf(o, which),
           () => scanOnce(which, ...sorted(x)) ?? f.last ?? fit.of(),
           fit.room,
         );
-        return [s.lo, s.hi];
+        return { span: [s.lo, s.hi], moved: true };
       };
-      return { x: [...x], y: side('y'), ...(ys2 && { y2: side('y2') }) };
+      const y = side('y');
+      if (!ys2) return { x: [...x], y: y.span };
+      const y2 = side('y2');
+      if (o.y2?.align === 'zero' && (y.own || y2.own)) {
+        const shown = (s: typeof y, k: YKey): Span => (s.given || s.moved ? s.span : [...plain[k]]);
+        return { x: [...x], y: shown(y, 'y'), y2: shown(y2, 'y2') };
+      }
+      const again =
+        o.y2?.align === 'zero' && (y.moved || y2.moved)
+          ? zeroAligned(y.span, y2.span, fits.y.fit!.room, [!y.moved, !y2.moved])
+          : undefined;
+      if (!again) return { x: [...x], y: y.span, y2: y2.span };
+      const [a, b] = again;
+      return { x: [...x], y: y.moved ? [a.lo, a.hi] : y.span, y2: y2.moved ? [b.lo, b.hi] : y2.span };
     },
     propose(asked) {
       if (bare(o)) return false;
@@ -1407,9 +1519,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
         o = { ...o, ...partial };
         return;
       }
+      const next = { ...o, ...partial };
+      checked(next);
       if (!keys.length || !keys.every(k => LIGHT.has(k))) letGo();
       const prev = o;
-      o = { ...o, ...partial };
+      o = next;
       const hid = 'hidden' in partial && !sameIds(partial.hidden, hiddenIds);
       if (hid) hiddenIds = [...(partial.hidden ?? [])];
       let data =

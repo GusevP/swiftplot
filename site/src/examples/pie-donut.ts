@@ -22,10 +22,19 @@ export default example({
       puts: { none: omit, '0.6': 0.6 },
     },
     { prop: 'text', label: 'Share text', kind: 'boolean', value: true },
+    {
+      prop: 'center',
+      label: 'Centre',
+      kind: 'choice',
+      values: ['none', 'Visits'],
+      value: 'none',
+      puts: { none: omit, Visits: 'Visits' },
+    },
   ],
   notes: [
     "The text column names the slices and the number column sizes them. Slices start at twelve o'clock and run clockwise, each as wide as its share of the total.",
     "Hole sets inner, the hole's share of the radius: any number above 0 turns the pie into a donut.",
     'Each slice shows its share where there is room for it, unless text is false.',
+    'Centre sets center, the text in the middle; a function of the total, such as total => `${total} visits`, is given the sum of the values. A share it would cover is dropped, and with no hole it is drawn over the slices.',
   ],
 });

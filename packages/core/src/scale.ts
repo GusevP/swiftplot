@@ -1,5 +1,5 @@
 import { textWidth, widest as widestOf } from './text.js';
-import type { Axis, Col, Room } from './types.js';
+import type { Axis, Col, Room, Span } from './types.js';
 
 /** The 1, 2 or 5 times a power of ten that cuts the span into at most `max` steps. */
 export function niceStep(span: number, max = 10) {
@@ -42,25 +42,47 @@ export const spaced = <T>(
   return kept.length ? kept : ticks.slice(0, 1);
 };
 
-/** `of` is the extent of the data, used when the domain is 'nice' or 'data'. */
+export const fixed = (domain: Axis['domain']): domain is Span =>
+  typeof domain !== 'string' && typeof domain[0] === 'number' && typeof domain[1] === 'number';
+
+export function closed(
+  domain: Axis['domain'] | undefined,
+  who: string,
+  what: string,
+): asserts domain is Span | 'nice' | 'data' | undefined {
+  if (Array.isArray(domain) && !fixed(domain))
+    throw new Error(`${who} with one open end does not apply to ${what}`);
+}
+
+/** `of` is the extent of the data, used for each end of the domain that is 'nice' or 'data'. */
 export function scale(
   domain: Axis['domain'],
   of: [number, number],
   room?: Room,
   { step: given, format = String }: Pick<Axis, 'step' | 'format'> = {},
 ) {
-  let [lo, hi] = typeof domain === 'string' ? of : domain;
-  if (lo === hi) {
-    const pad = Math.abs(lo) / 2 || 0.5;
-    lo -= pad;
-    hi += pad;
+  const [first, last] = typeof domain === 'string' ? [domain, domain] : domain;
+  const held = (v: number) => Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, v));
+  let lo = typeof first === 'number' ? first : of[0];
+  let hi = typeof last === 'number' ? last : of[1];
+  if (typeof first === typeof last) {
+    if (lo === hi) {
+      const pad = Math.abs(lo) / 2 || 0.5;
+      lo -= pad;
+      hi += pad;
+    }
+  } else if (lo >= hi) {
+    // Data at or past the fixed end: the open end moves away from it, so the axis does not invert.
+    if (typeof first === 'number') hi = held(lo + (Math.abs(lo) / 2 || 0.5));
+    else lo = held(hi - (Math.abs(hi) / 2 || 0.5));
+    // A fixed end at ±MAX_VALUE has no room past it, so it moves inward by half instead.
+    if (lo === hi) [lo, hi] = typeof first === 'number' ? [lo / 2, hi] : [lo, hi / 2];
   }
   // The bounds are rounded to this step whatever the room, so they hold still when the chart is resized.
   // A span too small to divide is its own step, and a bound rounded past the largest number stays on it.
   // A step too fine for the 1000 ticks counted below would leave ticks at the low end only.
   const fixed = Number.isFinite(given) && given! > 0 && (hi - lo) / given! < 990;
   const step = fixed ? given! : niceStep(hi - lo) || hi - lo;
-  const held = (v: number) => Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, v));
   // Cleaning to 15 digits is undone where it moves a value by more than float error, so it never merges multiples.
   const clean = (v: number, tick: number) => {
     const c = +v.toPrecision(15);
@@ -76,7 +98,8 @@ export function scale(
     }
     return v;
   };
-  if (domain === 'nice') [lo, hi] = [multiple(lo, -1), multiple(hi, 1)];
+  if (first === 'nice') lo = multiple(lo, -1);
+  if (last === 'nice') hi = multiple(hi, 1);
   const at = (tick: number) => {
     const digits = Math.max(0, -Math.floor(Math.log10(tick)));
     const first = Math.ceil(lo / tick - 1e-9);

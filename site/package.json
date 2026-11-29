@@ -8,7 +8,8 @@
     "typecheck": "astro check",
     "test": "vitest run",
     "test:smoke": "playwright test",
-    "size": "node scripts/size.mjs"
+    "size": "node scripts/size.mjs",
+    "schema": "node scripts/schema.ts && cd ../packages/core && oxfmt schema.json"
   },
   "dependencies": {
     "@astrojs/mdx": "8.1.6",
@@ -24,6 +25,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "ajv": "^8.20.0",
     "pagefind": "1.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,4 +1,5 @@
 import { candlestick } from '../marks/candlestick.js';
+import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import type { Axis, Col, Span } from '../types.js';
 import { dates, defined, easyChart, featuresOf, given, install, linear, sizeOf } from './build.js';
@@ -76,6 +77,8 @@ function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | 
 }
 
 function xAxis({ kind, label, lone, categories }: Picked, a: Axes['xAxis'], utc: boolean): Axis {
+  if (categories || kind !== 'number')
+    closed(a?.domain, `${NAME}: xAxis.domain`, categories ? 'categories' : 'dates');
   if (categories) return band({ label: a?.label ?? label, categories });
   const shown = lone && !Array.isArray(a?.domain) ? { ...a, domain: lone } : a;
   return kind === 'number' ? linear(shown, label) : dates(shown, label, utc);

@@ -89,6 +89,7 @@ const base = {
   height: null,
   margin: null,
   description: null,
+  empty: null,
   hidden: null,
   selected: null,
   pointer: null,
@@ -103,16 +104,19 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
   fill: flag,
   errorBars: null,
   join: bool,
+  cumulative: bool,
 })) as unknown as <D = undefined>(props: LineChartProps<D> & Host, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
   curve: null,
   join: bool,
   stack: bool,
+  cumulative: bool,
 })) as unknown as <D = undefined>(props: AreaChartProps<D> & Host, ctx?: Context) => VNode;
 export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>, () => ({
   ...xy,
   stack: bool,
+  cumulative: bool,
   errorBars: null,
 })) as unknown as <D = undefined>(props: BarChartProps<D> & Host, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
@@ -130,6 +134,7 @@ export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>,
   inner: null,
   text: bool,
   sweep: null,
+  center: null,
 })) as unknown as <D = undefined>(props: PieChartProps<D> & Host, ctx?: Context) => VNode;
 export const FunnelChart = /*#__PURE__*/ bind(funnelChart as Mount<FunnelProps<unknown>>, () => ({
   ...base,
@@ -167,6 +172,7 @@ export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<Histogr
   ...axes,
   x: null,
   bins: null,
+  cumulative: { type: [Boolean, String], default: undefined },
 })) as unknown as <D = undefined>(props: HistogramChartProps<D> & Host, ctx?: Context) => VNode;
 export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProps<unknown>>, () => ({
   ...base,
@@ -201,6 +207,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   y2Lines: null,
   y2Bars: null,
   stack: bool,
+  cumulative: bool,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & Host, ctx?: Context) => VNode;
 export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<unknown>>, () => ({
   ...base,

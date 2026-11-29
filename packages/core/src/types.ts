@@ -163,8 +163,11 @@ export type Resolved = { lo: number; hi: number; ticks: Tick[] };
 
 /** What x, y and y2 take: a linear axis unless `scale` replaces it, as the axes time(), log(), band() and bare() return do. */
 export type Axis = {
-  /** 'nice' widens the extent of the marks' columns to whole steps; 'data' keeps it exact. */
-  domain: [number, number] | 'nice' | 'data';
+  /**
+   * 'nice' widens the extent of the marks' columns to whole steps; 'data' keeps it exact. A pair with one number
+   * fixes that end and fits the other, as `[0, 'nice']`, on a linear axis only.
+   */
+  domain: [number, number] | [number, 'nice' | 'data'] | ['nice' | 'data', number] | 'nice' | 'data';
   /** The axis title; an empty string shows none. */
   label: string;
   /**
@@ -239,7 +242,15 @@ export type Options = {
    * A second y axis, drawn on the right, for the marks given `yAxis: 'y2'`: it takes its extent from
    * those marks alone. Grid lines come from `y` only. Left out, there is none and every mark is on `y`.
    */
-  y2?: Axis;
+  y2?: Axis & {
+    /**
+     * 'zero' puts zero at the same height on y and y2, widening y2, and y where y2 cannot reach, to take it in;
+     * with x zoomed, an axis fitted to the window widens and the other stays as shown.
+     * It moves no number given in a `domain` and waits while either axis has a window of its own;
+     * both axes must be linear.
+     */
+    align?: 'zero';
+  };
   /**
    * 'polar' and 'blank' have no axes: a mark is given the plot rectangle only, and reports a hit
    * as fractions of it, x from the left and y from the bottom. 'polar' is for marks drawn round

@@ -85,8 +85,8 @@ function parts<P>(
 const shown = (text: boolean | undefined) => (text === false ? undefined : true);
 
 export const pieChart = easyChart<'pie'>(
-  parts('pie', 'polar', (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep'>) =>
-    arcs(defined({ ...part, inner: p.inner, text: shown(p.text), sweep: p.sweep })),
+  parts('pie', 'polar', (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center'>) =>
+    arcs(defined({ ...part, inner: p.inner, text: shown(p.text), sweep: p.sweep, center: p.center })),
   ),
 );
 export const funnelChart = easyChart<'funnel'>(

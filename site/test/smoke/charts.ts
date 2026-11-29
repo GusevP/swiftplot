@@ -171,14 +171,14 @@ export async function hover(page: Page, chart: Locator) {
   await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 3);
 }
 
-/** Counts the one-second timers of the live definitions; in dev, Vite's client also runs a timer, to ping its server. */
-export const countIntervals = (page: Page) =>
-  page.addInitScript(() => {
+/** Counts the timers whose period is one of the live definitions' `every`; in dev, Vite's client also runs a timer, to ping its server. */
+export const countIntervals = (page: Page, every: readonly number[] = [1000]) =>
+  page.addInitScript(every => {
     const active = new Set<unknown>();
     const { setInterval: set, clearInterval: clear } = globalThis;
     globalThis.setInterval = ((...args: Parameters<typeof set>) => {
       const id = set(...args);
-      if (args[1] === 1000) active.add(id);
+      if (every.includes(args[1] as number)) active.add(id);
       return id;
     }) as typeof set;
     globalThis.clearInterval = (id => {
@@ -186,7 +186,7 @@ export const countIntervals = (page: Page) =>
       clear(id);
     }) as typeof clear;
     Object.assign(window, { intervals: () => [...active].map(String) });
-  });
+  }, every);
 
 export const timers = (page: Page) =>
   page.evaluate(() => (window as unknown as { intervals(): string[] }).intervals());

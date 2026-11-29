@@ -1,4 +1,5 @@
-import type { Internals } from '../types.js';
+import { clamp } from '../chart.js';
+import type { Internals, Span } from '../types.js';
 
 export const SLOP_PX = 4;
 
@@ -53,3 +54,56 @@ export function locate(chart: Internals, e: MouseEvent) {
   const { inside, ...where } = position(chart, e.clientX, e.clientY);
   return { ...where, over: inside && chart.frame() === 'axes' && e.target === chart.root };
 }
+
+export const widthOf = (chart: Internals, s: Span) => Math.abs(chart.real('x', s[1]) - chart.real('x', s[0]));
+
+/** The width in axis units of the x span s once the chart fits it inside its domain: a span pushed off a log edge narrows or widens. */
+export const fittedWidth = (chart: Internals, s: Span) => {
+  const { x } = chart.domain();
+  return widthOf(chart, clamp(s, x) ?? x);
+};
+
+/** The narrowest x span, in axis units, that zoom() lets a gesture reach on a chart; a brush's zoom keeps to it too. */
+export const narrowest = new WeakMap<Internals, number>();
+
+/** Where between lo and hi the increasing f reaches target, trying `guess` first: it is exact on a linear axis. */
+export const reach = (f: (t: number) => number, target: number, lo: number, hi: number, guess: number) => {
+  if (Math.abs(f(guess) - target) <= target * 1e-9) return guess;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (f(m) < target) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+};
+
+/**
+ * A zoom factor for the x span s about the value a, at the share `at` of the span, held so the span in axis units goes no
+ * further past `min` or `max` than it already is: a pinch that moves to where a log axis is wider or narrower can need
+ * a factor on the other side of 1.
+ */
+export const limited = (
+  chart: Internals,
+  s: Span,
+  k: number,
+  min = 0,
+  max = Infinity,
+  at = 0.5,
+  a = s[0] + at * (s[1] - s[0]),
+) => {
+  const d = s[1] - s[0];
+  const moved = a !== s[0] + at * d;
+  if (!min && max === Infinity) return k;
+  if (!moved && (k > 1 ? max === Infinity : !min)) return k;
+  const w = widthOf(chart, s);
+  if (!w) return k;
+  const f = (t: number) => fittedWidth(chart, [a - at * d * t, a + (1 - at) * d * t]);
+  const [low, high, now] = [Math.min(min, w), Math.max(max, w), f(k)];
+  if (now >= low && now <= high) return k;
+  const target = now > high ? high : low;
+  const { x } = chart.domain();
+  let [lo, hi] = [Math.min(k, 1), Math.max(Math.min(k, Math.abs((x[1] - x[0]) / d)), 1)];
+  for (let i = 0; i < 60 && f(lo) > target; i++) lo /= 2;
+  for (let i = 0; i < 60 && f(hi) < target; i++) hi *= 2;
+  return reach(f, target, lo, hi, target / w);
+};

@@ -128,6 +128,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     stack: true,
     errorBars: spread,
   }),
+  'errorBars do not apply to running totals': () => ({ errorBars: spread, cumulative: true }),
   "scale 'log' does not apply, as": () => ({ yAxis: { scale: 'log' } }),
   'errorBars along y do not apply to a text y': () => ({ y: 't', errorBars: { ...spread, axis: 'y' } }),
   'errorBars along x need an x of numbers': () => ({ x: 't', errorBars: { ...spread, axis: 'x' } }),
@@ -135,6 +136,11 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     errorBars: { ...spread, axis: 'y' },
   }),
   "yAxis.scale 'log' does not apply to a text y": () => ({ y: 't', yAxis: { scale: 'log' } }),
+  "y2Axis.align 'zero' does not apply to a text y": () => ({
+    y: 't',
+    y2: 'close',
+    y2Axis: { align: 'zero' },
+  }),
   "does not apply to shape 'tick'": () => ({ shape: 'tick', ring: 1 }),
   'takes x or y': () => ({ rules: [{}] }),
   'there is no field of numbers for value': () => ({ data: [{ t: 'a', s: 'b' }], value: undefined }),
@@ -210,6 +216,14 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "scale 'log' does not apply, as bars start at zero": () => ({ bars: 'open', yAxis: { scale: 'log' } }),
   'step does not apply to a log scale': () => ({ yAxis: { scale: 'log', step: 1 } }),
   'domain must be above zero and finite on a log scale': () => ({ yAxis: { scale: 'log', domain: [0, 1] } }),
+  "y2Axis.align 'zero' does not apply to a log": c => ({
+    ...(c === 'comboChart' ? { y2Lines: 'close' } : { y2: 'close', series: undefined }),
+    y2Axis: { scale: 'log', align: 'zero' },
+  }),
+  'domain with one open end does not apply to': c =>
+    c === 'scatterChart'
+      ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
+      : { xAxis: { domain: [0, 'nice'] } },
 };
 
 const names: Record<string, string> = {

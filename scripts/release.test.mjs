@@ -37,6 +37,7 @@ function repo(t, { version = '0.1.0', changelog, isPrivate } = {}) {
     setVersion(dir, version, { isPrivate });
     for (const folder of Object.keys(NAMES))
       writeFileSync(join(dir, 'packages', folder, 'test/import.mjs'), '\n');
+    for (const folder of ['react', 'vue']) writeFileSync(join(dir, 'packages', folder, 'styles.css'), '\n');
     const files = {
       'package.json': `${JSON.stringify({ name: 'workspace', private: true, repository: { url: `git+${URL_OF_REPO}` } })}\n`,
       'pnpm-lock.yaml':
@@ -88,6 +89,7 @@ function fakePnpm(args, cwd) {
       writeFileSync(join(cwd, 'packages', folder, 'dist/index.js'), `export const name = '${folder}';\n`);
       writeFileSync(join(cwd, 'packages', folder, 'dist/index.d.ts'), 'export declare const name: string;\n');
     }
+    writeFileSync(join(cwd, 'packages/core/dist/schema.json'), '{}\n');
     return '';
   }
   assert.equal(args[0], 'pack');
@@ -95,7 +97,8 @@ function fakePnpm(args, cwd) {
   const core = JSON.parse(readFileSync(join(cwd, '..', 'core', 'package.json'), 'utf8')).version;
   if (manifest.peerDependencies) manifest.peerDependencies.swiftplot = `^${core}`;
   const files = { 'package/package.json': JSON.stringify(manifest) };
-  for (const path of ['README.md', 'LICENSE', ...walk(join(cwd, 'dist')).map(p => `dist/${p}`)])
+  const styles = existsSync(join(cwd, 'styles.css')) ? ['styles.css'] : [];
+  for (const path of ['README.md', 'LICENSE', ...styles, ...walk(join(cwd, 'dist')).map(p => `dist/${p}`)])
     files[`package/${path}`] = readFileSync(join(cwd, path));
   writeFileSync(join(args[2], tarballName(manifest.name, manifest.version)), tar(files));
   return '';
@@ -443,6 +446,7 @@ test('the files are built from an export of the commit and stored in .release', 
       'package/README.md',
       'package/dist/index.d.ts',
       'package/dist/index.js',
+      'package/dist/schema.json',
       'package/package.json',
     ]),
   );

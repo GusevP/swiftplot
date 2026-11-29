@@ -1,3 +1,4 @@
+import { placed } from './color.js';
 import type { GlLayer } from './types.js';
 
 export function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
@@ -45,9 +46,9 @@ export function glLayer(canvas: HTMLCanvasElement): GlLayer | null {
   };
 }
 
-/** A colour for addColorStop, which takes no CSS variable. */
+/** A colour for addColorStop, which takes no CSS variable or `light-dark()`. */
 export function stop(ctx: CanvasRenderingContext2D, color: string) {
-  if (!color.includes('var(')) return color;
+  if (!placed(color)) return color;
   ctx.fillStyle = color;
   return ctx.fillStyle as string;
 }

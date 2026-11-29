@@ -4,7 +4,7 @@ import { tooltip, type TooltipOptions } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { time, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
-import type { Axis, Feature, Options } from '../types.js';
+import type { Axis, Feature, Mark, Options } from '../types.js';
 import {
   create,
   PASSED,
@@ -68,6 +68,31 @@ export const install = (f: ReturnType<typeof featuresOf>, tip: TooltipOptions): 
     f.animate && animate(f.animate),
   ].filter((x): x is Feature => !!x);
 
+const blank = (text: string, backdrop: boolean): Mark => ({
+  type: 'empty',
+  ...(backdrop && { backdrop }),
+  key: 'empty',
+  color: '',
+  options: { text, backdrop },
+  points: 0,
+  channels: { x: [], y: [] },
+  prepare: ({ left, top, width, height }) => ({
+    labels: [{ x: left + width / 2, y: top + height / 2, text, priority: Infinity }],
+    paint() {},
+  }),
+});
+
+/** Writes `empty` in the frame while no mark but a rule or a zone is drawn. */
+const withEmpty =
+  <P extends ControllerProps>(build: Build<P>): Build<P> =>
+  (p, context) => {
+    const b = build(p, context);
+    const { marks } = b.options;
+    if (!p.empty || marks.some(m => !m.backdrop)) return b;
+    // Beside rules or zones it is a backdrop, so the axes hold as without it; alone they reset as with no marks.
+    return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
+  };
+
 export const linear = (a: YAxisProps | undefined, label: string): Axis =>
   defined({
     domain: a?.domain ?? 'nice',
@@ -113,7 +138,7 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
   return defined({ ...b.options, theme: given, ...passed, use: b.use() }) as Options;
 }
 
-type Kinds<D> = {
+export type Kinds<D> = {
   line: LineProps<D>;
   area: AreaProps<D>;
   bar: BarProps<D>;
@@ -141,7 +166,8 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
     : Later<K>
   : EasyChart<Kinds<D>[K]>;
 
-export function easyChart<K extends keyof Kinds<never>>(build: Build<Supplied<K>>) {
+export function easyChart<K extends keyof Kinds<never>>(drawn: Build<Supplied<K>>) {
+  const build = withEmpty(drawn);
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
       create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,

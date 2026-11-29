@@ -57,20 +57,32 @@ for (const e of examples.values()) {
   });
 }
 
-test('the live card on /examples stops its timer once it leaves the viewport, and runs one when it comes back', async ({
+const lives = [...examples.values()].flatMap(e => {
+  const live = e.kind === 'plot' ? e.tree.live : e.live;
+  return live ? [{ id: e.id, every: live.every }] : [];
+});
+
+test('each live card on /examples stops its timer once it leaves the viewport, and runs one when it comes back', async ({
   page,
 }) => {
   const errors = watch(page);
-  await countIntervals(page);
+  await countIntervals(
+    page,
+    lives.map(l => l.every),
+  );
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/examples');
-  const card = page.locator('.chart[data-id="line-live"]');
-  await expectChartDrawn(page, card);
-  await expect.poll(() => timers(page)).toHaveLength(1);
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await expect(card.locator('canvas')).toHaveCount(0);
-  expect(await timers(page)).toEqual([]);
-  await expectChartDrawn(page, card);
-  await expect.poll(() => timers(page)).toHaveLength(1);
+  const bottom = () => page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  for (const { id } of lives) {
+    const card = page.locator(`.chart[data-id="${id}"]`);
+    await bottom();
+    await expect(card.locator('canvas')).toHaveCount(0);
+    expect(await timers(page), id).toEqual([]);
+    await expectChartDrawn(page, card);
+    await expect.poll(() => timers(page), id).toHaveLength(1);
+    await bottom();
+    await expect(card.locator('canvas')).toHaveCount(0);
+    expect(await timers(page), id).toEqual([]);
+  }
   expect(errors).toEqual([]);
 });

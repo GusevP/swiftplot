@@ -13,6 +13,7 @@ const helpers = [
   'time',
   'gradient',
   'bin',
+  'cumulate',
   'bands',
   'stack',
   'fiveNumbers',

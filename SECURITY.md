@@ -5,6 +5,11 @@
 Only the latest release of `swiftplot`, `@swiftplot/react` and `@swiftplot/vue` gets security fixes. The three
 packages are released together under one version, and a fix ships as a new release.
 
+## Content-Security-Policy
+
+The packages work under a strict Content-Security-Policy, with no `'unsafe-inline'` and no `'unsafe-eval'`, where a
+server-rendered chart is sized by a stylesheet rather than its `height` or `style` prop. What each needs is in the [React and Vue guide](https://swiftplot.dev/guides/react-and-vue#content-security-policy).
+
 ## Reporting a vulnerability
 
 Report it privately through GitHub: on the repository's Security tab, choose

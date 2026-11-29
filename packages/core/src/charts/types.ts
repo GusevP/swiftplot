@@ -22,7 +22,7 @@ export type YAxisProps = AxisProps & {
   format?: (v: number) => string;
   /** Which series the automatic extent covers: those shown, all of them, or those inside the x window. @default 'shown' */
   fit?: Axis['fit'];
-  /** 'nice' widens the extent to whole steps, 'data' keeps it exact. @default 'nice' */
+  /** 'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other. @default 'nice' */
   domain?: Axis['domain'];
 };
 export type XAxisProps = AxisProps & {
@@ -32,7 +32,7 @@ export type XAxisProps = AxisProps & {
   format?: (v: number) => string;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
-  /** On numbers 'nice' (the default) widens to whole steps and 'data' keeps it exact; dates fit the data unless given `[from, to]` in ms; text and bars ignore it. */
+  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end. */
   domain?: Axis['domain'];
   /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC. @default true */
   utc?: boolean;
@@ -55,6 +55,10 @@ export type Axes = {
   onViewChange?: Options['onViewChange'];
 };
 
+type Aligned = {
+  /** 'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear. */
+  align?: 'zero';
+};
 type ScaledYAxisProps = YAxisProps & {
   /** 'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply. @default 'linear' */
   scale?: 'linear' | 'log';
@@ -63,7 +67,7 @@ export type ScaledAxes = {
   /** Settings for the y axis. */
   yAxis?: ScaledYAxisProps;
   /** Settings for the right-hand axis of `y2`, which is drawn only with it. */
-  y2Axis?: ScaledYAxisProps;
+  y2Axis?: ScaledYAxisProps & Aligned;
 };
 
 /** A date, as a Date, in ms or as an ISO string, a number, or a category: whichever the x axis shows. */
@@ -121,7 +125,7 @@ export type Overlays = {
 
 export type SecondAxis = {
   /** Settings for the right-hand axis of `y2`, which is drawn only with it. */
-  y2Axis?: YAxisProps;
+  y2Axis?: YAxisProps & Aligned;
 };
 
 export type Base = {
@@ -129,7 +133,11 @@ export type Base = {
   dataVersion?: number;
   /** Series colours in order; `palette`, or `paletteDark` on the dark theme, by default. */
   colors?: readonly string[];
-  /** 'auto' follows the CSS `color-scheme` of the chart's element. @default 'auto' */
+  /**
+   * 'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>`
+   * (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light.
+   * A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme. @default 'auto'
+   */
   theme?: 'auto' | 'light' | 'dark' | Theme;
   /** The hover tooltip, with each value in the format of its axis, else two decimals at most. @default true */
   tooltip?: boolean;
@@ -147,6 +155,8 @@ export type Base = {
   margin?: Options['margin'];
   /** What assistive technology reads for the chart; by default the axis labels and the series names. */
   description?: string;
+  /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
+  empty?: string;
   /** The series not drawn, by name; kept by the chart unless given. */
   hidden?: string[];
   /** Called with the hidden series once the legend has changed them; never for update(). */
@@ -268,6 +278,8 @@ export type LineProps<D> = Props<D> &
   Curve & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
     fill?: boolean | Gradient;
+    /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
+    cumulative?: boolean;
     /** An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. */
     errorBars?: ErrorBars<NonNullable<Exclude<Props<D>['y'], readonly unknown[]>>>;
   };
@@ -276,11 +288,15 @@ export type AreaProps<D> = Props<D> &
   Curve & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
     stack?: boolean;
+    /** Draws each series as its running total in x order, a missing value adding zero, before stack lays them on each other; the tooltip gives the total and then the row's own value. @default false */
+    cumulative?: boolean;
   };
 export type BarProps<D> = Props<D> &
   Overlays & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
+    /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
+    cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour; takes one y, and no stacked series. */
     errorBars?: ErrorBars<NonNullable<Exclude<Props<D>['y'], readonly unknown[]>>>;
   };
@@ -357,6 +373,11 @@ export type PieProps<D> = PartProps<D> & {
   text?: boolean;
   /** Each slice starts at this opacity, from 0 to 1, and reaches its full colour at its end; solid when left out. */
   sweep?: number;
+  /**
+   * Text in the middle of the donut, or a function of the total of the positive values. A share it
+   * would cover is dropped; with `inner` 0 it is drawn over the slices.
+   */
+  center?: string | ((total: number) => string);
 };
 export type FunnelProps<D> = PartProps<D> & {
   /** Writes each stage's name and its share of the first stage. @default true */
@@ -500,9 +521,11 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
           : LooseHistogramProps) & {
     /** How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order; Sturges' rule when left out. */
     bins?: number | Col;
+    /** Each bar holds every value up to its bin's upper edge: `true` for the count, `'share'` for the share of all values counted, from 0 to 1. @default false */
+    cumulative?: boolean | 'share';
     /** The bars' colour, as the first of a list. */
     colors?: readonly string[];
-    /** The y axis of the counts, titled `count` unless given a label. */
+    /** The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. */
     yAxis?: YAxisProps;
   };
 
@@ -623,12 +646,14 @@ type ComboBase = Axes &
     colors?: readonly string[];
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */
     stack?: boolean;
+    /** Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value. @default false */
+    cumulative?: boolean;
     /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. */
     xAxis?: XAxisProps;
     /** Settings for the y axis; a log scale is for lines alone. */
     yAxis?: ScaledYAxisProps;
     /** Settings for the right-hand axis of `y2Lines` and `y2Bars`, drawn only with one of them; a log scale is for lines alone. */
-    y2Axis?: ScaledYAxisProps;
+    y2Axis?: ScaledYAxisProps & Aligned;
   };
 export type ComboRowProps<R> = ComboBase & {
   /** Row objects; missing, null or empty draws an empty frame. */

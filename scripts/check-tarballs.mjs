@@ -19,6 +19,8 @@ import { isVersion, manifests } from './version.mjs';
 export const PACKAGES = ['swiftplot', '@swiftplot/react', '@swiftplot/vue'];
 const WRAPPERS = PACKAGES.slice(1);
 const REQUIRED = ['package.json', 'README.md', 'LICENSE', 'dist/index.js', 'dist/index.d.ts'];
+const STYLES = 'styles.css';
+const SCHEMA = 'dist/schema.json';
 export const SUMS = 'SHA256SUMS';
 
 const workspaceRanges = (value, path = []) =>
@@ -67,12 +69,16 @@ function inspect(path) {
     const allowed =
       inner !== null &&
       !inner.split('/').includes('..') &&
-      (['package.json', 'README.md', 'LICENSE'].includes(inner) || inner.startsWith('dist/'));
+      (['package.json', 'README.md', 'LICENSE', STYLES].includes(inner) || inner.startsWith('dist/'));
     if (allowed) files.set(inner, body);
-    else problems.push(`it holds ${name}, which is not package.json, README.md, LICENSE or dist/**`);
+    else
+      problems.push(`it holds ${name}, which is not package.json, README.md, LICENSE, ${STYLES} or dist/**`);
   }
-  for (const name of REQUIRED) if (!files.has(name)) problems.push(`it has no ${name}`);
   const manifest = files.has('package.json') ? JSON.parse(files.get('package.json').toString('utf8')) : {};
+  const wrapper = WRAPPERS.includes(manifest.name);
+  for (const name of [...REQUIRED, wrapper ? STYLES : SCHEMA])
+    if (!files.has(name)) problems.push(`it has no ${name}`);
+  if (!wrapper && files.has(STYLES)) problems.push(`it holds ${STYLES}, which only a wrapper ships`);
   problems.push(...workspaceRanges(manifest));
   return { manifest, problems };
 }
@@ -203,6 +209,9 @@ for (const [name, file] of [
   ['@swiftplot/react', '@swiftplot/react/dist/index.js'],
   ['@swiftplot/vue', '@swiftplot/vue/dist/index.js'],
 ]) strictEqual(await import(name), await import(\`./node_modules/\${file}\`), name);
+strictEqual(import.meta.resolve('swiftplot/schema.json'), import.meta.resolve('./node_modules/swiftplot/${SCHEMA}'), 'swiftplot/schema.json');
+for (const name of ${JSON.stringify(WRAPPERS)})
+  strictEqual(import.meta.resolve(\`\${name}/${STYLES}\`), import.meta.resolve(\`./node_modules/\${name}/${STYLES}\`), name);
 `,
     );
     call(process.execPath, [join(fixture, 'imports.mjs')]);

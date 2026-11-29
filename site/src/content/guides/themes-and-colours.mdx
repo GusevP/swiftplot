@@ -34,13 +34,21 @@ scheme.addEventListener('change', e => chart.update(themed(e.matches)));
 A theme is a plain object, so your own is one too, such as `theme: { ...dark, grid: '#262626' }`. Replacing it with
 one of other colours repaints the chart and restyles its text.
 
-The charts from data, in `swiftplot/charts`, pick for themselves. Their `theme` defaults to `'auto'`, which follows the
-computed CSS `color-scheme` of the chart's element, word by word: `dark` without `light`, as in `dark` or `only dark`,
-gives the dark theme; both, in either order, follow the system setting and switch with it; no `dark` gives light. It is
-read when the chart is created and when the `theme` prop changes. Only a chart that found both also listens to the
-system setting, and reads it again when that changes; a chart that found a fixed scheme keeps it until its `theme` prop
-changes. `'light'`, `'dark'` or a theme object fixes it. Their `colors` default to `palette`, or `paletteDark` on the
-dark theme.
+The charts from data, in `swiftplot/charts`, pick for themselves. Their `theme` defaults to `'auto'`, which takes the
+first of these that decides:
+
+1. The computed CSS `color-scheme` of the chart's element, word by word: `dark` without `light`, as in `dark` or
+   `only dark`, gives the dark theme, and `light` without `dark` the light one.
+2. A theme switch's marker on `<body>`, then on `<html>`: the class `dark` or `light`, or `data-theme`,
+   `data-mantine-color-scheme`, `data-bs-theme` or `data-color-scheme` set to `dark` or `light`.
+3. The system setting, when the `color-scheme` holds both words. The chart listens to it and switches with it.
+4. Otherwise light, as for `normal`.
+
+Every chart from data watches the attributes of `<html>` and `<body>`, whatever its `theme`. When one changes, it works
+`'auto'` out again and reads its CSS variables again, at most once a frame, and repaints only if a colour has changed. So
+a switch that sets a class or an attribute there is followed with no `update` from the app, and so is a `color-scheme`
+or a variable that a rule sets under one. `'light'`, `'dark'` or a theme object fixes the theme. Their `colors` default
+to `palette`, or `paletteDark` on the dark theme.
 
 The React and Vue components of those charts do the same. `Plot` is `plot()`: it is light unless its `theme` is given,
 and does not follow the page.
@@ -54,9 +62,15 @@ A colour may name a CSS variable, such as `color: 'var(--brand)'` or `theme: { .
 mark's colour, a gradient's stops, the theme's colours and `colors` on the charts from data. It is read at the chart's
 element, so a variable set on any element around it counts, and the legend and the tooltip show the same colour.
 
+Any colour the browser takes works the same way, bare or in a variable: `oklch(0.7 0.15 250)`, or
+`light-dark(#1e293b, #e2e8f0)`, which takes the side of the `color-scheme` at the chart's element. A variable that
+holds bare channels, as shadcn's older themes write them (`--primary: 222.2 47.4% 11.2%`), goes inside its function:
+`hsl(var(--primary))`, or `rgb(var(--x) / 0.5)` for `--x: 255 0 0`.
+
+- Bare channels are not a colour: `var(--primary)` alone draws in the theme's `muted` and warns.
 - The stops of `sequential()` are `#rgb` or `#rrggbb` only.
 - A mark of your own may set `ctx.fillStyle` and `ctx.strokeStyle` to a variable. In a gradient it makes itself,
-  `addColorStop` takes no variable.
+  `addColorStop` takes no variable or `light-dark()`.
 - A variable with no value and no fallback draws in the theme's `muted`, with a warning on the console. It does not throw.
 
 A value is read once and kept. After changing a variable, replace `theme` with another object, even one of the same
@@ -70,8 +84,10 @@ chart.update({ theme: { ...theme } });
 So in React keep the theme object outside the component or in `useMemo`: an inline one reads the variables on each render.
 [Light and dark by CSS variables](/examples/css-variables) switches a chart that way in each framework.
 
-On the charts from data, reading the variables again needs a theme object, not `'auto'` or `'dark'`, and a copy of
-`dark` needs `colors: paletteDark` or your own `colors`: only `dark` itself brings `paletteDark` by default.
+The charts from data read the variables again by themselves when an attribute of `<html>` or `<body>` changes, the
+`style` that `setProperty` writes above included. A variable changed anywhere else, such as on an element nearer the
+chart, still needs a new theme object, not `'auto'` or `'dark'`, and a copy of `dark` needs `colors: paletteDark` or your
+own `colors`: only `dark` itself brings `paletteDark` by default.
 
 ## Series colours
 

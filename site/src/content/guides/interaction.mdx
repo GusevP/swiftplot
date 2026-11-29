@@ -50,7 +50,7 @@ shows only with `dim` below 1: `dim: 0.3` draws the other series at that share o
 - `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px. `text(label, x, y, row)` gets the label
   of the mark hit, its x and y, and its row, so you can read more values from your own columns.
 - `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x, under a crosshair.
-  `title(x)` writes the first line, and `value(y, axis)` each series' value, told whether it is on `y` or `y2`.
+  `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
 
 The candlesticks below are a `candlestickChart`, which comes with a tooltip in the nearest mode: it writes the date of the
 candle and its four prices. A pointer anywhere on a candle hits it, and a nearest tooltip in `plot()` gets its row, to
@@ -58,8 +58,10 @@ read the four values from your own columns.
 
 <GuideExample id="candlesticks" />
 
-On a touch screen a tap shows the tooltip. It stays after the finger lifts, until a tap elsewhere or the chart's next
-update or resize. A pen behaves as a mouse.
+A click on the plot pins the tooltip shown there: it stays while the mouse moves on, over the legend or off the chart,
+until a click elsewhere on the plot moves it or lets it go, a press off the chart or Escape lets it go, or the chart's
+next resize or update of anything but `pointer` and the callbacks. On a touch screen a tap shows the tooltip, and it stays after the finger lifts in the same way.
+A pen behaves as a mouse.
 
 ## Zoom and pan
 
@@ -69,6 +71,10 @@ or a double tap shows the whole domain again. On a touch screen two fingers pinc
 - `axes: 'y'` or `'xy'` zooms other axes than x.
 - `wheel: 'plain'` zooms on a plain wheel, and `wheel: false` not on the wheel at all.
 - `drag: 'shift'` pans only with shift held.
+- `min` and `max` limit the x span a gesture reaches, in axis units (milliseconds on a time axis): `min` the narrowest
+  the wheel, a pinch and `brush({ zoom: true })` show, `max` the widest the wheel and a pinch zoom out to. A view already
+  past a limit, such as the whole domain at first or after a double click, stays until a gesture moves back inside it.
+  [Candlesticks with zoom](/examples/candlesticks-zoom) zooms in to three days at most.
 
 A mouse drag with `axes: 'xy'` pans x alone until it has moved 8 px up or down, so panning level keeps a y axis
 with `fit: 'window'` fitting. Panning up or down, or zooming y, gives both y axes a window of their own, which stops the

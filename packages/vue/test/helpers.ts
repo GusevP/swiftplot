@@ -1,5 +1,7 @@
 import { createApp, type VNode } from 'vue';
 
+export { h } from 'vue';
+
 import { host } from '../../core/test/helpers.js';
 
 export * from '../../core/test/helpers.js';
