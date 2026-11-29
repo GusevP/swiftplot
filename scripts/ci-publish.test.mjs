@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { sha256, SUMS, writeSums } from './check-tarballs.mjs';
 import { publish, WORKFLOW } from './ci-publish.mjs';
 import { integrity, REGISTRY } from './npm-publish.mjs';
@@ -433,4 +443,16 @@ test('a wrapper that fails after the core is public stops, and the re-run finish
   assert.ifError(error);
   assert.deepEqual(writes, [...PUBLISHES(s).slice(1), ...RELEASE(s)]);
   s.complete();
+});
+
+test('ci-publish.mjs loads without node_modules, as in the publish job', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'swiftplot-ci-publish-bare-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const scripts = dirname(fileURLToPath(import.meta.url));
+  for (const name of readdirSync(scripts).filter(n => n.endsWith('.mjs') && !n.endsWith('.test.mjs')))
+    copyFileSync(join(scripts, name), join(dir, name));
+  const out = realRun(process.execPath, ['-e', 'await import("./ci-publish.mjs")', '--input-type=module'], {
+    cwd: dir,
+  });
+  assert.equal(out.code, 0, out.stderr);
 });
