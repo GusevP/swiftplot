@@ -15,7 +15,6 @@ export const WORKFLOW = '.github/workflows/release.yml';
 export const SLSA = 'https://slsa.dev/provenance/v1';
 const ATTESTATIONS = `${REGISTRY}-/npm/v1/attestations/`;
 
-/** Stops unless v<version> is absent or at commit, and no strictly newer version is tagged. */
 export function monotonic({ tags, version, commit }) {
   const at = tags.get(version);
   if (at && at !== commit)
@@ -122,7 +121,7 @@ export async function publish({
     if (out.code !== 0)
       throw new Error(
         name === core
-          ? `npm publish of ${file} failed and ${spec} is not on npm, so no wrapper was published; fix the cause and re-run the failed jobs`
+          ? `npm publish of ${file} failed and ${spec} is not on npm yet, so no wrapper was published; if npm accepted it, re-run the failed jobs once npm view ${spec} shows it, or else fix the cause and re-run them`
           : `npm publish of ${file} failed after ${core}@${version} went public; re-run the failed jobs to publish the rest`,
       );
     if (name !== core) continue;

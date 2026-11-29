@@ -392,7 +392,7 @@ test('a failed core publish publishes no wrapper', async t => {
   const { error, writes } = await s.go();
   assert.match(
     error.message,
-    /npm publish of swiftplot-0\.1\.0\.tgz failed and swiftplot@0\.1\.0 is not on npm, so no wrapper was published/,
+    /npm publish of swiftplot-0\.1\.0\.tgz failed and swiftplot@0\.1\.0 is not on npm yet, so no wrapper was published; if npm accepted it, re-run the failed jobs once npm view swiftplot@0\.1\.0 shows it, or else fix the cause and re-run them/,
   );
   assert.deepEqual(writes, ['tag', PUBLISHES(s)[0]]);
 });
