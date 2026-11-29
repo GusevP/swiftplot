@@ -36,6 +36,38 @@ const shown = url => {
   return repo ? `github.com/${repo}` : 'a URL that names no GitHub repository';
 };
 
+export const zeroProblem = version =>
+  version === '0.0.0' ? '0.0.0 is never released: set the version with pnpm release:prepare' : undefined;
+
+export function privateProblem(source, commit) {
+  const held = manifests(source)
+    .map(path => JSON.parse(readFileSync(path, 'utf8')))
+    .filter(pkg => pkg.private)
+    .map(pkg => pkg.name);
+  if (held.length)
+    return `npm refuses private packages: ${held.join(', ')} ${held.length > 1 ? 'are' : 'is'} "private" at ${commit}, so npm is blocked; remove "private" from them on main`;
+}
+
+export function notesOf(source, version) {
+  const changelog = join(source, 'CHANGELOG.md');
+  return existsSync(changelog) ? (section(readFileSync(changelog, 'utf8'), version) ?? '') : '';
+}
+
+export const noNotes = version =>
+  `CHANGELOG.md has no entries for ${version}; add them under "## ${version}" on main (pnpm release:prepare moves Unreleased there)`;
+
+export function overview({ repo, tag, commit, head = commit, prerelease, listing, notes }) {
+  return [
+    `Release ${tag} of ${repo}`,
+    `  commit:      ${commit}${commit === head ? '' : ` (the tag's commit; HEAD is ${head})`}`,
+    `  pre-release: ${prerelease ? 'yes' : 'no'}`,
+    '  files:',
+    ...listing.map(f => `    ${f.name}  ${f.size} bytes  sha256 ${f.sha256}`),
+    '  notes:',
+    (notes || '(none)').replace(/^/gm, '    '),
+  ];
+}
+
 export async function checks({ api, commit, sleep, now, print = () => {}, wait = true }) {
   const start = now();
   for (;;) {
@@ -207,7 +239,8 @@ export async function release({
     let source = exportAt(head);
     const version = shared(source);
     const tag = `v${version}`;
-    if (version === '0.0.0') stop('0.0.0 is never released');
+    const zero = zeroProblem(version);
+    if (zero) stop(zero);
     const tags = remoteTags(dir, run);
     if (tags.has(version)) {
       commit = tags.get(version);
@@ -222,18 +255,9 @@ export async function release({
           throw new Error(`the tag ${tag} is on ${commit}, whose packages say ${there}, not ${version}`);
       }
     }
-    if (npm) {
-      const held = manifests(source)
-        .map(path => JSON.parse(readFileSync(path, 'utf8')))
-        .filter(pkg => pkg.private)
-        .map(pkg => pkg.name);
-      if (held.length)
-        stop(
-          `npm refuses private packages: ${held.join(', ')} ${held.length > 1 ? 'are' : 'is'} "private" at ${commit}, so npm is blocked`,
-        );
-    }
-    const changelog = join(source, 'CHANGELOG.md');
-    const notes = existsSync(changelog) ? (section(readFileSync(changelog, 'utf8'), version) ?? '') : '';
+    const held = npm && privateProblem(source, commit);
+    if (held) stop(held);
+    const notes = notesOf(source, version);
     if (!tags.has(version)) {
       if (git('status', '--porcelain', '--untracked-files=normal').trim())
         stop('the working tree is not clean');
@@ -243,7 +267,7 @@ export async function release({
       const top = highest([...tags.keys()]);
       if (top !== undefined && !higher(version, top))
         stop(`${version} is not higher than the tag v${top} on origin`);
-      if (!notes) stop(`CHANGELOG.md has no entries for ${version}`);
+      if (!notes) stop(noNotes(version));
     }
     const existing = findRelease({ call, repo, tag });
     const state = !existing ? 'none' : existing.draft ? 'draft' : 'published';
@@ -283,13 +307,7 @@ export async function release({
           ? publishedProblem({ release: existing, listing, prerelease, tag, at: commit, commit })
           : undefined;
     if (problem) stop(problem);
-    print(`Release ${tag} of ${repo}`);
-    print(`  commit:      ${commit}${commit === head ? '' : ` (the tag's commit; HEAD is ${head})`}`);
-    print(`  pre-release: ${prerelease ? 'yes' : 'no'}`);
-    print('  files:');
-    for (const f of listing) print(`    ${f.name}  ${f.size} bytes  sha256 ${f.sha256}`);
-    print('  notes:');
-    print((notes || '(none)').replace(/^/gm, '    '));
+    for (const line of overview({ repo, tag, commit, head, prerelease, listing, notes })) print(line);
     print('Next:');
     print(
       tags.has(version)

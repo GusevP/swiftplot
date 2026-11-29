@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import test from 'node:test';
 import { entries, sha256, verify } from './check-tarballs.mjs';
 import { run as realRun } from './prepare.mjs';
 import { checks, release, tarballName } from './release.mjs';
-import { fakeGh, fakeNpm, github, gitRepo, sh, tar } from './testing.mjs';
+import {
+  ciRun,
+  fakeGh,
+  fakeNpm,
+  fakeNpmInstall,
+  fakePnpm,
+  github,
+  NAMES,
+  setVersion,
+  sh,
+  URL_OF_REPO,
+  walk,
+  workspaceRepo as repo,
+} from './testing.mjs';
 
-const URL_OF_REPO = 'https://github.com/GusevP/swiftplot.git';
-const NAMES = { core: 'swiftplot', react: '@swiftplot/react', vue: '@swiftplot/vue' };
 const READS = [
   /^git (remote get-url|rev-parse|ls-remote|status|archive|cat-file) /,
   /^tar -xf /,
@@ -20,39 +31,6 @@ const READS = [
   /^node /,
 ];
 
-function setVersion(dir, version, { isPrivate = false } = {}) {
-  for (const [folder, name] of Object.entries(NAMES)) {
-    const peers = name === 'swiftplot' ? {} : { peerDependencies: { swiftplot: 'workspace:^' } };
-    if (isPrivate) peers.private = true;
-    mkdirSync(join(dir, 'packages', folder, 'test'), { recursive: true });
-    writeFileSync(
-      join(dir, 'packages', folder, 'package.json'),
-      `${JSON.stringify({ name, version, type: 'module', files: ['dist'], ...peers }, null, 2)}\n`,
-    );
-  }
-}
-
-function repo(t, { version = '0.1.0', changelog, isPrivate } = {}) {
-  const { dir, origin } = gitRepo(t, 'swiftplot-release-test-', dir => {
-    setVersion(dir, version, { isPrivate });
-    for (const folder of Object.keys(NAMES))
-      writeFileSync(join(dir, 'packages', folder, 'test/import.mjs'), '\n');
-    for (const folder of ['react', 'vue']) writeFileSync(join(dir, 'packages', folder, 'styles.css'), '\n');
-    const files = {
-      'package.json': `${JSON.stringify({ name: 'workspace', private: true, repository: { url: `git+${URL_OF_REPO}` } })}\n`,
-      'pnpm-lock.yaml':
-        "lockfileVersion: '9.0'\n\nimporters:\n\n  packages/react:\n    devDependencies:\n      react:\n        specifier: ^19.0.0\n        version: 19.0.0\n      react-dom:\n        specifier: ^19.0.0\n        version: 19.0.0(react@19.0.0)\n\n  packages/vue:\n    devDependencies:\n      vue:\n        specifier: ^3.5.0\n        version: 3.5.0\n\npackages:\n\n  react@19.0.0:\n    resolution: {}\n\n  react-dom@19.0.0:\n    resolution: {}\n\n  vue@3.5.0:\n    resolution: {}\n",
-      '.gitignore': 'dist\n.release/\n',
-      'README.md': 'readme\n',
-      LICENSE: 'MIT\n',
-      'CHANGELOG.md':
-        changelog ?? `# Changelog\n\n## Unreleased\n\n## ${version} - 2026-12-01\n\n- an entry\n`,
-    };
-    for (const [path, text] of Object.entries(files)) writeFileSync(join(dir, path), text);
-  });
-  return { dir, origin, head: () => sh(dir, 'rev-parse', 'HEAD') };
-}
-
 function commit(r, message, { push = true } = {}) {
   writeFileSync(join(r.dir, 'README.md'), `${message}\n`);
   sh(r.dir, 'commit', '-am', message);
@@ -60,62 +38,10 @@ function commit(r, message, { push = true } = {}) {
   return r.head();
 }
 
-const ciRun = (sha, over = {}) => ({
-  id: 1,
-  event: 'push',
-  branch: 'main',
-  sha,
-  attempts: [{ status: 'completed', conclusion: 'success', jobs: { check: 'success', pack: 'success' } }],
-  ...over,
-});
-
 const clock = () => {
   let t = 0;
   return { now: () => t, sleep: async ms => void (t += ms) };
 };
-
-const walk = (dir, base = dir) =>
-  readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
-    entry.isDirectory()
-      ? walk(join(dir, entry.name), base)
-      : [relative(base, join(dir, entry.name)).replaceAll('\\', '/')],
-  );
-
-function fakePnpm(args, cwd) {
-  if (args[0] === 'install') return '';
-  if (args.join(' ') === '--filter ./packages/* build') {
-    for (const folder of readdirSync(join(cwd, 'packages'))) {
-      mkdirSync(join(cwd, 'packages', folder, 'dist'));
-      writeFileSync(join(cwd, 'packages', folder, 'dist/index.js'), `export const name = '${folder}';\n`);
-      writeFileSync(join(cwd, 'packages', folder, 'dist/index.d.ts'), 'export declare const name: string;\n');
-    }
-    writeFileSync(join(cwd, 'packages/core/dist/schema.json'), '{}\n');
-    return '';
-  }
-  assert.equal(args[0], 'pack');
-  const manifest = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8'));
-  const core = JSON.parse(readFileSync(join(cwd, '..', 'core', 'package.json'), 'utf8')).version;
-  if (manifest.peerDependencies) manifest.peerDependencies.swiftplot = `^${core}`;
-  const files = { 'package/package.json': JSON.stringify(manifest) };
-  const styles = existsSync(join(cwd, 'styles.css')) ? ['styles.css'] : [];
-  for (const path of ['README.md', 'LICENSE', ...styles, ...walk(join(cwd, 'dist')).map(p => `dist/${p}`)])
-    files[`package/${path}`] = readFileSync(join(cwd, path));
-  writeFileSync(join(args[2], tarballName(manifest.name, manifest.version)), tar(files));
-  return '';
-}
-
-function fakeNpmInstall(args, cwd) {
-  for (const path of args.filter(arg => arg.endsWith('.tgz'))) {
-    const files = entries(readFileSync(path));
-    const name = JSON.parse(files.get('package/package.json').toString('utf8')).name;
-    for (const [inner, body] of files) {
-      const target = join(cwd, 'node_modules', name, inner.slice('package/'.length));
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, body);
-    }
-  }
-  return '';
-}
 
 function harness(r, state = {}) {
   const { now, sleep } = clock();
