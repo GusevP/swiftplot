@@ -58,7 +58,6 @@ function setup(t, options = {}) {
         ref,
         out,
         verifyOnly,
-        now: () => 0,
         npmCommand: ['npm'],
         pnpmCommand: ['pnpm'],
       });

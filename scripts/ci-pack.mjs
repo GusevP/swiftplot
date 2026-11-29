@@ -19,7 +19,6 @@ export async function ciPack({
   ref,
   out,
   verifyOnly = false,
-  now = Date.now,
   npmCommand = npm(),
   pnpmCommand = pnpm(),
 }) {
@@ -37,7 +36,7 @@ export async function ciPack({
   const call = caller(run, dir);
   const api = path => JSON.parse(call('gh', ['api', '--hostname', 'github.com', `repos/${repo}/${path}`]));
   try {
-    await checks({ api, commit, now, wait: false });
+    await checks({ api, commit, wait: false });
   } catch (error) {
     if (!error.runState) throw error;
     throw new Error(

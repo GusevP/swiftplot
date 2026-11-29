@@ -24,7 +24,7 @@ function setup(t, filesName = 'files') {
   const tagAt = () => sh(origin, 'for-each-ref', '--format=%(objectname)', 'refs/tags/v0.1.0');
   const asset = name => ({ name, bytes: bytes(name) });
 
-  const go = ({ prerelease = false, checked = true, after } = {}) => {
+  const go = ({ prerelease = false, after } = {}) => {
     const temp = mkdtempSync(join(tmpdir(), 'swiftplot-github-release-temp-'));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
     const gh = fakeGh(state);
@@ -59,7 +59,6 @@ function setup(t, filesName = 'files') {
         notes: '- an entry\n',
         files,
         listing,
-        checked,
         temp,
         print: () => {},
       });
@@ -258,7 +257,7 @@ test('a complete published release is left as it is', async t => {
   const s = setup(t);
   s.tagHere();
   s.state.releases.push({ tag: 'v0.1.0', draft: false, assets: NAMES.map(s.asset) });
-  const { writes, error, url } = s.go({ checked: false });
+  const { writes, error, url } = s.go();
   assert.ifError(error);
   assert.equal(url, 'https://github.com/GusevP/swiftplot/releases/tag/v0.1.0');
   assert.deepEqual(writes, []);
@@ -307,17 +306,8 @@ test('a published release that differs stops, says what differs and writes nothi
         prerelease: c.prerelease ?? false,
         assets: (c.assets ?? (s => NAMES.map(s.asset)))(s),
       });
-      const { writes, error } = s.go({ checked: false });
+      const { writes, error } = s.go();
       assert.match(error.message, c.error);
       assert.deepEqual(writes, []);
     });
-});
-
-test('a release found published without checks is not written to once it is a draft again', async t => {
-  const s = setup(t);
-  s.tagHere();
-  s.state.releases.push({ tag: 'v0.1.0', draft: true, assets: [] });
-  const { writes, error } = s.go({ checked: false });
-  assert.match(error.message, /no longer published/);
-  assert.deepEqual(writes, []);
 });

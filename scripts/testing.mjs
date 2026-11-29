@@ -12,7 +12,6 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { entries, sha256 } from './check-tarballs.mjs';
-import { SLSA } from './ci-publish.mjs';
 import { integrity, REGISTRY } from './npm-publish.mjs';
 import { run } from './prepare.mjs';
 
@@ -196,10 +195,6 @@ export function fakeGh(state, now = () => 0) {
       return ok('');
     }
     if (!release) return refuse('release not found');
-    if (verb === 'download') {
-      for (const asset of release.assets) writeFileSync(join(args[6], asset.name), asset.bytes);
-      return ok('');
-    }
     if (verb === 'upload') {
       const [path] = args[3].split('#');
       const name = basename(path);
@@ -232,6 +227,7 @@ export function fakeGh(state, now = () => 0) {
   };
 }
 
+const SLSA = 'https://slsa.dev/provenance/v1';
 const attestations = spec => `${REGISTRY}-/npm/v1/attestations/${spec.replace('/', '%2f')}`;
 
 // state.npm maps name@version to { integrity, public, provenance }; a publish is public unless

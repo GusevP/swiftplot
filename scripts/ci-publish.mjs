@@ -11,8 +11,8 @@ import { higher, highest } from './version.mjs';
 
 const POLL = 10_000;
 const LIMIT = 10 * 60_000;
-export const WORKFLOW = '.github/workflows/release.yml';
-export const SLSA = 'https://slsa.dev/provenance/v1';
+const WORKFLOW = '.github/workflows/release.yml';
+const SLSA = 'https://slsa.dev/provenance/v1';
 const ATTESTATIONS = `${REGISTRY}-/npm/v1/attestations/`;
 
 export function monotonic({ tags, version, commit }) {
@@ -90,9 +90,12 @@ export async function publish({
     const file = held.files[name];
     const spec = `${name}@${version}`;
     const ours = integrity(readFileSync(join(files, file)));
-    const view = () => published({ run, npmCommand, cwd: files, name, version });
-    const differs = shown =>
-      new Error(`npm has ${spec} with another integrity (${shown}), not that of ${file} (${ours})`);
+    const view = () => {
+      const shown = published({ run, npmCommand, cwd: files, name, version });
+      if (shown && shown !== ours)
+        throw new Error(`npm has ${spec} with another integrity (${shown}), not that of ${file} (${ours})`);
+      return shown || null;
+    };
     const ourRun = async () => {
       const problems = await provenanceProblems({
         run,
@@ -110,9 +113,7 @@ export async function publish({
           `npm has ${spec} with the same bytes, and it is not this run's:\n  ${problems.join('\n  ')}`,
         );
     };
-    const shown = view();
-    if (shown && shown !== ours) throw differs(shown);
-    if (shown) {
+    if (view()) {
       await ourRun();
       print(`${spec} is already on npm from this commit; skipped.`);
       continue;
@@ -120,9 +121,7 @@ export async function publish({
     print(`Publishing ${file} to npm.`);
     const [bin, ...prefix] = npmCommand;
     const out = run(bin, [...prefix, ...publishArgs(file, prerelease)], { cwd: files, stdio: 'inherit' });
-    const after = view();
-    if (after && after !== ours) throw differs(after);
-    if (after) {
+    if (view()) {
       if (out.code !== 0) await ourRun();
       continue;
     }
@@ -140,9 +139,7 @@ export async function publish({
           `npm accepted ${file}, and ${spec} is not public after ${LIMIT / 60_000} minutes, so no wrapper was published; re-run the failed jobs once npm view ${spec} shows it`,
         );
       await sleep(POLL);
-      const later = view();
-      if (later && later !== ours) throw differs(later);
-      if (later) break;
+      if (view()) break;
     }
   }
 
@@ -158,7 +155,6 @@ export async function publish({
       notes,
       files,
       listing: describe(files),
-      checked: true,
       temp,
       print,
     });

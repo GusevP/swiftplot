@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { caller, remoteTags } from './prepare.mjs';
 
-export function findRelease({ call, repo, tag }) {
+function findRelease({ call, repo, tag }) {
   const found = call('gh', [
     'api',
     '--hostname',
@@ -38,13 +38,13 @@ function differences(release, listing) {
   return problems;
 }
 
-export function draftProblem(release, listing, tag) {
+function draftProblem(release, listing, tag) {
   const unexpected = release.assets.filter(asset => !listing.some(f => f.name === asset.name));
   if (unexpected.length)
     return `the draft release ${tag} has assets that are not expected: ${unexpected.map(a => JSON.stringify(a.name)).join(', ')}; delete them on GitHub and run again. Nothing was published`;
 }
 
-export function publishedProblem({ release, listing, prerelease, tag, at, commit }) {
+function publishedProblem({ release, listing, prerelease, tag, at, commit }) {
   const problems = differences(release, listing);
   if (release.prerelease !== prerelease)
     problems.push(prerelease ? 'it is not marked as a pre-release' : 'it is marked as a pre-release');
@@ -91,7 +91,6 @@ export function githubRelease({
   notes,
   files,
   listing,
-  checked,
   temp,
   print,
 }) {
@@ -105,10 +104,6 @@ export function githubRelease({
   let release = find();
   if (tagged && tagged !== commit)
     throw new Error(`the tag ${tag} on origin is on ${tagged}, not ${commit}; nothing was written`);
-  if (!checked && (!tagged || release?.draft !== false))
-    throw new Error(
-      `the release ${tag} is no longer published with its tag, and its checks were not looked at; run again`,
-    );
 
   const notesFile = join(temp, 'notes.md');
   writeFileSync(notesFile, notes);

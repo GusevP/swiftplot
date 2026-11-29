@@ -63,7 +63,7 @@ export function overview({ repo, tag, commit, prerelease, listing, notes }) {
 
 const runProblem = message => Object.assign(new Error(message), { runState: true });
 
-export async function checks({ api, commit, sleep, now, print = () => {}, wait = true }) {
+export async function checks({ api, commit, sleep, now = Date.now, print = () => {}, wait = true }) {
   const start = now();
   for (;;) {
     const { workflow_runs: runs } = api(

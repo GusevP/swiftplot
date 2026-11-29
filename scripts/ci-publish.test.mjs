@@ -13,18 +13,14 @@ import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { sha256, SUMS, writeSums } from './check-tarballs.mjs';
-import { publish, WORKFLOW } from './ci-publish.mjs';
+import { publish } from './ci-publish.mjs';
 import { integrity, REGISTRY } from './npm-publish.mjs';
 import { run as realRun } from './prepare.mjs';
-import { fakeGh, fakeNpm, fakeRegistry, gitRepo, sh, tar } from './testing.mjs';
+import { fakeGh, fakeNpm, fakeRegistry, gitRepo, sh, tar, tarballName } from './testing.mjs';
 
 const REPO = 'GusevP/swiftplot';
-const STEMS = {
-  swiftplot: 'swiftplot',
-  '@swiftplot/react': 'swiftplot-react',
-  '@swiftplot/vue': 'swiftplot-vue',
-};
-const NAMES = Object.keys(STEMS);
+const WORKFLOW = '.github/workflows/release.yml';
+const NAMES = ['swiftplot', '@swiftplot/react', '@swiftplot/vue'];
 
 function setup(t, version = '0.1.0') {
   const { dir, origin } = gitRepo(t, 'swiftplot-ci-publish-test-', dir =>
@@ -36,7 +32,7 @@ function setup(t, version = '0.1.0') {
   const commit = sh(dir, 'rev-parse', 'HEAD');
   const files = join(dir, '..', 'artifact');
   mkdirSync(files);
-  const file = name => `${STEMS[name]}-${version}.tgz`;
+  const file = name => tarballName(name, version);
   const sri = {};
   for (const name of NAMES) {
     const peers = name === 'swiftplot' ? {} : { peerDependencies: { swiftplot: `^${version}` } };
