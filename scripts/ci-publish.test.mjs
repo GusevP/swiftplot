@@ -386,6 +386,27 @@ test('a core publish whose response was lost but is public goes on', async t => 
   assert.deepEqual(writes, ['tag', ...PUBLISHES(s), ...RELEASE(s)]);
 });
 
+test('a core publish that failed while npm shows our bytes from elsewhere stops', async t => {
+  for (const [what, provenance, said] of [
+    ['no provenance', undefined, /it has no provenance/],
+    [
+      'another workflow',
+      s => ({ repository: `https://github.com/${REPO}`, path: '.github/workflows/ci.yml', commit: s.commit }),
+      /built by \.github\/workflows\/ci\.yml/,
+    ],
+  ])
+    await t.test(what, async t => {
+      const s = setup(t);
+      s.state.provenance = provenance?.(s);
+      s.state.npmFail = args => (args[1] === `./${s.file('swiftplot')}` ? 'after' : undefined);
+      const { error, writes } = await s.go();
+      assert.match(error.message, /npm has swiftplot@0\.1\.0 with the same bytes, and it is not this run's/);
+      assert.match(error.message, said);
+      assert.deepEqual(writes, ['tag', PUBLISHES(s)[0]]);
+      assert.deepEqual(s.state.releases, []);
+    });
+});
+
 test('a failed core publish publishes no wrapper', async t => {
   const s = setup(t);
   s.state.npmFail = () => 'before';

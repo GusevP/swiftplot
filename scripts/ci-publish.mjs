@@ -91,9 +91,7 @@ export async function publish({
     const view = () => published({ run, npmCommand, cwd: files, name, version });
     const differs = shown =>
       new Error(`npm has ${spec} with another integrity (${shown}), not that of ${file} (${ours})`);
-    const shown = view();
-    if (shown && shown !== ours) throw differs(shown);
-    if (shown) {
+    const ourRun = async () => {
       const problems = await provenanceProblems({
         run,
         npmCommand,
@@ -109,6 +107,11 @@ export async function publish({
         throw new Error(
           `npm has ${spec} with the same bytes, and it is not this run's:\n  ${problems.join('\n  ')}`,
         );
+    };
+    const shown = view();
+    if (shown && shown !== ours) throw differs(shown);
+    if (shown) {
+      await ourRun();
       print(`${spec} is already on npm from this commit; skipped.`);
       continue;
     }
@@ -117,7 +120,10 @@ export async function publish({
     const out = run(bin, [...prefix, ...publishArgs(file, prerelease)], { cwd: files, stdio: 'inherit' });
     const after = view();
     if (after && after !== ours) throw differs(after);
-    if (after) continue;
+    if (after) {
+      if (out.code !== 0) await ourRun();
+      continue;
+    }
     if (out.code !== 0)
       throw new Error(
         name === core
