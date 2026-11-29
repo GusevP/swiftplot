@@ -15,7 +15,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { section } from './changelog.mjs';
-import { check, PACKAGES, sha256, smoke, SUMS, verify } from './check-tarballs.mjs';
+import { check, describe, PACKAGES, sha256, smoke, SUMS, verify } from './check-tarballs.mjs';
 import { draftProblem, findRelease, githubRelease, publishedProblem } from './github-release.mjs';
 import { pack, pnpm } from './pack.mjs';
 import { caller, remoteTags, run as realRun } from './prepare.mjs';
@@ -31,13 +31,6 @@ const GITHUB =
 
 export const tarballName = (name, version) => `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
 const expectedFiles = version => [...PACKAGES.map(name => tarballName(name, version)), SUMS].sort();
-const describe = dir =>
-  readdirSync(dir)
-    .sort()
-    .map(name => {
-      const bytes = readFileSync(join(dir, name));
-      return { name, size: bytes.length, sha256: sha256(bytes) };
-    });
 const shown = url => {
   const repo = GITHUB.exec(url)?.[1];
   return repo ? `github.com/${repo}` : 'a URL that names no GitHub repository';

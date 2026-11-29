@@ -53,6 +53,34 @@ export function publishedProblem({ release, listing, prerelease, tag, at, commit
     return `the published release ${tag} is not the one confirmed, and this command never changes it:\n  ${problems.join('\n  ')}`;
 }
 
+export function createTag({ dir, run, repo, version, commit, print }) {
+  const tag = `v${version}`;
+  const tagged = remoteTags(dir, run).get(version);
+  if (tagged === commit) return;
+  if (tagged) throw new Error(`the tag ${tag} on origin is on ${tagged}, not ${commit}; nothing was written`);
+  print(`Creating the tag ${tag} on ${commit} on origin.`);
+  const out = run(
+    'gh',
+    [
+      'api',
+      '--hostname',
+      'github.com',
+      '--method',
+      'POST',
+      '-f',
+      `ref=refs/tags/${tag}`,
+      '-f',
+      `sha=${commit}`,
+      `repos/${repo}/git/refs`,
+    ],
+    { cwd: dir },
+  );
+  if (out.code !== 0)
+    throw new Error(`creating the tag ${tag} on ${commit} on GitHub failed; run again to continue`);
+  if (remoteTags(dir, run).get(version) !== commit)
+    throw new Error(`origin does not show the tag ${tag} on ${commit} after creating it`);
+}
+
 export function githubRelease({
   dir,
   run,
@@ -85,16 +113,7 @@ export function githubRelease({
   const notesFile = join(temp, 'notes.md');
   writeFileSync(notesFile, notes);
 
-  if (!tagged) {
-    print(`Creating the tag ${tag} on ${commit} on origin.`);
-    if (
-      run('git', ['push', '--no-follow-tags', 'origin', `${commit}:refs/tags/${tag}`], { cwd: dir }).code !==
-      0
-    )
-      throw new Error(`pushing the tag ${tag} on ${commit} to origin failed; run again to continue`);
-    if (tagAt() !== commit)
-      throw new Error(`origin does not show the tag ${tag} on ${commit} after the push`);
-  }
+  if (!tagged) createTag({ dir, run, repo, version, commit, print });
 
   if (!release) {
     print(`Creating the draft GitHub Release ${tag}.`);

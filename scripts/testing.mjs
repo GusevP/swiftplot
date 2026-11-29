@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { entries, sha256 } from './check-tarballs.mjs';
+import { SLSA } from './ci-publish.mjs';
 import { integrity, REGISTRY, shasum } from './npm-publish.mjs';
 import { run } from './prepare.mjs';
 
@@ -121,6 +122,16 @@ export function fakeGh(state, now = () => 0) {
       assert.deepEqual(args.slice(1, 3), ['--hostname', 'github.com']);
       const path = args.at(-1);
       assert.ok(path.startsWith(`repos/${REPO}/`), path);
+      if (args.includes('--method')) {
+        assert.deepEqual(args.slice(3, 5), ['--method', 'POST']);
+        assert.equal(path, `repos/${REPO}/git/refs`);
+        const field = key => args.find(arg => arg.startsWith(`${key}=`)).slice(key.length + 1);
+        const [ref, sha] = [field('ref'), field('sha')];
+        if (run('git', ['show-ref', '--verify', '--quiet', ref], { cwd: state.remote }).code === 0)
+          return refuse('HTTP 422: Reference already exists');
+        sh(state.remote, 'update-ref', ref, sha);
+        return ok(JSON.stringify({ ref, object: { sha } }));
+      }
       const body = api(path.slice(`repos/${REPO}/`.length));
       if (!body) return refuse('HTTP 404');
       const jq = args.indexOf('--jq');
@@ -187,7 +198,10 @@ export function fakeGh(state, now = () => 0) {
   };
 }
 
-// state.npm maps name@version to { integrity, shasum, public }; a publish is public unless state.staged.
+const attestations = spec => `${REGISTRY}-/npm/v1/attestations/${spec.replace('/', '%2f')}`;
+
+// state.npm maps name@version to { integrity, shasum, public, provenance }; a publish is public unless
+// state.staged, and gets state.provenance ({ repository, path, commit }) as its provenance.
 // state.npmFail(args) may return 'before' (rejected) or 'after' (accepted, the response was lost).
 // state.npmStage, when set, is the answer to every npm stage list.
 export function fakeNpm(state) {
@@ -200,11 +214,17 @@ export function fakeNpm(state) {
     assert.ok(args.includes(`--@swiftplot:registry=${REGISTRY}`));
     const [verb, spec] = args;
     if (verb === 'view') {
-      assert.deepEqual(args.slice(2, 4), ['dist.integrity', '--json']);
+      assert.ok(['dist.integrity', 'dist.attestations.url'].includes(args[2]), args[2]);
+      assert.equal(args[3], '--json');
       const entry = state.npm[spec];
-      return entry?.public
-        ? { code: 0, stdout: `${JSON.stringify(entry.integrity)}\n`, stderr: '' }
-        : { code: 1, stdout: JSON.stringify({ error: { code: 'E404' } }), stderr: 'npm error code E404' };
+      if (!entry?.public)
+        return {
+          code: 1,
+          stdout: JSON.stringify({ error: { code: 'E404' } }),
+          stderr: 'npm error code E404',
+        };
+      const value = args[2] === 'dist.integrity' ? entry.integrity : entry.provenance && attestations(spec);
+      return { code: 0, stdout: value ? `${JSON.stringify(value)}\n` : '', stderr: '' };
     }
     if (verb === 'stage') {
       assert.equal(spec, 'list');
@@ -229,7 +249,49 @@ export function fakeNpm(state) {
     const { name, version } = JSON.parse(entries(bytes).get('package/package.json').toString('utf8'));
     const key = `${name}@${version}`;
     if (state.npm[key]) return { code: 1, stdout: '', stderr: '' };
-    state.npm[key] = { integrity: integrity(bytes), shasum: shasum(bytes), public: !state.staged, bytes };
+    state.npm[key] = {
+      integrity: integrity(bytes),
+      shasum: shasum(bytes),
+      public: !state.staged,
+      bytes,
+      provenance: state.provenance,
+    };
     return { code: fail === 'after' ? 1 : 0, stdout: '', stderr: '' };
+  };
+}
+
+// A fetch for the registry's attestations endpoint, answering from fakeNpm's state.
+export function fakeRegistry(state) {
+  return async url => {
+    const spec = Object.keys(state.npm ?? {}).find(key => attestations(key) === url);
+    const entry = spec && state.npm[spec];
+    if (!entry?.public || !entry.provenance) return { ok: false, status: 404, json: async () => ({}) };
+    const { repository, path, commit } = entry.provenance;
+    const statement = {
+      subject: [
+        {
+          name: `pkg:npm/${spec}`,
+          digest: { sha512: Buffer.from(entry.integrity.slice('sha512-'.length), 'base64').toString('hex') },
+        },
+      ],
+      predicateType: SLSA,
+      predicate: {
+        buildDefinition: {
+          externalParameters: { workflow: { repository, path, ref: 'refs/heads/main' } },
+          resolvedDependencies: [{ uri: `git+${repository}@refs/heads/main`, digest: { gitCommit: commit } }],
+        },
+      },
+    };
+    const payload = Buffer.from(JSON.stringify(statement)).toString('base64');
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        attestations: [
+          { predicateType: 'https://github.com/npm/attestation/tree/main/specs/publish/v0.1' },
+          { predicateType: SLSA, bundle: { dsseEnvelope: { payload } } },
+        ],
+      }),
+    };
   };
 }

@@ -117,6 +117,14 @@ export function check(dir) {
   return { version, files: Object.fromEntries([...found].map(([name, { file }]) => [name, file])) };
 }
 
+export const describe = dir =>
+  readdirSync(dir)
+    .sort()
+    .map(name => {
+      const bytes = readFileSync(join(dir, name));
+      return { name, size: bytes.length, sha256: sha256(bytes) };
+    });
+
 export function writeSums(dir) {
   const tarballs = readdirSync(dir)
     .filter(file => file.endsWith('.tgz'))

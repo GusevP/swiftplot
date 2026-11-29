@@ -6,7 +6,7 @@ import { command } from './prepare.mjs';
 
 export const REGISTRY = 'https://registry.npmjs.org/';
 // A scope registry in the owner's npm config beats --registry for scoped names, so name both.
-const REGISTRY_ARGS = ['--registry', REGISTRY, `--@swiftplot:registry=${REGISTRY}`];
+export const REGISTRY_ARGS = ['--registry', REGISTRY, `--@swiftplot:registry=${REGISTRY}`];
 const SRI = /^sha512-[A-Za-z0-9+/]{86}==$/;
 const STATES = ['started', 'finished'];
 // A wrapper published while its core is in one of these states cannot be installed, so it waits.
@@ -48,7 +48,7 @@ const said = out =>
     .filter(Boolean)
     .join('\n') || 'nothing';
 
-function published({ run, npmCommand, cwd, name, version }) {
+export function published({ run, npmCommand, cwd, name, version }) {
   const [bin, ...prefix] = npmCommand;
   const out = run(
     bin,
@@ -83,6 +83,19 @@ function staged({ run, npmCommand, cwd, name, version }) {
   } catch {}
   return { error: said(out) };
 }
+
+export const publishArgs = (file, prerelease) => [
+  'publish',
+  `./${file}`,
+  '--access',
+  'public',
+  // An inherited dry-run=true would exit 0 without publishing and leave a "finished" receipt.
+  '--dry-run=false',
+  // npm keeps 10 logs by default, and the checks around a failed publish push its log out.
+  '--logs-max=50',
+  ...REGISTRY_ARGS,
+  ...(prerelease ? ['--tag', 'next'] : []),
+];
 
 export function npmPublish({ dir, run, version, prerelease, files, print, npmCommand = npm() }) {
   const held = check(files);
@@ -183,23 +196,7 @@ function publishLocked({ run, version, prerelease, files, print, npmCommand, hel
       print(`Publishing ${file} to npm.`);
       status[name] = 'unconfirmed';
       const [bin, ...prefix] = npmCommand;
-      const out = run(
-        bin,
-        [
-          ...prefix,
-          'publish',
-          `./${file}`,
-          '--access',
-          'public',
-          // An inherited dry-run=true would exit 0 without publishing and leave a "finished" receipt.
-          '--dry-run=false',
-          // npm keeps 10 logs by default, and the checks around a failed publish push its log out.
-          '--logs-max=50',
-          ...REGISTRY_ARGS,
-          ...(prerelease ? ['--tag', 'next'] : []),
-        ],
-        { cwd: files, stdio: 'inherit' },
-      );
+      const out = run(bin, [...prefix, ...publishArgs(file, prerelease)], { cwd: files, stdio: 'inherit' });
       if (out.code === 0) {
         receipts[name] = { state: 'finished', integrity: ours };
         writeReceipts(path, version, receipts);
