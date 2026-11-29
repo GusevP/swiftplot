@@ -104,11 +104,11 @@ export function github(state, now) {
           }),
       };
     }
-    const m = /^actions\/runs\/(\d+)\/attempts\/(\d+)\/jobs$/.exec(rest);
-    const attempt = m && runs.find(run => run.id === Number(m[1]))?.attempts[Number(m[2]) - 1];
-    if (attempt)
+    const m = /^actions\/runs\/(\d+)\/jobs$/.exec(rest);
+    const run = m && url.searchParams.get('filter') === 'latest' && runs.find(run => run.id === Number(m[1]));
+    if (run)
       return {
-        jobs: Object.entries(attempt.jobs).map(([name, conclusion]) => ({
+        jobs: Object.entries(Object.assign({}, ...run.attempts.map(a => a.jobs))).map(([name, conclusion]) => ({
           name,
           status: conclusion ? 'completed' : 'in_progress',
           conclusion,

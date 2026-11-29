@@ -298,6 +298,18 @@ test('checks: only a passing push run on main counts', async t => {
       waited: 0,
     },
     {
+      name: 'a run recovered by re-running only its failed pack job',
+      runs: [
+        ciRun(SHA, {
+          attempts: [
+            attempt('completed', 'failure', { check: 'success', pack: 'failure' }),
+            attempt('completed', 'success', { pack: 'success' }),
+          ],
+        }),
+      ],
+      waited: 0,
+    },
+    {
       name: 'a skipped job',
       runs: [
         ciRun(SHA, { attempts: [attempt('completed', 'success', { check: 'success', pack: 'skipped' })] }),

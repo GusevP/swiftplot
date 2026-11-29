@@ -191,6 +191,14 @@ test('a run whose ci.yml push run did not pass stops before packing', async t =>
     ['failed', [failed], /did not pass: it concluded failure; its check job is failure/],
     ['still running', [{ status: 'in_progress', jobs: {} }], /is in_progress; nothing was packed/],
     [
+      'with a newer failed re-run of its pack job',
+      [
+        { status: 'completed', conclusion: 'success', jobs: { check: 'success', pack: 'success' } },
+        { status: 'completed', conclusion: 'failure', jobs: { pack: 'failure' } },
+      ],
+      /attempt 2\) did not pass: it concluded failure; its pack job is failure/,
+    ],
+    [
       'without a passed check job',
       [{ status: 'completed', conclusion: 'success', jobs: { pack: 'success' } }],
       /its check job is missing/,

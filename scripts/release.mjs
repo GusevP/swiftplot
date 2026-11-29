@@ -83,7 +83,7 @@ export async function checks({ api, commit, sleep, now, print = () => {}, wait =
     if (latest?.status === 'completed') {
       if (!Number.isSafeInteger(latest.id) || !Number.isSafeInteger(latest.run_attempt))
         throw new Error(`GitHub returned the run ${latest.id}, attempt ${latest.run_attempt}, for ${commit}`);
-      const { jobs } = api(`actions/runs/${latest.id}/attempts/${latest.run_attempt}/jobs`);
+      const { jobs } = api(`actions/runs/${latest.id}/jobs?filter=latest`);
       const problems = latest.conclusion === 'success' ? [] : [`it concluded ${latest.conclusion}`];
       for (const name of JOBS) {
         const job = jobs.find(j => j.name === name);
