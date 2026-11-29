@@ -5,6 +5,12 @@
 Only the latest release of `swiftplot`, `@swiftplot/react` and `@swiftplot/vue` gets security fixes. The three
 packages are released together under one version, and a fix ships as a new release.
 
+## Provenance
+
+The packages are built and published to npm by the repository's `release.yml` workflow on GitHub Actions, and each
+version carries an npm provenance statement naming that workflow and the commit it was built from. Versions
+published before the release moved to GitHub Actions have none.
+
 ## Content-Security-Policy
 
 The packages work under a strict Content-Security-Policy, with no `'unsafe-inline'` and no `'unsafe-eval'`, where a

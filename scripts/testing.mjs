@@ -13,9 +13,10 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { entries, sha256 } from './check-tarballs.mjs';
 import { SLSA } from './ci-publish.mjs';
-import { integrity, REGISTRY, shasum } from './npm-publish.mjs';
-import { tarballName } from './release.mjs';
+import { integrity, REGISTRY } from './npm-publish.mjs';
 import { run } from './prepare.mjs';
+
+export const tarballName = (name, version) => `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
 
 export function sh(cwd, ...args) {
   const out = run('git', args, { cwd });
@@ -78,6 +79,14 @@ export function github(state, now) {
           digest: a.digest ?? `sha256:${sha256(a.bytes)}`,
         })),
       }));
+    if (rest === 'actions/workflows/release.yml/runs')
+      return {
+        workflow_runs: (state.releaseRuns ?? []).map(run => ({
+          id: run.id,
+          status: run.status,
+          html_url: `https://github.com/GusevP/swiftplot/actions/runs/${run.id}`,
+        })),
+      };
     const runs = typeof state.runs === 'function' ? state.runs(now()) : (state.runs ?? []);
     if (rest === 'actions/workflows/ci.yml/runs') {
       const q = url.searchParams;
@@ -135,8 +144,19 @@ export function fakeGh(state, now = () => 0) {
       assert.ok(path.startsWith(`repos/${REPO}/`), path);
       if (args.includes('--method')) {
         assert.deepEqual(args.slice(3, 5), ['--method', 'POST']);
-        assert.equal(path, `repos/${REPO}/git/refs`);
         const field = key => args.find(arg => arg.startsWith(`${key}=`)).slice(key.length + 1);
+        if (path === `repos/${REPO}/actions/workflows/release.yml/dispatches`) {
+          (state.dispatches ??= []).push({
+            ref: field('ref'),
+            commit: field('inputs[commit]'),
+            details: field('return_run_details'),
+          });
+          return ok(
+            state.dispatchBody ??
+              JSON.stringify({ workflow_run_id: 99, html_url: `https://github.com/${REPO}/actions/runs/99` }),
+          );
+        }
+        assert.equal(path, `repos/${REPO}/git/refs`);
         const [ref, sha] = [field('ref'), field('sha')];
         if (run('git', ['show-ref', '--verify', '--quiet', ref], { cwd: state.remote }).code === 0)
           return refuse('HTTP 422: Reference already exists');
@@ -211,10 +231,9 @@ export function fakeGh(state, now = () => 0) {
 
 const attestations = spec => `${REGISTRY}-/npm/v1/attestations/${spec.replace('/', '%2f')}`;
 
-// state.npm maps name@version to { integrity, shasum, public, provenance }; a publish is public unless
+// state.npm maps name@version to { integrity, public, provenance }; a publish is public unless
 // state.staged, and gets state.provenance ({ repository, path, commit }) as its provenance.
 // state.npmFail(args) may return 'before' (rejected) or 'after' (accepted, the response was lost).
-// state.npmStage, when set, is the answer to every npm stage list.
 export function fakeNpm(state) {
   state.npm ??= {};
   state.npmCalls ??= [];
@@ -237,21 +256,6 @@ export function fakeNpm(state) {
       const value = args[2] === 'dist.integrity' ? entry.integrity : entry.provenance && attestations(spec);
       return { code: 0, stdout: value ? `${JSON.stringify(value)}\n` : '', stderr: '' };
     }
-    if (verb === 'stage') {
-      assert.equal(spec, 'list');
-      assert.equal(args[3], '--json');
-      if (state.npmStage) return state.npmStage;
-      const items = Object.entries(state.npm)
-        .filter(([key, entry]) => !entry.public && key.startsWith(`${args[2]}@`))
-        .map(([key, entry]) => ({
-          id: `id-${key}`,
-          packageName: args[2],
-          version: key.slice(args[2].length + 1),
-          status: 'pending',
-          shasum: entry.shasum,
-        }));
-      return { code: 0, stdout: JSON.stringify(items), stderr: '' };
-    }
     assert.equal(verb, 'publish');
     assert.equal(stdio, 'inherit');
     const fail = state.npmFail?.(args);
@@ -262,7 +266,6 @@ export function fakeNpm(state) {
     if (state.npm[key]) return { code: 1, stdout: '', stderr: '' };
     state.npm[key] = {
       integrity: integrity(bytes),
-      shasum: shasum(bytes),
       public: !state.staged,
       bytes,
       provenance: state.provenance,

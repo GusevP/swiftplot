@@ -1,41 +1,32 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 import { section } from './changelog.mjs';
-import { check, describe, PACKAGES, sha256, smoke, SUMS, verify } from './check-tarballs.mjs';
-import { draftProblem, findRelease, githubRelease, publishedProblem } from './github-release.mjs';
-import { pack, pnpm } from './pack.mjs';
-import { caller, remoteTags, run as realRun } from './prepare.mjs';
 import { monotonic } from './ci-publish.mjs';
-import { npmPublish, REGISTRY } from './npm-publish.mjs';
+import { caller, remoteTags, run as realRun } from './prepare.mjs';
 import { manifests, shared } from './version.mjs';
 
 const POLL = 20_000;
 const NO_RUN = 5 * 60_000;
 const LIMIT = 30 * 60_000;
 const JOBS = ['check', 'pack'];
+const RELEASE = 'release.yml';
 const GITHUB =
   /^(?:git\+)?(?:https:\/\/(?:[^@/]+@)?github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i;
 
-export const tarballName = (name, version) => `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
-const expectedFiles = version => [...PACKAGES.map(name => tarballName(name, version)), SUMS].sort();
 const shown = url => {
   const repo = GITHUB.exec(url)?.[1];
   return repo ? `github.com/${repo}` : 'a URL that names no GitHub repository';
 };
+
+export function versionOf(dir) {
+  try {
+    return shared(dir);
+  } catch (error) {
+    throw new Error(`${error.message}; give them one version with pnpm release:prepare on main`);
+  }
+}
 
 export const zeroProblem = version =>
   version === '0.0.0' ? '0.0.0 is never released: set the version with pnpm release:prepare' : undefined;
@@ -57,13 +48,14 @@ export function notesOf(source, version) {
 export const noNotes = version =>
   `CHANGELOG.md has no entries for ${version}; add them under "## ${version}" on main (pnpm release:prepare moves Unreleased there)`;
 
-export function overview({ repo, tag, commit, head = commit, prerelease, listing, notes }) {
+export function overview({ repo, tag, commit, prerelease, listing, notes }) {
   return [
     `Release ${tag} of ${repo}`,
-    `  commit:      ${commit}${commit === head ? '' : ` (the tag's commit; HEAD is ${head})`}`,
+    `  commit:      ${commit}`,
     `  pre-release: ${prerelease ? 'yes' : 'no'}`,
-    '  files:',
-    ...listing.map(f => `    ${f.name}  ${f.size} bytes  sha256 ${f.sha256}`),
+    ...(listing
+      ? ['  files:', ...listing.map(f => `    ${f.name}  ${f.size} bytes  sha256 ${f.sha256}`)]
+      : []),
     '  notes:',
     (notes || '(none)').replace(/^/gm, '    '),
   ];
@@ -107,104 +99,7 @@ export async function checks({ api, commit, sleep, now, print = () => {}, wait =
   }
 }
 
-function fromRelease({ release, version, tag, repo, out, call }) {
-  const expected = expectedFiles(version);
-  const names = release.assets.map(asset => asset.name).sort();
-  if (!isDeepStrictEqual(names, expected))
-    throw new Error(
-      `the published release ${tag} has the assets ${names.join(', ') || 'none'}, not ${expected.join(', ')}`,
-    );
-  mkdirSync(out);
-  call('gh', ['release', 'download', tag, '--repo', `github.com/${repo}`, '--dir', out]);
-  const problems = [];
-  for (const asset of release.assets) {
-    const bytes = readFileSync(join(out, asset.name));
-    if (asset.state !== 'uploaded') problems.push(`${asset.name} is ${asset.state} on GitHub`);
-    if (bytes.length !== asset.size)
-      problems.push(`${asset.name} has ${bytes.length} bytes, GitHub says ${asset.size}`);
-    if (asset.digest !== `sha256:${sha256(bytes)}`)
-      problems.push(`${asset.name} does not match the digest GitHub reports (${asset.digest})`);
-  }
-  if (!isDeepStrictEqual(readdirSync(out).sort(), expected))
-    problems.push(`the download holds ${readdirSync(out).join(', ')}`);
-  if (problems.length)
-    throw new Error(`the published release ${tag} does not hold:\n  ${problems.join('\n  ')}`);
-  verify(out);
-  const held = check(out);
-  if (held.version !== version) throw new Error(`the published release ${tag} holds another version`);
-  for (const [name, file] of Object.entries(held.files))
-    if (file !== tarballName(name, version))
-      throw new Error(
-        `the published release ${tag} has ${name} in ${file}, not ${tarballName(name, version)}`,
-      );
-  return out;
-}
-
-function fromCache({ cache, version, commit }) {
-  const record = join(cache, 'record.json');
-  const files = join(cache, 'files');
-  try {
-    if (!existsSync(record)) throw new Error(`${cache} has no record.json`);
-    let held;
-    try {
-      held = JSON.parse(readFileSync(record, 'utf8'));
-    } catch {
-      throw new Error(`${record} is not JSON`);
-    }
-    if (held?.version !== version || held?.commit !== commit)
-      throw new Error(`${cache} holds ${held?.version} of ${held?.commit}, not ${version} of ${commit}`);
-    if (!existsSync(files)) throw new Error(`${cache} has no files/`);
-    const names = readdirSync(files).sort();
-    if (!isDeepStrictEqual(names, expectedFiles(version)))
-      throw new Error(`${files} holds ${names.join(', ')}, not ${expectedFiles(version).join(', ')}`);
-    verify(files);
-  } catch (error) {
-    throw new Error(`${error.message}\nremove ${cache} to build again`);
-  }
-  return files;
-}
-
-function build({ source, out, version, run, pnpmCommand }) {
-  const [bin, ...prefix] = pnpmCommand;
-  for (const args of [
-    ['install', '--frozen-lockfile'],
-    ['--filter', './packages/*', 'build'],
-  ]) {
-    const result = run(bin, [...prefix, ...args], { cwd: source });
-    if (result.code !== 0)
-      throw new Error(`pnpm ${args.join(' ')} failed:\n${result.stdout}${result.stderr}`);
-  }
-  pack({ source, out, run, pnpmCommand });
-  const built = smoke({ dir: out, source, run }).version;
-  if (built !== version) throw new Error(`the tarballs are ${built}, not ${version}`);
-  return out;
-}
-
-function store({ files, cache, version, commit, time }) {
-  mkdirSync(join(cache, '..'), { recursive: true });
-  const staging = mkdtempSync(join(cache, '..', `.${version}-`));
-  try {
-    cpSync(files, join(staging, 'files'), { recursive: true });
-    writeFileSync(join(staging, 'record.json'), `${JSON.stringify({ version, commit, time }, null, 2)}\n`);
-    renameSync(staging, cache);
-  } catch (error) {
-    rmSync(staging, { recursive: true, force: true });
-    throw error;
-  }
-}
-
-export async function release({
-  dir,
-  run,
-  dryRun = false,
-  npm = false,
-  npmCommand,
-  ask,
-  print = console.log,
-  sleep,
-  now = Date.now,
-  pnpmCommand = pnpm(),
-}) {
+export async function release({ dir, run, dryRun = false, ask, print = console.log, sleep, now = Date.now }) {
   const call = caller(run, dir);
   const git = (...args) => call('git', args);
 
@@ -226,164 +121,68 @@ export async function release({
     reasons.push(reason);
   };
 
-  const temp = mkdtempSync(join(tmpdir(), 'swiftplot-release-'));
+  const commit = git('rev-parse', 'HEAD').trim();
+  const version = versionOf(dir);
+  const tag = `v${version}`;
+  for (const problem of [zeroProblem(version), privateProblem(dir, commit)]) if (problem) stop(problem);
   try {
-    const exportAt = commit => {
-      const source = join(temp, commit);
-      mkdirSync(source);
-      git('archive', '--format=tar', '-o', join(temp, 'export.tar'), commit);
-      call('tar', ['-xf', 'export.tar', '-C', commit], temp);
-      rmSync(join(temp, 'export.tar'));
-      return source;
-    };
-
-    const head = git('rev-parse', 'HEAD').trim();
-    let commit = head;
-    let source = exportAt(head);
-    const version = shared(source);
-    const tag = `v${version}`;
-    const zero = zeroProblem(version);
-    if (zero) stop(zero);
-    const tags = remoteTags(dir, run);
-    if (tags.has(version)) {
-      commit = tags.get(version);
-      if (commit !== head) {
-        if (run('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: dir }).code !== 0)
-          throw new Error(
-            `the tag ${tag} is on ${commit}, which this clone does not have: git fetch origin tag ${tag}`,
-          );
-        source = exportAt(commit);
-        const there = shared(source);
-        if (there !== version)
-          throw new Error(`the tag ${tag} is on ${commit}, whose packages say ${there}, not ${version}`);
-      }
-    }
-    try {
-      monotonic({ tags, version, commit });
-    } catch (error) {
-      stop(error.message);
-    }
-    const held = npm && privateProblem(source, commit);
-    if (held) stop(held);
-    const notes = notesOf(source, version);
-    if (!tags.has(version)) {
-      if (git('status', '--porcelain', '--untracked-files=normal').trim())
-        stop('the working tree is not clean');
-      const main = git('ls-remote', 'origin', 'refs/heads/main').split('\t')[0].trim();
-      if (main !== head)
-        stop(`HEAD ${head} is not origin/main (${main || 'missing'}): the commit is not on main`);
-      if (!notes) stop(noNotes(version));
-    }
-    const existing = findRelease({ call, repo, tag });
-    const state = !existing ? 'none' : existing.draft ? 'draft' : 'published';
-    if (state === 'published' && !tags.has(version))
-      throw new Error(`the release ${tag} is published but origin has no tag ${tag}`);
-
-    if (state !== 'published') {
-      try {
-        await checks({ api, commit, sleep, now, print, wait: !dryRun });
-      } catch (error) {
-        stop(`${error.message}: no successful workflow run`);
-      }
-    }
-
-    const cache = join(dir, '.release', version);
-    const fresh = () => build({ source, out: join(temp, 'tarballs'), version, run, pnpmCommand });
-    let files;
-    if (state === 'published')
-      files = fromRelease({ release: existing, version, tag, repo, out: join(temp, 'release'), call });
-    else if (!existsSync(cache)) files = fresh();
-    else
-      try {
-        files = fromCache({ cache, version, commit });
-      } catch (error) {
-        stop(error.message);
-        files = fresh();
-      }
-    const listing = describe(files);
-    if (!dryRun && state !== 'published' && !existsSync(cache))
-      store({ files, cache, version, commit, time: new Date(now()).toISOString() });
-
-    const prerelease = version.includes('-');
-    const problem =
-      state === 'draft'
-        ? draftProblem(existing, listing, tag)
-        : state === 'published'
-          ? publishedProblem({ release: existing, listing, prerelease, tag, at: commit, commit })
-          : undefined;
-    if (problem) stop(problem);
-    for (const line of overview({ repo, tag, commit, head, prerelease, listing, notes })) print(line);
-    print('Next:');
-    print(
-      tags.has(version)
-        ? `  the tag ${tag} is on that commit`
-        : `  create the tag ${tag} on ${commit} on origin`,
-    );
-    print(
-      {
-        none: `  create a draft GitHub Release ${tag}, upload the four files, publish it`,
-        draft: `  finish the draft GitHub Release ${tag}: upload what is missing, publish it`,
-        published: `  the GitHub Release ${tag} is published and stays as it is`,
-      }[state],
-    );
-    if (npm)
-      print(
-        `  publish the release's files to npm (${REGISTRY}) in the order ${PACKAGES.join(', ')}${prerelease ? ' with the tag next' : ''}`,
-      );
-    const result = { version, tag, commit, state, files: listing, notes, prerelease };
-    if (dryRun) {
-      print('Dry run: nothing was written.');
-      if (reasons.length) {
-        print('A real run would stop here, so this is a preview of the tarballs only:');
-        for (const reason of reasons) print(`  - ${reason}`);
-      }
-      return { ...result, reasons };
-    }
-    const answer = await ask(`Type ${version} to release it, anything else stops: `);
-    if (answer !== version) throw new Error('not confirmed; nothing was written to GitHub or npm');
-    const url = githubRelease({
-      dir,
-      run,
-      repo,
-      version,
-      commit,
-      prerelease,
-      notes,
-      files,
-      listing,
-      checked: state !== 'published',
-      temp,
-      print,
-    });
-    print(`Released ${tag}: the tag is on ${commit}, the GitHub Release is ${url}`);
-    if (!npm) {
-      print('npm publishing skipped. To publish these files to npm later, run: pnpm release --npm');
-      return { ...result, url };
-    }
-    let assets = files;
-    if (state !== 'published') {
-      const published = findRelease({ call, repo, tag });
-      if (published?.draft !== false)
-        throw new Error(`the release ${tag} is not published; nothing was sent to npm`);
-      assets = fromRelease({ release: published, version, tag, repo, out: join(temp, 'published'), call });
-      if (!isDeepStrictEqual(describe(assets), listing))
-        throw new Error(
-          `the published release ${tag} does not hold the confirmed files; nothing was sent to npm`,
-        );
-    }
-    const npmStatus = npmPublish({
-      dir,
-      run,
-      version,
-      prerelease,
-      files: assets,
-      print,
-      npmCommand,
-    });
-    return { ...result, url, npm: npmStatus };
-  } finally {
-    rmSync(temp, { recursive: true, force: true });
+    monotonic({ tags: remoteTags(dir, run), version, commit });
+  } catch (error) {
+    stop(error.message);
   }
+  if (git('status', '--porcelain', '--untracked-files=normal').trim()) stop('the working tree is not clean');
+  const main = git('ls-remote', 'origin', 'refs/heads/main').split('\t')[0].trim();
+  if (main !== commit)
+    stop(`HEAD ${commit} is not origin/main (${main || 'missing'}): the commit is not on main`);
+  const notes = notesOf(dir, version);
+  if (!notes) stop(noNotes(version));
+  try {
+    await checks({ api, commit, sleep, now, print, wait: !dryRun });
+  } catch (error) {
+    if (!error.runState) throw error;
+    stop(`${error.message}: no successful workflow run`);
+  }
+  const busy = api(`actions/workflows/${RELEASE}/runs`).workflow_runs.find(r => r.status !== 'completed');
+  if (busy)
+    stop(
+      `the release run ${busy.html_url} is ${busy.status}: approve or reject its npm environment, or cancel it, before dispatching another`,
+    );
+
+  const prerelease = version.includes('-');
+  for (const line of overview({ repo, tag, commit, prerelease, notes })) print(line);
+  const result = { version, tag, commit, notes, prerelease };
+  if (dryRun) {
+    print('Dry run: nothing was dispatched.');
+    if (reasons.length) {
+      print('A real run would stop here:');
+      for (const reason of reasons) print(`  - ${reason}`);
+    }
+    return { ...result, reasons };
+  }
+  const answer = await ask(`Type ${version} to release it, anything else stops: `);
+  if (answer !== version) throw new Error('not confirmed; nothing was dispatched');
+  const sent = call('gh', [
+    'api',
+    '--hostname',
+    'github.com',
+    '--method',
+    'POST',
+    '-f',
+    'ref=main',
+    '-f',
+    `inputs[commit]=${commit}`,
+    '-F',
+    'return_run_details=true',
+    `repos/${repo}/actions/workflows/${RELEASE}/dispatches`,
+  ]).trim();
+  // GitHub answered 204 with no body before it returned the run; the runs page is the fallback.
+  const url =
+    (sent && JSON.parse(sent).html_url) || `https://github.com/${repo}/actions/workflows/${RELEASE}`;
+  print(`Dispatched ${RELEASE} on main for ${commit}: ${url}`);
+  print(
+    "Next: when its pack job has passed, read the files in that job's summary, and approve the npm environment after checking the files.",
+  );
+  return { ...result, url };
 }
 
 function ask(question) {
@@ -400,13 +199,11 @@ function ask(question) {
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     const args = process.argv.slice(2);
-    if (args.some(arg => arg !== '--dry-run' && arg !== '--npm'))
-      throw new Error('usage: pnpm release [--npm] [--dry-run]');
+    if (args.some(arg => arg !== '--dry-run')) throw new Error('usage: pnpm release [--dry-run]');
     await release({
       dir: fileURLToPath(new URL('..', import.meta.url)),
       run: realRun,
       dryRun: args.includes('--dry-run'),
-      npm: args.includes('--npm'),
       ask,
       sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     });

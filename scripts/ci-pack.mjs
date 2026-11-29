@@ -6,8 +6,7 @@ import { monotonic } from './ci-publish.mjs';
 import { integrity, npm, published } from './npm-publish.mjs';
 import { pack, pnpm } from './pack.mjs';
 import { caller, remoteTags, run as realRun } from './prepare.mjs';
-import { checks, noNotes, notesOf, overview, privateProblem, zeroProblem } from './release.mjs';
-import { shared } from './version.mjs';
+import { checks, noNotes, notesOf, overview, privateProblem, versionOf, zeroProblem } from './release.mjs';
 
 const MAIN = 'refs/heads/main';
 
@@ -29,12 +28,7 @@ export async function ciPack({
     throw new Error(
       `pnpm release confirmed ${confirmed || 'no commit'}, and this run is on ${commit}: main moved after the confirmation, so run pnpm release again`,
     );
-  let version;
-  try {
-    version = shared(dir);
-  } catch (error) {
-    throw new Error(`${error.message}; give them one version with pnpm release:prepare on main`);
-  }
+  const version = versionOf(dir);
   for (const problem of [zeroProblem(version), privateProblem(dir, commit)])
     if (problem) throw new Error(problem);
   const notes = notesOf(dir, version);

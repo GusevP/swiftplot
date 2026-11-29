@@ -6,8 +6,17 @@ import { describe, sha256, SUMS } from './check-tarballs.mjs';
 import { ciPack } from './ci-pack.mjs';
 import { integrity } from './npm-publish.mjs';
 import { run as realRun } from './prepare.mjs';
-import { tarballName } from './release.mjs';
-import { ciRun, fakeGh, fakeNpm, fakeNpmInstall, fakePnpm, NAMES, sh, workspaceRepo } from './testing.mjs';
+import {
+  ciRun,
+  fakeGh,
+  fakeNpm,
+  fakeNpmInstall,
+  fakePnpm,
+  NAMES,
+  sh,
+  tarballName,
+  workspaceRepo,
+} from './testing.mjs';
 
 const REPO = 'GusevP/swiftplot';
 const PACKAGES = Object.values(NAMES);
