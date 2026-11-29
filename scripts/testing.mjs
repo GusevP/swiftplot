@@ -108,11 +108,13 @@ export function github(state, now) {
     const run = m && url.searchParams.get('filter') === 'latest' && runs.find(run => run.id === Number(m[1]));
     if (run)
       return {
-        jobs: Object.entries(Object.assign({}, ...run.attempts.map(a => a.jobs))).map(([name, conclusion]) => ({
-          name,
-          status: conclusion ? 'completed' : 'in_progress',
-          conclusion,
-        })),
+        jobs: Object.entries(Object.assign({}, ...run.attempts.map(a => a.jobs))).map(
+          ([name, conclusion]) => ({
+            name,
+            status: conclusion ? 'completed' : 'in_progress',
+            conclusion,
+          }),
+        ),
       };
     return null;
   };
