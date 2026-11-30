@@ -1,10 +1,13 @@
 import type { Feature, Internals, Mark } from '../types.js';
-import { atX, reading, sampleOf, xsOf as xs } from './describe.js';
+import { atX, nearest, reading, sampleOf, xsOf as xs } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 
 const KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
-const HELP =
-  'Left and right arrows step along x, one row at a time with Shift. Page Up and Page Down jump, Home and End go to the ends, up and down arrows change series.';
+const ENDS = 'Page Up and Page Down jump, Home and End go to the ends, up and down arrows change series.';
+const HELP = {
+  x: `Left and right arrows step along x, one row at a time with Shift. ${ENDS}`,
+  nearest: `Left and right arrows step through the rows. ${ENDS}`,
+};
 
 /**
  * Keyboard and screen-reader access: the plot becomes a focusable group labelled by the chart's description,
@@ -22,7 +25,7 @@ export function accessible(t: Grouped): Feature {
     const live = doc.createElement('div');
     help.hidden = true;
     help.id = `swiftplot-${Math.random().toString(36).slice(2)}`;
-    help.textContent = HELP;
+    help.textContent = HELP[t.mode];
     live.style.cssText =
       'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
     live.setAttribute('aria-live', 'polite');
@@ -39,7 +42,12 @@ export function accessible(t: Grouped): Feature {
     let at: { k: Mark; row: number } | null = null;
     let [left, right, top, bottom] = [0, 0, 0, 0];
     let said = '';
-    const steppable = () => chart.marks().filter(k => k.sampleAtX && k.label !== undefined);
+    // In mode 'nearest' every mark that answers the row lookup is stepped row by row, as drawn.
+    const rowed = t.mode === 'nearest';
+    const steppable = () =>
+      chart.marks().filter(k => (rowed ? k.points : k.sampleAtX && k.label !== undefined));
+    const count = (k: Mark) => (rowed ? k.points : xs(k).length);
+    const pos = (k: Mark, i: number) => (rowed ? i : chart.xPx(xs(k)[i]!));
     // A row's own value, so two rows at one x read apart.
     const valueOf = (k: Mark, i: number) => reading(chart, k, sampleOf(k, i)) ?? NaN;
     const bounds = () => {
@@ -55,31 +63,32 @@ export function accessible(t: Grouped): Feature {
     };
     const anchor = (k: Mark, i: number) => {
       const hit = chart.row(k, i);
-      if (hit) return { hit, px: hit.px, py: hit.py };
+      if (hit || rowed) return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };
       const s = sampleOf(k, i);
       const y = typeof s === 'number' ? s : s?.y2;
       return { hit, px: chart.xPx(xs(k)[i]!), py: y === undefined ? NaN : chart.yPx(y, chart.yAxis(k)) };
     };
     const drawn = (k: Mark, i: number) => {
+      if (rowed) return chart.row(k, i) !== null;
       const { px, py } = anchor(k, i);
       return px >= left && px <= right && py >= top && py <= bottom && Number.isFinite(valueOf(k, i));
     };
     /**
-     * The first drawn row from `from` in `dir` at least `px` pixels away, else the last drawn one there,
-     * with the least and greatest value of the drawn rows passed over on the way.
+     * The first drawn row from `from` in `dir` at least `px` pixels away (rows in mode 'nearest'), else the last drawn one
+     * there, with the least and greatest value of the drawn rows passed over on the way.
      */
     const go = (k: Mark, from: number, dir: 1 | -1, px: number) => {
-      const x = xs(k);
-      const start = chart.xPx(x[from]!);
+      const start = pos(k, from);
       let to = -1;
       let lo = Infinity;
       let hi = -Infinity;
       let passed = [lo, hi] as const;
-      for (let i = from + dir; i >= 0 && i < x.length; i += dir) {
+      for (let i = from + dir; i >= 0 && i < count(k); i += dir) {
         if (!drawn(k, i)) continue;
         to = i;
         passed = [lo, hi];
-        if (!(Math.abs(chart.xPx(x[i]!) - start) < px)) break;
+        if (!(Math.abs(pos(k, i) - start) < px)) break;
+        if (rowed) continue;
         const v = valueOf(k, i);
         lo = Math.min(lo, v);
         hi = Math.max(hi, v);
@@ -87,7 +96,10 @@ export function accessible(t: Grouped): Feature {
       return to < 0 ? null : { row: to, passed };
     };
     const heard = (k: Mark, row: number) => {
-      if (t.mode !== 'x') return [];
+      if (t.mode === 'nearest') {
+        const placed = chart.row(k, row);
+        return placed ? [nearest(chart, t, { ...placed, mark: k }).text] : [];
+      }
       const { title, rows } = atX(chart, t, xs(k)[row]!, undefined, { mark: k, row });
       return [title, ...rows.map(l => `${l.label}: ${l.value}`)];
     };
@@ -106,16 +118,16 @@ export function accessible(t: Grouped): Feature {
       passed?: readonly [number, number] | null,
       named?: boolean,
     ) => {
-      if (t.mode !== 'x') return;
       const k = list[s]!;
-      const label = k.label!;
-      const on = chart.yAxis(k);
-      const format = (v: number) => t.value(v, on, label, k.group ?? label);
+      const label = k.label;
       const lines = heard(k, row);
       said = lines.join('\n');
-      if (named) lines.unshift(label);
-      if (passed && passed[0] <= passed[1])
+      if (named && label !== undefined) lines.unshift(label);
+      if (t.mode === 'x' && passed && passed[0] <= passed[1]) {
+        const on = chart.yAxis(k);
+        const format = (v: number) => t.value(v, on, label!, k.group ?? label!);
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
+      }
       at = { k, row };
       tell(lines);
       chart.keyed = point;
@@ -126,7 +138,7 @@ export function accessible(t: Grouped): Feature {
       const was = at?.k;
       const k =
         was && (list.find(k => k === was) ?? list.find(k => was.key !== undefined && k.key === was.key));
-      return k && at!.row < xs(k).length ? { k, row: at!.row } : null;
+      return k && at!.row < count(k) ? { k, row: at!.row } : null;
     };
     const point: NonNullable<Internals['keyed']> = () => {
       const p = found();
@@ -158,9 +170,8 @@ export function accessible(t: Grouped): Feature {
         const k = list[j]!;
         let best = -1;
         let gap = Infinity;
-        const x = xs(k);
-        for (let i = 0; i < x.length; i++) {
-          const d = Math.abs(chart.xPx(x[i]!) - px);
+        for (let i = 0; i < count(k); i++) {
+          const d = Math.abs((rowed ? (chart.row(k, i)?.px ?? NaN) : pos(k, i)) - px);
           if (d < gap && drawn(k, i)) [best, gap] = [i, d];
         }
         if (best >= 0) return say(list, j, best, null, true);
@@ -177,7 +188,8 @@ export function accessible(t: Grouped): Feature {
         chart.keyed = null;
         return chart.sync();
       }
-      const list = t.mode === 'x' ? steppable() : [];
+      // A mark with no row drawn is passed by, so a key with nowhere to go scrolls the page.
+      const list = rowed ? steppable().filter(k => go(k, -1, 1, 0)) : steppable();
       if (!KEYS.includes(e.key) || !list.length) return;
       e.preventDefault();
       const m = bounds();
@@ -188,16 +200,17 @@ export function accessible(t: Grouped): Feature {
       const dir = e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'ArrowUp' ? -1 : 1;
       if (!at || e.key === 'Home' || e.key === 'End') {
         const back = e.key === 'End';
-        const end = (j: number) => go(list[j]!, back ? xs(list[j]!).length : -1, back ? -1 : 1, 0);
+        const end = (j: number) => go(list[j]!, back ? count(list[j]!) : -1, back ? -1 : 1, 0);
         let j = s;
         let to = end(j);
         while (!at && !to && ++j < list.length) to = end(j);
         if (to) say(list, j, to.row);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        across(list, s, dir, chart.xPx(xs(k)[at.row]!));
+        across(list, s, dir, anchor(k, at.row).px);
       } else {
         const page = e.key === 'PageUp' || e.key === 'PageDown';
-        const to = go(k, at.row, dir, page ? (edge - m.left) / 10 : e.shiftKey ? 0 : 1);
+        const far = rowed ? Math.max(1, k.points / 10) : (edge - m.left) / 10;
+        const to = go(k, at.row, dir, page ? far : e.shiftKey ? 0 : 1);
         if (to) say(list, s, to.row, to.passed);
       }
     };

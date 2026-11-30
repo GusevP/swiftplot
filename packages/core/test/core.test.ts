@@ -12230,7 +12230,7 @@ test.each<[string, Partial<Options> & Pick<Options, 'marks'>, [number, number]]>
 });
 
 const lastMark = (chart: Internals) => chart.marks().at(-1)!;
-test.each<[string, Partial<Options> & Pick<Options, 'marks'>, number[], number[]]>([
+const ROW_MARKS: [string, Partial<Options> & Pick<Options, 'marks'>, number[], number[]][] = [
   ['arcs', { frame: 'polar', marks: [arcs({ values: [1, 0, 2], colors: [RED, BLUE] })] }, [0, 2], [1]],
   ['bar', { marks: [bar({ x1: [1, 4, 7], x2: [3, 6, 9], y: [0.5, NaN, 0.8], color: RED })] }, [0, 2], [1]],
   [
@@ -12328,7 +12328,8 @@ test.each<[string, Partial<Options> & Pick<Options, 'marks'>, number[], number[]
     [0],
     [1],
   ],
-])(
+];
+test.each(ROW_MARKS)(
   'the row lookup of %s gives what a hit at its pixel gives, and null for a row not drawn',
   (_, options, rows, missing) => {
     const { chart } = internalsOf(options);
@@ -12825,4 +12826,101 @@ test('a key press lets a pinned tooltip go', async () => {
   expect(tipText(el)[0]).toBe('x=2');
   await keys('{Escape}');
   expect(tipOf(el)()).toBe(false);
+});
+
+const nearText = {
+  mode: 'nearest',
+  text: (label: string, x: number, y: number, row?: number) => `${label} ${x} ${y} row ${row}`,
+} as const;
+
+test.each<(typeof ROW_MARKS)[number]>([
+  ...ROW_MARKS,
+  [
+    'tick scatter',
+    { marks: [ticks({ x: [2, 5, 20, 8], y: [0.5, 0.25, 0.5, 0.75], size: 3, color: RED })] },
+    [0, 1, 3],
+    [2],
+  ],
+])(
+  "a11y() steps the rows of %s in order, passing those not drawn, and reads the tooltip's text there",
+  async (_, options, rows) => {
+    const onHover = vi.fn<(hover: Hover | null) => void>();
+    const { el, chart } = internalsOf({ ...options, onHover, use: [tooltip(nearText), a11y(nearText)] });
+    const mark = chart.marks().find(k => chart.row(k, rows[0]!) !== null)!;
+    groupOf(el).focus();
+    const step = async (key: string, i: number) => {
+      expect(await keys(key)).toBe(true);
+      const placed = chart.row(mark, i)!;
+      expect(said(el)).toEqual([nearest(chart, nearText, { ...placed, mark }).text]);
+      expect(said(el)[0]).toMatch(new RegExp(` row ${i}$`));
+      expect(tipText(el)).toEqual(said(el));
+      const hover = onHover.mock.lastCall![0]!;
+      expect([hover.px, hover.py]).toEqual([placed.px, placed.py]);
+      expect(hover.hit).toMatchObject({ row: i, x: placed.x, y: placed.y, mark: { color: mark.color } });
+      expect(ringAt(el)).toEqual([expect.closeTo(placed.px, 1), expect.closeTo(placed.py, 1)]);
+    };
+    for (const i of rows) await step('{ArrowRight}', i);
+    await step('{ArrowRight}', rows.at(-1)!);
+    for (const i of rows.slice(0, -1).reverse()) await step('{ArrowLeft}', i);
+    await step('{End}', rows.at(-1)!);
+    await step('{Home}', rows[0]!);
+  },
+);
+
+test.each([2, 20_000])(
+  'two of %i dots on one pixel are two key steps, and onHover reports each row',
+  async n => {
+    const onHover = vi.fn<(hover: Hover | null) => void>();
+    const { el } = internalsOf({ marks: [pile(n)], onHover, use: [a11y(nearText)] });
+    groupOf(el).focus();
+    const row = () => onHover.mock.lastCall![0]!.hit;
+    await keys('{ArrowRight}');
+    expect(row()).toMatchObject({ row: 0, px: 100, py: 100 });
+    await keys('{ArrowRight}');
+    expect(row()).toMatchObject({ row: 1, px: 100, py: 100 });
+    expect(said(el)).toEqual([' 5 0.5 row 1']);
+    await keys('{ArrowLeft}');
+    expect(row()).toMatchObject({ row: 0, px: 100, py: 100 });
+  },
+);
+
+test('a11y() in mode nearest passes a row that is not drawn, pages a tenth of the rows and changes mark with up and down', async () => {
+  const el = host();
+  const x = Array.from({ length: 21 }, (_, i) => i / 2);
+  plot(el, {
+    ...frame,
+    marks: [
+      dots({ x, y: x.map((_, i) => (i === 3 ? NaN : 0.5)), r: x.map(() => 3), color: RED, label: 'p' }),
+      dots({ x: [1, 2], y: [0.25, 0.25], r: [3, 3], color: BLUE, label: 'q' }),
+    ],
+    use: [a11y(nearText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}', '{ArrowRight}');
+  expect(said(el)).toEqual(['p 1 0.5 row 2']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 2 0.5 row 4']);
+  await keys('{PageUp}');
+  expect(said(el)).toEqual(['p 3.5 0.5 row 7']);
+  await keys('{PageDown}');
+  expect(said(el)).toEqual(['p 2 0.5 row 4']);
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['q', 'q 2 0.25 row 1']);
+  expect(await keys('{ArrowDown}')).toBe(true);
+  expect(said(el)).toEqual(['q', 'q 2 0.25 row 1']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['p', 'p 2 0.5 row 4']);
+});
+
+test('a11y() over a mark that answers neither lookup keeps the labelled group, with no stepping', async () => {
+  const el = host();
+  plot(el, { ...frame, description: 'Flat', marks: [flat(0.5)], use: [a11y(nearText)] });
+  const group = groupOf(el);
+  group.focus();
+  expect(document.activeElement).toBe(group);
+  expect(group.getAttribute('aria-label')).toBe('Flat');
+  expect(await keys('{ArrowRight}')).toBe(false);
+  expect(await keys('{End}')).toBe(false);
+  expect(said(el)).toEqual([]);
+  expect(ringAt(el)).toBeNull();
 });
