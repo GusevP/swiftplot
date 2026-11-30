@@ -7184,6 +7184,19 @@ test('an accessor with a label is named by it; a labelled field that is not one 
   expect(unlabelled).toMatch(
     /^lineChart: y \{"field":"dau"\} .+\. The fields are date \(time\), dau \(number\), mau \(number\)\. Pass y as one of these fields\.$/,
   );
+
+  const line = lineChart(host(), { data: DAU, ...BOX, y: 'dau' });
+  expect(() => line.update({ data: DAU, ...BOX, y: { field: 'dau' } as never })).toThrow(
+    /y \{"field":"dau"\}/,
+  );
+  const radar = radarChart(host(), { data: LABELLED_DATA, ...BOX, x: 'name', y: 'a' });
+  expect(() => radar.update({ data: LABELLED_DATA, ...BOX, x: 'name', y: { field: 'a' } as never })).toThrow(
+    /y \{"field":"a"\}/,
+  );
+  const combo = comboChart(host(), { data: DAU, ...BOX, lines: 'dau' });
+  expect(() => combo.update({ data: DAU, ...BOX, lines: { field: 'dau' } as never })).toThrow(
+    /lines \{"field":"dau"\}/,
+  );
 });
 
 test('a labelled accessor named like a field toggles apart from it, and with series the ids are the groups', () => {

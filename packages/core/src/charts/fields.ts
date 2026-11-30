@@ -43,10 +43,11 @@ export const list = <T>(f: T | readonly T[] | undefined): readonly T[] =>
   f === undefined ? [] : Array.isArray(f) ? f : [f as T];
 
 const quote = (f: string) => `"${f}"`;
+const BARE = Symbol('bare');
 
 /** What a list of labelled fields gives a memo: field and label apart, as an inline object is new on every update. */
 export const keysOf = <F>(f: Labelled<F> | readonly Labelled<F>[] | undefined) =>
-  list(f).flatMap(g => (isLabelled(g) ? [g.field, g.label] : [g, undefined]));
+  list(f).flatMap((g): unknown[] => (isLabelled(g) ? [g.field, g.label] : [g, BARE]));
 
 const isLabelled = <F>(f: Labelled<F>): f is { field: F; label: string } =>
   typeof f === 'object' && f !== null;

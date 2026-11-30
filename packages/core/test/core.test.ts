@@ -695,6 +695,31 @@ test('with an x tooltip a bar under the pointer is focused, as a line near it is
   expect(pixel(el, 80, 10)[3]).toBeLessThan(100);
 });
 
+test('the x tooltip calls the methods of a class instance on it', () => {
+  class Tip {
+    mode = 'x' as const;
+    unit = 'u';
+    title(x: number) {
+      return `x=${x.toFixed(0)}${this.unit}`;
+    }
+    value(y: number) {
+      return `${y.toFixed(1)}${this.unit}`;
+    }
+    snap() {
+      return 5;
+    }
+  }
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 5], y: [0.2, 0.8], curve: 'step', color: RED, label: 'S' })],
+    use: [tooltip(new Tip())],
+  });
+  const root = hover(el, 70, 50);
+  expect(root.innerText).toContain('x=5u');
+  expect(root.innerText).toContain('S: 0.8u');
+});
+
 test('the x tooltip lists the sample of each line at the pointer', () => {
   const el = host();
   plot(el, {

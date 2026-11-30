@@ -40,8 +40,13 @@ const FOCUS_PX = 30;
 export function tooltip(t: TooltipOptions): Feature {
   return grouped(
     t.mode === 'x'
-      ? { ...t, value: (y, axis, label) => t.value(y, axis, label) }
-      : { ...t, text: (label, x, y, row) => t.text(label, x, y, row) },
+      ? {
+          mode: 'x',
+          title: x => t.title(x),
+          value: (y, axis, label) => t.value(y, axis, label),
+          ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+        }
+      : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) },
   );
 }
 
