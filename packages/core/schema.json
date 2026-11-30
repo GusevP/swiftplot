@@ -4074,8 +4074,25 @@
           "type": "number"
         },
         "center": {
-          "description": "Text in the middle of the donut, or a function of the total of the positive values. A share it would cover is dropped; with `inner` 0 it is drawn over the slices.",
-          "type": "string"
+          "description": "Text in the middle of the donut, a value over a caption, or a function of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "caption": {
+                  "type": "string"
+                }
+              },
+              "required": ["value"],
+              "additionalProperties": false
+            }
+          ]
         }
       },
       "anyOf": [

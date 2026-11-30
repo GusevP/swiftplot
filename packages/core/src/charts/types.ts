@@ -2,6 +2,7 @@ import type { AnimateOptions } from '../features/animate.js';
 import type { BrushOptions } from '../features/brush.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { ZoomOptions } from '../features/zoom.js';
+import type { Center } from '../marks/arcs.js';
 import type { LineOptions } from '../marks/line.js';
 import type { Nested } from '../marks/tree.js';
 import type { Gradient, Paint } from '../paint.js';
@@ -380,10 +381,11 @@ export type PieProps<D> = PartProps<D> & {
   /** Each slice starts at this opacity, from 0 to 1, and reaches its full colour at its end; solid when left out. */
   sweep?: number;
   /**
-   * Text in the middle of the donut, or a function of the total of the positive values. A share it
-   * would cover is dropped; with `inner` 0 it is drawn over the slices.
+   * Text in the middle of the donut, a value over a caption, or a function of the total of the
+   * positive values that returns either. A share it would cover is dropped; with `inner` 0 it is
+   * drawn over the slices, though one with a caption needs a hole tall enough for both lines.
    */
-  center?: string | ((total: number) => string);
+  center?: string | Center | ((total: number) => string | Center);
 };
 export type FunnelProps<D> = PartProps<D> & {
   /** Writes each stage's name and its share of the first stage. @default true */

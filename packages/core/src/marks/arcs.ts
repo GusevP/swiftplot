@@ -1,8 +1,14 @@
 import { rgba } from '../gl.js';
-import { textWidth } from '../text.js';
+import { TWO_LINES, textWidth } from '../text.js';
 import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { Path } from '../blank.js';
+
+/** A donut's centre on two lines: the value, in a larger font, over its caption. */
+export type Center = {
+  value: string;
+  caption?: string;
+};
 
 /**
  * Slices of a pie, or of a ring, for a polar frame. They start at 12 o'clock and run clockwise,
@@ -20,10 +26,11 @@ export type ArcsOptions = {
   /** Text on each slice that has room for it: true for its share as a percentage, or your own. */
   text?: true | ((row: number, share: number) => string);
   /**
-   * Text in the middle, or a function of the total of the values drawn. It is kept over any slice
-   * label it would cover, and with `inner` 0 it is drawn over the slices.
+   * Text in the middle, a value over a caption, or a function of the total of the values drawn
+   * that returns either. It is kept over any slice label it would cover, and with `inner` 0 it is
+   * drawn over the slices; one with a caption is left out where the hole is too short for both lines.
    */
-  center?: string | ((total: number) => string);
+  center?: string | Center | ((total: number) => string | Center);
   /**
    * Each slice starts at this opacity and reaches its full colour at its end, clockwise. Where
    * the browser has no conic gradient the slices stay solid.
@@ -113,9 +120,14 @@ export function arcs(o: ArcsOptions): Mark {
       const said = o.text === true ? (_: number, share: number) => `${Math.round(share * 100)}%` : o.text;
       const within = (i: number, x: number, y: number, w: number, h: number) =>
         inRing([cx, cy, hole, outer, ends[i - 1] ?? 0, ends[i]!], x, y, w, h);
-      const middle = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
+      const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
+      const [middle, caption] = typeof given === 'object' ? [given.value, given.caption] : [given];
+      const centre =
+        !middle || (caption && 2 * hole < TWO_LINES * dpr)
+          ? []
+          : [{ x: cx, y: cy, text: middle, ...(caption && { caption }), priority: Infinity }];
       const labels = [
-        ...(middle ? [{ x: cx, y: cy, text: middle, priority: Infinity }] : []),
+        ...centre,
         ...(!said
           ? []
           : Array.from(ends, (end, i) => {

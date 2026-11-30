@@ -39,7 +39,7 @@ export type { BrushOptions } from './features/brush.js';
 export type { LegendOptions } from './features/legend.js';
 export type { TooltipOptions } from './features/tooltip.js';
 export type { ZoomOptions } from './features/zoom.js';
-export type { ArcsOptions } from './marks/arcs.js';
+export type { ArcsOptions, Center } from './marks/arcs.js';
 export type { AreaOptions } from './marks/area.js';
 export type { BarOptions } from './marks/bar.js';
 export type { BoxOptions } from './marks/box.js';

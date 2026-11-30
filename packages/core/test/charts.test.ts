@@ -4261,6 +4261,19 @@ test.each(partCharts)(
   },
 );
 
+test('pieChart sends nothing when its centre is replaced by an equal one', () => {
+  const el = host();
+  const data = visits();
+  const props = () =>
+    ({ data, value: 'visits', inner: 0.6, center: { value: '3', caption: 'in all' }, ...BOX }) as const;
+  const c = pieChart(el, props());
+  const spy = vi.spyOn(c.chart, 'update');
+  c.update(props());
+  expect(spy).not.toHaveBeenCalled();
+  c.update({ center: { value: '3', caption: 'all told' } });
+  expect(keysOf(spy)).toEqual([['marks']]);
+});
+
 test('pieChart, funnelChart and radialBarChart pass their own props to the mark', () => {
   const props = { data: visits(), value: 'visits' } as const;
   expect(partOf(pieChart.spec(props)).rest).toEqual({ key: 'pie', label: 'visits', text: true });
@@ -4275,6 +4288,10 @@ test('pieChart, funnelChart and radialBarChart pass their own props to the mark'
   });
   const total = (n: number) => `${n}`;
   expect(partOf(pieChart.spec({ ...props, center: total })).rest).toMatchObject({ center: total });
+  const centre = { value: '1 240', caption: 'users' };
+  expect(partOf(pieChart.spec({ ...props, center: centre })).rest).toMatchObject({ center: centre });
+  const both = () => centre;
+  expect(partOf(pieChart.spec({ ...props, center: both })).rest).toMatchObject({ center: both });
   const fill = gradient(RED, BLUE);
   expect(partOf(funnelChart.spec(props)).rest).toEqual({ key: 'funnel', label: 'visits', text: true });
   expect(partOf(funnelChart.spec({ ...props, text: false, fill })).rest).toEqual({

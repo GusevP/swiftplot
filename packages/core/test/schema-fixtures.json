@@ -204,6 +204,25 @@
       "chart": "pie",
       "props": {
         "data": [
+          {
+            "page": "/",
+            "visits": 3
+          },
+          {
+            "page": "/docs",
+            "visits": 5
+          }
+        ],
+        "label": "page",
+        "value": "visits",
+        "inner": 0.6,
+        "center": { "value": "8", "caption": "visits" }
+      }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [
           ["a", 1],
           ["b", 2]
         ],

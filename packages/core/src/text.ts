@@ -1,6 +1,9 @@
 import { context } from './blank.js';
 
 export const FONT = '12px system-ui,sans-serif';
+/** A two-line label: the font size of its first line, and the height of both lines. */
+export const BIG_FONT = 20;
+export const TWO_LINES = 40;
 
 const PLAIN = /^[\d\s.,:%+−-]*$/;
 const widths = new Map<string, number>();

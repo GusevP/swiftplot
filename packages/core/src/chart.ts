@@ -5,7 +5,7 @@ import { owns, position, presses, released, strayed } from './features/pointer.j
 import { upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { FONT, textWidth } from './text.js';
+import { BIG_FONT, FONT, TWO_LINES, textWidth } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
   Axis,
@@ -362,7 +362,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   };
 
   // The marks' labels, as DOM in a layer made when the first one is asked for.
-  type Box = { l: number; t: number; r: number; b: number; text: string; color?: string };
+  type Box = { l: number; t: number; r: number; b: number; text: string; caption?: string; color?: string };
   let notes: HTMLDivElement | undefined;
   let noted = '[]';
   let boxes: (Box & { el: HTMLElement })[] = [];
@@ -371,9 +371,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const wanted = [...new Set(visible)].flatMap(k => cache.get(k)?.p.labels ?? []);
     const kept: Box[] = [];
     for (const label of wanted.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-      const [x, y, w] = [label.x / dpr, label.y / dpr, textWidth(label.text)];
+      const { text, caption } = label;
+      const [x, y] = [label.x / dpr, label.y / dpr];
+      const w = caption ? Math.max((textWidth(text) * BIG_FONT) / 12, textWidth(caption)) : textWidth(text);
+      const half = caption ? TWO_LINES / 2 : 8;
       const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
-      const box = { l, t: y - 8, r: l + w, b: y + 8, text: label.text, color: color(label.color) };
+      const box = { l, t: y - half, r: l + w, b: y + half, text, caption, color: color(label.color) };
       if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
       if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
       kept.push(box);
@@ -382,9 +385,21 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (key === noted) return;
     noted = key;
     boxes = kept.map(k => {
-      const el = doc.createElement('div');
-      el.textContent = k.text;
-      el.style.cssText = `position:absolute;white-space:nowrap;line-height:16px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+      const line = (text: string, css: string) => {
+        const e = doc.createElement('div');
+        e.textContent = text;
+        e.style.cssText = css;
+        return e;
+      };
+      const el = line(
+        k.caption ? '' : k.text,
+        `position:absolute;white-space:nowrap;line-height:16px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`,
+      );
+      if (k.caption)
+        el.append(
+          line(k.text, `font-size:${BIG_FONT}px;line-height:${TWO_LINES - 16}px`),
+          line(k.caption, 'line-height:16px'),
+        );
       if (k.color) el.style.color = k.color;
       return { ...k, el };
     });

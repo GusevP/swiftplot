@@ -4701,6 +4701,79 @@ test('the centre text outranks a slice label it would cover, and is drawn over a
   expect(labelsOf(wide).map(d => d.textContent)).toEqual(['wide enough to cover both']);
 });
 
+type Centre = Parameters<typeof arcs>[0]['center'];
+const fontSize = (d: HTMLElement) => parseFloat(getComputedStyle(d).fontSize);
+
+test('a donut centre with a caption draws its value over it in a larger font, and redraws on update', () => {
+  const el = host();
+  const ring = (center: Centre) => arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center });
+  const chart = plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [ring({ value: '1 240', caption: 'users' })],
+  });
+  const [value, caption] = labelsOf(el);
+  expect([value!.textContent, caption!.textContent]).toEqual(['1 240', 'users']);
+  expect(fontSize(value!)).toBeGreaterThan(fontSize(caption!));
+  expect(fontSize(caption!)).toBe(12);
+  const [v, c, at] = [value!, caption!, el].map(d => d.getBoundingClientRect());
+  expect(v!.bottom).toBeLessThanOrEqual(c!.top);
+  expect((v!.top + c!.bottom) / 2 - at!.top).toBeCloseTo(150, 0);
+  expect((v!.left + v!.right) / 2 - at!.left).toBeCloseTo(150, 0);
+  expect((c!.left + c!.right) / 2 - at!.left).toBeCloseTo(150, 0);
+  chart.update({ marks: [ring(total => ({ value: `${total}`, caption: 'in all' }))] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['2', 'in all']);
+  chart.update({ marks: [ring({ value: '2', caption: 'total' })] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['2', 'total']);
+  chart.update({ marks: [ring(() => 'All')] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['All']);
+});
+
+test('a donut centre without a caption is the string form, over a pie with no hole too', () => {
+  const html = (center: Centre, inner: number) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [arcs({ values: [1, 1], colors: [RED, BLUE], inner, center })],
+    });
+    return labelsOf(el).map(d => d.outerHTML);
+  };
+  for (const inner of [0, 0.6]) {
+    expect(html({ value: 'All' }, inner)).toHaveLength(1);
+    expect(html({ value: 'All' }, inner)).toEqual(html('All', inner));
+    expect(html(() => ({ value: 'All' }), inner)).toEqual(html('All', inner));
+  }
+});
+
+test('a donut centre with a caption drops a share either line covers, and is left out of a hole too short for it', () => {
+  const texts = (center: Centre, inner = 0.4) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [arcs({ values: [1, 1], colors: [RED, BLUE], text: true, inner, center })],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  expect(texts({ value: '7', caption: 'users' })).toEqual(['7', 'users', '50%', '50%']);
+  expect(texts({ value: 'wide enough to cover both', caption: 'users' })).toEqual([
+    'wide enough to cover both',
+    'users',
+  ]);
+  expect(texts({ value: '7', caption: 'a caption wide enough to cover both of the shares' })).toEqual([
+    '7',
+    'a caption wide enough to cover both of the shares',
+  ]);
+  expect(texts({ value: '7', caption: 'users' }, 0.1)).toEqual(['50%', '50%']);
+  expect(texts({ value: '7', caption: 'users' }, 0)).toEqual(['50%', '50%']);
+  expect(texts('7', 0.1)).toEqual(['7', '50%', '50%']);
+  expect(texts({ value: '7' }, 0)).toEqual(['7', '50%', '50%']);
+});
+
 test('a funnel narrows stage by stage, names its stages and answers for the one under the pointer', () => {
   const el = host();
   let chart!: Internals;
