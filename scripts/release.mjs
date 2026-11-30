@@ -102,7 +102,7 @@ function busyRun(api) {
 
 const SETUP = "set it up as CONTRIBUTING.md's Releasing section says";
 
-export function environmentProblems(api) {
+function environmentProblems(api) {
   let env;
   try {
     env = api('environments/npm');

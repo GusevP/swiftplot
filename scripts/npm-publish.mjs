@@ -3,7 +3,7 @@ import { command } from './prepare.mjs';
 
 export const REGISTRY = 'https://registry.npmjs.org/';
 // A scope registry in the owner's npm config beats --registry for scoped names, so name both.
-export const REGISTRY_ARGS = ['--registry', REGISTRY, `--@swiftplot:registry=${REGISTRY}`];
+const REGISTRY_ARGS = ['--registry', REGISTRY, `--@swiftplot:registry=${REGISTRY}`];
 const SRI = /^sha512-[A-Za-z0-9+/]{86}==$/;
 
 export const npm = (env = process.env, platform = process.platform) =>

@@ -41,7 +41,7 @@ function differences(release, listing) {
 function draftProblem(release, listing, tag) {
   const unexpected = release.assets.filter(asset => !listing.some(f => f.name === asset.name));
   if (unexpected.length)
-    return `the draft release ${tag} has assets that are not expected: ${unexpected.map(a => JSON.stringify(a.name)).join(', ')}; delete them on GitHub and run again. Nothing was published`;
+    return `the draft release ${tag} has assets that are not expected: ${unexpected.map(a => JSON.stringify(a.name)).join(', ')}; delete them on GitHub and use "Re-run failed jobs"; the Release was not published`;
 }
 
 function publishedProblem({ release, listing, prerelease, tag, at, commit }) {
@@ -100,15 +100,12 @@ export function githubRelease({
   const tagAt = () => remoteTags(dir, run).get(version);
   const find = () => findRelease({ call, repo, tag });
 
-  const tagged = tagAt();
   let release = find();
-  if (tagged && tagged !== commit)
-    throw new Error(`the tag ${tag} on origin is on ${tagged}, not ${commit}; nothing was written`);
 
   const notesFile = join(temp, 'notes.md');
   writeFileSync(notesFile, notes);
 
-  if (!tagged) createTag({ dir, run, repo, version, commit, print });
+  createTag({ dir, run, repo, version, commit, print });
 
   if (!release) {
     print(`Creating the draft GitHub Release ${tag}.`);

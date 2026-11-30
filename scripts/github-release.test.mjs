@@ -248,7 +248,7 @@ test('an unexpected asset in the draft stops the command, names it and publishes
     assets: [...NAMES.map(s.asset), { name: 'notes.txt', bytes: Buffer.from('x') }],
   });
   const { writes, error } = s.go();
-  assert.match(error.message, /not expected: "notes\.txt".*Nothing was published/);
+  assert.match(error.message, /not expected: "notes\.txt".*the Release was not published/);
   assert.deepEqual(writes, []);
   assert.equal(s.state.releases[0].draft, true);
 });

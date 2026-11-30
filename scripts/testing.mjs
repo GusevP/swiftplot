@@ -331,7 +331,7 @@ export function fakeRegistry(state) {
 
 export const URL_OF_REPO = 'https://github.com/GusevP/swiftplot.git';
 export const NAMES = { core: 'swiftplot', react: '@swiftplot/react', vue: '@swiftplot/vue' };
-export function setVersion(dir, version, { isPrivate = false } = {}) {
+function setVersion(dir, version, { isPrivate = false } = {}) {
   for (const [folder, name] of Object.entries(NAMES)) {
     const peers = name === 'swiftplot' ? {} : { peerDependencies: { swiftplot: 'workspace:^' } };
     if (isPrivate) peers.private = true;
@@ -364,7 +364,7 @@ export function workspaceRepo(t, { version = '0.1.0', changelog, isPrivate } = {
   return { dir, origin, head: () => sh(dir, 'rev-parse', 'HEAD') };
 }
 
-export const walk = (dir, base = dir) =>
+const walk = (dir, base = dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
     entry.isDirectory()
       ? walk(join(dir, entry.name), base)
