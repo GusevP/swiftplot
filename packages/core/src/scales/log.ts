@@ -21,7 +21,7 @@ export type LogOptions = {
   base?: number;
   /** Real values, both above zero; 'nice' widens the extent of the data to whole powers of the base. @default 'nice' */
   domain?: Span | 'nice' | 'data';
-  /** The text of each tick, from its real value. @default String */
+  /** The text of each tick, from its real value; the chart's text for a number when left out. */
   format?: Axis['format'];
   /** Which marks the extent is taken from, as on any axis. @default 'shown' */
   fit?: Axis['fit'];
@@ -41,9 +41,9 @@ function col(this: LogAxis, values: Col): number[] | Float64Array {
   return Array.isArray(values) ? values.map(v => to(v, this)) : Float64Array.from(values, v => to(v, this));
 }
 
-function resolve(axis: Axis, extent: () => Span, room?: Room): Resolved {
+function resolve(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
   const base = baseOf(axis);
-  const format = axis.format ?? String;
+  const format = axis.format ?? number ?? String;
   closed(axis.domain, 'log() domain', 'a log scale');
   let [lo, hi] = typeof axis.domain === 'string' ? extent() : axis.domain;
   if (lo === hi) [lo, hi] = [lo - 0.5, hi + 0.5];

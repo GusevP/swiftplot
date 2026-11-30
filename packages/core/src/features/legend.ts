@@ -1,4 +1,4 @@
-import { textWidth } from '../text.js';
+import { numberText, textWidth } from '../text.js';
 import type { Feature } from '../types.js';
 
 const ROW = 20;
@@ -15,9 +15,9 @@ type Entry = {
 };
 
 /** The two ends of a domain to as few digits as tell them apart, and at least three. */
-function ends(lo: number, hi: number) {
+function ends(lo: number, hi: number, number: (v: number) => string) {
   for (let digits = 3; ; digits++) {
-    const said = [lo, hi].map(v => String(+v.toPrecision(digits)));
+    const said = [lo, hi].map(v => number(+v.toPrecision(digits)));
     if (said[0] !== said[1] || lo === hi || digits > 16) return said;
   }
 }
@@ -100,7 +100,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       // A strip is described by a few of its colours, which is also all the page is given of them.
       const strips = ramps.map(r => ({
         label: r.label,
-        ends: ends(r.lo, r.hi),
+        ends: ends(r.lo, r.hi, numberText(chart.locale())),
         colors: [0, 51, 102, 153, 204, 255].map(i => {
           const p = r.table[i]!;
           return `rgb(${p & 255},${(p >> 8) & 255},${(p >> 16) & 255})`;

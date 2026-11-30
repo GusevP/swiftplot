@@ -1,5 +1,5 @@
 import { scale } from '../scale.js';
-import { textWidth } from '../text.js';
+import { numberText, textWidth } from '../text.js';
 import type { Col, Label, Mark, View } from '../types.js';
 import { TURN } from './common.js';
 import { Path } from '../blank.js';
@@ -107,7 +107,7 @@ export function radar(o: RadarOptions): Mark[] {
         labels.push({
           x,
           y,
-          text: String(t),
+          text: numberText(view.locale)(t),
           align: 'start',
           color: view.theme.muted,
           priority: t === hi ? 0.5 : 0,

@@ -1,5 +1,5 @@
 import { rgba } from '../gl.js';
-import { textWidth } from '../text.js';
+import { percent, textWidth } from '../text.js';
 import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { Path } from '../blank.js';
@@ -76,7 +76,7 @@ export function arcs(o: ArcsOptions): Mark {
     points: n,
     channels: { x: [], y: [] },
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height }) {
+    prepare({ ctx, dpr, left, top, width, height, locale }) {
       const [cx, cy] = [left + width / 2, top + height / 2];
       const outer = Math.max(0, Math.min(width, height) / 2);
       const hole = outer * Math.max(0, Math.min(inner, 1));
@@ -118,7 +118,7 @@ export function arcs(o: ArcsOptions): Mark {
         const far = (hole + outer) / 2;
         return [cx + Math.cos(middle) * far, cy + Math.sin(middle) * far] as const;
       };
-      const said = o.text === true ? (_: number, share: number) => `${Math.round(share * 100)}%` : o.text;
+      const said = o.text === true ? (_: number, share: number) => percent(locale)(share) : o.text;
       const within = (i: number, x: number, y: number, w: number, h: number) =>
         inRing([cx, cy, hole, outer, ends[i - 1] ?? 0, ends[i]!], x, y, w, h);
       const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';

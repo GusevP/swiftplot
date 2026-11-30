@@ -2,7 +2,7 @@ import { radar } from '../marks/radar.js';
 import type { Col, Mark } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, formatNumber, namesOf } from './defaults.js';
+import { colorsFor, namesOf, numbersIn } from './defaults.js';
 import { idsOf, keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Base, Labelled } from './types.js';
@@ -59,18 +59,20 @@ const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
     return [{ ...grid!, key: 'radar-grid' }, ...rest];
   });
   const features = featuresOf({ ...p, zoom: false }, shapes.length);
-  const ref = memo<{ current?: Picked }>('tooltip', [], () => ({}));
-  ref.current = picked;
+  const shown = { ...picked, number: numbersIn(p.locale) };
+  const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
+  ref.current = shown;
   return {
     options: { ...sizeOf(p), theme, frame: 'polar', marks },
     features,
     use: () => {
-      ref.current = picked;
+      ref.current = shown;
       return install(features, {
         mode: 'nearest',
         text: (label, _x, v, row) => {
-          const spoke = ref.current!.axes[row!];
-          return `${spoke ? `${spoke} · ` : ''}${label}: ${Number.isFinite(v) ? formatNumber(v) : '–'}`;
+          const { axes: spokes, number } = ref.current!;
+          const spoke = spokes[row!];
+          return `${spoke ? `${spoke} · ` : ''}${label}: ${Number.isFinite(v) ? number(v) : '–'}`;
         },
       });
     },

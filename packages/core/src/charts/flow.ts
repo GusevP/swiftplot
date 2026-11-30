@@ -5,7 +5,7 @@ import { treemap, type TreemapOptions } from '../marks/treemap.js';
 import type { Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, formatNumber, namesOf } from './defaults.js';
+import { colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, SankeyProps, TreemapProps } from './types.js';
@@ -22,7 +22,8 @@ const SANKEY = 'sankeyChart';
 
 const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
 // Only finite sizes are added up, so a total that is not finite is a sum past the largest number.
-const formatTotal = (v: number) => (Number.isFinite(v) ? formatNumber(v) : 'over 1.79e+308');
+const formatTotal = (v: number, number: (v: number) => string) =>
+  Number.isFinite(v) ? number(v) : 'over 1.79e+308';
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
 
 /** Runs a step of the core, whose errors start with its own name, under the chart's. */
@@ -120,21 +121,22 @@ const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) => {
     ]);
   });
   const features = featuresOf({ ...p, zoom: false }, 0);
-  const ref = memo<{ current?: Links }>('tooltip', [], () => ({}));
-  ref.current = picked;
+  const shown = picked && { ...picked, number: numbersIn(p.locale) };
+  const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
+  ref.current = shown;
   return {
     options: { ...sizeOf(p), theme, frame: 'blank', marks },
     features,
     use: () => {
-      ref.current = picked;
+      ref.current = shown;
       return install(features, {
         mode: 'nearest',
         text: (_label, _x, _y, row) => {
-          const { nodes, source, target, value, totals } = ref.current!;
+          const { nodes, source, target, value, totals, number } = ref.current!;
           const link = row! - nodes.length;
           return link < 0
-            ? `${nodes[row!]}: ${formatTotal(totals[row!]!)}`
-            : `${nodes[source[link]!]} → ${nodes[target[link]!]}: ${formatNumber(worth(value[link]!))}`;
+            ? `${nodes[row!]}: ${formatTotal(totals[row!]!, number)}`
+            : `${nodes[source[link]!]} → ${nodes[target[link]!]}: ${number(worth(value[link]!))}`;
         },
       });
     },
@@ -191,20 +193,21 @@ function trees(
       ];
     });
     const features = featuresOf({ ...p, zoom: false }, 0);
-    const ref = memo<{ current?: Tree }>('tooltip', [], () => ({}));
-    ref.current = tree;
+    const shown = tree && { ...tree, number: numbersIn(p.locale) };
+    const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
+    ref.current = shown;
     return {
       options: { ...sizeOf(p), theme, frame, marks },
       features,
       use: () => {
-        ref.current = tree;
+        ref.current = shown;
         return install(features, {
           mode: 'nearest',
           text: (_label, _x, _y, row) => {
-            const { nodes, parent, totals } = ref.current!;
+            const { nodes, parent, totals, number } = ref.current!;
             const path: string[] = [];
             for (let i = row!; i >= 0; i = parent[i]!) path.push(nodes[i]!);
-            return `${path.reverse().join(' · ')}: ${formatTotal(totals[row!]!)}`;
+            return `${path.reverse().join(' · ')}: ${formatTotal(totals[row!]!, number)}`;
           },
         });
       },

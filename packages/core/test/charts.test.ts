@@ -6926,6 +6926,246 @@ test.each(EMPTY_KINDS)(
   },
 );
 
+const BIG = 1234.5;
+const ROWS = [
+  { x: 1000.25, a: BIG, b: 2345.75 },
+  { x: 2000.5, a: 2345.75, b: BIG },
+];
+const PARTS = {
+  data: [
+    { n: 'a', v: BIG },
+    { n: 'b', v: 2345.75 },
+  ],
+  label: 'n',
+  value: 'v',
+};
+const TREE = {
+  name: 'root',
+  children: [
+    { name: 'a', value: BIG },
+    { name: 'b', value: 2345.75 },
+  ],
+};
+const LOCALE_KINDS = [
+  ['lineChart', lineChart, { data: ROWS }],
+  ['areaChart', areaChart, { data: ROWS }],
+  ['barChart', barChart, { data: ROWS }],
+  ['scatterChart', scatterChart, { data: ROWS }],
+  ['comboChart', comboChart, { data: ROWS, bars: 'a' }],
+  ['pieChart', pieChart, PARTS],
+  ['funnelChart', funnelChart, PARTS],
+  ['radialBarChart', radialBarChart, PARTS],
+  [
+    'radarChart',
+    radarChart,
+    {
+      data: [
+        { f: 'a', y: BIG },
+        { f: 'b', y: 2345.75 },
+        { f: 'c', y: 1000.25 },
+      ],
+      x: 'f',
+      y: 'y',
+    },
+  ],
+  [
+    'heatmapChart',
+    heatmapChart,
+    {
+      data: [
+        { d: 'a', h: 'b', v: BIG },
+        { d: 'b', h: 'b', v: 1234.75 },
+      ],
+      x: 'd',
+      y: 'h',
+      value: 'v',
+    },
+  ],
+  ['histogramChart', histogramChart, { data: [1000.25, 1000.75, 1001.25] }],
+  ['boxPlotChart', boxPlotChart, { data: [BIG, 2345.75, 1000.25] }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    {
+      data: [{ t: 1000.5, o: BIG, h: 2345.75, l: 1000.25, c: 1500.5 }],
+      x: 't',
+      open: 'o',
+      high: 'h',
+      low: 'l',
+      close: 'c',
+    },
+  ],
+  ['sankeyChart', sankeyChart, { data: [{ source: 'a', target: 'b', value: BIG }] }],
+  ['treemapChart', treemapChart, { data: TREE }],
+  ['sunburstChart', sunburstChart, { data: TREE }],
+  ['mount', mount, { marks: [line({ x: [1000.25, 2000.5], y: [BIG, 2345.75], label: 'a', color: RED })] }],
+] as const;
+/** '_' for the no-break space ru-RU groups digits with. */
+const nb = (s: string) => s.replaceAll('_', '\u00a0');
+// The chart's text, then the tooltip's: recorded before locale existed, and in ru-RU.
+const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
+  lineChart: [
+    ['10001500200015002000xab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
+    ['1_0001_5002_0001_5002_000xab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+  ],
+  areaChart: [
+    ['100015002000010002000xab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
+    ['1_0001_5002_00001_0002_000xab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+  ],
+  barChart: [
+    ['1000.252000.5010002000xab', '1000.25 · b: 2,345.75'],
+    ['1000.252000.501_0002_000xab', '1000.25 · b: 2_345,75'],
+  ],
+  scatterChart: [
+    ['10001500200015002000xa', 'a: 2,000.5, 2,345.75'],
+    ['1_0001_5002_0001_5002_000xa', 'a: 2_000,5, 2_345,75'],
+  ],
+  comboChart: [
+    ['10001500200005001000150020002500xa', '1,000.25 / a: 1,234.5'],
+    ['1_0001_5002_00005001_0001_5002_0002_500xa', '1_000,25 / a: 1_234,5'],
+  ],
+  pieChart: [
+    ['ab66%34%', 'b: 2,345.75'],
+    ['ab66_%34_%', 'b: 2_345,75'],
+  ],
+  funnelChart: [
+    ['aba 100%b 190%', 'a: 1,234.5'],
+    ['aba 100_%b 190_%', 'a: 1_234,5'],
+  ],
+  radialBarChart: [
+    ['abab', 'a: 1,234.5'],
+    ['abab', 'a: 1_234,5'],
+  ],
+  radarChart: [
+    ['abc25001000', 'a · y: 1,234.5'],
+    ['abc2_5001_000', 'a · y: 1_234,5'],
+  ],
+  heatmapChart: [
+    ['abbdhv 1234.51234.8', 'a · b · v: 1,234.5'],
+    ['abbdhv 1_234,51_234,8', 'a · b · v: 1_234,5'],
+  ],
+  histogramChart: [
+    ['1000.5100100.20.40.60.81valuecount', '1,000.25 – 1,000.58 · count: 1'],
+    ['1_000,51_00100,20,40,60,81valuecount', '1_000,25 – 1_000,58 · count: 1'],
+  ],
+  boxPlotChart: [
+    ['100015002000value', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
+    ['1_0001_5002_000value', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
+  ],
+  candlestickChart: [
+    ['10001000.51001100015002000t', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
+    [
+      '1_0001_000,51_0011_0001_5002_000t',
+      '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5',
+    ],
+  ],
+  sankeyChart: [
+    ['ab', 'a: 1,234.5'],
+    ['ab', 'a: 1_234,5'],
+  ],
+  treemapChart: [
+    ['ba', 'root · b: 2,345.75'],
+    ['ba', 'root · b: 2_345,75'],
+  ],
+  sunburstChart: [
+    ['rootba', 'root · b: 2,345.75'],
+    ['rootba', 'root · b: 2_345,75'],
+  ],
+  mount: [
+    ['1000150020001200140016001800200022002400', ''],
+    ['1_0001_5002_0001_2001_4001_6001_8002_0002_2002_400', ''],
+  ],
+};
+/** The chart's text, then the tooltip's at the first point, scanning the chart in rows, where one shows. */
+const textsOf = (el: HTMLElement) => {
+  const all = [...el.firstElementChild!.children]
+    .filter(c => (c as HTMLElement).style.zIndex !== '100')
+    .map(c => c.textContent)
+    .join('');
+  for (let y = 5; y < 200; y += 5)
+    for (let x = 5; x < 300; x += 5) {
+      hover(el, x, y);
+      const rows = tipRows(el);
+      if (!rows) return [all, ''];
+      if (tipOf(el)()) return [all, rows.join(' / ')];
+    }
+  return [all, ''];
+};
+
+test.each(LOCALE_KINDS)(
+  '%s with no locale writes every number as before it had one',
+  (name, chart, props) => {
+    const el = host();
+    (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![0]);
+  },
+);
+
+test.each(LOCALE_KINDS)(
+  "%s with a locale writes ticks, values, shares and edges in that locale's separators",
+  (name, chart, props) => {
+    const el = host();
+    (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, locale: 'ru-RU', ...props });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![1]!.map(nb));
+  },
+);
+
+test('update({ locale }) writes the numbers again without new data, and as before once it goes', () => {
+  for (const [name, chart, props] of LOCALE_KINDS.filter(([n]) => n === 'lineChart' || n === 'pieChart')) {
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    c.update({ locale: 'ru-RU' });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![1]!.map(nb));
+    c.update({ locale: undefined });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![0]);
+  }
+});
+
+test('a format the app passes wins over the locale, and dates are written as without one', () => {
+  const format = (v: number) => `${v} u`;
+  const data = days(3, i => ({ a: BIG + i }));
+  const [plain, ru] = [host(), host()];
+  for (const [el, locale] of [
+    [plain, undefined],
+    [ru, 'ru-RU'],
+  ] as const)
+    lineChart(el, { width: 300, height: 200, animate: false, data, locale, yAxis: { format } });
+  const [text, tip] = textsOf(ru);
+  expect(text).toContain('1234.5 u');
+  expect(tip).toMatch(/a: 1234\.5\d* u/);
+  expect(text).toContain('Jan');
+  expect([text, tip]).toEqual(textsOf(plain));
+});
+
+test('an error message writes its numbers as in en-US whatever the locale', () => {
+  expect(() => histogramChart(host(), { locale: 'ru-RU', data: [1, 2], bins: 2_000_000 })).toThrow(
+    '2,000,000 bins are over the limit of 1,000,000',
+  );
+});
+
+test('adjacent histogram bins keep edges apart in a locale', () => {
+  const el = host();
+  histogramChart(el, {
+    width: 300,
+    height: 200,
+    margin: ZERO,
+    animate: false,
+    locale: 'ru-RU',
+    data: [1000, 1000.001, 1000.002, 1000.003],
+    bins: [1000, 1000.001, 1000.002, 1000.003],
+  });
+  const tips = new Set<string>();
+  for (let x = 2; x < 300; x += 4) {
+    hover(el, x, 195);
+    if (tipOf(el)()) tips.add(tipRows(el)![0]!);
+  }
+  expect([...tips]).toEqual([
+    nb('1_000 – 1_000,001 · count: 1'),
+    nb('1_000,001 – 1_000,002 · count: 1'),
+    nb('1_000,002 – 1_000,003 · count: 2'),
+  ]);
+});
+
 test('empty stays shown over a rule label that covers it', () => {
   const el = host();
   const text = 'a rule label that reaches past the middle';

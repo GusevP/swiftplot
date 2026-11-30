@@ -15,7 +15,7 @@ import type { Theme } from '../theme.js';
 import type { Axis, Col, Mark } from '../types.js';
 import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { bandTitle, colorsFor, DAY, formatNumber, namesOf, spacing, timeTitle } from './defaults.js';
+import { bandTitle, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
 import type {
@@ -490,10 +490,11 @@ export function xy(
       return bars ? [...drawn, ...errors] : [...errors, ...drawn];
     });
 
+    const number = numbersIn(p.locale);
     const titled =
       !bars && ax.kind === 'time' && p.tooltip !== false
         ? memo('timeTitle', [ys, utc], () => timeTitle([...new Set(ys.map(r => r.x))], utc))
-        : formatNumber;
+        : number;
     const snapped =
       kind !== 'bar' && (combo || cumulative) && p.tooltip !== false
         ? memo('snapped', [ys], () => {
@@ -510,7 +511,7 @@ export function xy(
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
         const a = axis === 'y2' ? p.y2Axis : ya;
-        const format = a?.format ?? formatNumber;
+        const format = a?.format ?? number;
         if (a?.scale !== 'log') return format(v);
         const on = axis === 'y2' ? y2! : y;
         // A value back from its logarithm is off by a few ulps, so a row's own value is looked up.
@@ -538,7 +539,7 @@ export function xy(
           const r = placed.find(r => r.name === id);
           const own = r?.y[row];
           if (own === undefined || !Number.isFinite(own)) return '';
-          const format = (r!.yAxis ? p.y2Axis : ya)?.format ?? formatNumber;
+          const format = (r!.yAxis ? p.y2Axis : ya)?.format ?? number;
           return ` (${own < 0 ? '' : '+'}${format(own)})`;
         },
       }),

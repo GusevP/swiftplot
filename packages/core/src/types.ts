@@ -15,6 +15,7 @@ export type View = {
   dpr: number;
   ctx: CanvasRenderingContext2D;
   theme: Theme;
+  locale?: Options['locale'];
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -176,9 +177,15 @@ export type Axis = {
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
-   * called; and the room there is for ticks. It runs again whenever that room may have changed.
+   * called; the room there is for ticks; and the chart's text for a number, for an axis with no `format` of its
+   * own. It runs again whenever that room may have changed.
    */
-  scale?(axis: Axis, extent: () => [number, number], room?: Room): Resolved;
+  scale?(
+    axis: Axis,
+    extent: () => [number, number],
+    room?: Room,
+    number?: (value: number) => string,
+  ): Resolved;
   /**
    * Which marks the extent is taken from: those shown (the default), or all of them, hidden or not.
    * 'window', on a y axis with an automatic domain, takes it from the shown marks inside the x window
@@ -269,6 +276,12 @@ export type Options = {
    * the labelled marks. The data itself is not exposed.
    */
   description?: string;
+  /**
+   * The locale numbers are written in, as `Intl.NumberFormat` takes it: the ticks of a linear or log() axis, the shares
+   * arcs() and funnel() write, the rings of radar() and the ends of a legend's colour strip. Dates and an axis's own
+   * `format` are left as they are. Left out, they are written as `String` writes them, and shares as a whole percent.
+   */
+  locale?: string | readonly string[];
   /** Opacity multiplier for every other group while one is focused. @default 1 */
   dim?: number;
   /** `light` when left out. Replaced by another object, CSS variables are read again, and the chart is restyled if a colour changed. */
@@ -389,6 +402,7 @@ export type Internals = {
   size(): { width: number; height: number };
   margin(): Margin;
   theme(): Theme;
+  locale(): Options['locale'];
   /** A CSS colour with its variables resolved, as the canvas draws it. */
   color(css: string): string;
   xPx(x: number): number;

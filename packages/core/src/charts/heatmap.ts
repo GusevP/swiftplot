@@ -3,7 +3,7 @@ import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { formatNumber, namesOf } from './defaults.js';
+import { formatNumber, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, HeatmapProps } from './types.js';
@@ -92,8 +92,9 @@ const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
   const axis = (side: Side | undefined, label: string | undefined) =>
     band({ label: label ?? side?.label ?? '', categories: side?.categories ?? [] });
   const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
-  const ref = memo<{ current?: Picked }>('tooltip', [], () => ({}));
-  ref.current = picked;
+  const shown = picked && { ...picked, number: numbersIn(p.locale) };
+  const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
+  ref.current = shown;
   return {
     options: {
       ...sizeOf(p),
@@ -116,14 +117,14 @@ const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
     },
     features,
     use: () => {
-      ref.current = picked;
+      ref.current = shown;
       return install(features, {
         mode: 'nearest',
         text: (label, _x, _y, row) => {
-          const { x, y, values } = ref.current!;
+          const { x, y, values, number } = ref.current!;
           const n = x.categories.length;
           const [column, line] = [x.categories[row! % n], y.categories[Math.floor(row! / n)]];
-          return `${column} · ${line} · ${label}: ${formatNumber(values[row!]!)}`;
+          return `${column} · ${line} · ${label}: ${number(values[row!]!)}`;
         },
       });
     },

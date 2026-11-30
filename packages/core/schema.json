@@ -526,6 +526,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -1497,6 +1511,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -2377,6 +2405,20 @@
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
+        },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
@@ -3303,6 +3345,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -4050,6 +4106,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -4294,6 +4364,20 @@
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
+        },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
@@ -4542,6 +4626,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -4765,6 +4863,20 @@
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
+        },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
@@ -5065,6 +5177,20 @@
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
+        },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
@@ -5382,6 +5508,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -5662,6 +5802,20 @@
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
+        },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
@@ -6181,6 +6335,20 @@
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
+        },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
@@ -6815,6 +6983,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -7353,6 +7535,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -7579,6 +7775,20 @@
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
         },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
@@ -7771,6 +7981,20 @@
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
+        },
+        "locale": {
+          "description": "The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format` you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",

@@ -1,10 +1,11 @@
 import { bar } from '../marks/bar.js';
 import { box } from '../marks/box.js';
 import { band } from '../scales/band.js';
+import { numberText } from '../text.js';
 import { bin, cumulate, fiveNumbers } from '../transforms.js';
 import { defined, easyChart, featuresOf, given, install, linear, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, formatNumber, namesOf } from './defaults.js';
+import { colorsFor, formatNumber, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
@@ -12,21 +13,25 @@ import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
 type HistogramInput = Axes &
   Base & { data?: unknown; x?: Field<never> } & Pick<HistogramProps<undefined>, 'bins' | 'cumulative'>;
 type Bins = ReturnType<typeof bin>;
-type Counts = { label: string; bins: Bins; edge: (v: number) => string };
+type Counts = { label: string; bins: Bins; digits: number };
 
 const HISTOGRAM = 'histogramChart';
 const MAX_BINS = 1_000_000;
 
-/** Two decimals at most, or as many as tell the edges of the narrowest bin apart, in full past the 20 all engines take. */
-function edgeFormat({ x1, x2 }: Bins) {
+/** Two decimals at most, or as many as tell the edges of the narrowest bin apart. */
+function edgeDigits({ x1, x2 }: Bins) {
   let narrowest = Infinity;
   for (let i = 0; i < x1.length; i++) {
     const w = x2[i]! - x1[i]!;
     if (w > 0 && w < narrowest) narrowest = w;
   }
-  const digits = Math.max(Math.ceil(-Math.log10(narrowest)) + 1, 2);
-  if (digits > 20) return String;
-  const f = new Intl.NumberFormat('en-US', { maximumFractionDigits: digits });
+  return Math.max(Math.ceil(-Math.log10(narrowest)) + 1, 2);
+}
+
+/** In full past the 20 decimals all engines take. */
+function edgeFormat(digits: number, locale: Base['locale']) {
+  if (digits > 20) return numberText(locale);
+  const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], { maximumFractionDigits: digits });
   return (v: number) => f.format(v);
 }
 
@@ -43,7 +48,7 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
   const given = s.shape ? 'value' : named;
   const x = sole('x', given, check([['x', given]], ['x']));
   const bins = bin(numeric(x, 'x').values, by);
-  return { label: typeof x === 'string' ? x : '', bins, edge: edgeFormat(bins) };
+  return { label: typeof x === 'string' ? x : '', bins, digits: edgeDigits(bins) };
 }
 
 const buildHistogram: Build<HistogramInput> = (p, { source: s, theme, memo }) => {
@@ -62,13 +67,18 @@ const buildHistogram: Build<HistogramInput> = (p, { source: s, theme, memo }) =>
     picked && p.cumulative ? memo('cumulative', [picked], () => cumulate(picked.bins.y2)) : undefined;
   const total = running?.at(-1) || 1;
   const heights = running && share ? memo('share', [running], () => running.map(v => v / total)) : running;
+  const number = numbersIn(p.locale);
+  const shares =
+    p.locale && new Intl.NumberFormat(p.locale as string[], { style: 'percent', maximumFractionDigits: 2 });
   const text = {
     picked,
     running,
     total,
     share,
-    x: p.xAxis?.format ?? picked?.edge,
-    y: p.yAxis?.format ?? formatNumber,
+    x: p.xAxis?.format ?? (picked && edgeFormat(picked.digits, p.locale)),
+    y: p.yAxis?.format ?? number,
+    number,
+    percent: (v: number) => (shares ? shares.format(v) : `${formatNumber(v * 100)}%`),
   };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   ref.current = text;
@@ -97,11 +107,20 @@ const buildHistogram: Build<HistogramInput> = (p, { source: s, theme, memo }) =>
       return install(features, {
         mode: 'nearest',
         text: (label, _x, v, row) => {
-          const { picked: shown, running: sums, total: all, share: shared, x, y } = ref.current!;
+          const {
+            picked: shown,
+            running: sums,
+            total: all,
+            share: shared,
+            x,
+            y,
+            number,
+            percent,
+          } = ref.current!;
           const { x1, x2 } = shown!.bins;
           if (!sums) return `${x!(x1[row!]!)} – ${x!(x2[row!]!)} · ${label}: ${y(v)}`;
           const n = sums[row!]!;
-          return `${row === x2.length - 1 ? '≤' : '<'} ${x!(x2[row!]!)} · ${label}: ${shared ? formatNumber(n) : y(n)}, ${formatNumber((n / all) * 100)}%`;
+          return `${row === x2.length - 1 ? '≤' : '<'} ${x!(x2[row!]!)} · ${label}: ${shared ? number(n) : y(n)}, ${percent(n / all)}`;
         },
       });
     },
@@ -187,7 +206,7 @@ const buildBoxPlot: Build<BoxInput> = (p, { source: s, theme, memo }) => {
   }
   const picked = memo('fields', [s, p.x, p.y], () => boxes(s, p));
   const features = featuresOf({ ...p, zoom: false }, 1);
-  const text = { picked, value: p.yAxis?.format ?? formatNumber };
+  const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   ref.current = text;
   return {

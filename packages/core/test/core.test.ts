@@ -12089,3 +12089,51 @@ test("a feature's own control over the plot stays out of the hover, the click an
   expect(onClick).not.toHaveBeenCalled();
   expect(internals.view().x).toEqual([0, 10]);
 });
+
+const nb = (s: string) => s.replaceAll('_', '\u00a0');
+const tickTexts = (el: HTMLElement) =>
+  [...el.firstElementChild!.children[1]!.children].map(d => d.textContent);
+
+test("locale writes a linear and a log axis's ticks in its separators, to every digit String writes", () => {
+  const el = host();
+  const options = {
+    width: 400,
+    height: 300,
+    x: log({ label: '', domain: [1, 10_000] }),
+    y: { domain: [1000, 1001] as [number, number], step: 0.25, label: '' },
+    marks: [],
+  };
+  const c = plot(el, options);
+  expect(tickTexts(el)).toEqual(expect.arrayContaining(['10000', '1000.25', '1000.75']));
+  c.update({ locale: 'ru-RU' });
+  expect(tickTexts(el)).toEqual(expect.arrayContaining(['10_000', '1_000,25', '1_000,75'].map(nb)));
+  expect(tickTexts(el)).not.toContain('1000.25');
+});
+
+test("locale writes radar's rings, arcs' and funnel's shares and a colour strip's ends, and update() writes them again", () => {
+  const el = host();
+  const c = plot(el, {
+    width: 300,
+    height: 300,
+    frame: 'polar',
+    marks: [
+      ...radar({ axes: ['a', 'b', 'c'], series: [{ values: [1500, 1000, 500], color: RED }], max: 1500 }),
+      arcs({ values: [1, 3], colors: [RED, RED], text: true }),
+      funnel({ values: [4, 1], colors: [RED, RED], labels: ['p', 'q'], text: true }),
+      heatmap({ values: [1234.5, 1234.75], columns: 2, color: sequential({ stops: [RED, '#0000ff'] }) }),
+    ],
+    use: [legend()],
+  });
+  const text = () => el.firstElementChild!.textContent;
+  expect(text()).toContain('1500');
+  expect(text()).toContain('25%');
+  expect(text()).toContain('q 25%');
+  expect(text()).toContain('1234.51234.8');
+  c.update({ locale: 'ru-RU' });
+  expect(text()).toContain(nb('1_500'));
+  expect(text()).toContain(nb('25_%'));
+  expect(text()).toContain(nb('q 25_%'));
+  expect(text()).toContain(nb('1_234,51_234,8'));
+  c.update({ locale: ['ru-RU'] });
+  expect(text()).toContain(nb('1_500'));
+});

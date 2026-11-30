@@ -242,6 +242,30 @@ test('bind(lineChart) draws the data', () => {
   expect(red(pixel(r.el, 50, 50))).toBe(true);
 });
 
+test('locale reaches the chart, as a LineChart prop and a Plot option, and a change writes the numbers again', async () => {
+  const nb = (s: string) => s.replaceAll('_', '\u00a0');
+  const locale = ref<string | undefined>('ru-RU');
+  const r = mount(LineChart, () => ({
+    data: rows(x => 1000 + x * 100),
+    width: 300,
+    height: 200,
+    animate: false,
+    locale: locale.value,
+  }));
+  expect(r.el.textContent).toContain(nb('2_000'));
+  locale.value = undefined;
+  await nextTick();
+  expect(r.el.textContent).toContain('2000');
+  const p = mount(Plot, () => ({
+    width: 100,
+    height: 100,
+    frame: 'polar',
+    marks: [arcs({ values: [1, 1], colors: ['#ff0000', '#0000ff'], text: true })],
+    locale: 'ru-RU',
+  }));
+  expect(p.el.textContent).toContain(nb('50_%'));
+});
+
 test('a LineChart follows the class dark on the root with no prop change', async () => {
   const r = mount(LineChart, () => ({ data: rows(() => 0.5), width: 100, height: 100 }));
   const ink = () => [...r.el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!.style.color;

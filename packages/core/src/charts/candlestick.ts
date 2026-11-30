@@ -4,7 +4,7 @@ import { band } from '../scales/band.js';
 import type { Axis, Col, Span } from '../types.js';
 import { dates, defined, easyChart, featuresOf, given, install, linear, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, DAY, formatNumber, namesOf, spacing } from './defaults.js';
+import { colorsFor, DAY, namesOf, numbersIn, spacing } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
 import type { Axes, Base, CandlestickProps } from './types.js';
@@ -110,7 +110,7 @@ const build: Build<CandlestickInput> = (p, { source: s, theme, memo }) => {
       : [],
   );
   const features = featuresOf(p, 1);
-  const text = { picked, value: p.yAxis?.format ?? formatNumber };
+  const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   ref.current = text;
   return {

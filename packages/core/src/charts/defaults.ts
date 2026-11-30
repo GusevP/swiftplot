@@ -3,11 +3,18 @@ import { palette, paletteDark } from '../paint.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
 import type { Kind } from './source.js';
+import type { Base } from './types.js';
 
 export const DAY = 864e5;
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 export const formatNumber = (v: number) => numbers.format(v);
+/** An easy chart's values: two decimals at most, in the locale's separators. */
+export function numbersIn(locale: Base['locale']) {
+  if (!locale) return formatNumber;
+  const f = new Intl.NumberFormat(locale as string[], { maximumFractionDigits: 2 });
+  return (v: number) => f.format(v);
+}
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 

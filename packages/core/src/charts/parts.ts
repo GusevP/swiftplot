@@ -4,7 +4,7 @@ import { radialBars } from '../marks/radialBars.js';
 import type { Col, Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, formatNumber, namesOf } from './defaults.js';
+import { colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Base, FunnelProps, PieProps, RadialBarProps } from './types.js';
@@ -53,8 +53,9 @@ function parts<P>(
     if (s.length) reject(p, name);
     const picked = memo('fields', [s, p.label, p.value], () => pick(s, p, name));
     const features = featuresOf({ ...p, zoom: false }, picked?.labels?.length ?? 0);
-    const ref = memo<{ current?: Picked }>('tooltip', [], () => ({}));
-    ref.current = picked;
+    const shown = picked && { ...picked, number: numbersIn(p.locale) };
+    const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
+    ref.current = shown;
     return {
       options: {
         ...sizeOf(p),
@@ -71,11 +72,13 @@ function parts<P>(
       },
       features,
       use: () => {
-        ref.current = picked;
+        ref.current = shown;
         return install(features, {
           mode: 'nearest',
-          text: (label, _x, _y, row) =>
-            `${label || ref.current!.label}: ${formatNumber(ref.current!.values[row!]!)}`,
+          text: (label, _x, _y, row) => {
+            const { label: own, values, number } = ref.current!;
+            return `${label || own}: ${number(values[row!]!)}`;
+          },
         });
       },
     };

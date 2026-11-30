@@ -50,6 +50,7 @@ export const sizeOf = (p: Base) =>
     height: p.height,
     margin: p.margin,
     description: p.description,
+    locale: p.locale,
     dim: p.dim === false ? 1 : (p.dim ?? 0.3),
   });
 

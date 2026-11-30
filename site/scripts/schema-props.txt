@@ -13,6 +13,7 @@ width *
 height *
 margin *
 description *
+locale *
 empty *
 hidden *
 x line area bar scatter radar heatmap histogram boxPlot candlestick combo

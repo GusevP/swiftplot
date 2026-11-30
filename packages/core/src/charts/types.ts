@@ -158,6 +158,12 @@ export type Base = {
   margin?: Options['margin'];
   /** What assistive technology reads for the chart; by default the axis labels and the series names. */
   description?: string;
+  /**
+   * The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values,
+   * bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format`
+   * you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.
+   */
+  locale?: string | readonly string[];
   /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
   empty?: string;
   /** The series not drawn, by name; kept by the chart unless given. */

@@ -5,7 +5,7 @@ import { owns, position, presses, released, strayed } from './features/pointer.j
 import { upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { FONT, textWidth } from './text.js';
+import { FONT, numberText, textWidth } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
   Axis,
@@ -56,11 +56,6 @@ const same = (a: object, b: object) => {
   );
 };
 
-const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
-  if (a.scale) return a.scale(a, of, room);
-  const s = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, a);
-  return { ...s, ticks: s.ticks.map(value => ({ value, label: (a.format ?? String)(value) })) };
-};
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
@@ -137,6 +132,13 @@ export const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined =>
 export function plot(el: HTMLElement, options: Options): Chart {
   checked(options);
   let o = options;
+  const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
+    const number = numberText(o.locale);
+    if (a.scale) return a.scale(a, of, room, number);
+    const format = a.format ?? number;
+    const s = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
+    return { ...s, ticks: s.ticks.map(value => ({ value, label: format(value) })) };
+  };
   const doc = el.ownerDocument;
   const win = windowOf(el);
   let dpr = win.devicePixelRatio;
@@ -755,6 +757,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       dpr,
       ctx,
       theme: theme(),
+      locale: o.locale,
     };
     const ky2 = ys2 ? height / (ys2.hi - ys2.lo) : ky;
     view2 = ys2 ? { ...view, ky: ky2, oy: top + height + ys2.lo * ky2 } : view;
@@ -795,7 +798,19 @@ export function plot(el: HTMLElement, options: Options): Chart {
     };
     canvas.setAttribute('aria-label', o.description ?? described());
 
-    viewKey = [kx, view.ox, ky, view.oy, view2.ky, view2.oy, left, top, width, height].join();
+    viewKey = [
+      kx,
+      view.ox,
+      ky,
+      view.oy,
+      view2.ky,
+      view2.oy,
+      left,
+      top,
+      width,
+      height,
+      String(o.locale),
+    ].join();
   };
 
   // The browser takes a context away when too many are open, so a lost layer gives its marks back to the canvas.
@@ -1162,6 +1177,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     size: () => ({ width: W, height: H }),
     margin: () => m,
     theme,
+    locale: () => o.locale,
     color,
     xPx,
     yPx,

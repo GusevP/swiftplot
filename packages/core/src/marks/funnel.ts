@@ -1,5 +1,5 @@
 import { painter, type Gradient } from '../paint.js';
-import { textWidth } from '../text.js';
+import { percent, textWidth } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
 import { Path } from '../blank.js';
 
@@ -41,10 +41,6 @@ export function funnel(o: FunnelOptions): Mark {
   const wide = Float64Array.from({ length: n }, (_, i) => worth(i) / (most || 1));
   const share = (i: number) => (worth(0) ? worth(i) / worth(0) : 0);
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
-  const said =
-    o.text === true
-      ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${Math.round(s * 100)}%`.trim()
-      : o.text;
   return {
     type: 'funnel',
     key: o.key,
@@ -56,7 +52,11 @@ export function funnel(o: FunnelOptions): Mark {
     channels: { x: [], y: [] },
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height }) {
+    prepare({ ctx, dpr, left, top, width, height, locale }) {
+      const said =
+        o.text === true
+          ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${percent(locale)(s)}`.trim()
+          : o.text;
       const cx = left + width / 2;
       const tall = height / (n || 1);
       // A pixel of space under each stage but the last.
