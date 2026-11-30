@@ -150,6 +150,21 @@ test('with CanvasRenderingContext2D but no context from getContext the chart is 
   expect(seen).toEqual([]);
 });
 
+test('a click between sankey nodes names no link, as no ribbon can be tested', () => {
+  const onClick = vi.fn();
+  const el = host();
+  const data = [
+    { source: 'a', target: 'b', value: 1 },
+    { source: 'a', target: 'c', value: 3 },
+  ];
+  sankeyChart(el, { ...SIZE, data, onClick });
+  const root = el.firstElementChild as HTMLElement;
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+  root.dispatchEvent(new MouseEvent('click', { clientX: 150, clientY: 100 }));
+  expect(onClick).toHaveBeenCalledTimes(1);
+  expect(onClick.mock.calls[0]![0]).toBeNull();
+});
+
 // jsdom with a canvas backend can hand out a context while the window has no CanvasRenderingContext2D.
 test('a getContext that works is not asked without CanvasRenderingContext2D', () => {
   const seen = errors();

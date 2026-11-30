@@ -283,8 +283,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const measure = () => {
     root.style.width = o.width === undefined ? '100%' : `${o.width}px`;
     root.style.height = o.height === undefined ? '100%' : `${o.height}px`;
-    const w = o.width ?? root.clientWidth;
-    const h = o.height ?? root.clientHeight;
+    // Without a context there may be no layout either (jsdom, happy-dom): then the host's own size in pixels, as the
+    // framework wrappers set it from width and height.
+    const px = (s: string) => (ctx === blank && s.endsWith('px') ? parseFloat(s) : 0);
+    const w = o.width ?? (root.clientWidth || px(el.style.width));
+    const h = o.height ?? (root.clientHeight || px(el.style.height));
     if (w === W && h === H) return false;
     W = w;
     H = h;

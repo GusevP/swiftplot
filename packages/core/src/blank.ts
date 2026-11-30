@@ -6,7 +6,12 @@ import { windowOf } from './color.js';
  */
 // oxlint-disable-next-line typescript/no-explicit-any -- it stands in for several canvas types at once
 export const blank: any = new Proxy(function () {}, {
-  get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : blank),
+  get: (_, k) =>
+    k === Symbol.toPrimitive
+      ? () => 0
+      : k === 'isPointInPath' || k === 'isPointInStroke'
+        ? () => false
+        : blank,
   apply: () => blank,
   construct: () => blank,
   set: () => true,

@@ -206,8 +206,8 @@ height and is 300 px tall otherwise, but that fallback is applied in the browser
 
 A chart mounts in jsdom and happy-dom without a canvas backend: it writes its axes, legend, labels and accessible
 label, calls `onLayout` and draws nothing. Neither has a layout, so give the chart a numeric `width` and `height`.
-That setup, with no `canvas` package, is the supported one: jsdom with a canvas backend still draws nothing, as its
-window has no `CanvasRenderingContext2D`.
+That setup, with no canvas backend installed, is the supported one: jsdom with a canvas backend still draws nothing, as
+its window has no `CanvasRenderingContext2D`.
 
 ## Keep renders cheap
 

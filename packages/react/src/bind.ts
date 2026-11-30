@@ -249,8 +249,6 @@ export function bind<P extends Sized>(chart: Mount<P>): FunctionComponent<P & Ho
 
     useLayout(() => {
       const el = host.current!;
-      // Without a canvas there is no layout either (jsdom, happy-dom), so the core takes width and height too.
-      if (!windowOf(el).CanvasRenderingContext2D) Object.assign(props, { width, height });
       const sizing = [width, height, className, id, style];
       const b = bound.current;
       if ((!b.chart || !equal(sizing, b.sizing)) && style?.height === undefined && height === undefined)
