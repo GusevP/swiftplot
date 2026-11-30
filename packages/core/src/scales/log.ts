@@ -1,4 +1,4 @@
-import { fits, scale as linear, spaced } from '../scale.js';
+import { closed, fits, scale as linear, spaced } from '../scale.js';
 import { widest as widestOf } from '../text.js';
 import type { Axis, Col, Resolved, Room, Span, Tick } from '../types.js';
 
@@ -44,6 +44,7 @@ function col(this: LogAxis, values: Col): number[] | Float64Array {
 function resolve(axis: Axis, extent: () => Span, room?: Room): Resolved {
   const base = baseOf(axis);
   const format = axis.format ?? String;
+  closed(axis.domain, 'log() domain', 'a log scale');
   let [lo, hi] = typeof axis.domain === 'string' ? extent() : axis.domain;
   if (lo === hi) [lo, hi] = [lo - 0.5, hi + 0.5];
   const up = lo <= hi;
@@ -105,6 +106,7 @@ function resolve(axis: Axis, extent: () => Span, room?: Room): Resolved {
 export function log({ label, base = 10, domain = 'nice', format, fit }: LogOptions): LogAxis {
   if (!(base > 0 && base !== 1 && Number.isFinite(base)))
     throw new RangeError(`log() base ${base} must be above zero and not 1`);
+  closed(domain, 'log() domain', 'a log scale');
   if (typeof domain !== 'string')
     for (const bound of domain)
       if (!(bound > 0 && bound < Infinity))

@@ -19,6 +19,11 @@ export type ArcsOptions = {
   /** Text on each slice that has room for it: true for its share as a percentage, or your own. */
   text?: true | ((row: number, share: number) => string);
   /**
+   * Text in the middle, or a function of the total of the values drawn. It is kept over any slice
+   * label it would cover, and with `inner` 0 it is drawn over the slices.
+   */
+  center?: string | ((total: number) => string);
+  /**
    * Each slice starts at this opacity and reaches its full colour at its end, clockwise. Where
    * the browser has no conic gradient the slices stay solid.
    */
@@ -42,8 +47,12 @@ export function arcs(o: ArcsOptions): Mark {
   // Shares are summed as fractions of the largest value: the values themselves can overflow.
   let most = 0;
   for (let i = 0; i < n; i++) most = Math.max(most, worth(i));
-  let total = 0;
-  for (let i = 0; i < n; i++) ends[i] = total += worth(i) / (most || 1);
+  let [total, sum] = [0, 0];
+  for (let i = 0; i < n; i++) {
+    const w = worth(i);
+    ends[i] = total += w / (most || 1);
+    sum += w;
+  }
   for (let i = 0; i < n; i++) ends[i]! /= total || 1;
   let wide = 0;
   for (let i = 0; i < n; i++) wide += +(ends[i]! > (ends[i - 1] ?? 0));
@@ -103,16 +112,20 @@ export function arcs(o: ArcsOptions): Mark {
       const said = o.text === true ? (_: number, share: number) => `${Math.round(share * 100)}%` : o.text;
       const within = (i: number, x: number, y: number, w: number, h: number) =>
         inRing([cx, cy, hole, outer, ends[i - 1] ?? 0, ends[i]!], x, y, w, h);
-      const labels = !said
-        ? undefined
-        : Array.from(ends, (end, i) => {
-            const share = end - (ends[i - 1] ?? 0);
-            // A slice narrower at the rim than one character has no room, so it is not asked.
-            const text = share * TURN * outer >= 7 * dpr ? said(i, share) : '';
-            const [x, y] = anchor(i);
-            if (!text || !within(i, x, y, textWidth(text) * dpr, 16 * dpr)) return undefined;
-            return { x, y, text, color: '#fff', priority: share };
-          }).filter(l => l !== undefined);
+      const middle = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
+      const labels = [
+        ...(middle ? [{ x: cx, y: cy, text: middle, priority: Infinity }] : []),
+        ...(!said
+          ? []
+          : Array.from(ends, (end, i) => {
+              const share = end - (ends[i - 1] ?? 0);
+              // A slice narrower at the rim than one character has no room, so it is not asked.
+              const text = share * TURN * outer >= 7 * dpr ? said(i, share) : '';
+              const [x, y] = anchor(i);
+              if (!text || !within(i, x, y, textWidth(text) * dpr, 16 * dpr)) return undefined;
+              return { x, y, text, color: '#fff', priority: share };
+            }).filter(l => l !== undefined)),
+      ];
       return {
         labels,
         paint(k, row, rest = 1) {

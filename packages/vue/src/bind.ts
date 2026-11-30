@@ -95,6 +95,17 @@ const hostStyle = (style: unknown) =>
 
 const FALLBACK = 'data-swiftplot-fallback';
 const LAYER = 'data-swiftplot-fallback-layer';
+// The text of styles.css, whose counter-reset tells a probe that the shipped file already applies in its root.
+const RULE = `@layer swiftplot {
+  :where([data-swiftplot-fallback='fill']) {
+    height: 100%;
+    counter-reset: swiftplot-fallback;
+  }
+  :where([data-swiftplot-fallback='fixed']) {
+    height: 300px;
+    counter-reset: swiftplot-fallback;
+  }
+}\n`;
 const styles = new WeakMap<Node, HTMLStyleElement>();
 const detached = new WeakMap<Window, ResizeObserver>();
 const windowOf = (el: Node) => (el.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
@@ -125,10 +136,19 @@ function fallback(el: HTMLElement) {
   const cs = win.getComputedStyle(el);
   for (const h of ['fill', 'fixed']) {
     if (el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) > 0) break;
-    sheet(el);
     el.setAttribute(FALLBACK, h);
+    if (h === 'fill' && !shipped(el)) sheet(el);
   }
   el.style.contain = contain;
+}
+
+// A probe of its own rather than the host, whose counter-reset the app's CSS may set.
+function shipped(el: HTMLElement) {
+  const probe = el.appendChild(el.ownerDocument.createElement('swiftplot-probe'));
+  probe.setAttribute(FALLBACK, 'fill');
+  const on = windowOf(el).getComputedStyle(probe).counterReset === 'swiftplot-fallback 0';
+  probe.remove();
+  return on;
 }
 
 function sheet(el: HTMLElement) {
@@ -145,7 +165,12 @@ function sheet(el: HTMLElement) {
   }
   const style = doc.createElement('style');
   style.setAttribute(LAYER, '');
-  style.textContent = `@layer swiftplot { :where([${FALLBACK}=fill]) { height: 100% } :where([${FALLBACK}=fixed]) { height: 300px } }`;
+  // A script's nonce would not pass style-src, and a page may give scripts and styles different ones.
+  style.nonce =
+    [...doc.querySelectorAll<HTMLElement>('style[nonce], link[rel~="stylesheet" i][nonce]')].find(
+      e => e.nonce,
+    )?.nonce ?? '';
+  style.textContent = RULE;
   parent.prepend(style);
   styles.set(root, style);
   // A sheet put first later (React 19 does so with its first precedence sheet) would declare its layers ahead of ours.

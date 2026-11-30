@@ -11,6 +11,8 @@ import type { HostProps } from '../src/bind.js';
 import {
   AreaChart,
   BarChart,
+  ComboChart,
+  HistogramChart,
   LineChart,
   PieChart,
   Plot,
@@ -33,6 +35,9 @@ test('types: JSX checks field names against the data as the stage 1 functions do
   const declared: number[][] = [];
   const elements = [
     <LineChart data={rows} x="date" y="api" />,
+    <LineChart data={rows} empty="No data" />,
+    // @ts-expect-error empty is text
+    <LineChart data={rows} empty={1} />,
     <LineChart data={rows} y={['api']} className="c" style={{ height: 200 }} id="i" onError={() => {}} />,
     <LineChart
       data={rows}
@@ -63,6 +68,14 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <LineChart data={declared} y="length" />,
     // @ts-expect-error a line chart does not stack
     <LineChart data={rows} stack />,
+    <LineChart data={rows} x="date" y="api" cumulative />,
+    // @ts-expect-error a share is for the histogram only
+    <LineChart data={rows} cumulative="share" />,
+    <BarChart data={rows} x="date" y="api" stack cumulative />,
+    // @ts-expect-error a scatter chart has no running total
+    <ScatterChart data={rows} cumulative />,
+    <HistogramChart data={[1, 2]} cumulative="share" />,
+    <ComboChart data={rows} x="date" lines="api" cumulative />,
     <AreaChart data={rows} x="date" y={['api']} stack />,
     // @ts-expect-error not a field of the rows
     <AreaChart data={rows} x="nope" />,
@@ -87,6 +100,10 @@ test('types: PieChart checks its field names against the data; TreemapChart take
     <PieChart data={rows} label="note" value="api" inner={0.6} className="c" />,
     <PieChart data={rows} label={d => d.note} value={d => d.api} />,
     <PieChart data={[1, 2]} />,
+    <PieChart data={rows} value="api" inner={0.6} center="All" />,
+    <PieChart data={rows} value="api" inner={0.6} center={total => `${total} in all`} />,
+    // @ts-expect-error the centre is text
+    <PieChart data={rows} value="api" center={1} />,
     // @ts-expect-error not a field of the rows
     <PieChart data={rows} label="nope" value="api" />,
     // @ts-expect-error a text field is not a value
@@ -124,6 +141,7 @@ test('types: Plot takes the core options plus the host props and needs marks; th
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
+  expectTypeOf<AreaChartProps<Row[]>['cumulative']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<NonNullable<ScatterChartProps<Row[]>['y']>>().not.toBeArray();
 });
 

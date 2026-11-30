@@ -13,6 +13,7 @@ import {
   gradient,
   bar,
   bin,
+  cumulate,
   box,
   candlestick,
   dots,
@@ -142,6 +143,127 @@ test('a nice domain widens to whole steps and an explicit one is kept', () => {
     hi: 1,
     ticks: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
   });
+});
+
+test('a domain with one end fixed rounds or keeps only the open end, which follows the data', () => {
+  expect(scale([0, 'nice'], [13, 47])).toMatchObject({ lo: 0, hi: 50 });
+  expect(scale(['nice', 100], [13, 47])).toMatchObject({ lo: 10, hi: 100 });
+  expect(scale([0, 'data'], [13, 47])).toMatchObject({ lo: 0, hi: 47 });
+  expect(scale(['data', 100], [13, 47])).toMatchObject({ lo: 13, hi: 100 });
+  expect(scale('nice', [13, 47])).toMatchObject({ lo: 10, hi: 50 });
+  expect(scale('data', [13, 47])).toMatchObject({ lo: 13, hi: 47 });
+  expect(scale([0, 100], [13, 47])).toMatchObject({ lo: 0, hi: 100 });
+  // @ts-expect-error one end at least is a number
+  const open: Axis['domain'] = ['nice', 'data'];
+  expect(open).toHaveLength(2);
+
+  let internals!: Internals;
+  const marks = (top: number) => [line({ x: [2.5, 7], y: [3, top], color: RED })];
+  const chart = plot(host(), {
+    ...frame,
+    x: { domain: ['nice', 10], label: '' },
+    y: { domain: [0, 'nice'], label: '' },
+    marks: marks(47),
+    use: [c => ((internals = c), { destroy() {} })],
+  });
+  expect(internals.domain()).toEqual({ x: [2, 10], y: [0, 50] });
+  chart.update({ marks: marks(83) });
+  expect(internals.domain()).toEqual({ x: [2, 10], y: [0, 90] });
+  chart.update({ y: { domain: [5, 'nice'], label: '' } });
+  expect(internals.domain().y).toEqual([5, 90]);
+});
+
+test.each([
+  [
+    [0, 'nice'],
+    [0, 0],
+  ],
+  [
+    [0, 'nice'],
+    [-5, -1],
+  ],
+  [
+    [0, 'data'],
+    [-5, -1],
+  ],
+  [
+    ['nice', 0],
+    [0, 0],
+  ],
+  [
+    ['nice', 0],
+    [1, 5],
+  ],
+  [
+    ['data', 0],
+    [1, 5],
+  ],
+] as [Axis['domain'], [number, number]][])(
+  'the fixed end of %j holds when the data %j meet or pass it, and the open end moves away',
+  (domain, of) => {
+    const { lo, hi } = scale(domain, of);
+    expect(lo).toBeLessThan(hi);
+    expect(typeof (domain as unknown[])[0] === 'number' ? lo : hi).toBe(0);
+  },
+);
+
+test('the open end stays finite when padding past a fixed end would overflow', () => {
+  const M = Number.MAX_VALUE;
+  for (const [domain, of, lo, hi] of [
+    [[1.5e308, 'data'], [0, 1], 1.5e308, M],
+    [['data', -1.5e308], [0, 1], -M, -1.5e308],
+    [[M, 'data'], [0, 1], M / 2, M],
+    [['data', -M], [0, 1], -M, -M / 2],
+  ] as [Axis['domain'], [number, number], number, number][]) {
+    const s = scale(domain, of);
+    expect([s.lo, s.hi]).toEqual([lo, hi]);
+    expect(s.ticks.length).toBeGreaterThan(0);
+  }
+});
+
+test('a log, time or band axis given a domain with one open end throws, naming the axis', () => {
+  for (const domain of [
+    [1, 'nice'],
+    ['nice', 1],
+  ] as never[]) {
+    expect(() => log({ label: '', domain })).toThrow(
+      'log() domain with one open end does not apply to a log scale',
+    );
+    const draw = (x: Axis) => plot(host(), { ...frame, x, marks: [flat(0.5)] });
+    expect(() => draw(time({ label: '', domain }))).toThrow(
+      'time() domain with one open end does not apply to dates',
+    );
+    expect(() => draw({ ...band({ label: '', categories: ['a', 'b'] }), domain })).toThrow(
+      'band() domain with one open end does not apply to categories',
+    );
+  }
+});
+
+test('update() with a domain of one open end on time() or band() throws and leaves the chart as it was', async () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const letGo = vi.fn();
+  const chart = plot(el, {
+    ...unsized,
+    x: time({ label: '', domain: [0, 10] }),
+    marks: [flat(0.5)],
+    use: [() => ({ letGo, destroy() {} })],
+  });
+  const drawn = el.textContent;
+  for (const axis of [time({ label: '' }), band({ label: '', categories: ['a', 'b'] })])
+    expect(() => chart.update({ x: { ...axis, domain: [0, 'nice'] } })).toThrow(
+      'with one open end does not apply to',
+    );
+  expect(el.textContent).toBe(drawn);
+  expect(letGo).not.toHaveBeenCalled();
+  const errors: unknown[] = [];
+  const caught = (e: ErrorEvent) => errors.push(e.error);
+  window.addEventListener('error', caught);
+  el.style.cssText = 'width:400px;height:300px';
+  await expect.poll(() => pixel(el, 350, 150)).toEqual([255, 0, 0, 255]);
+  window.removeEventListener('error', caught);
+  expect(errors).toEqual([]);
+  expect(el.textContent!.startsWith('00:00:00')).toBe(true);
 });
 
 test('a step line holds the previous sample and has none before the first', () => {
@@ -1603,6 +1725,29 @@ test('stack layers series row by row, negatives downwards', () => {
     { y1: [1, -1, 2], y2: [4, -3, 2] },
     { y1: [4, 0, 2], y2: [5, 1, 3] },
   ]);
+});
+
+test('cumulate adds up in array order, NaN and missing as zero, and fills out when it is long enough', () => {
+  expect(Array.from(cumulate([1, 2, Number.NaN, -4, 5]))).toEqual([1, 3, 3, -1, 4]);
+  expect(Array.from(cumulate([1, null, undefined, 2] as unknown as number[]))).toEqual([1, 1, 1, 3]);
+  expect(cumulate([])).toEqual(new Float64Array(0));
+  const out = new Float64Array([9, 9, 9, 9]);
+  expect(cumulate([1, 2, 3], out)).toBe(out);
+  expect(Array.from(out)).toEqual([1, 3, 6, 9]);
+  const short = new Float64Array(2);
+  const grown = cumulate([1, 2, 3], short);
+  expect(grown).not.toBe(short);
+  expect(Array.from(grown)).toEqual([1, 3, 6]);
+});
+
+test('cumulate over a million values', () => {
+  const values = Float64Array.from({ length: 1_000_000 }, (_, i) => i % 7);
+  const out = new Float64Array(values.length);
+  cumulate(values, out);
+  const start = performance.now();
+  cumulate(values, out);
+  console.info(`cumulate over 1,000,000 values: ${(performance.now() - start).toFixed(2)} ms`);
+  expect(out.at(-1)).toBe(2_999_997);
 });
 
 test('a histogram is the bins handed to the bar mark', () => {
@@ -3272,7 +3417,7 @@ test('destroying a chart removes the document listeners its tooltip and legend a
     marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a' })],
     use: [legend(), tooltip({ mode: 'nearest', text: label => label })],
   });
-  expect(add.mock.calls).toHaveLength(2);
+  expect(add.mock.calls).toHaveLength(3);
   chart.destroy();
   expect(remove.mock.calls).toEqual(expect.arrayContaining(add.mock.calls));
 });
@@ -4495,6 +4640,40 @@ test('a ring too thin to hold its label goes without one', () => {
     marks: [arcs({ values: [1], colors: [RED], inner: 0.5, text: true })],
   });
   expect(labelsOf(thick).map(d => d.textContent)).toEqual(['100%']);
+});
+
+test('a donut holds its own text or one of its total in the centre, and redraws it on update', () => {
+  const el = host();
+  const ring = (values: number[], center: string | ((total: number) => string)) =>
+    arcs({ values, colors: [RED, BLUE], inner: 0.6, center });
+  const chart = plot(el, { ...pie, width: 300, height: 300, marks: [ring([1, 1], 'Total')] });
+  const [label] = labelsOf(el);
+  expect(label!.textContent).toBe('Total');
+  expect(parseFloat(label!.style.left) + parseFloat(label!.style.width) / 2).toBeCloseTo(150, 0);
+  expect(parseFloat(label!.style.top) + 8).toBeCloseTo(150, 0);
+  expect(label!.style.color).toBe('');
+  const totals: number[] = [];
+  const total = (n: number) => (totals.push(n), `${n} in all`);
+  chart.update({ marks: [ring([0, 5, -2, NaN], total)] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['5 in all']);
+  chart.update({ marks: [ring([0, 0], total)] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['0 in all']);
+  expect(new Set(totals)).toEqual(new Set([5, 0]));
+  chart.update({ marks: [ring([1], () => '')] });
+  expect(labelsOf(el)).toHaveLength(0);
+});
+
+test('the centre text outranks a slice label it would cover, and is drawn over a pie with no hole', () => {
+  const marks = (center?: string) => [arcs({ values: [1, 1], colors: [RED, BLUE], text: true, center })];
+  const plain = host();
+  plot(plain, { ...pie, width: 300, height: 300, marks: marks() });
+  expect(labelsOf(plain).map(d => d.textContent)).toEqual(['50%', '50%']);
+  const short = host();
+  plot(short, { ...pie, width: 300, height: 300, marks: marks('All') });
+  expect(labelsOf(short).map(d => d.textContent)).toEqual(['All', '50%', '50%']);
+  const wide = host();
+  plot(wide, { ...pie, width: 300, height: 300, marks: marks('wide enough to cover both') });
+  expect(labelsOf(wide).map(d => d.textContent)).toEqual(['wide enough to cover both']);
 });
 
 test('a funnel narrows stage by stage, names its stages and answers for the one under the pointer', () => {
@@ -6746,6 +6925,215 @@ test('two fingers zoom about their midpoint and pan when they move together; one
   expect(internals.view().x).toEqual(shown);
 });
 
+test('zoom({ min }) stops the wheel at that span about the pointer, zoom({ max }) stops it zooming out, and a pan keeps the width', async () => {
+  const { el, internals } = windowed({ use: [zoom({ min: 2 })] });
+  const under = internals.xValue(30);
+  for (let i = 0; i < 3; i++) {
+    wheel(el, 30, 50, -1000, { ctrlKey: true });
+    await nextFrame();
+  }
+  const [lo, hi] = internals.view().x;
+  expect(hi! - lo!).toBeCloseTo(2, 9);
+  expect(Math.abs(internals.xPx(under) - 30)).toBeLessThan(1);
+  const held = internals.view().x;
+  expect(wheel(el, 30, 50, -100, { ctrlKey: true }).defaultPrevented).toBe(true);
+  await nextFrame();
+  expect(internals.view().x).toEqual(held);
+  drag(el, [50, 50], [30, 50]);
+  await nextFrame();
+  const [plo, phi] = internals.view().x;
+  expect(plo).toBeGreaterThan(lo!);
+  expect(phi! - plo!).toBeCloseTo(2, 9);
+
+  const wide = windowed({ view: { x: [4, 6] }, use: [zoom({ max: 5 })] });
+  for (let i = 0; i < 2; i++) {
+    wheel(wide.el, 50, 50, 1000, { ctrlKey: true });
+    await nextFrame();
+  }
+  const [wlo, whi] = wide.internals.view().x;
+  expect(whi! - wlo!).toBeCloseTo(5, 9);
+});
+
+test('a pinch keeps to zoom({ min, max }) about the fingers', async () => {
+  const { el, internals } = windowed({ width: 200, view: { x: [2, 6] }, use: [zoom({ min: 3, max: 6 })] });
+  const mid = internals.xValue(100);
+  pinch(el, [90, 50], [110, 50], [60, 50], [140, 50]);
+  await nextFrame();
+  const [lo, hi] = internals.view().x;
+  expect(hi! - lo!).toBeCloseTo(3, 9);
+  expect(Math.abs(internals.xPx(mid) - 100)).toBeLessThan(1);
+  pinch(el, [40, 50], [160, 50], [95, 50], [105, 50]);
+  await nextFrame();
+  const [lo2, hi2] = internals.view().x;
+  expect(hi2! - lo2!).toBeCloseTo(6, 9);
+});
+
+test('zoom limits on a time axis are milliseconds, a max wider than the domain is the domain, and min above max throws', async () => {
+  const day = Date.UTC(2026, 0, 1);
+  const hour = 3_600_000;
+  const timed = windowed({
+    x: time({ label: '', domain: [day, day + 24 * hour] }),
+    use: [zoom({ min: hour })],
+  });
+  for (let i = 0; i < 4; i++) {
+    wheel(timed.el, 50, 50, -1000, { ctrlKey: true });
+    await nextFrame();
+  }
+  const [tlo, thi] = timed.internals.view().x;
+  expect((thi! - tlo!) / hour).toBeCloseTo(1, 6);
+
+  const roomy = windowed({ view: { x: [4, 6] }, use: [zoom({ max: 1000 })] });
+  for (let i = 0; i < 3; i++) {
+    wheel(roomy.el, 50, 50, 1000, { ctrlKey: true });
+    await nextFrame();
+  }
+  expect(roomy.internals.view().x).toEqual([0, 10]);
+
+  expect(() => zoom({ min: 5, max: 1 })).toThrow('zoom() min 5 is above max 1');
+});
+
+test('from a view past a zoom limit a gesture away from it does nothing and one towards it moves as usual', async () => {
+  const outside = async (options: Partial<Options>, z: { min?: number; max?: number }, back: number) => {
+    const { el, internals } = windowed({ x: { domain: [0, 100], label: '' }, ...options, use: [zoom(z)] });
+    const was = internals.view().x;
+    wheel(el, 50, 50, -back, { ctrlKey: true });
+    await nextFrame();
+    expect(internals.view().x).toEqual(was);
+    wheel(el, 50, 50, back, { ctrlKey: true });
+    await nextFrame();
+    const [lo, hi] = internals.view().x;
+    expect((hi! - lo!) / (was[1]! - was[0]!)).toBeCloseTo(Math.exp(back * 0.002), 6);
+    return { el, internals, was };
+  };
+  const mounted = await outside({}, { max: 20 }, -100);
+  expect(mounted.was).toEqual([0, 100]);
+  expect(mounted.internals.view().x).not.toEqual([0, 100]);
+  doubleClick(mounted.el, 50, 50);
+  await nextFrame();
+  expect(mounted.internals.view().x).toEqual([0, 100]);
+  wheel(mounted.el, 50, 50, -100, { ctrlKey: true });
+  await nextFrame();
+  const [rlo, rhi] = mounted.internals.view().x;
+  expect(rhi! - rlo!).toBeCloseTo(100 * Math.exp(-0.2), 6);
+  await outside({ view: { x: [10, 90] } }, { max: 20 }, -100);
+  await outside({ view: { x: [40, 45] } }, { min: 20 }, 100);
+});
+
+test('zoom({ min, max }) on a log x axis hold the span in axis values', async () => {
+  const narrow = windowed({ x: log({ label: '', domain: [1, 1000] }), use: [zoom({ min: 100 })] });
+  for (let i = 0; i < 4; i++) {
+    wheel(narrow.el, 50, 50, -1000, { ctrlKey: true });
+    await nextFrame();
+  }
+  const [lo, hi] = narrow.internals.view().x.map(v => narrow.internals.real('x', v));
+  expect(hi! - lo!).toBeCloseTo(100, 6);
+
+  const wide = windowed({
+    x: log({ label: '', domain: [1, 1e6] }),
+    view: { x: [10, 20] },
+    use: [zoom({ max: 100 })],
+  });
+  for (let i = 0; i < 3; i++) {
+    wheel(wide.el, 50, 50, 1000, { ctrlKey: true });
+    await nextFrame();
+  }
+  const [wlo, whi] = wide.internals.view().x.map(v => wide.internals.real('x', v));
+  expect(whi! - wlo!).toBeCloseTo(100, 6);
+
+  const real = (c: { internals: Internals }) => c.internals.view().x.map(v => c.internals.real('x', v));
+  const edge = windowed({
+    x: log({ label: '', domain: [1, 1000] }),
+    view: { x: [1, 10] },
+    use: [zoom({ max: 20 })],
+  });
+  wheel(edge.el, 100, 50, 350, { ctrlKey: true });
+  await nextFrame();
+  const [elo, ehi] = real(edge);
+  expect(elo).toBeCloseTo(1, 9);
+  expect(ehi! - elo!).toBeCloseTo(20, 6);
+
+  const paged = windowed({
+    height: 800,
+    x: log({ label: '', domain: [1, 1000] }),
+    view: { x: [1, 10] },
+    use: [zoom({ max: 20 })],
+  });
+  wheel(paged.el, 100, 50, 40, { ctrlKey: true, deltaMode: 2 });
+  await nextFrame();
+  const [glo, ghi] = real(paged);
+  expect(glo).toBeCloseTo(1, 9);
+  expect(ghi! - glo!).toBeCloseTo(20, 6);
+
+  const pinched = windowed({
+    x: log({ label: '', domain: [1, 1000] }),
+    view: { x: [1, 10] },
+    use: [zoom({ max: 20 })],
+  });
+  pinch(pinched.el, [60, 50], [100, 50], [90, 50], [100, 50]);
+  await nextFrame();
+  const [plo, phi] = real(pinched);
+  expect(plo).toBeCloseTo(1, 9);
+  expect(phi! - plo!).toBeCloseTo(20, 6);
+});
+
+test('a pinch that moves along a log x axis keeps to zoom({ min, max }) at where it moves to', async () => {
+  const real = (c: { internals: Internals }) => c.internals.view().x.map(v => c.internals.real('x', v));
+  const x = log({ label: '', domain: [1, 10000] });
+  const out = windowed({ x, view: { x: [10, 100] }, use: [zoom({ max: 100 })] });
+  const under = out.internals.xValue(75);
+  pinch(out.el, [50, 50], [100, 50], [12.5, 50], [37.5, 50]);
+  await nextFrame();
+  const [olo, ohi] = real(out);
+  expect(ohi! - olo!).toBeCloseTo(100, 6);
+  expect(Math.abs(out.internals.xPx(under) - 25)).toBeLessThan(1);
+
+  const into = windowed({ x, view: { x: [100, 1000] }, use: [zoom({ min: 500 })] });
+  const held = into.internals.xValue(12.5);
+  pinch(into.el, [0, 50], [25, 50], [50, 50], [100, 50]);
+  await nextFrame();
+  const [ilo, ihi] = real(into);
+  expect(ihi! - ilo!).toBeCloseTo(500, 6);
+  expect(Math.abs(into.internals.xPx(held) - 75)).toBeLessThan(1);
+});
+
+test('a brush narrower than zoom({ min }) shows min about its centre, and a reset shows the whole domain past max', async () => {
+  const { el, internals } = brushed({ use: [zoom({ min: 4 })] }, 'x', true);
+  drag(el, [30, 50], [50, 50]);
+  near(internals.view().x, [1, 5]);
+
+  const back = brushed({ use: [zoom({ min: 4 })] }, 'x', true);
+  press(back.el, 'pointerdown', 30, 50);
+  press(back.el, 'pointermove', 50, 50);
+  release(back.el, 30, 50);
+  near(back.internals.view().x, [0, 4]);
+
+  const top = brushed({ x: log({ label: '', domain: [1, 1000] }), use: [zoom({ min: 500 })] }, 'x', true);
+  drag(top.el, [104, 50], [110, 50]);
+  const [tlo, thi] = top.internals.view().x.map(v => top.internals.real('x', v));
+  expect(thi).toBeCloseTo(1000, 9);
+  expect(thi! - tlo!).toBeCloseTo(500, 6);
+
+  const sideways = brushed({ use: [zoom({ axes: 'y', min: 4 })] }, 'x', true);
+  drag(sideways.el, [30, 50], [50, 50]);
+  near(sideways.internals.view().x, [2, 4]);
+
+  const limited = windowed({
+    x: { domain: [0, 100], label: '' },
+    view: { x: [40, 50] },
+    use: [zoom({ max: 20 })],
+  });
+  doubleClick(limited.el, 50, 50);
+  await nextFrame();
+  expect(limited.internals.view().x).toEqual([0, 100]);
+  wheel(limited.el, 50, 50, -500, { ctrlKey: true });
+  await nextFrame();
+  expect(limited.internals.view().x).not.toEqual([0, 100]);
+  tap(limited.el, 50, 50);
+  tap(limited.el, 50, 50);
+  await nextFrame();
+  expect(limited.internals.view().x).toEqual([0, 100]);
+});
+
 const tipped = (options: Partial<Options> = {}) =>
   windowed({
     width: 200,
@@ -7955,6 +8343,179 @@ test('a tip held by a tap survives updates of the pointer or callbacks alone, an
   expect(root.innerText).not.toContain('A at');
 });
 
+const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}) => {
+  const el = host();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    margin: { top: 0, right: 0, bottom: 0, left: 20 },
+    marks: [
+      dots({ x: [2], y: [0.5], r: [3], color: RED, label: 'A' }),
+      dots({ x: [8], y: [0.5], r: [3], color: RED, label: 'B' }),
+    ],
+    ...options,
+    use: [
+      tip === 'x' ? xTip() : tooltip({ mode: 'nearest', text: (label, x) => `${label} at ${x}` }),
+      grab(c => (internals = c)),
+      ...(options.use ?? []),
+    ],
+  });
+  const spot = (x: number) => [internals.xPx(x), internals.yPx(0.5)] as const;
+  const [a, b, bare] = [spot(2), spot(8), [10, 95] as const];
+  const [first, second] = tip === 'x' ? ['x=2', 'x=8'] : ['A at 2', 'B at 8'];
+  const root = el.firstElementChild as HTMLElement;
+  const shows = (text: string) => {
+    expect(root.innerText).toContain(text);
+    expect(root.innerText).not.toContain(text === first ? second : first);
+  };
+  const shown = tipOf(el);
+  return { el, chart, root, internals, a, b, bare, first, second, shows, shown };
+};
+
+test.each(['nearest', 'x'] as const)(
+  'the %s tooltip clicked open stays as the mouse moves, until a click elsewhere, a press off the chart or Escape',
+  tip => {
+    const { el, a, b, bare, first, second, shows, shown } = pinned(tip, { use: [legend({ toggle: false })] });
+    hover(el, ...a);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    shows(first);
+    click(el, ...a);
+    hover(el, ...b);
+    shows(first);
+    entriesOf(el)[1]!.dispatchEvent(new PointerEvent('pointermove', middleOf(entriesOf(el)[1]!)));
+    press(el, 'pointerup', ...b);
+    leave(el);
+    shows(first);
+
+    hover(el, ...b);
+    click(el, ...b);
+    hover(el, ...a);
+    shows(second);
+
+    click(el, ...bare);
+    expect(shown()).toBe(false);
+    hover(el, ...a);
+    shows(first);
+
+    click(el, ...a);
+    host().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+    expect(shown()).toBe(false);
+    hover(el, ...b);
+    shows(second);
+
+    click(el, ...b);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(shown()).toBe(false);
+    hover(el, ...a);
+    shows(first);
+  },
+);
+
+test('a pinned tip keeps its focus: a legend entry pointed at takes it, the plot gives it back, and an update there leaves it', () => {
+  const { el, chart, internals, a, b, shows, shown } = pinned('nearest', {
+    dim: 0.3,
+    use: [legend({ toggle: false })],
+  });
+  const focus = vi.spyOn(internals, 'focus');
+  hover(el, ...a);
+  click(el, ...a);
+  const entry = entriesOf(el)[1]!;
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  expect(focus.mock.lastCall?.[0]).toBe('B');
+  hover(el, ...b);
+  expect(focus.mock.lastCall?.[0]).toBe('A');
+  shows('A at 2');
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  chart.update({ pointer: null });
+  chart.update({ onClick: vi.fn() });
+  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'B']);
+  chart.update({ dim: 0.2 });
+  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'B']);
+});
+
+test('a clicked tip stays on its point when the page scrolls under the mouse', () => {
+  const { el, a, b, shows } = pinned('nearest');
+  hover(el, ...a);
+  click(el, ...a);
+  el.style.marginTop = '40px';
+  hover(el, ...b);
+  shows('A at 2');
+});
+
+test('Escape lets a clicked tip go and leaves the legend its focus and the app no pointer over the user', () => {
+  const { el, internals, a, shown } = pinned('nearest', {
+    dim: 0.3,
+    pointer: { x: 8, y: 0.5 },
+    use: [legend({ toggle: false })],
+  });
+  const focus = vi.spyOn(internals, 'focus');
+  hover(el, ...a);
+  click(el, ...a);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(shown()).toBe(false);
+
+  click(el, ...a);
+  const entry = entriesOf(el)[1]!;
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'B']);
+});
+
+test.each([
+  ['a pan', [zoom()], {}],
+  ['a shift pan', [zoom({ drag: 'shift' })], { shiftKey: true }],
+  ['a brush', [brush()], {}],
+  ['a brush that zooms', [brush({ zoom: true }), zoom()], {}],
+] as const)('a click that ends %s pins no tip', async (_, use, init) => {
+  const { el, a, bare, shown } = pinned('nearest', { use: [...use] });
+  hover(el, ...a);
+  drag(el, [...a], [a[0] + 20, a[1]], init);
+  await new Promise(r => setTimeout(r, 0));
+  hover(el, ...bare);
+  expect(shown()).toBe(false);
+});
+
+test('a click on a legend entry pins no tip', () => {
+  const { el, a, b, second, shows } = pinned('nearest', { use: [legend({ toggle: false })] });
+  hover(el, ...a);
+  const entry = entriesOf(el)[0]!;
+  for (const type of ['pointerdown', 'pointerup', 'click'])
+    entry.dispatchEvent(new PointerEvent(type, middleOf(entry)));
+  hover(el, ...b);
+  shows(second);
+});
+
+test('onClick gets the click that pins the tip, and an update it makes keeps the pin', () => {
+  let chart!: ReturnType<typeof plot>;
+  const onClick = vi.fn<NonNullable<Options['onClick']>>(() => chart.update({ dim: 0.5 }));
+  const made = pinned('nearest', { onClick });
+  chart = made.chart;
+  const { el, a, b, first, shows } = made;
+  hover(el, ...a);
+  click(el, ...a);
+  expect(onClick.mock.calls[0]![0]).toMatchObject({ x: 2, y: 0.5 });
+  hover(el, ...b);
+  shows(first);
+});
+
+test('a clicked tip is let go by an update of the marks and not by one of the pointer, and goes with destroy()', () => {
+  const { el, chart, root, a, b, first, second, shows, shown } = pinned('nearest');
+  hover(el, ...a);
+  click(el, ...a);
+  chart.update({ pointer: null });
+  hover(el, ...b);
+  shows(first);
+  chart.update({ marks: [dots({ x: [8], y: [0.5], r: [3], color: RED, label: 'B' })] });
+  expect(shown()).toBe(false);
+  hover(el, ...b);
+  shows(second);
+  click(el, ...b);
+  chart.destroy();
+  expect(root.isConnected).toBe(false);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+});
+
 const INK = [68, 68, 68, 255];
 const twoBars = () => [
   bar({ x1: [0, 2, 4], x2: [1, 3, 5], y: [0.5, 0.5, 0.5], color: RED, label: 'a' }),
@@ -8825,7 +9386,7 @@ test('on a log axis every value the app is given or gives is a real one', async 
   const flatLine = line({ x: [0, 10], y: y.col([100, 100]), color: RED, label: 'l' });
   hover(windowed({ ...options, marks: [flatLine], use: [tooltip({ mode: 'x', title, value })] }).el, 50, 50);
   expect(title).toHaveBeenCalledWith(5);
-  expect(value).toHaveBeenCalledWith(100, 'y');
+  expect(value).toHaveBeenCalledWith(100, 'y', 'l');
 
   const onClick = vi.fn();
   const onPointerChange = vi.fn();
@@ -8988,7 +9549,7 @@ test("a custom mark's sample on a linear axis shows its own value", () => {
     50,
     50,
   );
-  expect(value).toHaveBeenLastCalledWith(2, 'y');
+  expect(value).toHaveBeenLastCalledWith(2, 'y', 'c');
 });
 
 test('a pointer given at creation shows its tooltip on a chart of fixed size, before any update', () => {
@@ -9433,6 +9994,212 @@ test('with fit window each y axis fits its own marks inside the x window, and ne
   expect(onViewChange).toHaveBeenLastCalledWith({ x: [0, 2.5] });
 });
 
+const aligned = { domain: 'nice', label: '', align: 'zero' } satisfies Options['y2'];
+const zeroes = (internals: Internals): [number, number] => [internals.yPx(0), internals.yPx(0, 'y2')];
+const level = (y: number[]) => line({ x: [0, 10], y, curve: 'linear', color: RED });
+const nice = { domain: 'nice', label: '' } satisfies Axis;
+
+test('align zero widens y2 alone so that zero is at the same height on both axes', () => {
+  const mixed = windowed({
+    y: nice,
+    y2: aligned,
+    marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })],
+  });
+  expect(mixed.internals.domain().y).toEqual([-2, 8]);
+  const [lo, hi] = mixed.internals.domain().y2!;
+  expect([lo, hi]).toEqual([expect.closeTo(-25), 100]);
+  const [a, b] = zeroes(mixed.internals);
+  expect(b).toBeCloseTo(a);
+  expect(a).toBeCloseTo(80);
+
+  const positive = windowed({
+    y: nice,
+    y2: aligned,
+    marks: [level([2, 8]), second([10, 100], { curve: 'linear' })],
+  });
+  expect(positive.internals.domain()).toEqual({ x: [0, 10], y: [0, 8], y2: [0, 100] });
+  const negative = windowed({
+    y: nice,
+    y2: aligned,
+    marks: [level([-8, -2]), second([-100, -10], { curve: 'linear' })],
+  });
+  expect(negative.internals.domain()).toEqual({ x: [0, 10], y: [-8, 0], y2: [-100, 0] });
+});
+
+test('align zero widens y too when its zero is on an edge y2 cannot reach, so no data is cut', () => {
+  const domains = (y: number[], y2: number[]) => {
+    const { internals } = windowed({
+      y: nice,
+      y2: aligned,
+      marks: [level(y), second(y2, { curve: 'linear' })],
+    });
+    const [a, b] = zeroes(internals);
+    expect(b).toBeCloseTo(a);
+    return internals.domain();
+  };
+  expect(domains([0, 10], [-1, 1])).toMatchObject({ y: [-10, 10], y2: [-1, 1] });
+  expect(domains([-10, 0], [-1, 1])).toMatchObject({ y: [-10, 10], y2: [-1, 1] });
+  expect(domains([-10, -2], [2, 10])).toMatchObject({ y: [-10, 10], y2: [-10, 10] });
+  expect(domains([2, 10], [-10, -2])).toMatchObject({ y: [-10, 10], y2: [-10, 10] });
+  expect(domains([0, 10], [-1, 3])).toMatchObject({ y: [expect.closeTo(-10 / 3), 10], y2: [-1, 3] });
+});
+
+test('align zero is skipped when it would move a fixed end, or while y or y2 has a window of its own', () => {
+  const marks = [level([-2, 8]), second([-10, 100], { curve: 'linear' })];
+  const of = (y2: Axis['domain'], more: Partial<Options> = {}) =>
+    windowed({ y: nice, y2: { ...aligned, domain: y2 }, marks, ...more }).internals;
+  expect(of([-5, 100]).domain()).toEqual({ x: [0, 10], y: [-2, 8], y2: [-5, 100] });
+  expect(of([5, 100]).domain()).toEqual({ x: [0, 10], y: [-2, 8], y2: [5, 100] });
+  expect(of([-5, 'nice']).domain()).toEqual({ x: [0, 10], y: [-2, 8], y2: [-5, 100] });
+  const open = of(['nice', 100]).domain().y2!;
+  expect(open[0]).toBeCloseTo(-25);
+  const fixedY = windowed({ y: { domain: [-2, 8], label: '' }, y2: aligned, marks }).internals;
+  expect(fixedY.domain().y2![0]).toBeCloseTo(-25);
+
+  const plainY2 = of('nice', { y2: nice }).view().y2;
+  const alignedY2 = of('nice').domain().y2!;
+  for (const view of [{ y: [0, 4] }, { y2: [0, 50] }, { y: [0, 4], y2: alignedY2 }] as Options['view'][]) {
+    const internals = of('nice', { view });
+    const [a, b] = zeroes(internals);
+    expect(Math.abs(a - b)).toBeGreaterThan(1);
+    expect(internals.view()).toEqual({ x: [0, 10], y: view!.y ?? [-2, 8], y2: view!.y2 ?? plainY2 });
+    expect(internals.fit({})).toEqual(internals.view());
+  }
+  const mixed = {
+    marks: [
+      line({ x: [0, 5, 10], y: [8, -2, 2], curve: 'linear', color: RED }),
+      second([100, -10, 50], { x: [0, 5, 10], curve: 'linear' }),
+    ],
+  };
+  const { y: equalY, y2: equalY2 } = of('nice', mixed).domain();
+  const states = (k: 'y' | 'y2', equal: [number, number]) =>
+    [
+      { name: 'window', view: { [k]: k === 'y' ? [0, 4] : [0, 50] } },
+      { name: 'equal', view: { [k]: equal } },
+      { name: 'fitted', axis: { [k]: { ...(k === 'y' ? nice : aligned), fit: 'window' } } },
+      { name: 'whole' },
+    ] as { name: string; view?: Options['view']; axis?: Partial<Options> }[];
+  for (const x of [undefined, [5, 10] as [number, number]])
+    for (const sy of states('y', equalY))
+      for (const sy2 of states('y2', equalY2!)) {
+        const view = { ...(x && { x }), ...sy.view, ...sy2.view };
+        const internals = of('nice', { ...mixed, ...sy.axis, ...sy2.axis, view });
+        const shown = internals.view();
+        const at = `x ${x ? 'window' : 'whole'}, y ${sy.name}, y2 ${sy2.name}`;
+        if (view.y) expect(shown.y, at).toEqual(view.y);
+        if (view.y2) expect(shown.y2, at).toEqual(view.y2);
+        expect(internals.fit({ ...(x && { x }) }), at).toEqual(shown);
+        if (sy.name !== 'window' && sy2.name !== 'window') {
+          const [a, b] = zeroes(internals);
+          expect(b, at).toBeCloseTo(a);
+        }
+      }
+  const whole = of('nice');
+  const predicted = whole.fit({ y: [0, 4], y2: undefined });
+  whole.propose({ y: [0, 4], y2: undefined });
+  expect(predicted).toEqual(whole.view());
+  expect(whole.view().y2).toEqual(plainY2);
+});
+
+test('align zero keeps a window-fitted y or y2 aligned when the view onViewChange reported is fed back', () => {
+  for (const k of ['y', 'y2'] as const)
+    for (const echoWhole of [false, true]) {
+      const at = `${k} fitted, other ${echoWhole ? 'given whole' : 'not given'}`;
+      const onViewChange = vi.fn();
+      const { chart, internals } = windowed({
+        y: k === 'y' ? { ...nice, fit: 'window' } : nice,
+        y2: k === 'y2' ? { ...aligned, fit: 'window' } : aligned,
+        marks: [
+          line({ x: [0, 5, 10], y: [8, -2, 2], curve: 'linear', color: RED }),
+          second([100, -10, 50], { x: [0, 5, 10], curve: 'linear' }),
+        ],
+        onViewChange,
+      });
+      const other = k === 'y' ? 'y2' : 'y';
+      internals.propose({ x: [5, 10], ...(echoWhole && { [other]: internals.domain()[other] }) });
+      const shown = internals.view();
+      expect(shown[other], at).toEqual(internals.domain()[other]);
+      const [a, b] = zeroes(internals);
+      expect(b, at).toBeCloseTo(a);
+      const [reported] = onViewChange.mock.calls.at(-1)!;
+      onViewChange.mockClear();
+      chart.update({ view: reported });
+      expect(internals.view(), at).toEqual(shown);
+      expect(onViewChange, at).not.toHaveBeenCalled();
+    }
+});
+
+test('align zero holds on a reversed y without moving its fixed ends', () => {
+  const marks = [level([-2, 8]), second([-10, 100], { curve: 'linear' })];
+  for (const domain of [
+    [10, -10],
+    [8, -2],
+  ] as [number, number][]) {
+    const { internals } = windowed({ y: { domain, label: '' }, y2: aligned, marks });
+    const [a, b] = zeroes(internals);
+    expect(b).toBeCloseTo(a);
+    expect(internals.domain().y).toEqual(domain);
+  }
+});
+
+test('align zero throws on a y or y2 that is not linear, naming the axis', () => {
+  const marks = [level([1, 8]), second([1, 100], { curve: 'linear' })];
+  const draw = (y: Axis, y2: Axis) => () =>
+    plot(host(), { ...frame, y, y2: { ...y2, align: 'zero' }, marks });
+  expect(draw(nice, log({ label: '' }))).toThrow(/^y2\.align 'zero' needs a linear y2,/);
+  for (const y of [log({ label: '' }), time({ label: '' }), band({ label: '', categories: ['a', 'b'] })])
+    expect(draw(y, nice)).toThrow(/^y2\.align 'zero' needs a linear y,/);
+  expect(draw(nice, bare('nice'))).not.toThrow();
+  const flatOf = (y2: Options['y2']) =>
+    windowed({ y: nice, y2, marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })] });
+  const { el, internals: flat } = flatOf({ ...bare('nice'), align: 'zero' });
+  const [a, b] = zeroes(flat);
+  expect(el.textContent).toBe(flatOf(bare('nice')).el.textContent);
+  expect(b).toBeCloseTo(a);
+  expect(flat.domain().y2![0]).toBeCloseTo(-25);
+  const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
+  expect(() => chart.update({ y2: { ...log({ label: '' }), align: 'zero' } })).toThrow(/linear y2,/);
+});
+
+test('align zero holds after the marks change and while the x window moves', () => {
+  const { internals, chart } = windowed({
+    y: { ...nice, fit: 'window' },
+    y2: { ...aligned, fit: 'window' },
+    marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })],
+  });
+  const same = () => {
+    const [a, b] = zeroes(internals);
+    expect(b).toBeCloseTo(a);
+  };
+  same();
+  chart.update({ marks: [level([-6, 4]), second([-10, 30], { curve: 'linear' })] });
+  expect(internals.domain().y).toEqual([-6, 4]);
+  same();
+  internals.propose({ x: [5, 10] });
+  expect(internals.view().y).toEqual([-1, 4]);
+  same();
+  internals.propose({ x: [6, 10] });
+  same();
+});
+
+test('fit predicts the aligned spans shown while the x window moves, so a proposal that changes nothing is dropped', () => {
+  for (const y2Fit of ['window', undefined] as const) {
+    const onViewChange = vi.fn();
+    const { internals } = windowed({
+      y: { ...nice, fit: 'window' },
+      y2: { ...aligned, fit: y2Fit },
+      marks: [level([-6, 4]), second([-10, 30], { curve: 'linear' })],
+      onViewChange,
+    });
+    internals.propose({ x: [5, 10] });
+    expect(internals.fit({ x: [5, 10] }), y2Fit).toEqual(internals.view());
+    expect(internals.fit({}), y2Fit).toEqual(internals.view());
+    onViewChange.mockClear();
+    expect(internals.propose({ x: [5, 10] }), y2Fit).toBe(false);
+    expect(onViewChange).not.toHaveBeenCalled();
+  }
+});
+
 test('a tooltip, a click and the pointer give a value on its mark’s own axis, and the values at the pointer on both', () => {
   const value = vi.fn((v: number) => String(v));
   const onClick = vi.fn();
@@ -9450,8 +10217,8 @@ test('a tooltip, a click and the pointer give a value on its mark’s own axis, 
   });
   hover(el, 50, 40);
   expect(value.mock.calls).toEqual([
-    [0.5, 'y'],
-    [25, 'y2'],
+    [0.5, 'y', 'first'],
+    [25, 'y2', 'second'],
   ]);
   expect(onPointerChange).toHaveBeenLastCalledWith({ x: 5, y: 0.6, y2: 60 });
   click(el, 50, 75);
@@ -9556,7 +10323,7 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
   expect(onViewChange).toHaveBeenLastCalledWith({ x: [0, 10], y: [10, 1000], y2: [25, 75] });
 
   hover(windowed({ ...options, use: [tooltip({ mode: 'x', title: String, value })] }).el, 50, 40);
-  expect(value).toHaveBeenCalledWith(50, 'y2');
+  expect(value).toHaveBeenCalledWith(50, 'y2', 'second');
 
   const brushed = windowed({ ...options, use: [brush({ axes: 'xy', onSelect })] });
   drag(brushed.el, [20, 20], [60, 60]);
@@ -9719,6 +10486,61 @@ test('gradient stops, slices and ribbons draw CSS variable colours', () => {
   }
 });
 
+const shown = (color: string, mark: Mark, nth: number, at: [number, number], vars = {}, scheme = 'light') => {
+  const el = varHost(vars);
+  el.style.colorScheme = scheme;
+  plot(el, { ...frame, ...(mark.type === 'sankey' && { frame: 'blank' as const }), marks: [mark] });
+  return pixel(el, ...at, nth);
+};
+const sankeyOf = (color: string) =>
+  sankey({ nodes: ['A', 'B'], source: [0], target: [1], value: [1], colors: [color], blend: true });
+const wherever: [string, (c: string) => Mark, number, [number, number]][] = [
+  ['a line', thick, 0, [50, 50]],
+  ['WebGL bars', c => oneBar(c, 20_000), 1, [50, 50]],
+  [
+    'a gradient stop',
+    c => bar({ x1: [4], x2: [6], y1: [0], y2: [1], color: '#888', fill: gradient(c, c) }),
+    0,
+    [50, 50],
+  ],
+  [
+    "a bar's colour under a gradient",
+    c => bar({ x1: [4], x2: [6], y1: [0], y2: [1], color: c, fill: gradient(1, 1) }),
+    0,
+    [50, 50],
+  ],
+  ['a sankey blend', sankeyOf, 0, [50, 50]],
+];
+
+test.each([
+  ['a bare oklch()', 'oklch(0.8664 0.2948 142.5)', {}, 'light', '#00ff00'],
+  ['oklch() behind a variable', 'var(--x)', { '--x': 'oklch(0.8664 0.2948 142.5)' }, 'light', '#00ff00'],
+  ['a bare light-dark() under a light root', 'light-dark(#00ff00, #0000ff)', {}, 'light', '#00ff00'],
+  ['a bare light-dark() under a dark root', 'light-dark(#00ff00, #0000ff)', {}, 'dark', '#0000ff'],
+  ['a mixed-case Light-DARK() under a dark root', 'Light-DARK(#00ff00, #0000ff)', {}, 'dark', '#0000ff'],
+  ['rgb() of bare channels', 'rgb(var(--x))', { '--x': '255 0 0' }, 'light', '#ff0000'],
+  [
+    'rgb() of bare channels and an opacity',
+    'rgb(var(--x) / 0.5)',
+    { '--x': '255 0 0' },
+    'light',
+    'rgba(255, 0, 0, 0.5)',
+  ],
+  ['hsl() of bare channels', 'hsl(var(--x))', { '--x': '120 100% 50%' }, 'light', '#00ff00'],
+])(
+  '%s draws as its hex on the canvas, on WebGL, in gradients and in a sankey blend',
+  (_, color, vars, scheme, hex) => {
+    const warn = warnings();
+    const off = wherever.flatMap(([name, mark, nth, at]) => {
+      const got = shown(color, mark(color), nth, at, vars, scheme);
+      const want = shown(hex, mark(hex), nth, at);
+      return want[3] && got.every((v, i) => Math.abs(v - want[i]!) <= 2) ? [] : [[name, got, want]];
+    });
+    expect(off).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+  },
+);
+
 test("a custom mark's fill and stroke, and the theme's own colours, may be CSS variables", () => {
   const el = varHost({ '--c': '#00ff00', '--grid': '#0000ff', '--text': '#ff00ff' });
   const custom: Mark = {
@@ -9797,11 +10619,11 @@ test.each([
   expect(pixel(el, 50, 50)).toEqual(LIME);
 });
 
-test.each(['var(--missing)', 'var(--word)', 'var('])(
+test.each(['var(--missing)', 'var(--word)', 'var(--channels)', 'var('])(
   '%s draws in muted and warns once, and the legend, tooltip, label and rule show the same colour',
   color => {
     const warn = warnings();
-    const el = varHost({ '--word': 'banana' });
+    const el = varHost({ '--word': 'banana', '--channels': '255 0 0' });
     const labelled: Mark = {
       type: 'labelled',
       color,

@@ -7,9 +7,10 @@ import { errorBars } from '../marks/errorBars.js';
 import { line } from '../marks/line.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
+import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
-import { bands } from '../transforms.js';
+import { bands, cumulate } from '../transforms.js';
 import type { Theme } from '../theme.js';
 import type { Axis, Col, Mark } from '../types.js';
 import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf } from './build.js';
@@ -40,6 +41,7 @@ type XyProps = Axes &
     join?: boolean;
     fill?: LineProps<undefined>['fill'];
     stack?: boolean;
+    cumulative?: boolean;
     errorBars?: ErrorBarsOn<Field<never>>;
     alpha?: number;
     ring?: number;
@@ -54,6 +56,8 @@ type Text = {
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (label: string, row?: number) => number[];
+  added?: (label: string, row: number) => string;
+  row: (label: string, x: number) => number;
   axis: (label: string) => 'y' | 'y2';
   onBrush: Overlays['onBrush'];
 };
@@ -69,8 +73,10 @@ const columns = (s: Series, cut: (c: Col) => Col) => ({
   ...(s.high && { high: cut(s.high) }),
 });
 
-/** Line and area need ascending x; equal x keep their order. */
-function sorted(ys: Series[]): Series[] {
+type Placed = Series & { order?: number[] };
+
+/** Line and area need ascending x; equal x keep their order. With keep, each moved series keeps its rows' order. */
+function sorted(ys: Series[], keep: boolean): Placed[] {
   const orders = new Map<Col, number[] | undefined>();
   const order = (x: Col) => {
     if (!orders.has(x))
@@ -89,7 +95,12 @@ function sorted(ys: Series[]): Series[] {
         s.x,
         Float64Array.from(o, i => s.x[i]!),
       );
-    return { ...s, x: xs.get(s.x)!, ...columns(s, c => Float64Array.from(o, i => c[i]!)) };
+    return {
+      ...s,
+      x: xs.get(s.x)!,
+      ...columns(s, c => Float64Array.from(o, i => c[i]!)),
+      ...(keep && { order: o }),
+    };
   });
 }
 
@@ -143,7 +154,7 @@ function categorical(
 }
 
 /** A series with the rows left out put back as missing, so that its rows are those of the data again. */
-function whole(s: Series, rows: number[] | undefined, length: number): { x: Col; y: Col } {
+function whole(s: { x: Col; y: Col }, rows: number[] | undefined, length: number): { x: Col; y: Col } {
   if (!rows) return s;
   // A row without a y draws nothing; its x stays finite, as bars on WebGL measure from the first one.
   const x = new Float64Array(length).fill(s.x[0] ?? Number.NaN);
@@ -153,6 +164,15 @@ function whole(s: Series, rows: number[] | undefined, length: number): { x: Col;
     y[row] = s.y[i]!;
   });
   return { x, y };
+}
+
+/** A sorted series' y put back in the order of its rows. */
+function inRows(raw: Series, r: Placed): { x: Col; y: Col } {
+  const { order } = r;
+  if (!order) return { x: raw.x, y: r.y };
+  const y = new Float64Array(order.length);
+  order.forEach((row, i) => (y[row] = r.y[i]!));
+  return { x: raw.x, y };
 }
 
 function overlays(
@@ -261,6 +281,11 @@ export function xy(
         ),
     );
     const stacked = kind !== 'line' && !scatter && !!p.stack;
+    const cumulative = !scatter && !!p.cumulative;
+    if (spread && cumulative)
+      throw new Error(
+        `${name}: errorBars do not apply to running totals. Leave out cumulative or errorBars.`,
+      );
     if (spread && stacked && assigned.ys.length > 1)
       throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
     if (stacked && new Set(assigned.ys.filter((_, i) => barred(i)).map(r => r.yAxis)).size > 1)
@@ -271,11 +296,11 @@ export function xy(
       kind === 'bar' || (combo && assigned.x.kind === 'text')
         ? memo('bars', [assigned], () => categorical(assigned, utc, p.series !== undefined))
         : undefined;
-    const placed =
+    const placed: Placed[] =
       bars?.ys ??
       (scatter ? assigned.ys : undefined) ??
-      memo('sorted', [assigned, stacked], () =>
-        stacked && p.series !== undefined ? aligned(assigned.ys) : sorted(assigned.ys),
+      memo('sorted', [assigned, stacked, combo && cumulative], () =>
+        stacked && p.series !== undefined ? aligned(assigned.ys) : sorted(assigned.ys, combo && cumulative),
       );
     const { x: ax, y: ay } = assigned;
     const room =
@@ -288,6 +313,8 @@ export function xy(
     const label = xa.label ?? ax.label;
     const categories = bars?.categories ?? ax.categories ?? [];
     const banded = !!bars || ax.kind === 'text';
+    if (banded || ax.kind === 'time')
+      closed(xa.domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
     const x: Axis = banded
       ? band({ label, categories })
       : ax.kind === 'time'
@@ -307,17 +334,34 @@ export function xy(
       if (role === 'yAxis' && ay.categories)
         throw new Error(`${name}: yAxis.scale 'log' does not apply to a text y`);
       const { domain } = a;
+      closed(domain, `${name}: ${role}.domain`, 'a log scale');
       if (Array.isArray(domain) && !domain.every(v => v > 0 && v < Infinity))
         throw new Error(`${name}: ${role}.domain must be above zero and finite on a log scale`);
       return log(defined({ label: a.label ?? own, domain, format: a.format, fit: a.fit }));
     };
     const numeric = scaled('yAxis', ay.label);
+    if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const y: typeof numeric = ay.categories
       ? band({ label: ya.label ?? ay.label, categories: ay.categories })
       : numeric;
-    const y2 = assigned.y2 && scaled('y2Axis', assigned.y2.label);
-    const ys = memo('ys', [placed, !!y.col, !!y2?.col], () =>
-      placed.map(r => {
+    const align = p.y2Axis?.align;
+    if (align === 'zero' && assigned.y2) {
+      const off =
+        p.y2Axis?.scale === 'log'
+          ? 'a log scale'
+          : ya.scale === 'log'
+            ? 'a log y'
+            : ay.categories
+              ? 'a text y'
+              : undefined;
+      if (off) throw new Error(`${name}: y2Axis.align 'zero' does not apply to ${off}`);
+    }
+    const y2 = assigned.y2 && { ...scaled('y2Axis', assigned.y2.label), ...(align && { align }) };
+    const totals = cumulative
+      ? memo('cumulative', [placed], () => placed.map(r => ({ ...r, y: cumulate(r.y) })))
+      : placed;
+    const ys = memo('ys', [totals, !!y.col, !!y2?.col], () =>
+      totals.map(r => {
         const a = r.yAxis ? y2! : y;
         if (!a.col) return r;
         return assigned.lying ? { ...r, y: a.col(r.y) } : { ...r, ...columns(r, c => a.col!(c)) };
@@ -387,7 +431,13 @@ export function xy(
         };
         if (barred(i)) {
           // Clicks and `selected` number a bar by its row in the data.
-          const own = combo ? whole(bars ? r : assigned.ys[i]!, assigned.rows, s.length) : r;
+          const own = combo
+            ? whole(
+                bars ? r : cumulative ? inRows(assigned.ys[i]!, r) : assigned.ys[i]!,
+                assigned.rows,
+                s.length,
+              )
+            : r;
           const drawn = bar({
             key: `series:${r.name}`,
             label: r.name,
@@ -430,13 +480,19 @@ export function xy(
       !bars && ax.kind === 'time' && p.tooltip !== false
         ? memo('timeTitle', [ys, utc], () => timeTitle([...new Set(ys.map(r => r.x))], utc))
         : formatNumber;
+    const snapped =
+      kind !== 'bar' && (combo || cumulative) && p.tooltip !== false
+        ? memo('snapped', [ys], () => {
+            const xs = [...new Set(ys.map(r => r.x))];
+            return xs.length === 1
+              ? xs[0]!
+              : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
+          })
+        : undefined;
     const text: Text = {
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded ? v => bandTitle(categories, v) : titled,
-      snap: v => {
-        const x = ys[0]?.x ?? [];
-        return x[nearest(x, v)] ?? v;
-      },
+      snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
         const a = axis === 'y2' ? p.y2Axis : ya;
@@ -453,15 +509,29 @@ export function xy(
         return format(best ?? +v.toPrecision(13));
       },
       around: (x, axis) =>
-        placed.flatMap(r => {
+        totals.flatMap(r => {
           if ((r.yAxis ?? 'y') !== axis) return [];
           const after = upTo(r.x, x);
           const rows = r.x[after - 1] === x ? [after - 1] : [after - 1, after];
           return rows.flatMap(i => r.y[i] ?? []);
         }),
       at: (label, row) => {
-        const own = placed.find(r => r.name === label)?.y[row ?? -1];
+        const own = totals.find(r => r.name === label)?.y[row ?? -1];
         return own === undefined ? [] : [own];
+      },
+      ...(cumulative && {
+        added: (label: string, row: number) => {
+          const r = placed.find(r => r.name === label);
+          const own = r?.y[row];
+          if (own === undefined || !Number.isFinite(own)) return '';
+          const format = (r!.yAxis ? p.y2Axis : ya)?.format ?? formatNumber;
+          return ` (${own < 0 ? '' : '+'}${format(own)})`;
+        },
+      }),
+      row: (label, x) => {
+        const at = placed.find(r => r.name === label)?.x ?? [];
+        const after = upTo(at, x);
+        return at[after - 1] === x ? after - 1 : -1;
       },
       axis: label => ys.find(r => r.name === label)?.yAxis ?? 'y',
       onBrush: p.onBrush,
@@ -495,13 +565,18 @@ export function xy(
             : kind === 'bar'
               ? {
                   mode: 'nearest',
-                  text: (label, _x, v, row) => `${ref.current!.title(row!)} · ${label}: ${own(label, v)}`,
+                  text: (label, _x, v, row) =>
+                    `${ref.current!.title(row!)} · ${label}: ${own(label, v)}${ref.current!.added?.(label, row!) ?? ''}`,
                 }
               : {
                   mode: 'x',
-                  ...(combo && { snap: (v: number) => ref.current!.snap(v) }),
+                  snap: v => ref.current!.snap(v),
                   title: v => ref.current!.title((shownX = v)),
-                  value: (v, axis) => ref.current!.value(v, axis, () => ref.current!.around(shownX, axis)),
+                  value: (v, axis, label) => {
+                    const { value, around, added, row } = ref.current!;
+                    const shown = value(v, axis, () => around(shownX, axis));
+                    return added ? shown + added(label, row(label, shownX)) : shown;
+                  },
                 },
         );
         if (features.brush)

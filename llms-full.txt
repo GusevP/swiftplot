@@ -76,7 +76,7 @@ Every chart takes:
 |---|---|---|
 | `data` | rows, columns, number array, or pairs; a tree for `treemapChart` and `sunburstChart` | see Data. `null` or missing draws an empty frame |
 | `colors` | `string[]` | series colours, in order, CSS variables (`var(--x)`) too; a pie, a tree or a sankey takes one per part. `heatmapChart` uses `color` instead |
-| `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the page's CSS `color-scheme` |
+| `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update` |
 | `tooltip` | `boolean` | default on |
 | `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
 | `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes. `false` draws at once |
@@ -84,6 +84,7 @@ Every chart takes:
 | `width`, `height` | `number` (px) | default: follow the container |
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
+| `empty` | `string` | text in the middle of the frame while there is no data to draw |
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
 | `selected` | `{ id: string, rows: number[] }[] \| null` | rows picked out |
@@ -98,8 +99,8 @@ Every chart takes:
 | Prop | Type | Notes |
 |---|---|---|
 | `xAxis` | `{ label, domain, step, format, fit, utc, unit, every }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every` |
-| `yAxis` | `{ label, domain, step, format, fit }` | and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply |
-| `zoom` | `boolean \| { axes?, wheel?, drag? }` | default off |
+| `yAxis` | `{ label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply |
+| `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
 | `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given |
 
 `boxPlotChart` takes `xAxis: { label }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label }` and
@@ -112,12 +113,13 @@ Every chart takes:
 | `x` | field name or `(row, i) => value` | which field is x. Not an axis config |
 | `y` | field name, accessor, or a list of them | which fields are series. A scatter chart takes one, of numbers, or of text for a band per category (from `yAxis` only `label` then applies) |
 | `y2` | field name, accessor, or a list of them | more series, drawn against an axis on the right. Never guessed; not with `series` or `errorBars` |
-| `y2Axis` | as `yAxis` | settings of the right-hand axis, drawn only with `y2` |
+| `y2Axis` | as `yAxis`, plus `align` | settings of the right-hand axis, drawn only with `y2`. `align: 'zero'` puts zero at the same height on both axes |
 | `series` | field name or accessor | for long data: one series per distinct value |
 | `curve` | `'linear' \| 'step' \| 'smooth'` | line and area only |
 | `join` | `boolean` | line and area only: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
+| `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
 | `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it |
 | `r` | `number` or a field | scatter only: radius in px (default 4) |
 | `alpha` | `number` | scatter only: opacity, 0 to 1 |
@@ -138,15 +140,15 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep` |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, or a function of the total) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
 | `heatmapChart` | `x`, `y`, `value` | the first two text or date fields, in order; the only number field left | `color` (a `sequential()` scale) |
-| `histogramChart` | `x` (the values counted) | the only number field | `bins` (a count, or ascending edges) |
+| `histogramChart` | `x` (the values counted) | the only number field | `bins` (a count, or ascending edges), `cumulative` (`true` for running counts, `'share'` for their share from 0 to 1) |
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
-| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis) |
+| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `cumulative` (running totals) |
 | `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true) |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
@@ -183,11 +185,15 @@ chart.update({
 
 ### CSS variable colours
 
-A colour may be `var(--name)` or `var(--name, fallback)` in marks, gradient stops, `theme` and `colors`. It is read at the
+A colour may be `var(--name)` or `var(--name, fallback)` in marks, gradient stops, `theme` and `colors`, and so may
+`oklch()` and `light-dark()`, bare or in a variable; `light-dark()` takes the side of the chart element's `color-scheme`.
+A variable of bare channels (shadcn's older `--primary: 222.2 47.4% 11.2%`) goes inside its function, `hsl(var(--primary))`
+or `rgb(var(--x) / 0.5)`: alone, `var(--primary)` is no colour and draws in `muted` with a warning. It is read at the
 chart's element and kept. After changing a variable, replace `theme` with another object, `chart.update({ theme: { ...theme } })`.
-`theme` must be an object there, not `'auto'` or `'dark'`, and only `dark` itself brings `paletteDark`: with a copy of it, give an
-easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
-the console. `sequential()` takes hex stops only, and a custom mark's own `addColorStop` takes no variable.
+An easy chart reads its variables again by itself when an attribute of `<html>` or `<body>` changes, such as a theme
+switch's class. For a variable changed elsewhere, its `theme` must be an object, not `'auto'` or `'dark'`, and only `dark`
+itself brings `paletteDark`: with a copy of it, give an easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
+the console. `sequential()` takes hex stops only, and a custom mark's own `addColorStop` takes no variable or `light-dark()`.
 
 ### Data
 
@@ -294,11 +300,14 @@ error about which field to use also lists the fields with their kinds and says w
 | line, bar | `with errorBars there is one y` | several `y` with `errorBars` | pass one field |
 | line, area, bar, scatter | `is named in both y and y2`, `is named twice in y2` | one field named twice | name it once |
 | bar | `errorBars do not apply to stacked bars` | `stack` with `errorBars` | leave out one |
+| line, bar | `errorBars do not apply to running totals` | `cumulative` with `errorBars` | leave out one |
 | bar | `stack does not apply to bars on both y and y2` | `stack` with `y2` | leave out one |
 | area, bar | `scale 'log' does not apply, as` | a log scale where marks start at zero | draw lines or dots |
 | line, scatter, combo | `step does not apply to a log scale` | `step` with `scale: 'log'` | leave out `step` |
 | line, scatter, combo | `domain must be above zero and finite on a log scale` | a `domain` that reaches zero or below, or is not finite | pass two finite numbers above zero |
-| scatter | `errorBars along y do not apply to a text y`, `yAxis.scale 'log' does not apply to a text y` | a text `y` | leave the prop out |
+| line, scatter, combo | `y2Axis.align 'zero' does not apply to a log` | `align: 'zero'` with a log `yAxis` or `y2Axis` | leave out `align` or the log scale |
+| line, area, bar, scatter, combo, candlestick | `domain with one open end does not apply to` | a `domain` such as `[0, 'nice']` on text, dates, bars or a log scale | pass two numbers, or `'nice'` or `'data'` |
+| scatter | `errorBars along y do not apply to a text y`, `yAxis.scale 'log' does not apply to a text y`, `y2Axis.align 'zero' does not apply to a text y` | a text `y` | leave the prop out |
 | scatter | `errorBars along x need an x of numbers` | error bars lying down, by `axis: 'x'` or a text `y`, with an x of text or dates | name a number field as `x` |
 | line, bar | `errorBars.axis applies to scatterChart only` | `errorBars.axis` given | leave out `axis` |
 | scatter | `does not apply to shape 'tick'` | `ring` or a field of `r` with ticks | leave the prop out |
@@ -356,6 +365,7 @@ import {
 
 const parts = [{ plan: 'Free', users: 5 }, { plan: 'Pro', users: 3 }];
 pieChart(el, { data: parts, inner: 0.6 }); // a donut; inner left out, a pie
+pieChart(el, { data: parts, inner: 0.6, center: total => `${total} visits` }); // text in the hole; a share under it is dropped
 funnelChart(el, { data: parts });
 radialBarChart(el, { data: parts, max: 10 });
 radarChart(el, { data: [{ skill: 'Speed', A: 4, B: 3 }, { skill: 'Range', A: 2, B: 5 }, { skill: 'Price', A: 3, B: 4 }] });
@@ -376,6 +386,18 @@ sunburstChart(el, { data: tree });
 - New data: pass a new array. After changing values **in place**, also bump `dataVersion`.
 - Call `chart.destroy()` when the element goes away (the wrappers do this for you).
 - Plain JavaScript only: the container must have a height, or pass `height`.
+
+### Props as JSON
+
+`swiftplot/schema.json` is a JSON Schema (draft 2020-12) of the easy charts' props. The root takes `{ "chart": "line", "props": { ... } }`, `chart` being the function's name without `Chart` (`line`, `radialBar`, `boxPlot`, ...); `#/$defs/<kind>` is the props of one chart. It covers data as rows, columns, numbers or pairs (a tree for `treemap`, `sunburst`), fields by name and every setting JSON can hold. Not in it: accessors, `format`, callbacks, `Date`s, typed arrays, `view`, `selected`, `pointer`, `dataVersion`, a heatmap's `color`. Unknown props are rejected.
+
+```js
+import Ajv2020 from 'ajv/dist/2020.js';
+import * as charts from 'swiftplot/charts';
+import schema from 'swiftplot/schema.json' with { type: 'json' };
+
+if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, answer.props);
+```
 
 ## 3. React
 
@@ -413,7 +435,11 @@ export function Requests({ rows }: { rows: Row[] }) {
   While an update fails the last good function stays.
 - Field names are type-checked against `data` in JSX.
 - With no height from `height`, `style` or CSS, the chart fills a parent that has a height, else is
-  300 px tall.
+  300 px tall. That fallback is a `<style>`: under a Content-Security-Policy without `'unsafe-inline'` in
+  `style-src` it takes the nonce of the page's first nonced `<style>` or stylesheet `<link>` (never a script's);
+  with no style nonce, link `@swiftplot/react/styles.css` (or `@swiftplot/vue/styles.css`, the same rule) before
+  the app's styles and in each shadow root with a chart. The same holds in Vue. The core needs no `'unsafe-inline'`
+  and no `'unsafe-eval'`.
 - **Build `data`, accessors and `format` functions outside render or with `useMemo`.** Inline plain
   objects and arrays (`y={['api', 'web']}`, `xAxis={{ label: 'Day' }}`) are fine.
 - Without `onError`, a chart error goes to the nearest error boundary. With it, the last good chart
@@ -497,6 +523,8 @@ Rules of the explicit API:
 - **The tooltip has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
   labelled series at the pointer's x, with a crosshair; for lines and areas; `snap: x => other` reads them
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
+  A click or a tap on the plot pins the tip shown there, until a click elsewhere, a press off the chart, Escape, or
+  the chart's next resize or update of anything but `pointer` and the callbacks.
 - **Your own DOM**: `plot()`, `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2).
   `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
@@ -519,7 +547,7 @@ errorBars({ x, y1, y2, color })
 box({ x, ...fiveNumbers(groups), color })
 candlestick({ x, open, high, low, close, color, up, down, width? })   // up: close >= open
 heatmap({ values, columns })                           // color: sequential({ stops })
-arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut
+arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it
 radar({ axes, series: [{ values, color, label }] })    // returns several marks: spread it
 radialBars({ values, max, colors, labels })            // frame: 'polar'
 funnel({ values, colors, labels })                     // frame: 'blank'
@@ -532,13 +560,14 @@ ticks({ x, y, size, color })
 ```
 
 A second y axis: `y2: { domain, label }` in the options (drawn on the right) and `yAxis: 'y2'` on each
-mark that belongs to it; each axis fits its own marks; `view`, `onViewChange`, the click's `at`,
-`pointer` and `onPointerChange` carry `y2`; an x tooltip's `value(v, axis)` gets `'y'` or `'y2'`.
+mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align: 'zero' }` widens them to put zero at one height
+(never moving a number in `domain`, not while either has a window, linear axes only); `view`, `onViewChange`, the click's `at`,
+`pointer` and `onPointerChange` carry `y2`; an x tooltip's `value(v, axis, label)` gets `'y'` or `'y2'` and the mark's label.
 Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2Bars` on `comboChart`.
 
-Axes: `{ domain: 'nice' | 'data' | [lo, hi], label, step?, format?, fit? }`, `time({ label, utc?,
+Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
 unit?, every?, format? })`, `band({ label, categories })`, `log({ label, base? })`, `bare()`.
-Helpers: `bin(values, count)` for histograms, `stack(series)`, `bands(n, { slot, of })`,
+Helpers: `bin(values, count)` for histograms, `cumulate(values, out?)` for running totals, `stack(series)`, `bands(n, { slot, of })`,
 `fiveNumbers(groups)`, `fromTree(tree)`, `fromLinks(links)`, `gradient(from, to, direction)`,
 `sequential({ stops })`.
 

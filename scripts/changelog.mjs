@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 const isHeading = (line, name) => line === `## ${name}` || line.startsWith(`## ${name} - `);
 
 function find(lines, name) {
@@ -42,3 +45,11 @@ export function promote(text, version, date) {
   ];
   return out.join('\n').trimEnd().replaceAll('\n', eol) + eol;
 }
+
+export function notesOf(source, version) {
+  const changelog = join(source, 'CHANGELOG.md');
+  return existsSync(changelog) ? (section(readFileSync(changelog, 'utf8'), version) ?? '') : '';
+}
+
+export const noNotes = version =>
+  `CHANGELOG.md has no entries for ${version}; add them under "## ${version}" on main (pnpm release:prepare moves Unreleased there)`;

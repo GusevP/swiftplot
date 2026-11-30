@@ -34,6 +34,7 @@ export const scaleNames = ['Axis', 'time', 'log', 'band', 'bare', 'sequential'] 
 export const helperNames = [
   'gradient',
   'bin',
+  'cumulate',
   'stack',
   'bands',
   'fiveNumbers',

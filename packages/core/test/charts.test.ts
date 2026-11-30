@@ -1,4 +1,4 @@
-import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
+import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
 
 import { easyChart } from '../src/charts/build.js';
 import { create, type Build, type ControllerProps, type EasyChart } from '../src/charts/controller.js';
@@ -69,6 +69,7 @@ import {
   pixel,
   tap,
   tipOf,
+  twoFrames,
   wheel,
 } from './helpers.js';
 
@@ -974,6 +975,55 @@ test("'light' and 'dark' give the singletons and a Theme object is passed throug
   el.remove();
 });
 
+/** A class, or an attribute with this value, on the page's root until the test ends; the function returned takes it off. */
+const marker = (name: string, value?: string, on: Element = document.documentElement) => {
+  const off = () => (value === undefined ? on.classList.remove(name) : on.removeAttribute(name));
+  if (value === undefined) on.classList.add(name);
+  else on.setAttribute(name, value);
+  onTestFinished(off);
+  return off;
+};
+
+test('a computed color-scheme of one word wins over a marker on the root', () => {
+  marker('dark');
+  for (const [scheme, theme] of [
+    ['light', light],
+    ['only light', light],
+    ['dark', dark],
+  ] as const) {
+    const el = schemed(scheme);
+    const t = themeOf(el, 'auto', () => {});
+    expect(t.theme).toBe(theme);
+    t.dispose();
+    el.remove();
+  }
+});
+
+test("under 'light dark' a marker wins over prefers-color-scheme, which decides again once it is gone", async () => {
+  const { spy } = mockMedia(true);
+  const off = marker('data-theme', 'light');
+  const el = schemed('light dark');
+  const seen: Theme[] = [];
+  const t = themeOf(el, 'auto', th => seen.push(th));
+  expect(t.theme).toBe(light);
+  expect(spy).not.toHaveBeenCalled();
+  off();
+  await twoFrames();
+  expect(seen).toEqual([dark]);
+  t.dispose();
+  el.remove();
+});
+
+test('dispose disconnects the watch on the root', async () => {
+  const el = schemed('normal');
+  let calls = 0;
+  for (const prop of ['auto', 'light', { ...dark }] as const) themeOf(el, prop, () => calls++).dispose();
+  marker('dark');
+  await twoFrames();
+  expect(calls).toBe(0);
+  el.remove();
+});
+
 test('the palette is the dark one exactly on the dark theme, colors override it, and colours wrap', () => {
   expect(colorsFor(dark, undefined, 8)).toEqual(paletteDark);
   expect(colorsFor(light, undefined, 8)).toEqual(palette);
@@ -1364,6 +1414,7 @@ test('a failed restore after a plot error leaves no root behind and rethrows the
   });
   expect(() => c.update({ zoom: true })).toThrow('boom');
   expect(el.children).toHaveLength(0);
+  c.destroy();
 });
 
 test('a feature factory that throws leaves the old chart on screen, and the same props retried recreate', () => {
@@ -1420,6 +1471,90 @@ test('after a recreate a y fitted to the window refits to new data', async () =>
   expect(grabbed.view().x).toEqual(xs);
   expect(grabbed.view().y).not.toEqual(fitted);
   expect(grabbed.view().y[1]).toBeGreaterThanOrEqual(2 * Math.floor(xs[1]));
+});
+
+test('a y domain with one open end reaches the plot, and the x window fits that end alone', async () => {
+  expect(lineChart.spec({ data: [1, 2], yAxis: { domain: [0, 'nice'] } }).y).toMatchObject({
+    domain: [0, 'nice'],
+  });
+  const { el } = easy({
+    data: ramp(11, i => 10 + i),
+    zoom: true,
+    yAxis: { domain: [0, 'nice'], fit: 'window' },
+  });
+  expect(grabbed.domain().y).toEqual([0, 20]);
+  await zoomIn(el);
+  narrower(grabbed.view().x, grabbed.domain().x);
+  expect(grabbed.view().y[0]).toBe(0);
+  expect(grabbed.view().y[1]).toBeLessThan(20);
+});
+
+test('an easy chart rejects a domain with one open end on categories, dates and a log scale', () => {
+  const rows = [
+    { t: 'a', d: new Date(0), v: 1, w: 2 },
+    { t: 'b', d: new Date(1e9), v: 3, w: 4 },
+  ];
+  const open: [number, 'nice'] = [0, 'nice'];
+  const timed = rows.map(({ d, v, w }) => ({ d, v, w }));
+  const plain = rows.map(({ v, w }) => ({ v, w }));
+  const fails: [() => unknown, string][] = [
+    [
+      () => lineChart.spec({ data: rows, x: 't', y: 'v', xAxis: { domain: open } }),
+      'lineChart: xAxis.domain',
+    ],
+    [() => barChart.spec({ data: rows, x: 't', y: 'v', xAxis: { domain: open } }), 'barChart: xAxis.domain'],
+    [
+      () => lineChart.spec({ data: timed, x: 'd', y: 'v', xAxis: { domain: ['nice', 0] } }),
+      'lineChart: xAxis.domain',
+    ],
+    [
+      () => scatterChart.spec({ data: rows, x: 'v', y: 't', yAxis: { domain: open } }),
+      'scatterChart: yAxis.domain',
+    ],
+    [
+      () => lineChart.spec({ data: plain, x: 'v', y: 'w', yAxis: { scale: 'log', domain: [1, 'nice'] } }),
+      'lineChart: yAxis.domain',
+    ],
+    [
+      () =>
+        lineChart.spec({
+          data: plain,
+          x: 'v',
+          y: 'w',
+          y2: 'v',
+          y2Axis: { scale: 'log', domain: ['nice', 9] },
+        }),
+      'lineChart: y2Axis.domain',
+    ],
+    [
+      () =>
+        candlestickChart.spec({
+          data: timed,
+          x: 'd',
+          open: 'v',
+          high: 'w',
+          low: 'v',
+          close: 'w',
+          xAxis: { domain: open },
+        }),
+      'candlestickChart: xAxis.domain',
+    ],
+    [
+      () =>
+        candlestickChart.spec({
+          data: rows,
+          x: 't',
+          open: 'v',
+          high: 'w',
+          low: 'v',
+          close: 'w',
+          xAxis: { domain: open },
+        }),
+      'candlestickChart: xAxis.domain',
+    ],
+  ];
+  for (const [f, start] of fails) expect(f).toThrow(`${start} with one open end does not apply to`);
+  expect(() => lineChart.spec({ data: plain, x: 'v', y: 'w', xAxis: { domain: open } })).not.toThrow();
 });
 
 test('a recreate uses a view and hidden given in the same update over the carried ones', async () => {
@@ -1515,6 +1650,85 @@ test('a view given as a prop and then dropped is carried by a recreate', () => {
   c.update({ view: undefined });
   c.update({ legend: { rows: 1 } });
   expect(grabbed.view().x).toEqual([3, 7]);
+});
+
+test.each([
+  ['the class dark on html', 'dark', undefined, 'html'],
+  ['the class dark on body', 'dark', undefined, 'body'],
+  ['data-theme', 'data-theme', 'dark', 'html'],
+  ['data-mantine-color-scheme', 'data-mantine-color-scheme', 'dark', 'html'],
+] as const)(
+  "theme 'auto' follows %s with no update, and turns light again when it goes",
+  async (_, name, value, on) => {
+    const { c } = easy({ data: pair(), y: ['a', 'b'] });
+    expect(grabbed.theme()).toBe(light);
+    const off = marker(name, value, on === 'html' ? document.documentElement : document.body);
+    await twoFrames();
+    expect(grabbed.theme()).toBe(dark);
+    expect(built[0]!.color).toBe(paletteDark[0]);
+    off();
+    await twoFrames();
+    expect(grabbed.theme()).toBe(light);
+    expect(built[0]!.color).toBe(palette[0]);
+    c.destroy();
+  },
+);
+
+/** A series colour that is green, and blue under the class dark on html, until the test ends. */
+const switched = () => {
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = ':root { --s: #00ff00 } :root.dark { --s: #0000ff }';
+  onTestFinished(() => style.remove());
+};
+
+test("a variable redefined under .dark is read again on the switch, with 'light', a Theme object and one object shared by two charts", async () => {
+  switched();
+  const shared = { ...light };
+  const themes: Base['theme'][] = [light, 'light', { ...light }, shared, shared];
+  const charts = themes.map(theme =>
+    lineChart(host(), { ...BOX, data: BOTH, y: ['sun', 'rain'], colors: ['var(--s)'], theme }),
+  );
+  const first = charts.map(c => c.chart);
+  const swatches = () =>
+    charts.map(
+      c => getComputedStyle(entriesOf(c.chart.overlay.parentElement!)[0]!.firstElementChild!).backgroundColor,
+    );
+  expect(new Set(swatches())).toEqual(new Set(['rgb(0, 255, 0)']));
+  marker('dark');
+  await twoFrames();
+  expect(new Set(swatches())).toEqual(new Set(['rgb(0, 0, 255)']));
+  expect(charts.map(c => c.chart)).toEqual(first);
+  for (const c of charts) c.destroy();
+});
+
+test('several changes on the root in one frame repaint once, a change of no colour repaints nothing, and destroy stops the watch', async () => {
+  switched();
+  const { el, c } = easy({
+    data: ramp(2, () => 0.5),
+    colors: ['var(--s)'],
+    theme: 'light',
+    yAxis: { domain: [0, 1] },
+  });
+  const whys: string[] = [];
+  grabbed.onPaint((draw, why) => (whys.push(why), draw()));
+  const update = vi.spyOn(c.chart, 'update');
+  marker('dark');
+  await Promise.resolve();
+  marker('data-other', '1');
+  await Promise.resolve();
+  marker('data-again', '1', document.body);
+  await twoFrames();
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(whys).toHaveLength(1);
+  expect(pixel(el, 50, 50)).toEqual([0, 0, 255, 255]);
+  marker('data-unrelated', '1');
+  await twoFrames();
+  expect(whys).toHaveLength(1);
+  c.destroy();
+  update.mockClear();
+  marker('light');
+  await twoFrames();
+  expect(update).not.toHaveBeenCalled();
 });
 
 test('no data, null and [] draw an empty frame, and later data draws', () => {
@@ -3238,6 +3452,17 @@ test('with zoom a release of the brush shows the range brushed, and a spec holds
   expect(lineChart.spec(base).use).toHaveLength(2);
 });
 
+test("an easy chart's zoom passes min and max on", () => {
+  const onViewChange = vi.fn();
+  const el = host();
+  const data = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  lineChart(el, { data, ...BOX, brush: true, zoom: { min: 6, max: 8 }, onViewChange });
+  drag(el, [20, 50], [60, 50]);
+  const [lo, hi] = onViewChange.mock.calls[0]![0].x;
+  expect(hi - lo).toBeCloseTo(6, 9);
+  expect((lo + hi) / 2).toBeCloseTo(4, 0);
+});
+
 test('a recreation that fails leaves the old brush reporting to the old onBrush', () => {
   const [was, now] = [vi.fn(), vi.fn()];
   const el = host();
@@ -4002,12 +4227,17 @@ test.each(partCharts)(
 test('pieChart, funnelChart and radialBarChart pass their own props to the mark', () => {
   const props = { data: visits(), value: 'visits' } as const;
   expect(partOf(pieChart.spec(props)).rest).toEqual({ key: 'pie', label: 'visits', text: true });
-  expect(partOf(pieChart.spec({ ...props, inner: 0.6, text: false, sweep: 0.3 })).rest).toEqual({
+  expect(
+    partOf(pieChart.spec({ ...props, inner: 0.6, text: false, sweep: 0.3, center: 'All' })).rest,
+  ).toEqual({
     key: 'pie',
     label: 'visits',
     inner: 0.6,
     sweep: 0.3,
+    center: 'All',
   });
+  const total = (n: number) => `${n}`;
+  expect(partOf(pieChart.spec({ ...props, center: total })).rest).toMatchObject({ center: total });
   const fill = gradient(RED, BLUE);
   expect(partOf(funnelChart.spec(props)).rest).toEqual({ key: 'funnel', label: 'visits', text: true });
   expect(partOf(funnelChart.spec({ ...props, text: false, fill })).rest).toEqual({
@@ -4716,6 +4946,174 @@ test('histogramChart draws in the first colour and answers the tooltip with the 
   c.update({ tooltip: false });
   hover(el, 60, 90);
   expect(tipRows(el)).toBeUndefined();
+});
+
+const UNSORTED = [
+  { day: '2024-01-03', a: 1, b: 10 },
+  { day: '2024-01-01', a: 2, b: 20 },
+  { day: '2024-01-02', a: 4, b: null },
+];
+const ysOf = (o: Options) => o.marks.map(m => Array.from(optionsOf(m).y));
+
+test('cumulative: true draws each series as its running total in the x order drawn, on y and y2', () => {
+  expect(ysOf(lineChart.spec({ data: UNSORTED, x: 'day', y: 'a', y2: 'b', cumulative: true }))).toEqual([
+    [2, 6, 7],
+    [20, 20, 30],
+  ]);
+  expect(ysOf(lineChart.spec({ data: UNSORTED, x: 'day', y: 'a', y2: 'b' }))).toEqual([
+    [2, 4, 1],
+    [20, Number.NaN, 10],
+  ]);
+  const stacked = areaChart.spec({ data: UNSORTED, x: 'day', y: ['a', 'b'], stack: true, cumulative: true });
+  expect(ysOf(stacked)).toEqual([
+    [2, 6, 7],
+    [20, 20, 30],
+  ]);
+  expect(stacked.marks.map(m => areaOptions(m).stack)).toEqual(['stack', 'stack']);
+  const sales = [
+    { name: 'a', v: 1 },
+    { name: 'b', v: 2 },
+    { name: 'c', v: 3 },
+  ];
+  expect(ysOf(barChart.spec({ data: sales, cumulative: true }))).toEqual([[1, 3, 6]]);
+  const combo = comboChart.spec({ data: UNSORTED, x: 'day', lines: 'a', bars: 'b', cumulative: true });
+  const [bars, lines] = combo.marks;
+  expect(Array.from(optionsOf(lines!).y)).toEqual([2, 6, 7]);
+  // A bar keeps the row of its data, so the totals go back to the order of the rows.
+  expect(Array.from(optionsOf(bars!).y)).toEqual([30, 20, 20]);
+  expect(ysOf(comboChart.spec({ data: UNSORTED, x: 'day', y2Lines: 'a', cumulative: true }))).toEqual([
+    [2, 6, 7],
+  ]);
+});
+
+test('cumulative takes no errorBars, on lineChart and barChart', () => {
+  for (const [chart, name] of [
+    [lineChart, 'lineChart'],
+    [barChart, 'barChart'],
+  ] as const)
+    expect(() =>
+      chart.spec({ data: spans, x: 'dose', y: 'mean', errorBars: SPREAD, cumulative: true }),
+    ).toThrow(
+      new RegExp(`^${name}: errorBars do not apply to running totals. Leave out cumulative or errorBars.`),
+    );
+});
+
+test('the running total is taken once per data change, not again for a zoom or a resize', async () => {
+  const data = pair();
+  const { el, c, seen } = builds_({ data, x: 'x', y: 'a', cumulative: true, zoom: true, ...BOX });
+  const first = optionsOf(seen.at(-1)!.marks[0]!).y;
+  expect(Array.from(first).slice(0, 4)).toEqual([0, 1, 3, 6]);
+  await zoomIn(el);
+  c.update({ width: 120 });
+  expect(seen.length).toBeGreaterThan(1);
+  expect(optionsOf(seen.at(-1)!.marks[0]!).y).toBe(first);
+  data[1]!.a = 2;
+  c.update({ dataVersion: 1 });
+  const bumped = optionsOf(seen.at(-1)!.marks[0]!).y;
+  expect(bumped).not.toBe(first);
+  expect(Array.from(bumped).slice(0, 4)).toEqual([0, 2, 4, 7]);
+  c.update({ data: pair(3) });
+  expect(Array.from(optionsOf(seen.at(-1)!.marks[0]!).y)).toEqual([0, 1, 3]);
+});
+
+test("a cumulative tooltip gives the running total first and the row's own value second", () => {
+  const el = host();
+  const values = [1205, 35, 10];
+  lineChart(el, { data: days(3, i => ({ v: values[i]! })), cumulative: true, ...BOX });
+  for (const x of [45, 50, 60]) {
+    hover(el, x, 50);
+    expect(tipRows(el)).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
+  }
+  const bars = host();
+  barChart(bars, {
+    data: [
+      { name: 'a', value: 1 },
+      { name: 'b', value: 2 },
+      { name: 'c', value: 3 },
+    ],
+    cumulative: true,
+    ...BOX,
+    yAxis: { domain: [0, 6] },
+  });
+  hover(bars, 50, 90);
+  expect(tipRows(bars)).toEqual(['b · value: 3 (+2)']);
+  const plain = host();
+  lineChart(plain, { data: days(3, i => ({ v: values[i]! })), ...BOX });
+  hover(plain, 50, 50);
+  expect(tipRows(plain)).toEqual(['2024-01-02', 'v: 35']);
+  const long = host();
+  lineChart(long, {
+    data: [
+      { x: 1, s: 'a', v: 1 },
+      { x: 3, s: 'a', v: 1 },
+      { x: 1, s: 'b', v: 1 },
+      { x: 2, s: 'b', v: 2 },
+      { x: 3, s: 'b', v: 3 },
+    ],
+    x: 'x',
+    y: 'v',
+    series: 's',
+    cumulative: true,
+    ...BOX,
+  });
+  hover(long, 55, 50);
+  expect(tipRows(long)).toEqual(['2', 'a: 1.5', 'b: 3 (+2)']);
+});
+
+test('a cumulative wide chart snaps to the x column its series share without building a union', () => {
+  const el = host();
+  const sort = vi.spyOn(Float64Array.prototype, 'sort');
+  lineChart(el, {
+    data: [
+      { x: 1, a: 1, b: 1 },
+      { x: 3, a: 1, b: 3 },
+    ],
+    x: 'x',
+    y: ['a', 'b'],
+    cumulative: true,
+    ...BOX,
+  });
+  expect(sort).not.toHaveBeenCalled();
+  sort.mockRestore();
+  hover(el, 40, 50);
+  expect(tipRows(el)).toEqual(['1', 'a: 1 (+1)', 'b: 1 (+1)']);
+});
+
+test('turning cumulative on and off with update snaps the tooltip to rows and stops snapping it', () => {
+  const el = host();
+  const c = lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), ...BOX });
+  c.update({ cumulative: true });
+  hover(el, 45, 50);
+  expect(tipRows(el)).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
+  c.update({ cumulative: false });
+  hover(el, 45, 50);
+  expect(tipRows(el)).toEqual(['2024-01-01', 'v: 152']);
+});
+
+test("histogramChart cumulative: true holds the running count and 'share' the share of all values", () => {
+  const data = [0, 0.5, 1, 1];
+  expect(barsOf(histogramChart.spec({ data, bins: 2, cumulative: true })).y2).toEqual([1, 4]);
+  expect(barsOf(histogramChart.spec({ data, bins: 2, cumulative: 'share' })).y2).toEqual([0.25, 1]);
+  expect(barsOf(histogramChart.spec({ data, bins: 2 })).y2).toEqual([1, 3]);
+  expect(histogramChart.spec({ data, cumulative: true })).toMatchObject({ y: { label: 'cumulative count' } });
+  expect(histogramChart.spec({ data, cumulative: 'share' })).toMatchObject({
+    y: { label: 'cumulative share' },
+  });
+  const labelled = histogramChart.spec({ data, cumulative: 'share', yAxis: { label: 'Pages' } });
+  expect(labelled).toMatchObject({ y: { label: 'Pages' } });
+  expect(barsOf(histogramChart.spec({ data: [Number.NaN], bins: 2, cumulative: 'share' })).y2).toEqual([
+    0, 0,
+  ]);
+
+  const el = host();
+  const c = histogramChart(el, { ...BOX, data, bins: 2, cumulative: true, yAxis: { domain: [0, 4] } });
+  hover(el, 75, 75);
+  expect(tipRows(el)).toEqual(['≤ 1 · count: 4, 100%']);
+  hover(el, 25, 90);
+  expect(tipRows(el)).toEqual(['< 0.5 · count: 1, 25%']);
+  c.update({ cumulative: 'share', yAxis: { domain: [0, 1] } });
+  hover(el, 25, 90);
+  expect(tipRows(el)).toEqual(['< 0.5 · count: 1, 25%']);
 });
 
 type Trip = { day: string; minutes: number };
@@ -5647,6 +6045,38 @@ test('comboChart draws the bars of rain on y2 under the line of temperature over
   expect(comboChart.spec({ data: CLIMATE, lines: 'temperature', y2Axis: {} })).not.toHaveProperty('y2');
 });
 
+test('lineChart and comboChart pass y2Axis align on to the second axis, and zero is at one height', () => {
+  for (const axes of [{ y2Axis: { scale: 'log' } }, { yAxis: { scale: 'log' } }] as const)
+    expect(() =>
+      lineChart.spec({
+        data: BOTH,
+        y: 'sun',
+        y2: 'rain',
+        ...axes,
+        y2Axis: { ...axes.y2Axis, align: 'zero' },
+      }),
+    ).toThrow(/^lineChart: y2Axis\.align 'zero' does not apply to a log (scale|y)$/);
+  expect(lineChart.spec({ data: BOTH, y: 'sun', y2: 'rain', y2Axis: { align: 'zero' } }).y2).toMatchObject({
+    align: 'zero',
+  });
+  expect(
+    comboChart.spec({ data: CLIMATE, lines: 'temperature', y2Bars: 'rain', y2Axis: { align: 'zero' } }).y2,
+  ).toMatchObject({
+    align: 'zero',
+  });
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  lineChart(host(), {
+    data: BOTH.map((r, i) => ({ ...r, sun: r.sun - 2, rain: r.rain + i })),
+    y: 'sun',
+    y2: 'rain',
+    y2Axis: { align: 'zero' },
+    ...BOX,
+    onLayout,
+  });
+  const layout = onLayout.mock.lastCall![0];
+  expect(layout.yPx!(0, 'y2')).toBeCloseTo(layout.yPx!(0));
+});
+
 test('comboChart takes all four props, one field or a list, with the bars first and colours in prop order', () => {
   const spec = comboChart.spec({
     data: MIXED,
@@ -6390,4 +6820,150 @@ test('a chart made again under a hover reports one null, also after a failure, a
   const next = vi.fn();
   c.update({ zoom: true, onHover: next });
   expect(next.mock.calls).toEqual([[null]]);
+});
+
+const EMPTY_KINDS = [
+  ['lineChart', lineChart, { data: ramp(3) }],
+  ['areaChart', areaChart, { data: ramp(3) }],
+  ['barChart', barChart, { data: ramp(3) }],
+  ['scatterChart', scatterChart, { data: ramp(3) }],
+  ['comboChart', comboChart, { data: ramp(3), bars: 'a' }],
+  ['pieChart', pieChart, { data: visits(), value: 'visits' }],
+  ['funnelChart', funnelChart, { data: visits(), value: 'visits' }],
+  ['radialBarChart', radialBarChart, { data: visits(), value: 'visits' }],
+  ['radarChart', radarChart, { data: ratings(), x: 'feature', y: ['a', 'b'] }],
+  ['heatmapChart', heatmapChart, { data: [{ d: 'a', h: 'b', v: 1 }], x: 'd', y: 'h', value: 'v' }],
+  ['histogramChart', histogramChart, { data: [1, 2, 3] }],
+  ['boxPlotChart', boxPlotChart, { data: [1, 2, 3] }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    { data: [{ t: 0, o: 1, h: 2, l: 0, c: 1 }], x: 't', open: 'o', high: 'h', low: 'l', close: 'c' },
+  ],
+  ['sankeyChart', sankeyChart, { data: [{ source: 'a', target: 'b', value: 1 }] }],
+  ['treemapChart', treemapChart, { data: disk() }],
+  ['sunburstChart', sunburstChart, { data: disk() }],
+] as const;
+type Loose = (el: HTMLElement, props: object) => EasyChart<object>;
+const emptyText = (el: HTMLElement, text = 'No data') =>
+  [...el.querySelectorAll('div')].find(d => d.textContent === text && !d.children.length);
+
+test.each(EMPTY_KINDS)(
+  '%s writes empty in the middle of the frame while it has no data',
+  (_, chart, given) => {
+    for (const data of [undefined, null, []]) {
+      const el = host();
+      const c = (chart as unknown as Loose)(el, { ...BOX, empty: 'No data', data });
+      const text = emptyText(el)!;
+      expect(text.style.visibility).toBe('');
+      const [box, frame] = [text.getBoundingClientRect(), el.getBoundingClientRect()];
+      expect(box.left + box.width / 2 - frame.left).toBeCloseTo(50, 0);
+      expect(box.top + box.height / 2 - frame.top).toBeCloseTo(50, 0);
+      c.update(given);
+      expect(emptyText(el)).toBeUndefined();
+      c.update({ data });
+      expect(emptyText(el)).toBeDefined();
+      c.update({ empty: undefined });
+      expect(emptyText(el)).toBeUndefined();
+    }
+    const spec = (chart as unknown as { spec: (p: object) => Options }).spec;
+    expect(spec({ ...given, empty: 'No data' }).marks.some(m => m.type === 'empty')).toBe(false);
+    expect(spec({ data: null }).marks.some(m => m.type === 'empty')).toBe(false);
+  },
+);
+
+test('empty stays shown over a rule label that covers it', () => {
+  const el = host();
+  const text = 'a rule label that reaches past the middle';
+  const props = {
+    ...BOX,
+    width: 300,
+    data: null,
+    yAxis: { domain: [0, 1] as [number, number] },
+    rules: [{ y: 0.5, text }],
+  };
+  lineChart(el, props);
+  expect(emptyText(el, text)).toBeDefined();
+  const both = host();
+  lineChart(both, { ...props, empty: 'No data' });
+  expect(emptyText(both, text)).toBeUndefined();
+  expect(emptyText(both)!.style.visibility).toBe('');
+});
+
+test('empty takes no legend entry, no tooltip and no click hit, and leaves the axes as without it', () => {
+  const onClick = vi.fn();
+  const layouts: Layout[][] = [[], []];
+  const [el, plain] = [host(), host()];
+  const c = lineChart(el, {
+    ...BOX,
+    empty: 'No data',
+    legend: true,
+    onClick,
+    onLayout: l => layouts[0]!.push(l),
+  });
+  const d = lineChart(plain, { ...BOX, onLayout: l => layouts[1]!.push(l) });
+  const blank = lineChart.spec({ empty: 'No data', data: null }).marks.find(m => m.type === 'empty')!;
+  for (const k of ['label', 'entries', 'ramp']) expect(blank).not.toHaveProperty(k);
+  hover(el, 50, 50);
+  hover(plain, 50, 50);
+  expect(tipRows(el)).toEqual(tipRows(plain));
+  click(el, 50, 50);
+  expect(onClick).toHaveBeenCalledWith(null, expect.anything());
+  for (const chart of [c, d]) {
+    chart.update({
+      data: [
+        { x: 5, a: 100 },
+        { x: 9, a: 300 },
+      ],
+    });
+    chart.update({ data: [] });
+  }
+  expect(JSON.stringify(layouts[0]!.at(-1))).toBe(JSON.stringify(layouts[1]!.at(-1)));
+  expect(emptyText(el)).toBeDefined();
+});
+
+test('empty beside a rule keeps the axes the data left, and once the rules go resets them, as without it', () => {
+  const layouts: Layout[][] = [[], []];
+  const kept: string[] = [];
+  for (const [i, empty] of [
+    [0, 'No data'],
+    [1, undefined],
+  ] as const) {
+    const c = lineChart(host(), {
+      ...BOX,
+      empty,
+      rules: [{ y: 200 }],
+      data: [
+        { x: 5, a: 100 },
+        { x: 9, a: 300 },
+      ],
+      onLayout: l => layouts[i]!.push(l),
+    });
+    c.update({ data: [] });
+    kept.push(JSON.stringify(layouts[i]!.at(-1)));
+    c.update({ rules: [] });
+  }
+  expect(kept[0]).toBe(kept[1]);
+  expect(JSON.stringify(layouts[0]!.at(-1))).toBe(JSON.stringify(layouts[1]!.at(-1)));
+  expect(JSON.stringify(layouts[0]!.at(-1))).not.toBe(kept[0]);
+});
+
+test('empty shows once a reveal ends, on the first paint and after the data leaves', async () => {
+  const el = host();
+  const c = barChart(el, { ...SIZE, empty: 'No data' });
+  await vi.waitFor(() => expect(emptyText(el)?.style.visibility).toBe(''));
+  c.update({ data: ramp(3) });
+  await nextFrame();
+  c.update({ data: [] });
+  await vi.waitFor(() => expect(emptyText(el)?.style.visibility).toBe(''));
+});
+
+test('a donut with center and empty writes only empty while it has no data', () => {
+  const el = host();
+  const c = pieChart(el, { ...BOX, inner: 0.6, center: 'All', empty: 'No data' });
+  expect(emptyText(el)).toBeDefined();
+  expect(emptyText(el, 'All')).toBeUndefined();
+  c.update({ data: visits(), value: 'visits', text: false });
+  expect(emptyText(el)).toBeUndefined();
+  expect(emptyText(el, 'All')).toBeDefined();
 });

@@ -32,6 +32,7 @@ function tarball(name, version = '0.1.0', { manifest = {}, files = {}, drop = []
     'package/LICENSE': 'MIT',
     'package/dist/index.js': 'export {};',
     'package/dist/index.d.ts': 'export {};',
+    ...(name === 'swiftplot' ? { 'package/dist/schema.json': '{}' } : { 'package/styles.css': '' }),
     ...files,
   };
   for (const file of drop) delete all[file];
@@ -108,6 +109,22 @@ for (const [what, make, problem] of [
       }),
     new RegExp(`swiftplot-react\\.tgz: it has no ${file.replace('.', '\\.')}`),
   ]),
+  [
+    'a wrapper with no styles.css',
+    t =>
+      tarballs(t, { '@swiftplot/vue': tarball('@swiftplot/vue', '0.1.0', { drop: ['package/styles.css'] }) }),
+    /swiftplot-vue\.tgz: it has no styles\.css/,
+  ],
+  [
+    'a core with no dist/schema.json',
+    t => tarballs(t, { swiftplot: tarball('swiftplot', '0.1.0', { drop: ['package/dist/schema.json'] }) }),
+    /swiftplot\.tgz: it has no dist\/schema\.json/,
+  ],
+  [
+    'a styles.css in the core',
+    t => tarballs(t, { swiftplot: tarball('swiftplot', '0.1.0', { files: { 'package/styles.css': '' } }) }),
+    /swiftplot\.tgz: it holds styles\.css, which only a wrapper ships/,
+  ],
   ...['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].map(field => [
     `a workspace: range in ${field}`,
     t =>

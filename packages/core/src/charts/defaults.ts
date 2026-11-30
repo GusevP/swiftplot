@@ -106,29 +106,64 @@ export function spacing(x: Col, fallback: number): { width: number; lone?: Span 
 
 export type ThemeProp = 'auto' | 'light' | 'dark' | Theme | undefined;
 
-/** 'auto' reads the element's computed color-scheme; onChange fires when a 'light dark' page flips. */
+const MARKERS = ['data-theme', 'data-mantine-color-scheme', 'data-bs-theme', 'data-color-scheme'];
+
+/** The scheme a page's switch put on its body or root: a class, or one of the attributes kits use. */
+const marked = (doc: Document): Theme | undefined => {
+  for (const e of [doc.body, doc.documentElement]) {
+    const word = (e ? [...MARKERS.map(a => e.getAttribute(a)), ...e.classList] : []).find(
+      w => w === 'dark' || w === 'light',
+    );
+    if (word) return word === 'dark' ? dark : light;
+  }
+  return undefined;
+};
+
+/**
+ * 'auto' reads the element's computed color-scheme, then a marker on the page's root, then the system
+ * setting. onChange fires, at most once a frame, when the root's or the body's attributes change, whatever
+ * the prop, and when the system setting flips.
+ */
 export function themeOf(
   el: Element,
   prop: ThemeProp,
   onChange: (theme: Theme) => void,
 ): { theme: Theme; dispose(): void } {
-  const none = () => {};
   const win = windowOf(el);
-  if (prop === 'light') return { theme: light, dispose: none };
-  if (prop === 'dark') return { theme: dark, dispose: none };
-  if (prop !== undefined && prop !== 'auto') return { theme: prop, dispose: none };
-  const fixed = () => {
-    const words = win.getComputedStyle(el).colorScheme.split(/\s+/);
-    if (!words.includes('dark')) return light;
-    return words.includes('light') ? undefined : dark;
-  };
-  const theme = fixed();
-  if (theme) return { theme, dispose: none };
-  const mq = win.matchMedia('(prefers-color-scheme: dark)');
-  const resolve = () => fixed() ?? (mq.matches ? dark : light);
+  const doc = el.ownerDocument;
+  let mq: MediaQueryList | undefined;
   const listen = () => onChange(resolve());
-  mq.addEventListener('change', listen);
-  return { theme: resolve(), dispose: () => mq.removeEventListener('change', listen) };
+  const resolve = (): Theme => {
+    if (prop === 'light') return light;
+    if (prop === 'dark') return dark;
+    if (prop !== undefined && prop !== 'auto') return prop;
+    const words = win.getComputedStyle(el).colorScheme.split(/\s+/);
+    const [d, l] = [words.includes('dark'), words.includes('light')];
+    if (d !== l) return d ? dark : light;
+    const found = marked(doc);
+    if (found || !d) return found ?? light;
+    if (!mq) {
+      mq = win.matchMedia('(prefers-color-scheme: dark)');
+      mq.addEventListener('change', listen);
+    }
+    return mq.matches ? dark : light;
+  };
+  let frame = 0;
+  const watch = new win.MutationObserver(() => {
+    frame ||= win.requestAnimationFrame(() => {
+      frame = 0;
+      listen();
+    });
+  });
+  for (const e of [doc.documentElement, doc.body]) if (e) watch.observe(e, { attributes: true });
+  return {
+    theme: resolve(),
+    dispose: () => {
+      watch.disconnect();
+      win.cancelAnimationFrame(frame);
+      mq?.removeEventListener('change', listen);
+    },
+  };
 }
 
 export function colorsFor(

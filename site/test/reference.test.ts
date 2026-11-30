@@ -368,12 +368,12 @@ describe('join()', () => {
     const options = join([...examples.values(), ...unlisted, ...definitions], pages, api);
     expect(options.get('line-zoom')!.map(u => u.entry.name)).toEqual(['zoom', 'legend', 'tooltip', 'curve']);
     for (const [id, page, names] of [
-      ['pie-donut', 'pieChart', ['inner', 'text']],
+      ['pie-donut', 'pieChart', ['inner', 'text', 'center']],
       ['funnel', 'funnelChart', ['legend', 'fill']],
       ['radial-bars', 'radialBarChart', ['max', 'legend', 'sweep']],
       ['radar', 'radarChart', ['max', 'legend', 'fill']],
       ['heatmap', 'heatmapChart', ['x', 'y', 'xAxis.label', 'yAxis.label', 'legend']],
-      ['histogram', 'histogramChart', ['xAxis.label', 'yAxis.label', 'colors', 'bins']],
+      ['histogram', 'histogramChart', ['xAxis.label', 'colors', 'bins', 'cumulative']],
       ['box-plot', 'boxPlotChart', ['xAxis.label', 'yAxis.label', 'colors', 'fill']],
       ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down']],
       ['sankey', 'sankeyChart', ['blend']],
@@ -384,7 +384,17 @@ describe('join()', () => {
       [
         'two-y-axes',
         'comboChart',
-        ['lines', 'y2Bars', 'xAxis.label', 'yAxis.label', 'y2Axis.label', 'colors', 'y2Axis', 'bars'],
+        [
+          'lines',
+          'y2Bars',
+          'xAxis.label',
+          'yAxis.label',
+          'y2Axis.label',
+          'colors',
+          'y2Axis.align',
+          'y2Axis',
+          'bars',
+        ],
       ],
       [
         'line-log',
@@ -396,7 +406,11 @@ describe('join()', () => {
         'lineChart',
         ['rules', 'zones', 'xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'colors', 'fill'],
       ],
-      ['line-brush', 'lineChart', ['y', 'xAxis.label', 'yAxis.label', 'colors', 'brush', 'zoom']],
+      [
+        'line-brush',
+        'lineChart',
+        ['y', 'xAxis.label', 'yAxis.label', 'colors', 'brush', 'zoom', 'yAxis.domain'],
+      ],
       [
         'line-live',
         'lineChart',

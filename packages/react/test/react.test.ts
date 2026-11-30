@@ -14,9 +14,11 @@ import {
 import { createPortal, version as domVersion } from 'react-dom';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { arcs, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
+import { arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
+import siblingShipped from '../../vue/styles.css?raw';
+import shipped from '../styles.css?raw';
 import { bind } from '../src/bind.js';
 import { LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
 import {
@@ -168,6 +170,18 @@ test('bind(lineChart) draws the data, redraws new data, reports and follows the 
   v.rerender(viewed([6, 10]));
   expect(red(pixel(v.el, 50, 50))).toBe(false);
   expect(red(pixel(v.el, 50, 75))).toBe(true);
+});
+
+test('a LineChart follows the class dark on the root with no prop change', async () => {
+  const r = mount(h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100 }));
+  const ink = () => [...r.el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!.style.color;
+  const probe = document.createElement('i');
+  probe.style.color = dark.text;
+  expect(ink()).not.toBe(probe.style.color);
+  document.documentElement.classList.add('dark');
+  onTestFinished(() => document.documentElement.classList.remove('dark'));
+  await twoFrames();
+  expect(ink()).toBe(probe.style.color);
 });
 
 test('bind(pieChart) draws its parts, redraws new data and follows a prop of its own', () => {
@@ -427,6 +441,75 @@ test('two copies of the wrapper share one fallback style and a script keeping it
   root.prepend(rival);
   await twoFrames();
   expect(root.firstChild).toBe(rival);
+});
+
+const nonced = (doc: Document, tag: string, nonce: string, attrs: Record<string, string> = {}) => {
+  const e = doc.head.appendChild(doc.createElement(tag));
+  for (const [k, v] of Object.entries({ ...attrs, nonce })) e.setAttribute(k, v);
+};
+const layered = (root: ParentNode) => root.querySelector<HTMLStyleElement>(LAYERED);
+
+test('the fallback style holds the rule of the shipped styles.css, which both wrappers ship alike', () => {
+  const root = host().attachShadow({ mode: 'open' });
+  mount(h(LineChart<Row[]>, { data: rows(() => 0.5) }), root.appendChild(document.createElement('div')));
+  expect(layered(root)!.textContent).toBe(shipped);
+  expect(siblingShipped).toBe(shipped);
+});
+
+test("the fallback style takes the nonce of the first nonced style or stylesheet link, never a script's", async () => {
+  const styled = await other();
+  nonced(styled.doc, 'script', 'script');
+  nonced(styled.doc, 'link', 'icon', { rel: 'icon' });
+  nonced(styled.doc, 'style', 'style');
+  nonced(styled.doc, 'link', 'link', { rel: 'stylesheet', href: 'data:text/css,' });
+  mount(h(LineChart<Row[]>, { data: rows(() => 0.5) }), styled.el);
+  const shadow = styled.doc.body.appendChild(styled.doc.createElement('div')).attachShadow({ mode: 'open' });
+  mount(h(LineChart<Row[]>, { data: rows(() => 0.5) }), shadow.appendChild(styled.doc.createElement('div')));
+  const linked = await other();
+  nonced(linked.doc, 'link', 'link', { rel: 'stylesheet', href: 'data:text/css,' });
+  nonced(linked.doc, 'style', 'style');
+  mount(h(LineChart<Row[]>, { data: rows(() => 0.5) }), linked.el);
+  const scripted = await other();
+  nonced(scripted.doc, 'script', 'script');
+  mount(h(LineChart<Row[]>, { data: rows(() => 0.5) }), scripted.el);
+  expect([styled.doc.head, shadow, linked.doc.head, scripted.doc.head].map(r => layered(r)?.nonce)).toEqual([
+    'style',
+    'style',
+    'link',
+    '',
+  ]);
+});
+
+test('with the shipped styles.css in its root a fresh host falls back on its first mount and adds no element', async () => {
+  const root = host().attachShadow({ mode: 'open' });
+  root.appendChild(document.createElement('style')).textContent = `${shipped}\ndiv { counter-reset: figure }`;
+  const r = mount(
+    h(LineChart<Row[]>, { data: rows(() => 0.5) }),
+    root.appendChild(document.createElement('div')),
+  );
+  expect(heightOf(r.el)).toEqual([300, '300px']);
+  expect(root.querySelectorAll('style')).toHaveLength(1);
+  const { doc, el } = await other();
+  doc.head.appendChild(doc.createElement('style')).textContent = shipped;
+  const filled = mount(h(LineChart<Row[]>, { data: rows(() => 0.5) }), el);
+  expect(filled.el.clientHeight).toBe(100);
+  expect(layered(doc)).toBeNull();
+});
+
+test('the shipped styles.css in the document does not reach a shadow root, whose chart still adds its element', async () => {
+  const { doc } = await other();
+  doc.head.appendChild(doc.createElement('style')).textContent = shipped;
+  const [bare, own] = [0, 1].map(() =>
+    doc.body.appendChild(doc.createElement('div')).attachShadow({ mode: 'open' }),
+  );
+  own!.appendChild(doc.createElement('style')).textContent = shipped;
+  const charts = [bare!, own!].map(
+    root =>
+      mount(h(LineChart<Row[]>, { data: rows(() => 0.5) }), root.appendChild(doc.createElement('div'))).el
+        .clientHeight,
+  );
+  expect(charts).toEqual([300, 300]);
+  expect([layered(doc), layered(own!), bare!.firstChild]).toEqual([null, null, layered(bare!)]);
 });
 
 test('a chart given a height by CSS inserts no fallback style', () => {

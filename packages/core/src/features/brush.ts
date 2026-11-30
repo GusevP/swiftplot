@@ -1,5 +1,5 @@
 import type { Feature, Span } from '../types.js';
-import { locate, settle, SLOP_PX, unselect } from './pointer.js';
+import { fittedWidth, locate, narrowest, reach, settle, SLOP_PX, unselect, widthOf } from './pointer.js';
 
 /** A drag over the plot marks out a range on x, y or both, which is reported on release and, with `zoom`, shown. */
 export type BrushOptions = {
@@ -114,7 +114,12 @@ export function brush(b: BrushOptions = {}): Feature {
       b.onSelect?.({ x: span('x', picked.x), y: span('y', picked.y), ...(y2 && { y2: span('y2', y2) }) });
       if (!b.zoom || gone) return;
       clear();
-      chart.propose({ ...(bx && { x: picked.x }), ...(by && { y: picked.y }) });
+      const t = Math.min(narrowest.get(chart) ?? 0, widthOf(chart, view.x));
+      const c = (picked.x[0] + picked.x[1]) / 2;
+      const f = (h: number) => fittedWidth(chart, [c - h, c + h]);
+      const h = widthOf(chart, picked.x) < t && reach(f, t, 0, Math.abs(view.x[1] - view.x[0]), t / 2);
+      const x: Span = h ? [c - h, c + h] : picked.x;
+      chart.propose({ ...(bx && { x }), ...(by && { y: picked.y }) });
     };
 
     chart.root.addEventListener('pointerdown', down);

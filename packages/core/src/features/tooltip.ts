@@ -1,6 +1,6 @@
 import { NEAREST_PX } from '../chart.js';
 import type { Feature } from '../types.js';
-import { owns, position, released } from './pointer.js';
+import { owns, position, released, strayed } from './pointer.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
 export type TooltipOptions =
@@ -10,8 +10,8 @@ export type TooltipOptions =
       mode: 'x';
       /** The first line of the tooltip, for the x at the pointer. */
       title: (x: number) => string;
-      /** A mark's value as text, after its label, for its y on the axis it is drawn against. */
-      value: (y: number, axis: 'y' | 'y2') => string;
+      /** A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label. */
+      value: (y: number, axis: 'y' | 'y2', label: string) => string;
       /** The x to read the title and the marks at, such as the nearest row's, from the one at the pointer, both in the marks' space. */
       snap?: (x: number) => number;
     }
@@ -41,13 +41,19 @@ export function tooltip(t: TooltipOptions): Feature {
       Object.assign(tip.style, { color: text, background: surface, borderColor: border });
     };
     restyle();
-    let at: [number, number] | null = null;
+    // The pointer in the page and where the chart was then: a hover follows the page, a pin keeps to the chart.
+    let at: [number, number, number, number] | null = null;
     let held = false;
     // The user's pointer is on the chart, maybe over another feature's layer, so the app's is not shown.
     let inside = false;
     let fromApp = false;
-    const hide = () => {
+    // On another feature's layer, such as a legend, whose focus a tip let go must leave alone.
+    let aside = false;
+    const conceal = () => {
       cross.style.display = tip.style.display = 'none';
+    };
+    const hide = () => {
+      conceal();
       chart.focus(null);
     };
     const show = (x: number, y: number, rows: Row[]) => {
@@ -73,7 +79,9 @@ export function tooltip(t: TooltipOptions): Feature {
       let py: number | undefined;
       if (at) {
         fromApp = false;
-        ({ px, py } = position(chart, ...at));
+        const [x, y, left, top] = at;
+        const box = held ? root.getBoundingClientRect() : { left, top };
+        ({ px, py } = position(chart, x + box.left - left, y + box.top - top));
       } else {
         const p = inside ? null : chart.pointer();
         if (!p) {
@@ -125,7 +133,7 @@ export function tooltip(t: TooltipOptions): Feature {
             : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
         if (k.label !== undefined) {
           rows.push({
-            text: `${k.label}: ${value === undefined ? '–' : t.value(value, on)}`,
+            text: `${k.label}: ${value === undefined ? '–' : t.value(value, on, k.label)}`,
             color: k.color,
           });
         }
@@ -152,20 +160,23 @@ export function tooltip(t: TooltipOptions): Feature {
     };
     const move = (e: PointerEvent) => {
       inside = true;
+      aside = !owns(chart, e.target);
+      if (held) {
+        if (!aside) place();
+        return;
+      }
       if (chart.drag.active || chart.drag.child) {
         at = null;
         return hide();
       }
       // Over another feature's layer, such as a legend, the focus is that feature's to set.
-      if (!owns(chart, e.target)) {
+      if (aside) {
         at = null;
-        held = false;
         fromApp = false;
-        cross.style.display = tip.style.display = 'none';
-        return;
+        return conceal();
       }
-      at = [e.clientX, e.clientY];
-      held = false;
+      const { left, top } = root.getBoundingClientRect();
+      at = [e.clientX, e.clientY, left, top];
       place();
     };
     const release = (e: PointerEvent) => {
@@ -183,7 +194,8 @@ export function tooltip(t: TooltipOptions): Feature {
     };
     // A lifted finger leaves the chart, and a tip it tapped open is meant to stay until a tap elsewhere.
     const lift = (e: PointerEvent) => {
-      inside = false;
+      inside = aside = false;
+      if (held) return;
       if (e.pointerType !== 'touch') return out();
       held = !!at && tip.style.display !== 'none';
       if (held) return;
@@ -194,27 +206,48 @@ export function tooltip(t: TooltipOptions): Feature {
     const away = () => {
       if (at) out();
     };
+    const pin = (e: MouseEvent) => {
+      if (e.target !== root || strayed(chart, e) || chart.drag.active) return;
+      held = !!at && tip.style.display !== 'none';
+    };
+    const letGo = () => {
+      if (!held) return;
+      held = false;
+      at = null;
+      if (aside) conceal();
+      else hide();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (held && e.key === 'Escape') {
+        letGo();
+        place();
+      }
+    };
     root.addEventListener('pointerdown', move);
     // Capturing, so a child that stops its own events still moves the tip and brings it back.
     root.addEventListener('pointermove', move, true);
     root.addEventListener('pointerup', release, true);
     root.addEventListener('pointerleave', lift);
     root.addEventListener('pointercancel', out);
+    root.addEventListener('click', pin);
     doc.addEventListener('pointerdown', away, true);
+    doc.addEventListener('keydown', escape);
     return {
       update() {
         restyle();
-        place();
+        if (!(held && aside)) place();
       },
-      // A lifted finger is no longer anywhere on the chart, so what it tapped is let go.
-      letGo: () => held && leave(),
+      // What a tap or a click pinned is let go: the chart under it is redrawn.
+      letGo,
       destroy() {
         root.removeEventListener('pointerdown', move);
         root.removeEventListener('pointermove', move, true);
         root.removeEventListener('pointerup', release, true);
         root.removeEventListener('pointerleave', lift);
         root.removeEventListener('pointercancel', out);
+        root.removeEventListener('click', pin);
         doc.removeEventListener('pointerdown', away, true);
+        doc.removeEventListener('keydown', escape);
         cross.remove();
         tip.remove();
       },

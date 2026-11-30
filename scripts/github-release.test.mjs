@@ -24,7 +24,7 @@ function setup(t, filesName = 'files') {
   const tagAt = () => sh(origin, 'for-each-ref', '--format=%(objectname)', 'refs/tags/v0.1.0');
   const asset = name => ({ name, bytes: bytes(name) });
 
-  const go = ({ lostPush = false, prerelease = false, checked = true, after } = {}) => {
+  const go = ({ prerelease = false, after } = {}) => {
     const temp = mkdtempSync(join(tmpdir(), 'swiftplot-github-release-temp-'));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
     const gh = fakeGh(state);
@@ -38,17 +38,15 @@ function setup(t, filesName = 'files') {
             .filter(Boolean)
             .join(' '),
         );
+      if (command === 'gh' && args[0] === 'api' && args.includes('--method')) writes.push('tag');
       if (command === 'gh') {
         const out = gh(args, options);
         after?.(args);
         return out;
       }
       assert.equal(command, 'git');
-      if (args[0] !== 'push') return realRun(command, args, options);
-      writes.push('push');
-      assert.deepEqual(args, ['push', '--no-follow-tags', 'origin', `${commit}:refs/tags/v0.1.0`]);
-      const out = realRun(command, args, options);
-      return lostPush ? { ...out, code: 1, stderr: 'fatal: the remote end hung up unexpectedly' } : out;
+      assert.notEqual(args[0], 'push');
+      return realRun(command, args, options);
     };
     try {
       const url = githubRelease({
@@ -61,7 +59,6 @@ function setup(t, filesName = 'files') {
         notes: '- an entry\n',
         files,
         listing,
-        checked,
         temp,
         print: () => {},
       });
@@ -90,7 +87,7 @@ test('a missing tag is created on origin on the release commit, and no local tag
   const { url, writes, error } = s.go();
   assert.ifError(error);
   assert.equal(url, 'https://github.com/GusevP/swiftplot/releases/tag/v0.1.0');
-  assert.deepEqual(writes, ['push', ...FULL]);
+  assert.deepEqual(writes, ['tag', ...FULL]);
   assert.equal(s.tagAt(), s.commit);
   assert.equal(sh(s.dir, 'tag', '--list'), '');
   s.complete();
@@ -116,16 +113,6 @@ test('a tag on another commit stops with no write', async t => {
   assert.match(error.message, new RegExp(`the tag v0\\.1\\.0 on origin is on ${other}, not ${s.commit}`));
   assert.deepEqual(writes, []);
   assert.deepEqual(s.state.releases, []);
-});
-
-test('with push.followTags set, only the release tag is pushed', async t => {
-  const s = setup(t);
-  sh(s.dir, 'config', 'push.followTags', 'true');
-  sh(s.dir, 'tag', '-a', 'unrelated', '-m', 'unrelated');
-  const { error } = s.go();
-  assert.ifError(error);
-  assert.equal(s.tagAt(), s.commit);
-  assert.equal(sh(s.state.remote, 'tag', '--list'), 'v0.1.0');
 });
 
 test('a draft with other notes is published with the confirmed notes', async t => {
@@ -191,13 +178,14 @@ test('a cache under a directory with "#" in its name is uploaded on a retry', as
   s.complete();
 });
 
-test('a tag push whose response was lost is seen as present on the next run', async t => {
+test('a tag request whose response was lost is seen as present on the next run', async t => {
   const s = setup(t);
-  const first = s.go({ lostPush: true });
-  assert.match(first.error.message, /pushing the tag v0\.1\.0 on [0-9a-f]+ to origin failed/);
-  assert.ok(!first.error.message.includes('hung up'));
-  assert.deepEqual(first.writes, ['push']);
+  s.state.fail = args => (args.includes('--method') ? 'after' : undefined);
+  const first = s.go();
+  assert.match(first.error.message, /creating the tag v0\.1\.0 on [0-9a-f]+ on GitHub failed; run again/);
+  assert.deepEqual(first.writes, ['tag']);
   assert.equal(s.tagAt(), s.commit);
+  s.state.fail = undefined;
   const second = s.go();
   assert.ifError(second.error);
   assert.deepEqual(second.writes, FULL);
@@ -214,7 +202,7 @@ for (const [when, uploaded] of [
     s.state.fail = args => (args[1] === 'upload' && ++uploads === 2 ? when : undefined);
     const first = s.go();
     assert.match(first.error.message, /gh release upload .* failed: connection reset/);
-    assert.deepEqual(first.writes, ['push', 'create', `upload ${NAMES[0]}`, `upload ${NAMES[1]}`]);
+    assert.deepEqual(first.writes, ['tag', 'create', `upload ${NAMES[0]}`, `upload ${NAMES[1]}`]);
     assert.equal(s.state.releases[0].draft, true);
     assert.equal(s.state.releases[0].assets.length, uploaded);
 
@@ -260,7 +248,7 @@ test('an unexpected asset in the draft stops the command, names it and publishes
     assets: [...NAMES.map(s.asset), { name: 'notes.txt', bytes: Buffer.from('x') }],
   });
   const { writes, error } = s.go();
-  assert.match(error.message, /not expected: "notes\.txt".*Nothing was published/);
+  assert.match(error.message, /not expected: "notes\.txt".*the Release was not published/);
   assert.deepEqual(writes, []);
   assert.equal(s.state.releases[0].draft, true);
 });
@@ -269,7 +257,7 @@ test('a complete published release is left as it is', async t => {
   const s = setup(t);
   s.tagHere();
   s.state.releases.push({ tag: 'v0.1.0', draft: false, assets: NAMES.map(s.asset) });
-  const { writes, error, url } = s.go({ checked: false });
+  const { writes, error, url } = s.go();
   assert.ifError(error);
   assert.equal(url, 'https://github.com/GusevP/swiftplot/releases/tag/v0.1.0');
   assert.deepEqual(writes, []);
@@ -318,17 +306,8 @@ test('a published release that differs stops, says what differs and writes nothi
         prerelease: c.prerelease ?? false,
         assets: (c.assets ?? (s => NAMES.map(s.asset)))(s),
       });
-      const { writes, error } = s.go({ checked: false });
+      const { writes, error } = s.go();
       assert.match(error.message, c.error);
       assert.deepEqual(writes, []);
     });
-});
-
-test('a release found published without checks is not written to once it is a draft again', async t => {
-  const s = setup(t);
-  s.tagHere();
-  s.state.releases.push({ tag: 'v0.1.0', draft: true, assets: [] });
-  const { writes, error } = s.go({ checked: false });
-  assert.match(error.message, /no longer published/);
-  assert.deepEqual(writes, []);
 });

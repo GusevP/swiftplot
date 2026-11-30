@@ -1,9 +1,9 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { animate, brush, dark, legend, line, plot, tooltip, zoom } from '../src/index.js';
+import { animate, brush, dark, legend, light, line, plot, tooltip, zoom } from '../src/index.js';
 import type { Feature, Internals, Options } from '../src/index.js';
 import { lineChart } from '../src/charts/index.js';
-import { other } from './helpers.js';
+import { other, tipOf } from './helpers.js';
 
 type View = Window & typeof globalThis;
 
@@ -207,6 +207,36 @@ test("a tooltip and a legend in another window create their elements through tha
   chart.destroy();
 });
 
+test('in another window a click pins the tooltip, and a press or Escape in that document lets it go', async () => {
+  const { view, doc, el } = await other();
+  plot(el, {
+    ...frame,
+    marks: [flat('#ff0000', 'A')],
+    use: [tooltip({ mode: 'x', title: x => `x=${Math.round(x)}`, value: String })],
+  });
+  const root = el.firstElementChild!;
+  const shown = tipOf(el);
+  const pin = (x: number) => {
+    fire(view, root, el, 'pointermove', x, 50);
+    fire(view, root, el, 'pointerdown', x, 50, { button: 0 });
+    fire(view, root, el, 'pointerup', x, 50);
+    fire(view, root, el, 'click', x, 50);
+    fire(view, root, el, 'pointermove', 80, 50);
+    fire(view, root, el, 'pointerleave', 80, 50);
+  };
+  pin(20);
+  expect(root.textContent).toContain('x=2');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  expect([shown(), root.textContent]).toEqual([true, expect.stringContaining('x=2')]);
+  doc.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(shown()).toBe(false);
+  pin(30);
+  expect(root.textContent).toContain('x=3');
+  fire(view, doc.body, el, 'pointerdown', 0, 0);
+  expect(shown()).toBe(false);
+});
+
 test("destroy() removes every listener it added to another window's document and window, and leaves this one's alone", async () => {
   const { view, doc, el } = await other();
   const watch = (t: EventTarget) => ({
@@ -262,5 +292,29 @@ test('an easy chart in another window takes its colour scheme from that window',
   const probe = doc.createElement('i');
   probe.style.color = dark.text;
   expect(axes.style.color).toBe(probe.style.color);
+  chart.destroy();
+});
+
+test("an easy chart in another window follows a marker on that window's root, not this one's", async () => {
+  const { view, doc, el } = await other();
+  const chart = lineChart(el, {
+    data: [
+      { x: 0, y: 1 },
+      { x: 1, y: 2 },
+    ],
+  });
+  const axes = [...el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!;
+  const ink = (color: string) => {
+    const probe = doc.createElement('i');
+    probe.style.color = color;
+    return probe.style.color;
+  };
+  document.documentElement.classList.add('dark');
+  onTestFinished(() => document.documentElement.classList.remove('dark'));
+  for (let i = 0; i < 2; i++) await frameOf(view);
+  expect(axes.style.color).toBe(ink(light.text));
+  doc.documentElement.classList.add('dark');
+  for (let i = 0; i < 2; i++) await frameOf(view);
+  expect(axes.style.color).toBe(ink(dark.text));
   chart.destroy();
 });

@@ -1,4 +1,4 @@
-import { arcs, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
+import { arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
 import {
   createApp,
   createSSRApp,
@@ -17,6 +17,7 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
+import shipped from '../styles.css?raw';
 import { bind, type Declared } from '../src/bind.js';
 import { HistogramChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
 import {
@@ -178,6 +179,30 @@ test('booleans: a bare zoom attribute is true, an absent tooltip is undefined, a
   expect(calls.create.map(c => c.props)).toStrictEqual([{ zoom: true }, { zoom: { axes: 'xy' } }]);
 });
 
+test('a bare cumulative attribute draws running totals, and a histogram takes the text share', () => {
+  const line = mount(LineChart, () => ({
+    data: rows(() => 0.1),
+    cumulative: '',
+    width: 100,
+    height: 100,
+    ...look,
+  }));
+  expect(red(pixel(line.el, 50, 40))).toBe(true);
+  const share = mount(HistogramChart, () => ({
+    data: [0, 0.1, 0.2, 10],
+    bins: [0, 5, 10],
+    cumulative: 'share',
+    width: 100,
+    height: 100,
+    ...look,
+  }));
+  expect([red(pixel(share.el, 25, 10)), red(pixel(share.el, 25, 40)), red(pixel(share.el, 75, 10))]).toEqual([
+    false,
+    true,
+    true,
+  ]);
+});
+
 test('a bare zoom attribute zooms the real chart and an absent tooltip still shows', async () => {
   const step = rows(x => (x <= 5 ? 0.5 : 0.25));
   const r = mount(LineChart, () => ({ data: step, zoom: '', width: 100, height: 100, ...look }));
@@ -215,6 +240,18 @@ test('the declared props must name every chart prop but the callbacks, and nothi
 test('bind(lineChart) draws the data', () => {
   const r = mount(LineChart, () => ({ data: rows(() => 0.5), width: 100, height: 100, ...look }));
   expect(red(pixel(r.el, 50, 50))).toBe(true);
+});
+
+test('a LineChart follows the class dark on the root with no prop change', async () => {
+  const r = mount(LineChart, () => ({ data: rows(() => 0.5), width: 100, height: 100 }));
+  const ink = () => [...r.el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!.style.color;
+  const probe = document.createElement('i');
+  probe.style.color = dark.text;
+  expect(ink()).not.toBe(probe.style.color);
+  document.documentElement.classList.add('dark');
+  onTestFinished(() => document.documentElement.classList.remove('dark'));
+  await twoFrames();
+  expect(ink()).toBe(probe.style.color);
 });
 
 test('width and height size the host and the chart; a height from style wins over the prop, from a class over the fallback', async () => {
@@ -415,6 +452,75 @@ test('two copies of the wrapper share one fallback style and a script keeping it
   root.prepend(rival);
   await twoFrames();
   expect(root.firstChild).toBe(rival);
+});
+
+const nonced = (doc: Document, tag: string, nonce: string, attrs: Record<string, string> = {}) => {
+  const e = doc.head.appendChild(doc.createElement(tag));
+  for (const [k, v] of Object.entries({ ...attrs, nonce })) e.setAttribute(k, v);
+};
+const layered = (root: ParentNode) => root.querySelector<HTMLStyleElement>(LAYERED);
+
+test('the fallback style holds the rule of the shipped styles.css', () => {
+  const root = host().attachShadow({ mode: 'open' });
+  mount(LineChart, () => ({ data: rows(() => 0.5) }), root.appendChild(document.createElement('div')));
+  expect(layered(root)!.textContent).toBe(shipped);
+});
+
+test("the fallback style takes the nonce of the first nonced style or stylesheet link, never a script's", async () => {
+  const styled = await other();
+  nonced(styled.doc, 'script', 'script');
+  nonced(styled.doc, 'link', 'icon', { rel: 'icon' });
+  nonced(styled.doc, 'style', 'style');
+  nonced(styled.doc, 'link', 'link', { rel: 'stylesheet', href: 'data:text/css,' });
+  mount(LineChart, () => ({ data: rows(() => 0.5) }), styled.el);
+  const shadow = styled.doc.body.appendChild(styled.doc.createElement('div')).attachShadow({ mode: 'open' });
+  mount(LineChart, () => ({ data: rows(() => 0.5) }), shadow.appendChild(styled.doc.createElement('div')));
+  const linked = await other();
+  nonced(linked.doc, 'link', 'link', { rel: 'stylesheet', href: 'data:text/css,' });
+  nonced(linked.doc, 'style', 'style');
+  mount(LineChart, () => ({ data: rows(() => 0.5) }), linked.el);
+  const scripted = await other();
+  nonced(scripted.doc, 'script', 'script');
+  mount(LineChart, () => ({ data: rows(() => 0.5) }), scripted.el);
+  expect([styled.doc.head, shadow, linked.doc.head, scripted.doc.head].map(r => layered(r)?.nonce)).toEqual([
+    'style',
+    'style',
+    'link',
+    '',
+  ]);
+});
+
+test('with the shipped styles.css in its root a fresh host falls back on its first mount and adds no element', async () => {
+  const root = host().attachShadow({ mode: 'open' });
+  root.appendChild(document.createElement('style')).textContent = `${shipped}\ndiv { counter-reset: figure }`;
+  const r = mount(
+    LineChart,
+    () => ({ data: rows(() => 0.5) }),
+    root.appendChild(document.createElement('div')),
+  );
+  expect(heightOf(r.el)).toEqual([300, '300px']);
+  expect(root.querySelectorAll('style')).toHaveLength(1);
+  const { doc, el } = await other();
+  doc.head.appendChild(doc.createElement('style')).textContent = shipped;
+  const filled = mount(LineChart, () => ({ data: rows(() => 0.5) }), el);
+  expect(filled.el.clientHeight).toBe(100);
+  expect(layered(doc)).toBeNull();
+});
+
+test('the shipped styles.css in the document does not reach a shadow root, whose chart still adds its element', async () => {
+  const { doc } = await other();
+  doc.head.appendChild(doc.createElement('style')).textContent = shipped;
+  const [bare, own] = [0, 1].map(() =>
+    doc.body.appendChild(doc.createElement('div')).attachShadow({ mode: 'open' }),
+  );
+  own!.appendChild(doc.createElement('style')).textContent = shipped;
+  const charts = [bare!, own!].map(
+    root =>
+      mount(LineChart, () => ({ data: rows(() => 0.5) }), root.appendChild(doc.createElement('div'))).el
+        .clientHeight,
+  );
+  expect(charts).toEqual([300, 300]);
+  expect([layered(doc), layered(own!), bare!.firstChild]).toEqual([null, null, layered(bare!)]);
 });
 
 test('a chart given a height by CSS inserts no fallback style', () => {
@@ -626,6 +732,24 @@ test('v-model:pointer follows the hover and setting it shows the tooltip', async
   expect(pointer.value!.x).toBeCloseTo(2, 0);
 });
 
+test('bind(lineChart) writes empty while it has no data', async () => {
+  const data = shallowRef<{ x: number; y: number }[]>([]);
+  const r = mount(LineChart, () => ({
+    data: data.value,
+    empty: 'No data',
+    width: 100,
+    height: 100,
+    animate: false,
+  }));
+  expect(r.el.textContent).toContain('No data');
+  data.value = [
+    { x: 0, y: 1 },
+    { x: 1, y: 2 },
+  ];
+  await nextTick();
+  expect(r.el.textContent).not.toContain('No data');
+});
+
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
   const parts = (a: number, b: number) => [
     { page: 'one', visits: a },
@@ -641,7 +765,14 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   };
   const data = shallowRef(parts(1, 1));
   const inner = ref<number>();
-  const pie = mount(PieChart, () => ({ ...props, data: data.value, text: false, inner: inner.value }));
+  const center = ref<string | ((total: number) => string)>();
+  const pie = mount(PieChart, () => ({
+    ...props,
+    data: data.value,
+    text: false,
+    inner: inner.value,
+    center: center.value,
+  }));
   const redAt = (x: number, y: number) => red(pixel(pie.el, x, y));
   expect([redAt(60, 40), redAt(78, 78), redAt(30, 50)]).toEqual([true, true, false]);
   data.value = parts(1, 3);
@@ -650,6 +781,15 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   inner.value = 0.6;
   await nextTick();
   expect([redAt(60, 40), redAt(78, 22)]).toEqual([false, true]);
+  center.value = 'All';
+  await nextTick();
+  expect(pie.el.textContent).toContain('All');
+  center.value = total => `${total} in all`;
+  await nextTick();
+  expect(pie.el.textContent).toContain('4 in all');
+  data.value = parts(2, 3);
+  await nextTick();
+  expect(pie.el.textContent).toContain('5 in all');
 
   const values = [0, 0.1, 0.2, 10];
   const bins = ref([0, 10]);

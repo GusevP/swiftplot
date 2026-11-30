@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { caller, remoteTags } from './prepare.mjs';
 
-export function findRelease({ call, repo, tag }) {
+function findRelease({ call, repo, tag }) {
   const found = call('gh', [
     'api',
     '--hostname',
@@ -38,19 +38,47 @@ function differences(release, listing) {
   return problems;
 }
 
-export function draftProblem(release, listing, tag) {
+function draftProblem(release, listing, tag) {
   const unexpected = release.assets.filter(asset => !listing.some(f => f.name === asset.name));
   if (unexpected.length)
-    return `the draft release ${tag} has assets that are not expected: ${unexpected.map(a => JSON.stringify(a.name)).join(', ')}; delete them on GitHub and run again. Nothing was published`;
+    return `the draft release ${tag} has assets that are not expected: ${unexpected.map(a => JSON.stringify(a.name)).join(', ')}; delete them on GitHub and use "Re-run failed jobs"; the Release was not published`;
 }
 
-export function publishedProblem({ release, listing, prerelease, tag, at, commit }) {
+function publishedProblem({ release, listing, prerelease, tag, at, commit }) {
   const problems = differences(release, listing);
   if (release.prerelease !== prerelease)
     problems.push(prerelease ? 'it is not marked as a pre-release' : 'it is marked as a pre-release');
   if (at !== commit) problems.push(`the tag ${tag} is on ${at ?? 'no commit'}, not ${commit}`);
   if (problems.length)
     return `the published release ${tag} is not the one confirmed, and this command never changes it:\n  ${problems.join('\n  ')}`;
+}
+
+export function createTag({ dir, run, repo, version, commit, print }) {
+  const tag = `v${version}`;
+  const tagged = remoteTags(dir, run).get(version);
+  if (tagged === commit) return;
+  if (tagged) throw new Error(`the tag ${tag} on origin is on ${tagged}, not ${commit}; nothing was written`);
+  print(`Creating the tag ${tag} on ${commit} on origin.`);
+  const out = run(
+    'gh',
+    [
+      'api',
+      '--hostname',
+      'github.com',
+      '--method',
+      'POST',
+      '-f',
+      `ref=refs/tags/${tag}`,
+      '-f',
+      `sha=${commit}`,
+      `repos/${repo}/git/refs`,
+    ],
+    { cwd: dir },
+  );
+  if (out.code !== 0)
+    throw new Error(`creating the tag ${tag} on ${commit} on GitHub failed; run again to continue`);
+  if (remoteTags(dir, run).get(version) !== commit)
+    throw new Error(`origin does not show the tag ${tag} on ${commit} after creating it`);
 }
 
 export function githubRelease({
@@ -63,7 +91,6 @@ export function githubRelease({
   notes,
   files,
   listing,
-  checked,
   temp,
   print,
 }) {
@@ -73,28 +100,12 @@ export function githubRelease({
   const tagAt = () => remoteTags(dir, run).get(version);
   const find = () => findRelease({ call, repo, tag });
 
-  const tagged = tagAt();
   let release = find();
-  if (tagged && tagged !== commit)
-    throw new Error(`the tag ${tag} on origin is on ${tagged}, not ${commit}; nothing was written`);
-  if (!checked && (!tagged || release?.draft !== false))
-    throw new Error(
-      `the release ${tag} is no longer published with its tag, and its checks were not looked at; run again`,
-    );
 
   const notesFile = join(temp, 'notes.md');
   writeFileSync(notesFile, notes);
 
-  if (!tagged) {
-    print(`Creating the tag ${tag} on ${commit} on origin.`);
-    if (
-      run('git', ['push', '--no-follow-tags', 'origin', `${commit}:refs/tags/${tag}`], { cwd: dir }).code !==
-      0
-    )
-      throw new Error(`pushing the tag ${tag} on ${commit} to origin failed; run again to continue`);
-    if (tagAt() !== commit)
-      throw new Error(`origin does not show the tag ${tag} on ${commit} after the push`);
-  }
+  createTag({ dir, run, repo, version, commit, print });
 
   if (!release) {
     print(`Creating the draft GitHub Release ${tag}.`);

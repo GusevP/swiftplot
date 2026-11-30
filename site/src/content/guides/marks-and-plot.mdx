@@ -38,6 +38,25 @@ and leaves `view`, `hidden`, `selected` and `pointer` alone unless given. `use` 
 included, and anything else, such as typed arrays, functions and `Date`s, by identity; `plain(v)` tells whether `v` is
 a plain object or array.
 
+## Props as JSON
+
+`swiftplot/schema.json` is a JSON Schema, draft 2020-12, of the easy charts' props: for a model asked to answer with
+a chart, or a validator checking one before it is drawn. The whole schema takes `{ "chart": "line", "props": { … } }`,
+`chart` being the easy chart's name without `Chart`; `#/$defs/line`, and the same for each kind, is the props of
+that chart alone. It holds what JSON can say: data as rows, columns, numbers or pairs, or a tree for `treemap` and
+`sunburst`, fields by name, and the settings of the axes, zoom, the legend, rules and zones. It leaves out what JSON
+cannot say, accessors, `format` and every callback, `Date`s and typed arrays, and with them `view`, `selected`,
+`pointer`, `dataVersion` and a heatmap's `color`. A prop it does not list is an error.
+
+```js
+import Ajv2020 from 'ajv/dist/2020.js';
+import * as charts from 'swiftplot/charts';
+import schema from 'swiftplot/schema.json' with { type: 'json' };
+
+const valid = new Ajv2020().compile(schema);
+if (valid(answer)) charts[`${answer.chart}Chart`](el, answer.props);
+```
+
 ## Another window
 
 A chart works in the window its element is in: a popup, Document Picture-in-Picture or an iframe, with the library
@@ -60,6 +79,10 @@ Several marks can share one chart and its axes. Here bars and a line sit on a ba
 are given `yAxis: 'y2'`, so they are drawn against the second axis on the right. Each axis takes its extent from its
 own marks, and grid lines come from `y` only. Bars or areas stacked under one id on the two axes are two stacks,
 and dodged bars share their slots whichever axis they are on. Turn the second axis off to see both marks on one scale.
+`y2: { ..., align: 'zero' }` puts zero at the same height on both axes: y2 is widened to take it in, and y too
+when y2 cannot reach; with x zoomed, an axis fitted to the window widens and the other stays as shown. A number given in either `domain` is never moved, nothing changes while either axis has a
+window of its own, and a log, time or band axis throws. An easy chart takes it as `y2Axis: { align: 'zero' }`, as
+in [Two y axes](/examples/two-y-axes).
 
 <GuideExample id="guide-two-axes" />
 
@@ -70,12 +93,25 @@ over the data and a zone under it, wherever they are in `marks`. Neither widens 
 
 <GuideExample id="guide-annotated" />
 
+## Running totals
+
+`cumulative: true` on `lineChart`, `areaChart`, `barChart` and `comboChart` draws each series as its running total,
+added up in the order the chart draws: by x on a line, an area or a combo on dates or numbers, and in the order of the
+categories on a band. A missing value adds zero, so the line goes on flat. With `stack` each total is stacked on the
+ones below; `errorBars` do not go with it. The tooltip snaps to the nearest row and gives the total, then the row's own
+value, as `1,240 (+35)`. The total is added up once when the data changes, not again for a zoom, a pan or a resize.
+`histogramChart` takes `cumulative: true` for the count of every value up to each bin's upper edge, or `'share'` for
+that count over all the values counted, from 0 to 1. See [Running total](/examples/running-total) and the Cumulative
+switch of [Histogram](/examples/histogram).
+
 ## Axes
 
 `x`, `y` and `y2` are linear unless you say otherwise:
 
 - `{ domain: 'nice' | 'data' | [lo, hi], label }` is a linear axis. `'nice'` widens the marks' extent to whole
-  steps; `'data'` keeps it exact.
+  steps; `'data'` keeps it exact. `[0, 'nice']` or `['data', 100]` fixes one end and fits the other, which never
+  crosses it. A log, time or band axis throws on that form. An easy chart takes it as `yAxis.domain`, as From zero
+  does in [Brush to zoom](/examples/line-brush).
 - `time({ label })` takes millisecond timestamps and puts ticks on calendar boundaries, in UTC unless `utc: false`.
 - `log({ label })` is a log axis. Marks take their columns through it, as `y.col(counts)`, which makes a value at or
   below zero a gap.
@@ -104,7 +140,15 @@ marks also has an easy chart, such as [`pieChart`](/reference/pie-chart); this i
 ```js
 plot(el, {
   frame: 'polar',
-  marks: [arcs({ values: [5, 3, 2], labels: ['A', 'B', 'C'], colors: palette, inner: 0.6 })],
+  marks: [
+    arcs({
+      values: [5, 3, 2],
+      labels: ['A', 'B', 'C'],
+      colors: palette,
+      inner: 0.6,
+      center: t => `${t} in all`,
+    }),
+  ],
 });
 ```
 
@@ -138,6 +182,8 @@ this page, and give it to `plot()`.
 Some data needs shaping before a mark takes it. These plain functions do it:
 
 - `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`.
+- `cumulate(values)` gives the running total of a column in its order, `NaN` adding zero; given as its second argument a
+  `Float64Array` at least as long as the first, it fills that and returns it.
 - `stack([a, b, c])` gives each series the `y1` and `y2` of its layer. To stack series that a legend can hide, give
   each `area` or `bar` the same `stack` id instead: the chart does not restack layers given as `y1` and `y2`, so with
   `stack()` call it again in `onHiddenChange` on the series still shown. Either way negative values stack downwards;

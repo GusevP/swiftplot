@@ -1,0 +1,534 @@
+{
+  "valid": [
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "day": "2026-11-01",
+            "api": 1,
+            "web": 2
+          },
+          {
+            "day": "2026-11-02",
+            "api": 3,
+            "web": -1
+          }
+        ],
+        "x": "day",
+        "y": "api",
+        "y2": "web",
+        "yAxis": {
+          "domain": [0, "nice"],
+          "label": "requests"
+        },
+        "y2Axis": {
+          "align": "zero"
+        },
+        "zoom": {
+          "min": 3600000,
+          "max": 864000000
+        },
+        "rules": [
+          {
+            "y": 2,
+            "text": "goal",
+            "dashed": true
+          }
+        ],
+        "zones": [
+          {
+            "x": ["2026-11-01", "2026-11-02"],
+            "text": "launch"
+          }
+        ],
+        "empty": "No data",
+        "theme": "dark",
+        "legend": {
+          "rows": 1
+        },
+        "animate": false
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": {
+          "t": [1, 2, 3],
+          "v": [3, 1, 2],
+          "lo": [2, 0, 1],
+          "hi": [4, 2, 3]
+        },
+        "x": "t",
+        "y": "v",
+        "errorBars": {
+          "low": "lo",
+          "high": "hi"
+        },
+        "curve": "smooth",
+        "fill": true
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, null, 3, 2],
+        "join": true,
+        "xAxis": {
+          "domain": "data"
+        },
+        "cumulative": true
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          [1, 2],
+          [2, 4],
+          [3, 3]
+        ],
+        "yAxis": {
+          "domain": ["nice", 10]
+        }
+      }
+    },
+    {
+      "chart": "area",
+      "props": {
+        "data": [
+          {
+            "x": 1,
+            "a": 1,
+            "b": 2
+          },
+          {
+            "x": 2,
+            "a": 2,
+            "b": 1
+          }
+        ],
+        "x": "x",
+        "y": ["a", "b"],
+        "stack": true,
+        "cumulative": true
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "team": "a",
+            "n": 3,
+            "lo": 2,
+            "hi": 4
+          },
+          {
+            "team": "b",
+            "n": 5,
+            "lo": 4,
+            "hi": 6
+          }
+        ],
+        "x": "team",
+        "y": "n",
+        "errorBars": {
+          "low": "lo",
+          "high": "hi",
+          "cap": 3
+        },
+        "colors": ["#4e79a7"]
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "k": "a",
+            "v": 1
+          },
+          {
+            "k": "b",
+            "v": 2
+          }
+        ],
+        "cumulative": true
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [
+          {
+            "w": 1,
+            "h": 2,
+            "size": 3
+          },
+          {
+            "w": 2,
+            "h": 3,
+            "size": 5
+          }
+        ],
+        "x": "w",
+        "y": "h",
+        "r": "size",
+        "alpha": 0.8,
+        "brush": {
+          "axes": "xy"
+        }
+      }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [
+          {
+            "page": "/",
+            "visits": 3
+          },
+          {
+            "page": "/docs",
+            "visits": 5
+          }
+        ],
+        "label": "page",
+        "value": "visits",
+        "inner": 0.6,
+        "center": "Visits"
+      }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [
+          ["a", 1],
+          ["b", 2]
+        ],
+        "text": false
+      }
+    },
+    {
+      "chart": "funnel",
+      "props": {
+        "data": {
+          "stage": ["visit", "signup", "buy"],
+          "n": [100, 40, 10]
+        },
+        "label": "stage",
+        "value": "n",
+        "fill": {
+          "from": "#4e79a7",
+          "to": 0.3,
+          "toward": "down"
+        }
+      }
+    },
+    {
+      "chart": "radialBar",
+      "props": {
+        "data": [5, 3, 1],
+        "max": 10,
+        "sweep": 0.4
+      }
+    },
+    {
+      "chart": "radar",
+      "props": {
+        "data": [
+          {
+            "skill": "speed",
+            "a": 3,
+            "b": 4
+          },
+          {
+            "skill": "size",
+            "a": 5,
+            "b": 2
+          },
+          {
+            "skill": "cost",
+            "a": 2,
+            "b": 3
+          }
+        ],
+        "x": "skill",
+        "y": ["a", "b"],
+        "fill": 0.2
+      }
+    },
+    {
+      "chart": "radar",
+      "props": {
+        "data": [
+          ["speed", 3],
+          ["size", 5],
+          ["cost", 2]
+        ]
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          {
+            "day": "mon",
+            "hour": "9",
+            "n": 3
+          },
+          {
+            "day": "tue",
+            "hour": "9",
+            "n": 5
+          }
+        ],
+        "x": "day",
+        "y": "hour",
+        "value": "n",
+        "legend": false
+      }
+    },
+    {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2, 2, 3, 3, 3, 4],
+        "bins": 4
+      }
+    },
+    {
+      "chart": "histogram",
+      "props": {
+        "data": [
+          {
+            "ms": 10
+          },
+          {
+            "ms": 12
+          },
+          {
+            "ms": 30
+          }
+        ],
+        "x": "ms",
+        "bins": [0, 10, 20, 40],
+        "cumulative": "share"
+      }
+    },
+    {
+      "chart": "boxPlot",
+      "props": {
+        "data": [
+          ["a", 1],
+          ["a", 3],
+          ["b", 2],
+          ["b", 5]
+        ],
+        "fill": "#4e79a7"
+      }
+    },
+    {
+      "chart": "boxPlot",
+      "props": {
+        "data": [
+          {
+            "v": 1
+          },
+          {
+            "v": 3
+          },
+          {
+            "v": 4
+          }
+        ],
+        "x": null,
+        "y": "v"
+      }
+    },
+    {
+      "chart": "candlestick",
+      "props": {
+        "data": [
+          {
+            "day": "2026-11-01",
+            "open": 1,
+            "high": 3,
+            "low": 0.5,
+            "close": 2
+          },
+          {
+            "day": "2026-11-02",
+            "open": 2,
+            "high": 2.5,
+            "low": 1,
+            "close": 1.5
+          }
+        ],
+        "x": "day",
+        "up": "#059669",
+        "down": "#e15759"
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "m": "jan",
+            "sales": 3,
+            "rate": 0.2
+          },
+          {
+            "m": "feb",
+            "sales": 5,
+            "rate": 0.4
+          }
+        ],
+        "x": "m",
+        "bars": "sales",
+        "y2Lines": "rate",
+        "y2Axis": {
+          "align": "zero"
+        },
+        "cumulative": true
+      }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "from": "a",
+            "to": "b",
+            "n": 2
+          },
+          {
+            "from": "b",
+            "to": "c",
+            "n": 1
+          }
+        ],
+        "source": "from",
+        "target": "to",
+        "value": "n",
+        "blend": true
+      }
+    },
+    {
+      "chart": "treemap",
+      "props": {
+        "data": {
+          "name": "all",
+          "children": [
+            {
+              "name": "a",
+              "value": 2
+            },
+            {
+              "name": "b",
+              "value": 3,
+              "children": [
+                {
+                  "name": "c",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        },
+        "shade": 0.5
+      }
+    },
+    {
+      "chart": "sunburst",
+      "props": {
+        "data": [
+          {
+            "name": "a",
+            "children": [
+              {
+                "name": "a1",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "value": 2
+          }
+        ],
+        "text": false
+      }
+    },
+    {
+      "chart": "treemap",
+      "props": {
+        "data": [
+          {
+            "name": "a",
+            "value": 2
+          },
+          {
+            "name": "b",
+            "children": [
+              {
+                "name": "b1",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "chart": "sunburst",
+      "props": {
+        "data": {
+          "name": "all",
+          "children": [
+            {
+              "name": "a",
+              "value": 1
+            },
+            {
+              "name": "b",
+              "value": 2
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "invalid": {
+    "an unknown prop": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "colour": "red"
+      }
+    },
+    "an unknown kind": {
+      "chart": "donut",
+      "props": {
+        "data": [1, 2]
+      }
+    },
+    "a function-shaped value": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "format": "v => v + \"%\""
+        }
+      }
+    },
+    "a wrong enum": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "curve": "wavy"
+      }
+    }
+  }
+}

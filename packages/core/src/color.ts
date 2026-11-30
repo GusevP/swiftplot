@@ -4,10 +4,13 @@ import { light } from './theme.js';
 export const windowOf = (el: Node): Window & typeof globalThis =>
   (el.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
 
+/** Whether a colour depends on where it is drawn, which a canvas cannot tell. */
+export const placed = (css: string) => /var\(|light-dark\(/i.test(css);
+
 /**
- * CSS variables in a colour, resolved where the chart stands: anything but a string naming one comes
- * back as it is. A colour with no value becomes `muted`, with one warning. What was read is kept
- * until forget() or reread().
+ * CSS variables and `light-dark()` in a colour, resolved where the chart stands: anything but a
+ * string naming one comes back as it is. A colour with no value becomes `muted`, with one warning.
+ * What was read is kept until forget() or reread().
  */
 export function resolver(root: HTMLElement, muted: () => string) {
   const known = new Map<string, string>();
@@ -29,7 +32,7 @@ export function resolver(root: HTMLElement, muted: () => string) {
     return floodColor === lightingColor ? floodColor : undefined;
   };
   const color = <T>(css: T): T | string => {
-    if (typeof css !== 'string' || !css.includes('var(')) return css;
+    if (typeof css !== 'string' || !placed(css)) return css;
     let found = known.get(css);
     if (found !== undefined) return found;
     found = read(css);

@@ -1,5 +1,13 @@
 import type { Feature, Span } from '../types.js';
-import { locate as where, settle as release, SLOP_PX, strayed, unselect } from './pointer.js';
+import {
+  limited,
+  locate as where,
+  narrowest,
+  settle as release,
+  SLOP_PX,
+  strayed,
+  unselect,
+} from './pointer.js';
 
 /** Zooms with the wheel (ctrl or cmd held, by default) or a pinch and pans with a drag, on x, y or both; a double-click on the plot shows the whole of each zoomed axis again. */
 export type ZoomOptions = {
@@ -12,6 +20,10 @@ export type ZoomOptions = {
    * is in use. 'pan' takes every mouse drag, so a brush() beside it gets none.
    */
   drag?: 'pan' | 'shift' | false;
+  /** The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis. */
+  min?: number;
+  /** The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is. */
+  max?: number;
 };
 
 type Window = { x?: Span; y?: Span; y2?: Span };
@@ -25,10 +37,15 @@ const TAP_MS = 500;
 
 export function zoom(z: ZoomOptions = {}): Feature {
   const sides = (['x', 'y'] as const).filter(k => (z.axes ?? 'x').includes(k));
+  if (z.min !== undefined && z.max !== undefined && z.min > z.max)
+    throw new Error(`zoom() min ${z.min} is above max ${z.max}`);
   return chart => {
     const { root, drag, doc, win } = chart;
     const locate = (e: MouseEvent) => where(chart, e);
     if (z.drag !== false) drag.pan = z.drag === 'pan' ? 'plain' : 'shift';
+    if (z.min !== undefined && sides.includes('x')) narrowest.set(chart, z.min);
+    const limit = (s: 'x' | 'y', span: Span, k: number, at: number, a?: number) =>
+      s === 'x' ? limited(chart, span, k, z.min, z.max, at, a) : k;
     let pending: Window | null | undefined;
     const shown = () => chart.fit(pending === undefined ? {} : pending);
     let frame = 0;
@@ -50,11 +67,12 @@ export function zoom(z: ZoomOptions = {}): Feature {
       const { over, at } = locate(e);
       if (!over || !e.deltaY) return;
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? chart.size().height : 1;
-      const k = Math.exp(e.deltaY * unit * 0.002);
+      const zoomed = Math.exp(e.deltaY * unit * 0.002);
       const base = shown();
       const want: Window = { ...pending };
       for (const s of sides) {
         const [lo, hi] = base[s];
+        const k = limit(s, base[s], zoomed, at[s]);
         const a = lo + at[s] * (hi - lo);
         const around = (t: number): Span => [a - (a - lo) * t, a + (hi - a) * t];
         const step = around(k);
@@ -184,11 +202,12 @@ export function zoom(z: ZoomOptions = {}): Feature {
       if (tap && Math.hypot(p.px - tap.x, p.py - tap.y) >= SLOP_PX) tap = undefined;
       if (!pinch) return;
       const { mid, d } = span(touches.get(pinch.a)!, touches.get(pinch.b)!);
-      const k = d && pinch.d ? pinch.d / d : 1;
+      const zoomed = d && pinch.d ? pinch.d / d : 1;
       const want: Window = {};
       for (const s of sides) {
         const [lo, hi] = pinch.view[s];
         const under = lo + pinch.mid[s] * (hi - lo);
+        const k = limit(s, pinch.view[s], zoomed, mid[s], under);
         const [flo, fhi] = chart.fit({ [s]: [lo, lo + (hi - lo) * k] })[s];
         const width = fhi - flo;
         const start = under - mid[s] * width;
@@ -238,6 +257,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         win.cancelAnimationFrame(frame);
         win.clearTimeout(settling);
         drag.pan = drag.active = false;
+        narrowest.delete(chart);
         root.removeEventListener('wheel', wheel);
         root.removeEventListener('pointerdown', down);
         root.removeEventListener('dblclick', reset);

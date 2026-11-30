@@ -72,6 +72,19 @@ export function stack(series: Col[]) {
 }
 
 /**
+ * The running total of the values in their order, NaN and missing counting as zero, as in `stack()`.
+ * @param values The values to add up.
+ * @param out Filled and returned, with its rows past the values left as they are, when it holds at least as many.
+ */
+export function cumulate(values: Col, out?: Float64Array): Float64Array {
+  const n = values.length;
+  const sums = out && out.length >= n ? out : new Float64Array(n);
+  let total = 0;
+  for (let i = 0; i < n; i++) sums[i] = total += values[i] || 0;
+  return sums;
+}
+
+/**
  * The two bounds of one bar per category on a band axis, where category i sits at i.
  * @param at A count for categories 0 to n - 1, or the indices themselves.
  */

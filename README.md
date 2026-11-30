@@ -14,7 +14,8 @@ project stands, what it lacks and what 1.0 needs: [swiftplot.dev/status](https:/
 [Discussions](https://github.com/GusevP/swiftplot/discussions).
 
 **For AI coding assistants:** [`llms-full.txt`](https://swiftplot.dev/llms-full.txt) is a guide to writing code with
-swiftplot, and [`llms.txt`](https://swiftplot.dev/llms.txt) its index.
+swiftplot, and [`llms.txt`](https://swiftplot.dev/llms.txt) its index. `swiftplot/schema.json` is a JSON Schema of the
+easy charts' props, for a model that answers with a chart as JSON.
 
 <img src="https://raw.githubusercontent.com/GusevP/swiftplot/main/assets/pan.gif" alt="Panning and zooming a line of a million points" width="640" />
 
@@ -97,12 +98,12 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 
 | entry              | imports                                                 |   KB |
 | ------------------ | ------------------------------------------------------- | ---: |
-| plot-line          | `plot` and `line` from `swiftplot`                      | 14.4 |
-| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 19.1 |
-| line-chart         | `lineChart` from `swiftplot/charts`                     | 37.6 |
-| all-charts         | every chart of `swiftplot/charts`                       | 54.7 |
-| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 39.3 |
-| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 39.8 |
+| plot-line          | `plot` and `line` from `swiftplot`                      | 15.4 |
+| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 20.7 |
+| line-chart         | `lineChart` from `swiftplot/charts`                     | 40.2 |
+| all-charts         | every chart of `swiftplot/charts`                       | 57.6 |
+| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 42.0 |
+| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 42.5 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.5.0 adds 19.3 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

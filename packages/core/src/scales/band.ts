@@ -1,3 +1,4 @@
+import { closed } from '../scale.js';
 import { widest } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
@@ -7,6 +8,7 @@ export type BandAxis = Axis & {
 };
 
 function resolve({ categories, domain }: BandAxis, _extent: unknown, room?: Room): Resolved {
+  closed(domain, 'band() domain', 'categories');
   const n = categories.length;
   const [first, last] =
     typeof domain === 'string'

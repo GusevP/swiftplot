@@ -18,6 +18,7 @@ deepStrictEqual(
     'box',
     'candlestick',
     'brand',
+    'cumulate',
     'brush',
     'dark',
     'dots',
@@ -148,6 +149,18 @@ deepStrictEqual(
   'charts exports',
 );
 strictEqual(await import('swiftplot/charts'), charts, 'swiftplot/charts');
+const json = { with: { type: 'json' } };
+const { default: schema } = await import('swiftplot/schema.json', json);
+strictEqual(schema, (await import('../dist/schema.json', json)).default, 'swiftplot/schema.json');
+deepStrictEqual(
+  Object.keys(schema.$defs)
+    .map(kind => `${kind}Chart`)
+    .sort(),
+  Object.keys(charts)
+    .filter(name => name.endsWith('Chart'))
+    .sort(),
+  'schema.json kinds',
+);
 const rows = [
   { date: '2026-11-01', api: 1, web: 2 },
   { date: '2026-11-02', api: 3, web: 4 },

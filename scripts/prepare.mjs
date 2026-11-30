@@ -7,7 +7,6 @@ import { promote } from './changelog.mjs';
 import { higher, highest, isVersion, manifests, next, setShared, shared } from './version.mjs';
 
 const require = createRequire(import.meta.url);
-const oxfmt = join(dirname(require.resolve('oxfmt/package.json')), require('oxfmt/package.json').bin.oxfmt);
 
 export function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: 'utf8', ...options });
@@ -73,7 +72,9 @@ export function prepare({ dir, arg, run, today = localDate() }) {
   try {
     writeFileSync(changelog, promoted);
     setShared(packages, version);
-    const format = run(process.execPath, [oxfmt, ...files], { cwd: dir });
+    const oxfmt = require.resolve('oxfmt/package.json');
+    const bin = join(dirname(oxfmt), require(oxfmt).bin.oxfmt);
+    const format = run(process.execPath, [bin, ...files], { cwd: dir });
     if (format.code !== 0) throw new Error(`oxfmt failed: ${format.stderr.trim()}`);
     git('commit', '-m', `release: v${version}`, '--', ...files);
     return { version, files };

@@ -1,8 +1,8 @@
-import { scale } from '../scale.js';
+import { fixed, scale } from '../scale.js';
 import type { Axis, Resolved } from '../types.js';
 
-function resolve(axis: Axis, extent: () => [number, number]): Resolved {
-  const { lo, hi } = scale(axis.domain, typeof axis.domain === 'string' ? extent() : axis.domain);
+export function resolve(axis: Axis, extent: () => [number, number]): Resolved {
+  const { lo, hi } = scale(axis.domain, fixed(axis.domain) ? axis.domain : extent());
   return { lo, hi, ticks: [] };
 }
 

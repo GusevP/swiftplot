@@ -407,7 +407,6 @@ if (el) {
   histogramChart(el, {
     data: rows,
     xAxis: { label: 'Load time (ms)' },
-    yAxis: { label: 'Pages' },
     colors: ['#2563eb'],
     bins: 20,
   });
@@ -417,6 +416,8 @@ if (el) {
       expect.stringContaining(':bins="20"'),
     ]);
     expect(print('histogram', { bins: '40' })[0]).toContain('    bins: 40,\n');
+    expect(print('histogram', { cumulative: 'share' })[0]).toContain("    cumulative: 'share',\n");
+    expect(print('histogram', { cumulative: 'count' })[0]).toContain('    cumulative: true,\n');
 
     expect(print('box-plot')).toEqual([
       `import { boxPlotChart } from 'swiftplot/charts';
@@ -592,7 +593,7 @@ if (el) {
     y2Bars: 'rain',
     xAxis: { label: '' },
     yAxis: { label: 'Temperature (°C)' },
-    y2Axis: { label: 'Rain (mm)' },
+    y2Axis: { label: 'Rain (mm)', align: 'zero' },
     colors: ['#0891b2', '#2563eb'],
   });
 }

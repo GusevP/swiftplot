@@ -1,6 +1,7 @@
 import areaStacked from './area-stacked';
 import areaCurves from './area-curves';
 import areaLongData from './area-long-data';
+import barEmpty from './bar-empty';
 import barErrorBars from './bar-error-bars';
 import barFromRows from './bar-from-rows';
 import barNegative from './bar-negative';
@@ -41,6 +42,7 @@ import lineZoom from './line-zoom';
 import pieDonut from './pie-donut';
 import radar from './radar';
 import radialBars from './radial-bars';
+import runningTotal from './running-total';
 import sankey from './sankey';
 import scatterLarge from './scatter-large';
 import stripPlot from './strip-plot';
@@ -59,6 +61,7 @@ export const examples = registry([
   legendRows,
   lineBrush,
   lineLive,
+  runningTotal,
   twoYAxes,
   areaStacked,
   areaLongData,
@@ -68,6 +71,7 @@ export const examples = registry([
   barGrouped,
   barTimeTarget,
   barNegative,
+  barEmpty,
   barErrorBars,
   comboStacked,
   scatterLarge,

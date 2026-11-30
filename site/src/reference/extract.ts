@@ -140,7 +140,7 @@ export function extract(source: string): Record<ChartName, Entry[]> {
           lines,
           decl: m,
         });
-      const nested = isOmit(m.type!) ? m.type : local(m.type!);
+      const nested = isOmit(m.type!) || ts.isIntersectionTypeNode(m.type!) ? m.type : local(m.type!);
       if (nested && (!ts.isTypeAliasDeclaration(nested) || !nested.typeParameters))
         walk(ts.isTypeAliasDeclaration(nested) ? nested.type : nested, undefined, `${name}.`);
     };
@@ -202,6 +202,40 @@ function fail(message: string): never {
   throw new Error(`reference: ${message}`);
 }
 
+const CORE = '/core/';
+
+/** A program over core's src/ files, which `files` maps from paths under src/ (`marks/line.ts`) to their text, from `roots` among them. */
+export function coreProgram(files: Readonly<Record<string, string>>, roots: readonly string[]): ts.Program {
+  const options: ts.CompilerOptions = {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ['lib.es5.d.ts'],
+    types: [],
+    strict: true,
+    noEmit: true,
+  };
+  const base = ts.createCompilerHost(options);
+  const own = (name: string) => (name.startsWith(CORE) ? files[name.slice(CORE.length)] : undefined);
+  const host: ts.CompilerHost = {
+    ...base,
+    fileExists: name => own(name) !== undefined || (!name.startsWith(CORE) && base.fileExists(name)),
+    readFile: name => own(name) ?? base.readFile(name),
+    directoryExists: name => name.startsWith(CORE.slice(0, -1)) || !!base.directoryExists?.(name),
+    getSourceFile: (name, version, ...rest) => {
+      const source = own(name);
+      return source === undefined
+        ? base.getSourceFile(name, version, ...rest)
+        : ts.createSourceFile(name, source, version, true);
+    },
+  };
+  return ts.createProgram(
+    roots.map(r => CORE + r),
+    options,
+    host,
+  );
+}
+
 /** A public function of the explicit API, or a type that stands in for one, as its reference page shows it. */
 export type Fn = {
   name: string;
@@ -216,39 +250,15 @@ export type Fn = {
 
 /**
  * Reads each name exported from core's index.ts: a function's parameters, with a parameter of an
- * object type as that type's fields, or a type alias's fields. `files` maps paths under core's
- * src/ (`marks/line.ts`) to their text.
+ * object type as that type's fields, or a type alias's fields, from core's `files` as coreProgram() takes them.
  */
 export function extractApi(
   files: Readonly<Record<string, string>>,
   names: readonly string[],
 ): Record<string, Fn> {
-  const root = '/core/';
-  const options: ts.CompilerOptions = {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    lib: ['lib.es5.d.ts'],
-    types: [],
-    noEmit: true,
-  };
-  const base = ts.createCompilerHost(options);
-  const own = (name: string) => (name.startsWith(root) ? files[name.slice(root.length)] : undefined);
-  const host: ts.CompilerHost = {
-    ...base,
-    fileExists: name => own(name) !== undefined || (!name.startsWith(root) && base.fileExists(name)),
-    readFile: name => own(name) ?? base.readFile(name),
-    directoryExists: name => name.startsWith(root.slice(0, -1)) || !!base.directoryExists?.(name),
-    getSourceFile: (name, version, ...rest) => {
-      const source = own(name);
-      return source === undefined
-        ? base.getSourceFile(name, version, ...rest)
-        : ts.createSourceFile(name, source, version, true);
-    },
-  };
-  const program = ts.createProgram([`${root}index.ts`], options, host);
+  const program = coreProgram(files, ['index.ts']);
   const checker = program.getTypeChecker();
-  const index = program.getSourceFile(`${root}index.ts`) ?? fail('no index.ts among the core files');
+  const index = program.getSourceFile(`${CORE}index.ts`) ?? fail('no index.ts among the core files');
   const exported = new Map(
     checker
       .getExportsOfModule(checker.getSymbolAtLocation(index)!)

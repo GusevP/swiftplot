@@ -1,4 +1,4 @@
-import { niceStep, spaced, thin } from '../scale.js';
+import { closed, niceStep, spaced, thin } from '../scale.js';
 import { estimated, textWidth, widest as widestOf } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
@@ -103,6 +103,7 @@ function label([y, mo, d, h, mi, s]: number[], field: number) {
 }
 
 function resolve(axis: TimeAxis, extent: () => [number, number], room?: Room): Resolved {
+  closed(axis.domain, 'time() domain', 'dates');
   const { lo, hi, ticks, fixed, keep } = stepped(
     axis,
     typeof axis.domain === 'string' ? extent() : axis.domain,
