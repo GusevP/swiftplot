@@ -17,7 +17,7 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
-    exclude: ['test/production.test.ts'],
+    exclude: ['test/production.test.ts', 'test/dom/**'],
     browser: {
       enabled: true,
       headless: true,

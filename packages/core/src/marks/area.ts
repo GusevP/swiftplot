@@ -3,6 +3,7 @@ import type { Col, Mark } from '../types.js';
 import { painter, type Paint } from '../paint.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span, stackKey } from './common.js';
 import type { Common, Curve } from './common.js';
+import { Path } from '../blank.js';
 
 /** Filled between 0 and y, or between y1 and y2. */
 export type AreaOptions = Common & {
@@ -74,7 +75,7 @@ export function area(o: AreaOptions): Mark {
       const l = y1 && columns(x, y1, ox, kx, oy, ky, !step || o.join, y2, rows, cuts);
       const ux = step ? u.col : u.at;
       const lx = l && (step ? l.col : l.at);
-      const path = new Path2D();
+      const path = new Path();
       for (const runs of chains(u.runs)) {
         runs.forEach(([a, b, kept], j) => {
           const go = j ? 'lineTo' : 'moveTo';

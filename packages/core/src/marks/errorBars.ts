@@ -3,6 +3,7 @@ import type { Col, Mark } from '../types.js';
 import { base } from './common.js';
 import type { Common } from './common.js';
 import { gpuRows, type Part } from './rects.js';
+import { Path } from '../blank.js';
 
 /** A line from y1 to y2 at each x with a cap at both ends, or from x1 to x2 at each y. */
 export type ErrorBarsOptions = Common & {
@@ -60,7 +61,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
     overhang: Math.max(cap, width / 2),
     prepare({ ctx, dpr, ox, kx, oy, ky }) {
       const c = cap * dpr;
-      const path = new Path2D();
+      const path = new Path();
       for (let i = 0; i < at.length; i++) {
         // Canvas ignores a moveTo with a NaN in it, and the next lineTo would then join two rows.
         if (!isWhole(i)) continue;

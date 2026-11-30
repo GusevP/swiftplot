@@ -1,0 +1,25 @@
+import { expect, test, vi } from 'vitest';
+import { h } from 'vue';
+
+import { errors } from '../../../core/test/dom/errors.js';
+import { BarChart } from '../../src/index.js';
+import { render } from '../helpers.js';
+
+type Fruit = { name: string; visits: number };
+const fruit = (): Fruit[] => [
+  { name: 'apples', visits: 3 },
+  { name: 'pears', visits: 1 },
+];
+
+test('a chart given a numeric width and height shows its data and reports that size', () => {
+  const seen = errors();
+  const onLayout = vi.fn();
+  const r = render(() =>
+    h(BarChart<Fruit[]>, { data: fruit(), x: 'name', y: 'visits', width: 300, height: 200, onLayout }),
+  );
+  expect(r.el.textContent).toContain('apples');
+  expect(onLayout).toHaveBeenCalled();
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 300, height: 200 });
+  r.unmount();
+  expect(seen).toEqual([]);
+});

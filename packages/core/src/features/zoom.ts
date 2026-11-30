@@ -57,7 +57,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
     };
     const ask = (want: Window | null) => {
       pending = want;
-      frame ||= win.requestAnimationFrame(flush);
+      if (!win.requestAnimationFrame) flush();
+      else frame ||= win.requestAnimationFrame(flush);
     };
 
     const wheel = (e: WheelEvent) => {
@@ -254,7 +255,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         touchEnd();
         root.style.touchAction = touchAction;
         root.removeEventListener('pointerdown', touchDown, true);
-        win.cancelAnimationFrame(frame);
+        win.cancelAnimationFrame?.(frame);
         win.clearTimeout(settling);
         drag.pan = drag.active = false;
         narrowest.delete(chart);

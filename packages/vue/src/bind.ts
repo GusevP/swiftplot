@@ -250,8 +250,11 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       );
       const chartProps = () => {
         const now: Props = {};
+        // Without a canvas there is no layout either (jsdom, happy-dom), so the core takes width and height too.
+        const sized = !windowOf(host.value!).CanvasRenderingContext2D;
         for (const [k, v] of Object.entries(props))
-          if (v !== undefined && !HOST_ONLY.has(k)) now[k] = toRaw(v);
+          if (v !== undefined && (!HOST_ONLY.has(k) || (sized && (k === 'width' || k === 'height'))))
+            now[k] = toRaw(v);
         return now;
       };
       // A compiled slot reads the app's state as it is now, so one called before the chart has taken that state, or

@@ -143,13 +143,14 @@ export function themeOf(
     const found = marked(doc);
     if (found || !d) return found ?? light;
     if (!mq) {
-      mq = win.matchMedia('(prefers-color-scheme: dark)');
-      mq.addEventListener('change', listen);
+      mq = win.matchMedia?.('(prefers-color-scheme: dark)');
+      mq?.addEventListener('change', listen);
     }
-    return mq.matches ? dark : light;
+    return mq?.matches ? dark : light;
   };
   let frame = 0;
   const watch = new win.MutationObserver(() => {
+    if (!win.requestAnimationFrame) return listen();
     frame ||= win.requestAnimationFrame(() => {
       frame = 0;
       listen();
@@ -160,7 +161,7 @@ export function themeOf(
     theme: resolve(),
     dispose: () => {
       watch.disconnect();
-      win.cancelAnimationFrame(frame);
+      win.cancelAnimationFrame?.(frame);
       mq?.removeEventListener('change', listen);
     },
   };

@@ -1,5 +1,6 @@
 import { glLayer, program, rgba, stop } from '../gl.js';
 import type { Col, GlLayer, Label, Mark, Prepared, View } from '../types.js';
+import { Path } from '../blank.js';
 
 /**
  * Nodes in columns with a ribbon for each link, as wide as the link's value, for a blank frame.
@@ -224,7 +225,7 @@ export function sankey(o: SankeyOptions): Mark {
       const [x0, x1, h] = [x[source[i]!]! + thick, x[target[i]!]!, value[i]! * scale];
       const [y0, y1, bend] = [tops[i * 2]!, tops[i * 2 + 1]!, (x0 + x1) / 2];
       if (!h) return undefined;
-      const path = new Path2D();
+      const path = new Path();
       path.moveTo(x0, y0);
       path.bezierCurveTo(bend, y0, bend, y1, x1, y1);
       path.lineTo(x1, y1 + h);

@@ -1,6 +1,7 @@
 import { painter, type Gradient } from '../paint.js';
 import { textWidth } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
+import { Path } from '../blank.js';
 
 /**
  * Stages of a funnel from top to bottom, for a blank frame. All stages are equally tall and each
@@ -90,7 +91,7 @@ export function funnel(o: FunnelOptions): Mark {
       for (let i = 0; i < n; i += per) {
         const to = Math.min(i + per, n);
         const [y0, y1] = [span(i)[0], span(to - 1)[1]];
-        const path = new Path2D();
+        const path = new Path();
         stages.push({ path, from: i, to });
         path.moveTo(cx - half(i), y0);
         path.lineTo(cx + half(i), y0);

@@ -2,6 +2,7 @@ import { glLayer, program, rgba } from '../gl.js';
 import type { Col, GlLayer, Mark, Prepared, View } from '../types.js';
 import { base } from './common.js';
 import type { Common } from './common.js';
+import { Path } from '../blank.js';
 
 /** A dot at each point, each with its own radius. */
 export type DotsOptions = Common & {
@@ -145,7 +146,7 @@ export function dots(o: DotsOptions): Mark {
         path.moveTo(px + radius, py);
         path.arc(px, py, radius, 0, TAU);
       };
-      const path = new Path2D();
+      const path = new Path();
       for (let i = 0; i < n; i++) circle(path, i);
       const fill = (shape: Path2D, a: number) => {
         ctx.globalAlpha = alpha * a;
@@ -160,13 +161,13 @@ export function dots(o: DotsOptions): Mark {
         paint(a, row, rest = 1) {
           if (row === undefined) return fill(path, a);
           fill(path, a * rest);
-          const one = new Path2D();
+          const one = new Path();
           circle(one, row);
           fill(one, a);
         },
         select(rows, outline) {
-          const some = new Path2D();
-          const edge = new Path2D();
+          const some = new Path();
+          const edge = new Path();
           for (const i of rows) {
             circle(some, i);
             circle(edge, i, ((o.ring ?? 0) / 2) * dpr);

@@ -5,6 +5,7 @@ import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, stackKey } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Blend, type Part } from './rects.js';
+import { Path } from '../blank.js';
 
 /**
  * One rectangle per row, from (x1, y1) to (x2, y2) in data units; either pair may be in any order.
@@ -108,7 +109,7 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
 }
 
 function rects(box: Float64Array) {
-  const path = new Path2D();
+  const path = new Path();
   for (let j = 0; j < box.length; j += 4) {
     path.rect(box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!);
   }
@@ -155,7 +156,7 @@ function make(o: BarOptions, value?: Col): Mark {
   };
   const shaped = (box: Float64Array, dpr: number) => {
     if (!corner) return rects(box);
-    const path = new Path2D();
+    const path = new Path();
     for (let i = 0; i < n; i++) trace(path, box, i, dpr);
     return path;
   };
@@ -217,11 +218,11 @@ function make(o: BarOptions, value?: Col): Mark {
           ctx.fillStyle = ink([]);
           ctx.globalAlpha = alpha * k;
           if (row === undefined || row >= n) return ctx.fill(path);
-          const one = new Path2D();
+          const one = new Path();
           trace(one, shown, row, view.dpr);
           ctx.fill(one);
           // The rest is drawn through a hole where that bar is, so it is not painted twice.
-          const around = new Path2D(one);
+          const around = new Path(one);
           around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
           ctx.save();
           ctx.clip(around, 'evenodd');
@@ -231,7 +232,7 @@ function make(o: BarOptions, value?: Col): Mark {
         },
         select(rows, outline) {
           for (const i of rows) {
-            const one = new Path2D();
+            const one = new Path();
             trace(one, shown, i, view.dpr);
             ctx.globalAlpha = alpha;
             ctx.fillStyle = ink([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);

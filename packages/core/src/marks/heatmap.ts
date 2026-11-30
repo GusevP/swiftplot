@@ -3,6 +3,7 @@ import { sequential } from '../scales/color.js';
 import type { ColorScale } from '../scales/color.js';
 import type { Col, Mark } from '../types.js';
 import type { Common } from './common.js';
+import { blank, Path } from '../blank.js';
 
 /**
  * A grid of cells coloured by value. A cell whose value is not finite is left empty. Where several
@@ -89,7 +90,7 @@ export function heatmap(o: HeatmapOptions): Mark {
         }
       }
       let picture: OffscreenCanvas | undefined;
-      if (some) {
+      if (some && ctx !== blank) {
         const [lo, hi] = domain();
         picture = new OffscreenCanvas(w, h);
         const c = picture.getContext('2d')!;
@@ -118,14 +119,14 @@ export function heatmap(o: HeatmapOptions): Mark {
           const r = Math.floor((row ?? -1) / columns);
           if (row === undefined || c < c0 || c > c1 || r < r0 || r > r1) return draw(k);
           // The pixel of the picture that holds the focused cell, at full strength; the rest dimmed.
-          const one = new Path2D();
+          const one = new Path();
           one.rect(
             dl + (pixel(ax + (c + 0.5) * bx, dl, dw, w) * dw) / w,
             dt + (pixel(ay + (r + 0.5) * by, dt, dh, h) * dh) / h,
             dw / w,
             dh / h,
           );
-          const around = new Path2D(one);
+          const around = new Path(one);
           around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
           for (const [clip, strength] of [
             [one, k],

@@ -1,3 +1,4 @@
+import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
 import { copied, keep, sameData } from './equal.js';
 import { owns, position, presses, released, strayed } from './features/pointer.js';
@@ -148,9 +149,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return root.insertBefore(e, overlay?.parentNode === root ? overlay : null);
   };
   const canvas = layer('canvas', 'left:0;top:0');
-  const ctx = canvas.getContext('2d')!;
+  const ctx: CanvasRenderingContext2D = context(canvas) ?? blank;
   const { color, forget, reread } = resolver(root, () => (o.theme ?? light).muted);
-  extend(ctx, color);
+  if (ctx !== blank) extend(ctx, color);
   const axes = layer('div', 'inset:0');
   canvas.setAttribute('role', 'img');
   axes.ariaHidden = 'true';
@@ -787,7 +788,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const axesNamed = yNamed && xLabel ? `${yNamed} by ${xLabel}` : yNamed || xLabel;
       return [axesNamed, names].filter(Boolean).join(': ') || 'Chart';
     };
-    canvas.ariaLabel = o.description ?? described();
+    canvas.setAttribute('aria-label', o.description ?? described());
 
     viewKey = [kx, view.ox, ky, view.oy, view2.ky, view2.oy, left, top, width, height].join();
   };
@@ -833,6 +834,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // Each mark fills its own share of the threshold, so a mark may ask for the layer sooner or later.
     let useGl =
       !deep &&
+      ctx !== blank &&
       visible.reduce((sum, k) => sum + (onLayer(k) ? k.points / (k.gl!.from ?? GL_FROM) : 0), 0) >= 1;
     if (useGl && gl === undefined) {
       makeGl = make!;
@@ -1447,8 +1449,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const auto = o.width === undefined || o.height === undefined;
     if (auto === observing) return;
     observing = auto;
-    if (auto) observer!.observe(root);
-    else observer!.disconnect();
+    if (auto) observer?.observe(root);
+    else observer?.disconnect();
   };
   // A density query matches one value only, so each change is listened for once and asked for again.
   let density: MediaQueryList | undefined;
@@ -1462,8 +1464,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     report();
   };
   const watch = () => {
-    density = win.matchMedia(`(resolution: ${dpr}dppx)`);
-    density.addEventListener('change', redensify, { once: true });
+    density = win.matchMedia?.(`(resolution: ${dpr}dppx)`);
+    density?.addEventListener('change', redensify, { once: true });
   };
   const teardown = () => {
     destroyed = true;
@@ -1494,11 +1496,13 @@ export function plot(el: HTMLElement, options: Options): Chart {
     root.addEventListener('pointerdown', point);
     root.addEventListener('pointermove', point, true);
     if (refresh(true)) sync();
-    observer = new win.ResizeObserver(() => {
-      letGo();
-      if (refresh(false, measure() ? 'size' : undefined)) sync();
-      report();
-    });
+    observer =
+      win.ResizeObserver &&
+      new win.ResizeObserver(() => {
+        letGo();
+        if (refresh(false, measure() ? 'size' : undefined)) sync();
+        report();
+      });
     observe();
     watch();
     report();

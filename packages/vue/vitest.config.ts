@@ -15,6 +15,7 @@ export default defineConfig({
   optimizeDeps: { include: ['vue', 'vue/server-renderer', 'vue/dist/vue.esm-browser.prod.js'] },
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
+    exclude: ['test/dom/**'],
     browser: {
       enabled: true,
       headless: true,

@@ -3,6 +3,7 @@ import { textWidth } from '../text.js';
 import type { Label, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { first, grow, type TreeColumns } from './tree.js';
+import { Path } from '../blank.js';
 
 /**
  * A tree as rings round a centre, for a polar frame: the roots innermost, each node's children
@@ -104,7 +105,7 @@ export function sunburst(o: SunburstOptions): Mark {
           if (span * TURN * far < 1 && i !== last) continue;
           const gap = span >= 1 || !outer ? 0 : Math.min(0.5 / far, (span * TURN) / 4);
           const [a, b] = [start * TURN - TURN / 4 + gap, to[i]! * TURN - TURN / 4 - gap];
-          const path = new Path2D();
+          const path = new Path();
           path.arc(cx, cy, far, a, b);
           path.arc(cx, cy, near, b, a, true);
           path.closePath();

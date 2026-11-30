@@ -1,3 +1,4 @@
+import { context } from '../blank.js';
 import type { Feature } from '../types.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
@@ -26,8 +27,9 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
   if (!Number.isFinite(duration) || duration <= 0) return () => ({ destroy() {} });
   return chart => {
     const { canvas, win } = chart;
+    const ctx = context(canvas);
+    if (!ctx) return { destroy() {} };
     const motion = win.matchMedia('(prefers-reduced-motion: reduce)');
-    const ctx = canvas.getContext('2d')!;
     const from = new OffscreenCanvas(0, 0);
     const to = new OffscreenCanvas(0, 0);
     let frame = 0;

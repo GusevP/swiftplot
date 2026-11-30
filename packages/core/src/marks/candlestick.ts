@@ -3,6 +3,7 @@ import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, ends } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Part } from './rects.js';
+import { Path } from '../blank.js';
 
 /** A candle per x: a wick from low to high and a body from open to close. */
 export type CandlestickOptions = Common & {
@@ -81,7 +82,7 @@ export function candlestick(o: CandlestickOptions): Mark {
       const wick = Math.max(1, Math.round(dpr));
       // The rising candles and the falling ones, each one filled shape.
       const paths = (rows: (i: number) => boolean) => {
-        const made = [new Path2D(), new Path2D()];
+        const made = [new Path(), new Path()];
         for (let i = 0; i < n; i++) {
           const j = i * EDGES;
           const [l, r] = [edges[j]!, edges[j + 1]!];

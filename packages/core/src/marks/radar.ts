@@ -2,6 +2,7 @@ import { scale } from '../scale.js';
 import { textWidth } from '../text.js';
 import type { Col, Label, Mark, View } from '../types.js';
 import { TURN } from './common.js';
+import { Path } from '../blank.js';
 
 /**
  * A radar chart for a polar frame: `marks: radar({ axes, series })`. It gives one mark for the
@@ -69,7 +70,7 @@ export function radar(o: RadarOptions): Mark[] {
     return [...best].filter(i => i >= 0);
   };
   const ring = (cx: number, cy: number, far: (i: number) => number, spokes: number[]) => {
-    const path = new Path2D();
+    const path = new Path();
     for (const i of spokes) path.lineTo(cx + toward(i)[0] * far(i), cy + toward(i)[1] * far(i));
     path.closePath();
     return path;
@@ -88,7 +89,7 @@ export function radar(o: RadarOptions): Mark[] {
       const { ticks } = scale([0, hi], [0, hi], { length: r / dpr, horizontal: false });
       // The rim is drawn and given its value even where it has been thinned out of the ticks.
       const rings = [...new Set([...ticks.filter(t => t > 0), hi])];
-      const lines = new Path2D();
+      const lines = new Path();
       const spokes = drawn(r);
       for (const t of rings) lines.addPath(ring(cx, cy, () => (t / hi) * r, spokes));
       for (const i of spokes) {
@@ -144,7 +145,7 @@ export function radar(o: RadarOptions): Mark[] {
         const at = (i: number) => [cx + toward(i)[0] * far(i), cy + toward(i)[1] * far(i)] as const;
         const spokes = drawn(r, far);
         const shape = ring(cx, cy, far, spokes);
-        const corners = new Path2D();
+        const corners = new Path();
         for (const i of spokes) {
           corners.moveTo(...at(i));
           corners.arc(...at(i), 2 * dpr, 0, TURN);

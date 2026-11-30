@@ -1,3 +1,5 @@
+import { context } from './blank.js';
+
 export const FONT = '12px system-ui,sans-serif';
 
 const PLAIN = /^[\d\s.,:%+−-]*$/;
@@ -16,7 +18,7 @@ export function textWidth(s: string): number {
   if (w !== undefined) return w;
   if (pen === undefined) {
     // oxlint-disable-next-line no-restricted-globals -- one canvas for every window: FONT is the same in all of them
-    pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+    pen = typeof document === 'undefined' ? null : context(document.createElement('canvas'));
     if (pen) pen.font = FONT;
   }
   if (!pen) return estimated(s);

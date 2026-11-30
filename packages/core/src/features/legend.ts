@@ -41,12 +41,14 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
     const off = (e: Entry) => e.id !== undefined && chart.hidden().includes(e.id);
     const box = chart.layer('div', `color:${chart.theme().text}`);
     const shown = new Map<HTMLElement, Entry>();
-    const cut = new chart.win.ResizeObserver(seen => {
-      for (const { target: t } of seen) {
-        if (t.scrollWidth > t.clientWidth) t.setAttribute('title', t.textContent!);
-        else t.removeAttribute('title');
-      }
-    });
+    const cut =
+      chart.win.ResizeObserver &&
+      new chart.win.ResizeObserver(seen => {
+        for (const { target: t } of seen) {
+          if (t.scrollWidth > t.clientWidth) t.setAttribute('title', t.textContent!);
+          else t.removeAttribute('title');
+        }
+      });
     let built = '';
     let hovered: string | undefined;
     let at: [number, number] | undefined;
@@ -124,7 +126,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
         const tree = root.getRootNode() as Document | ShadowRoot;
         const focused = [...shown].find(([item]) => item.contains(tree.activeElement))?.[1].id;
         shown.clear();
-        cut.disconnect();
+        cut?.disconnect();
         box.replaceChildren(
           ...rows.map((row, r) => {
             const line = doc.createElement('div');
@@ -139,7 +141,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
                 'display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px';
               swatch.style.backgroundColor = e.color;
               item.append(e.label);
-              cut.observe(item);
+              cut?.observe(item);
               if (toggles(e)) {
                 item.setAttribute('role', 'button');
                 item.tabIndex = 0;
@@ -243,7 +245,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
         root.removeEventListener('pointerleave', lift);
         root.removeEventListener('pointercancel', leave);
         doc.removeEventListener('pointerdown', leave, true);
-        cut.disconnect();
+        cut?.disconnect();
         box.remove();
       },
     };

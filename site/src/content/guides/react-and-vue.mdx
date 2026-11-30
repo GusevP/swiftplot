@@ -202,6 +202,13 @@ height and is 300 px tall otherwise, but that fallback is applied in the browser
 `height`, or a CSS height, to reserve its space before hydration; under a strict `style-src`, a CSS height (see
 [Content-Security-Policy](#content-security-policy)).
 
+## Tests in jsdom and happy-dom
+
+A chart mounts in jsdom and happy-dom without a canvas backend: it writes its axes, legend, labels and accessible
+label, calls `onLayout` and draws nothing. Neither has a layout, so give the chart a numeric `width` and `height`.
+That setup, with no `canvas` package, is the supported one: jsdom with a canvas backend still draws nothing, as its
+window has no `CanvasRenderingContext2D`.
+
 ## Keep renders cheap
 
 - Each render compares the props by identity, and the chart then compares them by value, so an inline object such as

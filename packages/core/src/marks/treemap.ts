@@ -2,6 +2,7 @@ import { textWidth } from '../text.js';
 import type { Label, Mark } from '../types.js';
 import { gradient, painter } from '../paint.js';
 import { first, grow, type TreeColumns } from './tree.js';
+import { Path } from '../blank.js';
 
 /**
  * Rectangles as large as their values, packed as near to square as they go, for a blank frame.
@@ -123,7 +124,7 @@ export function treemap(o: TreemapOptions): Mark {
             o.shade === undefined ? undefined : gradient(o.shade, 1),
             shade(i),
           )([x!, y!, x! + w!, y! + h!]);
-          sheets.set(sheetOf(i), { path: new Path2D(), ink });
+          sheets.set(sheetOf(i), { path: new Path(), ink });
         }
         sheets.get(sheetOf(i))!.path.rect(...box(i));
       }
@@ -150,7 +151,7 @@ export function treemap(o: TreemapOptions): Mark {
             ctx.fillStyle = sheets.get(sheetOf(row))?.ink ?? shade(row);
             ctx.fillRect(...box(row));
             // The rest is drawn through a hole where that rectangle is, so it is not painted twice.
-            const around = new Path2D();
+            const around = new Path();
             around.rect(...box(row));
             around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
             ctx.clip(around, 'evenodd');

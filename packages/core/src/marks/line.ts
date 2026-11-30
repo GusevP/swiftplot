@@ -2,6 +2,7 @@ import type { Col, Mark } from '../types.js';
 import { gradient, painter, type Paint } from '../paint.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span } from './common.js';
 import type { Common, Curve } from './common.js';
+import { Path } from '../blank.js';
 
 /** A line through points in ascending x; a y that is not finite leaves a gap unless `join` is set. */
 export type LineOptions = Common & {
@@ -53,7 +54,7 @@ export function line(o: LineOptions): Mark {
           path.lineTo(px, c.last[i]!);
         }
       };
-      const path = new Path2D();
+      const path = new Path();
       const groups = chains(c.runs);
       for (const runs of groups) runs.forEach((run, i) => trace(path, run, i > 0));
       const ink = painter(ctx, o.stroke, color)([left, top, left + wide, top + height]);
@@ -61,7 +62,7 @@ export function line(o: LineOptions): Mark {
       let shade: string | CanvasGradient = color;
       if (o.fill && c.n) {
         const floor = top + height;
-        under = new Path2D();
+        under = new Path();
         for (const runs of groups) {
           runs.forEach((run, i) => trace(under!, run, i > 0));
           under.lineTo(cx[runs[runs.length - 1]![1] - 1]!, floor);

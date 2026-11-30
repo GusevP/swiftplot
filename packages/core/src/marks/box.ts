@@ -4,6 +4,7 @@ import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, ends } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Part } from './rects.js';
+import { Path } from '../blank.js';
 
 /**
  * A box from q1 to q3 with a line at the median and whiskers out to min and max, one per x.
@@ -90,7 +91,7 @@ export function box(o: BoxOptions): Mark {
       };
       // The bodies, their outlines, the whiskers with their ends, and the medians.
       const paths = (rows: (i: number) => boolean) => {
-        const [body, frame, whisk, mid] = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+        const [body, frame, whisk, mid] = [new Path(), new Path(), new Path(), new Path()];
         for (let i = 0; i < n; i++) {
           const [l, t, r, b] = [edges[i * 4]!, edges[i * 4 + 1]!, edges[i * 4 + 2]!, edges[i * 4 + 3]!];
           // A row with a number missing draws nothing: see errorBars for what a NaN does to a path.

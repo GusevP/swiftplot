@@ -1,0 +1,207 @@
+import { JSDOM } from 'jsdom';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { legend, line, plot } from '../../src/index.js';
+import {
+  areaChart,
+  barChart,
+  boxPlotChart,
+  candlestickChart,
+  comboChart,
+  funnelChart,
+  heatmapChart,
+  histogramChart,
+  lineChart,
+  mount,
+  pieChart,
+  radarChart,
+  radialBarChart,
+  sankeyChart,
+  scatterChart,
+  sunburstChart,
+  treemapChart,
+} from '../../src/charts/index.js';
+import { errors } from './errors.js';
+
+type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
+
+const SIZE = { width: 300, height: 200 };
+const ramp = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i, a: i / (n - 1), b: 1 - i / n }));
+const fruit = () => [
+  { name: 'apples', visits: 3 },
+  { name: 'pears', visits: 1 },
+];
+const disk = () => [
+  {
+    name: 'Media',
+    children: [
+      { name: 'Photos', value: 60 },
+      { name: 'Video', value: 20 },
+    ],
+  },
+  { name: 'Apps', value: 40 },
+];
+
+const KINDS = [
+  ['lineChart', lineChart, { data: ramp(5), y: ['a', 'b'] }],
+  ['areaChart', areaChart, { data: ramp(5) }],
+  ['barChart', barChart, { data: fruit(), x: 'name', y: 'visits' }],
+  ['scatterChart', scatterChart, { data: ramp(5) }],
+  ['comboChart', comboChart, { data: ramp(5), bars: 'a' }],
+  ['pieChart', pieChart, { data: fruit(), value: 'visits' }],
+  ['funnelChart', funnelChart, { data: fruit(), value: 'visits' }],
+  ['radialBarChart', radialBarChart, { data: fruit(), value: 'visits' }],
+  ['radarChart', radarChart, { data: fruit(), x: 'name', y: ['visits'] }],
+  ['heatmapChart', heatmapChart, { data: [{ d: 'mon', h: 'am', v: 1 }], x: 'd', y: 'h', value: 'v' }],
+  ['histogramChart', histogramChart, { data: [1, 2, 2, 3] }],
+  ['boxPlotChart', boxPlotChart, { data: [1, 2, 3, 4, 9] }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    { data: [{ t: 0, o: 1, h: 2, l: 0, c: 1 }], x: 't', open: 'o', high: 'h', low: 'l', close: 'c' },
+  ],
+  ['sankeyChart', sankeyChart, { data: [{ source: 'a', target: 'b', value: 1 }] }],
+  ['treemapChart', treemapChart, { data: disk() }],
+  ['sunburstChart', sunburstChart, { data: disk() }],
+] as const;
+
+const host = (doc = document) => doc.body.appendChild(doc.createElement('div'));
+const text = (el: HTMLElement) => el.textContent ?? '';
+const series = (el: HTMLElement) => [...el.querySelectorAll('[role=button]')].map(e => e.textContent);
+const leaves = (el: HTMLElement) =>
+  [...el.querySelectorAll('*')].filter(e => !e.children.length).map(e => e.textContent);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
+
+test.runIf('jsdom' in globalThis)('the error spy sees what jsdom logs for getContext', () => {
+  const seen = errors();
+  document.createElement('canvas').getContext('2d');
+  expect(seen.join()).toMatch(/getContext/);
+});
+
+test.each([
+  ...KINDS,
+  ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })], use: [legend()] }],
+] as const)('%s is made, updated and destroyed without a canvas', (_, chart, given) => {
+  const seen = errors();
+  const el = host();
+  const c = (chart as unknown as Loose)(el, { ...SIZE, ...given });
+  c.update({ ...given, width: 240 });
+  c.destroy();
+  expect(el.childElementCount).toBe(0);
+  expect(seen).toEqual([]);
+});
+
+test('plot() is made, updated and destroyed without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  const c = plot(el, { ...SIZE, marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })] });
+  c.update({ marks: [line({ x: [0, 1, 2], y: [0, 1, 2], color: 'red' })] });
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('a two-series line chart lists its series and shows its ticks', () => {
+  const el = host();
+  lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'] });
+  expect(series(el)).toEqual(['a', 'b']);
+  expect(leaves(el)).toContain('4');
+});
+
+test.each([
+  ['barChart', barChart, { data: fruit(), x: 'name', y: 'visits' }, 'apples'],
+  ['pieChart', pieChart, { data: fruit(), value: 'visits' }, '75%'],
+  ['heatmapChart', heatmapChart, { data: [{ d: 'mon', h: 'am', v: 1 }], x: 'd', y: 'h', value: 'v' }, 'mon'],
+  ['radialBarChart', radialBarChart, { data: fruit(), value: 'visits' }, 'pears'],
+] as const)('%s shows its label text', (_, chart, given, label) => {
+  const el = host();
+  (chart as unknown as Loose)(el, { ...SIZE, ...given });
+  expect(text(el)).toContain(label);
+});
+
+test('one element carries the label for assistive technology', () => {
+  const el = host();
+  lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a', description: 'Daily users' });
+  const labelled = el.querySelectorAll('[aria-label]');
+  expect(labelled).toHaveLength(1);
+  expect(labelled[0]!.getAttribute('aria-label')).toBe('Daily users');
+});
+
+test('onLayout is called with the given size', () => {
+  const onLayout = vi.fn();
+  lineChart(host(), { ...SIZE, data: ramp(5), onLayout });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  expect(onLayout.mock.calls[0]![0]).toMatchObject(SIZE);
+});
+
+test('with CanvasRenderingContext2D but no context from getContext the chart is the same', () => {
+  const seen = errors();
+  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const el = host();
+  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'] });
+  expect(get).toHaveBeenCalled();
+  expect(series(el)).toEqual(['a', 'b']);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+// jsdom with a canvas backend can hand out a context while the window has no CanvasRenderingContext2D.
+test('a getContext that works is not asked without CanvasRenderingContext2D', () => {
+  const seen = errors();
+  const get = vi
+    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockImplementation(() => ({}) as unknown as RenderingContext);
+  const el = host();
+  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a', zoom: true });
+  expect(get).not.toHaveBeenCalled();
+  expect(text(el)).toContain('4');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+/** A window with no requestAnimationFrame, as jsdom makes without pretendToBeVisual. */
+function still() {
+  const dom = new JSDOM('<!doctype html><body>', { pretendToBeVisual: false });
+  const win = dom.window as unknown as Window & typeof globalThis;
+  expect('requestAnimationFrame' in win).toBe(false);
+  return { dom, win, el: host(win.document) };
+}
+
+test('without requestAnimationFrame a chart mounts, follows the page theme and is destroyed', async () => {
+  const { dom, win, el } = still();
+  const seen = errors(dom);
+  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a', theme: 'auto' });
+  const grid = () => [...el.querySelectorAll('div')].map(d => d.style.color).join();
+  const light = grid();
+  win.document.documentElement.style.colorScheme = 'dark';
+  await new Promise(r => setTimeout(r));
+  expect(grid()).not.toBe(light);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('without requestAnimationFrame a zoomable chart mounts and is destroyed', () => {
+  const { dom, el } = still();
+  const seen = errors(dom);
+  lineChart(el, { ...SIZE, data: ramp(5), zoom: true }).destroy();
+  expect(seen).toEqual([]);
+});
+
+test('without requestAnimationFrame a wheel zooms the view', () => {
+  const { dom, win, el } = still();
+  const seen = errors(dom);
+  const onViewChange = vi.fn();
+  lineChart(el, { ...SIZE, data: ramp(5), zoom: { wheel: 'plain' }, onViewChange });
+  const root = el.firstElementChild as HTMLElement;
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+  root.dispatchEvent(new win.WheelEvent('wheel', { clientX: 150, clientY: 100, deltaY: -300 }));
+  expect(onViewChange).toHaveBeenCalledTimes(1);
+  const [lo, hi] = onViewChange.mock.calls[0]![0].x;
+  expect(hi - lo).toBeLessThan(4);
+  expect(seen).toEqual([]);
+});

@@ -2,6 +2,7 @@ import { rgba } from '../gl.js';
 import { textWidth } from '../text.js';
 import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
+import { Path } from '../blank.js';
 
 /**
  * Slices of a pie, or of a ring, for a polar frame. They start at 12 o'clock and run clockwise,
@@ -84,7 +85,7 @@ export function arcs(o: ArcsOptions): Mark {
         if (end > start) {
           const gap = wide > 1 ? Math.min(0.5 / outer, ((end - start) * TURN) / 4) : 0;
           const [a, b] = [start * TURN - TURN / 4 + gap, end * TURN - TURN / 4 - gap];
-          const path = new Path2D();
+          const path = new Path();
           path.arc(cx, cy, outer, a, b);
           path.arc(cx, cy, hole, b, a, true);
           path.closePath();
