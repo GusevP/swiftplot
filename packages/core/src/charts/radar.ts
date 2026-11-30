@@ -74,6 +74,7 @@ export const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
       { header: '', value: ref.current!.axes[row!] ?? '' },
       { header: label, value: valued(v) },
     ],
+    key: (_x, row) => row!,
   };
   return {
     options: { ...sizeOf(p), theme, frame: 'polar', marks },

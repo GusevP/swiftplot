@@ -575,6 +575,7 @@ export function xy(
             { header: ref.current!.xLabel, value: ref.current!.x(x) },
             { header: label, value: own(id, y, row) },
           ],
+          key: x => x,
         }
       : kind === 'bar'
         ? {
@@ -585,6 +586,7 @@ export function xy(
               { header: ref.current!.xLabel, value: ref.current!.title(row!) },
               { header: label, value: own(id, v) + (ref.current!.added?.(id, row!) ?? '') },
             ],
+            key: (_x, row) => row!,
           }
         : {
             mode: 'x',

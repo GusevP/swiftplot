@@ -63,27 +63,28 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       const xs: number[] = [];
       const at: number[] = [];
       if (t.mode === 'nearest') {
-        marks.forEach((k, j) => {
-          for (let i = 0; i < k.points; i++) if (chart.row(k, i)) at.push(j, i);
-        });
-        // Rows whose first cell, their x, is the same share a table row when their other headers differ.
+        // Rows of one key share a table row, the n-th row of a label at that key joining the n-th table row there.
         const groups: number[][] = [];
-        const open = new Map<string, { heads: Set<string>; g: number }[]>();
-        for (let r = 0; r < at.length / 2; r++) {
-          const [first, ...rest] = marks.length > 1 ? cellsOf(marks, at, r) : [];
-          const heads = rest.map(c => c.header);
-          const key = first && heads.length ? `${first.header}\0${first.value}` : undefined;
-          const into =
-            key === undefined ? undefined : open.get(key)?.find(o => !heads.some(h => o.heads.has(h)));
-          if (into) {
-            for (const h of heads) into.heads.add(h);
-            groups[into.g]!.push(r);
-            continue;
+        const open = new Map<number, { gs: number[]; seen: Map<string, number> }>();
+        marks.forEach((k, j) => {
+          for (let i = 0; i < k.points; i++) {
+            const placed = chart.row(k, i);
+            if (!placed) continue;
+            const r = at.push(j, i) / 2 - 1;
+            if (!t.key) {
+              groups.push([r]);
+              continue;
+            }
+            const key = t.key(placed.x, placed.row);
+            let o = open.get(key);
+            if (!o) open.set(key, (o = { gs: [], seen: new Map() }));
+            const label = k.label ?? '';
+            const c = o.seen.get(label) ?? 0;
+            o.seen.set(label, c + 1);
+            if (c < o.gs.length) groups[o.gs[c]!]!.push(r);
+            else o.gs.push(groups.push([r]) - 1);
           }
-          if (key !== undefined)
-            open.set(key, [...(open.get(key) ?? []), { heads: new Set(heads), g: groups.length }]);
-          groups.push([r]);
-        }
+        });
         return { marks, xs, at, n: groups.length, groups };
       }
       const [a, b] = chart.view().x;

@@ -51,6 +51,7 @@ import type { GlLayer } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
 import { atX, nearest } from '../src/features/describe.js';
+import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
 import {
   host,
@@ -13093,6 +13094,42 @@ test('table() formats nothing while closed, a page of rows when opened and one m
   [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
   expect(value).toHaveBeenCalledTimes(200);
   expect(dataOf(el)!.body[0]).toEqual(['x=100', '0.50']);
+});
+
+test('table() in mode nearest over two marks formats a page of rows when opened, on update and for next', () => {
+  const n = 10_000;
+  const xs = Float64Array.from({ length: n }, (_, i) => (i * 10) / n);
+  const two = (label: string) => [
+    dots({ x: xs, y: new Float64Array(n).fill(0.5), r: new Float64Array(n).fill(1), color: RED, label: 'a' }),
+    dots({ x: xs, y: new Float64Array(n).fill(0.25), r: new Float64Array(n).fill(1), color: RED, label }),
+  ];
+  const text = vi.fn((label: string, x: number, y: number) => `${label} ${x} ${y}`);
+  const cells = vi.fn((label: string, x: number, y: number) => [
+    { header: 'x', value: String(x) },
+    { header: label, value: String(y) },
+  ]);
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    marks: two('b'),
+    use: [tabled({ mode: 'nearest', text, cells, key: x => x })],
+  });
+  chart.update({ y: { domain: [0, 2], label: '' } });
+  expect(text.mock.calls.length + cells.mock.calls.length).toBe(0);
+  viewData(el).click();
+  // A page of 100 lines, two rows each, and each mark's first row to set the columns.
+  expect(cells).toHaveBeenCalledTimes(202);
+  expect(dataOf(el)!.body[1]).toEqual(['0.001', '0.5', '0.25']);
+  chart.update({ y: { domain: [0, 1], label: '' } });
+  expect(cells).toHaveBeenCalledTimes(404);
+  [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
+  expect(cells).toHaveBeenCalledTimes(606);
+
+  const own = host();
+  const said = vi.fn((label: string, x: number) => `${label} ${x}`);
+  plot(own, { ...frame, marks: two('a'), use: [table({ mode: 'nearest', text: said })] });
+  viewData(own).click();
+  expect(said).toHaveBeenCalledTimes(100 + 2);
 });
 
 test('table() gives an x a series reads twice two rows, each reading on its own row and none under another x', () => {
