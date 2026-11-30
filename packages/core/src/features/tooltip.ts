@@ -38,7 +38,11 @@ type Row = { text: string; color?: string };
 const FOCUS_PX = 30;
 
 export function tooltip(t: TooltipOptions): Feature {
-  return grouped(t);
+  return grouped(
+    t.mode === 'x'
+      ? { ...t, value: (y, axis, label) => t.value(y, axis, label) }
+      : { ...t, text: (label, x, y, row) => t.text(label, x, y, row) },
+  );
 }
 
 export function grouped(t: Grouped): Feature {

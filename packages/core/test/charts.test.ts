@@ -2906,6 +2906,16 @@ test('y2 adds series on a right-hand axis with its own settings, and its fields 
     ['wind', 'y'],
     ['rain', 'y2'],
   ]);
+  const rain = { field: 'rain', label: 'Rain' } as const;
+  expect(axesOf(lineChart.spec({ data: BOTH, y2: rain }))).toEqual([
+    ['sun', 'y'],
+    ['wind', 'y'],
+    ['Rain', 'y2'],
+  ]);
+  expect(axesOf(scatterChart.spec({ data: BOTH, y2: rain }))).toEqual([
+    ['sun', 'y'],
+    ['Rain', 'y2'],
+  ]);
   const noted = BOTH.map(d => ({ ...d, note: 'a' }));
   expect(axesOf(lineChart.spec({ data: noted, y: 'sun', y2: 'rain' }))).toEqual([
     ['sun', 'y'],
@@ -7130,7 +7140,7 @@ test("the tooltip's value and text get the label, and an easy chart's format one
     use: [tooltip({ mode: 'x', title: String, value })],
   });
   hover(lined, 50, 50);
-  expect(value).toHaveBeenLastCalledWith(2, 'y', 'DAU', 'dau');
+  expect(value).toHaveBeenLastCalledWith(2, 'y', 'DAU');
   const dotted = host();
   plot(dotted, {
     ...options,

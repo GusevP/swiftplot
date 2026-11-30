@@ -259,7 +259,7 @@ export function assign<R>(
     (f, i): f is Field<R> & string => typeof f === 'string' && named2.indexOf(f) !== i,
   );
   if (again !== undefined) fail(`${quote(again)} is named twice in y2`, 'it once');
-  const yLabels = ys === named ? labels : [];
+  const yLabels = ys === named ? labels : ys.map(() => undefined);
   const shown = [...yLabels, ...labels2];
   const names = idsOf(drawn, shown, (i, taken) => {
     let n = i + 1;
