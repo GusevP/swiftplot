@@ -105,6 +105,7 @@ function parts<P>(
   };
 }
 
+const slices = new WeakMap<Col, Float64Array>();
 const shown = (text: boolean | undefined) => (text === false ? undefined : true);
 const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0);
 
@@ -114,7 +115,8 @@ export const pieBuild = parts(
   (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center'>) =>
     arcs(defined({ ...part, inner: p.inner, text: shown(p.text), sweep: p.sweep, center: p.center })),
   (values, row) => {
-    const ends = sliceEnds(values);
+    let ends = slices.get(values);
+    if (!ends) slices.set(values, (ends = sliceEnds(values)));
     return ends[row]! - (ends[row - 1] ?? 0);
   },
 );

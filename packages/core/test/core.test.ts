@@ -12223,7 +12223,7 @@ test.each<[string, Partial<Options> & Pick<Options, 'marks'>, [number, number]]>
   hover(el, px, py);
   const said = nearest(chart, t, chart.hit(px, py, 20)!);
   expect(tipText(el)).toEqual([said.text]);
-  expect(said.cells).toEqual([{ header: '', value: said.text }]);
+  expect(said.cells()).toEqual([{ header: '', value: said.text }]);
 });
 
 const lastMark = (chart: Internals) => chart.marks().at(-1)!;
@@ -12259,7 +12259,23 @@ test.each<[string, Partial<Options> & Pick<Options, 'marks'>, number[], number[]
     [0],
     [1],
   ],
+  [
+    'collapsed box',
+    {
+      marks: [box({ x: [5], min: [0.5], q1: [0.5], median: [0.5], q3: [0.5], max: [0.5], color: RED })],
+    },
+    [0],
+    [],
+  ],
   ['candlestick', { marks: [candles(first => [first, NaN] as unknown as Col)] }, [0], [1]],
+  [
+    'candle with its body above the plot',
+    {
+      marks: [candlestick({ x: [5], open: [8], high: [10], low: [0.5], close: [9], color: RED })],
+    },
+    [0],
+    [],
+  ],
   ['dots', { marks: [dots({ x: [2, 5, 20], y: [0.5, 0.2, 0.5], r: [3, 3, 3], color: RED })] }, [0, 1], [2]],
   ['funnel', { frame: 'blank', marks: [funnel({ values: [4, 2, 0], colors: [RED] })] }, [0, 1], [2]],
   [

@@ -81,11 +81,15 @@ export function candlestick(o: CandlestickOptions): Mark {
       }
       return row < 0 ? null : report(row, reach);
     },
-    // The body's middle, which a wick of a pixel or two could miss.
+    // The body's middle, which a wick of a pixel or two could miss, or the wick's where the body is out of the plot.
     row(i) {
       const edges = bounded();
       const j = i * EDGES;
-      const at = inside(view, edges[j]!, edges[j + 4]!, edges[j + 1]!, edges[j + 5]!);
+      const [l, r, high, low] = [edges[j]!, edges[j + 1]!, edges[j + 2]!, edges[j + 3]!];
+      const c = Math.round((l + r) / 2);
+      const at =
+        inside(view, l, edges[j + 4]!, r, edges[j + 5]!) ??
+        inside(view, c, high, c + 1, Math.max(low, high + 1));
       return at && { ...report(i, 0), ...at };
     },
   });

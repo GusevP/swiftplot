@@ -1,4 +1,4 @@
-import type { Hit, Internals, Mark } from '../types.js';
+import type { Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped } from './tooltip.js';
 
 type Mode<M> = Extract<Grouped, { mode: M }>;
@@ -10,15 +10,22 @@ export type Cell = { header: string; value: string };
 
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
- * shown mark with a label that reads its value at x.
+ * shown mark with a label that reads its value at x. Every mark's reading is left in samples.
  */
-export function atX(chart: Internals, t: Mode<'x'>, x: number): { title: string; rows: Line[] } {
+export function atX(
+  chart: Internals,
+  t: Mode<'x'>,
+  x: number,
+  samples = new Map<Mark, number | Sample | undefined>(),
+): { title: string; rows: Line[] } {
   // First: a title may note the x that the values after it read.
   const title = t.title(chart.real('x', x));
   const rows: Line[] = [];
   for (const k of chart.marks()) {
-    if (!k.sampleAtX || k.label === undefined) continue;
+    if (!k.sampleAtX) continue;
     const s = k.sampleAtX(x);
+    samples.set(k, s);
+    if (k.label === undefined) continue;
     const on = chart.yAxis(k);
     const value =
       typeof s === 'number'
@@ -46,5 +53,9 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
     hit.mark.group ?? label,
   ] as const;
   const text = t.text(...args);
-  return { text, color: hit.color ?? color, cells: t.cells?.(...args) ?? [{ header: '', value: text }] };
+  return {
+    text,
+    color: hit.color ?? color,
+    cells: () => t.cells?.(...args) ?? [{ header: '', value: text }],
+  };
 }

@@ -1,5 +1,5 @@
 import { NEAREST_PX } from '../chart.js';
-import type { Feature } from '../types.js';
+import type { Feature, Mark, Sample } from '../types.js';
 import { atX, nearest, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';
 
@@ -138,7 +138,8 @@ export function grouped(t: Grouped): Feature {
       if (px < m.left || px > width - m.right || off) return hide();
       const under = chart.xValue(px);
       const v = t.snap?.(under) ?? under;
-      const { title, rows: lines } = atX(chart, t, v);
+      const samples = new Map<Mark, number | Sample | undefined>();
+      const { title, rows: lines } = atX(chart, t, v, samples);
       const rows: Row[] = [
         { text: title },
         ...lines.map(l => ({ text: `${l.label}: ${l.value}`, color: l.color })),
@@ -149,9 +150,7 @@ export function grouped(t: Grouped): Feature {
       let line: string | undefined;
       let fill: string | undefined;
       let thin = Infinity;
-      for (const k of chart.marks()) {
-        if (!k.sampleAtX) continue;
-        const s = k.sampleAtX(v);
+      for (const [k, s] of samples) {
         const on = chart.yAxis(k);
         if (s === undefined || k.group === undefined || py === undefined) continue;
         if (typeof s === 'number') {

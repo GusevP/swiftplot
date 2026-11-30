@@ -56,7 +56,7 @@ export function box(o: BoxOptions): Mark {
     }
     return edges;
   };
-  // The box itself answers, with its median; reported as the weakest hit like any filled shape.
+  // The box itself answers, with its median, which is all a box with no height shows; reported as the weakest hit like any filled shape.
   const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
     hit(px, py, reach) {
       const { dpr, left, top, width: plotWidth, height } = view;
@@ -65,7 +65,12 @@ export function box(o: BoxOptions): Mark {
       const edges = bounded();
       for (let i = n - 1; i >= 0; i--) {
         const j = i * 4;
-        if (hx >= edges[j]! && hy >= edges[j + 1]! && hx < edges[j + 2]! && hy < edges[j + 3]!) {
+        if (
+          hx >= edges[j]! &&
+          hy >= edges[j + 1]! &&
+          hx < edges[j + 2]! &&
+          hy < Math.max(edges[j + 3]!, edges[j + 1]! + 1)
+        ) {
           return { x: x[i]!, y: median[i]!, distance: reach, row: i };
         }
       }
@@ -73,7 +78,8 @@ export function box(o: BoxOptions): Mark {
     },
     row(i) {
       const edges = bounded();
-      const at = inside(view, edges[i * 4]!, edges[i * 4 + 1]!, edges[i * 4 + 2]!, edges[i * 4 + 3]!);
+      const [l, t, r, b] = edges.subarray(i * 4, i * 4 + 4);
+      const at = inside(view, l!, t!, r!, Math.max(b!, t! + 1));
       return at && { x: x[i]!, y: median[i]!, distance: 0, row: i, ...at };
     },
   });
