@@ -22,8 +22,13 @@ const SANKEY = 'sankeyChart';
 
 const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
 // Only finite sizes are added up, so a total that is not finite is a sum past the largest number.
-const formatTotal = (v: number, number: (v: number) => string) =>
-  Number.isFinite(v) ? number(v) : 'over 1.79e+308';
+const formatTotal = (v: number, number: (v: number) => string, locale: Base['locale']) => {
+  if (Number.isFinite(v)) return number(v);
+  const most = locale
+    ? new Intl.NumberFormat(locale as string[], { notation: 'scientific' }).format(1.79e308)
+    : '1.79e+308';
+  return `over ${most}`;
+};
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
 
 /** Runs a step of the core, whose errors start with its own name, under the chart's. */
@@ -135,7 +140,7 @@ const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) => {
           const { nodes, source, target, value, totals, number } = ref.current!;
           const link = row! - nodes.length;
           return link < 0
-            ? `${nodes[row!]}: ${formatTotal(totals[row!]!, number)}`
+            ? `${nodes[row!]}: ${formatTotal(totals[row!]!, number, p.locale)}`
             : `${nodes[source[link]!]} → ${nodes[target[link]!]}: ${number(worth(value[link]!))}`;
         },
       });
@@ -207,7 +212,7 @@ function trees(
             const { nodes, parent, totals, number } = ref.current!;
             const path: string[] = [];
             for (let i = row!; i >= 0; i = parent[i]!) path.push(nodes[i]!);
-            return `${path.reverse().join(' · ')}: ${formatTotal(totals[row!]!, number)}`;
+            return `${path.reverse().join(' · ')}: ${formatTotal(totals[row!]!, number, p.locale)}`;
           },
         });
       },

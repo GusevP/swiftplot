@@ -6008,6 +6008,14 @@ test('a total past the largest number says so in the tooltip of a parent and of 
   sankeyChart(flow, { ...BOX, data, text: false });
   hover(flow, 97, 50);
   expect(tipRows(flow)).toEqual(['Out: over 1.79e+308']);
+  const ru = host();
+  sankeyChart(ru, { ...BOX, data, text: false, locale: 'ru-RU' });
+  hover(ru, 97, 50);
+  expect(tipRows(ru)).toEqual(['Out: over 1,79E308']);
+  const ruTree = host();
+  sunburstChart(ruTree, { ...BOX, data: { name: 'All', children: kids }, locale: 'ru-RU' });
+  hover(ruTree, 50, 50);
+  expect(tipRows(ruTree)).toEqual(['All: over 1,79E308']);
 });
 
 test('types: sankeyChart checks field names; the tree charts take a nested tree and no fields', () => {

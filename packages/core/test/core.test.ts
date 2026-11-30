@@ -12115,7 +12115,9 @@ test('update() with a locale Intl rejects throws and leaves the chart drawing as
   el.style.cssText = 'width:300px;height:200px';
   const chart = plot(el, { ...unsized, locale: 'ru-RU', marks: [flat(0.5)] });
   const drawn = el.textContent;
-  for (const locale of ['en_US', ['ru-RU', '']]) expect(() => chart.update({ locale })).toThrow(RangeError);
+  for (const locale of ['en_US', ['ru-RU', ''], ''])
+    expect(() => chart.update({ locale })).toThrow(RangeError);
+  expect(() => plot(host(), { ...unsized, locale: '', marks: [flat(0.5)] })).toThrow(RangeError);
   expect(el.textContent).toBe(drawn);
   const errors: unknown[] = [];
   const caught = (e: ErrorEvent) => errors.push(e.error);
@@ -12153,4 +12155,13 @@ test("locale writes radar's rings, arcs' and funnel's shares and a colour strip'
   expect(text()).toContain(nb('1_234,51_234,8'));
   c.update({ locale: ['ru-RU'] });
   expect(text()).toContain(nb('1_500'));
+});
+
+test('a share in a locale rounds as without one', () => {
+  const el = host();
+  const marks = [funnel({ values: [200, 29], colors: [RED, RED], labels: ['p', 'q'], text: true })];
+  const c = plot(el, { width: 300, height: 300, frame: 'polar', marks });
+  expect(el.textContent).toContain('q 14%');
+  c.update({ locale: 'ru-RU' });
+  expect(el.textContent).toContain(nb('q 14_%'));
 });
