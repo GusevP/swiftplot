@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.1 - 2026-11-30
+
 - `XAxisProps`, `YAxisProps` and `Y2AxisProps`, the types of the easy charts' `xAxis`, `yAxis` and `y2Axis`, and `ScaledYAxisProps` and `ScaledY2AxisProps`, which add `scale: 'log'` for the line, scatter and combo charts, are exported from `swiftplot/charts`, `@swiftplot/react` and `@swiftplot/vue`, so an axis shared between charts can be typed, as `const y: YAxisProps = { domain: [0, 'nice'] }`, without a cast.
 - `<Plot>` in `@swiftplot/react` and `@swiftplot/vue`, and `mount()`, follow the page's light or dark switch as the easy charts do: their `theme` takes `'auto'`, `'light'`, `'dark'` or a theme object, and defaults to `'auto'`, where it was light unless given. A theme object is passed through as before and its CSS variables are read again on a switch. `plot()` is unchanged.
 
