@@ -68,7 +68,13 @@ export function accessible(t: Grouped): Feature {
       }
       return to < 0 ? null : { row: to, passed };
     };
-    const say = (list: Mark[], s: number, row: number, passed?: readonly [number, number]) => {
+    const say = (
+      list: Mark[],
+      s: number,
+      row: number,
+      passed?: readonly [number, number] | null,
+      named?: boolean,
+    ) => {
       if (t.mode !== 'x') return;
       const k = list[s]!;
       const label = k.label!;
@@ -77,6 +83,7 @@ export function accessible(t: Grouped): Feature {
       const { title, rows } = atX(chart, t, xs(k)[row]!);
       rows[s]!.value = format(valueOf(k, row));
       const lines = [title, ...rows.map(l => `${l.label}: ${l.value}`)];
+      if (named) lines.unshift(label);
       if (passed && passed[0] <= passed[1])
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
       at = { k, row };
@@ -88,17 +95,18 @@ export function accessible(t: Grouped): Feature {
         }),
       );
     };
-    const across = (list: Mark[], s: number, px: number) => {
-      const k = list[s];
-      if (!k) return;
-      let best = -1;
-      let gap = Infinity;
-      const x = xs(k);
-      for (let i = 0; i < x.length; i++) {
-        const d = Math.abs(chart.xPx(x[i]!) - px);
-        if (d < gap && drawn(k, i)) [best, gap] = [i, d];
+    const across = (list: Mark[], s: number, dir: 1 | -1, px: number) => {
+      for (let j = s + dir; j >= 0 && j < list.length; j += dir) {
+        const k = list[j]!;
+        let best = -1;
+        let gap = Infinity;
+        const x = xs(k);
+        for (let i = 0; i < x.length; i++) {
+          const d = Math.abs(chart.xPx(x[i]!) - px);
+          if (d < gap && drawn(k, i)) [best, gap] = [i, d];
+        }
+        if (best >= 0) return say(list, j, best, null, true);
       }
-      if (best >= 0) say(list, s, best);
     };
     const key = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -125,10 +133,13 @@ export function accessible(t: Grouped): Feature {
       const dir = e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'ArrowUp' ? -1 : 1;
       if (!at || e.key === 'Home' || e.key === 'End') {
         const back = e.key === 'End';
-        const to = go(k, back ? xs(k).length : -1, back ? -1 : 1, 0);
-        if (to) say(list, s, to.row);
+        const end = (j: number) => go(list[j]!, back ? xs(list[j]!).length : -1, back ? -1 : 1, 0);
+        let j = s;
+        let to = end(j);
+        while (!at && !to && ++j < list.length) to = end(j);
+        if (to) say(list, j, to.row);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        across(list, s + dir, chart.xPx(xs(k)[at.row]!));
+        across(list, s, dir, chart.xPx(xs(k)[at.row]!));
       } else {
         const page = e.key === 'PageUp' || e.key === 'PageDown';
         const to = go(k, at.row, dir, page ? (edge - m.left) / 10 : e.shiftKey ? 0 : 1);

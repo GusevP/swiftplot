@@ -12434,7 +12434,9 @@ test('a11y() keys step along x, page, go to the ends, change series and drop the
   expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90', 'a, passed over: 0.04 to 0.04']);
   await keys('{PageUp}', '{PageDown}');
   expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90', 'a, passed over: 0.12 to 0.12']);
-  await keys('{ArrowDown}', '{ArrowRight}');
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['b', 'x=1', 'a: 0.08', 'b: 0.90']);
+  await keys('{ArrowRight}');
   expect(said(el)).toEqual(['x=3', 'a: 0.24', 'b: 0.80']);
   await keys('{ArrowUp}', '{ArrowRight}');
   expect(said(el)).toEqual(['x=3.5', 'a: 0.28', 'b: 0.78']);
@@ -12505,7 +12507,7 @@ test("a stacked area reads its band's thickness, and the extremes it passes over
   });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowDown}');
-  expect(said(el)).toEqual(['x=0', 'low: 0.30', 'high: 0.10']);
+  expect(said(el)).toEqual(['high', 'x=0', 'low: 0.30', 'high: 0.10']);
   await keys('{ArrowRight}');
   expect(said(el)).toEqual(['x=10', 'low: 0.30', 'high: 0.10', 'high, passed over: 0.10 to 0.40']);
 });
@@ -12518,7 +12520,7 @@ test('the point stays on its series when a series before it is hidden', async ()
   const chart = plot(el, { ...frame, marks: [of('a', 0.1), of('b', 0.4), c], use: [a11y(xText)] });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowDown}');
-  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.40', 'c: 0.60']);
+  expect(said(el)).toEqual(['b', 'x=0', 'a: 0.10', 'b: 0.40', 'c: 0.60']);
   chart.update({ hidden: ['a'] });
   await keys('{ArrowRight}');
   expect(said(el)).toEqual(['x=1', 'b: 0.50', 'c: 0.70']);
@@ -12563,12 +12565,37 @@ test('the point stays on a stacked series when one stacked under it is hidden', 
   const chart = plot(el, { ...frame, marks: [of('a'), of('b'), of('c')], use: [a11y(xText)] });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowDown}', '{ArrowDown}');
-  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.10', 'c: 0.10']);
+  expect(said(el)).toEqual(['c', 'x=0', 'a: 0.10', 'b: 0.10', 'c: 0.10']);
   chart.update({ hidden: ['a'] });
   await keys('{ArrowRight}');
   expect(said(el)).toEqual(['x=1', 'b: 0.20', 'c: 0.20']);
   await keys('{ArrowUp}');
-  expect(said(el)).toEqual(['x=1', 'b: 0.20', 'c: 0.20']);
+  expect(said(el)).toEqual(['b', 'x=1', 'b: 0.20', 'c: 0.20']);
+});
+
+test('the keys start on the first series with a point in the x window, and up and down pass over series with none', async () => {
+  const el = host();
+  const of = (label: string, x: number[], y: number[]) => line({ x, y, color: RED, label });
+  plot(el, {
+    ...frame,
+    x: { domain: [0, 10], label: '' },
+    marks: [
+      of('out', [20, 30], [0.1, 0.2]),
+      of('a', [1, 2], [0.3, 0.4]),
+      of('gaps', [1, 2], [NaN, NaN]),
+      of('c', [1, 2], [0.5, 0.6]),
+    ],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['c', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['a', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['a', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
 });
 
 test('a band row with one edge missing is a gap the keys step over', async () => {
