@@ -365,3 +365,17 @@ test('inside a shadow root a key press moves the tooltip, the ring and onHover t
   expect(ring.style.display).toBe('none');
   expect(onHover).toHaveBeenLastCalledWith({ px: 70, py: 50, hit: null });
 });
+
+test('inside a closed shadow root a move takes the point back from the keys', () => {
+  const shadow = host().attachShadow({ mode: 'closed' });
+  const el = shadow.appendChild(document.createElement('div'));
+  const onHover = vi.fn();
+  const { root, press, ring } = keyed(window, el, onHover);
+  press('ArrowRight');
+  expect(tipLines(shadow)).toEqual(['x=2', 'A: 0.25']);
+  expect(ring.style.display).toBe('');
+  fire(window, root, el, 'pointermove', 70, 50);
+  expect(tipLines(shadow)[0]).toBe('x=7');
+  expect(ring.style.display).toBe('none');
+  expect(onHover).toHaveBeenLastCalledWith({ px: 70, py: 50, hit: null });
+});

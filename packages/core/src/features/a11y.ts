@@ -37,19 +37,27 @@ export function accessible(t: Grouped): Feature {
     canvas.setAttribute('aria-hidden', 'true');
 
     let at: { k: Mark; row: number } | null = null;
-    let left = 0;
-    let right = 0;
+    let [left, right, top, bottom] = [0, 0, 0, 0];
+    let said = '';
     const steppable = () => chart.marks().filter(k => k.sampleAtX && k.label !== undefined);
     // A row's own value, so two rows at one x read apart.
     const valueOf = (k: Mark, i: number) => reading(chart, k, sampleOf(k, i)) ?? NaN;
     const bounds = () => {
       const m = chart.margin();
-      [left, right] = [m.left - 0.5, chart.size().width - m.right + 0.5];
+      const { width, height } = chart.size();
+      [left, right, top, bottom] = [m.left - 0.5, width - m.right + 0.5, m.top - 0.5, height - m.bottom + 0.5];
       return m;
     };
+    const anchor = (k: Mark, i: number) => {
+      const hit = chart.row(k, i);
+      if (hit) return { hit, px: hit.px, py: hit.py };
+      const s = sampleOf(k, i);
+      const y = typeof s === 'number' ? s : s?.y2;
+      return { hit, px: chart.xPx(xs(k)[i]!), py: y === undefined ? NaN : chart.yPx(y, chart.yAxis(k)) };
+    };
     const drawn = (k: Mark, i: number) => {
-      const p = chart.xPx(xs(k)[i]!);
-      return p >= left && p <= right && Number.isFinite(valueOf(k, i));
+      const { px, py } = anchor(k, i);
+      return px >= left && px <= right && py >= top && py <= bottom && Number.isFinite(valueOf(k, i));
     };
     /**
      * The first drawn row from `from` in `dir` at least `px` pixels away, else the last drawn one there,
@@ -73,6 +81,19 @@ export function accessible(t: Grouped): Feature {
       }
       return to < 0 ? null : { row: to, passed };
     };
+    const heard = (k: Mark, row: number) => {
+      if (t.mode !== 'x') return [];
+      const { title, rows } = atX(chart, t, xs(k)[row]!, undefined, { mark: k, row });
+      return [title, ...rows.map(l => `${l.label}: ${l.value}`)];
+    };
+    const tell = (lines: string[]) =>
+      live.replaceChildren(
+        ...lines.map(text => {
+          const e = doc.createElement('div');
+          e.textContent = text;
+          return e;
+        }),
+      );
     const say = (
       list: Mark[],
       s: number,
@@ -85,19 +106,13 @@ export function accessible(t: Grouped): Feature {
       const label = k.label!;
       const on = chart.yAxis(k);
       const format = (v: number) => t.value(v, on, label, k.group ?? label);
-      const { title, rows } = atX(chart, t, xs(k)[row]!, undefined, { mark: k, row });
-      const lines = [title, ...rows.map(l => `${l.label}: ${l.value}`)];
+      const lines = heard(k, row);
+      said = lines.join('\n');
       if (named) lines.unshift(label);
       if (passed && passed[0] <= passed[1])
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
       at = { k, row };
-      live.replaceChildren(
-        ...lines.map(text => {
-          const e = doc.createElement('div');
-          e.textContent = text;
-          return e;
-        }),
-      );
+      tell(lines);
       chart.keyed = point;
       chart.sync();
     };
@@ -113,15 +128,8 @@ export function accessible(t: Grouped): Feature {
       bounds();
       if (!p || !drawn(p.k, p.row)) return null;
       const { k, row } = p;
-      const s = sampleOf(k, row)!;
-      const hit = chart.row(k, row);
-      return {
-        mark: k,
-        row,
-        px: chart.xPx(xs(k)[row]!),
-        py: chart.yPx(typeof s === 'number' ? s : s.y2, chart.yAxis(k)),
-        hit: hit && { ...hit, mark: k },
-      };
+      const { hit, px, py } = anchor(k, row);
+      return { mark: k, row, px, py, hit: hit && { ...hit, mark: k } };
     };
     let moved: number[] = [];
     const mark = (e?: PointerEvent) => {
@@ -133,8 +141,12 @@ export function accessible(t: Grouped): Feature {
       }
       const p = chart.keyed === point && point();
       ring.style.display = p ? '' : 'none';
-      if (p)
-        Object.assign(ring.style, { left: `${p.px}px`, top: `${p.py}px`, borderColor: chart.theme().text });
+      if (!p) return;
+      Object.assign(ring.style, { left: `${p.px}px`, top: `${p.py}px`, borderColor: chart.theme().text });
+      const lines = heard(p.mark, p.row);
+      if (lines.join('\n') === said) return;
+      said = lines.join('\n');
+      tell(lines);
     };
     const across = (list: Mark[], s: number, dir: 1 | -1, px: number) => {
       for (let j = s + dir; j >= 0 && j < list.length; j += dir) {
@@ -185,9 +197,12 @@ export function accessible(t: Grouped): Feature {
       }
     };
     group.addEventListener('keydown', key);
-    // On the document, so a moved pointer takes the point back before the tooltip and the chart read it, in any use order.
-    chart.doc.addEventListener('pointerdown', mark, true);
-    chart.doc.addEventListener('pointermove', mark, true);
+    // On the document or the chart's shadow root, so a moved pointer takes the point back before the tooltip and the
+    // chart read it, in any use order, and sees the chart in the path even inside a closed shadow root.
+    const scope = chart.root.getRootNode();
+    const moves = mark as EventListener;
+    scope.addEventListener('pointerdown', moves, true);
+    scope.addEventListener('pointermove', moves, true);
     return {
       update() {
         group.setAttribute('aria-label', canvas.getAttribute('aria-label') ?? '');
@@ -196,8 +211,8 @@ export function accessible(t: Grouped): Feature {
       destroy() {
         if (chart.keyed === point) chart.keyed = null;
         group.removeEventListener('keydown', key);
-        chart.doc.removeEventListener('pointerdown', mark, true);
-        chart.doc.removeEventListener('pointermove', mark, true);
+        scope.removeEventListener('pointerdown', moves, true);
+        scope.removeEventListener('pointermove', moves, true);
         group.remove();
         canvas.removeAttribute('aria-hidden');
       },

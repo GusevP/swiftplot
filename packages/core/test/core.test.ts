@@ -12715,13 +12715,62 @@ test("onHover gets the keyed row's hit where its mark answers the row lookup", a
   const el = host();
   const onHover = vi.fn<(hover: Hover | null) => void>();
   const spec = comboChart.spec({ data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3] }, x: 'd', bars: ['a'] });
-  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText)] });
+  let internals!: Internals;
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText), grab(c => (internals = c))] });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
   const hover = onHover.mock.lastCall![0]!;
   expect(hover.hit).toMatchObject({ row: 1, x: about(1), y: about(0.2) });
-  expect([hover.px, hover.py]).toEqual([hover.hit!.px, hover.hit!.py]);
+  const placed = internals.row(internals.marks().find(k => k.type === 'bar')!, 1)!;
+  expect([hover.px, hover.py]).toEqual([placed.px, placed.py]);
   expect(ringAt(el)).toEqual([expect.closeTo(hover.px, 1), expect.closeTo(hover.py, 1)]);
+});
+
+test("a dodged bar's ring and onHover stand on that bar, not on its category's middle", async () => {
+  const el = host();
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const spec = comboChart.spec({
+    data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3], b: [0.4, 0.5, 0.6] },
+    x: 'd',
+    bars: ['a', 'b'],
+  });
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  const a = onHover.mock.lastCall![0]!;
+  await keys('{ArrowDown}');
+  const b = onHover.mock.lastCall![0]!;
+  expect(a.hit).toMatchObject({ row: 1, y: about(0.2) });
+  expect(b.hit).toMatchObject({ row: 1, y: about(0.5) });
+  expect(a.px).toBeLessThan(50);
+  expect(b.px).toBeGreaterThan(50);
+  expect(ringAt(el)).toEqual([expect.closeTo(b.px, 1), expect.closeTo(b.py, 1)]);
+});
+
+test('with a fixed y domain the keys step over a point drawn above the plot', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [2, 4, 6], y: [0.25, 2, 0.25], color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=6', 'a: 0.25']);
+  await keys('{ArrowLeft}');
+  expect(said(el)[0]).toBe('x=2');
+});
+
+test("new data at the keyboard point reads the row's new value in the live region, as in the tooltip", async () => {
+  const { el, chart } = keyedChart();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=2', 'aa: 0.25', 'bb: 0.75']);
+  const [, b] = keyedLines();
+  chart.update({
+    marks: [line({ key: 'a', x: [2, 4], y: [0.5, 0.5], color: RED, label: 'aa', group: 'aa' }), b!],
+  });
+  expect(said(el)).toEqual(['x=2', 'aa: 0.50', 'bb: 0.75']);
+  expect(said(el)).toEqual(tipText(el));
 });
 
 test('a zoom or new data keeps the keyboard point where its row is still drawn and drops it where not', async () => {
