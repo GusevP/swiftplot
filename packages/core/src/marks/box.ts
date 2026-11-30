@@ -1,7 +1,7 @@
 import { glLayer } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, ends } from './common.js';
+import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Part } from './rects.js';
 import { Path } from '../blank.js';
@@ -57,9 +57,9 @@ export function box(o: BoxOptions): Mark {
     return edges;
   };
   // The box itself answers, with its median; reported as the weakest hit like any filled shape.
-  const hit =
-    ({ dpr, left, top, width: plotWidth, height }: View, bounded: () => Float64Array): Prepared['hit'] =>
-    (px, py, reach) => {
+  const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+    hit(px, py, reach) {
+      const { dpr, left, top, width: plotWidth, height } = view;
       const [hx, hy] = [px * dpr, py * dpr];
       if (hx < left || hx > left + plotWidth || hy < top || hy > top + height) return null;
       const edges = bounded();
@@ -70,7 +70,13 @@ export function box(o: BoxOptions): Mark {
         }
       }
       return null;
-    };
+    },
+    row(i) {
+      const edges = bounded();
+      const at = inside(view, edges[i * 4]!, edges[i * 4 + 1]!, edges[i * 4 + 2]!, edges[i * 4 + 3]!);
+      return at && { x: x[i]!, y: median[i]!, distance: 0, row: i, ...at };
+    },
+  });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max]),
     overhang: 0.75,
@@ -147,7 +153,7 @@ export function box(o: BoxOptions): Mark {
           draw(split.others, a * rest);
           draw(split.one, a);
         },
-        hit: hit(view, () => edges),
+        ...answers(view, () => edges),
       };
     },
     gl: {
@@ -197,7 +203,7 @@ export function box(o: BoxOptions): Mark {
               });
             }
           },
-          hit: hit(view, () => (edges ??= bounds(view))),
+          ...answers(view, () => (edges ??= bounds(view))),
         };
       },
     },

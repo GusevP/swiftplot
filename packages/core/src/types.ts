@@ -70,7 +70,12 @@ export type Prepared = {
    * at a point, reports `max` as its distance, so a point within reach wins over it.
    */
   hit?(px: number, py: number, max: number): Hit | null;
+  /** Row i as hit() reports it, at distance 0, with px and py a CSS pixel inside its shape; null where hit() never gives it. */
+  row?(i: number): Placed | null;
 };
+
+/** A hit with a CSS pixel, relative to the chart, inside what was hit. */
+export type Placed = Hit & { px: number; py: number };
 
 export type GlLayer = {
   gl: WebGL2RenderingContext;
@@ -440,6 +445,8 @@ export type Internals = {
   /** Runs every feature's update() and then reports the hover to the app, for a change under a resting pointer that the chart cannot see, such as the end of a drag. */
   sync(): void;
   hit(px: number, py: number, max: number): (Hit & { mark: Mark }) | null;
+  /** Row i of a shown mark by index, so rows that share a pixel are each reached; null when it is not drawn. */
+  row(mark: Mark, i: number): Placed | null;
   /** The app's `pointer`, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
   pointer(): { x: number; y?: number } | null;
   /**

@@ -1,0 +1,50 @@
+import type { Hit, Internals, Mark } from '../types.js';
+import type { Grouped } from './tooltip.js';
+
+type Mode<M> = Extract<Grouped, { mode: M }>;
+
+/** A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour. */
+export type Line = { label: string; value: string; color: string };
+/** One value of what is hit in mode 'nearest', under its header. */
+export type Cell = { header: string; value: string };
+
+/**
+ * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
+ * shown mark with a label that reads its value at x.
+ */
+export function atX(chart: Internals, t: Mode<'x'>, x: number): { title: string; rows: Line[] } {
+  // First: a title may note the x that the values after it read.
+  const title = t.title(chart.real('x', x));
+  const rows: Line[] = [];
+  for (const k of chart.marks()) {
+    if (!k.sampleAtX || k.label === undefined) continue;
+    const s = k.sampleAtX(x);
+    const on = chart.yAxis(k);
+    const value =
+      typeof s === 'number'
+        ? chart.real(on, s)
+        : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
+    rows.push({
+      label: k.label,
+      value: value === undefined ? '–' : t.value(value, on, k.label, k.group ?? k.label),
+      color: k.color,
+    });
+  }
+  return { title, rows };
+}
+
+/** What is hit, in mode 'nearest': the tooltip's text, its colour, and its values as cells; text an app wrote is one cell. */
+export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark: Mark }) {
+  // A mark made of named parts, such as slices, is spoken for by the part that was hit.
+  const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
+  const { label = '', color } = part ?? hit.mark;
+  const args = [
+    label,
+    chart.real('x', hit.x),
+    chart.real(chart.yAxis(hit.mark), hit.value ?? hit.y),
+    hit.row,
+    hit.mark.group ?? label,
+  ] as const;
+  const text = t.text(...args);
+  return { text, color: hit.color ?? color, cells: t.cells?.(...args) ?? [{ header: '', value: text }] };
+}

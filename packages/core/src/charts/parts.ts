@@ -1,6 +1,8 @@
 import { arcs } from '../marks/arcs.js';
 import { funnel } from '../marks/funnel.js';
 import { radialBars } from '../marks/radialBars.js';
+import type { Grouped } from '../features/tooltip.js';
+import { percent } from '../text.js';
 import type { Col, Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
 import type { Build } from './controller.js';
@@ -11,7 +13,7 @@ import type { Base, FunnelProps, PieProps, RadialBarProps } from './types.js';
 
 type PartFields<R> = { label?: Field<R>; value?: Field<R> };
 type PartInput = Base & PartFields<never> & { data?: unknown };
-type Picked = { label: string; values: Col; labels?: string[] };
+type Picked = { label: string; name: string; values: Col; labels?: string[] };
 type Part = { key: string; label: string; values: Col; labels?: string[]; colors: string[] };
 
 function pick<R>(s: Source<R>, p: PartFields<R>, name: string): Picked | undefined {
@@ -33,6 +35,7 @@ function pick<R>(s: Source<R>, p: PartFields<R>, name: string): Picked | undefin
   const nameOf = named && namesOf(named.kind, named.categories, [named.values], true);
   return {
     label: typeof value === 'string' ? value : 'value',
+    name: typeof label === 'string' ? label : 'name',
     values,
     ...(named && { labels: Array.from(named.values, v => (Number.isFinite(v) ? nameOf!(v) : '')) }),
   };
@@ -47,15 +50,31 @@ function parts<P>(
   kind: string,
   frame: Options['frame'],
   draw: (part: Part, props: P) => Mark,
+  share?: (values: Col, row: number) => number,
 ): Build<PartInput & P> {
   const name = `${kind}Chart`;
   return (p, { source: s, theme, memo }) => {
     if (s.length) reject(p, name);
     const picked = memo('fields', [s, p.label, p.value], () => pick(s, p, name));
     const features = featuresOf({ ...p, zoom: false }, picked?.labels?.length ?? 0);
-    const shown = picked && { ...picked, number: numbersIn(p.locale) };
+    const shown = picked && { ...picked, number: numbersIn(p.locale), percent: percent(p.locale) };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
     ref.current = shown;
+    const text: Grouped = {
+      mode: 'nearest',
+      text: (label, _x, _y, row) => {
+        const { label: own, values, number } = ref.current!;
+        return `${label || own}: ${number(values[row!]!)}`;
+      },
+      cells: (label, _x, _y, row) => {
+        const { label: own, name, values, number, percent: of } = ref.current!;
+        return [
+          { header: name, value: label || own },
+          { header: own, value: number(values[row!]!) },
+          ...(share ? [{ header: 'share', value: of(share(values, row!)) }] : []),
+        ];
+      },
+    };
     return {
       options: {
         ...sizeOf(p),
@@ -64,41 +83,55 @@ function parts<P>(
         marks: picked
           ? [
               draw(
-                defined({ key: kind, ...picked, colors: colorsFor(theme, p.colors, picked.values.length) }),
+                defined({
+                  key: kind,
+                  label: picked.label,
+                  values: picked.values,
+                  labels: picked.labels,
+                  colors: colorsFor(theme, p.colors, picked.values.length),
+                }),
                 p,
               ),
             ]
           : [],
       },
       features,
+      text,
       use: () => {
         ref.current = shown;
-        return install(features, {
-          mode: 'nearest',
-          text: (label, _x, _y, row) => {
-            const { label: own, values, number } = ref.current!;
-            return `${label || own}: ${number(values[row!]!)}`;
-          },
-        });
+        return install(features, text);
       },
     };
   };
 }
 
 const shown = (text: boolean | undefined) => (text === false ? undefined : true);
+const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0);
 
-export const pieChart = easyChart<'pie'>(
-  parts('pie', 'polar', (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center'>) =>
+export const pieBuild = parts(
+  'pie',
+  'polar',
+  (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center'>) =>
     arcs(defined({ ...part, inner: p.inner, text: shown(p.text), sweep: p.sweep, center: p.center })),
-  ),
+  (values, row) => {
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) sum += worth(values[i]);
+    return worth(values[row]) / (sum || 1);
+  },
 );
-export const funnelChart = easyChart<'funnel'>(
-  parts('funnel', 'blank', (part, p: Pick<FunnelProps<undefined>, 'text' | 'fill'>) =>
+export const funnelBuild = parts(
+  'funnel',
+  'blank',
+  (part, p: Pick<FunnelProps<undefined>, 'text' | 'fill'>) =>
     funnel(defined({ ...part, text: shown(p.text), fill: p.fill })),
-  ),
+  (values, row) => (worth(values[0]) ? worth(values[row]) / worth(values[0]) : 0),
 );
-export const radialBarChart = easyChart<'radialBar'>(
-  parts('radialBar', 'polar', (part, p: Pick<RadialBarProps<undefined>, 'max' | 'sweep' | 'inner'>) =>
+export const radialBarBuild = parts(
+  'radialBar',
+  'polar',
+  (part, p: Pick<RadialBarProps<undefined>, 'max' | 'sweep' | 'inner'>) =>
     radialBars(defined({ ...part, max: p.max, sweep: p.sweep, inner: p.inner })),
-  ),
 );
+export const pieChart = easyChart<'pie'>(pieBuild);
+export const funnelChart = easyChart<'funnel'>(funnelBuild);
+export const radialBarChart = easyChart<'radialBar'>(radialBarBuild);

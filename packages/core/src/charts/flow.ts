@@ -1,4 +1,5 @@
 import { fromLinks, sankey } from '../marks/sankey.js';
+import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
@@ -98,7 +99,7 @@ function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
   };
 }
 
-const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) => {
+export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) => {
   if (s.length) {
     for (const k of ['x', 'y', 'label', 'series'])
       if (given(p, k)) throw new Error(`${SANKEY}: use source, target and value, not ${k}`);
@@ -129,21 +130,33 @@ const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) => {
   const shown = picked && { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   ref.current = shown;
+  // A node's name and total, or a link's two ends and its value.
+  const parts = (row: number) => {
+    const { nodes, source, target, value, totals, number } = ref.current!;
+    const link = row - nodes.length;
+    return link < 0
+      ? [nodes[row]!, formatTotal(totals[row]!, number, p.locale)]
+      : [nodes[source[link]!]!, nodes[target[link]!]!, number(worth(value[link]!))];
+  };
+  const text: Grouped = {
+    mode: 'nearest',
+    text: (_label, _x, _y, row) => {
+      const said = parts(row!);
+      return `${said.slice(0, -1).join(' → ')}: ${said.at(-1)}`;
+    },
+    cells: (_label, _x, _y, row) => {
+      const said = parts(row!);
+      const headers = said.length === 2 ? ['node', 'value'] : ['source', 'target', 'value'];
+      return said.map((value, i) => ({ header: headers[i]!, value }));
+    },
+  };
   return {
     options: { ...sizeOf(p), theme, frame: 'blank', marks },
     features,
+    text,
     use: () => {
       ref.current = shown;
-      return install(features, {
-        mode: 'nearest',
-        text: (_label, _x, _y, row) => {
-          const { nodes, source, target, value, totals, number } = ref.current!;
-          const link = row! - nodes.length;
-          return link < 0
-            ? `${nodes[row!]}: ${formatTotal(totals[row!]!, number, p.locale)}`
-            : `${nodes[source[link]!]} → ${nodes[target[link]!]}: ${number(worth(value[link]!))}`;
-        },
-      });
+      return install(features, text);
     },
   };
 };
@@ -201,25 +214,37 @@ function trees(
     const shown = tree && { ...tree, number: numbersIn(p.locale) };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
     ref.current = shown;
+    const parts = (row: number) => {
+      const { nodes, parent, totals, number } = ref.current!;
+      const path: string[] = [];
+      for (let i = row; i >= 0; i = parent[i]!) path.push(nodes[i]!);
+      return [path.reverse().join(' · '), formatTotal(totals[row]!, number, p.locale)] as const;
+    };
+    const text: Grouped = {
+      mode: 'nearest',
+      text: (_label, _x, _y, row) => parts(row!).join(': '),
+      cells: (_label, _x, _y, row) => {
+        const [path, total] = parts(row!);
+        return [
+          { header: 'name', value: path },
+          { header: 'value', value: total },
+        ];
+      },
+    };
     return {
       options: { ...sizeOf(p), theme, frame, marks },
       features,
+      text,
       use: () => {
         ref.current = shown;
-        return install(features, {
-          mode: 'nearest',
-          text: (_label, _x, _y, row) => {
-            const { nodes, parent, totals, number } = ref.current!;
-            const path: string[] = [];
-            for (let i = row!; i >= 0; i = parent[i]!) path.push(nodes[i]!);
-            return `${path.reverse().join(' · ')}: ${formatTotal(totals[row!]!, number, p.locale)}`;
-          },
-        });
+        return install(features, text);
       },
     };
   };
 }
 
 export const sankeyChart = easyChart<'sankey'>(sankeyBuild);
-export const treemapChart = easyChart<'treemap'>(trees('treemap', 'blank', treemap));
-export const sunburstChart = easyChart<'sunburst'>(trees('sunburst', 'polar', sunburst));
+export const treemapBuild = trees('treemap', 'blank', treemap);
+export const sunburstBuild = trees('sunburst', 'polar', sunburst);
+export const treemapChart = easyChart<'treemap'>(treemapBuild);
+export const sunburstChart = easyChart<'sunburst'>(sunburstBuild);

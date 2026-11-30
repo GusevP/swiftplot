@@ -20,17 +20,31 @@ import {
   type Y2AxisProps,
   type YAxisProps,
 } from '../src/charts/index.js';
-import { sankeyChart, sunburstChart, treemapChart } from '../src/charts/flow.js';
-import { funnelChart, pieChart, radialBarChart } from '../src/charts/parts.js';
-import { candlestickChart } from '../src/charts/candlestick.js';
-import { boxPlotChart, histogramChart } from '../src/charts/distribution.js';
-import { fits, heatmapChart } from '../src/charts/heatmap.js';
-import { comboChart } from '../src/charts/combo.js';
-import { radarChart } from '../src/charts/radar.js';
+import {
+  sankeyBuild,
+  sankeyChart,
+  sunburstBuild,
+  sunburstChart,
+  treemapBuild,
+  treemapChart,
+} from '../src/charts/flow.js';
+import {
+  funnelBuild,
+  funnelChart,
+  pieBuild,
+  pieChart,
+  radialBarBuild,
+  radialBarChart,
+} from '../src/charts/parts.js';
+import { build as candlestickBuild, candlestickChart } from '../src/charts/candlestick.js';
+import { boxPlotChart, buildBoxPlot, buildHistogram, histogramChart } from '../src/charts/distribution.js';
+import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap.js';
+import { build as comboBuild, comboChart } from '../src/charts/combo.js';
+import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { bandTitle, colorsFor, formatNumber, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
-import { source, type Data } from '../src/charts/source.js';
+import { source, type Data, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';
 import type {
   AreaProps,
@@ -7557,3 +7571,84 @@ test('types: a series takes { field, label } where it names a series, and nowher
   // @ts-expect-error a price is not a series
   candlestickChart.spec({ data: rows, open: { field: 'open', label: 'Open' } });
 });
+
+const textOf = (build: Build<never>, props: object) =>
+  build(props as never, {
+    source: source((props as { data?: Data }).data) as Source<never>,
+    theme: light,
+    memo: (_name, _deps, make) => make(),
+  }).text!;
+
+test('an easy chart makes its text without a tooltip: a time chart its date title, a combo its snapping', () => {
+  const dated = textOf(xy('lineChart') as Build<never>, { data: days(3, i => ({ v: i })), tooltip: false });
+  expect(dated.mode === 'x' && dated.title(Date.UTC(2024, 0, 3))).toBe('2024-01-03');
+  const combo = textOf(comboBuild as Build<never>, { data: ramp(3), lines: 'a', tooltip: false });
+  expect(combo.mode === 'x' && combo.snap!(0.8)).toBe(1);
+});
+
+test('a slice gives its name, value and share as cells, and a heatmap cell its column, row and value', () => {
+  const pie = textOf(pieBuild as Build<never>, { data: visits(), value: 'visits', locale: 'ru-RU' });
+  if (pie.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(pie.text('direct', 0.5, 0.5, 1, 'visits')).toBe('direct: 1');
+  expect(pie.cells!('direct', 0.5, 0.5, 1, 'visits')).toEqual([
+    { header: 'source', value: 'direct' },
+    { header: 'visits', value: '1' },
+    { header: 'share', value: '50\u00a0%' },
+  ]);
+  const cells = textOf(heatmapBuild as Build<never>, {
+    data: [{ d: 'a', h: 'b', v: 1234.5 }],
+    x: 'd',
+    y: 'h',
+    value: 'v',
+  });
+  if (cells.mode !== 'nearest') throw new Error('heatmap is not nearest');
+  expect(cells.text('v', 0, 0, 0, 'v')).toBe('a · b · v: 1,234.5');
+  expect(cells.cells!('v', 0, 0, 0, 'v')).toEqual([
+    { header: 'd', value: 'a' },
+    { header: 'h', value: 'b' },
+    { header: 'v', value: '1,234.5' },
+  ]);
+});
+
+const NEAREST_BUILDS: [string, Build<never>, object][] = [
+  ['scatterChart', xy('scatterChart', 'scatter') as Build<never>, { data: ramp(3) }],
+  ['barChart', xy('barChart', 'bar') as Build<never>, { data: ramp(3) }],
+  ['pieChart', pieBuild as Build<never>, { data: visits(), value: 'visits' }],
+  ['funnelChart', funnelBuild as Build<never>, { data: visits(), value: 'visits' }],
+  ['radialBarChart', radialBarBuild as Build<never>, { data: visits(), value: 'visits' }],
+  ['radarChart', radarBuild as Build<never>, { data: ratings(), x: 'feature', y: ['a', 'b'] }],
+  [
+    'heatmapChart',
+    heatmapBuild as Build<never>,
+    { data: [{ d: 'a', h: 'b', v: 1 }], x: 'd', y: 'h', value: 'v' },
+  ],
+  ['histogramChart', buildHistogram as Build<never>, { data: [1, 2, 3] }],
+  ['cumulative histogramChart', buildHistogram as Build<never>, { data: [1, 2, 3], cumulative: true }],
+  ['boxPlotChart', buildBoxPlot as Build<never>, { data: [1, 2, 3] }],
+  [
+    'candlestickChart',
+    candlestickBuild as Build<never>,
+    { data: [{ t: 0, o: 1, h: 2, l: 0, c: 1 }], x: 't', open: 'o', high: 'h', low: 'l', close: 'c' },
+  ],
+  ['sankeyChart', sankeyBuild as Build<never>, { data: [{ source: 'a', target: 'b', value: 1 }] }],
+  ['treemapChart', treemapBuild as Build<never>, { data: disk() }],
+  ['sunburstChart', sunburstBuild as Build<never>, { data: disk() }],
+];
+
+test.each(NEAREST_BUILDS)(
+  '%s gives the values its tooltip text holds as cells under headers',
+  (_, build, props) => {
+    const t = textOf(build, props);
+    if (t.mode !== 'nearest') throw new Error('not nearest');
+    for (const row of [0, 1]) {
+      const args = ['L', 0, 1, row, 'L'] as const;
+      const text = t.text(...args);
+      const cells = t.cells!(...args);
+      expect(cells.length).toBeGreaterThanOrEqual(2);
+      for (const c of cells) {
+        expect(typeof c.header).toBe('string');
+        if (c.header !== 'share') expect(text).toContain(c.value);
+      }
+    }
+  },
+);

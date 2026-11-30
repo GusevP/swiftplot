@@ -137,6 +137,10 @@ export function sunburst(o: SunburstOptions): Mark {
           cy + (Math.sin(middle) * (near + far)) / 2,
         ] as const;
       };
+      const report = (row: number, distance: number) => {
+        const [x, y] = anchor(row);
+        return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row, color: shade(row) };
+      };
       const labels: Label[] = [];
       for (const i of o.text === false || !outer ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
@@ -188,14 +192,12 @@ export function sunburst(o: SunburstOptions): Mark {
           // A node gathered with its neighbours answers from the gaps round them too.
           const wide = (to[node]! - from[node]!) * TURN * reach(node)[1] >= 1;
           if (wide && !ctx.isPointInPath(shape.path, hx, hy)) return null;
-          const [x, y] = anchor(node);
-          return {
-            x: (x - left) / width,
-            y: 1 - (y - top) / height,
-            distance: max,
-            row: node,
-            color: shade(node),
-          };
+          return report(node, max);
+        },
+        row(i) {
+          if (!thick || !shapes[part[i]!]) return null;
+          const [px, py] = anchor(i);
+          return { ...report(i, 0), px: px / dpr, py: py / dpr };
         },
       };
     },

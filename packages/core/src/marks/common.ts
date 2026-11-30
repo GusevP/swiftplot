@@ -1,4 +1,4 @@
-import type { Col, Mark } from '../types.js';
+import type { Col, Mark, View } from '../types.js';
 
 export type Common = {
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -30,6 +30,23 @@ export const base = (type: string, o: Common, x: Col[], y: Col[]) =>
     points: x[0]?.length ?? 0,
     channels: { x, y },
   }) satisfies Partial<Mark>;
+
+/** The middle of the device-pixel box l, t, r, b where it is inside the plot, in CSS pixels; null where none of it is. */
+export const inside = (
+  { dpr, left, top, width, height }: View,
+  l: number,
+  t: number,
+  r: number,
+  b: number,
+) => {
+  const [x0, x1, y0, y1] = [
+    Math.max(l, left),
+    Math.min(r, left + width),
+    Math.max(t, top),
+    Math.min(b, top + height),
+  ];
+  return x1 > x0 && y1 > y0 ? { px: (x0 + x1) / 2 / dpr, py: (y0 + y1) / 2 / dpr } : null;
+};
 
 /** A stack's key: one id on the two y axes is two stacks, as values on two scales do not add up. */
 export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }) =>

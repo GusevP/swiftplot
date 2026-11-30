@@ -135,6 +135,18 @@ export function radialBars(o: RadialBarsOptions): Mark {
           const [x, y] = anchor(row);
           return { x: (x - left) / width, y: 1 - (y - top) / height, distance: max, row };
         },
+        row(i) {
+          if (!(i >= 0 && i < n) || !round[i] || !thick) return null;
+          const [x, y] = anchor(i);
+          return {
+            x: (x - left) / width,
+            y: 1 - (y - top) / height,
+            distance: 0,
+            row: i,
+            px: x / dpr,
+            py: y / dpr,
+          };
+        },
       };
     },
   };

@@ -1,4 +1,5 @@
 import { brush } from '../features/brush.js';
+import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
 import { upTo } from '../marks/common.js';
@@ -51,6 +52,8 @@ type XyProps = Axes &
   };
 type Text = {
   x: (x: number) => string;
+  /** The x axis's title, which heads x in a row's cells. */
+  xLabel: string;
   title: (x: number) => string;
   snap: (x: number) => number;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
@@ -492,11 +495,11 @@ export function xy(
 
     const number = numbersIn(p.locale);
     const titled =
-      !bars && ax.kind === 'time' && p.tooltip !== false
+      !bars && ax.kind === 'time'
         ? memo('timeTitle', [ys, utc], () => timeTitle([...new Set(ys.map(r => r.x))], utc))
         : number;
     const snapped =
-      kind !== 'bar' && (combo || cumulative) && p.tooltip !== false
+      kind !== 'bar' && (combo || cumulative)
         ? memo('snapped', [ys], () => {
             const xs = [...new Set(ys.map(r => r.x))];
             return xs.length === 1
@@ -505,6 +508,7 @@ export function xy(
           })
         : undefined;
     const text: Text = {
+      xLabel: x.label,
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded ? v => bandTitle(categories, v) : titled,
       snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
@@ -558,6 +562,35 @@ export function xy(
     let shownX = Number.NaN;
     const own = (id: string, v: number, row?: number) =>
       ref.current!.value(v, ref.current!.axis(id), () => ref.current!.at(id, row));
+    const said: Grouped = scatter
+      ? {
+          mode: 'nearest',
+          text: (label, x, y, row, id) => `${label}: ${ref.current!.x(x)}, ${own(id, y, row)}`,
+          cells: (label, x, y, row, id) => [
+            { header: ref.current!.xLabel, value: ref.current!.x(x) },
+            { header: label, value: own(id, y, row) },
+          ],
+        }
+      : kind === 'bar'
+        ? {
+            mode: 'nearest',
+            text: (label, _x, v, row, id) =>
+              `${ref.current!.title(row!)} · ${label}: ${own(id, v)}${ref.current!.added?.(id, row!) ?? ''}`,
+            cells: (label, _x, v, row, id) => [
+              { header: ref.current!.xLabel, value: ref.current!.title(row!) },
+              { header: label, value: own(id, v) + (ref.current!.added?.(id, row!) ?? '') },
+            ],
+          }
+        : {
+            mode: 'x',
+            snap: v => ref.current!.snap(v),
+            title: v => ref.current!.title((shownX = v)),
+            value: (v, axis, _label, id) => {
+              const { value, around, added, row } = ref.current!;
+              const shown = value(v, axis, () => around(shownX, axis));
+              return added ? shown + added(id, row(id, shownX)) : shown;
+            },
+          };
     return {
       options: {
         ...sizeOf(p),
@@ -568,32 +601,10 @@ export function xy(
         marks: under.length || over.length ? [...under, ...marks, ...over] : marks,
       },
       features,
+      text: said,
       use: () => {
         ref.current = text;
-        const drawn = install(
-          features,
-          scatter
-            ? {
-                mode: 'nearest',
-                text: (label, x, y, row, id) => `${label}: ${ref.current!.x(x)}, ${own(id, y, row)}`,
-              }
-            : kind === 'bar'
-              ? {
-                  mode: 'nearest',
-                  text: (label, _x, v, row, id) =>
-                    `${ref.current!.title(row!)} · ${label}: ${own(id, v)}${ref.current!.added?.(id, row!) ?? ''}`,
-                }
-              : {
-                  mode: 'x',
-                  snap: v => ref.current!.snap(v),
-                  title: v => ref.current!.title((shownX = v)),
-                  value: (v, axis, _label, id) => {
-                    const { value, around, added, row } = ref.current!;
-                    const shown = value(v, axis, () => around(shownX, axis));
-                    return added ? shown + added(id, row(id, shownX)) : shown;
-                  },
-                },
-        );
+        const drawn = install(features, said);
         if (features.brush)
           drawn.push(
             brush({

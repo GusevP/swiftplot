@@ -112,6 +112,10 @@ export function arcs(o: ArcsOptions): Mark {
         (round as CanvasGradient).addColorStop(span[0], `rgba(${red},${green},${blue},${a * o.sweep!})`);
         (round as CanvasGradient).addColorStop(span[1], `rgba(${red},${green},${blue},${a})`);
       }
+      const at = (row: number, distance: number) => {
+        const [x, y] = anchor(row);
+        return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };
+      };
       // Where a slice's label and its tooltip sit: half-way round it and half-way out.
       const anchor = (i: number) => {
         const middle = (((ends[i - 1] ?? 0) + ends[i]!) / 2) * TURN - TURN / 4;
@@ -168,14 +172,12 @@ export function arcs(o: ArcsOptions): Mark {
             if (ends[mid]! > share) past = mid;
             else row = mid + 1;
           }
-          if (row >= n) return null;
-          const [x, y] = anchor(row);
-          return {
-            x: (x - left) / width,
-            y: 1 - (y - top) / height,
-            distance: reach,
-            row,
-          };
+          return row >= n ? null : at(row, reach);
+        },
+        row(i) {
+          if (!outer || !(width1(i) > 0)) return null;
+          const [px, py] = anchor(i);
+          return { ...at(i, 0), px: px / dpr, py: py / dpr };
         },
       };
     },

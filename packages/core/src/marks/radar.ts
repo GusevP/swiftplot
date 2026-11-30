@@ -143,6 +143,16 @@ export function radar(o: RadarOptions): Mark[] {
         const { cx, cy, r } = disc(view);
         const far = (i: number) => (Math.min(worth(s.values[i]), hi) / hi) * r;
         const at = (i: number) => [cx + toward(i)[0] * far(i), cy + toward(i)[1] * far(i)] as const;
+        const corner = (row: number, distance: number) => {
+          const [x, y] = at(row);
+          return {
+            x: (x - left) / width,
+            y: 1 - (y - top) / height,
+            distance,
+            row,
+            value: s.values[row] ?? NaN,
+          };
+        };
         const spokes = drawn(r, far);
         const shape = ring(cx, cy, far, spokes);
         const corners = new Path();
@@ -169,15 +179,12 @@ export function radar(o: RadarOptions): Mark[] {
               const d = Math.hypot(px - x / dpr, py - y / dpr);
               if (d <= near) [row, near] = [i, d];
             }
-            if (row < 0) return null;
-            const [x, y] = at(row);
-            return {
-              x: (x - left) / width,
-              y: 1 - (y - top) / height,
-              distance: near,
-              row,
-              value: s.values[row] ?? NaN,
-            };
+            return row < 0 ? null : corner(row, near);
+          },
+          row(i) {
+            if (!r || !(i >= 0 && i < n)) return null;
+            const [px, py] = at(i);
+            return { ...corner(i, 0), px: px / dpr, py: py / dpr };
           },
         };
       },

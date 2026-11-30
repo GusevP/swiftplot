@@ -247,6 +247,25 @@ export function sankey(o: SankeyOptions): Mark {
     // A node with any flow keeps a pixel of height, and is drawn and hit as the same rectangle.
     const tall = (i: number) => (size[i] ? Math.max(size[i]! * scale, 1) : 0);
     const frac = (px: number, py: number) => ({ x: (px - left) / width, y: 1 - (py - top) / height });
+    // A node at its middle; a link at the middle of its ribbon, half-way along and half-way across.
+    const report = (row: number, distance: number) => {
+      const i = row - n;
+      if (i < 0) {
+        const at = frac(x[row]! + thick / 2, y[row]! + (size[row]! * scale) / 2);
+        return { ...at, distance, row, color: shade(row) };
+      }
+      const [x0, x1, h] = [x[source[i]!]! + thick, x[target[i]!]!, value[i]! * scale];
+      const at = frac((x0 + x1) / 2, (tops[i * 2]! + tops[i * 2 + 1]! + h) / 2);
+      return { ...at, distance, row, color: shade(source[i]!) };
+    };
+    const row = (i: number) => {
+      const link = i - n;
+      if (!(i >= 0 && link < links) || !(link < 0 ? tall(i) : value[link]! * scale)) return null;
+      const r = report(i, 0);
+      // A node a pixel tall is answered at the middle of what is drawn, not of its own height.
+      const py = link < 0 ? y[i]! + tall(i) / 2 : top + (1 - r.y) * height;
+      return { ...r, px: (left + r.x * width) / dpr, py: py / dpr };
+    };
     // A node before a link; a link the pointer is in before one it is only near. A thin link
     // answers from 3 px either side, since its true width may be less than a pixel.
     const hit =
@@ -255,14 +274,8 @@ export function sankey(o: SankeyOptions): Mark {
         const [hx, hy] = [px * dpr, py * dpr];
         if (hx < left || hx > left + width || hy < top || hy > top + height) return null;
         for (let i = n - 1; i >= 0; i--) {
-          if (hx >= x[i]! && hx < x[i]! + thick && hy >= y[i]! && hy < y[i]! + tall(i)) {
-            return {
-              ...frac(x[i]! + thick / 2, y[i]! + (size[i]! * scale) / 2),
-              distance: reach,
-              row: i,
-              color: shade(i),
-            };
-          }
+          if (hx >= x[i]! && hx < x[i]! + thick && hy >= y[i]! && hy < y[i]! + tall(i))
+            return report(i, reach);
         }
         ctx.lineWidth = 6 * dpr;
         for (const near of [0, 3 * dpr]) {
@@ -274,23 +287,18 @@ export function sankey(o: SankeyOptions): Mark {
             if (hy < Math.min(y0, y1) - near || hy > Math.max(y0, y1) + h + near) continue;
             const path = shape(i)!;
             if (!(near ? ctx.isPointInStroke(path, hx, hy) : ctx.isPointInPath(path, hx, hy))) continue;
-            return {
-              ...frac((x0 + x1) / 2, (y0 + y1 + h) / 2),
-              distance: reach,
-              row: n + i,
-              color: shade(source[i]!),
-            };
+            return report(n + i, reach);
           }
         }
         return null;
       };
-    return { x, y, thick, scale, tops, labels, tall, trace, hit };
+    return { x, y, thick, scale, tops, labels, tall, trace, hit, row };
   };
 
   // Every ribbon and node is one instance of a strip whose curve the vertex shader works out,
   // so a view costs one small upload and a hover one float per instance.
   const prepareGl = (view: View, { gl }: GlLayer): Prepared => {
-    const { x, y, thick, scale, tops, labels, tall, trace, hit } = lay(view);
+    const { x, y, thick, scale, tops, labels, tall, trace, hit, row } = lay(view);
     const u = programs.get(gl) ?? ribbonProgram(gl);
     programs.set(gl, u);
     const count = links + n;
@@ -372,6 +380,7 @@ export function sankey(o: SankeyOptions): Mark {
         gl.bindVertexArray(null);
       },
       hit: hit(trace),
+      row,
     };
   };
 
@@ -386,7 +395,7 @@ export function sankey(o: SankeyOptions): Mark {
     channels: { x: [], y: [] },
     prepare(view) {
       const { ctx } = view;
-      const { x, y, thick, labels, tall, trace, hit } = lay(view);
+      const { x, y, thick, labels, tall, trace, hit, row } = lay(view);
       const ribbons = Array.from({ length: links }, (_, i) => trace(i));
       const inks = !o.blend
         ? undefined
@@ -412,6 +421,7 @@ export function sankey(o: SankeyOptions): Mark {
           }
         },
         hit: hit(i => ribbons[i]),
+        row,
       };
     },
     gl: { layer: glLayer, from: GL_FROM, prepare: prepareGl },

@@ -36,6 +36,7 @@ import {
   sequential,
   stack,
   sunburst,
+  ticks,
   time,
   tooltip,
   treemap,
@@ -46,6 +47,7 @@ import type { Axis, Col, Hover, Internals, Layout, Mark, Options } from '../src/
 import type { GlLayer } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
+import { atX, nearest } from '../src/features/describe.js';
 import {
   host,
   pixel,
@@ -12164,4 +12166,182 @@ test('a share in a locale rounds as without one', () => {
   expect(el.textContent).toContain('q 14%');
   c.update({ locale: 'ru-RU' });
   expect(el.textContent).toContain(nb('q 14_%'));
+});
+
+const internalsOf = (options: Partial<Options> & Pick<Options, 'marks'>) => {
+  let chart!: Internals;
+  const el = host();
+  const made = plot(el, {
+    ...frame,
+    width: 200,
+    height: 200,
+    ...options,
+    use: [...(options.use ?? []), (c: Internals) => ((chart = c), { destroy() {} })],
+  });
+  return { el, chart, made };
+};
+const tipText = (el: HTMLElement) =>
+  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(c => c.textContent);
+
+test('describe gives the title and a row per labelled line at x, which joined are the tooltip, and none for a hidden one', () => {
+  const t = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => `${y}: a, b` } as const;
+  const lines = [
+    line({ x: [0, 10], y: [0.2, 0.2], color: RED, label: 'a' }),
+    line({ x: [0, 10], y: [0.6, 0.6], color: BLUE, label: 'b' }),
+    line({ x: [0, 10], y: [0.9, 0.9], color: GREEN }),
+  ];
+  const { el, chart, made } = internalsOf({ marks: lines, use: [tooltip(t)] });
+  hover(el, 100, 50);
+  expect(atX(chart, t, 5)).toEqual({
+    title: 'x=5',
+    rows: [
+      { label: 'a', value: '0.2: a, b', color: RED },
+      { label: 'b', value: '0.6: a, b', color: BLUE },
+    ],
+  });
+  const { title, rows } = atX(chart, t, 5);
+  expect(tipText(el)).toEqual([title, ...rows.map(r => `${r.label}: ${r.value}`)]);
+  made.update({ hidden: ['b'] });
+  expect(atX(chart, t, 5).rows.map(r => r.label)).toEqual(['a']);
+});
+
+test.each<[string, Partial<Options> & Pick<Options, 'marks'>, [number, number]]>([
+  ['a bar', { marks: [bar({ x1: [4], x2: [6], y: [0.5], color: RED, label: 'b' })] }, [100, 150]],
+  [
+    'a slice',
+    { frame: 'polar', marks: [arcs({ values: [1, 3], colors: [RED, BLUE], labels: ['p', 'q'] })] },
+    [150, 100],
+  ],
+  [
+    'a heatmap cell',
+    { marks: [heatmap({ values: [1, 2], columns: 2, x: [0, 10], y: [0, 1], label: 'h' })] },
+    [150, 100],
+  ],
+])("describe gives %s the tooltip's text, and text an app wrote as one cell", (_, options, [px, py]) => {
+  const t = { mode: 'nearest', text: (label: string, x: number, y: number) => `${label} ${x} ${y}` } as const;
+  const { el, chart } = internalsOf({ ...options, use: [tooltip(t)] });
+  hover(el, px, py);
+  const said = nearest(chart, t, chart.hit(px, py, 20)!);
+  expect(tipText(el)).toEqual([said.text]);
+  expect(said.cells).toEqual([{ header: '', value: said.text }]);
+});
+
+const lastMark = (chart: Internals) => chart.marks().at(-1)!;
+test.each<[string, Partial<Options> & Pick<Options, 'marks'>, number[], number[]]>([
+  ['arcs', { frame: 'polar', marks: [arcs({ values: [1, 0, 2], colors: [RED, BLUE] })] }, [0, 2], [1]],
+  ['bar', { marks: [bar({ x1: [1, 4, 7], x2: [3, 6, 9], y: [0.5, NaN, 0.8], color: RED })] }, [0, 2], [1]],
+  [
+    'stacked bar',
+    {
+      marks: [
+        bar({ x: [2, 8], y: [0.3, 0.2], stack: 's', color: RED }),
+        bar({ x: [2, 8], y: [0.4, 0.5], stack: 's', color: BLUE }),
+      ],
+    },
+    [0, 1],
+    [2],
+  ],
+  [
+    'box',
+    {
+      marks: [
+        box({
+          x: [3, 7],
+          min: [0.1, 0.1],
+          q1: [0.3, NaN],
+          median: [0.5, 0.5],
+          q3: [0.7, 0.7],
+          max: [0.9, 0.9],
+          color: RED,
+        }),
+      ],
+    },
+    [0],
+    [1],
+  ],
+  ['candlestick', { marks: [candles(first => [first, NaN] as unknown as Col)] }, [0], [1]],
+  ['dots', { marks: [dots({ x: [2, 5, 20], y: [0.5, 0.2, 0.5], r: [3, 3, 3], color: RED })] }, [0, 1], [2]],
+  ['funnel', { frame: 'blank', marks: [funnel({ values: [4, 2, 0], colors: [RED] })] }, [0, 1], [2]],
+  [
+    'heatmap',
+    { marks: [heatmap({ values: [1, NaN, 3, 4], columns: 2, x: [0, 10], y: [0, 1] })] },
+    [0, 2, 3],
+    [1],
+  ],
+  [
+    'radar',
+    { frame: 'polar', marks: radar({ axes: ['a', 'b', 'c'], series: [{ values: [1, 2, 3], color: RED }] }) },
+    [0, 1, 2],
+    [3],
+  ],
+  [
+    'radialBars',
+    { frame: 'polar', marks: [radialBars({ values: [1, 0, 2], max: 2, colors: [RED] })] },
+    [0, 2],
+    [1],
+  ],
+  [
+    'sankey',
+    {
+      frame: 'blank',
+      marks: [
+        sankey({ nodes: ['a', 'b', 'c'], source: [0, 0], target: [1, 2], value: [1, 0], colors: [RED] }),
+      ],
+    },
+    [0, 1, 3],
+    [2, 4],
+  ],
+  [
+    'sunburst',
+    {
+      frame: 'polar',
+      marks: [sunburst({ nodes: ['r', 'x', 'y'], parent: [-1, 0, 0], value: [0, 1, 0], colors: [RED] })],
+    },
+    [0, 1],
+    [2],
+  ],
+  [
+    'treemap',
+    {
+      frame: 'blank',
+      marks: [treemap({ nodes: ['a', 'b'], parent: [-1, -1], value: [1, 0], colors: [RED] })],
+    },
+    [0],
+    [1],
+  ],
+])(
+  'the row lookup of %s gives what a hit at its pixel gives, and null for a row not drawn',
+  (_, options, rows, missing) => {
+    const { chart } = internalsOf(options);
+    const mark = lastMark(chart);
+    for (const i of rows) {
+      const found = chart.row(mark, i)!;
+      expect(found).toMatchObject({ row: i, distance: 0 });
+      const { mark: on, ...hit } = chart.hit(found.px, found.py, 0.5)!;
+      expect(on).toBe(mark);
+      expect(found).toEqual({ ...hit, distance: 0, px: found.px, py: found.py });
+    }
+    for (const i of missing) expect(chart.row(mark, i)).toBeNull();
+  },
+);
+
+test.each([2, 20_000])('two of %i dots on one pixel are each reached by their row', n => {
+  const { el, chart } = internalsOf({ marks: [pile(n)] });
+  expect(el.querySelectorAll('canvas').length).toBe(n > 2 ? 2 : 1);
+  const mark = lastMark(chart);
+  expect(chart.hit(100, 100, 5)!.row).toBe(0);
+  expect([0, 1].map(i => chart.row(mark, i))).toEqual(
+    [0, 1].map(row => ({ x: 5, y: 0.5, distance: 0, row, px: 100, py: 100 })),
+  );
+});
+
+test('a tick scatter answers the row lookup from its data, though it answers no pointer', () => {
+  const { chart } = internalsOf({
+    marks: [ticks({ x: [2, 5, 20], y: [0.5, 0.25, 0.5], size: 3, color: RED })],
+  });
+  const mark = lastMark(chart);
+  expect(chart.hit(100, 150, 5)).toBeNull();
+  expect(chart.row(mark, 1)).toEqual({ x: 5, y: 0.25, distance: 0, row: 1, px: 100, py: 150 });
+  expect(chart.row(mark, 2)).toBeNull();
+  expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
 });

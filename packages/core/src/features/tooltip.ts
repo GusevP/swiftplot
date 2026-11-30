@@ -1,5 +1,6 @@
 import { NEAREST_PX } from '../chart.js';
 import type { Feature } from '../types.js';
+import { atX, nearest, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
@@ -31,6 +32,8 @@ export type Grouped =
     })
   | (Omit<Mode<'nearest'>, 'text'> & {
       text: (label: string, x: number, y: number, row: number | undefined, group: string) => string;
+      /** The values the text holds, each under its header, from the same arguments. */
+      cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
     });
 
 type Row = { text: string; color?: string };
@@ -126,18 +129,8 @@ export function grouped(t: Grouped): Feature {
           hit.mark.group ?? null,
           hit.row === undefined ? undefined : { mark: hit.mark, row: hit.row },
         );
-        // A mark made of named parts, such as slices, is spoken for by the part that was hit.
-        const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
-        const { label = '', color } = part ?? hit.mark;
-        const on = chart.yAxis(hit.mark);
-        const text = t.text(
-          label,
-          chart.real('x', hit.x),
-          chart.real(on, hit.value ?? hit.y),
-          hit.row,
-          hit.mark.group ?? label,
-        );
-        show(chart.xPx(hit.x), chart.yPx(hit.y, on), [{ text, color: hit.color ?? color }]);
+        const { text, color } = nearest(chart, t, hit);
+        show(chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark)), [{ text, color }]);
         return;
       }
       const m = chart.margin();
@@ -145,7 +138,11 @@ export function grouped(t: Grouped): Feature {
       if (px < m.left || px > width - m.right || off) return hide();
       const under = chart.xValue(px);
       const v = t.snap?.(under) ?? under;
-      const rows: Row[] = [{ text: t.title(chart.real('x', v)) }];
+      const { title, rows: lines } = atX(chart, t, v);
+      const rows: Row[] = [
+        { text: title },
+        ...lines.map(l => ({ text: `${l.label}: ${l.value}`, color: l.color })),
+      ];
       // A line within reach of the pointer is focused before the filled mark the pointer is in, and of
       // several filled marks the thinnest there, so each of overlapping areas has a part that picks it.
       let near = FOCUS_PX;
@@ -156,16 +153,6 @@ export function grouped(t: Grouped): Feature {
         if (!k.sampleAtX) continue;
         const s = k.sampleAtX(v);
         const on = chart.yAxis(k);
-        const value =
-          typeof s === 'number'
-            ? chart.real(on, s)
-            : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
-        if (k.label !== undefined) {
-          rows.push({
-            text: `${k.label}: ${value === undefined ? '–' : t.value(value, on, k.label, k.group ?? k.label)}`,
-            color: k.color,
-          });
-        }
         if (s === undefined || k.group === undefined || py === undefined) continue;
         if (typeof s === 'number') {
           const gap = Math.abs(chart.yPx(s, on) - py);

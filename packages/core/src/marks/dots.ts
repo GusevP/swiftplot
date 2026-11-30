@@ -50,9 +50,18 @@ export function dots(o: DotsOptions): Mark {
   const overhang = reach + (o.ring ?? 0) / 2;
 
   // ponytail: linear scan per pointer move, fine at 100k points; a grid index when it shows in a profile.
-  const hit =
-    ({ ox, kx, oy, ky, dpr, left, top, width, height }: View): Prepared['hit'] =>
-    (px, py, max) => {
+  const answers = ({
+    ox,
+    kx,
+    oy,
+    ky,
+    dpr,
+    left,
+    top,
+    width,
+    height,
+  }: View): Pick<Prepared, 'hit' | 'row'> => ({
+    hit(px, py, max) {
       let best = max ** 2;
       let at = -1;
       for (let i = 0; i < n; i++) {
@@ -63,7 +72,14 @@ export function dots(o: DotsOptions): Mark {
         if (d < best) [best, at] = [d, i];
       }
       return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at };
-    };
+    },
+    row(i) {
+      const cx = ox + x[i]! * kx;
+      const cy = oy - y[i]! * ky;
+      if (!(cx >= left && cx <= left + width && cy >= top && cy <= top + height)) return null;
+      return { x: x[i]!, y: y[i]!, distance: 0, row: i, px: cx / dpr, py: cy / dpr };
+    },
+  });
 
   const prepareGl = (view: View, layer: GlLayer): Prepared => {
     const { gl } = layer;
@@ -127,7 +143,7 @@ export function dots(o: DotsOptions): Mark {
         gl.uniform4f(u.color, r2!, g2!, b2!, a2);
         for (const i of rows) gl.drawArrays(gl.POINTS, i, 1);
       },
-      hit: hit(view),
+      ...answers(view),
     };
   };
 
@@ -181,7 +197,7 @@ export function dots(o: DotsOptions): Mark {
           ctx.stroke(edge);
           ctx.restore();
         },
-        hit: hit(view),
+        ...answers(view),
       };
     },
     gl: o.ring ? undefined : { layer: glLayer, from: GL_FROM, prepare: prepareGl },

@@ -1,3 +1,4 @@
+import type { Grouped } from '../features/tooltip.js';
 import { radar } from '../marks/radar.js';
 import type { Col, Mark } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
@@ -39,7 +40,7 @@ function pick<R>(s: Source<R>, props: RadarFields<R>): Picked {
   };
 }
 
-const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
+export const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
   if (s.length) {
     if (given(p, 'label') || given(p, 'value')) throw new Error(`${NAME}: use x and y, not label and value`);
     noAxes(p, NAME);
@@ -62,19 +63,25 @@ const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
   const shown = { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   ref.current = shown;
+  const valued = (v: number) => (Number.isFinite(v) ? ref.current!.number(v) : '–');
+  const text: Grouped = {
+    mode: 'nearest',
+    text: (label, _x, v, row) => {
+      const spoke = ref.current!.axes[row!];
+      return `${spoke ? `${spoke} · ` : ''}${label}: ${valued(v)}`;
+    },
+    cells: (label, _x, v, row) => [
+      { header: '', value: ref.current!.axes[row!] ?? '' },
+      { header: label, value: valued(v) },
+    ],
+  };
   return {
     options: { ...sizeOf(p), theme, frame: 'polar', marks },
     features,
+    text,
     use: () => {
       ref.current = shown;
-      return install(features, {
-        mode: 'nearest',
-        text: (label, _x, v, row) => {
-          const { axes: spokes, number } = ref.current!;
-          const spoke = spokes[row!];
-          return `${spoke ? `${spoke} · ` : ''}${label}: ${Number.isFinite(v) ? number(v) : '–'}`;
-        },
-      });
+      return install(features, text);
     },
   };
 };

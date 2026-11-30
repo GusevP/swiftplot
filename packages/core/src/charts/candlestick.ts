@@ -1,3 +1,4 @@
+import type { Grouped } from '../features/tooltip.js';
 import { candlestick } from '../marks/candlestick.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
@@ -84,7 +85,7 @@ function xAxis({ kind, label, lone, categories }: Picked, a: Axes['xAxis'], utc:
   return kind === 'number' ? linear(shown, label) : dates(shown, label, utc);
 }
 
-const build: Build<CandlestickInput> = (p, { source: s, theme, memo }) => {
+export const build: Build<CandlestickInput> = (p, { source: s, theme, memo }) => {
   if (s.length)
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
@@ -113,6 +114,21 @@ const build: Build<CandlestickInput> = (p, { source: s, theme, memo }) => {
   const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   ref.current = text;
+  const said: Grouped = {
+    mode: 'nearest',
+    text: (_label, _x, _y, row) => {
+      const { picked: shown, value } = ref.current!;
+      const numbers = PRICES.map(k => `${k} ${value(shown!.prices[k][row!]!)}`);
+      return `${shown!.nameAt(row!)} · ${numbers.join(', ')}`;
+    },
+    cells: (_label, _x, _y, row) => {
+      const { picked: shown, value } = ref.current!;
+      return [
+        { header: shown!.label, value: shown!.nameAt(row!) },
+        ...PRICES.map(k => ({ header: k, value: value(shown!.prices[k][row!]!) })),
+      ];
+    },
+  };
   return {
     options: {
       ...sizeOf(p),
@@ -122,16 +138,10 @@ const build: Build<CandlestickInput> = (p, { source: s, theme, memo }) => {
       marks,
     },
     features,
+    text: said,
     use: () => {
       ref.current = text;
-      return install(features, {
-        mode: 'nearest',
-        text: (_label, _x, _y, row) => {
-          const { picked: shown, value } = ref.current!;
-          const numbers = PRICES.map(k => `${k} ${value(shown!.prices[k][row!]!)}`);
-          return `${shown!.nameAt(row!)} · ${numbers.join(', ')}`;
-        },
-      });
+      return install(features, said);
     },
   };
 };

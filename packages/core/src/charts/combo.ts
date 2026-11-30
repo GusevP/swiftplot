@@ -38,7 +38,7 @@ function check<R>(s: Source<R>, p: ComboFields<R>) {
 
 const drawn = xy(NAME, 'combo');
 
-const build: Build<ComboInput> = (p, context) => {
+export const build: Build<ComboInput> = (p, context) => {
   const { source: s, memo } = context;
   if (s.length)
     for (const k of ['y', 'y2', 'series', 'errorBars'])

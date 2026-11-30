@@ -1,6 +1,6 @@
 import { glLayer } from '../gl.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, ends } from './common.js';
+import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Part } from './rects.js';
 import { Path } from '../blank.js';
@@ -59,9 +59,16 @@ export function candlestick(o: CandlestickOptions): Mark {
     return edges;
   };
   // The whole candle answers, wick included, and from 3 CSS pixels beside it: a candle is often a pixel or two wide.
-  const hit =
-    ({ dpr, left, top, width: plotWidth, height }: View, bounded: () => Float64Array): Prepared['hit'] =>
-    (px, py, reach) => {
+  const report = (row: number, distance: number) => ({
+    x: x[row]!,
+    y: close[row]!,
+    distance,
+    row,
+    color: inks[+falls(row)]!,
+  });
+  const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+    hit(px, py, reach) {
+      const { dpr, left, top, width: plotWidth, height } = view;
       const [hx, hy] = [px * dpr, py * dpr];
       if (hx < left || hx > left + plotWidth || hy < top || hy > top + height) return null;
       const edges = bounded();
@@ -72,8 +79,16 @@ export function candlestick(o: CandlestickOptions): Mark {
         const beside = Math.max(edges[j]! - hx, hx - edges[j + 1]!, 0);
         if (beside < gap || (beside === gap && row < 0)) [row, gap] = [i, beside];
       }
-      return row < 0 ? null : { x: x[row]!, y: close[row]!, distance: reach, row, color: inks[+falls(row)]! };
-    };
+      return row < 0 ? null : report(row, reach);
+    },
+    // The body's middle, which a wick of a pixel or two could miss.
+    row(i) {
+      const edges = bounded();
+      const j = i * EDGES;
+      const at = inside(view, edges[j]!, edges[j + 4]!, edges[j + 1]!, edges[j + 5]!);
+      return at && { ...report(i, 0), ...at };
+    },
+  });
   return {
     ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high]),
     prepare(view) {
@@ -114,7 +129,7 @@ export function candlestick(o: CandlestickOptions): Mark {
           draw(split.others, a * rest);
           draw(split.one, a);
         },
-        hit: hit(view, () => edges),
+        ...answers(view, () => edges),
       };
     },
     gl: {
@@ -146,7 +161,7 @@ export function candlestick(o: CandlestickOptions): Mark {
               });
             }
           },
-          hit: hit(view, () => (edges ??= bounds(view))),
+          ...answers(view, () => (edges ??= bounds(view))),
         };
       },
     },

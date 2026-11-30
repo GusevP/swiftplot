@@ -2,6 +2,7 @@ import { plot } from '../chart.js';
 import { equal } from '../equal.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
+import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
@@ -29,6 +30,8 @@ export type Built = {
   /** Compared by value across updates: a change recreates the chart. */
   features: unknown;
   use(): Feature[];
+  /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
+  text?: Grouped;
 };
 export type Build<P> = (props: P, context: Context) => Built;
 export type EasyChart<P> = {

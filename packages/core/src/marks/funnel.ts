@@ -143,6 +143,11 @@ export function funnel(o: FunnelOptions): Mark {
           if (Math.abs(hx - cx) > across || !across) return null;
           return { x: 0.5, y: 1 - (row + 0.5) / n, distance: max, row };
         },
+        row(i) {
+          const y = top + (i + 0.5) * tall;
+          if (!(i >= 0 && i < n) || !most || !reach(i, y)) return null;
+          return { x: 0.5, y: 1 - (i + 0.5) / n, distance: 0, row: i, px: cx / dpr, py: y / dpr };
+        },
       };
     },
   };

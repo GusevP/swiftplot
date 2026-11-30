@@ -3,6 +3,7 @@ import { sequential } from '../scales/color.js';
 import type { ColorScale } from '../scales/color.js';
 import type { Col, Mark } from '../types.js';
 import type { Common } from './common.js';
+import { inside } from './common.js';
 import { blank, Path } from '../blank.js';
 
 /**
@@ -31,6 +32,12 @@ export function heatmap(o: HeatmapOptions): Mark {
   // Found when first asked for, by the legend or the first paint, whichever comes first.
   let found: [number, number] | undefined;
   const domain = () => (found ??= color.domain ?? extent([values]));
+  const cell = (row: number, distance: number) => ({
+    x: x0 + (((row % columns) + 0.5) / columns) * (x1 - x0),
+    y: y0 + ((Math.floor(row / columns) + 0.5) / rows) * (y1 - y0),
+    distance,
+    row,
+  });
 
   return {
     type: 'heatmap',
@@ -45,7 +52,8 @@ export function heatmap(o: HeatmapOptions): Mark {
       const [lo, hi] = domain();
       return { table: color.table, lo, hi };
     },
-    prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width, height }) {
+    prepare(view) {
+      const { ctx, dpr, ox, kx, oy, ky, left, top, width, height } = view;
       // Column c starts at ax + c * bx in device pixels, row r at ay + r * by.
       const [ax, bx] = [ox + x0 * kx, ((x1 - x0) / columns) * kx];
       const [ay, by] = [oy - y0 * ky, (-(y1 - y0) / (rows || 1)) * ky];
@@ -145,13 +153,17 @@ export function heatmap(o: HeatmapOptions): Mark {
           if (hx < left || hx > left + width || hy < top || hy > top + height) return null;
           if (!picture || hx < dl || hx > dl + dw || hy < dt || hy > dt + dh) return null;
           const row = shows[pixel(hy, dt, dh, h) * w + pixel(hx, dl, dw, w)]!;
-          if (row < 0) return null;
-          return {
-            x: x0 + (((row % columns) + 0.5) / columns) * (x1 - x0),
-            y: y0 + ((Math.floor(row / columns) + 0.5) / rows) * (y1 - y0),
-            distance: reach,
-            row,
-          };
+          return row < 0 ? null : cell(row, reach);
+        },
+        // A cell is drawn where it is the one its pixel of the picture shows.
+        row(i) {
+          const [c, r] = [i % columns, Math.floor(i / columns)];
+          if (!some || !(c >= c0 && c <= c1 && r >= r0 && r <= r1)) return null;
+          const [u, v] = [pixel(ax + (c + 0.5) * bx, dl, dw, w), pixel(ay + (r + 0.5) * by, dt, dh, h)];
+          if (shows[v * w + u] !== i) return null;
+          const [l, t] = [dl + (u * dw) / w, dt + (v * dh) / h];
+          const at = inside(view, l, t, l + dw / w, t + dh / h);
+          return at && { ...cell(i, 0), ...at };
         },
       };
     },

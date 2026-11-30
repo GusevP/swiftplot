@@ -128,6 +128,16 @@ export function treemap(o: TreemapOptions): Mark {
         }
         sheets.get(sheetOf(i))!.path.rect(...box(i));
       }
+      const report = (row: number, distance: number) => {
+        const [x, y, w, h] = box(row);
+        return {
+          x: (x + w / 2 - left) / width,
+          y: 1 - (y + h / 2 - top) / height,
+          distance,
+          row,
+          color: shade(row),
+        };
+      };
       const labels: Label[] = [];
       for (const i of o.text === false ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
@@ -180,13 +190,12 @@ export function treemap(o: TreemapOptions): Mark {
           if (node === undefined) return null;
           const [x, y, w, h] = box(node);
           if (hx < x || hx >= x + w || hy < y || hy >= y + h) return null;
-          return {
-            x: (x + w / 2 - left) / width,
-            y: 1 - (y + h / 2 - top) / height,
-            distance: max,
-            row: node,
-            color: shade(node),
-          };
+          return report(node, max);
+        },
+        row(i) {
+          if (!solid[i]) return null;
+          const [x, y, w, h] = box(i);
+          return { ...report(i, 0), px: (x + w / 2) / dpr, py: (y + h / 2) / dpr };
         },
       };
     },
