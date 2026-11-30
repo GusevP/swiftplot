@@ -159,7 +159,7 @@ export type Base = {
   /** What assistive technology reads for the chart; by default the axis labels and the series names. */
   description?: string;
   /**
-   * The locale numbers are written in, as `Intl.NumberFormat` takes it, such as 'de-DE': ticks, tooltip values,
+   * The locale numbers are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values,
    * bin edges, shares and the ends of a colour strip, each to the precision it has without one. Dates and a `format`
    * you pass are left as they are. Left out, ticks are written as `String` writes them and other numbers as in 'en-US'.
    */

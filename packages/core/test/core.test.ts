@@ -12110,6 +12110,23 @@ test("locale writes a linear and a log axis's ticks in its separators, to every 
   expect(tickTexts(el)).not.toContain('1000.25');
 });
 
+test('update() with a locale Intl rejects throws and leaves the chart drawing as it was', async () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const chart = plot(el, { ...unsized, locale: 'ru-RU', marks: [flat(0.5)] });
+  const drawn = el.textContent;
+  for (const locale of ['en_US', ['ru-RU', '']]) expect(() => chart.update({ locale })).toThrow(RangeError);
+  expect(el.textContent).toBe(drawn);
+  const errors: unknown[] = [];
+  const caught = (e: ErrorEvent) => errors.push(e.error);
+  window.addEventListener('error', caught);
+  el.style.cssText = 'width:400px;height:300px';
+  await expect.poll(() => pixel(el, 350, 150)).toEqual([255, 0, 0, 255]);
+  window.removeEventListener('error', caught);
+  expect(errors).toEqual([]);
+  expect(el.textContent).toContain('0,5');
+});
+
 test("locale writes radar's rings, arcs' and funnel's shares and a colour strip's ends, and update() writes them again", () => {
   const el = host();
   const c = plot(el, {

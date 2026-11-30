@@ -110,6 +110,7 @@ const linearOnly = (o: Options) => {
       throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
 };
 const checked = (o: Options) => {
+  numberText(o.locale);
   linearOnly(o);
   if (bare(o)) return;
   for (const k of ['x', 'y', 'y2'] as const) {
