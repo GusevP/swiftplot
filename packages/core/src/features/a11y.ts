@@ -33,8 +33,7 @@ export function accessible(t: Grouped): Feature {
     group.setAttribute('aria-describedby', help.id);
     canvas.setAttribute('aria-hidden', 'true');
 
-    // The point: which of the steppable marks, and its row.
-    let at: { s: number; row: number } | null = null;
+    let at: { k: Mark; row: number } | null = null;
     let left = 0;
     let right = 0;
     const steppable = () => chart.marks().filter(k => k.sampleAtX && k.label !== undefined);
@@ -44,8 +43,8 @@ export function accessible(t: Grouped): Feature {
       const ys = k.channels.y;
       const on = chart.yAxis(k);
       const top = chart.real(on, ys[ys.length - 1]![i]!);
-      const s = k.sampleAtX!(xs(k)[i]!);
-      return typeof s === 'object' && s.band ? top - chart.real(on, ys[0]![i]!) : top;
+      const band = ys.length === 2 && ys[0]!.length === xs(k).length;
+      return band ? top - chart.real(on, ys[0]![i]!) : top;
     };
     const drawn = (k: Mark, i: number) => {
       const p = chart.xPx(xs(k)[i]!);
@@ -84,7 +83,7 @@ export function accessible(t: Grouped): Feature {
       const lines = [title, ...rows.map(l => `${l.label}: ${l.value}`)];
       if (passed && passed[0] <= passed[1])
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
-      at = { s, row };
+      at = { k, row };
       live.replaceChildren(
         ...lines.map(text => {
           const e = doc.createElement('div');
@@ -93,7 +92,6 @@ export function accessible(t: Grouped): Feature {
         }),
       );
     };
-    // The nearest drawn row of series s to the x pixel at.
     const across = (list: Mark[], s: number, px: number) => {
       const k = list[s];
       if (!k) return;
@@ -120,8 +118,8 @@ export function accessible(t: Grouped): Feature {
       const m = chart.margin();
       const edge = chart.size().width - m.right;
       [left, right] = [m.left - 0.5, edge + 0.5];
-      if (at && !(list[at.s] && at.row < xs(list[at.s]!).length)) at = null;
-      const s = at?.s ?? 0;
+      if (at && !(list.includes(at.k) && at.row < xs(at.k).length)) at = null;
+      const s = at ? list.indexOf(at.k) : 0;
       const k = list[s]!;
       const dir = e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'ArrowUp' ? -1 : 1;
       if (!at || e.key === 'Home' || e.key === 'End') {

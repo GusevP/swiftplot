@@ -12508,3 +12508,31 @@ test("a stacked area reads its band's thickness, and the extremes it passes over
   await keys('{ArrowRight}');
   expect(said(el)).toEqual(['x=10', 'low: 0.30', 'high: 0.10', 'high, passed over: 0.10 to 0.40']);
 });
+
+test('the point stays on its series when a series before it is hidden', async () => {
+  const el = host();
+  const of = (label: string, y: number) =>
+    line({ x: [0, 1, 2], y: [y, y + 0.1, y + 0.2], color: RED, label });
+  const c = line({ x: [0, 0.5, 1, 1.5, 2], y: [0.6, 0.65, 0.7, 0.75, 0.8], color: RED, label: 'c' });
+  const chart = plot(el, { ...frame, marks: [of('a', 0.1), of('b', 0.4), c], use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowDown}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.40', 'c: 0.60']);
+  chart.update({ hidden: ['a'] });
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'b: 0.50', 'c: 0.70']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['x=1', 'b: 0.50', 'c: 0.70']);
+});
+
+test('a band row with one edge missing is a gap the keys step over', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [area({ x: [0, 1, 2], y1: [0.1, NaN, 0.2], y2: [0.3, 0.6, 0.5], color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=2', 'a: 0.30']);
+});
