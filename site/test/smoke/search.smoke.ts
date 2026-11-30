@@ -207,7 +207,8 @@ test('dismissing the search before the first results arrive keeps the list close
   await page.route('**/pagefind/pagefind.js', route =>
     route.fulfill({
       contentType: 'text/javascript',
-      body: `export const debouncedSearch = async () => ({
+      body: `export const options = async () => {};
+      export const debouncedSearch = async () => ({
         results: [{ data: () => new Promise(resolve => {
           window.deliver = () => resolve({
             meta: { title: 'Zoom' },
@@ -243,7 +244,7 @@ test('no results and an unavailable index are shown beside the field until the s
   await page.route('**/pagefind/pagefind.js', route =>
     route.fulfill({
       contentType: 'text/javascript',
-      body: 'export const debouncedSearch = async () => ({ results: [] });',
+      body: 'export const options = async () => {}; export const debouncedSearch = async () => ({ results: [] });',
     }),
   );
   const status = page.getByRole('status');
