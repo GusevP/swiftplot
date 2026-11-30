@@ -45,7 +45,12 @@ export function accessible(t: Grouped): Feature {
     const bounds = () => {
       const m = chart.margin();
       const { width, height } = chart.size();
-      [left, right, top, bottom] = [m.left - 0.5, width - m.right + 0.5, m.top - 0.5, height - m.bottom + 0.5];
+      [left, right, top, bottom] = [
+        m.left - 0.5,
+        width - m.right + 0.5,
+        m.top - 0.5,
+        height - m.bottom + 0.5,
+      ];
       return m;
     };
     const anchor = (k: Mark, i: number) => {

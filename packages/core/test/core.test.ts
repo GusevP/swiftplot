@@ -12716,12 +12716,22 @@ test("onHover gets the keyed row's hit where its mark answers the row lookup", a
   const onHover = vi.fn<(hover: Hover | null) => void>();
   const spec = comboChart.spec({ data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3] }, x: 'd', bars: ['a'] });
   let internals!: Internals;
-  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText), grab(c => (internals = c))] });
+  plot(el, {
+    ...spec,
+    ...frame,
+    x: spec.x,
+    y: spec.y,
+    onHover,
+    use: [a11y(xText), grab(c => (internals = c))],
+  });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
   const hover = onHover.mock.lastCall![0]!;
   expect(hover.hit).toMatchObject({ row: 1, x: about(1), y: about(0.2) });
-  const placed = internals.row(internals.marks().find(k => k.type === 'bar')!, 1)!;
+  const placed = internals.row(
+    internals.marks().find(k => k.type === 'bar')!,
+    1,
+  )!;
   expect([hover.px, hover.py]).toEqual([placed.px, placed.py]);
   expect(ringAt(el)).toEqual([expect.closeTo(hover.px, 1), expect.closeTo(hover.py, 1)]);
 });
