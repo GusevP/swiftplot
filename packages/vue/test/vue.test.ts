@@ -1,4 +1,4 @@
-import { arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
+import { a11y, arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
 import {
   createApp,
   createSSRApp,
@@ -264,6 +264,29 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
     locale: 'ru-RU',
   }));
   expect(p.el.textContent).toContain(nb('50_%'));
+});
+
+test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', async () => {
+  const group = (el: HTMLElement) => el.querySelector('[role=group]');
+  const on = ref<boolean | undefined>(false);
+  const r = mount(LineChart, () => ({
+    data: rows(() => 0.5),
+    width: 100,
+    height: 100,
+    animate: false,
+    a11y: on.value,
+  }));
+  expect(group(r.el)).toBeNull();
+  on.value = undefined;
+  await nextTick();
+  expect(group(r.el)).not.toBeNull();
+  const p = mount(Plot, () => ({
+    width: 100,
+    height: 100,
+    marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })],
+    use: [a11y({ mode: 'x', title: String, value: String })],
+  }));
+  expect(group(p.el)).not.toBeNull();
 });
 
 test('a LineChart follows the class dark on the root with no prop change', async () => {

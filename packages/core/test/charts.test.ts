@@ -1,4 +1,5 @@
 import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { easyChart } from '../src/charts/build.js';
 import { create, type Build, type ControllerProps, type EasyChart } from '../src/charts/controller.js';
@@ -58,6 +59,7 @@ import type {
   ScatterProps,
 } from '../src/charts/types.js';
 import {
+  a11y,
   bin,
   dots,
   fiveNumbers,
@@ -91,6 +93,7 @@ import {
   twoFrames,
   wheel,
 } from './helpers.js';
+import { groupOf, keys, said } from './keyboard.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -3478,7 +3481,7 @@ test('with zoom a release of the brush shows the range brushed, and a spec holds
   drag(still, [20, 50], [60, 50]);
   expect(onViewChange).not.toHaveBeenCalled();
   expect(lineChart.spec(base)).not.toHaveProperty('onBrush');
-  expect(lineChart.spec(base).use).toHaveLength(2);
+  expect(lineChart.spec(base).use).toHaveLength(3);
 });
 
 test("an easy chart's zoom passes min and max on", () => {
@@ -7101,7 +7104,7 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
 /** The chart's text, then the tooltip's at the first point, scanning the chart in rows, where one shows. */
 const textsOf = (el: HTMLElement) => {
   const all = [...el.firstElementChild!.children]
-    .filter(c => (c as HTMLElement).style.zIndex !== '100')
+    .filter(c => (c as HTMLElement).style.zIndex !== '100' && c.getAttribute('role') !== 'group')
     .map(c => c.textContent)
     .join('');
   for (let y = 5; y < 200; y += 5)
@@ -7666,3 +7669,100 @@ test.each(NEAREST_BUILDS)(
     }
   },
 );
+
+const plotText = { mode: 'x', title: String, value: String } as const;
+/** Each kind with its props, and the props that leave a11y out. */
+const A11Y_KINDS: [string, unknown, object, object][] = [
+  ...LOCALE_KINDS.map(([name, chart, given]): [string, unknown, object, object] =>
+    name === 'mount'
+      ? [
+          name,
+          chart,
+          { ...given, use: [tooltip(plotText), a11y(plotText)] },
+          { ...given, use: [tooltip(plotText)] },
+        ]
+      : [name, chart, given, { ...given, a11y: false }],
+  ),
+  [
+    'scatterChart with ticks',
+    scatterChart,
+    { data: ROWS, shape: 'tick' },
+    { data: ROWS, shape: 'tick', a11y: false },
+  ],
+];
+const A11Y_BOX = { width: 300, height: 200, animate: false };
+/** Tabs from just before the chart until focus leaves the elements before its plot. */
+async function tabTo(el: HTMLElement) {
+  const before = el.parentNode!.insertBefore(document.createElement('button'), el);
+  before.focus();
+  for (let i = 0; i < 10 && document.activeElement !== groupOf(el); i++) await userEvent.tab();
+  before.remove();
+  return document.activeElement;
+}
+
+test.each(A11Y_KINDS)(
+  "%s is reached by Tab and announces on Right the tooltip's text there; a11y: false leaves no trace",
+  async (_, chart, given, without) => {
+    const el = host();
+    (chart as Loose)(el, { ...A11Y_BOX, ...given });
+    expect(await tabTo(el)).toBe(groupOf(el));
+    expect(await keys('{ArrowRight}')).toBe(true);
+    expect(said(el).join('')).not.toBe('');
+    expect(said(el)).toEqual(tipRows(el));
+
+    const [on, off] = [host(), host()];
+    (chart as Loose)(on, { ...A11Y_BOX, ...given });
+    (chart as Loose)(off, { ...A11Y_BOX, ...without });
+    expect(off.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
+    groupOf(on).remove();
+    on.querySelector('canvas')!.removeAttribute('aria-hidden');
+    expect(off.innerHTML).toBe(on.innerHTML);
+  },
+);
+
+test('a combo chart steps along x and reads its lines and its bars', async () => {
+  const el = host();
+  comboChart(el, { ...A11Y_BOX, data: ROWS, bars: 'a', lines: 'b' });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['1,000.25', 'a: 1,234.5', 'b: 2,345.75']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['2,000.5', 'a: 2,345.75', 'b: 1,234.5']);
+});
+
+test('with tooltip: false a time chart announces a date and a combo reads the snapped row', async () => {
+  const dated = host();
+  lineChart(dated, { ...A11Y_BOX, data: days(3, i => ({ v: i })), tooltip: false });
+  groupOf(dated).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(dated)).toEqual(['2024-01-02', 'v: 1']);
+  const combo = host();
+  comboChart(combo, { ...A11Y_BOX, data: ROWS, bars: 'a', lines: 'b', tooltip: false });
+  groupOf(combo).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(combo)).toEqual(['2,000.5', 'a: 2,345.75', 'b: 1,234.5']);
+});
+
+test('the label a screen reader gets is on the group alone, and update({ a11y }) turns it off and on', () => {
+  const el = host();
+  const heard = () => [...el.querySelectorAll('[aria-label]')].filter(e => !e.closest('[aria-hidden=true]'));
+  const c = lineChart(el, { ...A11Y_BOX, data: ROWS, description: 'Sales' });
+  expect(heard()).toEqual([groupOf(el)]);
+  expect(groupOf(el).getAttribute('aria-label')).toBe('Sales');
+  const first = c.chart;
+  c.update({ a11y: false });
+  expect(c.chart).not.toBe(first);
+  expect(el.querySelector('[role=group]')).toBeNull();
+  expect(heard()).toEqual([el.querySelector('canvas')]);
+  c.update({ a11y: true });
+  expect(heard()).toEqual([groupOf(el)]);
+});
+
+test('mount() takes a11y() as a feature', async () => {
+  const el = host();
+  mount(el, { ...explicit(), description: 'Half', use: [a11y({ mode: 'x', title: String, value: String })] });
+  expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual([String(XS[0]), 'a: 0.5']);
+});

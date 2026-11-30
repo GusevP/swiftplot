@@ -6,6 +6,7 @@ y2Axis line area bar scatter combo
 colors *
 theme *
 tooltip *
+a11y *
 legend *
 animate *
 dim *

@@ -226,9 +226,9 @@ export function accessible(t: Grouped): Feature {
       }
     };
     group.addEventListener('keydown', key);
-    // On the document or the chart's shadow root, so a moved pointer takes the point back before the tooltip and the
-    // chart read it, in any use order, and sees the chart in the path even inside a closed shadow root.
-    const scope = chart.root.getRootNode();
+    // On the element the chart is in, so a moved pointer takes the point back before the tooltip and the chart read it,
+    // in any use order, with no listener on the document while the page has many charts.
+    const scope = chart.root.parentNode!;
     const moves = mark as EventListener;
     scope.addEventListener('pointerdown', moves, true);
     scope.addEventListener('pointermove', moves, true);

@@ -144,6 +144,8 @@ export type Base = {
   theme?: 'auto' | 'light' | 'dark' | Theme;
   /** The hover tooltip, with each value in the format of its axis, else two decimals at most. @default true */
   tooltip?: boolean;
+  /** Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text. @default true */
+  a11y?: boolean;
   /** The legend, which hides and shows series, or its options; shown with two or more series. @default true */
   legend?: boolean | LegendOptions;
   /** Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes. @default true */

@@ -1,3 +1,4 @@
+import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { legend } from '../features/legend.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
@@ -56,6 +57,7 @@ export const sizeOf = (p: Base) =>
 
 export const featuresOf = (p: Base & Pick<Axes, 'zoom'>, listed: number) => ({
   tooltip: p.tooltip !== false,
+  a11y: p.a11y !== false,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
   zoom: on(p.zoom),
   animate: on(p.animate ?? true),
@@ -64,6 +66,7 @@ export const featuresOf = (p: Base & Pick<Axes, 'zoom'>, listed: number) => ({
 export const install = (f: ReturnType<typeof featuresOf>, tip: Grouped): Feature[] =>
   [
     f.tooltip && grouped(tip),
+    f.a11y && accessible(tip),
     f.legend && legend(f.legend),
     f.zoom && zoom(f.zoom),
     f.animate && animate(f.animate),

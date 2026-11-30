@@ -1,5 +1,4 @@
 import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
 
 import {
   a11y,
@@ -70,6 +69,7 @@ import {
   nextFrame,
   tipOf,
 } from './helpers.js';
+import { groupOf, keys, said } from './keyboard.js';
 
 const RED = '#ff0000';
 const frame = {
@@ -12366,21 +12366,7 @@ test('a tick scatter answers the row lookup from its data, though it answers no 
   expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
 });
 
-const said = (el: HTMLElement) => [...el.querySelector('[aria-live]')!.children].map(e => e.textContent);
-const groupOf = (el: HTMLElement) => el.querySelector<HTMLElement>('[role=group]')!;
 const xText = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => y.toFixed(2) } as const;
-/** Presses keys as the user does, and whether the last one's default was prevented. */
-async function keys(...pressed: string[]) {
-  let prevented = false;
-  const seen = (e: KeyboardEvent) => void (prevented = e.defaultPrevented);
-  document.addEventListener('keydown', seen);
-  try {
-    await userEvent.keyboard(pressed.join(''));
-  } finally {
-    document.removeEventListener('keydown', seen);
-  }
-  return prevented;
-}
 
 test('a11y() makes the plot a focusable group labelled by the description, with key help, a polite live region and the canvas hidden', () => {
   const el = host();

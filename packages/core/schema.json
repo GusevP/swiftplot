@@ -440,6 +440,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -1425,6 +1429,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -2318,6 +2326,10 @@
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
+          "type": "boolean"
+        },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
         "legend": {
@@ -3278,6 +3290,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -4020,6 +4036,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -4277,6 +4297,10 @@
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
+          "type": "boolean"
+        },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
         "legend": {
@@ -4540,6 +4564,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -4776,6 +4804,10 @@
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
+          "type": "boolean"
+        },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
         "legend": {
@@ -5090,6 +5122,10 @@
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
+          "type": "boolean"
+        },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
         "legend": {
@@ -5422,6 +5458,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -5715,6 +5755,10 @@
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
+          "type": "boolean"
+        },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
         "legend": {
@@ -6248,6 +6292,10 @@
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
+          "type": "boolean"
+        },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
         "legend": {
@@ -6897,6 +6945,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -7449,6 +7501,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "Not used: the nodes are named on the chart.",
           "anyOf": [
@@ -7689,6 +7745,10 @@
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
           "type": "boolean"
         },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "Not used: the nodes are named on the chart.",
           "anyOf": [
@@ -7894,6 +7954,10 @@
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
+          "type": "boolean"
+        },
+        "a11y": {
+          "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
         "legend": {

@@ -14,7 +14,7 @@ import {
 import { createPortal, version as domVersion } from 'react-dom';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
+import { a11y, arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import siblingShipped from '../../vue/styles.css?raw';
@@ -191,6 +191,25 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
     }),
   );
   expect(p.el.textContent).toContain(nb('50_%'));
+});
+
+test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', () => {
+  const group = (el: HTMLElement) => el.querySelector('[role=group]');
+  const line = (on?: boolean) =>
+    h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false, a11y: on });
+  const r = mount(line(false));
+  expect(group(r.el)).toBeNull();
+  r.rerender(line());
+  expect(group(r.el)).not.toBeNull();
+  const p = mount(
+    h(Plot, {
+      width: 100,
+      height: 100,
+      marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })],
+      use: [a11y({ mode: 'x', title: String, value: String })],
+    }),
+  );
+  expect(group(p.el)).not.toBeNull();
 });
 
 test('a LineChart follows the class dark on the root with no prop change', async () => {

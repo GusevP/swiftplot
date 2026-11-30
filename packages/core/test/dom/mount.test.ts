@@ -126,9 +126,17 @@ test.each([
 test('one element carries the label for assistive technology', () => {
   const el = host();
   lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a', description: 'Daily users' });
-  const labelled = el.querySelectorAll('[aria-label]');
+  const labelled = el.querySelectorAll('[aria-label]:not([aria-hidden=true])');
   expect(labelled).toHaveLength(1);
   expect(labelled[0]!.getAttribute('aria-label')).toBe('Daily users');
+});
+
+test('a Right key on the plot puts the point in the live region', () => {
+  const el = host();
+  lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a' });
+  const group = el.querySelector('[role=group]')!;
+  group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(el.querySelector('[aria-live]')!.textContent).toBe('0a: 0');
 });
 
 test('onLayout is called with the given size', () => {

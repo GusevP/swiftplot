@@ -90,6 +90,7 @@ const base = {
   colors: null,
   theme: null,
   tooltip: bool,
+  a11y: bool,
   legend: flag,
   animate: flag,
   dim: { type: [Number, Boolean], default: undefined },
