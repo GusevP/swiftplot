@@ -12912,7 +12912,7 @@ test('a11y() in mode nearest passes a row that is not drawn, pages a tenth of th
   expect(said(el)).toEqual(['p', 'p 2 0.5 row 4']);
 });
 
-test('a11y() in mode nearest makes no row lookups for a key it does not step on, nor for a mark with no row lookup', async () => {
+test('a11y() in mode nearest makes no row lookups for a key it does not step on, and scans a mark with no row drawn once per redraw', async () => {
   const { el, chart } = internalsOf({
     marks: [
       line({ x: [0, 5, 10], y: [0.2, 0.4, 0.6], color: BLUE, label: 'l' }),
@@ -12927,6 +12927,9 @@ test('a11y() in mode nearest makes no row lookups for a key it does not step on,
   expect(row).not.toHaveBeenCalled();
   await keys('{ArrowRight}');
   expect(said(el)).toEqual(['p 2 0.5 row 0']);
+  row.mockClear();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 5 0.5 row 1']);
   expect(row.mock.calls.filter(([k]) => k === flatLine)).toEqual([]);
 });
 

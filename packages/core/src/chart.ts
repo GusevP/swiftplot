@@ -1273,7 +1273,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return best;
     },
     row: (k, i) => cache.get(k)?.p.row?.(i) ?? null,
-    rowed: k => !!cache.get(k)?.p.row,
     pointer() {
       const p = o.pointer;
       if (!p || bare(o) || !drawable) return null;
