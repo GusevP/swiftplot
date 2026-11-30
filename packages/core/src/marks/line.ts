@@ -30,7 +30,6 @@ export function line(o: LineOptions): Mark {
   const ys = o.fill ? extent([y]) : undefined;
   return {
     ...base('line', o, [o.x], [o.y]),
-    rows: { x: o.x, at: i => o.y[i] },
     oneShape: true,
     overhang: width / 2,
     prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height }) {

@@ -37,9 +37,11 @@ export function accessible(t: Grouped): Feature {
     let left = 0;
     let right = 0;
     const steppable = () => chart.marks().filter(k => k.sampleAtX && k.label !== undefined);
-    const xs = (k: Mark) => k.rows?.x ?? [];
+    const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
+    const xs = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
     // A row's own value, so two rows at one x read apart.
-    const valueOf = (k: Mark, i: number) => reading(chart, k, k.rows!.at(i)) ?? NaN;
+    const valueOf = (k: Mark, i: number) =>
+      reading(chart, k, k.rows ? k.rows.at(i) : k.channels.y[0]![i]) ?? NaN;
     const drawn = (k: Mark, i: number) => {
       const p = chart.xPx(xs(k)[i]!);
       return p >= left && p <= right && Number.isFinite(valueOf(k, i));
