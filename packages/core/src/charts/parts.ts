@@ -50,14 +50,19 @@ function parts<P>(
   kind: string,
   frame: Options['frame'],
   draw: (part: Part, props: P) => Mark,
-  share?: (values: Col, row: number) => number,
+  share?: (values: Col) => (row: number) => number,
 ): Build<PartInput & P> {
   const name = `${kind}Chart`;
   return (p, { source: s, theme, memo }) => {
     if (s.length) reject(p, name);
     const picked = memo('fields', [s, p.label, p.value], () => pick(s, p, name));
     const features = featuresOf({ ...p, zoom: false }, picked?.labels?.length ?? 0);
-    const shown = picked && { ...picked, number: numbersIn(p.locale), percent: percent(p.locale) };
+    const shown = picked && {
+      ...picked,
+      number: numbersIn(p.locale),
+      percent: percent(p.locale),
+      share: share?.(picked.values),
+    };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
     ref.current = shown;
     const text: Grouped = {
@@ -67,11 +72,11 @@ function parts<P>(
         return `${label || own}: ${number(values[row!]!)}`;
       },
       cells: (label, _x, _y, row) => {
-        const { label: own, name, values, number, percent: of } = ref.current!;
+        const { label: own, name, values, number, percent: of, share } = ref.current!;
         return [
           { header: name, value: label || own },
           { header: own, value: number(values[row!]!) },
-          ...(share ? [{ header: 'share', value: of(share(values, row!)) }] : []),
+          ...(share ? [{ header: 'share', value: of(share(row!)) }] : []),
         ];
       },
     };
@@ -105,7 +110,6 @@ function parts<P>(
   };
 }
 
-const slices = new WeakMap<Col, Float64Array>();
 const shown = (text: boolean | undefined) => (text === false ? undefined : true);
 const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0);
 
@@ -114,10 +118,9 @@ export const pieBuild = parts(
   'polar',
   (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center'>) =>
     arcs(defined({ ...part, inner: p.inner, text: shown(p.text), sweep: p.sweep, center: p.center })),
-  (values, row) => {
-    let ends = slices.get(values);
-    if (!ends) slices.set(values, (ends = sliceEnds(values)));
-    return ends[row]! - (ends[row - 1] ?? 0);
+  values => {
+    let ends: Float64Array | undefined;
+    return row => (ends ??= sliceEnds(values))[row]! - (ends[row - 1] ?? 0);
   },
 );
 export const funnelBuild = parts(
@@ -125,7 +128,7 @@ export const funnelBuild = parts(
   'blank',
   (part, p: Pick<FunnelProps<undefined>, 'text' | 'fill'>) =>
     funnel(defined({ ...part, text: shown(p.text), fill: p.fill })),
-  (values, row) => (worth(values[0]) ? worth(values[row]) / worth(values[0]) : 0),
+  values => row => (worth(values[0]) ? worth(values[row]) / worth(values[0]) : 0),
 );
 export const radialBarBuild = parts(
   'radialBar',
