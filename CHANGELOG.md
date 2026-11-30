@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.0-rc.0 - 2026-11-30
+
 - A linear axis's `domain` takes one end fixed and the other automatic, `[0, 'nice']` or `['data', 100]`, on `plot()` and in the easy charts' `xAxis` and `yAxis`; the open end follows the data and never crosses the fixed one. A log, time or band axis throws on it.
 - `y2: { align: 'zero' }` on `plot()`, and `y2Axis: { align: 'zero' }` on the easy charts, put zero at the same height on both y axes, widening y2, and y where y2 cannot reach; a number given in `domain` is never moved, and a log, time or band axis throws.
 - `zoom({ min, max })`, and `zoom: { min, max }` on the easy charts, limit the x span the wheel and a pinch reach, in axis units (milliseconds on a time axis); `min` also widens a narrower `brush({ zoom })` about its centre. A view already past a limit, such as the whole domain, stays until a gesture moves back inside it, and `min` above `max` throws.
