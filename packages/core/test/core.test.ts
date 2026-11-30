@@ -13009,6 +13009,13 @@ test('table() is a button in the tab order, hidden until focused, that shows the
   expect(getComputedStyle(button).clipPath).toBe('inset(50%)');
 });
 
+test("table() heads x with its x option, such as the x axis's label", () => {
+  const el = host();
+  plot(el, { ...frame, x: { ...frame.x, label: 'Date' }, marks: ab(), use: [table(xText, { x: 'Date' })] });
+  viewData(el).click();
+  expect(dataOf(el)!.head).toEqual(['Date', 'a', 'b']);
+});
+
 test('table() takes its button text from label, and a formatter text goes whole into one cell', () => {
   const el = host();
   const odd = { mode: 'x', title: () => '1,5: ok', value: () => '1,5: ok' } as const;

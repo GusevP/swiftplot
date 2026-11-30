@@ -13,9 +13,13 @@ export function table(
   options: {
     /** The button's text. @default 'View data' */
     label?: string;
+    /** The header of the x column in mode 'x', such as the x axis's label. */
+    x?: string;
   } = {},
 ): Feature {
-  return tabled(grouping(text), options.label);
+  const t = grouping(text);
+  const { x } = options;
+  return tabled(t.mode === 'x' && x !== undefined ? { ...t, xLabel: () => x } : t, options.label);
 }
 
 export function tabled(t: Grouped, label = 'View data'): Feature {
@@ -46,8 +50,9 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
     button.textContent = label;
     button.setAttribute('aria-expanded', 'false');
 
-    // Mode 'x': each row's x, and per mark the index of its reading there or -1. Mode 'nearest': pairs of mark and row.
-    let rows: { marks: Mark[]; xs: number[]; at: number[]; n: number } | null = null;
+    // Mode 'x': each row's x, and per mark the index of its reading there or -1. Mode 'nearest': pairs of mark and
+    // row, and the pairs each table row shows.
+    let rows: { marks: Mark[]; xs: number[]; at: number[]; n: number; groups?: number[][] } | null = null;
     let page = 0;
     let focused = false;
 
@@ -61,7 +66,25 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
         marks.forEach((k, j) => {
           for (let i = 0; i < k.points; i++) if (chart.row(k, i)) at.push(j, i);
         });
-        return { marks, xs, at, n: at.length / 2 };
+        // Rows whose first cell, their x, is the same share a table row when their other headers differ.
+        const groups: number[][] = [];
+        const open = new Map<string, { heads: Set<string>; g: number }[]>();
+        for (let r = 0; r < at.length / 2; r++) {
+          const [first, ...rest] = marks.length > 1 ? cellsOf(marks, at, r) : [];
+          const heads = rest.map(c => c.header);
+          const key = first && heads.length ? `${first.header}\0${first.value}` : undefined;
+          const into =
+            key === undefined ? undefined : open.get(key)?.find(o => !heads.some(h => o.heads.has(h)));
+          if (into) {
+            for (const h of heads) into.heads.add(h);
+            groups[into.g]!.push(r);
+            continue;
+          }
+          if (key !== undefined)
+            open.set(key, [...(open.get(key) ?? []), { heads: new Set(heads), g: groups.length }]);
+          groups.push([r]);
+        }
+        return { marks, xs, at, n: groups.length, groups };
       }
       const [a, b] = chart.view().x;
       const [lo, hi] = a < b ? [a, b] : [b, a];
@@ -101,13 +124,19 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       return { marks, xs, at, n: xs.length };
     };
 
+    const cellsOf = (marks: Mark[], at: number[], r: number) => {
+      if (t.mode !== 'nearest') return [];
+      const k = marks[at[2 * r]!]!;
+      const placed = chart.row(k, at[2 * r + 1]!);
+      return placed ? nearest(chart, t, { ...placed, mark: k }).cells() : [];
+    };
+
     const lines = (from: number, to: number): [string[], string[][]] => {
       const { marks, xs, at } = rows!;
       const body: string[][] = [];
       if (t.mode === 'x') {
         for (let r = from; r < to; r++)
           body.push([
-            // First: a title may note the x that the values after it read.
             t.title(chart.real('x', xs[r]!)),
             ...marks.map((k, j) => {
               const i = at[r * marks.length + j]!;
@@ -118,9 +147,8 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       }
       // Columns by header, a header met twice in one row taking a second column; each mark's first row sets them first.
       const keys: string[] = [];
-      const place = (cells: Cell[]) => {
+      const place = (cells: Cell[], line: string[] = []) => {
         const seen = new Map<string, number>();
-        const line: string[] = [];
         for (const c of cells) {
           const key = `${seen.get(c.header) ?? 0}\0${c.header}`;
           seen.set(c.header, (seen.get(c.header) ?? 0) + 1);
@@ -129,13 +157,13 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
         }
         return line;
       };
-      const cellsOf = (r: number) => {
-        const k = marks[at[2 * r]!]!;
-        const placed = chart.row(k, at[2 * r + 1]!);
-        return placed ? nearest(chart, t, { ...placed, mark: k }).cells() : [];
-      };
-      for (let r = 0; r < rows!.n; r++) if (!r || at[2 * r] !== at[2 * r - 2]) place(cellsOf(r));
-      for (let r = from; r < to; r++) body.push(place(cellsOf(r)));
+      for (let r = 0; r < at.length / 2; r++)
+        if (!r || at[2 * r] !== at[2 * r - 2]) place(cellsOf(marks, at, r));
+      for (let r = from; r < to; r++) {
+        const line: string[] = [];
+        for (const q of rows!.groups![r]!) place(cellsOf(marks, at, q), line);
+        body.push(line);
+      }
       return [keys.map(k => k.slice(k.indexOf('\0') + 1)), body.map(l => keys.map((_, c) => l[c] ?? ''))];
     };
 

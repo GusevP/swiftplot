@@ -7790,6 +7790,23 @@ test.each(TABLE_KINDS)('%s with table shows its data in a table', (_, chart, giv
   expect(viewData(el)).toBeNull();
 });
 
+test("a bar chart's table has a row per category, each series in its own column", () => {
+  const el = host();
+  const data = [
+    { m: 'Jan', a: 10, b: 12 },
+    { m: 'Feb', a: 20, b: 22 },
+  ];
+  barChart(el, { ...A11Y_BOX, data, x: 'm', y: ['a', 'b'], table: true });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['m', 'a', 'b'],
+    body: [
+      ['Jan', '10', '12'],
+      ['Feb', '20', '22'],
+    ],
+  });
+});
+
 test("a heatmap's and a pie's table head their cells and give each value a cell of its own", () => {
   const heat = host();
   heatmapChart(heat, {
