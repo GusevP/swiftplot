@@ -1,6 +1,5 @@
 'use client';
 import type { ReactElement } from 'react';
-import type { Options } from 'swiftplot';
 import {
   areaChart,
   barChart,
@@ -22,6 +21,7 @@ import {
   type AreaChartProps as AreaProps,
   type BarChartProps as BarProps,
   type BoxPlotChartProps as BoxPlotProps,
+  type PlotOptions,
   type CandlestickChartProps as CandlestickProps,
   type ComboChartProps as ComboProps,
   type FunnelChartProps as FunnelProps,
@@ -40,6 +40,13 @@ import {
 import { bind, type HostProps, type Mount } from './bind.js';
 
 export type { HostProps };
+export type {
+  ScaledY2AxisProps,
+  ScaledYAxisProps,
+  XAxisProps,
+  Y2AxisProps,
+  YAxisProps,
+} from 'swiftplot/charts';
 export type LineChartProps<D = undefined> = LineProps<D> & HostProps;
 export type AreaChartProps<D = undefined> = AreaProps<D> & HostProps;
 export type BarChartProps<D = undefined> = BarProps<D> & HostProps;
@@ -56,7 +63,7 @@ export type ComboChartProps<D = undefined> = ComboProps<D> & HostProps;
 export type SankeyChartProps<D = undefined> = SankeyProps<D> & HostProps;
 export type TreemapChartProps = TreemapProps & HostProps;
 export type SunburstChartProps = SunburstProps & HostProps;
-export type PlotProps = Options & HostProps;
+export type PlotProps = PlotOptions & HostProps;
 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>) as <D = undefined>(
   props: LineChartProps<D>,

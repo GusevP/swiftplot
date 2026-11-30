@@ -50,8 +50,9 @@ a switch that sets a class or an attribute there is followed with no `update` fr
 or a variable that a rule sets under one. `'light'`, `'dark'` or a theme object fixes the theme. Their `colors` default
 to `palette`, or `paletteDark` on the dark theme.
 
-The React and Vue components of those charts do the same. `Plot` is `plot()`: it is light unless its `theme` is given,
-and does not follow the page.
+The React and Vue components of those charts do the same, and so do `Plot` and `mount()`: their `theme` takes the same
+values and defaults to `'auto'`. Their marks' colours are still the app's to pick. `plot()` itself stays light unless
+its `theme` is given.
 
 The charts on this site follow the theme switch in the top bar. On a dark page they take the dark theme and the site's
 own dark colours, and `paletteDark` where the code uses `palette`.

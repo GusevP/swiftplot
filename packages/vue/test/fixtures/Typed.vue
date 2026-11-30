@@ -18,13 +18,19 @@ import {
   type PieChartProps,
   type PlotProps,
   type ScatterChartProps,
+  type ScaledYAxisProps,
   type TreemapChartProps,
+  type Y2AxisProps,
+  type YAxisProps,
 } from '../../src/index.js';
 
 type Row = { date: string; api: number; note: string };
 const rows: Row[] = [];
 const columns = { t: new Float64Array(), v: [] as number[] };
 const pairs: [number, number][] = [];
+const countAxis: YAxisProps = { domain: [0, 'nice'] };
+const rightAxis: Y2AxisProps = { domain: ['data', 100], align: 'zero' };
+const logAxis: ScaledYAxisProps = { domain: [1, 1000], scale: 'log' };
 const view = ref<{ x?: [number, number]; y?: [number, number] }>();
 const hidden = ref<string[]>([]);
 const tree = { name: 'all', children: [{ name: 'a', value: 1 }] };
@@ -78,6 +84,9 @@ const hosts = [
   <!-- @vue-expect-error one y per scatter chart -->
   <ScatterChart :data="rows" :y="['api']" />
   <LineChart :data="columns" x="t" y="v" />
+  <LineChart :data="rows" y="api" :y-axis="countAxis" :y2-axis="rightAxis" />
+  <BarChart :data="rows" y="api" :y-axis="countAxis" />
+  <LineChart :data="rows" y="api" :y-axis="logAxis" />
   <!-- @vue-expect-error not a column -->
   <LineChart :data="columns" x="w" />
   <LineChart :data="[1, null, 3]" tooltip />

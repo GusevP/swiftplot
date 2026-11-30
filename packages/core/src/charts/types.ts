@@ -59,15 +59,16 @@ type Aligned = {
   /** 'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear. */
   align?: 'zero';
 };
-type ScaledYAxisProps = YAxisProps & {
+export type ScaledYAxisProps = YAxisProps & {
   /** 'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply. @default 'linear' */
   scale?: 'linear' | 'log';
 };
+export type ScaledY2AxisProps = ScaledYAxisProps & Aligned;
 export type ScaledAxes = {
   /** Settings for the y axis. */
   yAxis?: ScaledYAxisProps;
   /** Settings for the right-hand axis of `y2`, which is drawn only with it. */
-  y2Axis?: ScaledYAxisProps & Aligned;
+  y2Axis?: ScaledY2AxisProps;
 };
 
 /** A date, as a Date, in ms or as an ISO string, a number, or a category: whichever the x axis shows. */
@@ -123,9 +124,10 @@ export type Overlays = {
   onBrush?: BrushOptions['onSelect'];
 };
 
+export type Y2AxisProps = YAxisProps & Aligned;
 export type SecondAxis = {
   /** Settings for the right-hand axis of `y2`, which is drawn only with it. */
-  y2Axis?: YAxisProps & Aligned;
+  y2Axis?: Y2AxisProps;
 };
 
 export type Base = {
@@ -653,7 +655,7 @@ type ComboBase = Axes &
     /** Settings for the y axis; a log scale is for lines alone. */
     yAxis?: ScaledYAxisProps;
     /** Settings for the right-hand axis of `y2Lines` and `y2Bars`, drawn only with one of them; a log scale is for lines alone. */
-    y2Axis?: ScaledYAxisProps & Aligned;
+    y2Axis?: ScaledY2AxisProps;
   };
 export type ComboRowProps<R> = ComboBase & {
   /** Row objects; missing, null or empty draws an empty frame. */

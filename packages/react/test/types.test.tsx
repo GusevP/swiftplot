@@ -2,6 +2,7 @@ import { arcs, legend, type Hover, type Layout, type Options } from 'swiftplot';
 import type {
   LineChartProps as CoreLineChartProps,
   PieChartProps as CorePieChartProps,
+  PlotOptions,
   TreemapChartProps as CoreTreemapChartProps,
 } from 'swiftplot/charts';
 import type { ReactNode } from 'react';
@@ -23,8 +24,13 @@ import {
   type LineChartProps,
   type PieChartProps,
   type PlotProps,
+  type ScaledY2AxisProps,
+  type ScaledYAxisProps,
   type ScatterChartProps,
   type TreemapChartProps,
+  type XAxisProps,
+  type Y2AxisProps,
+  type YAxisProps,
 } from '../src/index.js';
 
 type Row = { date: string; api: number; note: string };
@@ -131,13 +137,17 @@ test('types: Plot takes the core options plus the host props and needs marks; th
       className="c"
       onError={() => {}}
     />,
+    <Plot marks={[]} theme="auto" />,
+    // @ts-expect-error not a theme
+    <Plot marks={[]} theme="dim" />,
     // @ts-expect-error marks is required
     <Plot frame="polar" />,
     // @ts-expect-error not an option
     <Plot marks={[]} nope />,
   ];
   expectTypeOf(elements).toBeArray();
-  expectTypeOf<PlotProps>().toEqualTypeOf<Options & HostProps>();
+  expectTypeOf<PlotProps>().toEqualTypeOf<PlotOptions & HostProps>();
+  expectTypeOf<Omit<PlotOptions, 'theme'>>().toEqualTypeOf<Omit<Options, 'theme'>>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
@@ -167,4 +177,18 @@ test('types: children is a function of the layout and the hover on Plot and on a
   expectTypeOf<HostProps['children']>().toEqualTypeOf<
     ((layout: Layout, hover: Hover | null) => ReactNode) | undefined
   >();
+});
+
+test('types: an axis constant typed with the exported axis types keeps its open domain end', () => {
+  const y: YAxisProps = { domain: [0, 'nice'] };
+  const y2: Y2AxisProps = { domain: ['data', 100], align: 'zero' };
+  const x: XAxisProps = { domain: [0, 'nice'] };
+  const logY: ScaledYAxisProps = { domain: [1, 1000], scale: 'log' };
+  const logY2: ScaledY2AxisProps = { scale: 'log' };
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" xAxis={x} yAxis={y} y2Axis={y2} />,
+    <BarChart data={[] as Row[]} y="api" yAxis={y} y2Axis={y2} />,
+    <LineChart data={[] as Row[]} y="api" yAxis={logY} y2Axis={logY2} />,
+  ];
+  expectTypeOf(elements).toBeArray();
 });

@@ -9,7 +9,7 @@ export { areaChart, barChart, lineChart, scatterChart } from './xy.js';
 export { equal, plain } from '../equal.js';
 export type { EasyChart } from './controller.js';
 export { mount } from './mount.js';
-export type { Mount } from './mount.js';
+export type { Mount, PlotOptions } from './mount.js';
 export type {
   AreaProps as AreaChartProps,
   BarProps as BarChartProps,
@@ -27,4 +27,9 @@ export type {
   ScatterProps as ScatterChartProps,
   SunburstProps as SunburstChartProps,
   TreemapProps as TreemapChartProps,
+  ScaledY2AxisProps,
+  ScaledYAxisProps,
+  XAxisProps,
+  Y2AxisProps,
+  YAxisProps,
 } from './types.js';

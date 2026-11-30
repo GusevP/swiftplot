@@ -33,8 +33,8 @@ and the same on every easy chart, returns the `plot()` options the chart would u
 no element and runs in Node; with the `'auto'` theme it gives no theme and the light palette. `mount(el, options)`
 takes the `plot()` options and returns `{ update(options), destroy(), overlay, chart }`, as an easy chart does: an
 update sends the core only the options that changed, comparing marks by key, type and options and `theme` by identity,
-and leaves `view`, `hidden`, `selected` and `pointer` alone unless given. `use` is read once, and `theme` is
-`light` unless given. `equal(a, b)`, which `mount` compares with, takes plain objects and arrays by value, cycles
+and leaves `view`, `hidden`, `selected` and `pointer` alone unless given. `use` is read once, and `theme` also
+takes `'auto'`, the default, `'light'` and `'dark'`, as on an easy chart. `equal(a, b)`, which `mount` compares with, takes plain objects and arrays by value, cycles
 included, and anything else, such as typed arrays, functions and `Date`s, by identity; `plain(v)` tells whether `v` is
 a plain object or array.
 

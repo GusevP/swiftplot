@@ -20,6 +20,7 @@ import {
   type AreaChartProps as AreaProps,
   type BarChartProps as BarProps,
   type BoxPlotChartProps as BoxPlotProps,
+  type PlotOptions,
   type CandlestickChartProps as CandlestickProps,
   type ComboChartProps as ComboProps,
   type FunnelChartProps as FunnelProps,
@@ -38,6 +39,13 @@ import type { AllowedComponentProps, VNode, VNodeProps } from 'vue';
 
 import { bind, type Mount, type OverlaySlot } from './bind.js';
 
+export type {
+  ScaledY2AxisProps,
+  ScaledYAxisProps,
+  XAxisProps,
+  Y2AxisProps,
+  YAxisProps,
+} from 'swiftplot/charts';
 /** The chart's change callbacks arrive as Vue listeners: `@click`, `@layout`, `@hover`, `@error` and `v-model:view`, `:hidden`, `:pointer`. */
 export type Listeners = {
   onClick?: Options['onClick'];
@@ -69,7 +77,7 @@ export type ComboChartProps<D = undefined> = ComboProps<D> & Listeners;
 export type SankeyChartProps<D = undefined> = SankeyProps<D> & StillListeners;
 export type TreemapChartProps = TreemapProps & StillListeners;
 export type SunburstChartProps = SunburstProps & StillListeners;
-export type PlotProps = Options & Listeners;
+export type PlotProps = PlotOptions & Listeners;
 
 type Host = AllowedComponentProps & VNodeProps & { id?: string };
 type Context = { slots: { default?: OverlaySlot } };

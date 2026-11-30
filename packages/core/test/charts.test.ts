@@ -13,7 +13,12 @@ import {
   type BarChartProps,
   type EasyChart as PublicChart,
   type LineChartProps,
+  type ScaledY2AxisProps,
+  type ScaledYAxisProps,
   type ScatterChartProps,
+  type XAxisProps,
+  type Y2AxisProps,
+  type YAxisProps,
 } from '../src/charts/index.js';
 import { sankeyChart, sunburstChart, treemapChart } from '../src/charts/flow.js';
 import { funnelChart, pieChart, radialBarChart } from '../src/charts/parts.js';
@@ -3588,7 +3593,7 @@ test('mount sends an option set to undefined, so the core goes back to its defau
   expect(drawn(el)).toBe(drawn(ref));
 });
 
-test('mount reads use once and takes the theme as given, light when there is none, with no media listener', () => {
+test("mount reads use once, and with no theme follows the page's switch as an easy chart does", async () => {
   const el = host();
   const m = mount(el, { ...explicit(), use: [grab] });
   const root = el.firstElementChild;
@@ -3597,22 +3602,44 @@ test('mount reads use once and takes the theme as given, light when there is non
   expect(spy).not.toHaveBeenCalled();
   expect(el.firstElementChild).toBe(root);
   expect(el.childElementCount).toBe(1);
+  expect(grabbed.theme()).toBe(light);
 
-  const { spy: media } = mockMedia(true);
-  const watching = () => media.mock.calls.filter(([q]) => q === '(prefers-color-scheme: dark)').length;
+  const off = marker('dark');
+  await twoFrames();
+  expect(spy.mock.calls).toEqual([[{ theme: dark }]]);
+  expect(spy.mock.calls[0]![0].theme).toBe(dark);
+  off();
+  await twoFrames();
+  expect(grabbed.theme()).toBe(light);
+  m.destroy();
+
   const darkPage = schemed('dark');
-  mount(darkPage, { ...explicit(), use: [grab] });
-  expect(grabbed.theme()).toBe(light);
-  mount(schemed('light dark'), { ...explicit(), use: [grab] });
-  expect(grabbed.theme()).toBe(light);
-  const both = schemed('light dark');
-  const given = mount(both, { ...explicit(), theme: dark, use: [grab] });
+  mount(darkPage, { ...explicit(), use: [grab] }).destroy();
   expect(grabbed.theme()).toBe(dark);
-  given.update({ marks: twoLines() });
-  expect(grabbed.theme()).toBe(dark);
-  given.update({ theme: undefined });
+  darkPage.remove();
+});
+
+test("mount keeps 'light' on a dark page, and passes a Theme object through, read again on a switch", async () => {
+  const darkPage = schemed('dark');
+  const lit = mount(darkPage, { ...explicit(), theme: 'light', use: [grab] });
   expect(grabbed.theme()).toBe(light);
-  expect(watching()).toBe(0);
+  lit.destroy();
+  darkPage.remove();
+
+  const own: Theme = { ...dark };
+  const el = host();
+  const m = mount(el, { ...explicit(), theme: own, use: [grab] });
+  expect(grabbed.theme()).toBe(own);
+  const spy = vi.spyOn(m.chart, 'update');
+  m.update({ marks: twoLines() });
+  expect(spy.mock.calls.map(([o]) => Object.keys(o))).toEqual([['marks']]);
+  marker('light');
+  await twoFrames();
+  expect(spy).toHaveBeenCalledTimes(2);
+  const copy = spy.mock.calls[1]![0].theme;
+  expect(copy).toEqual(own);
+  expect(copy).not.toBe(own);
+  m.destroy();
 });
 
 test('equal compares plain objects and arrays by value and anything else by identity', () => {
@@ -6966,4 +6993,22 @@ test('a donut with center and empty writes only empty while it has no data', () 
   c.update({ data: visits(), value: 'visits', text: false });
   expect(emptyText(el)).toBeUndefined();
   expect(emptyText(el, 'All')).toBeDefined();
+});
+
+test('types: an axis constant typed with the exported axis types needs no cast', () => {
+  const x: XAxisProps = { domain: [0, 'nice'] };
+  const y: YAxisProps = { domain: [0, 'nice'] };
+  const y2: Y2AxisProps = { domain: ['data', 100], align: 'zero' };
+  const data = [{ a: 1, b: 2 }];
+  expect(lineChart.spec({ data, y: 'a', y2: 'b', xAxis: x, yAxis: y, y2Axis: y2 }).y).toMatchObject({
+    domain: [0, 'nice'],
+  });
+  expect(barChart.spec({ data, y: 'a', y2: 'b', yAxis: y, y2Axis: y2 }).y).toMatchObject({
+    domain: [0, 'nice'],
+  });
+  const logY: ScaledYAxisProps = { domain: [1, 1000], scale: 'log' };
+  const logY2: ScaledY2AxisProps = { scale: 'log' };
+  expect(lineChart.spec({ data, y: 'a', y2: 'b', yAxis: logY, y2Axis: logY2 }).y).toMatchObject({
+    base: 10,
+  });
 });

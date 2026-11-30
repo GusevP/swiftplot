@@ -531,7 +531,8 @@ Rules of the explicit API:
 - **Frames**: `'axes'` (default), `'polar'` (pie, donut, radar, radial bars, sunburst), `'blank'`
   (funnel, sankey, treemap).
 - **The container must have a height**, or pass `width` and `height`. `plot()` needs a browser.
-- **The theme is `light` unless given**: `theme: dark` and `paletteDark` for a dark page.
+- **The theme of `plot()` is `light` unless given**: `theme: dark` and `paletteDark` for a dark page. `mount()` and
+  `<Plot>` default to `theme: 'auto'` and follow the page as the easy charts do; their marks' colours are still yours.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
   new array or a view of it (`x.subarray(0)`).
 - Define `format` functions and colour scales once, not inside the update.
