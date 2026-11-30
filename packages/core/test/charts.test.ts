@@ -7920,6 +7920,10 @@ test('toBlob of a WebGL scatter asked a few frames later has its dot, which the 
   el.style.cssText = 'position:fixed;left:0;top:0';
   const data = Array.from({ length: 30_000 }, () => ({ h: 5, w: 5 }));
   const chart = scatterChart(el, { data, ...BOX, ...DOMAINS, colors: [RED] });
+  onTestFinished(() => {
+    chart.destroy();
+    el.remove();
+  });
   expect(el.querySelectorAll('canvas')).toHaveLength(2);
   expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
   await twoFrames();
