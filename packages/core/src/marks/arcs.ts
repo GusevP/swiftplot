@@ -28,7 +28,8 @@ export type ArcsOptions = {
   /**
    * Text in the middle, a value over a caption, or a function of the total of the values drawn
    * that returns either. It is kept over any slice label it would cover, and with `inner` 0 it is
-   * drawn over the slices; one with a caption is left out where the hole is too short for both lines.
+   * drawn over the slices; one with a caption is left out whole where the hole is too short for both
+   * lines or either line is wider than the chart.
    */
   center?: string | Center | ((total: number) => string | Center);
   /**
@@ -126,7 +127,7 @@ export function arcs(o: ArcsOptions): Mark {
         ? []
         : !caption
           ? [{ x: cx, y: cy, text: middle, priority: Infinity }]
-          : 2 * hole < 40 * dpr
+          : 2 * hole < 40 * dpr || Math.max(textWidth(middle) * 1.5, textWidth(caption)) * dpr > width
             ? []
             : [
                 { x: cx, y: cy - 10 * dpr, text: middle, scale: 1.5, priority: Infinity },

@@ -4730,6 +4730,13 @@ test('a donut centre with a caption draws its value over it in a larger font, an
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['All']);
 });
 
+test('a donut centre whose value is too wide for a narrow chart leaves out its caption too', () => {
+  const el = host();
+  const center = { value: '1 240 000 users', caption: 'total' };
+  plot(el, { ...pie, marks: [arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center })] });
+  expect(labelsOf(el)).toHaveLength(0);
+});
+
 test('a donut centre without a caption is the string form, over a pie with no hole too', () => {
   const html = (center: Centre, inner: number) => {
     const el = host();
