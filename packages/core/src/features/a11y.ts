@@ -45,8 +45,9 @@ export function accessible(t: Grouped): Feature {
     const rowed = t.mode === 'nearest';
     const steppable = () =>
       chart.marks().filter(k => (rowed ? k.points : k.sampleAtX && k.label !== undefined));
-    // The marks with a row drawn: update() follows every redraw and clears it, but not after say()'s own sync.
+    // The marks with a row drawn: update() follows every redraw and clears it, but not after say()'s own sync alone.
     let stepped: Mark[] | null = null;
+    let redraws = 0;
     const count = (k: Mark) => (rowed ? k.points : xs(k).length);
     const pos = (k: Mark, i: number) => (rowed ? i : chart.xPx(xs(k)[i]!));
     // A row's own value, so two rows at one x read apart.
@@ -133,8 +134,10 @@ export function accessible(t: Grouped): Feature {
       tell(lines);
       chart.keyed = point;
       const kept = stepped;
+      const was = redraws;
       chart.sync();
-      stepped = kept;
+      // More than sync's own update() means the app redrew from onHover, so the list is stale.
+      if (redraws === was + 1) stepped = kept;
     };
     // Stacked members are rebuilt when the shown ones change, so a point is found again by its mark's key.
     const found = (list = steppable()) => {
@@ -229,6 +232,7 @@ export function accessible(t: Grouped): Feature {
       update() {
         group.setAttribute('aria-label', canvas.getAttribute('aria-label') ?? '');
         stepped = null;
+        redraws++;
         mark();
       },
       destroy() {
