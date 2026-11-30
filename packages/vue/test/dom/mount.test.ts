@@ -23,3 +23,14 @@ test('a chart given a numeric width and height shows its data and reports that s
   r.unmount();
   expect(seen).toEqual([]);
 });
+
+test('a chart mounted into a detached container without a height mounts', () => {
+  const seen = errors();
+  const r = render(
+    () => h(BarChart<Fruit[]>, { data: fruit(), x: 'name', y: 'visits' }),
+    document.createElement('div'),
+  );
+  expect(r.el.textContent).toContain('apples');
+  r.unmount();
+  expect(seen).toEqual([]);
+});

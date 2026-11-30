@@ -106,6 +106,7 @@ function fallback(el: HTMLElement) {
   const win = windowOf(el);
   let observer = detached.get(win);
   if (!el.isConnected) {
+    if (!win.ResizeObserver) return;
     if (!observer) {
       observer = new win.ResizeObserver(entries => {
         for (const { target } of entries) if (target.isConnected) fallback(target as HTMLElement);
