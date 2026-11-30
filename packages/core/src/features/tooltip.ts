@@ -1,6 +1,6 @@
 import { NEAREST_PX } from '../chart.js';
 import type { Feature, Mark, Sample } from '../types.js';
-import { atX, nearest, type Cell } from './describe.js';
+import { atX, nearest, xsOf, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
@@ -103,9 +103,14 @@ export function grouped(t: Grouped): Feature {
     };
     const place = () => {
       const { width, height } = chart.size();
+      const key = chart.keyed?.();
       let px: number;
       let py: number | undefined;
-      if (at) {
+      if (key) {
+        if (held) [held, at] = [false, null];
+        fromApp = true;
+        ({ px, py } = key);
+      } else if (at) {
         fromApp = false;
         const [x, y, left, top] = at;
         const box = held ? root.getBoundingClientRect() : { left, top };
@@ -125,7 +130,7 @@ export function grouped(t: Grouped): Feature {
       if (chart.drag.active || chart.drag.child) return hide();
       if (t.mode === 'nearest') {
         if (py === undefined) return hide();
-        const hit = chart.hit(px, py, NEAREST_PX);
+        const hit = key ? key.hit : chart.hit(px, py, NEAREST_PX);
         if (!hit) return hide();
         chart.focus(
           hit.mark.group ?? null,
@@ -137,11 +142,11 @@ export function grouped(t: Grouped): Feature {
       }
       const m = chart.margin();
       const off = py !== undefined && (py < m.top || py > height - m.bottom);
-      if (px < m.left || px > width - m.right || off) return hide();
+      if (!key && (px < m.left || px > width - m.right || off)) return hide();
       const under = chart.xValue(px);
-      const v = t.snap?.(under) ?? under;
+      const v = key ? xsOf(key.mark)[key.row]! : (t.snap?.(under) ?? under);
       const samples = new Map<Mark, number | Sample | undefined>();
-      const { title, rows: lines } = atX(chart, t, v, samples);
+      const { title, rows: lines } = atX(chart, t, v, samples, key ?? undefined);
       const rows: Row[] = [
         { text: title },
         ...lines.map(l => ({ text: `${l.label}: ${l.value}`, color: l.color })),
@@ -167,7 +172,9 @@ export function grouped(t: Grouped): Feature {
         }
       }
       // A mark that answers the pointer where it is, such as a bar, is focused where neither applies.
-      const group = line ?? fill ?? (py === undefined ? undefined : chart.hit(px, py, 0)?.mark.group) ?? null;
+      const group = key
+        ? (key.mark.group ?? null)
+        : (line ?? fill ?? (py === undefined ? undefined : chart.hit(px, py, 0)?.mark.group) ?? null);
       cross.style.display = '';
       cross.style.left = `${px}px`;
       cross.style.top = `${m.top}px`;
@@ -252,7 +259,7 @@ export function grouped(t: Grouped): Feature {
     return {
       update() {
         restyle();
-        if (!(held && aside)) place();
+        if (chart.keyed || !(held && aside)) place();
       },
       // What a tap or a click pinned is let go: the chart under it is redrawn.
       letGo,

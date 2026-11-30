@@ -1,8 +1,8 @@
 {
-  "all-charts": 60.3,
-  "line-chart": 41.4,
-  "plot-line-features": 21.3,
+  "all-charts": 60.5,
+  "line-chart": 41.6,
+  "plot-line-features": 21.5,
   "plot-line": 15.7,
-  "react-line-chart": 43.3,
-  "vue-line-chart": 43.8
+  "react-line-chart": 43.5,
+  "vue-line-chart": 44
 }

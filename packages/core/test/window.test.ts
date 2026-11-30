@@ -1,9 +1,9 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { animate, brush, dark, legend, light, line, plot, tooltip, zoom } from '../src/index.js';
+import { a11y, animate, brush, dark, legend, light, line, plot, tooltip, zoom } from '../src/index.js';
 import type { Feature, Internals, Options } from '../src/index.js';
 import { lineChart } from '../src/charts/index.js';
-import { other, tipOf } from './helpers.js';
+import { host, other, tipOf } from './helpers.js';
 
 type View = Window & typeof globalThis;
 
@@ -317,4 +317,51 @@ test("an easy chart in another window follows a marker on that window's root, no
   for (let i = 0; i < 2; i++) await frameOf(view);
   expect(axes.style.color).toBe(ink(dark.text));
   chart.destroy();
+});
+
+const tipLines = (el: ParentNode) =>
+  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(c => c.textContent);
+const keyText = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => y.toFixed(2) } as const;
+const keyed = (view: View, el: HTMLElement, onHover: Options['onHover']) => {
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [2, 4], y: [0.25, 0.25], color: '#ff0000', label: 'A' })],
+    onHover,
+    use: [tooltip(keyText), a11y(keyText)],
+  });
+  const group = el.querySelector<HTMLElement>('[role=group]')!;
+  const press = (key: string) =>
+    group.dispatchEvent(new view.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const ring = [...el.querySelectorAll('div')].find(d => d.style.borderRadius === '50%')!;
+  return { root: el.firstElementChild!, press, ring };
+};
+
+test('in another window a key press moves the tooltip, the ring and onHover to its point, and a move there takes them back', async () => {
+  const { view, el } = await other();
+  const onHover = vi.fn();
+  const { root, press, ring } = keyed(view, el, onHover);
+  fire(view, root, el, 'pointermove', 70, 50);
+  press('ArrowRight');
+  expect(tipLines(el)).toEqual(['x=2', 'A: 0.25']);
+  expect([ring.style.display, ring.style.left, ring.style.top]).toEqual(['', '20px', '75px']);
+  expect(onHover).toHaveBeenLastCalledWith({ px: 20, py: 75, hit: null });
+  fire(view, root, el, 'pointermove', 60, 50);
+  expect(tipLines(el)[0]).toBe('x=6');
+  expect(ring.style.display).toBe('none');
+});
+
+test('inside a shadow root a key press moves the tooltip, the ring and onHover to its point, and a move takes them back', () => {
+  const shadow = host().attachShadow({ mode: 'open' });
+  const el = shadow.appendChild(document.createElement('div'));
+  const onHover = vi.fn();
+  const { root, press, ring } = keyed(window, el, onHover);
+  press('ArrowRight');
+  press('ArrowRight');
+  expect(tipLines(shadow)).toEqual(['x=4', 'A: 0.25']);
+  expect([ring.style.display, ring.style.left, ring.style.top]).toEqual(['', '40px', '75px']);
+  expect(onHover).toHaveBeenLastCalledWith({ px: 40, py: 75, hit: null });
+  fire(window, root, el, 'pointermove', 70, 50);
+  expect(tipLines(shadow)[0]).toBe('x=7');
+  expect(ring.style.display).toBe('none');
+  expect(onHover).toHaveBeenLastCalledWith({ px: 70, py: 50, hit: null });
 });

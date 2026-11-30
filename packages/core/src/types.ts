@@ -337,9 +337,9 @@ export type Options = {
    */
   onLayout?(layout: Layout): void;
   /**
-   * Called as the user's pointer moves over the plot, and when what is under it at rest changes, such as
-   * after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark that answers no
-   * pointer, such as a line, gives a null hit. Nothing is called twice for the same pointer and hit.
+   * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
+   * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
+   * that answers no pointer, such as a line, gives a null hit. Nothing is called twice for the same pointer and hit.
    */
   onHover?(hover: Hover | null): void;
 };
@@ -449,6 +449,13 @@ export type Internals = {
   hit(px: number, py: number, max: number): (Hit & { mark: Mark }) | null;
   /** Row i of a shown mark by index, so rows that share a pixel are each reached; null when it is not drawn. */
   row(mark: Mark, i: number): Placed | null;
+  /**
+   * The point the keys chose, set by the feature that steps through rows: until the user's pointer next moves it wins
+   * over both pointers in the tooltip, the dimming and onHover. Asked each time, it gives null while its row is not drawn.
+   */
+  keyed:
+    | (() => { mark: Mark; row: number; px: number; py: number; hit: (Hit & { mark: Mark }) | null } | null)
+    | null;
   /** The app's `pointer`, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
   pointer(): { x: number; y?: number } | null;
   /**

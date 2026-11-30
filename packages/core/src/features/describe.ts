@@ -16,15 +16,23 @@ export function reading(chart: Internals, k: Mark, s: number | Sample | undefine
     : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
 }
 
+const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
+/** The x of each of a mark's rows: its `rows`, else its one x column when it has one x and one y. */
+export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
+/** What row i of a mark shows, read as a sample is. */
+export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
+
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
- * shown mark with a label that reads its value at x. Every mark's reading is left in samples.
+ * shown mark with a label that reads its value at x. Every mark's reading is left in samples. The mark of
+ * `own` reads that row's own value, so two rows at one x read apart.
  */
 export function atX(
   chart: Internals,
   t: Mode<'x'>,
   x: number,
   samples = new Map<Mark, number | Sample | undefined>(),
+  own?: { mark: Mark; row: number },
 ): { title: string; rows: Line[] } {
   // First: a title may note the x that the values after it read.
   const title = t.title(chart.real('x', x));
@@ -35,7 +43,7 @@ export function atX(
     samples.set(k, s);
     if (k.label === undefined) continue;
     const on = chart.yAxis(k);
-    const value = reading(chart, k, s);
+    const value = reading(chart, k, k === own?.mark ? sampleOf(k, own.row) : s);
     rows.push({
       label: k.label,
       value: value === undefined ? '–' : t.value(value, on, k.label, k.group ?? k.label),

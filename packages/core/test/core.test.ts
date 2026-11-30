@@ -12609,3 +12609,161 @@ test('a band row with one edge missing is a gap the keys step over', async () =>
   await keys('{ArrowRight}', '{Shift>}{ArrowRight}{/Shift}');
   expect(said(el)).toEqual(['x=2', 'a: 0.30']);
 });
+
+const ringOf = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].find(d => d.style.borderRadius === '50%')!;
+/** The CSS pixel of the ring's centre in the chart, or null while it is hidden. */
+const ringAt = (el: HTMLElement) => {
+  const ring = ringOf(el);
+  if (ring.style.display === 'none') return null;
+  const r = ring.getBoundingClientRect();
+  const box = el.firstElementChild!.getBoundingClientRect();
+  return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+};
+const keyedLines = () => [
+  line({
+    key: 'a',
+    x: [2, 4, 6, 8],
+    y: [0.25, 0.25, 0.25, 0.25],
+    color: RED,
+    width: 4,
+    label: 'aa',
+    group: 'aa',
+  }),
+  line({
+    key: 'b',
+    x: [2, 4, 6, 8],
+    y: [0.75, 0.75, 0.75, 0.75],
+    color: RED,
+    width: 4,
+    label: 'bb',
+    group: 'bb',
+  }),
+];
+const keyedChart = (options: Partial<Options> = {}) => {
+  const el = host();
+  let internals!: Internals;
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: keyedLines(),
+    onHover,
+    use: [tooltip(xText), a11y(xText), grab(c => (internals = c))],
+    ...options,
+  });
+  const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
+  const last = () => onHover.mock.lastCall![0];
+  groupOf(el).focus();
+  return { el, chart, onHover, last, strength };
+};
+
+test('a key press puts the ring, the tooltip, the crosshair and the dimming on its point, over a resting mouse', async () => {
+  const { el, strength } = keyedChart();
+  hover(el, 70, 50);
+  expect(tipText(el)[0]).toBe('x=7');
+  expect(ringAt(el)).toBeNull();
+  await keys('{ArrowRight}');
+  expect(ringAt(el)).toEqual([20, 75]);
+  expect(tipText(el)).toEqual(['x=2', 'aa: 0.25', 'bb: 0.75']);
+  expect(tipText(el)).toEqual(said(el));
+  expect(crossOf(el).style.left).toBe('20px');
+  expect(strength()[0]).toBe(255);
+  expect(strength()[1]).toBeLessThan(100);
+  await keys('{ArrowDown}');
+  expect(ringAt(el)).toEqual([20, 25]);
+  expect(strength()[0]).toBeLessThan(100);
+  expect(strength()[1]).toBe(255);
+});
+
+test("the keyboard point wins over the app's pointer, which shows again after Escape", async () => {
+  const { el, chart } = keyedChart();
+  chart.update({ pointer: { x: 9 } });
+  expect(tipText(el)[0]).toBe('x=9');
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(tipText(el)).toEqual(['x=4', 'aa: 0.25', 'bb: 0.75']);
+  chart.update({ pointer: { x: 8 } });
+  expect(tipText(el)[0]).toBe('x=4');
+  expect(crossOf(el).style.left).toBe('40px');
+  await keys('{Escape}');
+  expect(tipText(el)[0]).toBe('x=8');
+  expect(ringAt(el)).toBeNull();
+});
+
+test('a pointer that moves takes the point over, one at rest does not, and a later key press takes it back from where it was', async () => {
+  const { el, last } = keyedChart();
+  hover(el, 70, 50);
+  await keys('{ArrowRight}');
+  expect(last()).toEqual({ px: 20, py: 75, hit: null });
+  hover(el, 70, 50);
+  expect(tipText(el)[0]).toBe('x=2');
+  expect(ringAt(el)).toEqual([20, 75]);
+  hover(el, 71, 50);
+  expect(tipText(el)[0]).toBe('x=7.1');
+  expect(ringAt(el)).toBeNull();
+  expect(last()).toEqual({ px: 71, py: 50, hit: null });
+  await keys('{ArrowRight}');
+  expect(tipText(el)[0]).toBe('x=4');
+  expect(ringAt(el)).toEqual([40, 75]);
+  expect(last()).toEqual({ px: 40, py: 75, hit: null });
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerdown', at(el, 71, 50)));
+  expect(tipText(el)[0]).toBe('x=7.1');
+  expect(ringAt(el)).toBeNull();
+});
+
+test("onHover gets the keyed row's hit where its mark answers the row lookup", async () => {
+  const el = host();
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const spec = comboChart.spec({ data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3] }, x: 'd', bars: ['a'] });
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  const hover = onHover.mock.lastCall![0]!;
+  expect(hover.hit).toMatchObject({ row: 1, x: about(1), y: about(0.2) });
+  expect([hover.px, hover.py]).toEqual([hover.hit!.px, hover.hit!.py]);
+  expect(ringAt(el)).toEqual([expect.closeTo(hover.px, 1), expect.closeTo(hover.py, 1)]);
+});
+
+test('a zoom or new data keeps the keyboard point where its row is still drawn and drops it where not', async () => {
+  const { el, chart, onHover, last } = keyedChart();
+  await keys('{ArrowRight}');
+  expect(last()).toEqual({ px: 20, py: 75, hit: null });
+  chart.update({ view: { x: [0, 5] } });
+  expect(last()).toEqual({ px: 40, py: 75, hit: null });
+  expect(ringAt(el)).toEqual([40, 75]);
+  expect(crossOf(el).style.left).toBe('40px');
+  chart.update({ view: { x: [3, 10] } });
+  expect(last()).toBeNull();
+  expect(ringAt(el)).toBeNull();
+  expect(tipOf(el)()).toBe(false);
+  chart.update({ view: undefined });
+  expect(last()).toEqual({ px: 20, py: 75, hit: null });
+  onHover.mockClear();
+  chart.update({ dim: 0.5 });
+  expect(onHover).not.toHaveBeenCalled();
+  const [, b] = keyedLines();
+  chart.update({
+    marks: [line({ key: 'a', x: [2, 4], y: [0.5, 0.5], color: RED, label: 'aa', group: 'aa' }), b!],
+  });
+  expect(last()).toEqual({ px: 20, py: 50, hit: null });
+  expect(tipText(el)).toEqual(['x=2', 'aa: 0.50', 'bb: 0.75']);
+  chart.update({ marks: [line({ key: 'a', x: [2], y: [0.5], color: RED, label: 'aa' }), b!] });
+  expect(last()).toEqual({ px: 20, py: 50, hit: null });
+  chart.update({ marks: [line({ key: 'a', x: [5], y: [0.5], color: RED, label: 'aa' }), b!] });
+  expect(last()).toEqual({ px: 50, py: 50, hit: null });
+  chart.update({ marks: [b!] });
+  expect(last()).toBeNull();
+  expect(tipOf(el)()).toBe(false);
+});
+
+test('a key press lets a pinned tooltip go', async () => {
+  const { el } = keyedChart();
+  hover(el, 70, 50);
+  el.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect(tipText(el)[0]).toBe('x=7');
+  await keys('{ArrowRight}');
+  expect(tipText(el)[0]).toBe('x=2');
+  await keys('{Escape}');
+  expect(tipOf(el)()).toBe(false);
+});

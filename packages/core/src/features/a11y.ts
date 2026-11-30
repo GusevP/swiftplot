@@ -1,5 +1,5 @@
-import type { Feature, Mark } from '../types.js';
-import { atX, reading } from './describe.js';
+import type { Feature, Internals, Mark } from '../types.js';
+import { atX, reading, sampleOf, xsOf as xs } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 
 const KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
@@ -26,7 +26,10 @@ export function accessible(t: Grouped): Feature {
     live.style.cssText =
       'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
     live.setAttribute('aria-live', 'polite');
-    group.append(help, live);
+    const ring = doc.createElement('div');
+    ring.style.cssText =
+      'position:absolute;display:none;width:12px;height:12px;box-sizing:border-box;border:2px solid;border-radius:50%;transform:translate(-50%,-50%)';
+    group.append(help, live, ring);
     group.tabIndex = 0;
     group.setAttribute('role', 'group');
     group.setAttribute('aria-roledescription', 'chart');
@@ -37,11 +40,13 @@ export function accessible(t: Grouped): Feature {
     let left = 0;
     let right = 0;
     const steppable = () => chart.marks().filter(k => k.sampleAtX && k.label !== undefined);
-    const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
-    const xs = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
     // A row's own value, so two rows at one x read apart.
-    const valueOf = (k: Mark, i: number) =>
-      reading(chart, k, k.rows ? k.rows.at(i) : k.channels.y[0]![i]) ?? NaN;
+    const valueOf = (k: Mark, i: number) => reading(chart, k, sampleOf(k, i)) ?? NaN;
+    const bounds = () => {
+      const m = chart.margin();
+      [left, right] = [m.left - 0.5, chart.size().width - m.right + 0.5];
+      return m;
+    };
     const drawn = (k: Mark, i: number) => {
       const p = chart.xPx(xs(k)[i]!);
       return p >= left && p <= right && Number.isFinite(valueOf(k, i));
@@ -80,8 +85,7 @@ export function accessible(t: Grouped): Feature {
       const label = k.label!;
       const on = chart.yAxis(k);
       const format = (v: number) => t.value(v, on, label, k.group ?? label);
-      const { title, rows } = atX(chart, t, xs(k)[row]!);
-      rows[s]!.value = format(valueOf(k, row));
+      const { title, rows } = atX(chart, t, xs(k)[row]!, undefined, { mark: k, row });
       const lines = [title, ...rows.map(l => `${l.label}: ${l.value}`)];
       if (named) lines.unshift(label);
       if (passed && passed[0] <= passed[1])
@@ -94,6 +98,36 @@ export function accessible(t: Grouped): Feature {
           return e;
         }),
       );
+      chart.keyed = point;
+      chart.sync();
+    };
+    // Stacked members are rebuilt when the shown ones change, so a point is found again by its mark's key.
+    const found = (list = steppable()) => {
+      const was = at?.k;
+      const k =
+        was && (list.find(k => k === was) ?? list.find(k => was.key !== undefined && k.key === was.key));
+      return k && at!.row < xs(k).length ? { k, row: at!.row } : null;
+    };
+    const point: NonNullable<Internals['keyed']> = () => {
+      const p = found();
+      bounds();
+      if (!p || !drawn(p.k, p.row)) return null;
+      const { k, row } = p;
+      const s = sampleOf(k, row)!;
+      const hit = chart.row(k, row);
+      return {
+        mark: k,
+        row,
+        px: chart.xPx(xs(k)[row]!),
+        py: chart.yPx(typeof s === 'number' ? s : s.y2, chart.yAxis(k)),
+        hit: hit && { ...hit, mark: k },
+      };
+    };
+    const mark = () => {
+      const p = chart.keyed === point && point();
+      ring.style.display = p ? '' : 'none';
+      if (p)
+        Object.assign(ring.style, { left: `${p.px}px`, top: `${p.py}px`, borderColor: chart.theme().text });
     };
     const across = (list: Mark[], s: number, dir: 1 | -1, px: number) => {
       for (let j = s + dir; j >= 0 && j < list.length; j += dir) {
@@ -114,20 +148,17 @@ export function accessible(t: Grouped): Feature {
         if (!at) return;
         at = null;
         live.replaceChildren();
-        return e.preventDefault();
+        e.preventDefault();
+        if (chart.keyed !== point) return;
+        chart.keyed = null;
+        return chart.sync();
       }
       const list = t.mode === 'x' ? steppable() : [];
       if (!KEYS.includes(e.key) || !list.length) return;
       e.preventDefault();
-      const m = chart.margin();
+      const m = bounds();
       const edge = chart.size().width - m.right;
-      [left, right] = [m.left - 0.5, edge + 0.5];
-      if (at) {
-        // Stacked members are rebuilt when the shown ones change, so a point is found again by its mark's key.
-        const was = at.k;
-        const m = list.find(k => k === was) ?? list.find(k => was.key !== undefined && k.key === was.key);
-        at = m && at.row < xs(m).length ? { k: m, row: at.row } : null;
-      }
+      at = found(list);
       const s = at ? list.indexOf(at.k) : 0;
       const k = list[s]!;
       const dir = e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'ArrowUp' ? -1 : 1;
@@ -147,12 +178,19 @@ export function accessible(t: Grouped): Feature {
       }
     };
     group.addEventListener('keydown', key);
+    // After the chart's own listener, which hands the point back to a moved pointer.
+    chart.root.addEventListener('pointerdown', mark, true);
+    chart.root.addEventListener('pointermove', mark, true);
     return {
       update() {
         group.setAttribute('aria-label', canvas.getAttribute('aria-label') ?? '');
+        mark();
       },
       destroy() {
+        if (chart.keyed === point) chart.keyed = null;
         group.removeEventListener('keydown', key);
+        chart.root.removeEventListener('pointerdown', mark, true);
+        chart.root.removeEventListener('pointermove', mark, true);
         group.remove();
         canvas.removeAttribute('aria-hidden');
       },
