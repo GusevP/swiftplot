@@ -1,5 +1,5 @@
 import type { Feature, Mark } from '../types.js';
-import { lineOf, nearest, reading, sampleOf, xsOf, type Cell } from './describe.js';
+import { lineOf, nearest, reading, sampleOf, xsOf } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 
 const PAGE = 100;
@@ -40,7 +40,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       doc.createElement('button'),
     ];
     let shown = doc.createElement('table');
-    nav.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px';
+    nav.style.cssText = 'gap:8px;align-items:center;margin-top:8px';
     back.textContent = 'Previous';
     next.textContent = 'Next';
     for (const b of [button, back, next]) b.type = 'button';
@@ -53,6 +53,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
     // Mode 'x': each row's x, and per mark the index of its reading there or -1. Mode 'nearest': pairs of mark and
     // row, and the pairs each table row shows.
     let rows: { marks: Mark[]; xs: number[]; at: number[]; n: number; groups?: number[][] } | null = null;
+    const series = (k: Mark) => k.group ?? k.label ?? '';
     let page = 0;
     let focused = false;
 
@@ -63,8 +64,8 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       const xs: number[] = [];
       const at: number[] = [];
       if (t.mode === 'nearest') {
-        // Rows of one key share a table row, the n-th row of a label at that key joining the n-th table row there.
-        const groups: number[][] = [];
+        // Rows of one key share a table row, the n-th row of a series at that key joining the n-th table row there.
+        const groups: { key: number; rs: number[] }[] = [];
         const open = new Map<number, { gs: number[]; seen: Map<string, number> }>();
         marks.forEach((k, j) => {
           for (let i = 0; i < k.points; i++) {
@@ -72,20 +73,20 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
             if (!placed) continue;
             const r = at.push(j, i) / 2 - 1;
             if (!t.key) {
-              groups.push([r]);
+              groups.push({ key: 0, rs: [r] });
               continue;
             }
             const key = t.key(placed.x, placed.row);
             let o = open.get(key);
             if (!o) open.set(key, (o = { gs: [], seen: new Map() }));
-            const label = k.label ?? '';
-            const c = o.seen.get(label) ?? 0;
-            o.seen.set(label, c + 1);
-            if (c < o.gs.length) groups[o.gs[c]!]!.push(r);
-            else o.gs.push(groups.push([r]) - 1);
+            const id = series(k);
+            const c = o.seen.get(id) ?? 0;
+            o.seen.set(id, c + 1);
+            if (c < o.gs.length) groups[o.gs[c]!]!.rs.push(r);
+            else o.gs.push(groups.push({ key, rs: [r] }) - 1);
           }
         });
-        return { marks, xs, at, n: groups.length, groups };
+        return { marks, xs, at, n: groups.length, groups: groups.sort((a, b) => a.key - b.key).map(g => g.rs) };
       }
       const [a, b] = chart.view().x;
       const [lo, hi] = a < b ? [a, b] : [b, a];
@@ -146,26 +147,33 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
           ]);
         return [[t.xLabel?.() ?? '', ...marks.map(k => k.label!)], body];
       }
-      // Columns by header, a header met twice in one row taking a second column; each mark's first row sets them first.
+      // Columns by header, a header met twice in one row taking a second column and a series' own label one per
+      // series; each mark's first row sets them first.
       const keys: string[] = [];
-      const place = (cells: Cell[], line: string[] = []) => {
+      const heads: string[] = [];
+      const place = (r: number, line: string[] = []) => {
+        const k = marks[at[2 * r]!]!;
         const seen = new Map<string, number>();
-        for (const c of cells) {
-          const key = `${seen.get(c.header) ?? 0}\0${c.header}`;
-          seen.set(c.header, (seen.get(c.header) ?? 0) + 1);
-          const col = keys.indexOf(key);
-          line[col < 0 ? keys.push(key) - 1 : col] = c.value;
+        for (const c of cellsOf(marks, at, r)) {
+          const n = seen.get(c.header) ?? 0;
+          seen.set(c.header, n + 1);
+          const key = `${n}\0${c.header}${c.header === k.label ? `\0${series(k)}` : ''}`;
+          let col = keys.indexOf(key);
+          if (col < 0) {
+            col = keys.push(key) - 1;
+            heads.push(c.header);
+          }
+          line[col] = c.value;
         }
         return line;
       };
-      for (let r = 0; r < at.length / 2; r++)
-        if (!r || at[2 * r] !== at[2 * r - 2]) place(cellsOf(marks, at, r));
+      for (let r = 0; r < at.length / 2; r++) if (!r || at[2 * r] !== at[2 * r - 2]) place(r);
       for (let r = from; r < to; r++) {
         const line: string[] = [];
-        for (const q of rows!.groups![r]!) place(cellsOf(marks, at, q), line);
+        for (const q of rows!.groups![r]!) place(q, line);
         body.push(line);
       }
-      return [keys.map(k => k.slice(k.indexOf('\0') + 1)), body.map(l => keys.map((_, c) => l[c] ?? ''))];
+      return [heads, body.map(l => keys.map((_, c) => l[c] ?? ''))];
     };
 
     const render = () => {
@@ -193,6 +201,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       shown.replaceWith(made);
       shown = made;
       nav.hidden = pages < 2;
+      nav.style.display = nav.hidden ? 'none' : 'flex';
       status.textContent = n ? `Rows ${from + 1}–${to} of ${n}` : '';
       const [onBack, onNext] = [back.matches(':focus'), next.matches(':focus')];
       back.disabled = page === 0;

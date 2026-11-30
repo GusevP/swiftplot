@@ -7807,6 +7807,31 @@ test("a bar chart's table has a row per category, each series in its own column"
   });
 });
 
+test("a bar chart's table gives two fields of one label a column each, keeps the categories in order and hides paging on one page", () => {
+  const el = host();
+  const data = [
+    { m: 'Jan', a: 10, b: 12 },
+    { m: 'Feb', b: 22 },
+    { m: 'Mar', a: 30, b: 32 },
+  ];
+  const y = [
+    { field: 'a', label: 'Sales' },
+    { field: 'b', label: 'Sales' },
+  ] as const;
+  barChart(el, { ...A11Y_BOX, data, x: 'm', y: [...y], table: true });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['m', 'Sales', 'Sales'],
+    body: [
+      ['Jan', '10', '12'],
+      ['Feb', '', '22'],
+      ['Mar', '30', '32'],
+    ],
+  });
+  const next = [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!;
+  expect(next.checkVisibility()).toBe(false);
+});
+
 test("a heatmap's and a pie's table head their cells and give each value a cell of its own", () => {
   const heat = host();
   heatmapChart(heat, {

@@ -13049,6 +13049,7 @@ test('table() shows 100 rows a page with previous and next, the window shown, no
   expect(dataOf(el)!.head).toEqual(['', 'a']);
   expect(dataOf(el)!.body).toHaveLength(100);
   expect(nav('Previous').disabled).toBe(true);
+  expect(nav('Next').checkVisibility()).toBe(true);
   nav('Next').click();
   expect(firsts()[0]).toBe('x=100');
   nav('Next').click();
@@ -13059,6 +13060,7 @@ test('table() shows 100 rows a page with previous and next, the window shown, no
   internals.propose({ x: [2, 4] });
   expect(firsts()).toEqual(['x=2', 'x=3', 'x=4']);
   expect(nav('Next').closest('[hidden]')).not.toBeNull();
+  expect(nav('Next').checkVisibility()).toBe(false);
   chart.update({ marks: [] });
   expect(dataOf(el)!.body).toEqual([]);
 });
