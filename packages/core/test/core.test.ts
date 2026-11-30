@@ -12912,6 +12912,24 @@ test('a11y() in mode nearest passes a row that is not drawn, pages a tenth of th
   expect(said(el)).toEqual(['p', 'p 2 0.5 row 4']);
 });
 
+test('a11y() in mode nearest makes no row lookups for a key it does not step on, nor for a mark with no row lookup', async () => {
+  const { el, chart } = internalsOf({
+    marks: [
+      line({ x: [0, 5, 10], y: [0.2, 0.4, 0.6], color: BLUE, label: 'l' }),
+      dots({ x: [2, 5], y: [0.5, 0.5], r: [3, 3], color: RED, label: 'p' }),
+    ],
+    use: [a11y(nearText)],
+  });
+  const [flatLine] = chart.marks();
+  const row = vi.spyOn(chart, 'row');
+  groupOf(el).focus();
+  expect(await keys('a')).toBe(false);
+  expect(row).not.toHaveBeenCalled();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 2 0.5 row 0']);
+  expect(row.mock.calls.filter(([k]) => k === flatLine)).toEqual([]);
+});
+
 test('a11y() over a mark that answers neither lookup keeps the labelled group, with no stepping', async () => {
   const el = host();
   plot(el, { ...frame, description: 'Flat', marks: [flat(0.5)], use: [a11y(nearText)] });

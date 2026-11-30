@@ -449,6 +449,8 @@ export type Internals = {
   hit(px: number, py: number, max: number): (Hit & { mark: Mark }) | null;
   /** Row i of a shown mark by index, so rows that share a pixel are each reached; null when it is not drawn. */
   row(mark: Mark, i: number): Placed | null;
+  /** Whether a shown mark has a row lookup at all. */
+  rowed(mark: Mark): boolean;
   /**
    * The point the keys chose, set by the feature that steps through rows: until the user's pointer next moves it wins
    * over both pointers in the tooltip, the dimming and onHover. Asked each time, it gives null while its row is not drawn.

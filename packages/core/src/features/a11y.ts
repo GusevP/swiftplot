@@ -42,10 +42,9 @@ export function accessible(t: Grouped): Feature {
     let at: { k: Mark; row: number } | null = null;
     let [left, right, top, bottom] = [0, 0, 0, 0];
     let said = '';
-    // In mode 'nearest' every mark that answers the row lookup is stepped row by row, as drawn.
     const rowed = t.mode === 'nearest';
     const steppable = () =>
-      chart.marks().filter(k => (rowed ? k.points : k.sampleAtX && k.label !== undefined));
+      chart.marks().filter(k => (rowed ? k.points && chart.rowed(k) : k.sampleAtX && k.label !== undefined));
     const count = (k: Mark) => (rowed ? k.points : xs(k).length);
     const pos = (k: Mark, i: number) => (rowed ? i : chart.xPx(xs(k)[i]!));
     // A row's own value, so two rows at one x read apart.
@@ -188,9 +187,10 @@ export function accessible(t: Grouped): Feature {
         chart.keyed = null;
         return chart.sync();
       }
+      if (!KEYS.includes(e.key)) return;
       // A mark with no row drawn is passed by, so a key with nowhere to go scrolls the page.
       const list = rowed ? steppable().filter(k => go(k, -1, 1, 0)) : steppable();
-      if (!KEYS.includes(e.key) || !list.length) return;
+      if (!list.length) return;
       e.preventDefault();
       const m = bounds();
       const edge = chart.size().width - m.right;
