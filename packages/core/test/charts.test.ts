@@ -7832,6 +7832,33 @@ test("a bar chart's table gives two fields of one label a column each, keeps the
   expect(next.checkVisibility()).toBe(false);
 });
 
+test("a bar chart's table keeps x in one column when the x axis's title is a series' label", () => {
+  const el = host();
+  const data = [
+    { m: 'Jan', a: 10, b: 12 },
+    { m: 'Feb', a: 20, b: 22 },
+  ];
+  barChart(el, {
+    ...A11Y_BOX,
+    data,
+    x: 'm',
+    xAxis: { label: 'Sales' },
+    y: [
+      { field: 'a', label: 'Sales' },
+      { field: 'b', label: 'Cost' },
+    ],
+    table: true,
+  });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['Sales', 'Sales', 'Cost'],
+    body: [
+      ['Jan', '10', '12'],
+      ['Feb', '20', '22'],
+    ],
+  });
+});
+
 test("a heatmap's and a pie's table head their cells and give each value a cell of its own", () => {
   const heat = host();
   heatmapChart(heat, {

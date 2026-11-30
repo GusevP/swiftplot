@@ -86,7 +86,13 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
             else o.gs.push(groups.push({ key, rs: [r] }) - 1);
           }
         });
-        return { marks, xs, at, n: groups.length, groups: groups.sort((a, b) => a.key - b.key).map(g => g.rs) };
+        return {
+          marks,
+          xs,
+          at,
+          n: groups.length,
+          groups: groups.sort((a, b) => a.key - b.key).map(g => g.rs),
+        };
       }
       const [a, b] = chart.view().x;
       const [lo, hi] = a < b ? [a, b] : [b, a];
@@ -147,17 +153,19 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
           ]);
         return [[t.xLabel?.() ?? '', ...marks.map(k => k.label!)], body];
       }
-      // Columns by header, a header met twice in one row taking a second column and a series' own label one per
-      // series; each mark's first row sets them first.
+      // Columns by header, a header met twice in one row taking a second column and a series' own value (its last
+      // cell under its label) one per series; each mark's first row sets them first.
       const keys: string[] = [];
       const heads: string[] = [];
       const place = (r: number, line: string[] = []) => {
         const k = marks[at[2 * r]!]!;
         const seen = new Map<string, number>();
-        for (const c of cellsOf(marks, at, r)) {
+        const cells = cellsOf(marks, at, r);
+        const own = cells.findLastIndex(c => c.header === k.label);
+        for (const [i, c] of cells.entries()) {
           const n = seen.get(c.header) ?? 0;
           seen.set(c.header, n + 1);
-          const key = `${n}\0${c.header}${c.header === k.label ? `\0${series(k)}` : ''}`;
+          const key = `${n}\0${c.header}${i === own ? `\0${series(k)}` : ''}`;
           let col = keys.indexOf(key);
           if (col < 0) {
             col = keys.push(key) - 1;
