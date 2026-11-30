@@ -7012,3 +7012,260 @@ test('types: an axis constant typed with the exported axis types needs no cast',
     base: 10,
   });
 });
+
+const DAU = days(3, i => ({ dau: i + 1, mau: 10 * (i + 1) }));
+const labelled = { field: 'dau', label: 'DAU' } as const;
+
+test('a series given as { field, label } shows the label in the legend, the tooltip and the default description', () => {
+  const el = host();
+  lineChart(el, { data: DAU, ...BOX, y: [labelled, 'mau'], yAxis: { domain: [0, 40] } });
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['DAU', 'mau']);
+  hover(el, 50, 50);
+  expect(tipRows(el)).toEqual(['2024-01-02', 'DAU: 2', 'mau: 20']);
+  expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe('date: DAU, mau');
+
+  const mixed = lineChart.spec({ data: DAU, y: ['mau', labelled] });
+  expect(mixed.marks.map(m => [m.label, m.group])).toEqual([
+    ['mau', 'mau'],
+    ['DAU', 'dau'],
+  ]);
+  expect(mixed.marks.map(m => m.color)).toEqual(
+    lineChart.spec({ data: DAU, y: ['mau', 'dau'] }).marks.map(m => m.color),
+  );
+  expect(lineChart.spec({ data: DAU, y: labelled }).y).toMatchObject({ label: 'DAU' });
+  expect(lineChart.spec({ data: DAU, y: 'mau', y2: { field: 'dau', label: 'DAU' } }).y2).toMatchObject({
+    label: 'DAU',
+  });
+});
+
+test('hidden and the legend go by the field name of a labelled series', () => {
+  const el = host();
+  const onHiddenChange = vi.fn();
+  const props = { data: DAU, ...BOX, y: [labelled, 'mau'], colors: [RED, BLUE], onHiddenChange } as const;
+  lineChart(el, { ...props, hidden: ['dau'] });
+  expect([shows(el, RED), shows(el, BLUE)]).toEqual([false, true]);
+  const toggled = host();
+  lineChart(toggled, props);
+  hideFirst(toggled);
+  expect(onHiddenChange).toHaveBeenLastCalledWith(['dau']);
+  expect([shows(toggled, RED), shows(toggled, BLUE)]).toEqual([false, true]);
+});
+
+test('a labelled series reads its own values: running totals, a log axis and y2 give the text they give unlabelled', () => {
+  const rename = (rows: (string | null)[] | undefined, from: string, to: string) =>
+    rows?.map(r => r?.replace(`${from}:`, `${to}:`));
+
+  const cumulative = (y: LineChartProps<{ date: string; v: number }[]>['y']) => {
+    const el = host();
+    lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), y, cumulative: true, ...BOX });
+    hover(el, 50, 50);
+    return tipRows(el);
+  };
+  expect(cumulative('v')).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
+  expect(cumulative({ field: 'v', label: 'Total' })).toEqual(rename(cumulative('v'), 'v', 'Total'));
+
+  const growth = [{ week: 1, users: 100.123456789012 }];
+  const logged = (y: ScatterChartProps<typeof growth>['y']) => {
+    const el = host();
+    scatterChart(el, {
+      data: growth,
+      x: 'week',
+      y,
+      ...BOX,
+      xAxis: { domain: [0, 4] },
+      yAxis: { scale: 'log', format: String, domain: [1, 1e4] },
+    });
+    hover(el, 25, 50);
+    return tipRows(el);
+  };
+  expect(logged('users')).toEqual(['users: 1, 100.123456789012']);
+  expect(logged({ field: 'users', label: 'Users' })).toEqual(rename(logged('users'), 'users', 'Users'));
+
+  const second = (y2: BarChartProps<{ name: string; p: number; q: number }[]>['y2']) => {
+    const el = host();
+    barChart(el, {
+      data: [{ name: 'a', p: 2, q: 30 }],
+      y: 'p',
+      y2,
+      ...BOX,
+      legend: false,
+      yAxis: { domain: [0, 4], format: v => `${v} h` },
+      y2Axis: { domain: [0, 40], format: v => `${v} mm` },
+    });
+    hover(el, 70, 90);
+    return tipRows(el);
+  };
+  expect(second('q')).toEqual(['a · q: 30 mm']);
+  expect(second({ field: 'q', label: 'Rain' })).toEqual(['a · Rain: 30 mm']);
+});
+
+test('two fields labelled alike stay two series, each with its own running total', () => {
+  const el = host();
+  const data = days(3, i => ({ a: i + 1, b: 10 * (i + 1) }));
+  const y = [
+    { field: 'a', label: 'Total' },
+    { field: 'b', label: 'Total' },
+  ] as const;
+  lineChart(el, { data, y, cumulative: true, ...BOX, width: 300, height: 300 });
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['Total', 'Total']);
+  hover(el, 150, 150);
+  expect(tipRows(el)).toEqual(['2024-01-02', 'Total: 3 (+2)', 'Total: 30 (+20)']);
+  expect(lineChart.spec({ data, y }).marks.map(m => m.group)).toEqual(['a', 'b']);
+});
+
+test("the tooltip's value and text get the label, and an easy chart's format one number", () => {
+  const x = Float64Array.of(0, 1, 2);
+  const y = Float64Array.of(1, 2, 3);
+  const value = vi.fn(String);
+  const text = vi.fn(String);
+  const options = {
+    ...SIZE,
+    x: { label: '', domain: [0, 2] },
+    y: { label: '', domain: [0, 4] },
+  } satisfies Partial<Options>;
+  const lined = host();
+  plot(lined, {
+    ...options,
+    marks: [line({ key: 'l', label: 'DAU', group: 'dau', x, y, color: RED })],
+    use: [tooltip({ mode: 'x', title: String, value })],
+  });
+  hover(lined, 50, 50);
+  expect(value).toHaveBeenLastCalledWith(2, 'y', 'DAU', 'dau');
+  const dotted = host();
+  plot(dotted, {
+    ...options,
+    marks: [dots({ key: 'd', label: 'DAU', group: 'dau', x, y, r: Float64Array.of(4, 4, 4), color: RED })],
+    use: [tooltip({ mode: 'nearest', text })],
+  });
+  hover(dotted, 50, 50);
+  expect(text.mock.lastCall?.[0]).toBe('DAU');
+
+  const format = vi.fn((v: number) => String(v));
+  const el = host();
+  lineChart(el, { data: DAU, ...BOX, y: [labelled, 'mau'], yAxis: { domain: [0, 40], format } });
+  format.mockClear();
+  hover(el, 50, 50);
+  expect(format.mock.calls).toEqual([[2], [20]]);
+  for (const args of format.mock.calls) expect(args).toEqual([expect.any(Number)]);
+});
+
+test('an accessor with a label is named by it; a labelled field that is not one throws as a bad name does', () => {
+  const spec = lineChart.spec({ data: DAU, y: [{ field: d => d.dau * 2, label: 'Double' }, 'mau'] });
+  expect(spec.marks.map(m => [m.label, m.group])).toEqual([
+    ['Double', 'Double'],
+    ['mau', 'mau'],
+  ]);
+  expect(lineChart.spec({ data: DAU, y: { field: d => d.dau, label: 'Daily' } }).y).toMatchObject({
+    label: 'Daily',
+  });
+
+  const messageOf = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      return (e as Error).message;
+    }
+    throw new Error('did not throw');
+  };
+  expect(messageOf(() => lineChart.spec({ data: DAU, y: { field: 'nope', label: 'Nope' } as never }))).toBe(
+    messageOf(() => lineChart.spec({ data: DAU, y: 'nope' as never })),
+  );
+  const unlabelled = messageOf(() => lineChart.spec({ data: DAU, y: { field: 'dau' } as never }));
+  expect(unlabelled).toMatch(
+    /^lineChart: y \{"field":"dau"\} .+\. The fields are date \(time\), dau \(number\), mau \(number\)\. Pass y as one of these fields\.$/,
+  );
+});
+
+test('a labelled accessor named like a field toggles apart from it, and with series the ids are the groups', () => {
+  const y = ['mau', { field: (d: (typeof DAU)[0]) => d.dau, label: 'mau' }] as const;
+  expect(lineChart.spec({ data: DAU, y }).marks.map(m => [m.label, m.group])).toEqual([
+    ['mau', 'mau'],
+    ['mau', 'mau (2)'],
+  ]);
+  const el = host();
+  const onHiddenChange = vi.fn();
+  lineChart(el, { data: DAU, y, ...BOX, colors: [RED, BLUE], onHiddenChange });
+  hideFirst(el);
+  expect(onHiddenChange).toHaveBeenLastCalledWith(['mau']);
+  hideFirst(el);
+  entriesOf(el)[1]!.click();
+  expect(onHiddenChange).toHaveBeenLastCalledWith(['mau (2)']);
+  expect([shows(el, RED), shows(el, BLUE)]).toEqual([true, false]);
+
+  const long = [
+    { x: 1, s: 'a', v: 1 },
+    { x: 1, s: 'b', v: 2 },
+  ];
+  const grouped = lineChart.spec({ data: long, x: 'x', y: { field: 'v', label: 'Value' }, series: 's' });
+  expect(grouped.marks.map(m => [m.label, m.group])).toEqual([
+    ['a', 'a'],
+    ['b', 'b'],
+  ]);
+  expect(grouped.y).toMatchObject({ label: 'Value' });
+});
+
+const LABELLED_DATA = [
+  { name: 'p', x: 1, a: 1, b: 2 },
+  { name: 'q', x: 2, a: 2, b: 1 },
+  { name: 'r', x: 3, a: 3, b: 3 },
+];
+const NUMBERS = LABELLED_DATA.map(({ x, a, b }) => ({ x, a, b }));
+const ALPHA = { field: 'a', label: 'Alpha' } as const;
+test.each([
+  ['line', (el: HTMLElement) => lineChart(el, { data: NUMBERS, ...BOX, x: 'x', y: [ALPHA, 'b'] })],
+  ['area', (el: HTMLElement) => areaChart(el, { data: NUMBERS, ...BOX, x: 'x', y: [ALPHA, 'b'] })],
+  ['bar', (el: HTMLElement) => barChart(el, { data: LABELLED_DATA, ...BOX, x: 'name', y: [ALPHA, 'b'] })],
+  ['scatter', (el: HTMLElement) => scatterChart(el, { data: NUMBERS, ...BOX, x: 'x', y: ALPHA, y2: 'b' })],
+  ['combo', (el: HTMLElement) => comboChart(el, { data: NUMBERS, ...BOX, x: 'x', lines: ALPHA, bars: 'b' })],
+  ['radar', (el: HTMLElement) => radarChart(el, { data: LABELLED_DATA, ...BOX, x: 'name', y: [ALPHA, 'b'] })],
+] as const)('%s shows the label of a labelled series in its legend', (_, draw) => {
+  const el = host();
+  draw(el);
+  expect(
+    entriesOf(el)
+      .map(e => e.textContent)
+      .sort(),
+  ).toEqual(['Alpha', 'b']);
+});
+
+test('types: a series takes { field, label } where it names a series, and nowhere else', () => {
+  type Row = { date: string; api: number; lag: number | null; note: string; open: number };
+  const rows: Row[] = [];
+  lineChart.spec({ data: rows, y: [{ field: 'api', label: 'API' }, 'lag'] });
+  lineChart.spec({ data: rows, y: { field: d => d.api, label: 'API' }, y2: { field: 'lag', label: 'Lag' } });
+  // @ts-expect-error a text field is not a y, labelled or not
+  lineChart.spec({ data: rows, y: { field: 'note', label: 'Note' } });
+  // @ts-expect-error a label is required beside the field
+  lineChart.spec({ data: rows, y: { field: 'api' } });
+  const columns = { t: [] as number[], '2024': [] as number[], name: [] as string[] };
+  lineChart.spec({ data: columns, x: 't', y: { field: '2024', label: 'This year' } });
+  // @ts-expect-error not a column of numbers
+  lineChart.spec({ data: columns, y: { field: 'name', label: 'Name' } });
+  lineChart.spec({ y: { field: 'api', label: 'API' } });
+  const later = lineChart(host(), {});
+  later.update({ data: rows, y: [{ field: 'api', label: 'API' }] });
+  areaChart.spec({ data: rows, y: [{ field: 'api', label: 'API' }] });
+  barChart.spec({ data: rows, y: { field: 'api', label: 'API' } });
+  comboChart.spec({
+    data: rows,
+    lines: { field: 'api', label: 'API' },
+    y2Bars: [{ field: 'lag', label: 'Lag' }],
+  });
+  radarChart.spec({ data: rows, x: 'note', y: [{ field: 'api', label: 'API' }] });
+  scatterChart.spec({ data: rows, y: 'note' });
+  scatterChart.spec({ data: rows, y: { field: 'note', label: 'Note' } });
+  scatterChart.spec({ data: rows, y: 'api', r: 'lag', errorBars: { low: 'lag', high: d => d.api } });
+  // @ts-expect-error r takes a field, not a labelled one
+  scatterChart.spec({ data: rows, r: { field: 'lag', label: 'Lag' } });
+  // @ts-expect-error error bounds take a field, not a labelled one
+  lineChart.spec({ data: rows, y: 'api', errorBars: { low: { field: 'lag', label: 'Lag' }, high: 'api' } });
+  barChart.spec({ data: rows, y: 'api', errorBars: { low: 'lag', high: 'api' } });
+  // @ts-expect-error error bounds take a field, not a labelled one
+  barChart.spec({ data: rows, y: 'api', errorBars: { low: 'lag', high: { field: 'api', label: 'API' } } });
+  pieChart.spec({ data: rows, value: 'api' });
+  // @ts-expect-error a pie's value is not a series
+  pieChart.spec({ data: rows, value: { field: 'api', label: 'API' } });
+  candlestickChart.spec({ data: rows, open: 'open' });
+  // @ts-expect-error a price is not a series
+  candlestickChart.spec({ data: rows, open: { field: 'open', label: 'Open' } });
+});

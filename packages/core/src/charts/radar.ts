@@ -3,45 +3,39 @@ import type { Col, Mark } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, formatNumber, namesOf } from './defaults.js';
-import { list, reader, type Field } from './fields.js';
+import { idsOf, keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
-import type { Base } from './types.js';
+import type { Base, Labelled } from './types.js';
 
-type RadarFields<R> = { x?: Field<R>; y?: Field<R> | readonly Field<R>[] };
+type RadarFields<R> = { x?: Field<R>; y?: Labelled<Field<R>> | readonly Labelled<Field<R>>[] };
 type RadarInput = Base & RadarFields<never> & { data?: unknown; max?: number; fill?: number };
 type Picked = { axes: string[]; shapes: { id: string; label: string; values: Col }[] };
 
 const NAME = 'radarChart';
 
 function pick<R>(s: Source<R>, props: RadarFields<R>): Picked {
-  const { kinds, check, noNumbers, read, numeric } = reader(s, NAME);
+  const { kinds, check, noNumbers, read, numeric, unlabel } = reader(s, NAME);
   if (!s.length) return { axes: [], shapes: [] };
   const p: RadarFields<R> =
     s.shape === 'numbers' ? { y: 'value' } : s.shape === 'pairs' ? { x: 'x', y: 'y' } : props;
-  const named = list(p.y ?? undefined);
+  const { fields: named, labels } = unlabel(list(p.y ?? undefined), () => 'y');
   const pool = check([['x', p.x], ...named.map(f => ['y', f] as const)], ['y']);
   const x = p.x ?? pool.find(f => kinds.get(f) === 'text');
   const ys = named.length ? named : pool.filter(f => kinds.get(f) === 'number');
   if (!ys.length) noNumbers('y');
   const spokes = x === undefined ? undefined : read(x, 'the accessor x', 'x');
   const nameOf = spokes && namesOf(spokes.kind, spokes.categories, [spokes.values], true);
-  const ids = new Set<Field<R>>(ys);
-  const seen = new Set<Field<R>>();
-  const idOf = (f: Field<R>, label: string) => {
-    let id = label;
-    if (typeof f !== 'string' || seen.has(f)) for (let n = 2; ids.has(id); n++) id = `${label} (${n})`;
-    ids.add(id);
-    seen.add(f);
-    return id;
-  };
+  const given = named.length ? labels : [];
+  const ids = idsOf(ys, given, i => `y${i + 1}`);
   return {
     axes: Array.from({ length: s.length }, (_, i) =>
       nameOf && Number.isFinite(spokes.values[i]) ? nameOf(spokes.values[i]!) : '',
     ),
-    shapes: ys.map((f, i) => {
-      const label = typeof f === 'string' ? f : `y${i + 1}`;
-      return { id: idOf(f, label), label, values: numeric(f, 'y', `${i + 1}`).values };
-    }),
+    shapes: ys.map((f, i) => ({
+      id: ids[i]!,
+      label: given[i] ?? (typeof f === 'string' ? f : `y${i + 1}`),
+      values: numeric(f, 'y', `${i + 1}`).values,
+    })),
   };
 }
 
@@ -50,7 +44,7 @@ const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
     if (given(p, 'label') || given(p, 'value')) throw new Error(`${NAME}: use x and y, not label and value`);
     noAxes(p, NAME);
   }
-  const picked = memo('fields', [s, p.x, ...list(p.y ?? undefined)], () => pick(s, p));
+  const picked = memo('fields', [s, p.x, ...keysOf(p.y ?? undefined)], () => pick(s, p));
   const { axes, shapes } = picked;
   const colors = colorsFor(theme, p.colors, shapes.length);
   const marks = memo('marks', [picked, p.max, p.fill, ...colors], (): Mark[] => {

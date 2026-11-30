@@ -61,14 +61,20 @@ describe('extract()', () => {
     ]);
   });
 
-  test("y takes one field or a list, and scatterChart's y one field", () => {
+  test("y takes one field or a list, each maybe labelled, and scatterChart's y one field", () => {
+    const rows = 'NumberKey<R> | Accessor<R> | { field: NumberKey<R> | Accessor<R>; label: string }';
+    const columns = 'NumberColumn<C> | { field: NumberColumn<C>; label: string }';
     expect(types(entry('lineChart', 'y'))).toEqual({
-      rows: 'NumberKey<R> | Accessor<R> | readonly (NumberKey<R> | Accessor<R>)[]',
-      columns: 'NumberColumn<C> | readonly NumberColumn<C>[]',
+      rows: `${rows} | readonly (${rows})[]`,
+      columns: `${columns} | readonly (${columns})[]`,
     });
     expect(types(entry('scatterChart', 'y'))).toEqual({
-      rows: 'Name<R> | Accessor<R>',
-      columns: 'Name<C>',
+      rows: 'Name<R> | Accessor<R> | { field: Name<R> | Accessor<R>; label: string }',
+      columns: 'Name<C> | { field: Name<C>; label: string }',
+    });
+    expect(types(entry('barChart', 'errorBars'))).toMatchObject({
+      rows: 'ErrorBars<NumberKey<R> | Accessor<R>>',
+      columns: 'ErrorBars<NumberColumn<C>>',
     });
     expect(entry('scatterChart', 'y')!.lines[0]!.description).toMatch(/one y field/);
     expect(types(entry('scatterChart', 'r'))).toEqual({

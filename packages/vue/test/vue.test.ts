@@ -712,6 +712,27 @@ test('v-model:hidden follows a legend click and hides the series; unbound, the l
   expect(anyRed(free.el)).toBe(false);
 });
 
+test('a y given as { field, label } shows the label in the legend, and v-model:hidden gives its field', async () => {
+  const data = rows(() => 0.5).map(r => ({ ...r, b: 0.25 }));
+  const hidden = ref<string[]>();
+  const r = mount(LineChart, () => ({
+    data,
+    y: [{ field: 'a', label: 'Alpha' }, 'b'],
+    legend: true,
+    width: 100,
+    height: 100,
+    ...look,
+    colors: ['#ff0000', '#0000ff'],
+    hidden: hidden.value,
+    'onUpdate:hidden': (h: string[]) => (hidden.value = h),
+  }));
+  expect(entriesOf(r.el).map(e => e.textContent)).toEqual(['Alpha', 'b']);
+  const entry = entriesOf(r.el)[0]!;
+  entry.dispatchEvent(new MouseEvent('click', middleOf(entry)));
+  await settle();
+  expect(hidden.value).toEqual(['a']);
+});
+
 test('v-model:pointer follows the hover and setting it shows the tooltip', async () => {
   const pointer = ref<{ x: number } | null>();
   const r = mount(LineChart, () => ({

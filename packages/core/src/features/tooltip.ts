@@ -23,11 +23,25 @@ export type TooltipOptions =
       text: (label: string, x: number, y: number, row?: number) => string;
     };
 
+type Mode<M> = Extract<TooltipOptions, { mode: M }>;
+/** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
+export type Grouped =
+  | (Omit<Mode<'x'>, 'value'> & {
+      value: (y: number, axis: 'y' | 'y2', label: string, group: string) => string;
+    })
+  | (Omit<Mode<'nearest'>, 'text'> & {
+      text: (label: string, x: number, y: number, row: number | undefined, group: string) => string;
+    });
+
 type Row = { text: string; color?: string };
 
 const FOCUS_PX = 30;
 
 export function tooltip(t: TooltipOptions): Feature {
+  return grouped(t);
+}
+
+export function grouped(t: Grouped): Feature {
   return chart => {
     const { root, doc } = chart;
     const cross = chart.layer('div', 'display:none;border-left:1px dashed');
@@ -107,7 +121,13 @@ export function tooltip(t: TooltipOptions): Feature {
         const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
         const { label = '', color } = part ?? hit.mark;
         const on = chart.yAxis(hit.mark);
-        const text = t.text(label, chart.real('x', hit.x), chart.real(on, hit.value ?? hit.y), hit.row);
+        const text = t.text(
+          label,
+          chart.real('x', hit.x),
+          chart.real(on, hit.value ?? hit.y),
+          hit.row,
+          hit.mark.group ?? label,
+        );
         show(chart.xPx(hit.x), chart.yPx(hit.y, on), [{ text, color: hit.color ?? color }]);
         return;
       }
@@ -133,7 +153,7 @@ export function tooltip(t: TooltipOptions): Feature {
             : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
         if (k.label !== undefined) {
           rows.push({
-            text: `${k.label}: ${value === undefined ? '–' : t.value(value, on, k.label)}`,
+            text: `${k.label}: ${value === undefined ? '–' : t.value(value, on, k.label, k.group ?? k.label)}`,
             color: k.color,
           });
         }

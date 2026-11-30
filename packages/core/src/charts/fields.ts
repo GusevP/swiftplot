@@ -1,11 +1,12 @@
 import type { Col } from '../types.js';
 import type { Accessor, Column, Kind, Source } from './source.js';
+import type { Labelled } from './types.js';
 
 export type Field<R> = string | Accessor<R>;
 export type FieldProps<R> = {
   x?: Field<R>;
-  y?: Field<R> | readonly Field<R>[];
-  y2?: Field<R> | readonly Field<R>[];
+  y?: Labelled<Field<R>> | readonly Labelled<Field<R>>[];
+  y2?: Labelled<Field<R>> | readonly Labelled<Field<R>>[];
   series?: Field<R>;
   r?: number | Field<R>;
   errorBars?: { low: Field<R>; high: Field<R>; axis?: 'x' | 'y' };
@@ -14,7 +15,17 @@ export type FieldProps<R> = {
   roles?: readonly string[];
 };
 export type Family = 'xy' | 'scatter';
-export type Series = { name: string; x: Col; y: Col; r?: Col; low?: Col; high?: Col; yAxis?: 'y2' };
+/** name is the series' id, which `hidden` and the lookups go by; label, where given, is what is shown for it. */
+export type Series = {
+  name: string;
+  label?: string;
+  x: Col;
+  y: Col;
+  r?: Col;
+  low?: Col;
+  high?: Col;
+  yAxis?: 'y2';
+};
 export type Assigned = {
   x: { label: string; kind: Kind | 'index'; categories?: string[] };
   y: { label: string; categories?: string[] };
@@ -32,6 +43,33 @@ export const list = <T>(f: T | readonly T[] | undefined): readonly T[] =>
   f === undefined ? [] : Array.isArray(f) ? f : [f as T];
 
 const quote = (f: string) => `"${f}"`;
+
+/** What a list of labelled fields gives a memo: field and label apart, as an inline object is new on every update. */
+export const keysOf = <F>(f: Labelled<F> | readonly Labelled<F>[] | undefined) =>
+  list(f).flatMap(g => (isLabelled(g) ? [g.field, g.label] : [g, undefined]));
+
+const isLabelled = <F>(f: Labelled<F>): f is { field: F; label: string } =>
+  typeof f === 'object' && f !== null;
+
+/** A series' id: a field's name the first time, else its label or `unnamed`, numbered as `label (2)` when taken. */
+export function idsOf<R>(
+  fields: readonly Field<R>[],
+  labels: readonly (string | undefined)[],
+  unnamed: (i: number, taken: ReadonlySet<string>) => string,
+): string[] {
+  const taken = new Set(fields.filter(f => typeof f === 'string'));
+  const seen = new Set<Field<R>>();
+  return fields.map((f, i) => {
+    const first = typeof f === 'string' && !seen.has(f);
+    seen.add(f);
+    if (first) return f;
+    const base = typeof f === 'string' ? f : (labels[i] ?? unnamed(i, taken));
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base} (${n})`;
+    taken.add(id);
+    return id;
+  });
+}
 
 export function reader<R>(s: Source<R>, name: string) {
   const own = <T>(read: () => T): T => {
@@ -126,7 +164,20 @@ export function reader<R>(s: Source<R>, name: string) {
     }
     return c;
   };
-  return { kinds, fail, check, noNumbers, sole, read, numeric };
+  /** The fields of a list that may label them, and the labels apart. */
+  const unlabel = (fs: readonly Labelled<Field<R>>[], role: (i: number) => string) => {
+    const labels = fs.map((f, i) => {
+      if (!isLabelled(f)) return undefined;
+      if (s.length && (typeof f.label !== 'string' || !['string', 'function'].includes(typeof f.field)))
+        fail(
+          `${role(i)} ${JSON.stringify(f)} is not a field, an accessor or { field, label }`,
+          `${role(i)} as one of these fields`,
+        );
+      return f.label;
+    });
+    return { fields: fs.map(f => (isLabelled(f) ? f.field : f)), labels };
+  };
+  return { kinds, fail, check, noNumbers, sole, read, numeric, unlabel };
 }
 
 export function assign<R>(
@@ -142,14 +193,14 @@ export function assign<R>(
       : s.shape === 'pairs'
         ? { xAxis: props.xAxis, x: 'x', y: 'y' }
         : props;
-  const { kinds, fail, check, noNumbers, read, numeric } = reader(s, name);
-  const named = list(p.y);
-  const named2 = list(p.y2);
+  const { kinds, fail, check, noNumbers, read, numeric, unlabel } = reader(s, name);
   const role = (i: number, otherwise: string) => p.roles?.[i] ?? otherwise;
-  const labelled = (fs: readonly Field<R>[]) => ({
-    label: fs.length === 1 && typeof fs[0] === 'string' ? fs[0] : '',
+  const { fields: named, labels } = unlabel(list(p.y), i => role(i, 'y'));
+  const { fields: named2, labels: labels2 } = unlabel(list(p.y2), i => role(named.length + i, 'y2'));
+  const labelled = (fs: readonly Field<R>[], ls: readonly (string | undefined)[]) => ({
+    label: fs.length === 1 ? (ls[0] ?? (typeof fs[0] === 'string' ? fs[0] : '')) : '',
   });
-  const second = named2.length ? { y2: labelled(named2) } : {};
+  const second = named2.length ? { y2: labelled(named2, labels2) } : {};
   if (!s.length) return { x: { label: '', kind: 'index' }, y: { label: '' }, ...second, ys: [] };
   const r = family === 'scatter' && typeof p.r !== 'number' ? p.r : undefined;
   const roles: [string, Field<R> | undefined][] = [
@@ -208,12 +259,11 @@ export function assign<R>(
     (f, i): f is Field<R> & string => typeof f === 'string' && named2.indexOf(f) !== i,
   );
   if (again !== undefined) fail(`${quote(again)} is named twice in y2`, 'it once');
-  const taken = new Set(drawn.filter(f => typeof f === 'string'));
-  const names = drawn.map((f, i) => {
-    if (typeof f === 'string') return f;
+  const yLabels = ys === named ? labels : [];
+  const shown = [...yLabels, ...labels2];
+  const names = idsOf(drawn, shown, (i, taken) => {
     let n = i + 1;
     while (taken.has(`y${n}`)) n++;
-    taken.add(`y${n}`);
     return `y${n}`;
   });
   const yColumns = drawn.map((f, i) =>
@@ -242,8 +292,9 @@ export function assign<R>(
   for (let i = 0; i < s.length; i++)
     if (Number.isFinite(xs[i]) && (!rColumn || Number.isFinite(rColumn[i]))) kept.push(i);
   const at = (c: Col, rows: number[]) => (rows.length === s.length ? c : Float64Array.from(rows, i => c[i]!));
-  const series = (label: string, rows: number[], y: Col): Series => ({
-    name: label,
+  const series = (id: string, rows: number[], y: Col, label?: string): Series => ({
+    name: id,
+    ...(label !== undefined && { label }),
     x: at(xs, rows),
     y: at(y, rows),
     ...(rColumn && { r: at(rColumn, rows) }),
@@ -254,7 +305,7 @@ export function assign<R>(
   let order: Set<number> | undefined;
   if (p.series === undefined)
     out = names.map((n, i) => ({
-      ...series(n, kept, yColumns[i]!.values),
+      ...series(n, kept, yColumns[i]!.values, shown[i]),
       ...(i >= ys.length && { yAxis: 'y2' as const }),
     }));
   else {
@@ -277,7 +328,7 @@ export function assign<R>(
       kind: xColumn?.kind ?? 'index',
       ...(xColumn?.categories && { categories: xColumn.categories }),
     },
-    y: { ...labelled(ys), ...(yCategories && { categories: yCategories }) },
+    y: { ...labelled(ys, yLabels), ...(yCategories && { categories: yCategories }) },
     ...second,
     ys: out,
     ...(p.series === undefined && kept.length < s.length && { rows: kept }),

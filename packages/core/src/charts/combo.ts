@@ -1,15 +1,17 @@
 import { easyChart, given } from './build.js';
 import type { Build } from './controller.js';
-import { list, reader, type Field } from './fields.js';
+import { keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
-import type { Axes, Base, ComboProps, Overlays, ScaledAxes } from './types.js';
+import type { Axes, Base, ComboProps, Labelled, Overlays, ScaledAxes } from './types.js';
 import { xy } from './xy.js';
 
 const NAME = 'comboChart';
 const ROLES = ['lines', 'bars', 'y2Lines', 'y2Bars'] as const;
 const LISTED = 'lines, bars, y2Lines and y2Bars';
 
-type ComboFields<R> = { x?: Field<R> } & { [K in (typeof ROLES)[number]]?: Field<R> | readonly Field<R>[] };
+type ComboFields<R> = { x?: Field<R> } & {
+  [K in (typeof ROLES)[number]]?: Labelled<Field<R>> | readonly Labelled<Field<R>>[];
+};
 type ComboInput = Axes &
   ScaledAxes &
   Overlays &
@@ -19,10 +21,10 @@ type ComboInput = Axes &
 
 function check<R>(s: Source<R>, p: ComboFields<R>) {
   if (!s.length) return;
-  const { fail } = reader(s, NAME);
+  const { fail, unlabel } = reader(s, NAME);
   if (s.shape)
     fail('a list of numbers or pairs has no fields to name', `rows or columns with fields for ${LISTED}`);
-  const named = ROLES.flatMap(k => list(p[k]).map(f => [k, f] as const));
+  const named = ROLES.flatMap(k => unlabel(list(p[k]), () => k).fields.map(f => [k, f] as const));
   if (!named.length) fail(`none of ${LISTED} is given`, 'at least one of them as a field of numbers');
   const seen = new Map<string, string>();
   for (const [role, f] of named) {
@@ -41,7 +43,7 @@ const build: Build<ComboInput> = (p, context) => {
   if (s.length)
     for (const k of ['y', 'y2', 'series', 'errorBars'])
       if (given(p, k)) throw new Error(`${NAME}: use ${LISTED}, not ${k}`);
-  memo('checked', [s, ...ROLES.flatMap(k => [k, ...list(p[k])])], () => check(s, p));
+  memo('checked', [s, ...ROLES.flatMap(k => [k, ...keysOf(p[k])])], () => check(s, p));
   const roles = ROLES.flatMap(k => list(p[k]).map(() => k));
   return drawn(
     {

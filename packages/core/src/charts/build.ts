@@ -1,6 +1,6 @@
 import { animate } from '../features/animate.js';
 import { legend } from '../features/legend.js';
-import { tooltip, type TooltipOptions } from '../features/tooltip.js';
+import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { time, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
@@ -60,9 +60,9 @@ export const featuresOf = (p: Base & Pick<Axes, 'zoom'>, listed: number) => ({
   animate: on(p.animate ?? true),
 });
 
-export const install = (f: ReturnType<typeof featuresOf>, tip: TooltipOptions): Feature[] =>
+export const install = (f: ReturnType<typeof featuresOf>, tip: Grouped): Feature[] =>
   [
-    f.tooltip && tooltip(tip),
+    f.tooltip && grouped(tip),
     f.legend && legend(f.legend),
     f.zoom && zoom(f.zoom),
     f.animate && animate(f.animate),

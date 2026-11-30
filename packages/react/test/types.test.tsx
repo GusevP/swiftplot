@@ -96,6 +96,14 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} r="note" />,
     // @ts-expect-error a number array has no field for r
     <ScatterChart data={[] as number[]} r="value" />,
+    <LineChart data={rows} y={[{ field: 'api', label: 'API' }, 'api']} />,
+    <LineChart data={columns} y={{ field: 'v', label: 'Visits' }} />,
+    // @ts-expect-error a text field is not a y, labelled or not
+    <LineChart data={rows} y={{ field: 'note', label: 'Note' }} />,
+    <ComboChart data={rows} x="date" lines={{ field: 'api', label: 'API' }} />,
+    <ScatterChart data={rows} y={{ field: 'note', label: 'Note' }} />,
+    // @ts-expect-error r takes a field, not a labelled one
+    <ScatterChart data={rows} r={{ field: 'api', label: 'API' }} />,
   ];
   expectTypeOf(elements).toBeArray();
 });

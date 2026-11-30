@@ -12,7 +12,7 @@ import type { Axis, Col, Options } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
 type AxisProps = {
-  /** The axis title; the field's name by default, none for the row index, an accessor or several y fields. */
+  /** The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields. */
   label?: string;
 };
 export type YAxisProps = AxisProps & {
@@ -186,6 +186,8 @@ type NumberColumn<C, N = number> = {
 
 export type Field<R> = Name<R> | Accessor<R>;
 export type YField<R> = NumberKey<R> | Accessor<R>;
+/** A series' field, or the field with the label the legend, the tooltip and the axis title show for it. */
+export type Labelled<F> = F | { field: F; label: string };
 
 /** The pairs tuple lets an array literal of pairs be inferred as tuples rather than as rows. */
 export type Input = Data | readonly (readonly [unknown, unknown])[];
@@ -197,10 +199,10 @@ export type RowProps<R> = Axes &
     data?: readonly R[] | null;
     /** The x field, by name or as an accessor `(row, index) => value`; guessed when left out. */
     x?: Field<R>;
-    /** The field or fields of numbers drawn, one series each, by name or accessor; guessed when left out. */
-    y?: OneOrMore<YField<R>>;
-    /** The field or fields of numbers drawn against a right-hand axis, one more series each, by name or accessor; never guessed, and not with `series` or `errorBars`. */
-    y2?: OneOrMore<YField<R>>;
+    /** The field or fields of numbers drawn, one series each, by name or accessor, or as `{ field, label }` to name the series; guessed when left out. */
+    y?: OneOrMore<Labelled<YField<R>>>;
+    /** The field or fields of numbers drawn against a right-hand axis, one more series each, by name or accessor, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`. */
+    y2?: OneOrMore<Labelled<YField<R>>>;
     /** For long data, the field whose distinct values each give a series. */
     series?: Field<R>;
   };
@@ -211,10 +213,10 @@ export type ColumnProps<C> = Axes &
     data?: C | null;
     /** The x column, by name; guessed when left out. */
     x?: Name<C>;
-    /** The column or columns of numbers drawn, one series each; guessed when left out. */
-    y?: OneOrMore<NumberColumn<C>>;
-    /** The column or columns of numbers drawn against a right-hand axis, one more series each; never guessed, and not with `series` or `errorBars`. */
-    y2?: OneOrMore<NumberColumn<C>>;
+    /** The column or columns of numbers drawn, one series each, or as `{ field, label }` to name the series; guessed when left out. */
+    y?: OneOrMore<Labelled<NumberColumn<C>>>;
+    /** The column or columns of numbers drawn against a right-hand axis, one more series each, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`. */
+    y2?: OneOrMore<Labelled<NumberColumn<C>>>;
     /** For long data, the column whose distinct values each give a series. */
     series?: Name<C>;
   };
@@ -237,8 +239,8 @@ type LooseProps = Axes &
   Base & {
     data?: null;
     x?: string;
-    y?: OneOrMore<string>;
-    y2?: OneOrMore<string>;
+    y?: OneOrMore<Labelled<string>>;
+    y2?: OneOrMore<Labelled<string>>;
     series?: string;
   };
 
@@ -274,6 +276,8 @@ export type ErrorBarsOn<F> = ErrorBars<F> & {
   /** The axis low and high are values on, the bars running along it. @default 'x' with a text y, else 'y' */
   axis?: 'x' | 'y';
 };
+/** One field of numbers as `y` takes it, without a label. */
+type SeriesField<D> = NonNullable<Exclude<Props<D>['y'], readonly unknown[] | { label: string }>>;
 export type LineProps<D> = Props<D> &
   ScaledAxes &
   Overlays &
@@ -283,7 +287,7 @@ export type LineProps<D> = Props<D> &
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. */
-    errorBars?: ErrorBars<NonNullable<Exclude<Props<D>['y'], readonly unknown[]>>>;
+    errorBars?: ErrorBars<SeriesField<D>>;
   };
 export type AreaProps<D> = Props<D> &
   Overlays &
@@ -300,7 +304,7 @@ export type BarProps<D> = Props<D> &
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour; takes one y, and no stacked series. */
-    errorBars?: ErrorBars<NonNullable<Exclude<Props<D>['y'], readonly unknown[]>>>;
+    errorBars?: ErrorBars<SeriesField<D>>;
   };
 type NotNumbersOrText<D> = [D] extends [readonly (infer R)[]]
   ? Exclude<Name<R>, NumberKey<R, number | string>>
@@ -313,18 +317,18 @@ export type ScatterProps<D> = {
 } & Omit<Props<D>, 'y'> &
   ScaledAxes &
   Overlays & {
-    /** The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor; the next number field when left out. A text y takes only `label` from `yAxis`. */
-    y?: Exclude<Props<D>['x'], NotNumbersOrText<D>>;
+    /** The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`. */
+    y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
     /** A tick is an upright line that answers no tooltip, click or selection, and takes no `ring` and no field of `r`. @default 'dot' */
     shape?: 'dot' | 'tick';
     /** The dot radius in CSS pixels, or a field of radii, where a row with a missing r is dropped; how far a tick reaches above and below its point. @default 4 */
-    r?: number | NonNullable<Exclude<Props<D>['y'], readonly unknown[]>>;
+    r?: number | SeriesField<D>;
     /** The dots' opacity, from 0 to 1. @default 1 */
     alpha?: number;
     /** Draws each dot as a ring of its colour this many CSS pixels wide; filled when left out. */
     ring?: number;
     /** A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. */
-    errorBars?: ErrorBarsOn<NonNullable<Exclude<Props<D>['y'], readonly unknown[]>>>;
+    errorBars?: ErrorBarsOn<SeriesField<D>>;
   };
 
 export type PartRowProps<R> = Base & {
@@ -401,16 +405,16 @@ export type RadarRowProps<R> = Base & {
   data?: readonly R[] | null;
   /** The field that names each spoke, by name or as an accessor `(row, index) => value`; the first text field when left out. */
   x?: Field<R>;
-  /** The field or fields of numbers drawn, one shape each, by name or accessor; every number field left when left out. */
-  y?: OneOrMore<YField<R>>;
+  /** The field or fields of numbers drawn, one shape each, by name or accessor, or as `{ field, label }` to name the shape; every number field left when left out. */
+  y?: OneOrMore<Labelled<YField<R>>>;
 };
 export type RadarColumnProps<C> = Base & {
   /** An object of columns, arrays or typed arrays of one length, a spoke per index; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column that names each spoke; the first text column when left out. */
   x?: Name<C>;
-  /** The column or columns of numbers drawn, one shape each; every number column left when left out. */
-  y?: OneOrMore<NumberColumn<C>>;
+  /** The column or columns of numbers drawn, one shape each, or as `{ field, label }` to name the shape; every number column left when left out. */
+  y?: OneOrMore<Labelled<NumberColumn<C>>>;
 };
 type PositionalRadar = { x?: never; y?: never };
 export type RadarNumberProps = Base &
@@ -423,7 +427,7 @@ export type RadarPairProps = Base &
     /** `[name, value]` pairs, one spoke each, drawn as the shape `y`; a row of any other length throws. */
     data?: readonly (readonly unknown[])[] | null;
   };
-type LooseRadarProps = Base & { data?: null; x?: string; y?: OneOrMore<string> };
+type LooseRadarProps = Base & { data?: null; x?: string; y?: OneOrMore<Labelled<string>> };
 
 export type RadarProps<D> = { data?: D | null } & (0 extends 1 & D
   ? LooseRadarProps
@@ -662,36 +666,36 @@ export type ComboRowProps<R> = ComboBase & {
   data?: readonly R[] | null;
   /** The x field, by name or as an accessor `(row, index) => value`; the first field of dates, else of text, else of numbers left, else the row index, when left out. */
   x?: Field<R>;
-  /** The field or fields of numbers drawn as lines, by name or accessor. */
-  lines?: OneOrMore<YField<R>>;
-  /** The field or fields of numbers drawn as bars, by name or accessor. */
-  bars?: OneOrMore<YField<R>>;
-  /** The field or fields of numbers drawn as lines against a right-hand axis, by name or accessor. */
-  y2Lines?: OneOrMore<YField<R>>;
-  /** The field or fields of numbers drawn as bars against a right-hand axis, by name or accessor. */
-  y2Bars?: OneOrMore<YField<R>>;
+  /** The field or fields of numbers drawn as lines, by name or accessor, or as `{ field, label }` to name the series. */
+  lines?: OneOrMore<Labelled<YField<R>>>;
+  /** The field or fields of numbers drawn as bars, by name or accessor, or as `{ field, label }` to name the series. */
+  bars?: OneOrMore<Labelled<YField<R>>>;
+  /** The field or fields of numbers drawn as lines against a right-hand axis, by name or accessor, or as `{ field, label }` to name the series. */
+  y2Lines?: OneOrMore<Labelled<YField<R>>>;
+  /** The field or fields of numbers drawn as bars against a right-hand axis, by name or accessor, or as `{ field, label }` to name the series. */
+  y2Bars?: OneOrMore<Labelled<YField<R>>>;
 };
 export type ComboColumnProps<C> = ComboBase & {
   /** An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The x column; the first column of dates, else of text, else of numbers left, else the row index, when left out. */
   x?: Name<C>;
-  /** The column or columns of numbers drawn as lines. */
-  lines?: OneOrMore<NumberColumn<C>>;
-  /** The column or columns of numbers drawn as bars. */
-  bars?: OneOrMore<NumberColumn<C>>;
-  /** The column or columns of numbers drawn as lines against a right-hand axis. */
-  y2Lines?: OneOrMore<NumberColumn<C>>;
-  /** The column or columns of numbers drawn as bars against a right-hand axis. */
-  y2Bars?: OneOrMore<NumberColumn<C>>;
+  /** The column or columns of numbers drawn as lines, or as `{ field, label }` to name the series. */
+  lines?: OneOrMore<Labelled<NumberColumn<C>>>;
+  /** The column or columns of numbers drawn as bars, or as `{ field, label }` to name the series. */
+  bars?: OneOrMore<Labelled<NumberColumn<C>>>;
+  /** The column or columns of numbers drawn as lines against a right-hand axis, or as `{ field, label }` to name the series. */
+  y2Lines?: OneOrMore<Labelled<NumberColumn<C>>>;
+  /** The column or columns of numbers drawn as bars against a right-hand axis, or as `{ field, label }` to name the series. */
+  y2Bars?: OneOrMore<Labelled<NumberColumn<C>>>;
 };
 type LooseComboProps = ComboBase & {
   data?: readonly never[] | null;
   x?: string;
-  lines?: OneOrMore<string>;
-  bars?: OneOrMore<string>;
-  y2Lines?: OneOrMore<string>;
-  y2Bars?: OneOrMore<string>;
+  lines?: OneOrMore<Labelled<string>>;
+  bars?: OneOrMore<Labelled<string>>;
+  y2Lines?: OneOrMore<Labelled<string>>;
+  y2Bars?: OneOrMore<Labelled<string>>;
 };
 
 export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D
