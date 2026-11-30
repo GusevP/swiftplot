@@ -39,8 +39,8 @@ export type Label = {
   x: number;
   y: number;
   text: string;
-  /** A second line under `text`, which then takes a larger font; the two are centred on y as one box. */
-  caption?: string;
+  /** The font size as a multiple of the chart's; 1 by default. */
+  scale?: number;
   /** Which edge of the text sits at x; 'center' by default. */
   align?: 'start' | 'center' | 'end';
   color?: string;

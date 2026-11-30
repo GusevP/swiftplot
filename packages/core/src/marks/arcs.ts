@@ -1,5 +1,5 @@
 import { rgba } from '../gl.js';
-import { TWO_LINES, textWidth } from '../text.js';
+import { textWidth } from '../text.js';
 import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { Path } from '../blank.js';
@@ -122,10 +122,16 @@ export function arcs(o: ArcsOptions): Mark {
         inRing([cx, cy, hole, outer, ends[i - 1] ?? 0, ends[i]!], x, y, w, h);
       const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
       const [middle, caption] = typeof given === 'object' ? [given.value, given.caption] : [given];
-      const centre =
-        !middle || (caption && 2 * hole < TWO_LINES * dpr)
-          ? []
-          : [{ x: cx, y: cy, text: middle, ...(caption && { caption }), priority: Infinity }];
+      const centre = !middle
+        ? []
+        : !caption
+          ? [{ x: cx, y: cy, text: middle, priority: Infinity }]
+          : 2 * hole < 40 * dpr
+            ? []
+            : [
+                { x: cx, y: cy - 10 * dpr, text: middle, scale: 1.5, priority: Infinity },
+                { x: cx, y: cy + 10 * dpr, text: caption, priority: Infinity },
+              ];
       const labels = [
         ...centre,
         ...(!said
