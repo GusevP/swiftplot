@@ -1273,7 +1273,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return best;
     },
     row: (k, i) => cache.get(k)?.p.row?.(i) ?? null,
-    keyed: null,
     pointer() {
       const p = o.pointer;
       if (!p || bare(o) || !drawable) return null;
@@ -1431,13 +1430,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     tell(null);
     reportHover();
   };
-  let moved: number[] = [];
-  // Before the features read it. Not for a move Chromium sends a resting mouse when the page under it changes.
-  const takeOver = (e: PointerEvent) => {
-    if (!same(moved, (moved = [e.clientX, e.clientY])) || e.type === 'pointerdown') internals.keyed = null;
-  };
-  root.addEventListener('pointerdown', takeOver, true);
-  root.addEventListener('pointermove', takeOver, true);
   // Capturing, so a child that stops its own events still holds its press; the release and the moves, too.
   root.addEventListener('pointerdown', press, true);
   root.addEventListener('pointerleave', unpoint);

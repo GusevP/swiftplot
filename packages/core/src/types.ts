@@ -453,7 +453,7 @@ export type Internals = {
    * The point the keys chose, set by the feature that steps through rows: until the user's pointer next moves it wins
    * over both pointers in the tooltip, the dimming and onHover. Asked each time, it gives null while its row is not drawn.
    */
-  keyed:
+  keyed?:
     | (() => { mark: Mark; row: number; px: number; py: number; hit: (Hit & { mark: Mark }) | null } | null)
     | null;
   /** The app's `pointer`, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */

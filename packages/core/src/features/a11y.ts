@@ -123,7 +123,14 @@ export function accessible(t: Grouped): Feature {
         hit: hit && { ...hit, mark: k },
       };
     };
-    const mark = () => {
+    let moved: number[] = [];
+    const mark = (e?: PointerEvent) => {
+      if (e) {
+        if (!e.composedPath().includes(chart.root)) return;
+        // Not for a move Chromium sends a resting mouse when the page under it changes.
+        if (e.type === 'pointerdown' || moved[0] !== e.clientX || moved[1] !== e.clientY) chart.keyed = null;
+        moved = [e.clientX, e.clientY];
+      }
       const p = chart.keyed === point && point();
       ring.style.display = p ? '' : 'none';
       if (p)
@@ -178,9 +185,9 @@ export function accessible(t: Grouped): Feature {
       }
     };
     group.addEventListener('keydown', key);
-    // After the chart's own listener, which hands the point back to a moved pointer.
-    chart.root.addEventListener('pointerdown', mark, true);
-    chart.root.addEventListener('pointermove', mark, true);
+    // On the document, so a moved pointer takes the point back before the tooltip and the chart read it, in any use order.
+    chart.doc.addEventListener('pointerdown', mark, true);
+    chart.doc.addEventListener('pointermove', mark, true);
     return {
       update() {
         group.setAttribute('aria-label', canvas.getAttribute('aria-label') ?? '');
@@ -189,8 +196,8 @@ export function accessible(t: Grouped): Feature {
       destroy() {
         if (chart.keyed === point) chart.keyed = null;
         group.removeEventListener('keydown', key);
-        chart.root.removeEventListener('pointerdown', mark, true);
-        chart.root.removeEventListener('pointermove', mark, true);
+        chart.doc.removeEventListener('pointerdown', mark, true);
+        chart.doc.removeEventListener('pointermove', mark, true);
         group.remove();
         canvas.removeAttribute('aria-hidden');
       },
