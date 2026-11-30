@@ -444,6 +444,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -1433,6 +1437,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -2330,6 +2338,10 @@
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
           "type": "boolean"
         },
         "legend": {
@@ -3294,6 +3306,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -4040,6 +4056,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -4301,6 +4321,10 @@
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
           "type": "boolean"
         },
         "legend": {
@@ -4568,6 +4592,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -4808,6 +4836,10 @@
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
           "type": "boolean"
         },
         "legend": {
@@ -5126,6 +5158,10 @@
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
           "type": "boolean"
         },
         "legend": {
@@ -5462,6 +5498,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -5759,6 +5799,10 @@
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
           "type": "boolean"
         },
         "legend": {
@@ -6296,6 +6340,10 @@
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
           "type": "boolean"
         },
         "legend": {
@@ -6949,6 +6997,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "The legend, which hides and shows series, or its options; shown with two or more series.",
           "anyOf": [
@@ -7505,6 +7557,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "Not used: the nodes are named on the chart.",
           "anyOf": [
@@ -7749,6 +7805,10 @@
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
         },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
+          "type": "boolean"
+        },
         "legend": {
           "description": "Not used: the nodes are named on the chart.",
           "anyOf": [
@@ -7958,6 +8018,10 @@
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "A \"View data\" button, hidden until it has focus, that shows the chart's values as a table.",
           "type": "boolean"
         },
         "legend": {

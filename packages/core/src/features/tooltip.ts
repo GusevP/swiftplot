@@ -29,6 +29,8 @@ type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 export type Grouped =
   | (Omit<Mode<'x'>, 'value'> & {
       value: (y: number, axis: 'y' | 'y2', label: string, group: string) => string;
+      /** The x axis's title, which heads x in a table. */
+      xLabel?: () => string;
     })
   | (Omit<Mode<'nearest'>, 'text'> & {
       text: (label: string, x: number, y: number, row: number | undefined, group: string) => string;

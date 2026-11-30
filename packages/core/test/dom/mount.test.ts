@@ -139,6 +139,18 @@ test('a Right key on the plot puts the point in the live region', () => {
   expect(el.querySelector('[aria-live]')!.textContent).toBe('0a: 0');
 });
 
+test('the data table opens and lists the rows', () => {
+  const el = host();
+  lineChart(el, { ...SIZE, data: ramp(3), x: 'x', y: 'a', table: true });
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const rows = [...el.querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent));
+  expect(rows).toEqual([
+    ['0', '0'],
+    ['1', '0.5'],
+    ['2', '1'],
+  ]);
+});
+
 test('onLayout is called with the given size', () => {
   const onLayout = vi.fn();
   lineChart(host(), { ...SIZE, data: ramp(5), onLayout });

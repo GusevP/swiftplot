@@ -91,6 +91,7 @@ const base = {
   theme: null,
   tooltip: bool,
   a11y: bool,
+  table: bool,
   legend: flag,
   animate: flag,
   dim: { type: [Number, Boolean], default: undefined },

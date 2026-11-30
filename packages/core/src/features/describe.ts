@@ -22,6 +22,17 @@ export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
 /** What row i of a mark shows, read as a sample is. */
 export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
 
+/** A labelled mark's line for this sample: its reading, else a dash, as the value. */
+export function lineOf(chart: Internals, t: Mode<'x'>, k: Mark, s: number | Sample | undefined): Line {
+  const value = reading(chart, k, s);
+  const label = k.label!;
+  return {
+    label,
+    value: value === undefined ? '–' : t.value(value, chart.yAxis(k), label, k.group ?? label),
+    color: k.color,
+  };
+}
+
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
  * shown mark with a label that reads its value at x. Every mark's reading is left in samples. The mark of
@@ -41,14 +52,7 @@ export function atX(
     if (!k.sampleAtX) continue;
     const s = k.sampleAtX(x);
     samples.set(k, s);
-    if (k.label === undefined) continue;
-    const on = chart.yAxis(k);
-    const value = reading(chart, k, k === own?.mark ? sampleOf(k, own.row) : s);
-    rows.push({
-      label: k.label,
-      value: value === undefined ? '–' : t.value(value, on, k.label, k.group ?? k.label),
-      color: k.color,
-    });
+    if (k.label !== undefined) rows.push(lineOf(chart, t, k, k === own?.mark ? sampleOf(k, own.row) : s));
   }
   return { title, rows };
 }

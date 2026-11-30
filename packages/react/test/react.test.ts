@@ -212,6 +212,15 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   expect(group(p.el)).not.toBeNull();
 });
 
+test('table reaches the chart as a LineChart prop', () => {
+  const line = (on?: boolean) =>
+    h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false, table: on });
+  const r = mount(line(true));
+  expect(r.el.querySelector('button[aria-expanded]')).not.toBeNull();
+  r.rerender(line());
+  expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
+});
+
 test('a LineChart follows the class dark on the root with no prop change', async () => {
   const r = mount(h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100 }));
   const ink = () => [...r.el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!.style.color;

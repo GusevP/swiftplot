@@ -588,6 +588,7 @@ export function xy(
           }
         : {
             mode: 'x',
+            xLabel: () => ref.current!.xLabel,
             snap: v => ref.current!.snap(v),
             title: v => ref.current!.title((shownX = v)),
             value: (v, axis, _label, id) => {

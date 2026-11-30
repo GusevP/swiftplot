@@ -34,6 +34,7 @@ import {
   sequential,
   stack,
   sunburst,
+  table,
   ticks,
   time,
   tooltip,
@@ -66,7 +67,7 @@ const marks = {
   treemap,
   zone,
 };
-const features = { a11y, animate, brush, legend, tooltip, zoom };
+const features = { a11y, animate, brush, legend, table, tooltip, zoom };
 const scales = { linear: (o: Axis): Axis => o, time, log, band, bare };
 const helpers = { bands, bin, fiveNumbers, fromLinks, fromTree, gradient, sequential, stack };
 const refs = { brand, dark, light, palette, paletteDark };

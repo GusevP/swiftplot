@@ -68,6 +68,7 @@ import {
   line,
   plot,
   sequential,
+  table as tableOf,
   time,
   tooltip,
   type Nested,
@@ -93,7 +94,7 @@ import {
   twoFrames,
   wheel,
 } from './helpers.js';
-import { groupOf, keys, said } from './keyboard.js';
+import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -7765,4 +7766,79 @@ test('mount() takes a11y() as a feature', async () => {
   groupOf(el).focus();
   await keys('{ArrowRight}');
   expect(said(el)).toEqual([String(XS[0]), 'a: 0.5']);
+});
+
+/** Each kind with table on. */
+const TABLE_KINDS: [string, unknown, object][] = [
+  ...LOCALE_KINDS.map(([name, chart, given]): [string, unknown, object] =>
+    name === 'mount'
+      ? [name, chart, { ...given, use: [tableOf(plotText)] }]
+      : [name, chart, { ...given, table: true }],
+  ),
+  ['scatterChart with ticks', scatterChart, { data: ROWS, shape: 'tick', table: true }],
+];
+
+test.each(TABLE_KINDS)('%s with table shows its data in a table', (_, chart, given) => {
+  const el = host();
+  const c = (chart as Loose)(el, { ...A11Y_BOX, ...given });
+  viewData(el).click();
+  const shown = dataOf(el)!;
+  expect(shown.body.length).toBeGreaterThan(0);
+  expect(shown.body.flat().join('|')).toMatch(/1,?234\.5|1,?000\.25/);
+  if (_ === 'mount') return;
+  c.update({ table: false });
+  expect(viewData(el)).toBeNull();
+});
+
+test("a heatmap's and a pie's table head their cells and give each value a cell of its own", () => {
+  const heat = host();
+  heatmapChart(heat, {
+    ...A11Y_BOX,
+    ...(LOCALE_KINDS.find(([n]) => n === 'heatmapChart')![2] as object),
+    table: true,
+  } as never);
+  viewData(heat).click();
+  expect(dataOf(heat)).toEqual({
+    caption: expect.any(String),
+    head: ['d', 'h', 'v'],
+    body: [
+      ['a', 'b', '1,234.5'],
+      ['b', 'b', '1,234.75'],
+    ],
+  });
+  const pie = host();
+  pieChart(pie, { ...A11Y_BOX, data: PARTS.data, label: 'n', value: 'v', table: true });
+  viewData(pie).click();
+  expect(dataOf(pie)).toEqual({
+    caption: expect.any(String),
+    head: ['n', 'v', 'share'],
+    body: [
+      ['a', '1,234.5', '34%'],
+      ['b', '2,345.75', '66%'],
+    ],
+  });
+});
+
+test('with tooltip off a time chart lists dates, and a combo with tooltip and a11y off lists every x of its series', () => {
+  const dated = host();
+  lineChart(dated, { ...A11Y_BOX, data: days(3, i => ({ v: i })), tooltip: false, table: true });
+  viewData(dated).click();
+  expect(dataOf(dated)!.head).toEqual(['date', 'v']);
+  expect(dataOf(dated)!.body).toEqual([
+    ['2024-01-01', '0'],
+    ['2024-01-02', '1'],
+    ['2024-01-03', '2'],
+  ]);
+  const combo = host();
+  const data: { date: string; a?: number; b?: number }[] = [
+    ...days(2, i => ({ a: i + 1 })),
+    ...days(3, i => ({ b: i + 10 })).slice(1),
+  ];
+  comboChart(combo, { ...A11Y_BOX, data, bars: 'a', lines: 'b', tooltip: false, a11y: false, table: true });
+  viewData(combo).click();
+  expect(dataOf(combo)!.body).toEqual([
+    ['2024-01-01', '1', ''],
+    ['2024-01-02', '2', '11'],
+    ['2024-01-03', '', '12'],
+  ]);
 });

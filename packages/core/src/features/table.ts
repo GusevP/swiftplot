@@ -1,0 +1,229 @@
+import type { Feature, Mark } from '../types.js';
+import { lineOf, nearest, reading, sampleOf, xsOf, type Cell } from './describe.js';
+import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
+
+const PAGE = 100;
+
+/**
+ * A button, hidden until it has focus, that shows the chart's values as a table over the plot: a row per x
+ * in the window shown, or in mode 'nearest' a row per row drawn, 100 rows a page.
+ */
+export function table(
+  text: TooltipOptions,
+  options: {
+    /** The button's text. @default 'View data' */
+    label?: string;
+  } = {},
+): Feature {
+  return tabled(grouping(text), options.label);
+}
+
+export function tabled(t: Grouped, label = 'View data'): Feature {
+  return chart => {
+    const { doc } = chart;
+    const button = chart.layer(
+      'button',
+      'left:4px;top:4px;z-index:102;pointer-events:auto;font:inherit;border:1px solid',
+    );
+    const panel = chart.layer(
+      'div',
+      'inset:0;z-index:101;overflow:auto;pointer-events:auto;box-sizing:border-box;padding:32px 8px 8px',
+    );
+    const nav = doc.createElement('div');
+    const [back, status, next] = [
+      doc.createElement('button'),
+      doc.createElement('span'),
+      doc.createElement('button'),
+    ];
+    let shown = doc.createElement('table');
+    nav.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px';
+    back.textContent = 'Previous';
+    next.textContent = 'Next';
+    for (const b of [button, back, next]) b.type = 'button';
+    nav.append(back, status, next);
+    panel.append(shown, nav);
+    panel.hidden = true;
+    button.textContent = label;
+    button.setAttribute('aria-expanded', 'false');
+
+    // Mode 'x': each row's x, and per mark the index of its reading there or -1. Mode 'nearest': pairs of mark and row.
+    let rows: { marks: Mark[]; xs: number[]; at: number[]; n: number } | null = null;
+    let page = 0;
+    let focused = false;
+
+    const collect = () => {
+      const marks = chart
+        .marks()
+        .filter(k => (t.mode === 'x' ? k.sampleAtX && k.label !== undefined : k.points));
+      const xs: number[] = [];
+      const at: number[] = [];
+      if (t.mode === 'nearest') {
+        marks.forEach((k, j) => {
+          for (let i = 0; i < k.points; i++) if (chart.row(k, i)) at.push(j, i);
+        });
+        return { marks, xs, at, n: at.length / 2 };
+      }
+      const [a, b] = chart.view().x;
+      const [lo, hi] = a < b ? [a, b] : [b, a];
+      const cols = marks.map(xsOf);
+      const runs = cols.map((c, j) => {
+        const run: number[] = [];
+        for (let i = 0; i < c.length; i++)
+          if (
+            c[i]! >= lo &&
+            c[i]! <= hi &&
+            Number.isFinite(reading(chart, marks[j]!, sampleOf(marks[j]!, i)))
+          )
+            run.push(i);
+        return run.sort((i, j) => c[i]! - c[j]! || i - j);
+      });
+      // A row per distinct x; an x a series reads k times gives k rows, its k-th reading on the k-th.
+      let pos = runs.map(() => 0);
+      for (;;) {
+        let x = Infinity;
+        runs.forEach((run, j) => {
+          const i = run[pos[j]!];
+          if (i !== undefined) x = Math.min(x, cols[j]![i]!);
+        });
+        if (x === Infinity) break;
+        const ends = runs.map((run, j) => {
+          let e = pos[j]!;
+          while (e < run.length && cols[j]![run[e]!] === x) e++;
+          return e;
+        });
+        const most = Math.max(...ends.map((e, j) => e - pos[j]!));
+        for (let r = 0; r < most; r++) {
+          xs.push(x);
+          runs.forEach((run, j) => at.push(pos[j]! + r < ends[j]! ? run[pos[j]! + r]! : -1));
+        }
+        pos = ends;
+      }
+      return { marks, xs, at, n: xs.length };
+    };
+
+    const lines = (from: number, to: number): [string[], string[][]] => {
+      const { marks, xs, at } = rows!;
+      const body: string[][] = [];
+      if (t.mode === 'x') {
+        for (let r = from; r < to; r++)
+          body.push([
+            // First: a title may note the x that the values after it read.
+            t.title(chart.real('x', xs[r]!)),
+            ...marks.map((k, j) => {
+              const i = at[r * marks.length + j]!;
+              return i < 0 ? '' : lineOf(chart, t, k, sampleOf(k, i)).value;
+            }),
+          ]);
+        return [[t.xLabel?.() ?? '', ...marks.map(k => k.label!)], body];
+      }
+      // Columns by header, a header met twice in one row taking a second column; each mark's first row sets them first.
+      const keys: string[] = [];
+      const place = (cells: Cell[]) => {
+        const seen = new Map<string, number>();
+        const line: string[] = [];
+        for (const c of cells) {
+          const key = `${seen.get(c.header) ?? 0}\0${c.header}`;
+          seen.set(c.header, (seen.get(c.header) ?? 0) + 1);
+          const col = keys.indexOf(key);
+          line[col < 0 ? keys.push(key) - 1 : col] = c.value;
+        }
+        return line;
+      };
+      const cellsOf = (r: number) => {
+        const k = marks[at[2 * r]!]!;
+        const placed = chart.row(k, at[2 * r + 1]!);
+        return placed ? nearest(chart, t, { ...placed, mark: k }).cells() : [];
+      };
+      for (let r = 0; r < rows!.n; r++) if (!r || at[2 * r] !== at[2 * r - 2]) place(cellsOf(r));
+      for (let r = from; r < to; r++) body.push(place(cellsOf(r)));
+      return [keys.map(k => k.slice(k.indexOf('\0') + 1)), body.map(l => keys.map((_, c) => l[c] ?? ''))];
+    };
+
+    const render = () => {
+      const { n } = rows!;
+      const pages = Math.max(1, Math.ceil(n / PAGE));
+      page = Math.min(page, pages - 1);
+      const from = page * PAGE;
+      const to = Math.min(n, from + PAGE);
+      const [headers, body] = lines(from, to);
+      const made = doc.createElement('table');
+      made.style.cssText = 'border-collapse:collapse;font:inherit;color:inherit';
+      made.createCaption().textContent = chart.canvas.getAttribute('aria-label') ?? '';
+      const cell = (row: HTMLTableRowElement, tag: 'th' | 'td', text: string) => {
+        const e = row.appendChild(doc.createElement(tag));
+        e.textContent = text;
+        e.style.cssText = 'padding:2px 8px;text-align:left;border-bottom:1px solid';
+      };
+      const head = made.createTHead().insertRow();
+      for (const h of headers) cell(head, 'th', h);
+      const tbody = made.createTBody();
+      for (const line of body) {
+        const row = tbody.insertRow();
+        for (const v of line) cell(row, 'td', v);
+      }
+      shown.replaceWith(made);
+      shown = made;
+      nav.hidden = pages < 2;
+      status.textContent = n ? `Rows ${from + 1}–${to} of ${n}` : '';
+      const [onBack, onNext] = [back.matches(':focus'), next.matches(':focus')];
+      back.disabled = page === 0;
+      next.disabled = page === pages - 1;
+      if (onNext && next.disabled) back.focus();
+      if (onBack && back.disabled) next.focus();
+      restyle();
+    };
+
+    const restyle = () => {
+      const { text, surface, border } = chart.theme();
+      button.style.clipPath = focused || rows ? '' : 'inset(50%)';
+      for (const e of [button, panel])
+        Object.assign(e.style, { color: text, background: surface, borderColor: border });
+      for (const e of shown.querySelectorAll<HTMLElement>('th, td')) e.style.borderColor = border;
+    };
+
+    const open = (on: boolean) => {
+      rows = on ? collect() : null;
+      page = 0;
+      panel.hidden = !on;
+      button.setAttribute('aria-expanded', String(on));
+      if (on) return render();
+      const empty = doc.createElement('table');
+      shown.replaceWith(empty);
+      shown = empty;
+      restyle();
+    };
+    const turn = (by: number) => () => {
+      page += by;
+      render();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !rows) return;
+      e.preventDefault();
+      open(false);
+      button.focus();
+    };
+    const focus = (on: boolean) => () => {
+      focused = on;
+      restyle();
+    };
+    button.addEventListener('click', () => open(!rows));
+    button.addEventListener('focus', focus(true));
+    button.addEventListener('blur', focus(false));
+    back.addEventListener('click', turn(-1));
+    next.addEventListener('click', turn(1));
+    button.addEventListener('keydown', escape);
+    panel.addEventListener('keydown', escape);
+    restyle();
+    return {
+      update() {
+        if (!rows) return restyle();
+        rows = collect();
+        render();
+      },
+      destroy() {
+        button.remove();
+        panel.remove();
+      },
+    };
+  };
+}

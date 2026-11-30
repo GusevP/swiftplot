@@ -44,6 +44,7 @@ deepStrictEqual(
     'sequential',
     'stack',
     'sunburst',
+    'table',
     'ticks',
     'time',
     'tooltip',

@@ -1,4 +1,5 @@
 import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import {
   a11y,
@@ -37,6 +38,7 @@ import {
   sequential,
   stack,
   sunburst,
+  table,
   ticks,
   time,
   tooltip,
@@ -69,7 +71,7 @@ import {
   nextFrame,
   tipOf,
 } from './helpers.js';
-import { groupOf, keys, said } from './keyboard.js';
+import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
 const RED = '#ff0000';
 const frame = {
@@ -12965,4 +12967,137 @@ test('a11y() over a mark that answers neither lookup keeps the labelled group, w
   expect(await keys('{End}')).toBe(false);
   expect(said(el)).toEqual([]);
   expect(ringAt(el)).toBeNull();
+});
+
+const ab = () => [
+  line({ x: [0, 5, 10], y: [0.25, 0.5, 0.75], color: RED, label: 'a' }),
+  line({ x: [0, 10], y: [1, 0], color: RED, label: 'b', group: 'b' }),
+];
+
+test('table() is a button in the tab order, hidden until focused, that shows the values by x and closes on a second press or Escape', async () => {
+  const el = host();
+  plot(el, { ...frame, description: 'Orders', marks: ab(), use: [table(xText)] });
+  const button = viewData(el);
+  expect(button.textContent).toBe('View data');
+  expect(getComputedStyle(button).clipPath).toBe('inset(50%)');
+  expect(dataOf(el)).toBeNull();
+  const before = el.parentNode!.insertBefore(document.createElement('button'), el);
+  before.focus();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(button);
+  expect(getComputedStyle(button).clipPath).toBe('none');
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)).toEqual({
+    caption: 'Orders',
+    head: ['', 'a', 'b'],
+    body: [
+      ['x=0', '0.25', '1.00'],
+      ['x=5', '0.50', ''],
+      ['x=10', '0.75', '0.00'],
+    ],
+  });
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)).toBeNull();
+  expect(document.activeElement).toBe(button);
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)).not.toBeNull();
+  await userEvent.keyboard('{Escape}');
+  expect(dataOf(el)).toBeNull();
+  expect(document.activeElement).toBe(button);
+  before.focus();
+  expect(getComputedStyle(button).clipPath).toBe('inset(50%)');
+});
+
+test('table() takes its button text from label, and a formatter text goes whole into one cell', () => {
+  const el = host();
+  const odd = { mode: 'x', title: () => '1,5: ok', value: () => '1,5: ok' } as const;
+  plot(el, { ...frame, marks: ab(), use: [table(odd, { label: 'Numbers' })] });
+  expect(viewData(el).textContent).toBe('Numbers');
+  viewData(el).click();
+  expect(dataOf(el)!.body[0]).toEqual(['1,5: ok', '1,5: ok', '1,5: ok']);
+});
+
+test('table() shows 100 rows a page with previous and next, the window shown, no hidden series and no rows without data', () => {
+  const el = host();
+  let internals!: Internals;
+  const n = 250;
+  const long = line({
+    x: Array.from({ length: n }, (_, i) => i),
+    y: Array.from({ length: n }, () => 0.5),
+    color: RED,
+    label: 'a',
+  });
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [long, line({ x: [0, 1], y: [0, 0], color: RED, label: 'b', group: 'b' })],
+    hidden: ['b'],
+    use: [table(xText), grab(c => (internals = c))],
+  });
+  viewData(el).click();
+  const nav = (name: string) => [...el.querySelectorAll('button')].find(b => b.textContent === name)!;
+  const firsts = () => dataOf(el)!.body.map(r => r[0]);
+  expect(dataOf(el)!.head).toEqual(['', 'a']);
+  expect(dataOf(el)!.body).toHaveLength(100);
+  expect(nav('Previous').disabled).toBe(true);
+  nav('Next').click();
+  expect(firsts()[0]).toBe('x=100');
+  nav('Next').click();
+  expect(firsts()).toEqual(Array.from({ length: 50 }, (_, i) => `x=${200 + i}`));
+  expect(nav('Next').disabled).toBe(true);
+  nav('Previous').click();
+  expect(firsts()[0]).toBe('x=100');
+  internals.propose({ x: [2, 4] });
+  expect(firsts()).toEqual(['x=2', 'x=3', 'x=4']);
+  expect(nav('Next').closest('[hidden]')).not.toBeNull();
+  chart.update({ marks: [] });
+  expect(dataOf(el)!.body).toEqual([]);
+});
+
+test("table() with an app's own text in mode nearest shows that text in one cell a row", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [dots({ x: [2, 8], y: [0.5, 0.25], r: [3, 3], color: RED })],
+    use: [table(nearText)],
+  });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({ head: [''], body: [[' 2 0.5 row 0'], [' 8 0.25 row 1']] });
+});
+
+test('table() formats nothing while closed, a page of rows when opened and one more page for next', () => {
+  const el = host();
+  const n = 100_000;
+  const value = vi.fn((y: number) => y.toFixed(2));
+  const title = vi.fn((x: number) => `x=${x}`);
+  const xs = Float64Array.from({ length: n }, (_, i) => i);
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [line({ x: xs, y: new Float64Array(n).fill(0.5), color: RED, label: 'a' })],
+    use: [table({ mode: 'x', title, value })],
+  });
+  chart.update({ y: { domain: [0, 2], label: '' } });
+  expect(value.mock.calls.length + title.mock.calls.length).toBe(0);
+  viewData(el).click();
+  expect(value).toHaveBeenCalledTimes(100);
+  expect(title).toHaveBeenCalledTimes(100);
+  [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
+  expect(value).toHaveBeenCalledTimes(200);
+  expect(dataOf(el)!.body[0]).toEqual(['x=100', '0.50']);
+});
+
+test('table() gives an x a series reads twice two rows, each reading on its own row and none under another x', () => {
+  const el = host();
+  const a = line({ x: [1, 1, 3], y: [0.1, 0.2, 0.3], color: RED, label: 'A' });
+  const b = line({ x: [2, 3], y: [0.5, 0.6], color: RED, label: 'B', group: 'B' });
+  plot(el, { ...frame, marks: [a, b], use: [table(xText)] });
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([
+    ['x=1', '0.10', ''],
+    ['x=1', '0.20', ''],
+    ['x=2', '', '0.50'],
+    ['x=3', '0.30', '0.60'],
+  ]);
 });

@@ -3,6 +3,7 @@ export { a11y } from './features/a11y.js';
 export { animate } from './features/animate.js';
 export { brush } from './features/brush.js';
 export { legend } from './features/legend.js';
+export { table } from './features/table.js';
 export { tooltip } from './features/tooltip.js';
 export { zoom } from './features/zoom.js';
 export { arcs } from './marks/arcs.js';

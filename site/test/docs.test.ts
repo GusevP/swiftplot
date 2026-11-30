@@ -7,6 +7,7 @@ const axes = ['Axis', 'BandAxis', 'LogAxis', 'TimeAxis', 'Nested'];
 const helpers = [
   'plot',
   'a11y',
+  'table',
   'band',
   'bare',
   'sequential',
