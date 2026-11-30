@@ -20,7 +20,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { bind } from '../src/bind.js';
-import { LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
+import { BarChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
 import {
   act,
   callsWith,
@@ -1143,6 +1143,25 @@ test('children given while the chart has no room or failed to mount show once it
   expect(spot(failed.el, 'b')).toBeNull();
   failed.rerender(h(LineChart<Row[]>, { ...props, data: rows(() => 0.5) }));
   near(spot(failed.el, 'b'), [100, 50]);
+});
+
+test('without a 2D context a hidden chart with a numeric size waits for its parent to show', async () => {
+  const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  onTestFinished(() => spy.mockRestore());
+  const hidden = host();
+  hidden.style.display = 'none';
+  const onLayout = vi.fn();
+  const data = [{ name: 'a', visits: 1 }];
+  const r = mount(
+    h(BarChart<typeof data>, { data, x: 'name', y: 'visits', width: 400, height: 200, onLayout }),
+    hidden,
+  );
+  await settle();
+  expect(onLayout).not.toHaveBeenCalled();
+  hidden.style.display = '';
+  await settle();
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
+  expect(canvasOf(r.el).style.width).toBe('400px');
 });
 
 test('children for another frame, given as the chart loses its room, wait for the layout of that frame', async () => {
