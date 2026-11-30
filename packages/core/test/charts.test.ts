@@ -7595,6 +7595,12 @@ test('a slice gives its name, value and share as cells, and a heatmap cell its c
     { header: 'visits', value: '1' },
     { header: 'share', value: '50\u00a0%' },
   ]);
+  const thirds = textOf(pieBuild as Build<never>, { data: [1, 6, 1] });
+  if (thirds.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(thirds.cells!('', 0.5, 0.5, 0, 'value')[2]).toEqual({ header: 'share', value: '12%' });
+  const huge = textOf(pieBuild as Build<never>, { data: [Number.MAX_VALUE, Number.MAX_VALUE] });
+  if (huge.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(huge.cells!('', 0.5, 0.5, 0, 'value')[2]).toEqual({ header: 'share', value: '50%' });
   const cells = textOf(heatmapBuild as Build<never>, {
     data: [{ d: 'a', h: 'b', v: 1234.5 }],
     x: 'd',

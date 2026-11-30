@@ -47,22 +47,27 @@ export type ArcsOptions = {
   group?: string;
 };
 
+/** Where each slice ends, as a share of the turn; the last entry is 1 unless every value is 0. */
+export function sliceEnds(values: Col): Float64Array {
+  const n = values.length;
+  const ends = new Float64Array(n);
+  // Shares are summed as fractions of the largest value: the values themselves can overflow.
+  let most = 0;
+  for (let i = 0; i < n; i++) most = Math.max(most, worth(values[i]));
+  let total = 0;
+  for (let i = 0; i < n; i++) ends[i] = total += worth(values[i]) / (most || 1);
+  for (let i = 0; i < n; i++) ends[i]! /= total || 1;
+  return ends;
+}
+
+const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0);
+
 export function arcs(o: ArcsOptions): Mark {
   const { values, colors, inner = 0, alpha = 1 } = o;
   const n = values.length;
-  // Where each slice ends, as a share of the turn; the last entry is 1 unless every value is 0.
-  const ends = new Float64Array(n);
-  const worth = (i: number) => (values[i]! > 0 && Number.isFinite(values[i]) ? values[i]! : 0);
-  // Shares are summed as fractions of the largest value: the values themselves can overflow.
-  let most = 0;
-  for (let i = 0; i < n; i++) most = Math.max(most, worth(i));
-  let [total, sum] = [0, 0];
-  for (let i = 0; i < n; i++) {
-    const w = worth(i);
-    ends[i] = total += w / (most || 1);
-    sum += w;
-  }
-  for (let i = 0; i < n; i++) ends[i]! /= total || 1;
+  const ends = sliceEnds(values);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += worth(values[i]);
   let wide = 0;
   for (let i = 0; i < n; i++) wide += +(ends[i]! > (ends[i - 1] ?? 0));
   const shade = (i: number) => colors[i % colors.length] ?? '#888';

@@ -1,4 +1,4 @@
-import { arcs } from '../marks/arcs.js';
+import { arcs, sliceEnds } from '../marks/arcs.js';
 import { funnel } from '../marks/funnel.js';
 import { radialBars } from '../marks/radialBars.js';
 import type { Grouped } from '../features/tooltip.js';
@@ -114,9 +114,8 @@ export const pieBuild = parts(
   (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center'>) =>
     arcs(defined({ ...part, inner: p.inner, text: shown(p.text), sweep: p.sweep, center: p.center })),
   (values, row) => {
-    let sum = 0;
-    for (let i = 0; i < values.length; i++) sum += worth(values[i]);
-    return worth(values[row]) / (sum || 1);
+    const ends = sliceEnds(values);
+    return ends[row]! - (ends[row - 1] ?? 0);
   },
 );
 export const funnelBuild = parts(
