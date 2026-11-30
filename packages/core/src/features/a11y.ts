@@ -155,6 +155,7 @@ export function accessible(t: Grouped): Feature {
       return { mark: k, row, px, py, hit: hit && { ...hit, mark: k } };
     };
     let moved: number[] = [];
+    let ringX = NaN;
     const mark = (e?: PointerEvent) => {
       if (e) {
         if (!e.composedPath().includes(chart.root)) return;
@@ -165,6 +166,7 @@ export function accessible(t: Grouped): Feature {
       const p = chart.keyed === point && point();
       ring.style.display = p ? '' : 'none';
       if (!p) return;
+      ringX = p.px;
       Object.assign(ring.style, { left: `${p.px}px`, top: `${p.py}px`, borderColor: chart.theme().text });
       const lines = heard(p.mark, p.row);
       if (lines.join('\n') === said) return;
@@ -213,7 +215,9 @@ export function accessible(t: Grouped): Feature {
         while (!at && !to && ++j < list.length) to = end(j);
         if (to) say(list, j, to.row);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        across(list, s, dir, anchor(k, at.row).px);
+        // A kept row the update stopped drawing has no pixel, so the series change starts from where it was last drawn.
+        const { px } = anchor(k, at.row);
+        across(list, s, dir, Number.isNaN(px) ? ringX : px);
       } else {
         const page = e.key === 'PageUp' || e.key === 'PageDown';
         const far = rowed ? Math.max(1, k.points / 10) : (edge - m.left) / 10;

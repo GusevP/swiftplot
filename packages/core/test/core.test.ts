@@ -12912,6 +12912,19 @@ test('a11y() in mode nearest passes a row that is not drawn, pages a tenth of th
   expect(said(el)).toEqual(['p', 'p 2 0.5 row 4']);
 });
 
+test('a11y() in mode nearest changes mark from where the keyed row was last drawn after an update stops drawing it', async () => {
+  const el = host();
+  const p = (y0: number) => dots({ key: 'p', x: [1, 2], y: [y0, 0.5], r: [3, 3], color: RED, label: 'p' });
+  const q = dots({ x: [1, 2], y: [0.25, 0.25], r: [3, 3], color: BLUE, label: 'q' });
+  const chart = plot(el, { ...frame, marks: [p(0.5), q], use: [a11y(nearText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 1 0.5 row 0']);
+  chart.update({ marks: [p(NaN), q] });
+  expect(await keys('{ArrowDown}')).toBe(true);
+  expect(said(el)).toEqual(['q', 'q 1 0.25 row 0']);
+});
+
 test('a11y() in mode nearest steps the new marks after the app updates the chart from onHover', async () => {
   const el = host();
   const p = (y: number) =>
