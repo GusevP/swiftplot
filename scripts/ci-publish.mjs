@@ -2,12 +2,12 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { section } from './changelog.mjs';
+import { noNotes, notesOf } from './changelog.mjs';
 import { check, describe, PACKAGES, sha256, SUMS, verify } from './check-tarballs.mjs';
 import { createTag, githubRelease } from './github-release.mjs';
-import { integrity, npm, publishArgs, published, REGISTRY, REGISTRY_ARGS } from './npm-publish.mjs';
+import { attestationsUrl, integrity, npm, publishArgs, published, REGISTRY } from './npm-publish.mjs';
 import { remoteTags, run as realRun } from './prepare.mjs';
-import { higher, highest } from './version.mjs';
+import { monotonic } from './version.mjs';
 
 const POLL = 10_000;
 const LIMIT = 10 * 60_000;
@@ -15,29 +15,10 @@ const WORKFLOW = '.github/workflows/release.yml';
 const SLSA = 'https://slsa.dev/provenance/v1';
 const ATTESTATIONS = `${REGISTRY}-/npm/v1/attestations/`;
 
-export function monotonic({ tags, version, commit }) {
-  const at = tags.get(version);
-  if (at && at !== commit)
-    throw new Error(
-      `the tag v${version} on origin is on ${at}, not ${commit}; nothing was written. If ${version} is not on npm, delete the tag and release again; otherwise release the next version`,
-    );
-  const top = highest([...tags.keys()].filter(v => higher(v, version)));
-  if (top !== undefined)
-    throw new Error(
-      `v${top} was released above ${version}, so ${version} would move latest back; nothing was tagged or published. Release a version above v${top}`,
-    );
-}
-
 async function provenanceProblems({ run, npmCommand, cwd, name, version, ours, repo, commit, fetch }) {
-  const [bin, ...prefix] = npmCommand;
-  const spec = `${name}@${version}`;
-  const out = run(bin, [...prefix, 'view', spec, 'dist.attestations.url', '--json', ...REGISTRY_ARGS], {
-    cwd,
-  });
-  if (out.code !== 0) throw new Error(`npm view ${spec} dist.attestations.url failed (exit ${out.code})`);
-  const url = out.stdout.trim() ? JSON.parse(out.stdout) : undefined;
+  const url = attestationsUrl({ run, npmCommand, cwd, name, version });
   if (!url) return ['it has no provenance'];
-  if (typeof url !== 'string' || !url.startsWith(ATTESTATIONS))
+  if (!url.startsWith(ATTESTATIONS))
     return [`its attestations are at ${JSON.stringify(url)}, not under ${ATTESTATIONS}`];
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
@@ -80,8 +61,8 @@ export async function publish({
   const held = check(files);
   const { version } = held;
   const prerelease = version.includes('-');
-  const notes = section(readFileSync(join(dir, 'CHANGELOG.md'), 'utf8'), version);
-  if (!notes) throw new Error(`CHANGELOG.md has no entries for ${version}; nothing was written`);
+  const notes = notesOf(dir, version);
+  if (!notes) throw new Error(`${noNotes(version)}; nothing was written`);
   monotonic({ tags: remoteTags(dir, run), version, commit });
   createTag({ dir, run, repo, version, commit, print });
 

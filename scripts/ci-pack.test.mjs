@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { describe, sha256, SUMS } from './check-tarballs.mjs';
@@ -28,7 +28,7 @@ function setup(t, options = {}) {
   const state = { remote: r.origin, npm: {} };
   let outs = 0;
   const s = { ...r, version, commit: r.head(), state, runs: undefined };
-  s.go = async ({ confirmed, ref = 'refs/heads/main', out, verifyOnly = false } = {}) => {
+  s.go = async ({ confirmed, ref = 'refs/heads/main', out } = {}) => {
     const commit = r.head();
     confirmed ??= commit;
     state.runs = s.runs ?? [ciRun(commit)];
@@ -57,7 +57,6 @@ function setup(t, options = {}) {
         confirmed,
         ref,
         out,
-        verifyOnly,
         npmCommand: ['npm'],
         pnpmCommand: ['pnpm'],
       });
@@ -242,37 +241,6 @@ test('a GitHub API failure while reading the ci.yml runs passes through unchange
   const { error, calls } = await s.go();
   assert.equal(error.message, 'HTTP 403: Resource not accessible by integration');
   assert.equal(s.packed(calls), false);
-});
-
-test('the verify-only mode checks existing tarballs and builds nothing', async t => {
-  const s = setup(t);
-  const built = await s.go();
-  assert.ifError(built.error);
-  const { error, calls, digest } = await s.go({ out: built.out, verifyOnly: true });
-  assert.ifError(error);
-  assert.equal(digest, built.digest);
-  assert.equal(calls.filter(line => line.startsWith('pnpm')).length, 0);
-  assert.ok(calls.some(line => line.startsWith('npm install')));
-
-  s.state.npm[`swiftplot@${s.version}`] = { integrity: integrity(Buffer.from('other')), public: true };
-  assert.match((await s.go({ out: built.out, verifyOnly: true })).error.message, /npm has swiftplot@0\.1\.0/);
-  delete s.state.npm[`swiftplot@${s.version}`];
-  assert.match(
-    (await s.go({ out: built.out, verifyOnly: true, ref: 'refs/heads/other' })).error.message,
-    /dispatch it on main/,
-  );
-
-  const file = join(built.out, tarballName('@swiftplot/vue', s.version));
-  writeFileSync(file, 'other');
-  assert.match(
-    (await s.go({ out: built.out, verifyOnly: true })).error.message,
-    /swiftplot-vue-0\.1\.0\.tgz does not match its SHA-256/,
-  );
-
-  const empty = join(s.dir, '..', 'empty');
-  mkdirSync(empty);
-  writeFileSync(join(empty, SUMS), '');
-  assert.match((await s.go({ out: empty, verifyOnly: true })).error.message, /no tarball of swiftplot/);
 });
 
 test('the summary lists the files, the commit, the version and the notes; the digest is that of SHA256SUMS', async t => {

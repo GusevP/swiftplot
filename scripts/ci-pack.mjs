@@ -1,12 +1,13 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, PACKAGES, sha256, smoke, SUMS, verify } from './check-tarballs.mjs';
-import { monotonic } from './ci-publish.mjs';
+import { noNotes, notesOf } from './changelog.mjs';
+import { describe, PACKAGES, sha256, smoke, SUMS } from './check-tarballs.mjs';
 import { integrity, npm, published } from './npm-publish.mjs';
 import { pack, pnpm } from './pack.mjs';
 import { caller, remoteTags, run as realRun } from './prepare.mjs';
-import { checks, noNotes, notesOf, overview, privateProblem, versionOf, zeroProblem } from './release.mjs';
+import { checks, overview, privateProblem, versionOf, zeroProblem } from './release.mjs';
+import { monotonic } from './version.mjs';
 
 const MAIN = 'refs/heads/main';
 
@@ -18,7 +19,6 @@ export async function ciPack({
   confirmed,
   ref,
   out,
-  verifyOnly = false,
   npmCommand = npm(),
   pnpmCommand = pnpm(),
 }) {
@@ -44,8 +44,7 @@ export async function ciPack({
     );
   }
 
-  if (verifyOnly) verify(out);
-  else pack({ source: dir, out, run, pnpmCommand });
+  pack({ source: dir, out, run, pnpmCommand });
   const held = smoke({ dir: out, source: dir, run });
   if (held.version !== version) throw new Error(`the tarballs are ${held.version}, not ${version}`);
   for (const name of PACKAGES) {
@@ -65,7 +64,6 @@ export async function ciPack({
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     const args = process.argv.slice(2);
-    const verifyOnly = args[0] === '--verify';
     const {
       GITHUB_REPOSITORY: repo,
       GITHUB_SHA: commit,
@@ -74,9 +72,9 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
       GITHUB_OUTPUT: output,
       GITHUB_STEP_SUMMARY: stepSummary,
     } = process.env;
-    if (args.length !== (verifyOnly ? 2 : 1) || !repo || !commit || !ref)
+    if (args.length !== 1 || !repo || !commit || !ref)
       throw new Error(
-        'usage: RELEASE_COMMIT=<confirmed commit> GITHUB_REPOSITORY=<owner/repo> GITHUB_SHA=<commit> GITHUB_REF=<ref> node scripts/ci-pack.mjs [--verify] <tarball directory>',
+        'usage: RELEASE_COMMIT=<confirmed commit> GITHUB_REPOSITORY=<owner/repo> GITHUB_SHA=<commit> GITHUB_REF=<ref> node scripts/ci-pack.mjs <tarball directory>',
       );
     const { digest, summary } = await ciPack({
       dir: fileURLToPath(new URL('..', import.meta.url)),
@@ -85,8 +83,7 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
       commit,
       confirmed,
       ref,
-      out: resolve(args.at(-1)),
-      verifyOnly,
+      out: resolve(args[0]),
     });
     const text = summary.join('\n');
     console.log(text);

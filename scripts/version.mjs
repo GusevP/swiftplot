@@ -76,3 +76,16 @@ export function higher(a, b) {
   const core = x.core.map((n, i) => (n < y.core[i] ? -1 : n > y.core[i] ? 1 : 0)).find(d => d !== 0);
   return (core ?? comparePre(x.pre, y.pre)) > 0;
 }
+
+export function monotonic({ tags, version, commit }) {
+  const at = tags.get(version);
+  if (at && at !== commit)
+    throw new Error(
+      `the tag v${version} on origin is on ${at}, not ${commit}; nothing was written. If ${version} is not on npm, delete the tag and release again; otherwise release the next version`,
+    );
+  const top = highest([...tags.keys()].filter(v => higher(v, version)));
+  if (top !== undefined)
+    throw new Error(
+      `v${top} was released above ${version}, so ${version} would move latest back; nothing was tagged or published. Release a version above v${top}`,
+    );
+}

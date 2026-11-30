@@ -341,6 +341,17 @@ test('a tarball that does not match SHA256SUMS stops before anything', async t =
   assert.deepEqual(writes, []);
 });
 
+test('a missing CHANGELOG.md stops before anything, naming the fix', async t => {
+  const s = setup(t);
+  rmSync(join(s.dir, 'CHANGELOG.md'));
+  const { error, writes } = await s.go();
+  assert.match(
+    error.message,
+    /CHANGELOG\.md has no entries for 0\.1\.0; add them under "## 0\.1\.0" on main/,
+  );
+  assert.deepEqual(writes, []);
+});
+
 test('a strictly newer version released while this run waited stops before the tag', async t => {
   const s = setup(t);
   s.tagHere('v0.2.0');

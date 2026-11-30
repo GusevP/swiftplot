@@ -1,11 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { section } from './changelog.mjs';
-import { monotonic } from './ci-publish.mjs';
+import { noNotes, notesOf } from './changelog.mjs';
 import { caller, remoteTags, run as realRun } from './prepare.mjs';
-import { manifests, shared } from './version.mjs';
+import { manifests, monotonic, shared } from './version.mjs';
 
 const POLL = 20_000;
 const NO_RUN = 5 * 60_000;
@@ -39,14 +38,6 @@ export function privateProblem(source, commit) {
   if (held.length)
     return `npm refuses private packages: ${held.join(', ')} ${held.length > 1 ? 'are' : 'is'} "private" at ${commit}, so npm is blocked; remove "private" from them on main`;
 }
-
-export function notesOf(source, version) {
-  const changelog = join(source, 'CHANGELOG.md');
-  return existsSync(changelog) ? (section(readFileSync(changelog, 'utf8'), version) ?? '') : '';
-}
-
-export const noNotes = version =>
-  `CHANGELOG.md has no entries for ${version}; add them under "## ${version}" on main (pnpm release:prepare moves Unreleased there)`;
 
 export function overview({ repo, tag, commit, prerelease, listing, notes }) {
   return [

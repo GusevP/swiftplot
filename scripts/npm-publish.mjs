@@ -16,29 +16,42 @@ const said = out =>
     .filter(Boolean)
     .join('\n') || 'nothing';
 
-export function published({ run, npmCommand, cwd, name, version }) {
+function npmView({ run, npmCommand, cwd, name, version, field, what, accept }) {
   const [bin, ...prefix] = npmCommand;
-  const out = run(
-    bin,
-    [...prefix, 'view', `${name}@${version}`, 'dist.integrity', '--json', ...REGISTRY_ARGS],
-    {
-      cwd,
-    },
-  );
+  const out = run(bin, [...prefix, 'view', `${name}@${version}`, field, '--json', ...REGISTRY_ARGS], {
+    cwd,
+  });
   let body;
+  let parsed = true;
   try {
     body = out.stdout.trim() ? JSON.parse(out.stdout) : undefined;
   } catch {
-    body = undefined;
+    parsed = false;
   }
   // npm view sometimes wraps the one value it found in a list.
   if (Array.isArray(body) && body.length === 1) [body] = body;
-  if (out.code === 0 && typeof body === 'string' && SRI.test(body)) return body;
+  if (out.code === 0 && parsed && accept(body)) return body;
   if (out.code !== 0 && body?.error?.code === 'E404') return null;
   throw new Error(
-    `npm view ${name}@${version} gave no integrity and no E404 (exit ${out.code}); npm printed:\n${said(out)}`,
+    `npm view ${name}@${version} gave no ${what} and no E404 (exit ${out.code}); npm printed:\n${said(out)}`,
   );
 }
+
+export const published = args =>
+  npmView({
+    ...args,
+    field: 'dist.integrity',
+    what: 'integrity',
+    accept: body => typeof body === 'string' && SRI.test(body),
+  });
+
+export const attestationsUrl = args =>
+  npmView({
+    ...args,
+    field: 'dist.attestations.url',
+    what: 'attestations URL',
+    accept: body => body === undefined || typeof body === 'string',
+  });
 
 export const publishArgs = (file, prerelease) => [
   'publish',

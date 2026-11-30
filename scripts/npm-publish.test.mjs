@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { integrity, published } from './npm-publish.mjs';
+import { attestationsUrl, integrity, published } from './npm-publish.mjs';
 import { fakeNpm } from './testing.mjs';
 
 const SRI = integrity(Buffer.from('bytes'));
@@ -32,5 +32,19 @@ test('an integrity npm view wraps in a list counts as that integrity', () => {
   assert.equal(
     view(state, out => ({ ...out, stdout: `[${out.stdout.trim()}]` })),
     SRI,
+  );
+});
+
+test('an attestations URL npm view wraps in a list counts as that URL', () => {
+  const url = 'https://registry.npmjs.org/-/npm/v1/attestations/swiftplot@0.1.0';
+  assert.equal(
+    attestationsUrl({
+      run: () => ({ code: 0, stdout: `[${JSON.stringify(url)}]\n`, stderr: '' }),
+      npmCommand: ['npm'],
+      cwd: '.',
+      name: 'swiftplot',
+      version: '0.1.0',
+    }),
+    url,
   );
 });

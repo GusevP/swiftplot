@@ -250,7 +250,8 @@ const SLSA = 'https://slsa.dev/provenance/v1';
 const attestations = spec => `${REGISTRY}-/npm/v1/attestations/${spec.replace('/', '%2f')}`;
 
 // state.npm maps name@version to { integrity, public, provenance }; a publish is public unless
-// state.staged, and gets state.provenance ({ repository, path, commit }) as its provenance.
+// state.staged, and, when published with --provenance, gets state.provenance ({ repository, path, commit })
+// as its provenance.
 // state.npmFail(args) may return 'before' (rejected) or 'after' (accepted, the response was lost).
 export function fakeNpm(state) {
   state.npm ??= {};
