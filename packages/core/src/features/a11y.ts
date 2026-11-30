@@ -1,0 +1,151 @@
+import type { Feature, Mark } from '../types.js';
+import { atX } from './describe.js';
+import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
+
+const KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
+const HELP =
+  'Left and right arrows step along x, one row at a time with Shift. Page Up and Page Down jump, Home and End go to the ends, up and down arrows change series.';
+
+/**
+ * Keyboard and screen-reader access: the plot becomes a focusable group labelled by the chart's description,
+ * its keys step through the points of the lines and areas, and a polite live region reads the tooltip's text there.
+ */
+export function a11y(text: TooltipOptions): Feature {
+  return accessible(grouping(text));
+}
+
+export function accessible(t: Grouped): Feature {
+  return chart => {
+    const { canvas, doc } = chart;
+    const group = chart.layer('div', 'inset:0');
+    const help = doc.createElement('div');
+    const live = doc.createElement('div');
+    help.hidden = true;
+    help.id = `swiftplot-${Math.random().toString(36).slice(2)}`;
+    help.textContent = HELP;
+    live.style.cssText =
+      'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+    live.setAttribute('aria-live', 'polite');
+    group.append(help, live);
+    group.tabIndex = 0;
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-roledescription', 'chart');
+    group.setAttribute('aria-describedby', help.id);
+    canvas.setAttribute('aria-hidden', 'true');
+
+    // The point: which of the steppable marks, and its row.
+    let at: { s: number; row: number } | null = null;
+    let left = 0;
+    let right = 0;
+    const steppable = () => chart.marks().filter(k => k.sampleAtX && k.label !== undefined);
+    const xs = (k: Mark) => k.channels.x[0] ?? [];
+    // A row's own value, so two rows at one x read apart; a band reads its thickness, as the tooltip does.
+    const valueOf = (k: Mark, i: number) => {
+      const ys = k.channels.y;
+      const on = chart.yAxis(k);
+      const top = chart.real(on, ys[ys.length - 1]![i]!);
+      const s = k.sampleAtX!(xs(k)[i]!);
+      return typeof s === 'object' && s.band ? top - chart.real(on, ys[0]![i]!) : top;
+    };
+    const drawn = (k: Mark, i: number) => {
+      const p = chart.xPx(xs(k)[i]!);
+      return p >= left && p <= right && Number.isFinite(valueOf(k, i));
+    };
+    /**
+     * The first drawn row from `from` in `dir` at least `px` pixels away, else the last drawn one there,
+     * with the least and greatest value of the drawn rows passed over on the way.
+     */
+    const go = (k: Mark, from: number, dir: 1 | -1, px: number) => {
+      const x = xs(k);
+      const start = chart.xPx(x[from]!);
+      let to = -1;
+      let lo = Infinity;
+      let hi = -Infinity;
+      let passed = [lo, hi] as const;
+      for (let i = from + dir; i >= 0 && i < x.length; i += dir) {
+        if (!drawn(k, i)) continue;
+        to = i;
+        passed = [lo, hi];
+        if (!(Math.abs(chart.xPx(x[i]!) - start) < px)) break;
+        const v = valueOf(k, i);
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      return to < 0 ? null : { row: to, passed };
+    };
+    const say = (list: Mark[], s: number, row: number, passed?: readonly [number, number]) => {
+      if (t.mode !== 'x') return;
+      const k = list[s]!;
+      const label = k.label!;
+      const on = chart.yAxis(k);
+      const format = (v: number) => t.value(v, on, label, k.group ?? label);
+      const { title, rows } = atX(chart, t, xs(k)[row]!);
+      rows[s]!.value = format(valueOf(k, row));
+      const lines = [title, ...rows.map(l => `${l.label}: ${l.value}`)];
+      if (passed && passed[0] <= passed[1])
+        lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
+      at = { s, row };
+      live.replaceChildren(
+        ...lines.map(text => {
+          const e = doc.createElement('div');
+          e.textContent = text;
+          return e;
+        }),
+      );
+    };
+    // The nearest drawn row of series s to the x pixel at.
+    const across = (list: Mark[], s: number, px: number) => {
+      const k = list[s];
+      if (!k) return;
+      let best = -1;
+      let gap = Infinity;
+      const x = xs(k);
+      for (let i = 0; i < x.length; i++) {
+        const d = Math.abs(chart.xPx(x[i]!) - px);
+        if (d < gap && drawn(k, i)) [best, gap] = [i, d];
+      }
+      if (best >= 0) say(list, s, best);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'Escape') {
+        if (!at) return;
+        at = null;
+        live.replaceChildren();
+        return e.preventDefault();
+      }
+      const list = t.mode === 'x' ? steppable() : [];
+      if (!KEYS.includes(e.key) || !list.length) return;
+      e.preventDefault();
+      const m = chart.margin();
+      const edge = chart.size().width - m.right;
+      [left, right] = [m.left - 0.5, edge + 0.5];
+      if (at && !(list[at.s] && at.row < xs(list[at.s]!).length)) at = null;
+      const s = at?.s ?? 0;
+      const k = list[s]!;
+      const dir = e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'ArrowUp' ? -1 : 1;
+      if (!at || e.key === 'Home' || e.key === 'End') {
+        const back = e.key === 'End';
+        const to = go(k, back ? xs(k).length : -1, back ? -1 : 1, 0);
+        if (to) say(list, s, to.row);
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        across(list, s + dir, chart.xPx(xs(k)[at.row]!));
+      } else {
+        const page = e.key === 'PageUp' || e.key === 'PageDown';
+        const to = go(k, at.row, dir, page ? (edge - m.left) / 10 : e.shiftKey ? 0 : 1);
+        if (to) say(list, s, to.row, to.passed);
+      }
+    };
+    group.addEventListener('keydown', key);
+    return {
+      update() {
+        group.setAttribute('aria-label', canvas.getAttribute('aria-label') ?? '');
+      },
+      destroy() {
+        group.removeEventListener('keydown', key);
+        group.remove();
+        canvas.removeAttribute('aria-hidden');
+      },
+    };
+  };
+}

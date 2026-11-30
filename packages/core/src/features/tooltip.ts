@@ -40,17 +40,19 @@ type Row = { text: string; color?: string };
 
 const FOCUS_PX = 30;
 
+/** The app's formatters, called with the arguments they declare and no more. */
+export const grouping = (t: TooltipOptions): Grouped =>
+  t.mode === 'x'
+    ? {
+        mode: 'x',
+        title: x => t.title(x),
+        value: (y, axis, label) => t.value(y, axis, label),
+        ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+      }
+    : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) };
+
 export function tooltip(t: TooltipOptions): Feature {
-  return grouped(
-    t.mode === 'x'
-      ? {
-          mode: 'x',
-          title: x => t.title(x),
-          value: (y, axis, label) => t.value(y, axis, label),
-          ...(t.snap && { snap: (x: number) => t.snap!(x) }),
-        }
-      : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) },
-  );
+  return grouped(grouping(t));
 }
 
 export function grouped(t: Grouped): Feature {

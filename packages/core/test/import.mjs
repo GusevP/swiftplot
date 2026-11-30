@@ -7,6 +7,7 @@ import * as lib from '../dist/index.js';
 deepStrictEqual(
   Object.keys(lib).sort(),
   [
+    'a11y',
     'animate',
     'arcs',
     'area',

@@ -1,6 +1,8 @@
 import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import {
+  a11y,
   animate,
   arcs,
   area,
@@ -12360,4 +12362,149 @@ test('a tick scatter answers the row lookup from its data, though it answers no 
   expect(chart.row(mark, 1)).toEqual({ x: 5, y: 0.25, distance: 0, row: 1, px: 100, py: 150 });
   expect(chart.row(mark, 2)).toBeNull();
   expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
+});
+
+const said = (el: HTMLElement) => [...el.querySelector('[aria-live]')!.children].map(e => e.textContent);
+const groupOf = (el: HTMLElement) => el.querySelector<HTMLElement>('[role=group]')!;
+const xText = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => y.toFixed(2) } as const;
+/** Presses keys as the user does, and whether the last one's default was prevented. */
+async function keys(...pressed: string[]) {
+  let prevented = false;
+  const seen = (e: KeyboardEvent) => void (prevented = e.defaultPrevented);
+  document.addEventListener('keydown', seen);
+  try {
+    await userEvent.keyboard(pressed.join(''));
+  } finally {
+    document.removeEventListener('keydown', seen);
+  }
+  return prevented;
+}
+
+test('a11y() makes the plot a focusable group labelled by the description, with key help, a polite live region and the canvas hidden', () => {
+  const el = host();
+  const chart = plot(el, { ...frame, description: 'Orders fell', marks: twoLines(), use: [a11y(xText)] });
+  const group = groupOf(el);
+  expect(group.tabIndex).toBe(0);
+  expect(group.getAttribute('aria-roledescription')).toBe('chart');
+  expect(group.getAttribute('aria-label')).toBe('Orders fell');
+  const help = document.getElementById(group.getAttribute('aria-describedby')!)!;
+  expect(help.textContent).toContain('arrows step along x');
+  expect(group.querySelector('[aria-live]')!.getAttribute('aria-live')).toBe('polite');
+  expect(el.querySelector('canvas')!.getAttribute('aria-hidden')).toBe('true');
+  chart.update({ description: 'Orders rose' });
+  expect(group.getAttribute('aria-label')).toBe('Orders rose');
+  const other = host();
+  plot(other, { ...frame, marks: twoLines(), use: [a11y(xText)] });
+  expect(groupOf(other).getAttribute('aria-label')).toBe('aa, bb');
+  expect(groupOf(other).getAttribute('aria-describedby')).not.toBe(help.id);
+});
+
+test('without a11y() the plot has no group, no live region and a canvas that is not hidden', () => {
+  const el = host();
+  plot(el, { ...frame, marks: twoLines(), use: [tooltip(xText)] });
+  expect(el.querySelector('[role=group], [aria-live], [tabindex]')).toBeNull();
+  expect(el.querySelector('canvas')!.hasAttribute('aria-hidden')).toBe(false);
+});
+
+test('a11y() keys step along x, page, go to the ends, change series and drop the point, only while the plot has focus', async () => {
+  const el = host();
+  const a = line({
+    x: Array.from({ length: 21 }, (_, i) => i / 2),
+    y: Array.from({ length: 21 }, (_, i) => i * 0.04),
+    color: RED,
+    label: 'a',
+  });
+  const b = line({ x: [1, 3, 5, 7, 9], y: [0.9, 0.8, 0.7, 0.6, 0.5], color: RED, label: 'b' });
+  plot(el, { ...frame, marks: [a, b], use: [a11y(xText)] });
+  groupOf(el).focus();
+  expect(await keys('{ArrowRight}')).toBe(true);
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0.5', 'a: 0.04', 'b: –']);
+  await keys('{ArrowRight}', '{ArrowLeft}');
+  expect(said(el)).toEqual(['x=0.5', 'a: 0.04', 'b: –']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90']);
+  await keys('{End}');
+  expect(said(el)).toEqual(['x=10', 'a: 0.80', 'b: –']);
+  await keys('{Home}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+  await keys('{PageUp}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90', 'a, passed over: 0.04 to 0.04']);
+  await keys('{PageUp}', '{PageDown}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90', 'a, passed over: 0.12 to 0.12']);
+  await keys('{ArrowDown}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=3', 'a: 0.24', 'b: 0.80']);
+  await keys('{ArrowUp}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=3.5', 'a: 0.28', 'b: 0.78']);
+  expect(await keys('{Escape}')).toBe(true);
+  expect(said(el)).toEqual([]);
+  expect(await keys('{Escape}')).toBe(false);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+  groupOf(el).blur();
+  for (const k of ['{ArrowRight}', '{PageDown}', '{End}', '{ArrowDown}', '{Escape}'])
+    expect(await keys(k)).toBe(false);
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+});
+
+test('with 100,000 rows in 400 px a Right press moves a pixel and names the least and greatest value passed over', async () => {
+  const el = host();
+  const n = 100_000;
+  const y = new Float64Array(n).fill(0.5);
+  y[100] = 0.95;
+  y[150] = 0.05;
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  plot(el, {
+    ...frame,
+    width: 400,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [line({ x, y, color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=250', 'a: 0.50', 'a, passed over: 0.05 to 0.95']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=251', 'a: 0.50']);
+});
+
+test('two rows at one x are two Shift steps, each read with its own value', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 1, 1, 2], y: [0.1, 0.2, 0.6, 0.3], color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.20']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.60']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=2', 'a: 0.30']);
+});
+
+test("a stacked area reads its band's thickness, and the extremes it passes over are of that thickness", async () => {
+  const el = host();
+  const n = 1000;
+  const low = new Float64Array(n).fill(0.3);
+  const high = new Float64Array(n).fill(0.1);
+  high[5] = 0.4;
+  const [under, over] = stack([low, high]);
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  plot(el, {
+    ...frame,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [
+      area({ x, ...under!, color: RED, label: 'low' }),
+      area({ x, ...over!, color: RED, label: 'high' }),
+    ],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowDown}');
+  expect(said(el)).toEqual(['x=0', 'low: 0.30', 'high: 0.10']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=10', 'low: 0.30', 'high: 0.10', 'high, passed over: 0.10 to 0.40']);
 });

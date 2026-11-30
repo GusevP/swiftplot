@@ -1,4 +1,5 @@
 export { plot } from './chart.js';
+export { a11y } from './features/a11y.js';
 export { animate } from './features/animate.js';
 export { brush } from './features/brush.js';
 export { legend } from './features/legend.js';
