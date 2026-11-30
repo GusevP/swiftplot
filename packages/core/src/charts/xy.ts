@@ -240,6 +240,7 @@ function sampled(m: Mark, { x, y }: { x: Col; y: Col }): Mark {
   const { arrange } = m;
   return {
     ...m,
+    rows: { x, at: i => y[i] },
     sampleAtX: v => {
       const at = y[nearest(x, v)];
       return Number.isFinite(at) ? at : undefined;
@@ -248,7 +249,11 @@ function sampled(m: Mark, { x, y }: { x: Col; y: Col }): Mark {
       arrange: {
         ...arrange,
         lay: members =>
-          arrange.lay(members).map((d, i) => ({ ...d, sampleAtX: v => members[i]!.sampleAtX!(v) })),
+          arrange.lay(members).map((d, i) => ({
+            ...d,
+            sampleAtX: v => members[i]!.sampleAtX!(v),
+            rows: members[i]!.rows,
+          })),
       },
     }),
   };

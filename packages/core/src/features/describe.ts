@@ -8,6 +8,14 @@ export type Line = { label: string; value: string; color: string };
 /** One value of what is hit in mode 'nearest', under its header. */
 export type Cell = { header: string; value: string };
 
+/** What a sample reads as in real units: a band's thickness, else its value. */
+export function reading(chart: Internals, k: Mark, s: number | Sample | undefined) {
+  const on = chart.yAxis(k);
+  return typeof s === 'number'
+    ? chart.real(on, s)
+    : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
+}
+
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
  * shown mark with a label that reads its value at x. Every mark's reading is left in samples.
@@ -27,10 +35,7 @@ export function atX(
     samples.set(k, s);
     if (k.label === undefined) continue;
     const on = chart.yAxis(k);
-    const value =
-      typeof s === 'number'
-        ? chart.real(on, s)
-        : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
+    const value = reading(chart, k, s);
     rows.push({
       label: k.label,
       value: value === undefined ? '–' : t.value(value, on, k.label, k.group ?? k.label),

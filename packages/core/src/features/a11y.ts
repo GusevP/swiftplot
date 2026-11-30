@@ -1,5 +1,5 @@
 import type { Feature, Mark } from '../types.js';
-import { atX } from './describe.js';
+import { atX, reading } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 
 const KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
@@ -37,15 +37,9 @@ export function accessible(t: Grouped): Feature {
     let left = 0;
     let right = 0;
     const steppable = () => chart.marks().filter(k => k.sampleAtX && k.label !== undefined);
-    const xs = (k: Mark) => k.channels.x[0] ?? [];
-    // A row's own value, so two rows at one x read apart; a band reads its thickness, as the tooltip does.
-    const valueOf = (k: Mark, i: number) => {
-      const ys = k.channels.y;
-      const on = chart.yAxis(k);
-      const top = chart.real(on, ys[ys.length - 1]![i]!);
-      const band = ys.length === 2 && ys[0]!.length === xs(k).length;
-      return band ? top - chart.real(on, ys[0]![i]!) : top;
-    };
+    const xs = (k: Mark) => k.rows?.x ?? [];
+    // A row's own value, so two rows at one x read apart.
+    const valueOf = (k: Mark, i: number) => reading(chart, k, k.rows!.at(i)) ?? NaN;
     const drawn = (k: Mark, i: number) => {
       const p = chart.xPx(xs(k)[i]!);
       return p >= left && p <= right && Number.isFinite(valueOf(k, i));
@@ -118,7 +112,12 @@ export function accessible(t: Grouped): Feature {
       const m = chart.margin();
       const edge = chart.size().width - m.right;
       [left, right] = [m.left - 0.5, edge + 0.5];
-      if (at && !(list.includes(at.k) && at.row < xs(at.k).length)) at = null;
+      if (at) {
+        // Stacked members are rebuilt when the shown ones change, so a point is found again by its mark's key.
+        const was = at.k;
+        const m = list.find(k => k === was) ?? list.find(k => was.key !== undefined && k.key === was.key);
+        at = m && at.row < xs(m).length ? { k: m, row: at.row } : null;
+      }
       const s = at ? list.indexOf(at.k) : 0;
       const k = list[s]!;
       const dir = e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'ArrowUp' ? -1 : 1;

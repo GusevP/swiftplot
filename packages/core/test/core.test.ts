@@ -50,6 +50,7 @@ import type { GlLayer } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
 import { atX, nearest } from '../src/features/describe.js';
+import { comboChart } from '../src/charts/combo.js';
 import {
   host,
   pixel,
@@ -12523,6 +12524,51 @@ test('the point stays on its series when a series before it is hidden', async ()
   expect(said(el)).toEqual(['x=1', 'b: 0.50', 'c: 0.70']);
   await keys('{ArrowUp}');
   expect(said(el)).toEqual(['x=1', 'b: 0.50', 'c: 0.70']);
+});
+
+test('a one-row area on a log y reads its value from 0, as the tooltip does', async () => {
+  const el = host();
+  const y = log({ label: '', domain: [1, 1000] });
+  plot(el, {
+    ...frame,
+    y,
+    marks: [area({ x: [5], y: y.col([100]), color: RED, label: 'a' })],
+    use: [a11y({ mode: 'x', title: (x: number) => `x=${x}`, value: (v: number) => v.toFixed(0) })],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=5', 'a: 100']);
+});
+
+test.each([false, true])('combo bars, stacked %s, read their own row and x', async stacked => {
+  const el = host();
+  const spec = comboChart.spec({
+    data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3], b: [0.4, 0.3, 0.2] },
+    x: 'd',
+    bars: ['a', 'b'],
+    stack: stacked,
+  });
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.40']);
+  await keys('{ArrowRight}', '{ArrowDown}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=2', 'a: 0.30', 'b: 0.20']);
+});
+
+test('the point stays on a stacked series when one stacked under it is hidden', async () => {
+  const el = host();
+  const of = (label: string) =>
+    area({ key: label, x: [0, 1, 2], y: [0.1, 0.2, 0.3], stack: 's', color: RED, label });
+  const chart = plot(el, { ...frame, marks: [of('a'), of('b'), of('c')], use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowDown}', '{ArrowDown}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.10', 'c: 0.10']);
+  chart.update({ hidden: ['a'] });
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'b: 0.20', 'c: 0.20']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['x=1', 'b: 0.20', 'c: 0.20']);
 });
 
 test('a band row with one edge missing is a gap the keys step over', async () => {
