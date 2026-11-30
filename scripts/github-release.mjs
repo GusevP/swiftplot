@@ -19,6 +19,18 @@ function findRelease({ call, repo, tag }) {
   return found[0];
 }
 
+const PAUSE = 5_000;
+const TRIES = 12;
+
+// GitHub's API can lag a moment behind a write it has just accepted.
+async function settled(look, done, sleep) {
+  for (let tries = 1; ; tries++) {
+    const value = look();
+    if (done(value) || tries === TRIES) return value;
+    await sleep(PAUSE);
+  }
+}
+
 const matches = (asset, file) =>
   asset.state === 'uploaded' &&
   Number.isSafeInteger(asset.size) &&
@@ -53,7 +65,7 @@ function publishedProblem({ release, listing, prerelease, tag, at, commit }) {
     return `the published release ${tag} is not the one confirmed, and this command never changes it:\n  ${problems.join('\n  ')}`;
 }
 
-export function createTag({ dir, run, repo, version, commit, print }) {
+export async function createTag({ dir, run, repo, version, commit, print, sleep }) {
   const tag = `v${version}`;
   const tagged = remoteTags(dir, run).get(version);
   if (tagged === commit) return;
@@ -77,11 +89,15 @@ export function createTag({ dir, run, repo, version, commit, print }) {
   );
   if (out.code !== 0)
     throw new Error(`creating the tag ${tag} on ${commit} on GitHub failed; run again to continue`);
-  if (remoteTags(dir, run).get(version) !== commit)
-    throw new Error(`origin does not show the tag ${tag} on ${commit} after creating it`);
+  const at = await settled(
+    () => remoteTags(dir, run).get(version),
+    at => at === commit,
+    sleep,
+  );
+  if (at !== commit) throw new Error(`origin does not show the tag ${tag} on ${commit} after creating it`);
 }
 
-export function githubRelease({
+export async function githubRelease({
   dir,
   run,
   repo,
@@ -93,6 +109,7 @@ export function githubRelease({
   listing,
   temp,
   print,
+  sleep,
 }) {
   const call = caller(run, dir);
   const target = `github.com/${repo}`;
@@ -105,7 +122,7 @@ export function githubRelease({
   const notesFile = join(temp, 'notes.md');
   writeFileSync(notesFile, notes);
 
-  createTag({ dir, run, repo, version, commit, print });
+  await createTag({ dir, run, repo, version, commit, print, sleep });
 
   if (!release) {
     print(`Creating the draft GitHub Release ${tag}.`);
@@ -123,28 +140,34 @@ export function githubRelease({
       notesFile,
       ...(prerelease ? ['--prerelease'] : []),
     ]);
-    release = find();
+    release = await settled(find, r => r?.draft, sleep);
     if (!release?.draft) throw new Error(`GitHub does not show the draft release ${tag} just created`);
   }
 
   if (release.draft) {
     const unexpected = draftProblem(release, listing, tag);
     if (unexpected) throw new Error(unexpected);
-    const stillDraft = () => (release = find())?.draft;
+    const stillDraft = async () => (release = await settled(find, Boolean, sleep))?.draft;
     for (const file of listing) {
-      if (!stillDraft()) break;
+      if (!(await stillDraft())) break;
       const asset = release.assets.find(a => a.name === file.name);
       if (asset && matches(asset, file)) continue;
       if (asset) {
         print(`Deleting ${file.name} from the draft: it is not the expected file.`);
         call('gh', ['release', 'delete-asset', tag, file.name, '--repo', target, '--yes']);
-        if (!stillDraft()) break;
+        const listed = r => r.assets.some(a => a.name === file.name);
+        release = await settled(find, r => r && (!r.draft || !listed(r)), sleep);
+        if (!release?.draft) break;
+        if (listed(release))
+          throw new Error(
+            `GitHub still lists ${file.name} in the draft release ${tag} after deleting it; use "Re-run failed jobs"; the Release was not published`,
+          );
       }
       print(`Uploading ${file.name}.`);
       // gh release upload reads "#" in a file argument as the start of a label, so pass the bare name.
       call('gh', ['release', 'upload', tag, file.name, '--repo', target], files);
     }
-    release = find();
+    release = await settled(find, r => r && (!r.draft || !differences(r, listing).length), sleep);
     if (!release) throw new Error(`the draft release ${tag} was not published: it is gone`);
   }
 
@@ -166,7 +189,7 @@ export function githubRelease({
       '--draft=false',
       `--prerelease=${prerelease}`,
     ]);
-    release = find();
+    release = await settled(find, r => r?.draft === false && r.prerelease === prerelease, sleep);
     if (release?.draft !== false) throw new Error(`GitHub does not show the release ${tag} as published`);
   }
 

@@ -203,7 +203,7 @@ test('release:prepare 0.0.0 from 0.0.0-rc.0 with no tags on origin', t => {
   );
 });
 
-test('release:prepare 0.1.0-rc.0, new entries, then 0.1.0 keeps the rc section', t => {
+test('release:prepare 0.1.0-rc.0, new entries, then 0.1.0 folds the rc section in', t => {
   const r = repo(t);
   const { run } = runner();
   assert.equal(prepare({ dir: r.dir, arg: '0.1.0-rc.0', run, today: '2026-11-30' }).version, '0.1.0-rc.0');
@@ -218,7 +218,18 @@ test('release:prepare 0.1.0-rc.0, new entries, then 0.1.0 keeps the rc section',
 
   assert.equal(
     readFileSync(path, 'utf8'),
-    '# Changelog\n\n## Unreleased\n\n## 0.1.0 - 2026-12-01\n\n- second entry\n\n## 0.1.0-rc.0 - 2026-11-30\n\n- first entry\n',
+    '# Changelog\n\n## Unreleased\n\n## 0.1.0 - 2026-12-01\n\n- second entry\n\n- first entry\n',
   );
   assert.equal(sh(r.dir, 'log', '-3', '--format=%s'), 'release: v0.1.0\nmore\nrelease: v0.1.0-rc.0');
+});
+
+test('release:prepare 0.1.0 right after 0.1.0-rc.0 releases the rc entries', t => {
+  const r = repo(t);
+  const { run } = runner();
+  prepare({ dir: r.dir, arg: '0.1.0-rc.0', run, today: '2026-11-30' });
+  assert.equal(prepare({ dir: r.dir, arg: '0.1.0', run, today: '2026-12-01' }).version, '0.1.0');
+  assert.equal(
+    readFileSync(join(r.dir, 'CHANGELOG.md'), 'utf8'),
+    '# Changelog\n\n## Unreleased\n\n## 0.1.0 - 2026-12-01\n\n- first entry\n',
+  );
 });

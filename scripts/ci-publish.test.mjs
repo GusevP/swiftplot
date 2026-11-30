@@ -59,7 +59,7 @@ function setup(t, version = '0.1.0') {
   const tagHere = (tag = `v${version}`) => sh(dir, 'push', 'origin', `HEAD:refs/tags/${tag}`);
 
   let clock = 0;
-  const go = async ({ digest = sha256(readFileSync(join(files, SUMS))), onSleep } = {}) => {
+  const go = async ({ digest = sha256(readFileSync(join(files, SUMS))), onSleep, fetch } = {}) => {
     const gh = fakeGh(state);
     const npm = fakeNpm(state);
     const writes = [];
@@ -97,7 +97,7 @@ function setup(t, version = '0.1.0') {
           onSleep?.();
         },
         now: () => clock,
-        fetch: fakeRegistry(state),
+        fetch: fetch ?? fakeRegistry(state),
         npmCommand: ['npm'],
       });
       return { url, writes, printed };
@@ -222,7 +222,11 @@ test("a version on npm that is not this run's stops before anything later", asyn
       s => ({ integrity: s.sri['@swiftplot/vue'] }),
       /npm has swiftplot@0\.1\.0 with another integrity/,
     ],
-    ['no provenance', () => ({ provenance: undefined }), /it has no provenance/],
+    [
+      'no provenance',
+      () => ({ provenance: undefined }),
+      /npm shows swiftplot@0\.1\.0, and its provenance never appeared after 10 minutes/,
+    ],
     [
       'another workflow',
       () => ({ provenance: { ...other, commit: undefined, path: '.github/workflows/ci.yml' } }),
@@ -388,11 +392,11 @@ test('a core that becomes public during the wait lets the wrappers go', async t 
   s.state.staged = true;
   let sleeps = 0;
   const onSleep = () => {
-    if (++sleeps === 3) s.state.npm[s.key('swiftplot')].public = true;
+    if (++sleeps >= 3) for (const entry of Object.values(s.state.npm)) entry.public = true;
   };
   const { error, writes } = await s.go({ onSleep });
   assert.ifError(error);
-  assert.equal(sleeps, 3);
+  assert.equal(sleeps, 5);
   assert.deepEqual(writes, ['tag', ...PUBLISHES(s), ...RELEASE(s)]);
 });
 
@@ -406,11 +410,15 @@ test('a core publish whose response was lost but is public goes on', async t => 
 
 test('a core publish that failed while npm shows our bytes from elsewhere stops', async t => {
   for (const [what, provenance, said] of [
-    ['no provenance', undefined, /it has no provenance/],
+    [
+      'no provenance',
+      undefined,
+      /npm shows swiftplot@0\.1\.0, and its provenance never appeared after 10 minutes/,
+    ],
     [
       'another workflow',
       s => ({ repository: `https://github.com/${REPO}`, path: '.github/workflows/ci.yml', commit: s.commit }),
-      /built by \.github\/workflows\/ci\.yml/,
+      /npm has swiftplot@0\.1\.0 with the same bytes, and it is not this run's:\n.*built by \.github\/workflows\/ci\.yml/,
     ],
   ])
     await t.test(what, async t => {
@@ -418,7 +426,6 @@ test('a core publish that failed while npm shows our bytes from elsewhere stops'
       s.state.provenance = provenance?.(s);
       s.state.npmFail = args => (args[1] === `./${s.file('swiftplot')}` ? 'after' : undefined);
       const { error, writes } = await s.go();
-      assert.match(error.message, /npm has swiftplot@0\.1\.0 with the same bytes, and it is not this run's/);
       assert.match(error.message, said);
       assert.deepEqual(writes, ['tag', PUBLISHES(s)[0]]);
       assert.deepEqual(s.state.releases, []);
@@ -431,7 +438,7 @@ test('a failed core publish publishes no wrapper', async t => {
   const { error, writes } = await s.go();
   assert.match(
     error.message,
-    /npm publish of swiftplot-0\.1\.0\.tgz failed and swiftplot@0\.1\.0 is not on npm yet, so no wrapper was published; if npm accepted it, re-run the failed jobs once npm view swiftplot@0\.1\.0 shows it, or else fix the cause and re-run them/,
+    /npm publish of swiftplot-0\.1\.0\.tgz failed and swiftplot@0\.1\.0 is not on npm after 10 minutes, so no wrapper was published; if npm accepted it, re-run the failed jobs once npm view swiftplot@0\.1\.0 shows it, or else fix the cause and re-run them/,
   );
   assert.deepEqual(writes, ['tag', PUBLISHES(s)[0]]);
 });
@@ -442,7 +449,7 @@ test('a wrapper that fails after the core is public stops, and the re-run finish
   const first = await s.go();
   assert.match(
     first.error.message,
-    /npm publish of swiftplot-react-0\.1\.0\.tgz failed after swiftplot@0\.1\.0 went public; re-run the failed jobs/,
+    /npm publish of swiftplot-react-0\.1\.0\.tgz failed after swiftplot@0\.1\.0 went public, and @swiftplot\/react@0\.1\.0 is not on npm after 10 minutes; re-run the failed jobs/,
   );
   assert.deepEqual(first.writes, ['tag', ...PUBLISHES(s).slice(0, 2)]);
   assert.deepEqual(s.state.releases, []);
@@ -451,6 +458,118 @@ test('a wrapper that fails after the core is public stops, and the re-run finish
   assert.ifError(error);
   assert.deepEqual(writes, [...PUBLISHES(s).slice(1), ...RELEASE(s)]);
   s.complete();
+});
+
+test('attestations that npm serves only after the version are waited for', async t => {
+  const lagging = (s, misses) => {
+    const registry = fakeRegistry(s.state);
+    let looks = 0;
+    return async url => (++looks <= misses ? { ok: false, status: 404 } : registry(url));
+  };
+  await t.test('served on a later look', async t => {
+    const s = setup(t);
+    let sleeps = 0;
+    const { error, writes } = await s.go({ fetch: lagging(s, 2), onSleep: () => sleeps++ });
+    assert.ifError(error);
+    assert.equal(sleeps, 2);
+    assert.deepEqual(writes, ['tag', ...PUBLISHES(s), ...RELEASE(s)]);
+    s.complete();
+  });
+  await t.test('URL not yet in npm view', async t => {
+    const s = setup(t);
+    let misses = 1;
+    s.state.npmViewFail = args => args[2] === 'dist.attestations.url' && misses-- > 0;
+    let sleeps = 0;
+    const { error, writes } = await s.go({ onSleep: () => sleeps++ });
+    assert.ifError(error);
+    assert.equal(sleeps, 1);
+    assert.deepEqual(writes, ['tag', ...PUBLISHES(s), ...RELEASE(s)]);
+    s.complete();
+  });
+  await t.test('URL empty in npm view at first', async t => {
+    const s = setup(t);
+    const ours = s.state.provenance;
+    s.state.provenance = undefined;
+    let sleeps = 0;
+    const onSleep = () => {
+      if (++sleeps === 2) s.state.npm[s.key('swiftplot')].provenance = s.state.provenance = ours;
+    };
+    const { error, writes } = await s.go({ onSleep });
+    assert.ifError(error);
+    assert.equal(sleeps, 2);
+    assert.deepEqual(writes, ['tag', ...PUBLISHES(s), ...RELEASE(s)]);
+    s.complete();
+  });
+  await t.test('never served', async t => {
+    const s = setup(t);
+    const { error, writes } = await s.go({ fetch: lagging(s, Infinity) });
+    assert.match(
+      error.message,
+      /npm shows swiftplot@0\.1\.0, and its attestations are not served after 10 minutes; re-run the failed jobs once they are/,
+    );
+    assert.deepEqual(writes, ['tag', PUBLISHES(s)[0]]);
+  });
+});
+
+const other = () => ({ repository: `https://github.com/${REPO}`, path: WORKFLOW, commit: 'f'.repeat(40) });
+
+test('a wrapper npm accepted is waited for and checked before the Release', async t => {
+  const react = s => `./${s.file('@swiftplot/react')}`;
+  const stageReact = s => (s.state.npmFail = args => void (s.state.staged = args[1] === react(s)));
+  await t.test('never public', async t => {
+    const s = setup(t);
+    stageReact(s);
+    const { error, writes } = await s.go();
+    assert.match(
+      error.message,
+      /npm accepted swiftplot-react-0\.1\.0\.tgz, and @swiftplot\/react@0\.1\.0 is not public after 10 minutes; re-run the failed jobs once npm view @swiftplot\/react@0\.1\.0 shows it/,
+    );
+    assert.deepEqual(writes, ['tag', ...PUBLISHES(s).slice(0, 2)]);
+    assert.deepEqual(s.state.releases, []);
+  });
+  await t.test('public later, from another run', async t => {
+    const s = setup(t);
+    stageReact(s);
+    const onSleep = () => s.onNpm('@swiftplot/react', { provenance: other(s) });
+    const { error, writes } = await s.go({ onSleep });
+    assert.match(
+      error.message,
+      /npm has @swiftplot\/react@0\.1\.0 with the same bytes, and it is not this run's/,
+    );
+    assert.deepEqual(writes, ['tag', ...PUBLISHES(s).slice(0, 2)]);
+    assert.deepEqual(s.state.releases, []);
+  });
+});
+
+test('a re-run whose publish npm refuses as already staged waits for that version', async t => {
+  for (const [what, provenance, said] of [
+    ['ours', () => undefined],
+    [
+      'from another run',
+      other,
+      /npm has @swiftplot\/react@0\.1\.0 with the same bytes, and it is not this run's/,
+    ],
+  ])
+    await t.test(what, async t => {
+      const s = setup(t);
+      s.tagHere();
+      s.onNpm('swiftplot');
+      s.onNpm('@swiftplot/react', { public: false, ...(provenance(s) && { provenance: provenance(s) }) });
+      let sleeps = 0;
+      const onSleep = () => {
+        if (++sleeps === 2) s.state.npm[s.key('@swiftplot/react')].public = true;
+      };
+      const { error, writes } = await s.go({ onSleep });
+      assert.equal(sleeps, 2);
+      if (said) {
+        assert.match(error.message, said);
+        assert.deepEqual(writes, [PUBLISHES(s)[1]]);
+        return;
+      }
+      assert.ifError(error);
+      assert.deepEqual(writes, [...PUBLISHES(s).slice(1), ...RELEASE(s)]);
+      s.complete();
+    });
 });
 
 test('ci-publish.mjs loads without node_modules, as in the publish job', t => {

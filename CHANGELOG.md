@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.6.0-rc.0 - 2026-11-30
+## 0.6.0 - 2026-11-30
 
 - A linear axis's `domain` takes one end fixed and the other automatic, `[0, 'nice']` or `['data', 100]`, on `plot()` and in the easy charts' `xAxis` and `yAxis`; the open end follows the data and never crosses the fixed one. A log, time or band axis throws on it.
 - `y2: { align: 'zero' }` on `plot()`, and `y2Axis: { align: 'zero' }` on the easy charts, put zero at the same height on both y axes, widening y2, and y where y2 cannot reach; a number given in `domain` is never moved, and a log, time or band axis throws.

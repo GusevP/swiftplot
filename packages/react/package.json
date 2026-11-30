@@ -1,6 +1,6 @@
 {
   "name": "@swiftplot/react",
-  "version": "0.6.0-rc.0",
+  "version": "0.6.0",
   "description": "React components for swiftplot charts",
   "keywords": [
     "chart",

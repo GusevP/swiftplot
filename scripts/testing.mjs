@@ -153,7 +153,8 @@ const REPO = 'GusevP/swiftplot';
 
 // state.environment is the npm environment ({ reviewers: count, branches: names | 'protected' | null for all }),
 // missing when undefined. state.remote is the bare repository standing in for GitHub's git side; state.fail(args) may return
-// 'before' (the call never reached GitHub) or 'after' (GitHub applied it, the response was lost).
+// 'before' (the call never reached GitHub) or 'after' (GitHub applied it, the response was lost); when state.lag(args) is
+// true, the next releases listing after that call shows the releases as they were before it.
 export function fakeGh(state, now = () => 0) {
   const api = github(state, now);
   const ok = stdout => ({ code: 0, stdout, stderr: '' });
@@ -239,9 +240,21 @@ export function fakeGh(state, now = () => 0) {
     return ok('');
   };
   return (args, { cwd } = {}) => {
+    if (state.stale && args[0] === 'api' && args.at(-1).startsWith(`repos/${REPO}/releases?`)) {
+      const releases = state.releases;
+      state.releases = state.stale;
+      state.stale = undefined;
+      try {
+        return apply(args, cwd);
+      } finally {
+        state.releases = releases;
+      }
+    }
     const fail = state.fail?.(args);
     if (fail === 'before') return refuse('connection reset');
+    const before = state.lag?.(args) && structuredClone(state.releases ?? []);
     const out = apply(args, cwd);
+    if (before) state.stale = before;
     return fail === 'after' ? refuse('connection reset') : out;
   };
 }
@@ -266,7 +279,7 @@ export function fakeNpm(state) {
       assert.ok(['dist.integrity', 'dist.attestations.url'].includes(args[2]), args[2]);
       assert.equal(args[3], '--json');
       const entry = state.npm[spec];
-      if (!entry?.public)
+      if (!entry?.public || state.npmViewFail?.(args))
         return {
           code: 1,
           stdout: JSON.stringify({ error: { code: 'E404' } }),

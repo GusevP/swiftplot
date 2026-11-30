@@ -17,10 +17,12 @@ const ATTESTATIONS = `${REGISTRY}-/npm/v1/attestations/`;
 
 async function provenanceProblems({ run, npmCommand, cwd, name, version, ours, repo, commit, fetch }) {
   const url = attestationsUrl({ run, npmCommand, cwd, name, version });
-  if (!url) return ['it has no provenance'];
+  // npm can list a version before its attestations URL, and that URL before its endpoint serves it.
+  if (!url) return null;
   if (!url.startsWith(ATTESTATIONS))
     return [`its attestations are at ${JSON.stringify(url)}, not under ${ATTESTATIONS}`];
   const response = await fetch(url);
+  if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   const { attestations } = await response.json();
   const payload = attestations?.find(a => a?.predicateType === SLSA)?.bundle?.dsseEnvelope?.payload;
@@ -64,7 +66,16 @@ export async function publish({
   const notes = notesOf(dir, version);
   if (!notes) throw new Error(`${noNotes(version)}; nothing was written`);
   monotonic({ tags: remoteTags(dir, run), version, commit });
-  createTag({ dir, run, repo, version, commit, print });
+  await createTag({ dir, run, repo, version, commit, print, sleep });
+
+  const shown = async view => {
+    const start = now();
+    while (!(await view())) {
+      if (now() - start >= LIMIT) return false;
+      await sleep(POLL);
+    }
+    return true;
+  };
 
   const [core] = PACKAGES;
   for (const name of PACKAGES) {
@@ -77,8 +88,10 @@ export async function publish({
         throw new Error(`npm has ${spec} with another integrity (${shown}), not that of ${file} (${ours})`);
       return shown || null;
     };
-    const ourRun = async () => {
-      const problems = await provenanceProblems({
+    let problems = null;
+    const checked = async () =>
+      !!view() &&
+      (problems = await provenanceProblems({
         run,
         npmCommand,
         cwd: files,
@@ -88,45 +101,43 @@ export async function publish({
         repo,
         commit,
         fetch,
-      });
-      if (problems.length)
+      })) !== null;
+    const before = view();
+    let out;
+    if (!before) {
+      print(`Publishing ${file} to npm.`);
+      const [bin, ...prefix] = npmCommand;
+      out = run(bin, [...prefix, ...publishArgs(file, prerelease)], { cwd: files, stdio: 'inherit' });
+    }
+    const minutes = LIMIT / 60_000;
+    // npm makes an accepted version visible minutes later, and refuses a second publish of it meanwhile (E409).
+    if (!(await shown(checked))) {
+      if (view())
         throw new Error(
-          `npm has ${spec} with the same bytes, and it is not this run's:\n  ${problems.join('\n  ')}`,
+          attestationsUrl({ run, npmCommand, cwd: files, name, version })
+            ? `npm shows ${spec}, and its attestations are not served after ${minutes} minutes; re-run the failed jobs once they are`
+            : `npm shows ${spec}, and its provenance never appeared after ${minutes} minutes; re-run the failed jobs once npm view ${spec} dist.attestations.url shows it`,
         );
-    };
-    if (view()) {
-      await ourRun();
-      print(`${spec} is already on npm from this commit; skipped.`);
-      continue;
-    }
-    print(`Publishing ${file} to npm.`);
-    const [bin, ...prefix] = npmCommand;
-    const out = run(bin, [...prefix, ...publishArgs(file, prerelease)], { cwd: files, stdio: 'inherit' });
-    if (view()) {
-      if (out.code !== 0) await ourRun();
-      continue;
-    }
-    if (out.code !== 0)
+      if (out?.code !== 0)
+        throw new Error(
+          name === core
+            ? `npm publish of ${file} failed and ${spec} is not on npm after ${minutes} minutes, so no wrapper was published; if npm accepted it, re-run the failed jobs once npm view ${spec} shows it, or else fix the cause and re-run them`
+            : `npm publish of ${file} failed after ${core}@${version} went public, and ${spec} is not on npm after ${minutes} minutes; re-run the failed jobs to publish the rest`,
+        );
       throw new Error(
-        name === core
-          ? `npm publish of ${file} failed and ${spec} is not on npm yet, so no wrapper was published; if npm accepted it, re-run the failed jobs once npm view ${spec} shows it, or else fix the cause and re-run them`
-          : `npm publish of ${file} failed after ${core}@${version} went public; re-run the failed jobs to publish the rest`,
+        `npm accepted ${file}, and ${spec} is not public after ${minutes} minutes${name === core ? ', so no wrapper was published' : ''}; re-run the failed jobs once npm view ${spec} shows it`,
       );
-    if (name !== core) continue;
-    const start = now();
-    for (;;) {
-      if (now() - start >= LIMIT)
-        throw new Error(
-          `npm accepted ${file}, and ${spec} is not public after ${LIMIT / 60_000} minutes, so no wrapper was published; re-run the failed jobs once npm view ${spec} shows it`,
-        );
-      await sleep(POLL);
-      if (view()) break;
     }
+    if (problems.length)
+      throw new Error(
+        `npm has ${spec} with the same bytes, and it is not this run's:\n  ${problems.join('\n  ')}`,
+      );
+    if (before) print(`${spec} is already on npm from this commit; skipped.`);
   }
 
   const temp = mkdtempSync(join(tmpdir(), 'swiftplot-ci-publish-'));
   try {
-    const url = githubRelease({
+    const url = await githubRelease({
       dir,
       run,
       repo,
@@ -138,6 +149,7 @@ export async function publish({
       listing: describe(files),
       temp,
       print,
+      sleep,
     });
     print(`Released v${version} from ${commit}: ${url}`);
     return url;

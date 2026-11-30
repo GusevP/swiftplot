@@ -55,13 +55,64 @@ test('promote moves Unreleased under the version, above the older versions', () 
   assert.ok(out.endsWith('## 0.0.1 - 2026-11-01\n'));
 });
 
-test('promote of a release after its candidate keeps the candidate section', () => {
+test('promote of a release folds its pre-release sections into it, after Unreleased', () => {
   const rc = promote('# Changelog\n\n## Unreleased\n\n- a\n', '0.1.0-rc.0', '2026-11-30');
   const out = promote(rc.replace('## Unreleased\n', '## Unreleased\n\n- b\n'), '0.1.0', '2026-12-01');
+  assert.equal(out, '# Changelog\n\n## Unreleased\n\n## 0.1.0 - 2026-12-01\n\n- b\n\n- a\n');
+});
+
+test('promote of a release with Unreleased empty takes the entries of its pre-releases, newest first', () => {
+  const changelog = `# Changelog
+
+## Unreleased
+
+## 0.1.0-rc.1 - 2026-11-30
+
+- second
+
+### Fixed
+
+- a fix
+
+## 0.1.0-rc.0 - 2026-11-29
+
+- first
+
+## 10.1.0-rc.0 - 2026-11-01
+
+- other
+
+## 0.0.1 - 2026-11-01
+
+- old
+`;
   assert.equal(
-    out,
-    '# Changelog\n\n## Unreleased\n\n## 0.1.0 - 2026-12-01\n\n- b\n\n## 0.1.0-rc.0 - 2026-11-30\n\n- a\n',
+    promote(changelog, '0.1.0', '2026-12-01'),
+    `# Changelog
+
+## Unreleased
+
+## 0.1.0 - 2026-12-01
+
+- second
+
+- first
+
+### Fixed
+
+- a fix
+
+## 10.1.0-rc.0 - 2026-11-01
+
+- other
+
+## 0.0.1 - 2026-11-01
+
+- old
+`,
   );
+  assert.throws(() => promote(changelog, '0.1.0-rc.2', '2026-12-01'), /is empty/);
+  assert.throws(() => promote(changelog, '0.2.0', '2026-12-01'), /is empty/);
 });
 
 test('promote throws when Unreleased is missing or empty, or the version has a section', () => {

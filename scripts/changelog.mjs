@@ -3,11 +3,14 @@ import { join } from 'node:path';
 
 const isHeading = (line, name) => line === `## ${name}` || line.startsWith(`## ${name} - `);
 
-function find(lines, name) {
-  const start = lines.findIndex(line => isHeading(line.trimEnd(), name));
-  if (start < 0) return null;
+function range(lines, start) {
   const next = lines.findIndex((line, i) => i > start && line.startsWith('## '));
   return { start, end: next < 0 ? lines.length : next };
+}
+
+function find(lines, name) {
+  const start = lines.findIndex(line => isHeading(line.trimEnd(), name));
+  return start < 0 ? null : range(lines, start);
 }
 
 export function section(text, name) {
@@ -28,10 +31,23 @@ export function promote(text, version, date) {
   const unreleased = find(lines, 'Unreleased');
   if (!unreleased) throw new Error('CHANGELOG.md has no "## Unreleased" section');
   if (find(lines, version)) throw new Error(`CHANGELOG.md already has a section for ${version}`);
-  const entries = lines
-    .slice(unreleased.start + 1, unreleased.end)
-    .join('\n')
-    .trim();
+  const body = ({ start, end }) =>
+    lines
+      .slice(start + 1, end)
+      .join('\n')
+      .trim();
+  const candidates = version.includes('-')
+    ? []
+    : lines.flatMap((line, start) => (line.startsWith(`## ${version}-`) ? [range(lines, start)] : []));
+  const bodies = [unreleased, ...candidates].map(body);
+  const split = bodies.map(text => {
+    const at = text.search(/^### /m);
+    return at < 0 ? [text, ''] : [text.slice(0, at).trim(), text.slice(at)];
+  });
+  // Loose entries go before the first subheading, or they would read as part of the subsection above them.
+  const entries = [...split.map(([loose]) => loose), ...split.map(([, sub]) => sub)]
+    .filter(Boolean)
+    .join('\n\n');
   if (!entries) throw new Error('"## Unreleased" in CHANGELOG.md is empty');
   const out = [
     ...lines.slice(0, unreleased.start),
@@ -41,7 +57,9 @@ export function promote(text, version, date) {
     '',
     entries,
     '',
-    ...lines.slice(unreleased.end),
+    ...lines
+      .slice(unreleased.end)
+      .filter((_, i) => !candidates.some(c => i + unreleased.end >= c.start && i + unreleased.end < c.end)),
   ];
   return out.join('\n').trimEnd().replaceAll('\n', eol) + eol;
 }

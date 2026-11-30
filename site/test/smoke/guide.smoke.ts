@@ -55,9 +55,12 @@ const guides = [
   'themes-and-colours',
   'react-and-vue',
   'large-data',
+  'mantine',
+  'chakra',
 ];
+const chartless = new Set(['mantine', 'chakra']);
 
-for (const id of guides.slice(1))
+for (const id of guides.slice(1).filter(id => !chartless.has(id)))
   test(`/guides/${id} loads and draws every embedded chart`, async ({ page }) => {
     const errors = watch(page);
     await page.goto(`/guides/${id}`);
