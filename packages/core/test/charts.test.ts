@@ -70,6 +70,7 @@ import {
   sequential,
   table as tableOf,
   time,
+  toBlob,
   tooltip,
   type Nested,
   zoom,
@@ -81,6 +82,7 @@ import { palette, paletteDark } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
   click,
+  decode,
   doubleClick,
   drag,
   entriesOf,
@@ -7910,4 +7912,43 @@ test('with tooltip off a time chart lists dates, and a combo with tooltip and a1
     ['2024-01-02', '2', '11'],
     ['2024-01-03', '', '12'],
   ]);
+});
+
+test('toBlob of a WebGL scatter asked a few frames later has its dot, which the live layer has lost by then', async () => {
+  const el = host();
+  // On screen, or the page never shows the frame and the layer keeps its drawing.
+  el.style.cssText = 'position:fixed;left:0;top:0';
+  const data = Array.from({ length: 30_000 }, () => ({ h: 5, w: 5 }));
+  const chart = scatterChart(el, { data, ...BOX, ...DOMAINS, colors: [RED] });
+  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+  await twoFrames();
+  expect(pixel(el, 50, 50, 1)[3]).toBe(0);
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 50)).toEqual([255, 0, 0, 255]);
+});
+
+test("toBlob takes an easy chart's handle, and exports the chart a feature toggle put in its place", async () => {
+  const el = host();
+  const data = [
+    { x: 0, a: 1, b: 2 },
+    { x: 10, a: 3, b: 4 },
+  ];
+  const c = lineChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data,
+    y: ['a', 'b'],
+    colors: [RED, BLUE],
+    legend: false,
+  });
+  expect((await decode(await toBlob(c, { scale: 1 }))).width).toBe(300);
+  const before = c.chart;
+  c.update({ legend: true });
+  expect(c.chart).not.toBe(before);
+  const png = await decode(await toBlob(c, { scale: 1 }));
+  const swatch = [...el.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
+  const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
+  expect(png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2)).toEqual([255, 0, 0, 255]);
+  await expect(toBlob(before)).rejects.toThrow(/not registered with this copy/);
 });

@@ -1,5 +1,6 @@
 import type { Feature, Span } from '../types.js';
 import { fittedWidth, locate, narrowest, reach, settle, SLOP_PX, unselect, widthOf } from './pointer.js';
+import { unprinted } from './unprinted.js';
 
 /** A drag over the plot marks out a range on x, y or both, which is reported on release and, with `zoom`, shown. */
 export type BrushOptions = {
@@ -17,6 +18,7 @@ export function brush(b: BrushOptions = {}): Feature {
     const { drag, doc } = chart;
     drag.brush = true;
     const shade = chart.layer('div', 'display:none;opacity:0.2');
+    unprinted.add(shade);
     let reported = false;
     let from: { id: number; x: number; y: number; dropped?: true } | undefined;
     let box: { left: number; top: number; right: number; bottom: number } | undefined;

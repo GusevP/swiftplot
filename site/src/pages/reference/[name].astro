@@ -18,7 +18,7 @@ export function getStaticPaths() {
   const name = (page: string) => referencePath(page).split('/').pop();
   return [
     ...chartNames.map(chart => ({ params: { name: name(chart) }, props: { chart } })),
-    ...['plot', 'scales', ...markNames, ...featureNames].map(page => ({ params: { name: name(page) }, props: { page } })),
+    ...['plot', 'scales', 'toBlob', ...markNames, ...featureNames].map(page => ({ params: { name: name(page) }, props: { page } })),
   ];
 }
 

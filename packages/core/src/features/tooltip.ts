@@ -2,6 +2,7 @@ import { NEAREST_PX } from '../chart.js';
 import type { Feature, Mark, Sample } from '../types.js';
 import { atX, nearest, xsOf, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';
+import { unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
 export type TooltipOptions =
@@ -67,6 +68,7 @@ export function grouped(t: Grouped): Feature {
       'div',
       'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;z-index:100',
     );
+    unprinted.add(cross).add(tip);
     const restyle = () => {
       const { text, muted, surface, border } = chart.theme();
       cross.style.borderLeftColor = muted;

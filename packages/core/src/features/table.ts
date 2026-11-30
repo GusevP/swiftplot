@@ -1,6 +1,7 @@
 import type { Feature, Mark } from '../types.js';
 import { lineOf, nearest, reading, sampleOf, xsOf } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
+import { unprinted } from './unprinted.js';
 
 const PAGE = 100;
 
@@ -33,6 +34,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       'div',
       'inset:0;z-index:101;overflow:auto;pointer-events:auto;box-sizing:border-box;padding:32px 8px 8px',
     );
+    unprinted.add(button).add(panel);
     const nav = doc.createElement('div');
     const [back, status, next] = [
       doc.createElement('button'),

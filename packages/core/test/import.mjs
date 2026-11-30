@@ -47,6 +47,7 @@ deepStrictEqual(
     'table',
     'ticks',
     'time',
+    'toBlob',
     'tooltip',
     'treemap',
     'zone',

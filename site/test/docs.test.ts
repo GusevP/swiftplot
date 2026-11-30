@@ -6,6 +6,7 @@ const index = fileURLToPath(new URL('../../packages/core/src/index.ts', import.m
 const axes = ['Axis', 'BandAxis', 'LogAxis', 'TimeAxis', 'Nested'];
 const helpers = [
   'plot',
+  'toBlob',
   'a11y',
   'table',
   'band',

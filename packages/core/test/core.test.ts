@@ -41,6 +41,7 @@ import {
   table,
   ticks,
   time,
+  toBlob,
   tooltip,
   treemap,
   zone,
@@ -71,6 +72,8 @@ import {
   middleOf,
   nextFrame,
   tipOf,
+  decode,
+  twoFrames,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -13147,3 +13150,295 @@ test('table() gives an x a series reads twice two rows, each reading on its own 
     ['x=3', '0.30', '0.60'],
   ]);
 });
+
+const WHITE = [255, 255, 255, 255];
+const flatIn = (y: number, color: string) => line({ x: [0, 10], y: [y, y], curve: 'step', color, width: 4 });
+const sameImage = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
+const inBox = (
+  png: Awaited<ReturnType<typeof decode>>,
+  r: { left: number; top: number; right: number; bottom: number },
+) => {
+  const seen: number[][] = [];
+  for (let y = Math.ceil(r.top); y < Math.floor(r.bottom); y++)
+    for (let x = Math.ceil(r.left); x < Math.floor(r.right); x++) seen.push(png.at(x, y));
+  return seen;
+};
+const boxIn = (el: HTMLElement, e: Element) => {
+  const [o, r] = [el.firstElementChild!.getBoundingClientRect(), e.getBoundingClientRect()];
+  return { left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top };
+};
+const inky = (p: number[]) => p[3]! > 0 && p[0]! + p[1]! + p[2]! < 600;
+
+test('toBlob resolves a PNG of the chart at its CSS size times scale, the line in its colour, on the theme surface', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  const blob = await toBlob(chart, { scale: 2 });
+  expect(blob.type).toBe('image/png');
+  const png = await decode(blob);
+  expect([png.width, png.height]).toEqual([200, 200]);
+  expect(png.at(100, 100)).toEqual(RED_PIXEL);
+  expect(png.at(100, 20)).toEqual(WHITE);
+});
+
+test('toBlob draws the y tick labels and the legend swatches', async () => {
+  const el = host();
+  const chart = plot(el, {
+    width: 300,
+    height: 200,
+    marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 2, label: 'a' })],
+    use: [legend()],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const root = el.firstElementChild!;
+  const tick = [...root.querySelectorAll('div')].find(d => d.style.transform === 'translate(-100%, -50%)')!;
+  expect(inBox(png, boxIn(el, tick)).some(inky)).toBe(true);
+  const swatch = [...root.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
+  const r = boxIn(el, swatch);
+  expect(png.at((r.left + r.right) / 2, (r.top + r.bottom) / 2)).toEqual(RED_PIXEL);
+});
+
+test('background fills what nothing draws on, the theme surface by default, and a dark theme exports dark', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 10)).toEqual(WHITE);
+  expect((await decode(await toBlob(chart, { scale: 1, background: '#00ff00' }))).at(50, 10)).toEqual([
+    0, 255, 0, 255,
+  ]);
+  const night = plot(host(), { ...frame, theme: dark, marks: [flat(0.5)] });
+  expect((await decode(await toBlob(night, { scale: 1 }))).at(50, 10)).toEqual([26, 26, 26, 255]);
+});
+
+test('scale defaults to the window devicePixelRatio when toBlob is called', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  vi.stubGlobal('devicePixelRatio', 3);
+  try {
+    const png = await decode(await toBlob(chart));
+    expect([png.width, png.height]).toEqual([300, 300]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('a rotated y-axis title runs up the left edge, from bottom to top', async () => {
+  const el = host();
+  const chart = plot(el, {
+    width: 300,
+    height: 240,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: 'WWWWWWWW.........', format: () => '' },
+    marks: [flat(0.9)],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const title = [...el.querySelectorAll('div')].find(d => d.textContent === 'WWWWWWWW.........')!;
+  const tall = boxIn(el, title);
+  expect(tall.bottom - tall.top).toBeGreaterThan(tall.right - tall.left);
+  const inked = inBox(png, tall).filter(inky).length;
+  expect(inked).toBeGreaterThan(20);
+  const mid = (tall.top + tall.bottom) / 2;
+  const lower = inBox(png, { ...tall, top: mid }).filter(inky).length;
+  const upper = inBox(png, { ...tall, bottom: mid }).filter(inky).length;
+  expect(lower).toBeGreaterThan(upper * 1.4);
+  // Where an unrotated title would run, right of the tall box, nothing is drawn.
+  const half = (title as HTMLElement).offsetWidth / 2;
+  const across = {
+    left: tall.right + 1,
+    right: (tall.left + tall.right) / 2 + half,
+    top: mid - 6,
+    bottom: mid + 6,
+  };
+  expect(inBox(png, across).filter(inky)).toEqual([]);
+});
+
+test('a dashed rule has gaps in the picture', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [rule({ y: 0.5, color: RED, width: 2, dashed: true })] });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const along = Array.from({ length: 80 }, (_, i) => png.at(10 + i, 50));
+  const reddish = (p: number[]) => p[0]! > 200 && p[1]! < 120;
+  expect(along.some(reddish)).toBe(true);
+  expect(along.some(p => !reddish(p))).toBe(true);
+});
+
+test('a gradient legend strip differs from one end to the other', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    width: 300,
+    height: 200,
+    x: { domain: 'data', label: '' },
+    y: { domain: 'data', label: '' },
+    marks: [
+      heatmap({
+        values: [0, 1],
+        columns: 2,
+        label: 'Load',
+        color: sequential({ stops: ['#ff0000', '#0000ff'] }),
+      }),
+    ],
+    use: [legend()],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const strip = [...el.querySelectorAll('span')].find(s => s.style.backgroundImage)!;
+  const r = boxIn(el, strip);
+  const y = (r.top + r.bottom) / 2;
+  const [start, end] = [png.at(r.left + 3, y), png.at(r.right - 3, y)];
+  expect(start[0]).toBeGreaterThan(200);
+  expect(start[2]).toBeLessThan(60);
+  expect(end[2]).toBeGreaterThan(200);
+  expect(end[0]).toBeLessThan(60);
+});
+
+test('a zoomed WebGL mark leaves the margin clean, as the page clips it', async () => {
+  const el = host();
+  const n = 30_000;
+  const chart = plot(el, {
+    ...frame,
+    width: 200,
+    margin: { top: 0, right: 40, bottom: 0, left: 0 },
+    view: { x: [4, 5] },
+    marks: [
+      dots({
+        x: Float64Array.from({ length: n }, (_, i) => (i / n) * 10),
+        y: new Float64Array(n).fill(0.5),
+        r: new Float64Array(n).fill(3),
+        color: RED,
+      }),
+    ],
+  });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(80, 50)).toEqual(RED_PIXEL);
+  expect(png.at(190, 50)).toEqual(WHITE);
+});
+
+test('a WebGL dot is in the picture in its colour, also when asked after the frame it was drawn in', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(30_000)] });
+  expect(pixel(el, 50, 50, 1)).toEqual(RED_PIXEL);
+  await twoFrames();
+  // The WebGL drawing buffer is gone once the frame is shown, so toBlob must repaint before it copies.
+  expect(pixel(el, 50, 50, 1)[3]).toBe(0);
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 50)).toEqual(RED_PIXEL);
+});
+
+test('the tooltip, the crosshair, the a11y ring, an open table and the overlay children are not in the picture', async () => {
+  const text = { mode: 'x', title: (x: number) => x.toFixed(1), value: (y: number) => y.toFixed(1) } as const;
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    width: 200,
+    marks: [line({ x: [0, 10], y: [0.2, 0.8], color: RED, width: 2, label: 'a' })],
+    use: [tooltip(text), a11y(text), table(text)],
+  });
+  const before = (await decode(await toBlob(chart, { scale: 1 }))).all;
+
+  hover(el, 100, 50);
+  expect(tipOf(el)()).toBe(true);
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+
+  const group = groupOf(el);
+  group.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  const ring = [...group.querySelectorAll('div')].find(d => d.style.borderRadius === '50%')!;
+  expect(ring.style.display).not.toBe('none');
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+
+  const button = el.querySelector('button')!;
+  button.click();
+  expect(el.querySelector('table')).not.toBeNull();
+  const mine = chart.overlay.appendChild(document.createElement('div'));
+  mine.style.cssText = 'position:absolute;inset:0;background:#00f';
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+});
+
+test('a chart mounted off screen exports at its own size', async () => {
+  const el = host();
+  el.style.cssText = 'position:absolute;left:-5000px;top:-5000px;width:300px;height:150px';
+  const chart = plot(el, { ...unsized, marks: [flat(0.5)] });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect([png.width, png.height]).toEqual([300, 150]);
+  expect(png.at(150, 75)).toEqual(RED_PIXEL);
+});
+
+test.each([
+  ['no room to draw', () => toBlob(plot(host(), { ...frame, width: 0, marks: [flat(0.5)] })), /no room/],
+  [
+    'a scale of 0',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: 0 }),
+    /scale must be/,
+  ],
+  [
+    'a negative scale',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: -1 }),
+    /scale must be/,
+  ],
+  [
+    'a NaN scale',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: NaN }),
+    /scale must be/,
+  ],
+  [
+    'a picture over 16384 px',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: 200 }),
+    /1 to 16384/,
+  ],
+  ['null', () => toBlob(null), /^toBlob: no chart is mounted$/],
+  [
+    'a destroyed chart',
+    () => {
+      const chart = plot(host(), { ...frame, marks: [flat(0.5)] });
+      chart.destroy();
+      return toBlob(chart);
+    },
+    /not registered with this copy of swiftplot; check that it is still mounted/,
+  ],
+] as const)('toBlob rejects for %s', async (_, call, message) => {
+  await expect(call()).rejects.toThrow(message);
+});
+
+test('toBlob rejects when the encoder answers null', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(null));
+  const chart = plot(host(), { ...frame, marks: [flat(0.5)] });
+  await expect(toBlob(chart)).rejects.toThrow('toBlob: the browser could not encode the PNG');
+});
+
+test('toBlob takes its picture in the call: data replaced and the chart destroyed after it do not show', async () => {
+  const chart = plot(host(), { ...frame, marks: [flatIn(0.5, RED)] });
+  const pending = toBlob(chart, { scale: 1 });
+  chart.update({ marks: [flatIn(0.5, BLUE)] });
+  chart.destroy();
+  expect((await decode(await pending)).at(50, 50)).toEqual(RED_PIXEL);
+});
+
+test('a chart moved off WebGL to the canvas exports its new dot and none of the old', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(30_000)] });
+  expect(pixel(el, 51, 51, 1)).toEqual(RED_PIXEL);
+  chart.update({
+    marks: [dots({ x: [2], y: [0.5], r: [3], color: BLUE })],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(20, 50)).toEqual(BLUE_PIXEL);
+  expect(png.at(51, 51)).toEqual(WHITE);
+});
+
+test.each(['first', 'second'] as const)(
+  'two charts in one element each export their own colour, the %s one destroyed',
+  async gone => {
+    const el = host();
+    const red = plot(el, { ...frame, marks: [flatIn(0.5, RED)] });
+    const blue = plot(el, { ...frame, marks: [flatIn(0.5, BLUE)] });
+    const [kept, colour] = gone === 'first' ? [blue, BLUE_PIXEL] : [red, RED_PIXEL];
+    (gone === 'first' ? red : blue).destroy();
+    expect((await decode(await toBlob(kept, { scale: 1 }))).at(50, 50)).toEqual(colour);
+    const other =
+      gone === 'first'
+        ? plot(el, { ...frame, marks: [flatIn(0.5, RED)] })
+        : plot(el, { ...frame, marks: [flatIn(0.5, BLUE)] });
+    const [a, b] = await Promise.all([toBlob(kept, { scale: 1 }), toBlob(other, { scale: 1 })]);
+    expect((await decode(a)).at(50, 50)).toEqual(colour);
+    expect((await decode(b)).at(50, 50)).toEqual(gone === 'first' ? RED_PIXEL : BLUE_PIXEL);
+  },
+);

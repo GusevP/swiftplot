@@ -1,6 +1,7 @@
 import type { Feature, Internals, Mark } from '../types.js';
 import { atX, nearest, reading, sampleOf, xsOf as xs } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
+import { unprinted } from './unprinted.js';
 
 const KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
 const ENDS = 'Page Up and Page Down jump, Home and End go to the ends, up and down arrows change series.';
@@ -21,6 +22,7 @@ export function accessible(t: Grouped): Feature {
   return chart => {
     const { canvas, doc } = chart;
     const group = chart.layer('div', 'inset:0');
+    unprinted.add(group);
     const help = doc.createElement('div');
     const live = doc.createElement('div');
     help.hidden = true;

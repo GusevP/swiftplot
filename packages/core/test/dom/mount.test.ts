@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { legend, line, plot } from '../../src/index.js';
+import { legend, line, plot, toBlob } from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -149,6 +149,11 @@ test('the data table opens and lists the rows', () => {
     ['1', '0.5'],
     ['2', '1'],
   ]);
+});
+
+test('toBlob rejects by name, without waiting for an encoder that never answers', async () => {
+  const chart = lineChart(host(), { ...SIZE, data: ramp(3) });
+  await expect(toBlob(chart)).rejects.toThrow('toBlob: this window has no 2D canvas to draw on');
 });
 
 test('onLayout is called with the given size', () => {

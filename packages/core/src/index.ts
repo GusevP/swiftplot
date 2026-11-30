@@ -1,4 +1,6 @@
 export { plot } from './chart.js';
+export { toBlob } from './export.js';
+export type { ToBlobOptions } from './export.js';
 export { a11y } from './features/a11y.js';
 export { animate } from './features/animate.js';
 export { brush } from './features/brush.js';

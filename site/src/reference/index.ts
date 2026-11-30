@@ -46,6 +46,7 @@ export const coreFiles = Object.fromEntries(
 );
 export const api = extractApi(coreFiles, [
   'plot',
+  'toBlob',
   ...markNames,
   ...featureNames,
   ...scaleNames,
@@ -97,6 +98,6 @@ export const pages: Readonly<Record<string, readonly Entry[]>> = {
 const links = (names: readonly string[]) => names.map(n => ({ href: referencePath(n), label: n }));
 export const sidebar = [
   { label: 'Charts from data', links: links(chartNames) },
-  { label: 'Explicit API', links: links(['plot', 'scales', ...markNames]) },
+  { label: 'Explicit API', links: links(['plot', 'scales', 'toBlob', ...markNames]) },
   { label: 'Features', links: links(featureNames) },
 ];
