@@ -51,6 +51,7 @@ import type { Axis, ChartRef, Col, Hover, Internals, Layout, Mark, Options } fro
 import type { GlLayer } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
+import { textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
@@ -4777,15 +4778,17 @@ test('a donut centre with a caption drops a share either line covers, and is lef
     });
     return labelsOf(el).map(d => d.textContent);
   };
+  // The shares sit 105 px either side of the centre and a line wider than the 300 px chart is left
+  // out, so a line that covers them is sized by the host's font, inside that window.
+  const spanning = (px: number) => {
+    let s = 'wide';
+    while (textWidth(s) < px) s += ' wide';
+    return s;
+  };
+  const [value, caption] = [spanning(145), spanning(220)];
   expect(texts({ value: '7', caption: 'users' })).toEqual(['7', 'users', '50%', '50%']);
-  expect(texts({ value: 'wide enough to cover both', caption: 'users' })).toEqual([
-    'wide enough to cover both',
-    'users',
-  ]);
-  expect(texts({ value: '7', caption: 'a caption wide enough to cover both of the shares' })).toEqual([
-    '7',
-    'a caption wide enough to cover both of the shares',
-  ]);
+  expect(texts({ value, caption: 'users' })).toEqual([value, 'users']);
+  expect(texts({ value: '7', caption })).toEqual(['7', caption]);
   expect(texts({ value: '7', caption: 'users' }, 0.1)).toEqual(['50%', '50%']);
   expect(texts({ value: '7', caption: 'users' }, 0)).toEqual(['50%', '50%']);
   expect(texts('7', 0.1)).toEqual(['7', '50%', '50%']);
