@@ -9249,9 +9249,10 @@ test('with horizontal, the description names the values by the categories, as th
 
 test('horizontal throws on a combo and with y2 or y2Axis, from update() too', () => {
   const data = [{ c: 'a', v: 1, w: 2 }];
-  expect(() => comboChart.spec({ data, x: 'c', bars: 'v', horizontal: true } as never)).toThrow(
-    "comboChart: horizontal does not apply, as a combo's bars stand upright",
-  );
+  for (const horizontal of [true, false])
+    expect(() => comboChart.spec({ data, x: 'c', bars: 'v', horizontal } as never)).toThrow(
+      "comboChart: horizontal does not apply, as a combo's bars stand upright",
+    );
   const message = 'barChart: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis';
   expect(() => barChart.spec({ data, x: 'c', y: 'v', y2: 'w', horizontal: true })).toThrow(message);
   expect(() => barChart.spec({ data, x: 'c', y: 'v', y2Axis: {}, horizontal: true })).toThrow(message);

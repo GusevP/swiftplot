@@ -14348,6 +14348,47 @@ test('a bar label is white only when its text width by 16 px fits the drawn bar,
   for (const [name, o, color] of cases) expect([name, label(o)]).toEqual([name, [color]]);
 });
 
+test('on a reversed value axis a bar labels and rounds the end its value reaches on screen, upright or lying', () => {
+  const w = textWidth('ab');
+  expect(w + 8).toBeLessThanOrEqual(25);
+  const near = (v: number) => expect.closeTo(v, 0);
+  for (const lying of [false, true])
+    for (const reversed of [false, true])
+      for (const v of [5, -5]) {
+        const el = host();
+        const values: Axis = { domain: reversed ? [10, -10] : [-10, 10], label: '' };
+        plot(el, {
+          ...frame,
+          ...(lying ? { x: values } : { y: values }),
+          marks: [
+            bar({
+              ...(lying ? { x: [v], y1: [0.4], y2: [0.6] } : { x1: [4], x2: [6], y: [v] }),
+              radius: 6,
+              color: RED,
+              text: () => 'ab',
+            }),
+          ],
+        });
+        const ahead = v > 0 !== reversed;
+        const end = lying ? (ahead ? 75 : 25) : ahead ? 25 : 75;
+        const [tip, root] = ahead === lying ? [end - 1, 50] : [end, 49];
+        const corners = lying
+          ? [pixel(el, tip, 40)[3], pixel(el, root, 40)]
+          : [pixel(el, 40, tip)[3], pixel(el, 40, root)];
+        const placed = barLabels(el).map(l => (lying ? [l.left, l.top, l.color] : [l.mid, l.top, l.color]));
+        const expected = lying
+          ? [near(ahead ? end - 4 - w : end + 4), 42, WHITE_TEXT]
+          : [50, ahead ? end - 16 : end, ''];
+        expect([lying, reversed, v, corners, placed]).toEqual([
+          lying,
+          reversed,
+          v,
+          [0, RED_PIXEL],
+          [expected],
+        ]);
+      }
+});
+
 test('a bar with a missing bound is not labelled, upright or lying', () => {
   const seen: number[] = [];
   const el = host();

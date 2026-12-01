@@ -221,7 +221,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         Number.isFinite(box[j + 3]!);
       const text = drawn ? said.text(i, v) : '';
       if (!text) continue;
-      const out = at >= from ? 1 : -1;
+      const out = at >= from === (flat ? view.kx : view.ky) >= 0 ? 1 : -1;
       if (flat) {
         const end = Math.round(view.ox + at * view.kx);
         const y = (box[j + 1]! + box[j + 3]!) / 2;
@@ -258,21 +258,21 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     }
     return labels;
   };
-  const trace = (path: CanvasPath, box: Float64Array, i: number, dpr: number) => {
+  const trace = (path: CanvasPath, box: Float64Array, i: number, { dpr, kx, ky }: View) => {
     const j = i * 4;
     const [l, t, w, h] = [box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!];
     const r = Math.min(corner * dpr, w / 2, h / 2);
     if (!(r >= 1)) return path.rect(l, t, w, h);
     // Top left, top right, bottom right, bottom left: the value end of a bar that starts at zero.
-    const up = y2[i]! >= 0 ? [r, r, 0, 0] : [0, 0, r, r];
-    const along = x2[i]! >= 0 ? [0, r, r, 0] : [r, 0, 0, r];
+    const up = y2[i]! >= 0 === ky >= 0 ? [r, r, 0, 0] : [0, 0, r, r];
+    const along = x2[i]! >= 0 === kx >= 0 ? [0, r, r, 0] : [r, 0, 0, r];
     const grounded = ((flat ? x1 : own.y1)?.[i] ?? 0) === 0;
     path.roundRect(l, t, w, h, grounded ? (flat ? along : up) : r);
   };
-  const shaped = (box: Float64Array, dpr: number) => {
+  const shaped = (box: Float64Array, view: View) => {
     if (!corner) return rects(box);
     const path = new Path();
-    for (let i = 0; i < n; i++) trace(path, box, i, dpr);
+    for (let i = 0; i < n; i++) trace(path, box, i, view);
     return path;
   };
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
@@ -318,7 +318,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     prepare(view, previous) {
       const { ctx } = view;
       const box = laid(own, view);
-      const full = shaped(box, view.dpr);
+      const full = shaped(box, view);
       const ink = painter(ctx, o.fill, color);
       let path = full;
       // What is drawn now, which during a move is not yet `box`; hit() keeps answering for `box`.
@@ -335,7 +335,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             ctx.globalAlpha = alpha * k * (row === undefined || row >= n || row === i ? 1 : rest);
             ctx.fillStyle = ink([...shown.subarray(j, j + 4)], 'y' in o ? view.oy : undefined);
             ctx.beginPath();
-            trace(ctx, shown, i, view.dpr);
+            trace(ctx, shown, i, view);
             ctx.fill();
           }
           if (blended) return;
@@ -343,7 +343,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           ctx.globalAlpha = alpha * k;
           if (row === undefined || row >= n) return ctx.fill(path);
           const one = new Path();
-          trace(one, shown, row, view.dpr);
+          trace(one, shown, row, view);
           ctx.fill(one);
           // The rest is drawn through a hole where that bar is, so it is not painted twice.
           const around = new Path(one);
@@ -357,7 +357,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         select(rows, outline) {
           for (const i of rows) {
             const one = new Path();
-            trace(one, shown, i, view.dpr);
+            trace(one, shown, i, view);
             ctx.globalAlpha = alpha;
             ctx.fillStyle = ink([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);
             ctx.fill(one);
@@ -377,7 +377,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             // In this view, not the one the previous bars were drawn in: the axes have already moved.
             const from = (start ??= laid(bounds(before), view));
             shown = box.map((v, i) => Math.round(from[i]! + (v - from[i]!) * t));
-            path = shaped(shown, view.dpr);
+            path = shaped(shown, view);
           }),
         ...answers(view, () => box),
       };
