@@ -13951,7 +13951,7 @@ test('bar text labels each upright bar above its end, a negative one below and a
   expect(labelsOf(none)).toHaveLength(0);
 });
 
-test('a label on the tallest bar under a tight domain is drawn inside its end in white', () => {
+test('a label on the tallest bar under a tight domain and a given top margin is drawn inside its end in white', () => {
   const el = host();
   plot(el, { ...frame, marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => 'top' })] });
   expect(barLabels(el)).toEqual([
@@ -13963,6 +13963,77 @@ test('a label on the tallest bar under a tight domain is drawn inside its end in
       color: WHITE_TEXT,
     },
   ]);
+});
+
+const plotted = (el: HTMLElement, options: Options) => {
+  let chart!: Internals;
+  plot(el, { ...options, use: [(c: Internals) => ((chart = c), { destroy() {} })] });
+  return chart;
+};
+
+test('a label on the tallest bar under a default top margin sits above it, the margin grown by one label box', () => {
+  const sized = { width: 100, height: 100, x: frame.x, y: frame.y };
+  const plain = plotted(host(), { ...sized, marks: [bar({ x1: [4], x2: [6], y: [1], color: RED })] });
+  const el = host();
+  const chart = plotted(el, {
+    ...sized,
+    marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => 'top' })],
+  });
+  const top = chart.margin().top;
+  expect(top).toBe(plain.margin().top + 16);
+  const [label] = barLabels(el);
+  expect(label).toMatchObject({ text: 'top', top: top - 16, color: '' });
+  expect(pixel(el, label!.mid, top + 1)).toEqual([255, 0, 0, 255]);
+  expect(pixel(el, label!.mid, top - 1)).not.toEqual([255, 0, 0, 255]);
+});
+
+test('a label on a negative bar at the bottom of the domain is drawn inside its end, off the x tick text', () => {
+  const el = host();
+  const chart = plotted(el, {
+    width: 100,
+    height: 100,
+    x: frame.x,
+    y: { domain: [-2, 2], label: '' },
+    marks: [bar({ x1: [4], x2: [6], y: [-2], color: RED, text: () => 'low' })],
+  });
+  expect(barLabels(el)).toEqual([
+    expect.objectContaining({ text: 'low', top: 100 - chart.margin().bottom - 16, color: WHITE_TEXT }),
+  ]);
+});
+
+test('a lying bar at either end of x whose label has no room beside it in the plot labels inside its end', () => {
+  const text = 'a long lying bar label';
+  const w = textWidth(text);
+  const el = host();
+  const chart = plotted(el, {
+    width: 200,
+    height: 100,
+    x: { domain: [-5, 5], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [bar({ x: [5, -5], y1: [0.6, 0.1], y2: [0.9, 0.4], color: RED, text: () => text })],
+  });
+  const { left, right } = chart.margin();
+  expect(w + 8).toBeGreaterThan((200 - left - right) / 2);
+  const near = (v: number) => expect.closeTo(v, 0);
+  expect(barLabels(el).map(l => [l.text, l.left, l.color])).toEqual([
+    [text, near(200 - right - 4 - w), WHITE_TEXT],
+    [text, near(left + 4), WHITE_TEXT],
+  ]);
+});
+
+test('a stack whose shown members are all missing at a category gets no label there', () => {
+  const el = host();
+  const seen: [number, number][] = [];
+  const text = (i: number, v: number) => (seen.push([i, v]), `net ${v}`);
+  plot(el, {
+    ...frame,
+    y: { domain: [-10, 10], label: '' },
+    marks: [
+      bar({ x: [2, 5, 8], y: [NaN, 2, NaN], stack: 's', color: RED, label: 'a', text }),
+      bar({ x: [2, 5, 8], y: [NaN, 3, 4], stack: 's', color: BLUE, label: 'b', text }),
+    ],
+  });
+  expect(barLabels(el).map(l => l.text)).toEqual(['net 5', 'net 4']);
 });
 
 test('bar labels that collide keep the larger value', () => {

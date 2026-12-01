@@ -87,13 +87,17 @@ const arranged = (members: readonly Arranged[]) => {
     const n = members[0]!.y.length;
     const [at, value] = [new Float64Array(n), new Float64Array(n)];
     for (let i = 0; i < n; i++) {
-      let [up, down] = [0, 0];
+      let up = 0;
+      let down = 0;
+      let shown = 0;
       for (const m of members) {
-        const v = m.y[i] || 0;
+        const v = m.y[i]!;
+        if (!Number.isFinite(v)) continue;
+        shown++;
         if (v < 0) down += v;
         else up += v;
       }
-      value[i] = up + down;
+      value[i] = shown ? up + down : NaN;
       at[i] = value[i]! < 0 ? down : up;
     }
     said = { text, at, value };
@@ -184,14 +188,15 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       (flat
         ? { text: o.text, at: x2, value: x2, from: x1 }
         : { text: o.text, at: y2, value: value ?? y2, from: own.y1 }));
-  // Upright: above the value end, or inside it in white where the chart has no room. Lying: inside
-  // the far end in white with 8 px to spare, else beside it.
+  // Upright: above the value end, or inside it in white where the chart or the plot's bottom has no
+  // room. Lying: inside the far end in white with 8 px to spare or where beside it leaves the plot.
   const labelled = (view: View, box: Float64Array) => {
     const labels: Label[] = [];
     const { dpr, left, top, width, height } = view;
-    const room = view.ctx.canvas.height;
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
-      const [at, v, from] = [said.at[i]!, said.value[i]!, said.from ? said.from[i]! : 0];
+      const at = said.at[i]!;
+      const v = said.value[i]!;
+      const from = said.from ? said.from[i]! : 0;
       const text = Number.isFinite(at) && Number.isFinite(v) ? said.text(i, v) : '';
       if (!text) continue;
       const out = at >= from ? 1 : -1;
@@ -199,14 +204,19 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const end = Math.round(view.ox + at * view.kx);
         const y = (box[j + 1]! + box[j + 3]!) / 2;
         if (end < left || end > left + width || y < top || y > top + height) continue;
-        const fits = (textWidth(text) + 8) * dpr <= Math.abs(end - (view.ox + from * view.kx));
-        const x = end + (fits ? -out : out) * 4 * dpr;
+        const w = textWidth(text);
+        const beside = end + out * (w + 4) * dpr;
+        const inner =
+          (w + 8) * dpr <= Math.abs(end - (view.ox + from * view.kx)) ||
+          beside < left ||
+          beside > left + width;
+        const x = end + (inner ? -out : out) * 4 * dpr;
         labels.push({
           x,
           y,
           text,
-          align: fits === out > 0 ? 'end' : 'start',
-          color: fits ? '#fff' : undefined,
+          align: inner === out > 0 ? 'end' : 'start',
+          color: inner ? '#fff' : undefined,
           priority: v,
         });
       } else {
@@ -214,7 +224,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const x = (box[j]! + box[j + 2]!) / 2;
         if (end < top || end > top + height || x < left || x > left + width) continue;
         const y = end - out * 8 * dpr;
-        const off = y - 8 * dpr < 0 || y + 8 * dpr > room;
+        const off = y - 8 * dpr < 0 || y + 8 * dpr > top + height;
         labels.push({
           x,
           y: off ? end + out * 8 * dpr : y,
@@ -282,6 +292,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   });
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero]),
+    ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;
       const box = laid(own, view);

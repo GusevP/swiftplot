@@ -157,6 +157,8 @@ export type Mark = {
    * width. Without it a point on the edge of the domain is cut in half.
    */
   overhang?: number;
+  /** CSS pixels the mark writes above the plot, which a top margin the chart sizes makes room for. */
+  above?: number;
   /** A reveal uncovers the chart downwards when a mark asks for it; otherwise from the left. */
   reveal?: 'down';
   /**

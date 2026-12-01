@@ -770,6 +770,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         m.right = ((1 - a.u) * q - (1 - b.u) * p) / (a.u - b.u);
       }
     }
+    if (given.top === undefined) m.top += visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0);
     m.top += above?.(m.left, W - m.left - m.right) ?? 0;
     const left = m.left * dpr;
     const top = m.top * dpr;
