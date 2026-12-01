@@ -27,6 +27,9 @@ declare global {
 const TAG = 'swift-plot';
 const RESET = { hidden: [], view: {}, selected: null, pointer: null };
 
+/** A spec as set, with the chart name and props it had then: the app may change and set the same object again. */
+type Taken = { given: Spec; chart: string; props: Record<string, unknown> };
+
 const make = () =>
   class SwiftPlot extends HTMLElement {
     static observedAttributes = ['spec'];
@@ -46,13 +49,13 @@ const make = () =>
       for (const el of SwiftPlot.#waiting) if (SwiftPlot.#kinds.has(el.#wanted!.chart)) el.#draw();
     }
 
-    #wanted: Spec | undefined;
+    #wanted: Taken | undefined;
     #easy: EasyChart<never> | undefined;
     #kind: Kind | undefined;
     #host: HTMLElement | undefined;
     #applied: Record<string, unknown> = {};
-    #shown: Spec | undefined;
-    #drawing: { spec: Spec; draw: number } | undefined;
+    #shown: Taken | undefined;
+    #drawing: { spec: Taken; draw: number } | undefined;
     #slot = this.ownerDocument.createElement('slot');
     #upgrading = false;
     #connected = false;
@@ -71,7 +74,7 @@ const make = () =>
     }
 
     get spec() {
-      return this.#wanted;
+      return this.#wanted?.given;
     }
     set spec(spec: Spec | undefined) {
       this.#take(spec);
@@ -109,7 +112,7 @@ const make = () =>
       const s = spec as Spec | undefined;
       if (!plain(s) || typeof s.chart !== 'string' || !plain(s.props) || Array.isArray(s.props))
         return this.#fail(new Error('swift-plot: a spec is { chart: string, props: object }'));
-      this.#wanted = s;
+      this.#wanted = { given: s, chart: s.chart, props: { ...s.props } };
       this.#draw();
     }
 
@@ -129,8 +132,7 @@ const make = () =>
       }
       // An onLayout or onHover the chart calls may set another spec or remove the element.
       const draw = ++this.#draws;
-      // The app may reuse and change the props object it set; the reset of keys it drops needs what was sent.
-      const props = { ...want.props };
+      const props = want.props;
       const live = () => draw === this.#draws;
       const outer = this.#drawing;
       this.#drawing = { spec: want, draw };

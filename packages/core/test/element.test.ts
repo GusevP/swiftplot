@@ -161,6 +161,22 @@ test('a prop deleted from the same spec object and set again returns to its defa
   expect(entriesOf(inner(el))).toHaveLength(0);
 });
 
+test('a spec object changed to throw and set again keeps the chart it drew, also once the element is put back', () => {
+  const el = element();
+  const errors = errorsOf(el);
+  const spec = line();
+  el.spec = spec;
+  spec.props.y = 'nowhere';
+  el.spec = spec;
+  expect(errors).toHaveLength(1);
+  expect(el.spec).toBe(spec);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+  el.remove();
+  document.body.append(el);
+  expect(errors).toHaveLength(1);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+});
+
 test('a callback that throws something not an Error fires swift-plot-error with that value', () => {
   for (const thrown of [null, 'boom']) {
     const el = element();
