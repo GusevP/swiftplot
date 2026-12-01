@@ -13446,6 +13446,14 @@ test('a chart under a CSS-scaled ancestor exports the same picture as one that i
   expect(red(b)).toBe(true);
 });
 
+test('a chart in a host of fractional width exports its canvas 1:1', async () => {
+  const el = host();
+  el.style.cssText = 'width:300.5px;height:100px';
+  const chart = plot(el, { ...unsized, marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 3 })] });
+  const png = await decode(await toBlob(chart, { background: 'transparent' }));
+  expect(sameImage(png.all, pixels(el))).toBe(true);
+});
+
 test('a legend entry cut to an ellipsis puts no ink between it and "+N more"', async () => {
   const el = host();
   const chart = plot(el, {

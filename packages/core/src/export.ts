@@ -62,7 +62,8 @@ export async function toBlob(
 
   const origin = root.getBoundingClientRect();
   // ponytail: an ancestor's scale is undone; a rotated or skewed ancestor is not.
-  const [sx, sy] = [origin.width / W, origin.height / H];
+  const shown = chart.canvas.getBoundingClientRect();
+  const [sx, sy] = [shown.width / W, shown.height / H];
   const local = (r: DOMRect) => ({
     left: (r.left - origin.left) / sx,
     top: (r.top - origin.top) / sy,
