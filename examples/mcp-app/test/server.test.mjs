@@ -69,6 +69,11 @@ test('the server takes what swiftplot/schema.json takes, kind by kind', async ()
   for (const spec of fixtures.valid) {
     const result = await client.callTool({ name: 'show_chart', arguments: spec });
     expect(result.isError, `${spec.chart}: ${result.content[0].text}`).toBeUndefined();
+    expect(result.structuredContent).toEqual(spec);
+    const { data } = spec.props;
+    expect(result.content[0].text).toBe(
+      Array.isArray(data) ? `A ${spec.chart} chart of ${data.length} rows.` : `A ${spec.chart} chart.`,
+    );
   }
   for (const [name, spec] of Object.entries(fixtures.invalid)) {
     expect(validate(spec), name).toBe(false);

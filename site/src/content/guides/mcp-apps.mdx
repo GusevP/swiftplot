@@ -17,6 +17,7 @@ The view is one HTML file: a `<swift-plot>` element, which `swiftplot/element/al
 `structuredContent` becomes the element's spec:
 
 ```js
+import './jitless.js';
 import 'swiftplot/element/all';
 import { App } from '@modelcontextprotocol/ext-apps';
 
@@ -26,6 +27,15 @@ app.ontoolresult = result => {
   chart.spec = result.structuredContent;
 };
 await app.connect();
+```
+
+The SDK checks messages with zod, which probes for `new Function` as it loads unless told not to, and the host's
+policy reports that probe as a violation. `jitless.js` turns the probe off, and has to be imported before the SDK:
+
+```js
+import { config } from 'zod/v4';
+
+config({ jitless: true });
 ```
 
 The result reaches the page by `postMessage`, which cannot carry a function, so a spec from the host is data only. The

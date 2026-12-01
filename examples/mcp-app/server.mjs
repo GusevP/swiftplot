@@ -62,9 +62,12 @@ export function createServer() {
           content: [{ type: 'text', text: `Not a swiftplot ${spec.chart} chart: ${why.join('; ')}` }],
         };
       }
-      const rows = Array.isArray(spec.props.data) ? spec.props.data.length : 0;
+      const { data } = spec.props;
+      const text = Array.isArray(data)
+        ? `A ${spec.chart} chart of ${data.length} rows.`
+        : `A ${spec.chart} chart.`;
       return {
-        content: [{ type: 'text', text: `A ${spec.chart} chart of ${rows} rows.` }],
+        content: [{ type: 'text', text }],
         structuredContent: spec,
       };
     },
