@@ -5920,7 +5920,7 @@ test('bars are rounded at their value end and blended alike on the canvas and on
   expect(pixel(ringed, 60, 50)).toEqual(RED_PIXEL);
 });
 
-test('below the baseline a fade and a blend still run from the value end to the baseline', () => {
+test('below the baseline or on a reversed axis a fade and a blend still run from the value end to the baseline', () => {
   const el = host();
   plot(el, {
     ...frame,
@@ -5932,16 +5932,22 @@ test('below the baseline a fade and a blend still run from the value end to the 
   expect(pixel(el, 50, 97)[3]).toBeGreaterThan(235);
 
   const fill = gradient(RED, BLUE);
-  const [small, large] = [host(), host()];
-  const axes = { ...frame, x: bare([0, 10]), y: bare([-1, 0]) };
-  plot(small, { ...axes, marks: [bar({ x1: [2], x2: [8], y: [-1], color: RED, fill })] });
-  plot(large, { ...axes, marks: [bar({ x1: padded(2), x2: padded(8), y: padded(-1), color: RED, fill })] });
-  for (const [painted, nth] of [
-    [small, 0],
-    [large, 1],
+  for (const [domain, v, end] of [
+    [[-1, 0], -1, 97],
+    [[0, -1], -1, 3],
+    [[1, 0], 1, 97],
   ] as const) {
-    expect(pixel(painted, 50, 97, nth)[0]).toBeGreaterThan(235);
-    expect(pixel(painted, 50, 3, nth)[2]).toBeGreaterThan(235);
+    const [small, large] = [host(), host()];
+    const axes = { ...frame, x: bare([0, 10]), y: bare([...domain]) };
+    plot(small, { ...axes, marks: [bar({ x1: [2], x2: [8], y: [v], color: RED, fill })] });
+    plot(large, { ...axes, marks: [bar({ x1: padded(2), x2: padded(8), y: padded(v), color: RED, fill })] });
+    for (const [painted, nth] of [
+      [small, 0],
+      [large, 1],
+    ] as const) {
+      expect([domain, nth, pixel(painted, 50, end, nth)[0]! > 235]).toEqual([domain, nth, true]);
+      expect([domain, nth, pixel(painted, 50, 100 - end, nth)[2]! > 235]).toEqual([domain, nth, true]);
+    }
   }
 });
 
