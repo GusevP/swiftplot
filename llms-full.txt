@@ -284,8 +284,8 @@ between x values. With `horizontal` a bar chart's categories run down the left, 
 
 ### Errors and their fixes
 
-Errors are thrown from the chart function and from `update`, and start with the chart's name. An
-error about which field to use also lists the fields with their kinds and says which prop to pass.
+Errors are thrown from the chart function and from `update`, and all but `rotate takes -90 to 90` start with the
+chart's name. An error about which field to use also lists the fields with their kinds and says which prop to pass.
 
 | Message contains | Cause | Fix |
 |---|---|---|
@@ -298,7 +298,6 @@ error about which field to use also lists the fields with their kinds and says w
 | `Row N is not an [x, y] pair` | an array row with another length | use row objects or exact pairs |
 | `Columns differ in length` | columns of unequal length | make them the same length |
 | `Accessors work on row objects only` | an accessor with columns | name a column; numbers and pairs take no field props |
-
 ### More errors, by chart
 
 | Charts | Message contains | Cause | Fix |
@@ -338,6 +337,7 @@ error about which field to use also lists the fields with their kinds and says w
 | treemap, sunburst | `<name> does not apply, as data is a tree` | a field prop | leave the prop out |
 | charts without axes | `<name> does not apply, as there are no axes` | `xAxis`, `yAxis` or `zoom` | leave the prop out |
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
+| line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |
 | heatmap | `a list of numbers or pairs has no cells` | data with no fields to name | pass rows or columns |
 | candlestick | `a list of numbers or pairs has no candles` | data with no fields to name | pass rows or columns |

@@ -1,3 +1,4 @@
+import { plot } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -227,7 +228,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
 };
+
+const drawn = new Set(['rotate takes -90 to 90']);
 
 const names: Record<string, string> = {
   'no value of "<name>" repeats, so every box would hold one row': 't',
@@ -288,9 +292,8 @@ describe('the errors of each chart', () => {
     const data = ['treemapChart', 'sunburstChart'].includes(chart) ? root : [row];
     const props = { data, ...fine[chart].props, ...faults[message]!(chart) };
     const { spec } = charts[chart] as unknown as { spec: (p: Given) => unknown };
-    expect(() => spec(props as Given)).toThrow(
-      message.replace('<name>', names[message] ?? 'value').replace('Row N', 'Row 1'),
-    );
+    const made = () => (drawn.has(message) ? plot({} as HTMLElement, spec(props) as never) : spec(props));
+    expect(made).toThrow(message.replace('<name>', names[message] ?? 'value').replace('Row N', 'Row 1'));
     expect(() => spec({ data, ...fine[chart].props })).not.toThrow();
   });
 });
