@@ -29,7 +29,8 @@ type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 /** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
 export type Grouped =
   | (Omit<Mode<'x'>, 'value'> & {
-      value: (y: number, axis: 'y' | 'y2', label: string, group: string) => string;
+      /** row is the mark's row read, when one row is. */
+      value: (y: number, axis: 'y' | 'y2', label: string, group: string, row?: number) => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;
     })

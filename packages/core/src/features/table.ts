@@ -143,7 +143,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
             t.title(chart.real('x', xs[r]!)),
             ...marks.map((k, j) => {
               const i = at[r * marks.length + j]!;
-              return i < 0 ? '' : lineOf(chart, t, k, sampleOf(k, i)).value;
+              return i < 0 ? '' : lineOf(chart, t, k, sampleOf(k, i), i).value;
             }),
           ]);
         return [[t.xLabel?.() ?? '', ...marks.map(k => k.label!)], body];

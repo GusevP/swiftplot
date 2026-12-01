@@ -5134,6 +5134,29 @@ test("a cumulative tooltip gives the running total first and the row's own value
   expect(tipRows(long)).toEqual(['2', 'a: 1.5', 'b: 3 (+2)']);
 });
 
+test('a cumulative chart gives each of two rows at one x its own change, in the table and on the keys', async () => {
+  const el = host();
+  const data = [
+    { x: 1, v: 2 },
+    { x: 1, v: 3 },
+    { x: 2, v: 4 },
+  ];
+  lineChart(el, { ...A11Y_BOX, data, x: 'x', y: 'v', cumulative: true, table: true });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    body: [
+      ['1', '2 (+2)'],
+      ['1', '5 (+3)'],
+      ['2', '9 (+4)'],
+    ],
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['1', 'v: 2 (+2)']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['1', 'v: 5 (+3)']);
+});
+
 test('a cumulative wide chart snaps to the x column its series share without building a union', () => {
   const el = host();
   const sort = vi.spyOn(Float64Array.prototype, 'sort');
@@ -6036,6 +6059,13 @@ test('a total past the largest number says so in the tooltip of a parent and of 
   sunburstChart(ruTree, { ...BOX, data: { name: 'All', children: kids }, locale: 'ru-RU' });
   hover(ruTree, 50, 50);
   expect(tipRows(ruTree)).toEqual(['All: over 1,79E308']);
+  const [later, laterTree] = [host(), host()];
+  sankeyChart(later, { ...BOX, data, text: false }).update({ locale: 'ru-RU' });
+  hover(later, 97, 50);
+  expect(tipRows(later)).toEqual(['Out: over 1,79E308']);
+  sunburstChart(laterTree, { ...BOX, data: { name: 'All', children: kids } }).update({ locale: 'ru-RU' });
+  hover(laterTree, 50, 50);
+  expect(tipRows(laterTree)).toEqual(['All: over 1,79E308']);
 });
 
 test('types: sankeyChart checks field names; the tree charts take a nested tree and no fields', () => {
@@ -7753,6 +7783,28 @@ test('a combo chart of an unsorted x with gaps reads, rings and reports the same
       expect(parseFloat(ring.style.left)).toBeCloseTo(hit.px, 0);
     }
   }
+});
+
+test('a stacked combo bar drawn wholly outside the y domain is not stepped to', async () => {
+  const el = host();
+  const onHover = vi.fn();
+  comboChart(el, {
+    ...A11Y_BOX,
+    data: [{ n: 1, a: 10, b: 2 }],
+    x: 'n',
+    bars: ['a', 'b'],
+    stack: true,
+    yAxis: { domain: [0, 5] },
+    onHover,
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['1', 'a: 10', 'b: 2']);
+  expect(onHover.mock.lastCall![0]!.hit.row).toBe(0);
+  const calls = onHover.mock.calls.length;
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['1', 'a: 10', 'b: 2']);
+  expect(onHover.mock.calls.length).toBe(calls);
 });
 
 test('with tooltip: false a time chart announces a date and a combo reads the snapped row', async () => {

@@ -595,10 +595,10 @@ export function xy(
             xLabel: () => ref.current!.xLabel,
             snap: v => ref.current!.snap(v),
             title: v => ref.current!.title((shownX = v)),
-            value: (v, axis, _label, id) => {
+            value: (v, axis, _label, id, at) => {
               const { value, around, added, row } = ref.current!;
               const shown = value(v, axis, () => around(shownX, axis));
-              return added ? shown + added(id, row(id, shownX)) : shown;
+              return added ? shown + added(id, at ?? row(id, shownX)) : shown;
             },
           };
     return {

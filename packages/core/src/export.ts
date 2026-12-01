@@ -33,8 +33,8 @@ const fail = (why: string): never => {
 
 /**
  * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules and
- * legend, without the tooltip, the crosshair, the keyboard ring, the data table or the overlay's nodes. The
- * picture is taken in the call, so a change made after it does not show; fonts are the app's to wait for.
+ * legend, without the tooltip, the crosshair, the keyboard ring, the data table, a brush's selection or the overlay's
+ * nodes. The picture is taken in the call, so a change made after it does not show; fonts are the app's to wait for.
  * @param target The chart `plot()` or an easy chart returned, or a wrapper's `ChartRef`; `null` rejects.
  */
 export async function toBlob(

@@ -1,5 +1,5 @@
 import { arcs, sliceEnds } from '../marks/arcs.js';
-import { funnel } from '../marks/funnel.js';
+import { firstShares, funnel } from '../marks/funnel.js';
 import { radialBars } from '../marks/radialBars.js';
 import type { Grouped } from '../features/tooltip.js';
 import { percent } from '../text.js';
@@ -111,7 +111,6 @@ function parts<P>(
 }
 
 const shown = (text: boolean | undefined) => (text === false ? undefined : true);
-const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0);
 
 export const pieBuild = parts(
   'pie',
@@ -128,7 +127,7 @@ export const funnelBuild = parts(
   'blank',
   (part, p: Pick<FunnelProps<undefined>, 'text' | 'fill'>) =>
     funnel(defined({ ...part, text: shown(p.text), fill: p.fill })),
-  values => row => (worth(values[0]) ? worth(values[row]) / worth(values[0]) : 0),
+  firstShares,
 );
 export const radialBarBuild = parts(
   'radialBar',

@@ -23,12 +23,18 @@ export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
 export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
 
 /** A labelled mark's line for this sample: its reading, else a dash, as the value. */
-export function lineOf(chart: Internals, t: Mode<'x'>, k: Mark, s: number | Sample | undefined): Line {
+export function lineOf(
+  chart: Internals,
+  t: Mode<'x'>,
+  k: Mark,
+  s: number | Sample | undefined,
+  row?: number,
+): Line {
   const value = reading(chart, k, s);
   const label = k.label!;
   return {
     label,
-    value: value === undefined ? '–' : t.value(value, chart.yAxis(k), label, k.group ?? label),
+    value: value === undefined ? '–' : t.value(value, chart.yAxis(k), label, k.group ?? label, row),
     color: k.color,
   };
 }
@@ -52,7 +58,10 @@ export function atX(
     if (!k.sampleAtX) continue;
     const s = k.sampleAtX(x);
     samples?.set(k, s);
-    if (k.label !== undefined) rows.push(lineOf(chart, t, k, k === own?.mark ? sampleOf(k, own.row) : s));
+    if (k.label !== undefined)
+      rows.push(
+        k === own?.mark ? lineOf(chart, t, k, sampleOf(k, own.row), own.row) : lineOf(chart, t, k, s),
+      );
   }
   return { title, rows };
 }

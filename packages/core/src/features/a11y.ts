@@ -12,7 +12,8 @@ const HELP = {
 
 /**
  * Keyboard and screen-reader access: the plot becomes a focusable group labelled by the chart's description,
- * its keys step through the points of the lines and areas, and a polite live region reads the tooltip's text there.
+ * its keys step through the points of the lines and areas, or every mark's rows in mode 'nearest', and a polite live
+ * region reads the tooltip's text there.
  */
 export function a11y(text: TooltipOptions): Feature {
   return accessible(grouping(text));
@@ -67,7 +68,8 @@ export function accessible(t: Grouped): Feature {
     };
     const anchor = (k: Mark, i: number) => {
       const hit = chart.row(k, rowed ? i : (k.rows?.row?.(i) ?? i));
-      if (hit || rowed) return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };
+      // A sampled bar with no hit is not drawn; only a continuous mark falls back to its sample.
+      if (hit || rowed || k.rows?.row) return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };
       const s = sampleOf(k, i);
       const y = typeof s === 'number' ? s : s?.y2;
       return { hit, px: chart.xPx(xs(k)[i]!), py: y === undefined ? NaN : chart.yPx(y, chart.yAxis(k)) };

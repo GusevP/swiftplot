@@ -31,15 +31,22 @@ export type FunnelOptions = {
   group?: string;
 };
 
+const worthIn = (values: Col, i: number) => (values[i]! > 0 && Number.isFinite(values[i]) ? values[i]! : 0);
+
+/** Each stage's value as a share of the first stage's. */
+export function firstShares(values: Col): (i: number) => number {
+  return i => (worthIn(values, 0) ? worthIn(values, i) / worthIn(values, 0) : 0);
+}
+
 export function funnel(o: FunnelOptions): Mark {
   const { values, colors, alpha = 1 } = o;
   const n = values.length;
-  const worth = (i: number) => (values[i]! > 0 && Number.isFinite(values[i]) ? values[i]! : 0);
+  const worth = (i: number) => worthIn(values, i);
   let most = 0;
   for (let i = 0; i < n; i++) most = Math.max(most, worth(i));
-  // Each stage's width as a share of the widest, and its value as a share of the first stage's.
+  // Each stage's width as a share of the widest.
   const wide = Float64Array.from({ length: n }, (_, i) => worth(i) / (most || 1));
-  const share = (i: number) => (worth(0) ? worth(i) / worth(0) : 0);
+  const share = firstShares(values);
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
   return {
     type: 'funnel',

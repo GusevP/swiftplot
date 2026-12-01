@@ -23,7 +23,10 @@ const SANKEY = 'sankeyChart';
 
 const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
 // Only finite sizes are added up, so a total that is not finite is a sum past the largest number.
-const formatTotal = (v: number, number: (v: number) => string, locale: Base['locale']) => {
+const formatTotal = (
+  v: number,
+  { number, locale }: { number: (v: number) => string; locale: Base['locale'] },
+) => {
   if (Number.isFinite(v)) return number(v);
   const most = locale
     ? new Intl.NumberFormat(locale as string[], { notation: 'scientific' }).format(1.79e308)
@@ -127,15 +130,16 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) =
     ]);
   });
   const features = featuresOf({ ...p, zoom: false }, 0);
-  const shown = picked && { ...picked, number: numbersIn(p.locale) };
+  const shown = picked && { ...picked, number: numbersIn(p.locale), locale: p.locale };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   ref.current = shown;
   // A node's name and total, or a link's two ends and its value.
   const parts = (row: number) => {
-    const { nodes, source, target, value, totals, number } = ref.current!;
+    const now = ref.current!;
+    const { nodes, source, target, value, totals, number } = now;
     const link = row - nodes.length;
     return link < 0
-      ? [nodes[row]!, formatTotal(totals[row]!, number, p.locale)]
+      ? [nodes[row]!, formatTotal(totals[row]!, now)]
       : [nodes[source[link]!]!, nodes[target[link]!]!, number(worth(value[link]!))];
   };
   const text: Grouped = {
@@ -211,14 +215,14 @@ function trees(
       ];
     });
     const features = featuresOf({ ...p, zoom: false }, 0);
-    const shown = tree && { ...tree, number: numbersIn(p.locale) };
+    const shown = tree && { ...tree, number: numbersIn(p.locale), locale: p.locale };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
     ref.current = shown;
     const parts = (row: number) => {
-      const { nodes, parent, totals, number } = ref.current!;
+      const { nodes, parent, totals } = ref.current!;
       const path: string[] = [];
       for (let i = row; i >= 0; i = parent[i]!) path.push(nodes[i]!);
-      return [path.reverse().join(' · '), formatTotal(totals[row]!, number, p.locale)] as const;
+      return [path.reverse().join(' · '), formatTotal(totals[row]!, ref.current!)] as const;
     };
     const text: Grouped = {
       mode: 'nearest',
