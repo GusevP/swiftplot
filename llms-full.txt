@@ -405,7 +405,7 @@ if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, an
 ### Series labels, a donut centre, a number locale
 
 ```ts
-lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden and colors still use 'dau'
+lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden and the series' keys use 'dau'; colors go by position
 pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) });
 barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000
 ```
