@@ -21,9 +21,13 @@ export function extent(cols: Col[]): [number, number] {
   return lo > hi ? [0, 1] : [lo, hi];
 }
 
+/** The pixels a tick label takes along the axis. */
+export const slot = (widest: number, room: Room) =>
+  room.horizontal ? Math.min(widest + 16, room.slot ?? 1 / 0) : 22;
+
 /** Whether this many labels, the widest so many CSS pixels wide, fit side by side (x) or stacked (y) along the axis. */
 export const fits = (count: number, widest: number, room: Room) =>
-  count * (room.horizontal ? widest + 16 : 22) <= Math.max(room.length, 1);
+  count * slot(widest, room) <= Math.max(room.length, 1);
 
 /** At most the ticks whose labels fit: when even two collide, only the first is kept. */
 export const thin = <T>(ticks: T[], widest: number, room?: Room) =>

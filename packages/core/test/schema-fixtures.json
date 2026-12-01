@@ -607,6 +607,45 @@
         },
         "bars": ["w"]
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a long name",
+            "v": 2
+          },
+          {
+            "c": "another long name",
+            "v": 3
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "xAxis": {
+          "label": "Name",
+          "rotate": -45
+        }
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          {
+            "x": "a",
+            "y": "p",
+            "v": 1
+          }
+        ],
+        "x": "x",
+        "y": "y",
+        "value": "v",
+        "xAxis": {
+          "rotate": 90
+        }
+      }
     }
   ],
   "invalid": {

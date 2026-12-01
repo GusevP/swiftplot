@@ -13691,3 +13691,137 @@ test.each(['first', 'second'] as const)(
     expect((await decode(b)).at(50, 50)).toEqual(gone === 'first' ? RED_PIXEL : BLUE_PIXEL);
   },
 );
+
+/** Text at least `px` wide in the host's font, unique by its lead. */
+const wideLabel = (lead: string, px: number) => {
+  let s = lead;
+  while (textWidth(s) < px) s += ' wide';
+  return s;
+};
+const xTicksIn = (el: HTMLElement, names: readonly string[]) =>
+  [...el.querySelectorAll('div')].filter(d => !d.children.length && names.includes(d.textContent!));
+const rotatedBand = (rotate: number | undefined, extra: Partial<Options> = {}) => {
+  const el = host();
+  const categories = Array.from({ length: 12 }, (_, i) => wideLabel(`c${i}`, 60));
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const chart = plot(el, {
+    width: 600,
+    height: 400,
+    x: { ...band({ label: '', categories }), ...(rotate !== undefined && { rotate }) },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+    onLayout,
+    ...extra,
+  });
+  return { el, chart, categories, ticks: xTicksIn(el, categories), layout: () => onLayout.mock.lastCall![0] };
+};
+
+test('xAxis rotate turns every tick label and shows all the categories the unrotated axis thinned', () => {
+  const flat = rotatedBand(undefined);
+  expect(flat.ticks.length).toBeLessThan(12);
+  for (const deg of [-45, -90, 45]) {
+    const { ticks } = rotatedBand(deg);
+    expect(ticks).toHaveLength(12);
+    for (const t of ticks) expect(t.style.transform).toContain(`rotate(${deg}deg)`);
+  }
+});
+
+test('a rotate of 0 or none draws the axis text as before', () => {
+  const html = (rotate?: number) => rotatedBand(rotate).el.firstElementChild!.children[1]!.innerHTML;
+  expect(html(0)).toBe(html(undefined));
+  const { ticks } = rotatedBand(0);
+  expect(ticks.length).toBeGreaterThan(1);
+  for (const t of ticks) expect(t.style.transform).toBe('translate(-50%, 0px)');
+});
+
+test('rotated tick labels grow the bottom margin when it is not given, stay inside the chart, and a given one is exact', () => {
+  for (const deg of [-90, -45, 45]) {
+    const { el, ticks, layout } = rotatedBand(deg);
+    const { height, margin } = layout();
+    expect(margin.bottom).toBeGreaterThan(60);
+    for (const t of ticks) {
+      const r = boxIn(el, t);
+      expect(r.top).toBeGreaterThanOrEqual(height - margin.bottom);
+      expect(r.bottom).toBeLessThanOrEqual(height);
+      expect(r.left).toBeGreaterThanOrEqual(0);
+      expect(r.right).toBeLessThanOrEqual(600);
+    }
+  }
+  const given = { top: 10, right: 10, bottom: 30, left: 40 };
+  expect(rotatedBand(-45, { margin: given }).layout().margin).toEqual(given);
+});
+
+test('a long rotated tick never reaches the axis title', () => {
+  for (const rotate of [-90, -45]) {
+    const el = host();
+    const long = wideLabel('long', 160);
+    plot(el, {
+      width: 400,
+      height: 400,
+      x: { ...band({ label: 'Region', categories: ['a', long] }), rotate },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const [tick] = xTicksIn(el, [long]);
+    const title = [...el.querySelectorAll('div')].find(d => d.textContent === 'Region')!;
+    const [a, b] = [tick!, title].map(e => e.getBoundingClientRect());
+    expect(a!.bottom).toBeLessThanOrEqual(b!.top);
+  }
+});
+
+test('a linear and a time axis rotate their tick labels too', () => {
+  for (const x of [
+    { domain: [0, 100] as [number, number], label: '' },
+    time({ label: '', domain: [Date.UTC(2024, 0, 1), Date.UTC(2024, 11, 1)] }),
+  ]) {
+    const el = host();
+    plot(el, {
+      width: 400,
+      height: 300,
+      x: { ...x, rotate: -45 },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const turned = [...el.querySelectorAll('div')].filter(d => d.style.transform.includes('rotate(-45deg)'));
+    expect(turned.length).toBeGreaterThan(1);
+  }
+});
+
+test('a rotate outside -90 to 90 throws, from plot() and from update(), which then changes nothing', () => {
+  const options = (rotate: number): Options => ({ ...frame, x: { ...frame.x, rotate }, marks: [] });
+  for (const rotate of [91, -91, NaN, Infinity])
+    expect(() => plot(host(), options(rotate))).toThrow('rotate takes -90 to 90');
+  const el = host();
+  const chart = plot(el, options(-90));
+  const before = el.innerHTML;
+  expect(() => chart.update({ x: { ...frame.x, rotate: 120 } })).toThrow('rotate takes -90 to 90');
+  expect(el.innerHTML).toBe(before);
+});
+
+test('toBlob draws a rotated tick label where the DOM shows it, turned the same way', async () => {
+  const el = host();
+  const long = wideLabel('far', 80);
+  const chart = plot(el, {
+    width: 400,
+    height: 300,
+    x: { ...band({ label: '', categories: ['a', long] }), rotate: -45 },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const r = boxIn(el, xTicksIn(el, [long])[0]!);
+  const [w, h] = [r.right - r.left, r.bottom - r.top];
+  const inkIn = (x0: number, y0: number, x1: number, y1: number) =>
+    inBox(png, {
+      left: r.left + w * x0,
+      top: r.top + h * y0,
+      right: r.left + w * x1,
+      bottom: r.top + h * y1,
+    }).filter(inky).length;
+  // Text rising to the right fills the box's bottom-left and top-right corners and leaves the other two empty.
+  expect(inkIn(0, 0.75, 0.25, 1)).toBeGreaterThan(0);
+  expect(inkIn(0.75, 0, 1, 0.25)).toBeGreaterThan(0);
+  expect(inkIn(0, 0, 0.25, 0.25)).toBe(0);
+  expect(inkIn(0.75, 0.75, 1, 1)).toBe(0);
+  expect(inkIn(0.4, 0.4, 0.6, 0.6)).toBeGreaterThan(0);
+});

@@ -177,6 +177,7 @@ describe('extract()', () => {
     expect(names).toEqual([
       'xAxis',
       'xAxis.label',
+      'xAxis.rotate',
       'xAxis.step',
       'xAxis.format',
       'xAxis.fit',

@@ -234,6 +234,10 @@
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
                 },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
+                },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
                   "type": "number"
@@ -1249,6 +1253,10 @@
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
                 },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
+                },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
                   "type": "number"
@@ -2169,6 +2177,10 @@
                 "label": {
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
@@ -3149,6 +3161,10 @@
                 "label": {
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
@@ -5363,6 +5379,10 @@
                 "label": {
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 }
               },
               "additionalProperties": false
@@ -5781,6 +5801,10 @@
                 "label": {
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 }
               },
               "additionalProperties": false
@@ -6078,6 +6102,10 @@
                 "label": {
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 }
               },
               "additionalProperties": false
@@ -6261,6 +6289,10 @@
                 "label": {
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
@@ -6697,6 +6729,10 @@
                 "label": {
                   "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
                   "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",

@@ -8496,6 +8496,43 @@ test('mount() takes grid: false and an axis given hidden, as plot() does', () =>
   expect(onLayout.mock.lastCall![0].y!.domain).toEqual([0, 100]);
 });
 
+const turnedTicks = (el: HTMLElement, deg: number) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.transform.includes(`rotate(${deg}deg) translate`));
+
+test.each(withAxes)('%s with xAxis: { rotate: -45 } turns every x tick label', (_, draw, props) => {
+  const el = host();
+  draw(el, { ...props, ...KEPT, xAxis: { rotate: -45 } });
+  expect(turnedTicks(el, -45).length).toBeGreaterThan(0);
+  expect(axisTextOf(el).xTicks).toEqual([]);
+});
+
+test('xAxis.rotate follows an update under a given margin, and a rotate outside -90 to 90 throws from update()', () => {
+  const el = host();
+  const margin = { top: 10, right: 10, bottom: 60, left: 40 };
+  const c = lineChart(el, { data: RISE, x: 'x', y: 'y', ...KEPT, margin, xAxis: { rotate: -45 } });
+  const count = turnedTicks(el, -45).length;
+  expect(count).toBeGreaterThan(0);
+  c.update({ xAxis: { rotate: 45 } });
+  expect(turnedTicks(el, 45)).toHaveLength(count);
+  expect(turnedTicks(el, -45)).toEqual([]);
+  expect(() => c.update({ xAxis: { rotate: 100 } })).toThrow('rotate takes -90 to 90');
+  expect(() => lineChart(host(), { data: RISE, x: 'x', y: 'y', xAxis: { rotate: -100 } })).toThrow(
+    'rotate takes -90 to 90',
+  );
+  c.update({ xAxis: {} });
+  expect(axisTextOf(el).xTicks).toHaveLength(count);
+});
+
+test('mount() takes an x axis rotate, as plot() does', () => {
+  const el = host();
+  const marks = [line({ x: [0, 10], y: [0, 100], color: RED })];
+  const x = { domain: 'nice' as const, label: '' };
+  const c = mount(el, { ...KEPT, marks, x: { ...x, rotate: -90 } });
+  expect(turnedTicks(el, -90).length).toBeGreaterThan(1);
+  c.update({ x });
+  expect(turnedTicks(el, -90)).toEqual([]);
+});
+
 test('grid, xAxis: false and yAxis: false throw on the charts without axes', () => {
   const rows = [{ name: 'a', from: 'a', to: 'b', n: 1, s: 1, t: 2 }];
   const tree = { name: 'r', children: [{ name: 'a', value: 1 }] };

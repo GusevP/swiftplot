@@ -101,12 +101,12 @@ Every chart takes:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `{ label, domain, step, format, fit, utc, unit, every }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every` |
+| `xAxis` | `{ label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. `rotate` turns the tick text by -90 to 90 degrees (another value throws), so long names fit before every other one is dropped |
 | `yAxis` | `{ label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
 | `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given |
 
-`boxPlotChart` takes `xAxis: { label }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label }` and
+`boxPlotChart` takes `xAxis: { label, rotate }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label, rotate }` and
 `yAxis: { label }`, and neither zooms. The other charts have no axes.
 
 `lineChart`, `areaChart`, `barChart` and `scatterChart`:

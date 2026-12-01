@@ -5,7 +5,7 @@ import { owns, position, presses, released, strayed } from './features/pointer.j
 import { upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { FONT, numberText, textWidth } from './text.js';
+import { FONT, numberText, textWidth, widest as widestOf } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
   Axis,
@@ -117,6 +117,7 @@ const linearOnly = (o: Options) => {
 };
 const checked = (o: Options) => {
   numberText(o.locale);
+  if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
   linearOnly(o);
   if (bare(o)) return;
   for (const k of ['x', 'y', 'y2'] as const) {
@@ -149,6 +150,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
       s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
     }
     return a.hidden ? { ...s, ticks: [] } : s;
+  };
+  const turn = () => {
+    const deg = axisOf(o, 'x').rotate || 0;
+    const r = (deg * Math.PI) / 180;
+    return [deg, Math.abs(Math.sin(r)), Math.cos(r)] as const;
   };
   const doc = el.ownerDocument;
   const win = windowOf(el);
@@ -641,7 +647,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const [w, h] = laidOut
       ? [W - m.left - m.right, H - m.top - m.bottom]
       : [W - (g.left ?? 44) - (g.right ?? (has2() ? 44 : 16)), H - (g.top ?? 12) - bottom];
-    xs = fitted('x', { length: w, horizontal: true });
+    xs = fitted('x', { length: w, horizontal: true, slot: 22 / turn()[1] });
     const room = { length: h, horizontal: false };
     if (!has2() || o.y2?.align !== 'zero') {
       ys = fitted('y', room);
@@ -710,6 +716,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
 
   const layout = () => {
     const [xLabel, yLabel] = [titleOf(o, 'x'), titleOf(o, 'y')];
+    const [deg, sin, cos] = turn();
+    const wx = wholes.x;
     const y2Label = ys2 ? titleOf(o, 'y2') : '';
     const given = o.margin ?? {};
     let widest = 0;
@@ -723,7 +731,13 @@ export function plot(el: HTMLElement, options: Options): Chart {
       : {
           top: given.top ?? 12,
           right: given.right ?? (ys2 ? 14 + Math.ceil(widest2) + (y2Label ? 20 : 0) : 16),
-          bottom: given.bottom ?? (xLabel ? 44 : 26),
+          bottom:
+            given.bottom ??
+            (xLabel ? 28 : 10) +
+              Math.max(
+                16,
+                Math.ceil(widestOf([...xs.ticks, ...wx.ticks].map(t => t.label)) * sin + 16 * cos),
+              ),
           left: given.left ?? 14 + Math.ceil(widest) + (yLabel ? 20 : 0),
         };
     // x tick labels are centred on their ticks, so the first and the last may reach past the chart.
@@ -731,12 +745,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // made the least that keeps its own label inside; if growing the right has pushed the first
     // label out again, both bind at once and the two equations are solved together. Under a window
     // this is done for the whole domain's ticks, so the margins hold still as the window moves.
-    const wx = wholes.x;
     const span = wx.hi - wx.lo || 1;
-    const half = (label: string) => label.length * 3.5 + 4;
-    const edge = (t: { value: number; label: string } | undefined) =>
-      t && { u: (t.value - wx.lo) / span, half: half(t.label) };
-    const [a, b] = [edge(wx.ticks[0]), edge(wx.ticks.at(-1))];
+    // A rotated label reaches out on one side only, its length times the cosine.
+    const edge = (t: { value: number; label: string } | undefined, side: number) =>
+      t && {
+        u: (t.value - wx.lo) / span,
+        half: deg ? (deg * side > 0 ? t.label.length * 7 * cos : 0) + 8 : t.label.length * 3.5 + 4,
+      };
+    const [a, b] = [edge(wx.ticks[0], -1), edge(wx.ticks.at(-1), 1)];
     const [freeLeft, freeRight] = [given.left === undefined, given.right === undefined];
     const leftFor = (right: number) => (a && a.u < 1 ? (a.half - a.u * (W - right)) / (1 - a.u) : 0);
     if (freeLeft) m.left = Math.max(m.left, leftFor(m.right));
@@ -776,7 +792,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (notes) notes.style.color = theme().text;
     uncover();
 
-    const key = JSON.stringify([W, H, m, xs, ys, ys2, xLabel, yLabel, y2Label, xs !== wx]);
+    const key = JSON.stringify([W, H, m, xs, ys, ys2, xLabel, yLabel, y2Label, xs !== wx, deg]);
     if (key !== axesKey) {
       axesKey = key;
       // Axis text is DOM, not fillText: the first text drawn on a canvas cost ~20 ms at 4x CPU slowdown.
@@ -790,7 +806,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
       for (const t of xs.ticks) {
         const x = xPx(t.value);
         if (xs !== wx && (x < textWidth(t.label) / 2 || x > W - textWidth(t.label) / 2)) continue;
-        text(t.label, x, H - m.bottom + 8, 'translate(-50%,0)');
+        text(
+          t.label,
+          x,
+          H - m.bottom + 8 + (deg && 8 * cos),
+          deg
+            ? `translate(-50%,-50%) rotate(${deg}deg) translate(${deg < 0 ? -50 : 50}%,0)`
+            : 'translate(-50%,0)',
+        );
       }
       for (const t of ys.ticks) text(t.label, m.left - 8, yPx(t.value), 'translate(-100%,-50%)');
       for (const t of ys2?.ticks ?? [])

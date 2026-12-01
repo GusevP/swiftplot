@@ -122,7 +122,9 @@ const withAxes =
       context,
     );
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
-    const { x, y } = b.options;
+    const { y } = b.options;
+    const rotate = xAxis ? xAxis.rotate : undefined;
+    const x = b.options.x && rotate !== undefined ? { ...b.options.x, rotate } : b.options.x;
     return {
       ...b,
       options: defined({ ...b.options, x: hide(x, xAxis === false), y: hide(y, yAxis === false), grid }),

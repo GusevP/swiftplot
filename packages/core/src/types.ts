@@ -173,8 +173,8 @@ export type Mark = {
   arrange?: { key: string; lay(members: readonly Mark[]): Mark[] };
 };
 
-/** The rough length of an axis in CSS pixels, and whether its labels run along it (x) or across it (y). */
-export type Room = { length: number; horizontal: boolean };
+/** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), and at most how many pixels along it one label takes, as a rotated one needs fewer. */
+export type Room = { length: number; horizontal: boolean; slot?: number };
 
 export type Tick = { value: number; label: string };
 export type Resolved = { lo: number; hi: number; ticks: Tick[] };
@@ -190,6 +190,8 @@ export type Axis = {
   label: string;
   /** Draws no ticks, tick text, title or grid lines for this axis, which places the marks as it would shown; the label still names it in the chart's description. @default false */
   hidden?: boolean;
+  /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick; on x only. @default 0 */
+  rotate?: number;
   /**
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function

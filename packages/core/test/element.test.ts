@@ -116,6 +116,18 @@ test('grid: false and a hidden axis in a spec draw what the chart function draws
   expect(inner(el).textContent).toMatch(/\d/);
 });
 
+test('an x axis rotate in a spec turns the tick labels, as the chart function does', () => {
+  const el = element();
+  el.setAttribute('spec', JSON.stringify(line({ xAxis: { rotate: -45 } })));
+  const turned = () =>
+    [...inner(el).querySelectorAll('div')].filter(d =>
+      d.style.transform.includes('rotate(-45deg) translate'),
+    );
+  expect(turned().length).toBeGreaterThan(1);
+  el.spec = line();
+  expect(turned()).toEqual([]);
+});
+
 test('once defined, the later of the property and the attribute wins, in both orders', () => {
   const [red, green] = [line({ colors: ['#ff0000', '#0000ff'] }), line({ colors: ['#00aa00', '#aa00aa'] })];
   const el = element();

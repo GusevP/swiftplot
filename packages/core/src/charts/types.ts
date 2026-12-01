@@ -26,7 +26,11 @@ export type YAxisProps = AxisProps & {
   /** 'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other. @default 'nice' */
   domain?: Axis['domain'];
 };
-export type XAxisProps = AxisProps & {
+type TurnedAxisProps = AxisProps & {
+  /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick. @default 0 */
+  rotate?: number;
+};
+export type XAxisProps = TurnedAxisProps & {
   /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it. */
   step?: number;
   /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and bars ignore it. */
@@ -501,7 +505,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
     /** The strip of colours with the lowest and the highest value, or the legend's options. @default true */
     legend?: boolean | LegendOptions;
     /** The x axis, which names every column. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
-    xAxis?: false | AxisProps;
+    xAxis?: false | TurnedAxisProps;
     /** The y axis, which names every row of the grid. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
     yAxis?: false | AxisProps;
   };
@@ -559,7 +563,7 @@ type BoxPlotBase = Base &
     /** The boxes' colour, as the first of a list. */
     colors?: readonly string[];
     /** The x axis, which names every box. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
-    xAxis?: false | AxisProps;
+    xAxis?: false | TurnedAxisProps;
     /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
     yAxis?: false | YAxisProps;
   };

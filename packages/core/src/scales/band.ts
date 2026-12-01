@@ -1,4 +1,4 @@
-import { closed } from '../scale.js';
+import { closed, slot } from '../scale.js';
 import { widest } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
@@ -21,7 +21,7 @@ function resolve({ categories, domain }: BandAxis, _extent: unknown, room?: Room
     // ponytail: only the 64 longest names by character count are measured, so a shorter name of
     // wider glyphs among more than that is missed; measure them all if that ever shows.
     const longest = shown.length > 64 ? shown.toSorted((a, b) => b.length - a.length).slice(0, 64) : shown;
-    const each = room.horizontal ? widest(longest) + 16 : 22;
+    const each = slot(room.horizontal ? widest(longest) : 0, room);
     every = Math.ceil(shown.length / Math.max(1, Math.floor(room.length / each))) || 1;
   }
   const ticks = [];
