@@ -3612,6 +3612,21 @@ test('mount keeps an uncontrolled window and hidden series, sends given state an
   expect(keysOf(spy).at(-1)).toEqual(['hidden', 'view']);
 });
 
+test('mount keeps an uncontrolled window through an update that gives an equal axis with a new scale function', async () => {
+  const el = host();
+  const axis = () => {
+    const t = time({ label: '' });
+    return { ...t, scale: (...a: Parameters<NonNullable<typeof t.scale>>) => t.scale!(...a) };
+  };
+  const use = [zoom(), grab];
+  const m = mount(el, { ...explicit(), x: axis(), use });
+  await zoomIn(el);
+  const zoomed = grabbed.view().x;
+  narrower(zoomed, grabbed.domain().x);
+  m.update({ ...explicit(), x: axis(), use });
+  expect(grabbed.view().x).toEqual(zoomed);
+});
+
 test('mount sends an option set to undefined, so the core goes back to its default', () => {
   const [el, ref] = [host(), host()];
   const m = mount(el, { ...explicit(), dim: 0.5, x: { domain: [0, 100 * DAY], label: '' } });

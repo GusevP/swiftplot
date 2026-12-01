@@ -233,10 +233,9 @@ export function create<P extends ControllerProps>(
     }
     const want = wanted(next, b);
     const hidden = live ? internals!.hidden() : held;
-    // A window kept on an axis whose scale changed, as when bars lie down, is in values the new one does not have.
-    const stale = (['x', 'y', 'y2'] as const).filter(
-      k => k in windowed && b.options[k]?.scale !== built.options[k]?.scale,
-    );
+    // A window kept as bars lie down or stand up is in values the swapped axes do not have.
+    const stale =
+      b.options.valueAxis === built.options.valueAxis ? [] : (['x', 'y'] as const).filter(k => k in windowed);
     const carried = (p: P, gone: readonly string[] = []) => {
       const w = Object.fromEntries(Object.entries(windowed).filter(([k]) => !gone.includes(k)));
       return {

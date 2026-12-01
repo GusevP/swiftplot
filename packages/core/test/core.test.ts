@@ -9234,7 +9234,7 @@ test('a bar given four bounds and horizontal reports its value end on x, as a ly
   }
 });
 
-test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, with negative and missing values', () => {
+test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, with negative and missing values, on y either way', () => {
   const anchors = {
     dodge: [
       [40, 55, RED_PIXEL],
@@ -9247,7 +9247,12 @@ test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, wit
       [90, 30, [0, 0, 0, 0]],
     ],
   } as const;
-  for (const way of [{ dodge: 'd' }, { stack: 's' }]) {
+  for (const [way, y] of [
+    [{ dodge: 'd' }, [-1, 3]],
+    [{ stack: 's' }, [-1, 3]],
+    [{ dodge: 'd' }, [3, -1]],
+    [{ stack: 's' }, [3, -1]],
+  ] as const) {
     const draw = (col: (...first: number[]) => Col) => {
       const el = host();
       const series = (v: number[], color: string) =>
@@ -9255,19 +9260,20 @@ test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, wit
       plot(el, {
         ...frame,
         x: { domain: [-1, 1], label: '' },
-        y: { domain: [-1, 3], label: '' },
+        y: { domain: [...y], label: '' },
         marks: [series([0.6, -0.4, NaN], RED), series([0.3, NaN, -0.5], BLUE)],
       });
       return el;
     };
     const [small, large] = [draw((...v) => v), draw(padded)];
     expect(large.querySelectorAll('canvas')[1]!.style.display).toBe('');
-    for (const [x, y, ink] of anchors['dodge' in way ? 'dodge' : 'stack']) {
-      expect([way, x, y, pixel(small, x, y), pixel(large, x, y, 1)]).toEqual([way, x, y, ink, ink]);
+    for (const [x, at, ink] of anchors['dodge' in way ? 'dodge' : 'stack']) {
+      const py = y[0] < y[1] ? at : 99 - at;
+      expect([way, x, py, pixel(small, x, py), pixel(large, x, py, 1)]).toEqual([way, x, py, ink, ink]);
     }
     for (let x = 2; x < 100; x += 5)
-      for (let y = 2; y < 100; y += 5)
-        expect([way, x, y, pixel(large, x, y, 1)]).toEqual([way, x, y, pixel(small, x, y)]);
+      for (let py = 2; py < 100; py += 5)
+        expect([way, x, py, pixel(large, x, py, 1)]).toEqual([way, x, py, pixel(small, x, py)]);
   }
 });
 
