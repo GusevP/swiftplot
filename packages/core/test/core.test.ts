@@ -13994,7 +13994,7 @@ test('a label on a negative bar at the bottom of the domain is drawn inside its 
     height: 100,
     x: frame.x,
     y: { domain: [-2, 2], label: '' },
-    marks: [bar({ x1: [4], x2: [6], y: [-2], color: RED, text: () => 'low' })],
+    marks: [bar({ x1: [3], x2: [7], y: [-2], color: RED, text: () => 'low' })],
   });
   expect(barLabels(el)).toEqual([
     expect.objectContaining({ text: 'low', top: 100 - chart.margin().bottom - 16, color: WHITE_TEXT }),
@@ -14012,6 +14012,21 @@ test('a label on a short negative bar at a tight bottom sits inside its end in t
   });
   expect(barLabels(el)).toEqual([
     expect.objectContaining({ text: 'low', top: 100 - chart.margin().bottom - 16, color: '' }),
+  ]);
+});
+
+test('a narrow upright bar at a tight end of y, either sign, labels inside its end in the text colour', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    y: { domain: [-2, 2], label: '' },
+    marks: [
+      bar({ x1: [2.9, 6.9], x2: [3.1, 7.1], y: [2, -2], color: RED, text: i => (i ? '-10.5' : '10.5') }),
+    ],
+  });
+  expect(barLabels(el).map(l => [l.text, l.top, l.color])).toEqual([
+    ['10.5', 0, ''],
+    ['-10.5', 84, ''],
   ]);
 });
 

@@ -223,7 +223,9 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         if (end < top || end > top + height || x < left || x > left + width) continue;
         const y = end - out * 8 * dpr;
         const off = y - 8 * dpr < 0 || y + 8 * dpr > top + height;
-        const room = Math.abs(end - (view.oy - from * view.ky)) >= 16 * dpr;
+        const room =
+          Math.abs(end - (view.oy - from * view.ky)) >= 16 * dpr &&
+          textWidth(text) * dpr <= box[j + 2]! - box[j]!;
         labels.push({
           x,
           y: off ? end + out * 8 * dpr : y,
