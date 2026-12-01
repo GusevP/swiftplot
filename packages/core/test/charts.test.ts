@@ -8699,7 +8699,11 @@ test('a cumulative bar a series has no row for gives the text function no source
     cumulative: true,
     text: (v, source) => `${v}@${source === undefined ? '-' : data[source]!.c}`,
   });
-  expect(barTexts(el).map(l => l.text).sort()).toEqual(['0@-', '1@a', '2@b', '4@b']);
+  expect(
+    barTexts(el)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['0@-', '1@a', '2@b', '4@b']);
 });
 
 test('barChart labels follow update() of the data, the text, the format and the locale, and go with text', () => {
