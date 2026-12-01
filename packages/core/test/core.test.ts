@@ -47,7 +47,17 @@ import {
   zone,
   zoom,
 } from '../src/index.js';
-import type { Axis, ChartRef, Col, Hover, Internals, Layout, Mark, Options } from '../src/index.js';
+import type {
+  Axis,
+  BarOptions,
+  ChartRef,
+  Col,
+  Hover,
+  Internals,
+  Layout,
+  Mark,
+  Options,
+} from '../src/index.js';
 import type { GlLayer } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
@@ -14110,8 +14120,8 @@ test('a lying bar labels inside its far end in white when it fits with 8 px to s
     marks: [
       bar({
         x: [fits, -fits, tight, -tight],
-        y1: [0.8, 0.55, 0.3, 0.05],
-        y2: [0.95, 0.7, 0.45, 0.2],
+        y1: [0.78, 0.53, 0.28, 0.03],
+        y2: [0.96, 0.71, 0.46, 0.21],
         color: RED,
         text: () => 'label',
       }),
@@ -14119,11 +14129,53 @@ test('a lying bar labels inside its far end in white when it fits with 8 px to s
   });
   const near = (v: number) => expect.closeTo(v, 0);
   expect(barLabels(el).map(({ left, top, color }) => [left, top, color])).toEqual([
-    [near(100 + fits - 4 - w), 4.5, WHITE_TEXT],
-    [near(100 + tight + 4), 54.5, ''],
-    [near(100 - tight - 4 - w), 79.5, ''],
-    [near(100 - fits + 4), 29.5, WHITE_TEXT],
+    [near(100 + fits - 4 - w), 5, WHITE_TEXT],
+    [near(100 + tight + 4), 55, ''],
+    [near(100 - tight - 4 - w), 80, ''],
+    [near(100 - fits + 4), 30, WHITE_TEXT],
   ]);
+});
+
+test('a bar label is white only when its text width by 16 px fits the drawn bar, upright or lying', () => {
+  const label = (o: BarOptions) => {
+    const el = host();
+    plot(el, { ...frame, marks: [bar({ ...o, text: () => 'ab' })] });
+    return barLabels(el).map(l => l.color);
+  };
+  const cases: [string, BarOptions, string][] = [
+    ['upright, fits', { x1: [4], x2: [6], y: [1], color: RED }, WHITE_TEXT],
+    ['upright, too short across', { x1: [4.95], x2: [5.05], y: [1], color: RED }, ''],
+    ['upright, too thin', { x1: [4], x2: [6], y1: [0.9], y2: [1], color: RED }, ''],
+    ['lying, fits', { x: [8], y1: [0.4], y2: [0.6], color: RED }, WHITE_TEXT],
+    ['lying, too short', { x: [0.5], y1: [0.4], y2: [0.6], color: RED }, ''],
+    ['lying, too thin', { x: [8], y1: [0.49], y2: [0.51], color: RED }, ''],
+  ];
+  for (const [name, o, color] of cases) expect([name, label(o)]).toEqual([name, [color]]);
+});
+
+test('a bar with a missing bound is not labelled, upright or lying', () => {
+  const seen: number[] = [];
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [
+      bar({
+        x1: [NaN, 2, 4],
+        x2: [2, 3, 5],
+        y1: [0, NaN, 0],
+        y2: [1, 1, 0.5],
+        color: RED,
+        text: i => (seen.push(i), 'up'),
+      }),
+      bar({ x: [5, 5], y1: [NaN, 0.1], y2: [0.9, 0.2], color: BLUE, text: i => (seen.push(10 + i), 'side') }),
+    ],
+  });
+  expect(seen).toEqual([2, 11]);
+  expect(
+    barLabels(el)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['side', 'up']);
 });
 
 test('bars drawn by WebGL carry their labels too', () => {

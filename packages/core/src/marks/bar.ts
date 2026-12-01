@@ -193,11 +193,14 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const labelled = (view: View, box: Float64Array) => {
     const labels: Label[] = [];
     const { dpr, left, top, width, height } = view;
+    const fits = (w: number, j: number) =>
+      w * dpr <= box[j + 2]! - box[j]! && 16 * dpr <= box[j + 3]! - box[j + 1]!;
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
       const at = said.at[i]!;
       const v = said.value[i]!;
       const from = said.from ? said.from[i]! : 0;
-      const text = Number.isFinite(at) && Number.isFinite(v) ? said.text(i, v) : '';
+      const drawn = Number.isFinite(at + v + box[j]! + box[j + 1]! + box[j + 2]! + box[j + 3]!);
+      const text = drawn ? said.text(i, v) : '';
       if (!text) continue;
       const out = at >= from ? 1 : -1;
       if (flat) {
@@ -206,7 +209,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         if (end < left || end > left + width || y < top || y > top + height) continue;
         const w = textWidth(text);
         const beside = end + out * (w + 4) * dpr;
-        const room = (w + 8) * dpr <= Math.abs(end - (view.ox + from * view.kx));
+        const room = fits(w + 8, j);
         const inner = room || beside < left || beside > left + width;
         const x = end + (inner ? -out : out) * 4 * dpr;
         labels.push({
@@ -223,9 +226,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         if (end < top || end > top + height || x < left || x > left + width) continue;
         const y = end - out * 8 * dpr;
         const off = y - 8 * dpr < 0 || y + 8 * dpr > top + height;
-        const room =
-          Math.abs(end - (view.oy - from * view.ky)) >= 16 * dpr &&
-          textWidth(text) * dpr <= box[j + 2]! - box[j]!;
+        const room = fits(textWidth(text), j);
         labels.push({
           x,
           y: off ? end + out * 8 * dpr : y,
