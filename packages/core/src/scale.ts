@@ -66,13 +66,19 @@ export function scale(
   let lo = typeof first === 'number' ? first : of[0];
   let hi = typeof last === 'number' ? last : of[1];
   if (typeof first === typeof last) {
-    if (lo === hi) {
+    if (typeof first === 'number') {
+      // An end that is not finite, as Math.max() of no values gives, takes the other end.
+      if (!isFinite(lo)) lo = isFinite(hi) ? hi : 0;
+      if (!isFinite(hi)) hi = lo;
+      if (lo === hi) hi = lo + 1;
+    } else if (lo === hi) {
       const pad = Math.abs(lo) / 2 || 0.5;
       lo -= pad;
       hi += pad;
     }
-  } else if (lo >= hi) {
-    // Data at or past the fixed end: the open end moves away from it, so the axis does not invert.
+  }
+  if (lo === hi || (typeof first !== typeof last && lo >= hi)) {
+    // Data at or past the fixed end, or a value too large to move by one: an end moves away, so the axis does not invert.
     if (typeof first === 'number') hi = held(lo + (Math.abs(lo) / 2 || 0.5));
     else lo = held(hi - (Math.abs(hi) / 2 || 0.5));
     // A fixed end at ±MAX_VALUE has no room past it, so it moves inward by half instead.

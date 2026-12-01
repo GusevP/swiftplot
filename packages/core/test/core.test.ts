@@ -611,6 +611,47 @@ test('a flat series gets a domain with room around it', () => {
   });
 });
 
+test('a fixed domain that is empty spans one unit, and an end that is not finite takes the other end', () => {
+  expect(scale([0, 0], [0, 0])).toMatchObject({ lo: 0, hi: 1 });
+  expect(scale([5, 5], [5, 5])).toMatchObject({ lo: 5, hi: 6 });
+  expect(scale([0, -Infinity], [0, -Infinity])).toMatchObject({ lo: 0, hi: 1 });
+  expect(scale([3, 1], [3, 1])).toMatchObject({ lo: 3, hi: 1 });
+  const { lo, hi } = scale([NaN, 5], [NaN, 5]);
+  expect([Number.isFinite(lo), Number.isFinite(hi), hi - lo]).toEqual([true, true, 1]);
+  for (const domain of [
+    [1e300, 1e300],
+    [Number.MAX_VALUE, Number.MAX_VALUE],
+    [-Number.MAX_VALUE, NaN],
+    [-Infinity, -Number.MAX_VALUE],
+  ] as [number, number][]) {
+    const { lo, hi } = scale(domain, domain);
+    expect([Number.isFinite(lo), Number.isFinite(hi), lo !== hi], String(domain)).toEqual([true, true, true]);
+  }
+});
+
+test('a chart on an empty or all-zero fixed domain shows zero to one and draws a bar of 0 on the baseline', () => {
+  for (const y of [bare([0, 0]), { domain: [0, 0] as [number, number], label: '' }]) {
+    const { internals } = windowed({ y, marks: [bar({ x1: [1], x2: [4], y: [0], color: RED })] });
+    expect(internals.domain().y).toEqual([0, 1]);
+    expect(internals.yPx(0)).toBe(100);
+  }
+  for (const domain of [
+    [0, Math.max(...([] as number[]))],
+    [NaN, 5],
+  ] as [number, number][]) {
+    const { internals } = windowed({ y: { domain, label: '' }, marks: [flat(0.5)] });
+    expect(internals.domain().y.every(Number.isFinite), String(domain)).toBe(true);
+    expect(internals.domain().y[1] - internals.domain().y[0], String(domain)).toBe(1);
+  }
+});
+
+test('a domain from data keeps its padding, and log() takes a fixed empty domain', () => {
+  expect(windowed({ y: bare() }).internals.domain().y).toEqual([0, 1]);
+  expect(windowed({ y: bare(), marks: [flat(0.5)] }).internals.domain().y).toEqual([0.25, 0.75]);
+  expect(scale('data', [5, 5])).toMatchObject({ lo: 2.5, hi: 7.5 });
+  expect(() => windowed({ y: log({ label: '', domain: [10, 10] }), marks: [flat(0.5)] })).not.toThrow();
+});
+
 test('marks replaced while the chart is too small to draw appear when it grows back', () => {
   const el = host();
   const chart = plot(el, { ...frame, marks: [flat(0.55)] });
