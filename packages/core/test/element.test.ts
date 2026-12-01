@@ -148,6 +148,36 @@ test('a spec that leaves out a prop the last one set returns it to its default',
   expect(drawn(el)).toBe(reference(lineChart, base));
 });
 
+test('a prop deleted from the same spec object and set again returns to its default', () => {
+  const el = element();
+  const spec = line({ legend: false });
+  el.spec = spec;
+  delete spec.props.legend;
+  el.spec = spec;
+  expect(entriesOf(inner(el))).toHaveLength(2);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+  spec.props.legend = false;
+  el.spec = spec;
+  expect(entriesOf(inner(el))).toHaveLength(0);
+});
+
+test('a callback that throws something not an Error fires swift-plot-error with that value', () => {
+  for (const thrown of [null, 'boom']) {
+    const el = element();
+    const events: ErrorEvent[] = [];
+    el.addEventListener('swift-plot-error', e => events.push(e as ErrorEvent));
+    el.spec = line();
+    el.spec = line({
+      onLayout() {
+        throw thrown;
+      },
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0]!.error).toBe(thrown);
+    expect(events[0]!.message).toBe(String(thrown));
+  }
+});
+
 test('after a spec that hid a series and zoomed, one with no hidden and no view shows them all and the whole domain', () => {
   const el = element();
   el.spec = line({ hidden: ['a'], view: { x: [1, 2] } });

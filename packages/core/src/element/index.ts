@@ -129,6 +129,8 @@ const make = () =>
       }
       // An onLayout or onHover the chart calls may set another spec or remove the element.
       const draw = ++this.#draws;
+      // The app may reuse and change the props object it set; the reset of keys it drops needs what was sent.
+      const props = { ...want.props };
       const live = () => draw === this.#draws;
       const outer = this.#drawing;
       this.#drawing = { spec: want, draw };
@@ -152,16 +154,16 @@ const make = () =>
           const easy = this.#easy!;
           const applied = this.#applied;
           // A spec set from a callback during this update must also clear the keys this one sets.
-          this.#applied = { ...applied, ...want.props };
+          this.#applied = { ...applied, ...props };
           // The controller keeps live state for a key left out, and skips one equal to what it last sent.
           easy.update({ hidden: undefined, view: undefined } as never);
           if (!live()) return;
           easy.update({
             ...Object.fromEntries(Object.keys(applied).map(k => [k, undefined])),
             ...RESET,
-            ...want.props,
-            onLayout: own(want.props.onLayout),
-            onHover: own(want.props.onHover),
+            ...props,
+            onLayout: own(props.onLayout),
+            onHover: own(props.onHover),
           } as never);
           if (!live()) return;
         } else {
@@ -169,7 +171,7 @@ const make = () =>
           host.style.height = '100%';
           let easy: EasyChart<never>;
           try {
-            easy = kind(host, want.props as never);
+            easy = kind(host, props as never);
           } catch (e) {
             host.remove();
             throw e;
@@ -183,12 +185,12 @@ const make = () =>
           [this.#easy, this.#kind, this.#host] = [easy, kind, host];
           easy.overlay.append(this.#slot);
         }
-        this.#applied = want.props;
+        this.#applied = props;
         this.#shown = want;
       } catch (e) {
         [failed, error] = [true, e];
         if (committed && live()) {
-          this.#applied = want.props;
+          this.#applied = props;
           this.#shown = want;
         }
       } finally {
@@ -201,7 +203,7 @@ const make = () =>
         if (!outer && !this.#easy && this.#shown === want) this.#shown = undefined;
         this.#wanted = outer && this.#draws === outer.draw ? outer.spec : this.#shown;
       }
-      this.#fail(error as Error);
+      this.#fail(error);
       // Removal dropped the last good chart, so a spec that fails on the way back draws it again.
       const redraw = this.#wanted === this.#shown && this.#shown !== want;
       if (!outer && !this.#easy && redraw && this.#draws === draw - 1) this.#draw();
@@ -214,8 +216,9 @@ const make = () =>
       this.#applied = {};
     }
 
-    #fail(error: Error) {
-      this.dispatchEvent(new ErrorEvent('swift-plot-error', { error, message: error.message }));
+    #fail(error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.dispatchEvent(new ErrorEvent('swift-plot-error', { error, message }));
     }
   };
 
