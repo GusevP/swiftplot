@@ -234,6 +234,30 @@ test('table reaches the chart as a LineChart prop', () => {
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
 });
 
+test('text reaches the chart as a BarChart prop, true or a function', () => {
+  const data = [{ c: 'a', v: 3 }];
+  const bars = (text?: boolean | ((v: number) => string)) =>
+    h(BarChart<typeof data>, {
+      data,
+      x: 'c',
+      y: 'v',
+      width: 300,
+      height: 200,
+      animate: false,
+      legend: false,
+      xAxis: false,
+      yAxis: false,
+      text,
+    });
+  const r = mount(bars(v => `n=${v}`));
+  expect(r.el.textContent).toContain('n=3');
+  r.rerender(bars(true));
+  expect(r.el.textContent).toContain('3');
+  expect(r.el.textContent).not.toContain('n=3');
+  r.rerender(bars());
+  expect(r.el.textContent).not.toContain('3');
+});
+
 test('a LineChart follows the class dark on the root with no prop change', async () => {
   const r = mount(h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100 }));
   const ink = () => [...r.el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!.style.color;

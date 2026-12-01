@@ -320,6 +320,8 @@ export type BarProps<D> = Props<D> &
   Overlays & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
+    /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack, and an empty string writes none. @default false */
+    text?: boolean | ((value: number, source: number | undefined) => string);
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour; takes one y, and no stacked series. */

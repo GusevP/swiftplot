@@ -263,3 +263,18 @@ test('types: every chart component takes a useRef<ChartRef>, whose current toBlo
   };
   expectTypeOf(App).returns.toBeArray();
 });
+
+test('types: BarChart takes text, true or a function of the value and the source; a combo and a line take none', () => {
+  const elements = [
+    <BarChart data={[] as Row[]} y="api" text />,
+    <BarChart data={[] as Row[]} y="api" text={(value, source) => `${value} ${source ?? 'all'}`} />,
+    // @ts-expect-error -- a combo's bars take no text
+    <ComboChart data={[] as Row[]} bars="api" text />,
+    // @ts-expect-error -- a line takes no text
+    <LineChart data={[] as Row[]} y="api" text />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf<BarChartProps<Row[]>['text']>().toEqualTypeOf<
+    boolean | ((value: number, source: number | undefined) => string) | undefined
+  >();
+});

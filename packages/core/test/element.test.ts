@@ -814,3 +814,20 @@ test('<swift-plot> hands onClick the row of the data a bar draws as source', () 
   sendUnder(el, 'click', 300, 280);
   expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1, source: 2 });
 });
+
+test('text in a bar spec writes the labels the chart function writes', () => {
+  const el = element();
+  const props = {
+    data: [{ c: 'a', v: 7 }],
+    x: 'c',
+    y: 'v',
+    animate: false,
+    legend: false,
+    xAxis: false,
+    yAxis: false,
+  };
+  el.spec = { chart: 'bar', props: { ...props, text: true } };
+  expect(inner(el).textContent).toContain('7');
+  el.spec = { chart: 'bar', props };
+  expect(inner(el).textContent).not.toContain('7');
+});

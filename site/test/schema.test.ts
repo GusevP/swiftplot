@@ -65,6 +65,8 @@ describe('schema.json', () => {
     expect(at('$defs/heatmap/properties/xAxis/anyOf/0')).toEqual({ const: false });
     expect(at('$defs/heatmap/properties/grid')).toMatchObject({ type: 'boolean' });
     expect(at('$defs/pie/properties')).not.toHaveProperty('grid');
+    expect(at('$defs/bar/properties/text')).toMatchObject({ type: 'boolean' });
+    expect(at('$defs/combo/properties')).not.toHaveProperty('text');
   });
 
   test('the generator throws for an allowlisted prop a kind does not have', () => {

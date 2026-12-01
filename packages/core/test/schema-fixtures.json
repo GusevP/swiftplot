@@ -646,6 +646,25 @@
           "rotate": 90
         }
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "v": 2
+          },
+          {
+            "c": "b",
+            "v": -1
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "text": true,
+        "yAxis": false
+      }
     }
   ],
   "invalid": {
@@ -703,6 +722,20 @@
       "props": {
         "data": [1, 2],
         "yAxis": true
+      }
+    },
+    "text on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "m": "jan",
+            "sales": 3
+          }
+        ],
+        "x": "m",
+        "bars": "sales",
+        "text": true
       }
     }
   }

@@ -8553,3 +8553,177 @@ test('grid, xAxis: false and yAxis: false throw on the charts without axes', () 
       );
   }
 });
+
+const barTexts = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')]
+    .filter(d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute')
+    .map(d => ({
+      text: d.textContent!,
+      mid: parseFloat(d.style.left) + parseFloat(d.style.width) / 2,
+      top: parseFloat(d.style.top),
+    }))
+    .sort((a, b) => a.mid - b.mid);
+const TEXT_BOX = { width: 400, height: 300, animate: false, legend: false } as const;
+
+test("barChart text: true writes each dodged bar's value in the y axis's format, else in the locale", () => {
+  const data = [
+    { c: 'a', p: 1234.5, q: 2 },
+    { c: 'b', p: 3, q: 4 },
+  ];
+  const texts = (props: object) => {
+    const el = host();
+    barChart(el, { ...TEXT_BOX, data, x: 'c', y: ['p', 'q'], text: true, ...props });
+    return barTexts(el).map(l => l.text);
+  };
+  expect(texts({})).toEqual(['1,234.5', '2', '3', '4']);
+  expect(texts({ locale: 'de-DE' })).toEqual(['1.234,5', '2', '3', '4']);
+  expect(texts({ locale: 'de-DE', yAxis: { format: (v: number) => `${v}%` } })).toEqual([
+    '1234.5%',
+    '2%',
+    '3%',
+    '4%',
+  ]);
+  expect(texts({ text: undefined })).toEqual([]);
+});
+
+test("barChart text on y2: a y2 bar's label takes y2Axis.format, a y bar's yAxis.format", () => {
+  const el = host();
+  barChart(el, {
+    ...TEXT_BOX,
+    data: [{ c: 'a', p: 1, q: 2 }],
+    x: 'c',
+    y: 'p',
+    y2: 'q',
+    yAxis: { format: v => `L${v}` },
+    y2Axis: { format: v => `R${v}` },
+    text: true,
+  });
+  expect(barTexts(el).map(l => l.text)).toEqual(['L1', 'R2']);
+});
+
+test('barChart text on a stack prints the net sum of its shown series at the end its sign points to', () => {
+  const seen: [number, number | undefined][] = [];
+  const stack = (up: number, down: number, hidden?: string[]) => {
+    const el = host();
+    barChart(el, {
+      ...TEXT_BOX,
+      data: [{ c: 'a', up, down }],
+      x: 'c',
+      y: ['up', 'down'],
+      stack: true,
+      hidden,
+      text: (v, source) => (seen.push([v, source]), `net ${v}`),
+    });
+    return barTexts(el).map(l => [l.text, l.top < 150 ? 'top' : 'bottom']);
+  };
+  expect(stack(5, -3)).toEqual([['net 2', 'top']]);
+  expect(stack(-5, -3)).toEqual([['net -8', 'bottom']]);
+  expect(stack(5, -3, ['up'])).toEqual([['net -3', 'bottom']]);
+  expect(stack(5, -3, ['down'])).toEqual([['net 5', 'top']]);
+  expect(seen).toEqual([
+    [2, undefined],
+    [-8, undefined],
+    [-3, undefined],
+    [5, undefined],
+  ]);
+});
+
+test("a legend click on a stack's first series changes the sum the text gets and moves the label", () => {
+  const el = host();
+  barChart(el, {
+    ...TEXT_BOX,
+    legend: true,
+    data: [{ c: 'a', up: 5, down: -3 }],
+    x: 'c',
+    y: ['up', 'down'],
+    stack: true,
+    yAxis: { domain: [-5, 5] },
+    text: true,
+  });
+  const before = barTexts(el);
+  expect(before.map(l => l.text)).toEqual(['2']);
+  hideFirst(el);
+  const after = barTexts(el);
+  expect(after.map(l => l.text)).toEqual(['-3']);
+  expect(after[0]!.top).toBeGreaterThan(before[0]!.top);
+});
+
+test("barChart text as a function gets each bar's value and its row in data, and '' writes none", () => {
+  const show = (data: unknown, props: object = {}) => {
+    const el = host();
+    barChart(el, {
+      ...TEXT_BOX,
+      data,
+      x: 'c',
+      y: 'v',
+      text: (v: number, source: number | undefined) => (v === 7 ? '' : `${v}@${source}`),
+      ...props,
+    } as never);
+    return barTexts(el).map(l => l.text);
+  };
+  expect(
+    show(
+      [
+        { c: 'a', s: 'x', v: 1 },
+        { c: 'a', s: 'y', v: 2 },
+        { c: 'b', s: 'x', v: 3 },
+        { c: 'b', s: 'y', v: 4 },
+      ],
+      { series: 's' },
+    ),
+  ).toEqual(['1@0', '2@1', '3@2', '4@3']);
+  expect(
+    show([
+      { c: 'a', v: 1 },
+      { c: null, v: 9 },
+      { c: 'b', v: 2 },
+      { c: 'd', v: 7 },
+    ]),
+  ).toEqual(['1@0', '2@2']);
+  expect(show({ c: ['a', 'b'], v: [5, 6] })).toEqual(['5@0', '6@1']);
+});
+
+test('barChart labels follow update() of the data, the text, the format and the locale, and go with text', () => {
+  const el = host();
+  const c = barChart(el, { ...TEXT_BOX, data: [{ c: 'a', v: 1000 }], x: 'c', y: 'v', text: true });
+  const texts = () => barTexts(el).map(l => l.text);
+  expect(texts()).toEqual(['1,000']);
+  c.update({ data: [{ c: 'a', v: 2000 }] });
+  expect(texts()).toEqual(['2,000']);
+  c.update({ locale: 'de-DE' });
+  expect(texts()).toEqual(['2.000']);
+  c.update({ yAxis: { format: v => `${v} kg` } });
+  expect(texts()).toEqual(['2000 kg']);
+  c.update({ text: v => `v${v}` });
+  expect(texts()).toEqual(['v2000']);
+  c.update({ text: v => `w${v}` });
+  expect(texts()).toEqual(['w2000']);
+  c.update({ text: undefined });
+  expect(texts()).toEqual([]);
+  c.update({ text: true });
+  expect(texts()).toEqual(['2000 kg']);
+});
+
+test('comboChart takes no text: its bars stay unlabelled', () => {
+  const el = host();
+  comboChart(el, { ...TEXT_BOX, data: [{ m: 'a', v: 3 }], x: 'm', bars: 'v', text: true } as never);
+  expect(barTexts(el)).toEqual([]);
+  expect(el.textContent).not.toContain('3a');
+});
+
+test('bar labels add nothing to the data table, and the page text holds each label once', () => {
+  const data = [
+    { m: 'Jan', a: 10 },
+    { m: 'Feb', a: 20 },
+  ];
+  const tabled = (text?: (v: number) => string) => {
+    const el = host();
+    barChart(el, { ...A11Y_BOX, data, x: 'm', y: 'a', table: true, text });
+    viewData(el).click();
+    return el;
+  };
+  const labelled = tabled(v => `#${v}`);
+  expect(barTexts(labelled).map(l => l.text)).toEqual(['#10', '#20']);
+  expect(dataOf(labelled)).toEqual(dataOf(tabled()));
+  for (const t of ['#10', '#20']) expect(labelled.textContent!.split(t)).toHaveLength(2);
+});

@@ -39,7 +39,7 @@ ring scatter
 label pie funnel radialBar
 value pie funnel radialBar heatmap sankey
 inner pie radialBar
-text pie funnel sankey treemap sunburst
+text bar pie funnel sankey treemap sunburst
 sweep pie radialBar
 center pie
 max radialBar radar

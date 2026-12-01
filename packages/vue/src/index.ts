@@ -134,6 +134,7 @@ export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>,
   stack: bool,
   cumulative: bool,
   errorBars: null,
+  text: { type: [Boolean, Function], default: undefined },
 })) as unknown as <D = undefined>(props: BarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
   ...xy,

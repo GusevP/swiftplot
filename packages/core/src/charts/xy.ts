@@ -25,6 +25,7 @@ import type {
   LineProps,
   Overlays,
   ScaledAxes,
+  BarProps,
   ErrorBarsOn,
   ScatterProps,
   SecondAxis,
@@ -47,6 +48,7 @@ type XyProps = Axes &
     alpha?: number;
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
+    text?: BarProps<undefined>['text'];
     /** On a combo, which fields of y and then of y2 are bars. */
     barred?: readonly boolean[];
   };
@@ -399,6 +401,9 @@ export function xy(
     };
     const { under, over } = overlays(p, name, theme, y, xAt, banded);
 
+    const number = numbersIn(p.locale);
+    const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : ya)?.format ?? number;
+    const labels = kind === 'bar' ? p.text : undefined;
     const colors = colorsFor(theme, p.colors, ys.length);
     const radius = typeof p.r === 'number' ? p.r : 4;
     const radii =
@@ -420,6 +425,8 @@ export function xy(
       width,
       bars && theme.text,
       room?.width,
+      labels,
+      ...(labels ? [ya.format, p.y2Axis?.format, p.locale] : []),
       ...colors,
       ...ys.map((_, i) => barred(i)),
     ];
@@ -470,6 +477,10 @@ export function xy(
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),
+            ...(labels && {
+              text: (row: number, v: number) =>
+                labels === true ? formatOn(r.yAxis)(v) : labels(v, stacked ? undefined : r.rows[row]),
+            }),
           });
           if (!combo) return drawn;
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
@@ -501,7 +512,6 @@ export function xy(
       return bars ? [...drawn, ...errors] : [...errors, ...drawn];
     });
 
-    const number = numbersIn(p.locale);
     const titled =
       !bars && ax.kind === 'time'
         ? memo('timeTitle', [ys, utc], () => timeTitle([...new Set(ys.map(r => r.x))], utc))
@@ -522,9 +532,8 @@ export function xy(
       snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
-        const a = axis === 'y2' ? p.y2Axis : ya;
-        const format = a?.format ?? number;
-        if (a?.scale !== 'log') return format(v);
+        const format = formatOn(axis);
+        if ((axis === 'y2' ? p.y2Axis : ya)?.scale !== 'log') return format(v);
         const on = axis === 'y2' ? y2! : y;
         // A value back from its logarithm is off by a few ulps, so a row's own value is looked up.
         let best: number | undefined;
@@ -551,7 +560,7 @@ export function xy(
           const r = placed.find(r => r.name === id);
           const own = r?.y[row];
           if (own === undefined || !Number.isFinite(own)) return '';
-          const format = (r!.yAxis ? p.y2Axis : ya)?.format ?? number;
+          const format = formatOn(r!.yAxis);
           return ` (${own < 0 ? '' : '+'}${format(own)})`;
         },
       }),

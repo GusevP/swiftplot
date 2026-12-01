@@ -33,6 +33,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import shipped from '../styles.css?raw';
 import { bind, type Declared } from '../src/bind.js';
 import {
+  BarChart,
   BoxPlotChart,
   HeatmapChart,
   HistogramChart,
@@ -354,6 +355,29 @@ test('table reaches the chart as a LineChart prop', async () => {
   on.value = undefined;
   await nextTick();
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
+});
+
+test('text reaches the chart as a BarChart prop: a bare attribute is true, and a function arrives uncalled', async () => {
+  const text = ref<unknown>('');
+  const r = mount(BarChart, () => ({
+    data: [{ c: 'a', v: 3 }],
+    x: 'c',
+    y: 'v',
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false,
+    xAxis: false,
+    yAxis: false,
+    text: text.value,
+  }));
+  expect(r.el.textContent).toContain('3');
+  text.value = (v: number) => `n=${v}`;
+  await nextTick();
+  expect(r.el.textContent).toContain('n=3');
+  text.value = undefined;
+  await nextTick();
+  expect(r.el.textContent).not.toContain('3');
 });
 
 test('a LineChart follows the class dark on the root with no prop change', async () => {
