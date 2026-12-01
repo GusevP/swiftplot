@@ -235,12 +235,23 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           // A function ref is called in the parent's patch, before onMounted or the post watcher has given the chart its props.
           if (due && self.isMounted && !gone) {
             // An effect of its own, so the parent's render, which calls the function ref, does not track what sync reads.
+            let failed: { error: unknown } | undefined;
             stop(
               effect(() => {
                 host.value ??= self.proxy!.$el as HTMLElement;
-                sync();
+                // Caught inside: Vue 3.4's effect() is left active, never stopped, when its first run throws.
+                try {
+                  sync();
+                } catch (error) {
+                  failed = { error };
+                }
               }),
             );
+            if (failed) {
+              // onMounted or the post watcher tries again and reports the failure through Vue.
+              due = true;
+              throw failed.error;
+            }
           }
           return bound ? host.value! : null;
         },

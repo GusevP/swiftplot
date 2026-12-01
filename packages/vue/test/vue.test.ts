@@ -2088,6 +2088,35 @@ test('with no chart mounted toBlob rejects by name: before mount, after unmount,
   ).resolves.toContain('<div');
 });
 
+test('a first mount that throws with no @error, exported by a function ref at once, reaches the errorHandler and leaves no chart', async () => {
+  const { mount: inner, calls } = fake<Props>();
+  const chart: typeof inner = (el, props) => {
+    if (props.label === 'bad') throw new Error('bad');
+    return inner(el, props);
+  };
+  const label = ref('bad');
+  let exported: Promise<unknown> | undefined;
+  const app = createApp({
+    render: () =>
+      h(bind(chart, declared), {
+        label: label.value,
+        ref: (at: unknown) => {
+          if (at) exported ??= toBlob(at as ChartRef).catch((e: unknown) => e);
+        },
+      }),
+  });
+  app.config.errorHandler = vi.fn();
+  app.mount(host());
+  expect(await exported).toEqual(new Error('bad'));
+  expect(app.config.errorHandler).toHaveBeenCalledOnce();
+  expect(calls.create).toHaveLength(0);
+  label.value = 'good';
+  await nextTick();
+  expect(calls.create.map(c => c.props)).toEqual([{ label: 'good' }]);
+  app.unmount();
+  expect([calls.create.length, calls.destroy]).toEqual([1, 1]);
+});
+
 test('a first mount that fails into @error leaves a ref that rejects as not mounted; props that work then export', async () => {
   const at = shallowRef<ChartRef | null>(null);
   const onError = vi.fn();
