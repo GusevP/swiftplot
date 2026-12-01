@@ -1,4 +1,4 @@
-import { easyChart, given } from './build.js';
+import { easyChart, given, type Shown } from './build.js';
 import type { Build } from './controller.js';
 import { keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
@@ -38,7 +38,7 @@ function check<R>(s: Source<R>, p: ComboFields<R>) {
 
 const drawn = xy(NAME, 'combo');
 
-export const build: Build<ComboInput> = (p, context) => {
+export const build: Build<Shown<ComboInput>> = (p, context) => {
   const { source: s, memo } = context;
   if (s.length)
     for (const k of ['y', 'y2', 'series', 'errorBars'])

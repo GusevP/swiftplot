@@ -2,7 +2,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { heatmap } from '../marks/heatmap.js';
 import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, sizeOf } from './build.js';
+import { defined, easyChart, featuresOf, given, install, sizeOf, type Shown } from './build.js';
 import type { Build } from './controller.js';
 import { formatNumber, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -94,7 +94,7 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
   };
 }
 
-export const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
+export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo }) => {
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
     if (given(p, 'zoom')) throw new Error(`${NAME}: zoom does not apply to a grid of cells`);

@@ -110,7 +110,7 @@ const base = {
   selected: null,
   pointer: null,
 };
-const axes = { xAxis: null, yAxis: null, zoom: flag, view: null };
+const axes = { xAxis: null, yAxis: null, grid: bool, zoom: flag, view: null };
 const overlays = { rules: null, zones: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
 
@@ -182,6 +182,7 @@ export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProp
   color: null,
   xAxis: null,
   yAxis: null,
+  grid: bool,
 })) as unknown as <D = undefined>(props: HeatmapChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<HistogramProps<unknown>>, () => ({
   ...base,
@@ -197,6 +198,7 @@ export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProp
   fill: null,
   xAxis: null,
   yAxis: null,
+  grid: bool,
 })) as unknown as <D = undefined>(props: BoxPlotChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const CandlestickChart = /*#__PURE__*/ bind(
   candlestickChart as Mount<CandlestickProps<unknown>>,
@@ -250,6 +252,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   x: null,
   y: null,
   y2: null,
+  grid: bool,
   frame: null,
   marks: null,
   use: null,

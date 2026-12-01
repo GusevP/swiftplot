@@ -137,10 +137,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let o = options;
   const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
     const number = numberText(o.locale);
-    if (a.scale) return a.scale(a, of, room, number);
     const format = a.format ?? number;
-    const s = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
-    return { ...s, ticks: s.ticks.map(value => ({ value, label: format(value) })) };
+    let s: Resolved;
+    if (a.scale) s = a.scale(a, of, room, number);
+    else {
+      const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
+      s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
+    }
+    return a.hidden ? { ...s, ticks: [] } : s;
   };
   const doc = el.ownerDocument;
   const win = windowOf(el);
@@ -908,7 +912,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ctx.lineWidth = dpr;
     ctx.strokeStyle = view.theme.grid;
     ctx.beginPath();
-    for (const t of ys.ticks) {
+    for (const t of o.grid === false ? [] : ys.ticks) {
       const y = Math.round(oy - t.value * ky) + dpr / 2;
       ctx.moveTo(left, y);
       ctx.lineTo(left + width, y);
@@ -1619,7 +1623,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (
         refresh(
           data,
-          resized || restyled || (hid && !relaid)
+          resized || restyled || (hid && !relaid) || o.grid !== prev.grid
             ? 'size'
             : lost || o.dim !== prev.dim || o.selected !== prev.selected
               ? 'focus'

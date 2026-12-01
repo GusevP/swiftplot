@@ -146,6 +146,26 @@
       "props": {
         "data": [
           {
+            "c": "a",
+            "v": 2
+          },
+          {
+            "c": "b",
+            "v": 3
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "xAxis": false,
+        "yAxis": false,
+        "grid": false
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
             "k": "a",
             "v": 1
           },
@@ -216,7 +236,10 @@
         "label": "page",
         "value": "visits",
         "inner": 0.6,
-        "center": { "value": "8", "caption": "visits" }
+        "center": {
+          "value": "8",
+          "caption": "visits"
+        }
       }
     },
     {
@@ -306,6 +329,29 @@
         "x": "day",
         "y": "hour",
         "value": "n",
+        "legend": false
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          {
+            "day": "mon",
+            "hour": "9",
+            "n": 3
+          },
+          {
+            "day": "tue",
+            "hour": "9",
+            "n": 5
+          }
+        ],
+        "x": "day",
+        "y": "hour",
+        "value": "n",
+        "xAxis": false,
+        "grid": false,
         "legend": false
       }
     },
@@ -604,6 +650,20 @@
         "y": {
           "field": "a"
         }
+      }
+    },
+    "grid on a chart without axes": {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "grid": false
+      }
+    },
+    "an axis given as true": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": true
       }
     }
   }

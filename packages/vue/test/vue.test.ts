@@ -4,6 +4,7 @@ import {
   dark,
   dots,
   legend,
+  line,
   toBlob,
   zoom,
   type ChartRef,
@@ -31,7 +32,15 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import shipped from '../styles.css?raw';
 import { bind, type Declared } from '../src/bind.js';
-import { HistogramChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
+import {
+  BoxPlotChart,
+  HeatmapChart,
+  HistogramChart,
+  LineChart,
+  PieChart,
+  Plot,
+  ScatterChart,
+} from '../src/index.js';
 import {
   callsWith,
   click,
@@ -277,6 +286,36 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
     locale: 'ru-RU',
   }));
   expect(p.el.textContent).toContain(nb('50_%'));
+});
+
+test('grid reaches the chart on every component with axes and Plot, and an absent grid still draws the lines', () => {
+  const sized = { width: 100, height: 100, margin: ZERO, animate: false, legend: false };
+  const charts: [Component, Record<string, unknown>][] = [
+    [LineChart, { data: rows(() => 0.9), yAxis: { domain: [0, 1] } }],
+    [HistogramChart, { data: [1, 9, 9, 9, 9, 9, 9, 9] }],
+    [BoxPlotChart, { data: [1, 2, 3, 4, 5].map(v => ({ g: 'a', v })), x: 'g', y: 'v' }],
+    [
+      HeatmapChart,
+      {
+        data: [
+          { x: 'a', y: 'p', v: 1 },
+          { x: 'b', y: 'p', v: 2 },
+          { x: 'b', y: 'q', v: 3 },
+        ],
+      },
+    ],
+    [
+      Plot,
+      { y: { domain: [0, 1], label: '' }, marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })] },
+    ],
+  ];
+  const lines = (el: HTMLElement) =>
+    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(p => String(p) === '229,229,229,255')
+      .length;
+  for (const [chart, props] of charts) {
+    expect(lines(mount(chart, () => ({ ...props, ...sized })).el)).toBeGreaterThan(0);
+    expect(lines(mount(chart, () => ({ ...props, ...sized, grid: false })).el)).toBe(0);
+  }
 });
 
 test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', async () => {

@@ -8300,3 +8300,210 @@ test('a row the data does not have gives no source, and spec() passes onClick an
   const [f, g] = [vi.fn(), vi.fn()];
   expect(barChart.spec({ data: [1, 2], onClick: f, onHover: g })).toMatchObject({ onClick: f, onHover: g });
 });
+
+const RISE = [
+  { x: 0, y: 0 },
+  { x: 10, y: 100 },
+];
+const TWO = [
+  { c: 'a', v: 20 },
+  { c: 'b', v: 100 },
+];
+const withAxes: [string, (el: HTMLElement, p: object) => PublicChart<object>, object][] = [
+  ['lineChart', lineChart as never, { data: RISE, x: 'x', y: 'y' }],
+  ['areaChart', areaChart as never, { data: RISE, x: 'x', y: 'y' }],
+  ['barChart', barChart as never, { data: TWO, x: 'c', y: 'v' }],
+  ['scatterChart', scatterChart as never, { data: RISE, x: 'x', y: 'y' }],
+  [
+    'comboChart',
+    comboChart as never,
+    { data: TWO.map(r => ({ ...r, w: r.v / 2 })), x: 'c', bars: 'v', lines: 'w' },
+  ],
+  ['histogramChart', histogramChart as never, { data: [1, 9, 9, 9, 9, 9, 9, 9] }],
+  [
+    'boxPlotChart',
+    boxPlotChart as never,
+    {
+      data: [1, 2, 3, 4, 5].flatMap(v => [
+        { g: 'a', v },
+        { g: 'b', v: v * 20 },
+      ]),
+      x: 'g',
+      y: 'v',
+    },
+  ],
+  ['candlestickChart', candlestickChart as never, { data: candles(), x: 'date' }],
+  [
+    'heatmapChart',
+    heatmapChart as never,
+    {
+      data: [
+        { x: 'a', y: 'p', v: 1 },
+        { x: 'b', y: 'p', v: 2 },
+        { x: 'b', y: 'q', v: 3 },
+      ],
+      x: 'x',
+      y: 'y',
+      value: 'v',
+    },
+  ],
+];
+/** An opaque grey, as the tick marks are drawn, which no series colour is. */
+const grey = (p: number[]) => p[3] === 255 && p[0]! < 200 && p[0] === p[1] && p[1] === p[2];
+const KEPT = { width: 300, height: 200, animate: false, legend: false };
+/** The axis text of a chart: tick labels and titles, by the side they are drawn on. */
+const axisTextOf = (el: HTMLElement) => {
+  const divs = [...el.querySelectorAll('div')].filter(d => !d.children.length && d.textContent);
+  const by = (f: (t: string) => boolean) => divs.filter(d => f(d.style.transform)).map(d => d.textContent);
+  return {
+    xTicks: by(t => /^translate\(-50%(, 0px)?\)$/.test(t)),
+    xTitle: by(t => t === 'translate(-50%, -100%)'),
+    yTicks: by(t => t.startsWith('translate(-100%')),
+    yTitle: by(t => t.includes('rotate(-90deg)')),
+  };
+};
+/** Device pixels of the grid's colour in the column just inside the plot's left edge. */
+const gridAt = (el: HTMLElement, layout: Layout) => tall(columnOf(el, layout.margin.left + 2), light.grid);
+const shownAndHidden = (
+  draw: (el: HTMLElement, p: object) => PublicChart<object>,
+  props: object,
+  hide: object,
+) =>
+  [{}, hide].map(extra => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    draw(el, { ...props, ...KEPT, onLayout, ...extra });
+    return { el, layout: onLayout.mock.lastCall![0], text: axisTextOf(el) };
+  });
+
+test.each(withAxes)(
+  '%s with yAxis: false draws no y text, title or grid lines, keeps x and narrows the left margin',
+  (_, draw, props) => {
+    const [shown, hidden] = shownAndHidden(draw, { ...props, yAxis: { label: 'up' } }, { yAxis: false });
+    expect(shown!.text.yTicks.length).toBeGreaterThan(0);
+    expect(shown!.text.yTitle).toEqual(['up']);
+    expect(gridAt(shown!.el, shown!.layout)).toBeGreaterThan(0);
+    expect(hidden!.text.yTicks).toEqual([]);
+    expect(hidden!.text.yTitle).toEqual([]);
+    expect(gridAt(hidden!.el, hidden!.layout)).toBe(0);
+    expect(hidden!.text.xTicks.length).toBeGreaterThan(0);
+    expect(hidden!.layout.margin.left).toBe(14);
+    expect(shown!.layout.margin.left).toBeGreaterThan(14);
+  },
+);
+
+test.each(withAxes)(
+  '%s with xAxis: false draws no x text, title or tick marks, keeps y and its grid, and narrows the bottom margin',
+  (_, draw, props) => {
+    const [shown, hidden] = shownAndHidden(draw, { ...props, xAxis: { label: 'across' } }, { xAxis: false });
+    const ticks = (s: typeof shown) => {
+      const { el, layout } = s!;
+      const below = layout.height - layout.margin.bottom + 2;
+      return Array.from({ length: layout.width }, (_, x) => pixel(el, x, below)).filter(grey).length;
+    };
+    expect(shown!.text.xTicks.length).toBeGreaterThan(0);
+    expect(shown!.text.xTitle).toEqual(['across']);
+    expect(ticks(shown)).toBeGreaterThan(0);
+    expect(hidden!.text.xTicks).toEqual([]);
+    expect(hidden!.text.xTitle).toEqual([]);
+    expect(ticks(hidden)).toBe(0);
+    expect(hidden!.text.yTicks).toEqual(shown!.text.yTicks);
+    expect(gridAt(hidden!.el, hidden!.layout)).toBeGreaterThan(0);
+    expect([shown!.layout.margin.bottom, hidden!.layout.margin.bottom]).toEqual([44, 26]);
+  },
+);
+
+test.each(withAxes)(
+  '%s places its marks on the bounds of the axis shown when either axis is hidden',
+  (_, draw, props) => {
+    const margin = { top: 10, right: 20, bottom: 30, left: 40 };
+    const [shown, ...hidden] = [{}, { xAxis: false }, { yAxis: false }, { xAxis: false, yAxis: false }].map(
+      extra => shownAndHidden(draw, { ...props, margin }, extra)[1]!,
+    );
+    for (const h of hidden) {
+      expect(h.layout.x!.domain).toEqual(shown!.layout.x!.domain);
+      expect(h.layout.y!.domain).toEqual(shown!.layout.y!.domain);
+    }
+  },
+);
+
+test('a one-category bar chart under fixed margins draws its bar at the same pixels with the category axis shown or hidden', () => {
+  const margin = { top: 10, right: 10, bottom: 30, left: 40 };
+  const bar = (extra: object) => {
+    const el = host();
+    barChart(el, { data: [{ c: 'only', v: 5 }], x: 'c', y: 'v', colors: [RED], margin, ...KEPT, ...extra });
+    const row = Array.from({ length: 300 }, (_, x) => near(pixel(el, x, 150), [...rgb(RED), 255]));
+    return { left: row.indexOf(true), right: row.lastIndexOf(true), tall: tall(columnOf(el, 150), RED) };
+  };
+  const shown = bar({});
+  expect(shown.right - shown.left).toBeGreaterThan(50);
+  expect(shown.tall).toBeGreaterThan(50);
+  expect(bar({ xAxis: false })).toEqual(shown);
+});
+
+test.each(withAxes)(
+  '%s with grid: false draws no grid lines and keeps its tick marks and text',
+  (_, draw, props) => {
+    const [shown, plain] = shownAndHidden(draw, props, { grid: false });
+    expect(gridAt(shown!.el, shown!.layout)).toBeGreaterThan(0);
+    expect(gridAt(plain!.el, plain!.layout)).toBe(0);
+    expect(plain!.text).toEqual(shown!.text);
+    expect(plain!.layout.margin).toEqual(shown!.layout.margin);
+  },
+);
+
+test('grid, xAxis: false and yAxis: false follow an update, both ways', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, { data: RISE, x: 'x', y: 'y', ...KEPT, onLayout });
+  const grid = () => gridAt(el, onLayout.mock.lastCall![0]);
+  const lines = grid();
+  expect(lines).toBeGreaterThan(0);
+  c.update({ grid: false });
+  expect(grid()).toBe(0);
+  c.update({ grid: undefined });
+  expect(grid()).toBe(lines);
+  c.update({ yAxis: false, xAxis: false });
+  expect(axisTextOf(el)).toEqual({ xTicks: [], xTitle: [], yTicks: [], yTitle: [] });
+  expect(grid()).toBe(0);
+  c.update({ yAxis: undefined, xAxis: undefined });
+  expect(axisTextOf(el).yTicks.length).toBeGreaterThan(0);
+  expect(grid()).toBe(lines);
+});
+
+test('mount() takes grid: false and an axis given hidden, as plot() does', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const marks = [line({ x: [0, 10], y: [0, 100], color: RED })];
+  const c = mount(el, { ...KEPT, marks, onLayout });
+  const grid = () => gridAt(el, onLayout.mock.lastCall![0]);
+  expect(grid()).toBeGreaterThan(0);
+  c.update({ grid: false });
+  expect(grid()).toBe(0);
+  expect(axisTextOf(el).yTicks.length).toBeGreaterThan(0);
+  c.update({ grid: true, y: { domain: 'nice', label: '', hidden: true } });
+  expect(grid()).toBe(0);
+  expect(axisTextOf(el).yTicks).toEqual([]);
+  expect(onLayout.mock.lastCall![0].y!.domain).toEqual([0, 100]);
+});
+
+test('grid, xAxis: false and yAxis: false throw on the charts without axes', () => {
+  const rows = [{ name: 'a', from: 'a', to: 'b', n: 1, s: 1, t: 2 }];
+  const tree = { name: 'r', children: [{ name: 'a', value: 1 }] };
+  const charts: [string, { spec(p: object): Options }, object][] = [
+    ['pieChart', pieChart as never, { data: rows, label: 'name', value: 'n' }],
+    ['funnelChart', funnelChart as never, { data: rows, label: 'name', value: 'n' }],
+    ['radialBarChart', radialBarChart as never, { data: rows, label: 'name', value: 'n' }],
+    ['radarChart', radarChart as never, { data: rows, x: 'name', y: ['s', 't'] }],
+    ['sankeyChart', sankeyChart as never, { data: rows, source: 'from', target: 'to', value: 'n' }],
+    ['treemapChart', treemapChart as never, { data: tree }],
+    ['sunburstChart', sunburstChart as never, { data: tree }],
+  ];
+  for (const [name, chart, props] of charts) {
+    expect(chart.spec(props).marks.length).toBeGreaterThan(0);
+    for (const wrong of [{ grid: false }, { grid: true }, { xAxis: false }, { yAxis: false }])
+      expect(() => chart.spec({ ...props, ...wrong })).toThrow(
+        `${name}: ${Object.keys(wrong)[0]} does not apply, as there are no axes`,
+      );
+  }
+});

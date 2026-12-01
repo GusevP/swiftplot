@@ -14,7 +14,7 @@ import { log, type LogAxis } from '../scales/log.js';
 import { bands, cumulate } from '../transforms.js';
 import type { Theme } from '../theme.js';
 import type { Axis, Col, Mark } from '../types.js';
-import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf } from './build.js';
+import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf, type Shown } from './build.js';
 import type { Build } from './controller.js';
 import { bandTitle, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
@@ -263,7 +263,7 @@ function sampled(m: Mark, { x, y }: { x: Col; y: Col }, row: (i: number) => numb
 export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
-): Build<XyProps> {
+): Build<Shown<XyProps>> {
   return (p, { source: s, theme, memo }) => {
     const utc = kind === 'bar' || (p.xAxis?.utc ?? true);
     const scatter = kind === 'scatter';

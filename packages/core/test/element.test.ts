@@ -104,6 +104,18 @@ test('a spec given as a property or as a JSON attribute draws what the chart fun
   expect(drawn(other)).toBe(reference(lineChart, line({ colors: ['#ff0000', '#0000ff'] }).props));
 });
 
+test('grid: false and a hidden axis in a spec draw what the chart function draws with them', () => {
+  const el = element();
+  for (const props of [{ grid: false }, { xAxis: false, yAxis: false }]) {
+    el.spec = line(props);
+    expect(drawn(el)).toBe(reference(lineChart, line(props).props));
+    expect(drawn(el)).not.toBe(reference(lineChart, line().props));
+  }
+  expect(inner(el).textContent).not.toMatch(/\d/);
+  el.spec = line();
+  expect(inner(el).textContent).toMatch(/\d/);
+});
+
 test('once defined, the later of the property and the attribute wins, in both orders', () => {
   const [red, green] = [line({ colors: ['#ff0000', '#0000ff'] }), line({ colors: ['#00aa00', '#aa00aa'] })];
   const el = element();

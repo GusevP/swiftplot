@@ -210,6 +210,29 @@ test('types: an axis constant typed with the exported axis types keeps its open 
   expectTypeOf(elements).toBeArray();
 });
 
+test('types: the charts with axes take false for xAxis and yAxis and a grid; the others and y2Axis take neither', () => {
+  const off = { xAxis: false, yAxis: false, grid: false } as const;
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" {...off} />,
+    <AreaChart data={[] as Row[]} y="api" {...off} />,
+    <BarChart data={[] as Row[]} y="api" {...off} />,
+    <ScatterChart data={[] as Row[]} y="api" {...off} />,
+    <ComboChart data={[] as Row[]} lines="api" {...off} />,
+    <HistogramChart data={[1, 2]} {...off} />,
+    <BoxPlotChart data={[1, 2]} {...off} />,
+    <CandlestickChart data={[] as Row[]} {...off} />,
+    <HeatmapChart data={[] as Row[]} {...off} />,
+    <Plot marks={[]} grid={false} y={{ domain: 'nice', label: '', hidden: true }} />,
+    // @ts-expect-error -- a pie has no axes
+    <PieChart data={[] as Row[]} grid={false} />,
+    // @ts-expect-error -- the second axis is not hidden this way
+    <LineChart data={[] as Row[]} y="api" y2Axis={false} />,
+    // @ts-expect-error -- true is not an axis
+    <LineChart data={[] as Row[]} y="api" yAxis={true} />,
+  ];
+  expectTypeOf(elements).toBeArray();
+});
+
 test('types: every chart component takes a useRef<ChartRef>, whose current toBlob takes; a plain object is no ChartRef', () => {
   // Never called: a hook runs only in a render, and toBlob would reject.
   const App = () => {

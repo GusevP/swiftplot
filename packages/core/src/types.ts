@@ -188,6 +188,8 @@ export type Axis = {
   domain: [number, number] | [number, 'nice' | 'data'] | ['nice' | 'data', number] | 'nice' | 'data';
   /** The axis title; an empty string shows none. */
   label: string;
+  /** Draws no ticks, tick text or grid lines for this axis, which places the marks as it would shown. @default false */
+  hidden?: boolean;
   /**
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
@@ -275,6 +277,8 @@ export type Options = {
      */
     align?: 'zero';
   };
+  /** Draws the grid lines of `y`; the tick marks of `x` stay either way. @default true */
+  grid?: boolean;
   /**
    * 'polar' and 'blank' have no axes: a mark is given the plot rectangle only, and reports a hit
    * as fractions of it, x from the left and y from the bottom. 'polar' is for marks drawn round

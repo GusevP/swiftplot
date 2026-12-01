@@ -3,7 +3,17 @@ import { candlestick } from '../marks/candlestick.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import type { Axis, Col, Span } from '../types.js';
-import { dates, defined, easyChart, featuresOf, given, install, linear, sizeOf } from './build.js';
+import {
+  dates,
+  defined,
+  easyChart,
+  featuresOf,
+  given,
+  install,
+  linear,
+  sizeOf,
+  type Shown,
+} from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, DAY, namesOf, numbersIn, spacing } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -77,7 +87,11 @@ function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | 
   };
 }
 
-function xAxis({ kind, label, lone, categories }: Picked, a: Axes['xAxis'], utc: boolean): Axis {
+function xAxis(
+  { kind, label, lone, categories }: Picked,
+  a: Exclude<Axes['xAxis'], false>,
+  utc: boolean,
+): Axis {
   if (categories || kind !== 'number')
     closed(a?.domain, `${NAME}: xAxis.domain`, categories ? 'categories' : 'dates');
   if (categories) return band({ label: a?.label ?? label, categories });
@@ -85,7 +99,7 @@ function xAxis({ kind, label, lone, categories }: Picked, a: Axes['xAxis'], utc:
   return kind === 'number' ? linear(shown, label) : dates(shown, label, utc);
 }
 
-export const build: Build<CandlestickInput> = (p, { source: s, theme, memo }) => {
+export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, memo }) => {
   if (s.length)
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);

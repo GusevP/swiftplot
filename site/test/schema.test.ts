@@ -49,7 +49,7 @@ describe('schema.json', () => {
     ]);
     expect(at('$defs/bar/properties/empty')).toMatchObject({ type: 'string' });
     expect(at('$defs/combo/properties/y2Axis/properties/align')).toMatchObject({ const: 'zero' });
-    expect(at('$defs/line/properties/yAxis/properties/domain/anyOf')).toContainEqual({
+    expect(at('$defs/line/properties/yAxis/anyOf/1/properties/domain/anyOf')).toContainEqual({
       type: 'array',
       prefixItems: [{ type: 'number' }, { enum: ['nice', 'data'] }],
       minItems: 2,
@@ -58,6 +58,13 @@ describe('schema.json', () => {
     expect(Object.keys(at('$defs/line/properties/zoom/anyOf/1/properties'))).toEqual(
       expect.arrayContaining(['min', 'max']),
     );
+  });
+
+  test('holds the props added in 0.8', () => {
+    expect(at('$defs/line/properties/yAxis/anyOf/0')).toEqual({ const: false });
+    expect(at('$defs/heatmap/properties/xAxis/anyOf/0')).toEqual({ const: false });
+    expect(at('$defs/heatmap/properties/grid')).toMatchObject({ type: 'boolean' });
+    expect(at('$defs/pie/properties')).not.toHaveProperty('grid');
   });
 
   test('the generator throws for an allowlisted prop a kind does not have', () => {
@@ -74,7 +81,7 @@ describe('schema.json', () => {
   test('the generator leaves out what has no JSON form: accessors, callbacks, dates, typed arrays', () => {
     expect(() => generate(files, `${list}onClick line\n`)).toThrow('schema: line.onClick has no JSON form');
     expect(at('$defs/line/anyOf/0/properties/x')).toMatchObject({ type: 'string' });
-    expect(at('$defs/line/properties/yAxis/properties')).not.toHaveProperty('format');
+    expect(at('$defs/line/properties/yAxis/anyOf/1/properties')).not.toHaveProperty('format');
     expect(at('$defs/line/properties/zones/items/anyOf/0/properties/x/prefixItems/0')).toEqual({
       anyOf: [{ type: 'string' }, { type: 'number' }],
     });

@@ -6176,6 +6176,72 @@ const themed = (theme?: Options['theme']) => {
   return { drawn, read, views };
 };
 
+test('grid: false leaves out the grid lines and keeps the tick marks and labels; an update brings them back', () => {
+  const el = host();
+  let chart!: Internals;
+  const drawn = plot(el, {
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 20, left: 20 },
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ x: [0, 10], y: [0.2, 0.2], color: RED })],
+    grid: false,
+    use: [c => ((chart = c), { destroy() {} })],
+  });
+  const read = () => ({
+    grid: pixel(el, 60, Math.round(chart.yPx(0.5))),
+    tick: pixel(el, Math.round(chart.xPx(5)), 102),
+    labels: [...el.querySelectorAll('div')].map(d => d.textContent).filter(t => t === '5' || t === '0.5'),
+  });
+  const ticked = { tick: [...channels(light.muted), 255], labels: ['5', '0.5'] };
+  expect(read()).toEqual({ grid: [0, 0, 0, 0], ...ticked });
+  drawn.update({ grid: undefined });
+  expect(read()).toEqual({ grid: [...channels(light.grid), 255], ...ticked });
+  drawn.update({ grid: false });
+  expect(read().grid).toEqual([0, 0, 0, 0]);
+});
+
+test('an axis given hidden draws no ticks, tick text or grid lines and keeps the bounds it has shown', () => {
+  const el = host();
+  let chart!: Internals;
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const axes = (hidden?: boolean) => ({
+    x: { domain: 'nice' as const, label: '', hidden },
+    y: { domain: 'nice' as const, label: '', hidden },
+  });
+  const drawn = plot(el, {
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 20, left: 20 },
+    ...axes(),
+    marks: [line({ x: [0, 9.3], y: [0.2, 0.93], color: RED })],
+    onLayout,
+    use: [c => ((chart = c), { destroy() {} })],
+  });
+  const { x, y } = onLayout.mock.lastCall![0];
+  const [across, up] = [x!.ticks[1]!.value, y!.ticks[1]!.value];
+  const read = () => ({
+    grid: pixel(el, 100, Math.round(chart.yPx(up))),
+    tick: pixel(el, Math.round(chart.xPx(across)), 102),
+    text: [...el.querySelectorAll('div')].filter(d => d.textContent && !d.children.length).length,
+    domains: [onLayout.mock.lastCall![0].x!.domain, onLayout.mock.lastCall![0].y!.domain],
+  });
+  const shown = read();
+  expect(shown).toMatchObject({
+    grid: [...channels(light.grid), 255],
+    tick: [...channels(light.muted), 255],
+  });
+  expect(shown.text).toBeGreaterThan(4);
+  expect(shown.domains).toEqual([
+    [0, 10],
+    [0.2, 1],
+  ]);
+  drawn.update(axes(true));
+  expect(read()).toEqual({ grid: [0, 0, 0, 0], tick: [0, 0, 0, 0], text: 0, domains: shown.domains });
+  expect(onLayout.mock.lastCall![0].y!.ticks).toEqual([]);
+});
+
 test('a theme colours the grid, the tick marks, the axis and legend text and the tooltip', () => {
   const { read } = themed(dark);
   expect(read()).toEqual({

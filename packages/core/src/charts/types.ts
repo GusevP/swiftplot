@@ -43,11 +43,15 @@ export type XAxisProps = AxisProps & {
   every?: number;
 };
 
-export type Axes = {
-  /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. */
-  xAxis?: XAxisProps;
-  /** Settings for the y axis. */
-  yAxis?: YAxisProps;
+type Gridded = {
+  /** Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text. @default true */
+  grid?: boolean;
+};
+export type Axes = Gridded & {
+  /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
+  xAxis?: false | XAxisProps;
+  /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
+  yAxis?: false | YAxisProps;
   /** Zoom and pan, or their options. @default false */
   zoom?: boolean | ZoomOptions;
   /** The part of each axis shown, in its values; kept by the chart unless given. */
@@ -66,8 +70,8 @@ export type ScaledYAxisProps = YAxisProps & {
 };
 export type ScaledY2AxisProps = ScaledYAxisProps & Aligned;
 export type ScaledAxes = {
-  /** Settings for the y axis. */
-  yAxis?: ScaledYAxisProps;
+  /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
+  yAxis?: false | ScaledYAxisProps;
   /** Settings for the right-hand axis of `y2`, which is drawn only with it. */
   y2Axis?: ScaledY2AxisProps;
 };
@@ -488,23 +492,24 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
       ? HeatmapRowProps<R>
       : [D] extends [Record<string, ArrayLike<unknown>>]
         ? HeatmapColumnProps<D>
-        : LooseHeatmapProps) & {
+        : LooseHeatmapProps) &
+  Gridded & {
     /** The colours the values run through; from pale to dark blue over the values drawn when left out. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
     colors?: readonly string[];
     /** The strip of colours with the lowest and the highest value, or the legend's options. @default true */
     legend?: boolean | LegendOptions;
-    /** The x axis, which names every column. */
-    xAxis?: AxisProps;
-    /** The y axis, which names every row of the grid. */
-    yAxis?: AxisProps;
+    /** The x axis, which names every column. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
+    xAxis?: false | AxisProps;
+    /** The y axis, which names every row of the grid. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
+    yAxis?: false | AxisProps;
   };
 
 type HistogramBase = Omit<Axes, 'xAxis'> &
   Base & {
-    /** Settings for the x axis of the values counted. */
-    xAxis?: Omit<XAxisProps, 'utc' | 'unit' | 'every'>;
+    /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
+    xAxis?: false | Omit<XAxisProps, 'utc' | 'unit' | 'every'>;
   };
 export type HistogramRowProps<R> = HistogramBase & {
   /** Row objects; missing, null or empty draws an empty frame. */
@@ -543,20 +548,21 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
     cumulative?: boolean | 'share';
     /** The bars' colour, as the first of a list. */
     colors?: readonly string[];
-    /** The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. */
-    yAxis?: YAxisProps;
+    /** The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
+    yAxis?: false | YAxisProps;
   };
 
-type BoxPlotBase = Base & {
-  /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
-  fill?: Paint;
-  /** The boxes' colour, as the first of a list. */
-  colors?: readonly string[];
-  /** The x axis, which names every box. */
-  xAxis?: AxisProps;
-  /** Settings for the y axis. */
-  yAxis?: YAxisProps;
-};
+type BoxPlotBase = Base &
+  Gridded & {
+    /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
+    fill?: Paint;
+    /** The boxes' colour, as the first of a list. */
+    colors?: readonly string[];
+    /** The x axis, which names every box. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
+    xAxis?: false | AxisProps;
+    /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
+    yAxis?: false | YAxisProps;
+  };
 export type BoxPlotRowProps<R> = BoxPlotBase & {
   /** Row objects, one value each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
@@ -606,8 +612,8 @@ type CandlestickBase = Axes &
     down?: string;
     /** The candles' colour where `up` or `down` is left out, as the first of a list. */
     colors?: readonly string[];
-    /** The x axis: dates, a category per candle for text, or a scale of numbers. */
-    xAxis?: XAxisProps;
+    /** The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
+    xAxis?: false | XAxisProps;
   };
 export type CandlestickRowProps<R> = CandlestickBase & {
   /** Row objects, one candle each; missing, null or empty draws an empty frame. */
@@ -666,10 +672,10 @@ type ComboBase = Axes &
     stack?: boolean;
     /** Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
-    /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. */
-    xAxis?: XAxisProps;
-    /** Settings for the y axis; a log scale is for lines alone. */
-    yAxis?: ScaledYAxisProps;
+    /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown. */
+    xAxis?: false | XAxisProps;
+    /** Settings for the y axis; a log scale is for lines alone. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown. */
+    yAxis?: false | ScaledYAxisProps;
     /** Settings for the right-hand axis of `y2Lines` and `y2Bars`, drawn only with one of them; a log scale is for lines alone. */
     y2Axis?: ScaledY2AxisProps;
   };

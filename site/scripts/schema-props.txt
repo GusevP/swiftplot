@@ -2,6 +2,7 @@ data *
 xAxis line area bar scatter heatmap histogram boxPlot candlestick combo
 yAxis line area bar scatter heatmap histogram boxPlot candlestick combo
 zoom line area bar scatter histogram candlestick combo
+grid line area bar scatter heatmap histogram boxPlot candlestick combo
 y2Axis line area bar scatter combo
 colors *
 theme *

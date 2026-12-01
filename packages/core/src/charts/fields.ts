@@ -10,7 +10,7 @@ export type FieldProps<R> = {
   series?: Field<R>;
   r?: number | Field<R>;
   errorBars?: { low: Field<R>; high: Field<R>; axis?: 'x' | 'y' };
-  xAxis?: { utc?: boolean };
+  xAxis?: false | { utc?: boolean };
   /** The prop each field of y and then of y2 came from, where it is not those; nothing is then guessed for y. */
   roles?: readonly string[];
 };
@@ -286,7 +286,7 @@ export function assign<R>(
     high: numeric(p.errorBars.high, 'errorBars.high').values,
   };
   const xColumn =
-    x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: p.xAxis?.utc ?? true });
+    x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: (p.xAxis || {}).utc ?? true });
   if (along === 'x' && xColumn?.kind !== 'number')
     fail('errorBars along x need an x of numbers', 'x as a field of numbers, or leave out errorBars');
   const xs = xColumn?.values ?? Float64Array.from({ length: s.length }, (_, i) => i);
