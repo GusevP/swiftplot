@@ -13905,3 +13905,138 @@ test('toBlob draws a rotated tick label where the DOM shows it, turned the same 
   expect(inkIn(0.75, 0.75, 1, 1)).toBe(0);
   expect(inkIn(0.4, 0.4, 0.6, 0.6)).toBeGreaterThan(0);
 });
+
+const barLabels = (el: HTMLElement) =>
+  labelsOf(el).map(d => {
+    const l = parseFloat(d.style.left);
+    return {
+      text: d.textContent,
+      mid: Math.round(l + parseFloat(d.style.width) / 2),
+      left: Math.round(l * 10) / 10,
+      top: parseFloat(d.style.top),
+      color: d.style.color,
+    };
+  });
+const WHITE_TEXT = 'rgb(255, 255, 255)';
+
+test('bar text labels each upright bar above its end, a negative one below and a zero one at the baseline', () => {
+  const el = host();
+  const seen: [number, number][] = [];
+  plot(el, {
+    ...frame,
+    y: { domain: [-2, 2], label: '' },
+    marks: [
+      bar({
+        x1: [1, 4, 7],
+        x2: [3, 6, 9],
+        y: [1, -1, 0],
+        color: RED,
+        text: (i, v) => (seen.push([i, v]), `${i}:${v}`),
+      }),
+    ],
+  });
+  expect(seen).toEqual([
+    [0, 1],
+    [1, -1],
+    [2, 0],
+  ]);
+  expect(barLabels(el).map(({ text, mid, top }) => [text, mid, top])).toEqual([
+    ['0:1', 20, 9],
+    ['2:0', 80, 34],
+    ['1:-1', 50, 75],
+  ]);
+
+  const none = host();
+  plot(none, { ...frame, marks: [bar({ x1: [1], x2: [3], y: [0.5], color: RED })] });
+  expect(labelsOf(none)).toHaveLength(0);
+});
+
+test('a label on the tallest bar under a tight domain is drawn inside its end in white', () => {
+  const el = host();
+  plot(el, { ...frame, marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => 'top' })] });
+  expect(barLabels(el)).toEqual([
+    {
+      text: 'top',
+      mid: 50,
+      left: Math.round((50 - textWidth('top') / 2) * 10) / 10,
+      top: 0,
+      color: WHITE_TEXT,
+    },
+  ]);
+});
+
+test('bar labels that collide keep the larger value', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [bar({ x1: [1, 3], x2: [3, 5], y: [0.5, 0.6], color: RED, text: (_, v) => `value ${v}` })],
+  });
+  expect(barLabels(el).map(l => l.text)).toEqual(['value 0.6']);
+});
+
+test('a stack gets one label, the net sum of its shown members, at the end its sign points to', () => {
+  const calls: number[] = [];
+  const stacked = (hidden: string[]) => {
+    const el = host();
+    const text = (i: number, v: number) => (calls.push(v), `net ${v}`);
+    plot(el, {
+      ...frame,
+      y: { domain: [-10, 10], label: '' },
+      hidden,
+      marks: [
+        bar({ x: [5], y: [5], stack: 's', color: RED, label: 'up', text }),
+        bar({ x: [5], y: [-3], stack: 's', color: BLUE, label: 'down', text }),
+        bar({ x: [5], y: [1], stack: 's', color: GREEN, label: 'more', text }),
+      ],
+    });
+    return barLabels(el).map(({ text, mid, top }) => [text, mid, top]);
+  };
+  expect(stacked([])).toEqual([['net 3', 50, 4]]);
+  expect(calls).toEqual([3]);
+  expect(stacked(['more'])).toEqual([['net 2', 50, 9]]);
+  expect(stacked(['up'])).toEqual([['net -2', 50, 65]]);
+  expect(stacked(['up', 'more'])).toEqual([['net -3', 50, 65]]);
+  expect(calls).toEqual([3, 2, -2, -3]);
+});
+
+test('a lying bar labels inside its far end in white when it fits with 8 px to spare, else beside it', () => {
+  const w = textWidth('label');
+  const [fits, tight] = [Math.ceil(w) + 10, Math.floor(w) + 6];
+  const el = host();
+  plot(el, {
+    ...frame,
+    width: 200,
+    x: { domain: [-100, 100], label: '' },
+    marks: [
+      bar({
+        x: [fits, -fits, tight, -tight],
+        y1: [0.8, 0.55, 0.3, 0.05],
+        y2: [0.95, 0.7, 0.45, 0.2],
+        color: RED,
+        text: () => 'label',
+      }),
+    ],
+  });
+  const near = (v: number) => expect.closeTo(v, 0);
+  expect(barLabels(el).map(({ left, top, color }) => [left, top, color])).toEqual([
+    [near(100 + fits - 4 - w), 4.5, WHITE_TEXT],
+    [near(100 + tight + 4), 54.5, ''],
+    [near(100 - tight - 4 - w), 79.5, ''],
+    [near(100 - fits + 4), 29.5, WHITE_TEXT],
+  ]);
+});
+
+test('bars drawn by WebGL carry their labels too', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [
+      bar({ x1: padded(2, 6), x2: padded(4, 8), y: padded(0.5, 1), color: BLUE, text: (_, v) => `${v}` }),
+    ],
+  });
+  expect(pixel(el, 30, 75, 1)).toEqual([0, 0, 255, 255]);
+  expect(barLabels(el).map(({ text, mid, top, color }) => [text, mid, top, color])).toEqual([
+    ['1', 70, 0, WHITE_TEXT],
+    ['0.5', 30, 34, ''],
+  ]);
+});

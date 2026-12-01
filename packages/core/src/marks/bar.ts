@@ -1,7 +1,8 @@
 import { glLayer } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
-import type { Col, Hit, Mark, Prepared, View } from '../types.js';
+import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
+import { textWidth } from '../text.js';
 import { base, inside, stackKey } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Blend, type Part } from './rects.js';
@@ -19,6 +20,8 @@ export type BarOptions = Common & {
   radius?: number;
   /** Takes so many CSS pixels off the side of each bar, to set touching bars apart; a bar keeps a pixel. */
   gap?: number;
+  /** Writes a label at the value end of each bar, from its row and value; a stack gets one, its shown members' net sum. An empty string writes none. */
+  text?: (i: number, value: number) => string;
 } & (
     | ((
         | {
@@ -65,14 +68,46 @@ export type BarOptions = Common & {
       ))
   );
 
-type Arranged = Common & { x: Col; y: Col; stack?: string; dodge?: string; width?: number };
+type Arranged = Common & {
+  x: Col;
+  y: Col;
+  stack?: string;
+  dodge?: string;
+  width?: number;
+  text?: BarOptions['text'];
+};
+
+type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col };
 
 const arranged = (members: readonly Arranged[]) => {
   const stacked = members[0]?.stack !== undefined && stack(members.map(m => m.y));
+  const text = stacked && members.find(m => m.text)?.text;
+  let said: Said | undefined;
+  if (text) {
+    const n = members[0]!.y.length;
+    const [at, value] = [new Float64Array(n), new Float64Array(n)];
+    for (let i = 0; i < n; i++) {
+      let [up, down] = [0, 0];
+      for (const m of members) {
+        const v = m.y[i] || 0;
+        if (v < 0) down += v;
+        else up += v;
+      }
+      value[i] = up + down;
+      at[i] = value[i]! < 0 ? down : up;
+    }
+    said = { text, at, value };
+  }
   return members.map((m, i) => {
     const { x, y, stack: _, dodge: __, width, ...rest } = m;
     const [x1, x2] = bands(x, stacked ? { width } : { slot: i, of: members.length, width });
-    return stacked ? make({ ...rest, x1, x2, ...stacked[i]! }, y) : make({ ...rest, x1, x2, y });
+    return stacked
+      ? make(
+          { ...rest, text: undefined, x1, x2, ...stacked[i]! },
+          y,
+          i === members.length - 1 ? said : undefined,
+        )
+      : make({ ...rest, x1, x2, y });
   });
 };
 
@@ -129,7 +164,7 @@ export function bar(o: BarOptions): Mark {
   };
 }
 
-function make(o: BarOptions, value?: Col): Mark {
+function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const { color, alpha = 1 } = o;
   const own = bounds(o);
   const { x1, x2, y2 } = own;
@@ -143,6 +178,54 @@ function make(o: BarOptions, value?: Col): Mark {
     return flat ? [0, g] : [g, 0];
   };
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
+  const said: Said | undefined =
+    stacked ??
+    (o.text &&
+      (flat
+        ? { text: o.text, at: x2, value: x2, from: x1 }
+        : { text: o.text, at: y2, value: value ?? y2, from: own.y1 }));
+  // Upright: above the value end, or inside it in white where the chart has no room. Lying: inside
+  // the far end in white with 8 px to spare, else beside it.
+  const labelled = (view: View, box: Float64Array) => {
+    const labels: Label[] = [];
+    const { dpr, left, top, width, height } = view;
+    const room = view.ctx.canvas.height;
+    for (let i = 0, j = 0; said && i < n; i++, j += 4) {
+      const [at, v, from] = [said.at[i]!, said.value[i]!, said.from ? said.from[i]! : 0];
+      const text = Number.isFinite(at) && Number.isFinite(v) ? said.text(i, v) : '';
+      if (!text) continue;
+      const out = at >= from ? 1 : -1;
+      if (flat) {
+        const end = Math.round(view.ox + at * view.kx);
+        const y = (box[j + 1]! + box[j + 3]!) / 2;
+        if (end < left || end > left + width || y < top || y > top + height) continue;
+        const fits = (textWidth(text) + 8) * dpr <= Math.abs(end - (view.ox + from * view.kx));
+        const x = end + (fits ? -out : out) * 4 * dpr;
+        labels.push({
+          x,
+          y,
+          text,
+          align: fits === out > 0 ? 'end' : 'start',
+          color: fits ? '#fff' : undefined,
+          priority: v,
+        });
+      } else {
+        const end = Math.round(view.oy - at * view.ky);
+        const x = (box[j]! + box[j + 2]!) / 2;
+        if (end < top || end > top + height || x < left || x > left + width) continue;
+        const y = end - out * 8 * dpr;
+        const off = y - 8 * dpr < 0 || y + 8 * dpr > room;
+        labels.push({
+          x,
+          y: off ? end + out * 8 * dpr : y,
+          text,
+          color: off ? '#fff' : undefined,
+          priority: v,
+        });
+      }
+    }
+    return labels;
+  };
   const trace = (path: CanvasPath, box: Float64Array, i: number, dpr: number) => {
     const j = i * 4;
     const [l, t, w, h] = [box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!];
@@ -177,7 +260,8 @@ function make(o: BarOptions, value?: Col): Mark {
           ...(value && { value: value[i]! }),
         };
   };
-  const answers = (view: View, boxed: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+  const answers = (view: View, boxed: () => Float64Array): Pick<Prepared, 'hit' | 'row' | 'labels'> => ({
+    labels: said && labelled(view, boxed()),
     hit(px, py, max) {
       const { dpr, left, top, width, height } = view;
       const box = boxed();
