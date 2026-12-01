@@ -13751,6 +13751,61 @@ test('rotated tick labels grow the bottom margin when it is not given, stay insi
   expect(rotatedBand(-45, { margin: given }).layout().margin).toEqual(given);
 });
 
+test('a short first category beside a long second one keeps every rotated label inside the chart', () => {
+  const long = wideLabel('long', 200);
+  const short = Array.from({ length: 10 }, (_, i) => `c${i}`);
+  for (const [rotate, categories] of [
+    [-45, ['A', long, ...short]],
+    [45, [...short, long, 'A']],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      width: 600,
+      height: 400,
+      x: { ...band({ label: '', categories }), rotate },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const ticks = xTicksIn(el, categories);
+    expect(ticks).toHaveLength(12);
+    for (const t of ticks) {
+      const r = boxIn(el, t);
+      expect(r.left, t.textContent!).toBeGreaterThanOrEqual(0);
+      expect(r.right, t.textContent!).toBeLessThanOrEqual(600);
+    }
+  }
+});
+
+test('under a window a rotated edge label is dropped only when its turned text leaves the chart', () => {
+  const categories = Array.from({ length: 20 }, (_, i) => `${'W'.repeat(8)}${i}`);
+  for (const rotate of [-45, 45, -90]) {
+    let shown = 0;
+    let nearest = Infinity;
+    for (let s = 0; s < 1; s += 0.1) {
+      const el = host();
+      plot(el, {
+        width: 400,
+        height: 300,
+        margin: { top: 0, right: 0, bottom: 20, left: 0 },
+        x: { ...band({ label: '', categories }), rotate },
+        y: { domain: [0, 1], label: '' },
+        view: { x: [4.6 + s, 9.6 + s] },
+        marks: [],
+      });
+      const ticks = xTicksIn(el, categories);
+      shown += ticks.length;
+      for (const t of ticks) {
+        const r = boxIn(el, t);
+        nearest = Math.min(nearest, r.left);
+        expect(r.left, `${rotate} ${t.textContent}`).toBeGreaterThanOrEqual(0);
+        expect(r.right, `${rotate} ${t.textContent}`).toBeLessThanOrEqual(400);
+      }
+    }
+    expect(shown).toBeGreaterThan(0);
+    if (rotate === -90) expect(nearest).toBeLessThan(textWidth(categories[0]!) / 2 - 8);
+  }
+});
+
 test('a long rotated tick never reaches the axis title', () => {
   for (const rotate of [-90, -45]) {
     const el = host();
