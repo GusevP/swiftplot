@@ -8,7 +8,7 @@ const windowOf = (el: Node) => (el.ownerDocument?.defaultView ?? globalThis) as 
  *
  * Marks a host with no height of its own `data-swiftplot-fallback="fill"` when its parent has a height, else
  * `"fixed"`, for the host's CSS to give it 100% or 300 px. `install` is called once the host is marked `fill`, to
- * put that CSS in place before the second reading. A detached host is marked once it is laid out;
+ * put that CSS in place before the second reading. A detached or hidden host is marked once it is laid out;
  * the function returned stops waiting for that.
  */
 export function fallback(el: HTMLElement, install?: (el: HTMLElement) => void) {
@@ -18,12 +18,14 @@ export function fallback(el: HTMLElement, install?: (el: HTMLElement) => void) {
     installs.delete(el);
   };
   let observer = detached.get(win);
-  if (!el.isConnected) {
+  // Without a ResizeObserver (jsdom) a connected host never gets a box either, so it is marked as it is.
+  if (!el.isConnected || (win.ResizeObserver && !el.getClientRects().length)) {
     if (!win.ResizeObserver) return drop;
     if (!observer) {
       observer = new win.ResizeObserver(entries => {
         for (const { target } of entries)
-          if (target.isConnected) fallback(target as HTMLElement, installs.get(target));
+          if (target.isConnected && target.getClientRects().length)
+            fallback(target as HTMLElement, installs.get(target));
       });
       detached.set(win, observer);
     }

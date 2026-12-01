@@ -360,6 +360,17 @@ test('with no height anywhere the host fills a parent that has one, else is 300 
   expect(calls.create.map(c => c.height)).toEqual([240, 300]);
 });
 
+test('a host mounted under a hidden parent fills that parent once shown', async () => {
+  const parent = host();
+  parent.style.cssText = 'height: 240px; display: none';
+  const onLayout = vi.fn();
+  const r = mount(h(LineChart<Row[]>, { data: rows(() => 0.5), onLayout }), parent);
+  parent.style.display = '';
+  await settle();
+  expect(heightOf(r.el)).toEqual([240, '240px']);
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ height: 240 });
+});
+
 test('the fallback gives way to a class or id added later, comes back when the id goes and when the height prop goes', async () => {
   const data = rows(() => 0.5);
   const r = mount(h(LineChart<Row[]>, { data }));

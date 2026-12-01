@@ -601,6 +601,23 @@ test('<swift-plot> with no height from the page is a block of 300 px, or fills a
   expect(getComputedStyle(el).display).toBe('none');
 });
 
+test('<swift-plot> connected hidden, or under a hidden parent, fills its sized parent once shown', async () => {
+  const el = document.createElement('swift-plot');
+  el.hidden = true;
+  made.push(el);
+  const heights: number[] = [];
+  el.spec = line({ onLayout: (l: { height: number }) => heights.push(l.height) });
+  parentOf(180).append(el);
+  el.hidden = false;
+  await expect.poll(() => [el.clientHeight, heights.at(-1)]).toEqual([180, 180]);
+
+  const parent = parentOf(140);
+  parent.style.display = 'none';
+  const under = unstyled(parent);
+  parent.style.display = '';
+  await expect.poll(() => [under.el.clientHeight, under.heights.at(-1)]).toEqual([140, 140]);
+});
+
 test("any rule of the page beats <swift-plot>'s own display and fallback height", () => {
   const { el } = unstyled();
   styled('swift-plot.ruled { display: flex; height: 120px }');
