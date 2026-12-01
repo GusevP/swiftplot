@@ -272,16 +272,17 @@ export type Fn = {
 };
 
 /**
- * Reads each name exported from core's index.ts: a function's parameters, with a parameter of an
+ * Reads each name exported from `entry`, a module of core: a function's parameters, with a parameter of an
  * object type as that type's fields, or a type alias's fields, from core's `files` as coreProgram() takes them.
  */
 export function extractApi(
   files: Readonly<Record<string, string>>,
   names: readonly string[],
+  entry = 'index.ts',
 ): Record<string, Fn> {
-  const program = coreProgram(files, ['index.ts']);
+  const program = coreProgram(files, [entry]);
   const checker = program.getTypeChecker();
-  const index = program.getSourceFile(`${CORE}index.ts`) ?? fail('no index.ts among the core files');
+  const index = program.getSourceFile(`${CORE}${entry}`) ?? fail(`no ${entry} among the core files`);
   const exported = new Map(
     checker
       .getExportsOfModule(checker.getSymbolAtLocation(index)!)

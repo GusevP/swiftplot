@@ -3,10 +3,12 @@ import ts from 'typescript';
 import { describe, expect, test } from 'vitest';
 
 const index = fileURLToPath(new URL('../../packages/core/src/index.ts', import.meta.url));
+const element = fileURLToPath(new URL('../../packages/core/src/element/index.ts', import.meta.url));
 const axes = ['Axis', 'BandAxis', 'LogAxis', 'TimeAxis', 'Nested'];
 const helpers = [
   'plot',
   'toBlob',
+  'define',
   'a11y',
   'table',
   'band',
@@ -46,10 +48,10 @@ function undocumented(edit?: { file: string; change: (text: string) => string })
         ? ts.createSourceFile(name, edit.change(ts.sys.readFile(name)!), version, true)
         : base.getSourceFile(name, version, ...rest),
   };
-  const program = ts.createProgram([index], options, host);
+  const program = ts.createProgram([index, element], options, host);
   const checker = program.getTypeChecker();
-  const exported = checker
-    .getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(index)!)!)
+  const exported = [index, element]
+    .flatMap(entry => checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(entry)!)!))
     .map(s => (s.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s));
   const missing: string[] = [];
   const checked = new Set<string>();

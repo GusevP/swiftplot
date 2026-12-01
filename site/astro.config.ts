@@ -68,6 +68,8 @@ export default defineConfig({
       alias: [
         { find: /^swiftplot$/, replacement: source('core/src/index.ts') },
         { find: /^swiftplot\/charts$/, replacement: source('core/src/charts/index.ts') },
+        { find: /^swiftplot\/element$/, replacement: source('core/src/element/index.ts') },
+        { find: /^swiftplot\/element\/all$/, replacement: source('core/src/element/all.ts') },
         { find: /^@swiftplot\/react$/, replacement: source('react/src/index.ts') },
         { find: /^@swiftplot\/vue$/, replacement: source('vue/src/index.ts') },
       ],

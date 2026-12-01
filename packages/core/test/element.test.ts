@@ -1,0 +1,313 @@
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { barChart, lineChart, pieChart } from '../src/charts/index.js';
+import { define, type Spec } from '../src/element/index.js';
+import { toBlob } from '../src/index.js';
+import { decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
+import fixtures from './schema-fixtures.json';
+
+const SIZE = 'display:block;width:400px;height:300px';
+const rows = [
+  { x: 0, a: 1, b: 2 },
+  { x: 1, a: 3, b: 1 },
+  { x: 2, a: 2, b: 3 },
+  { x: 3, a: 4, b: 2 },
+];
+const base = { data: rows, x: 'x', y: ['a', 'b'], animate: false };
+const line = (props: Record<string, unknown> = {}): Spec => ({ chart: 'line', props: { ...base, ...props } });
+
+const made: HTMLElement[] = [];
+afterEach(() => {
+  for (const el of made.splice(0)) el.remove();
+  vi.restoreAllMocks();
+});
+
+function element(attach = true) {
+  const el = document.createElement('swift-plot');
+  el.style.cssText = SIZE;
+  made.push(el);
+  if (attach) document.body.append(el);
+  return el;
+}
+const inner = (el: HTMLElement) => el.shadowRoot!.querySelector('div')!;
+const canvasOf = (el: HTMLElement) => el.shadowRoot!.querySelector('canvas');
+const drawn = (el: HTMLElement) => canvasOf(el)!.toDataURL();
+const errorsOf = (el: HTMLElement) => {
+  const messages: string[] = [];
+  el.addEventListener('swift-plot-error', e => messages.push((e as ErrorEvent).message));
+  return messages;
+};
+
+/** What the chart function draws for these props, at the element's size. */
+function reference(chart: typeof lineChart, props: Record<string, unknown>) {
+  const div = document.body.appendChild(document.createElement('div'));
+  div.style.cssText = 'width:400px;height:300px';
+  const c = chart(div, props as never);
+  const url = div.querySelector('canvas')!.toDataURL();
+  c.destroy();
+  div.remove();
+  return url;
+}
+
+test('set before define, the property wins over the attribute in either order and is picked up', () => {
+  expect(customElements.get('swift-plot')).toBeUndefined();
+  const [first, second, alone] = [element(), element(), element(false)];
+  const [shown, other] = [line({ colors: ['#ff0000', '#0000ff'] }), line({ colors: ['#00aa00', '#aa00aa'] })];
+  (first as { spec?: Spec }).spec = shown;
+  first.setAttribute('spec', JSON.stringify(other));
+  second.setAttribute('spec', JSON.stringify(other));
+  (second as { spec?: Spec }).spec = shown;
+  (alone as { spec?: Spec }).spec = shown;
+  define({ line: lineChart });
+  document.body.append(alone);
+  const want = reference(lineChart, shown.props);
+  for (const el of [first, second, alone]) {
+    expect(el.spec).toBe(shown);
+    expect(drawn(el)).toBe(want);
+  }
+});
+
+test('a spec given as a property or as a JSON attribute draws what the chart function draws', () => {
+  const el = element();
+  el.spec = line();
+  expect(drawn(el)).toBe(reference(lineChart, line().props));
+  const other = element();
+  other.setAttribute('spec', JSON.stringify(line({ colors: ['#ff0000', '#0000ff'] })));
+  expect(drawn(other)).toBe(reference(lineChart, line({ colors: ['#ff0000', '#0000ff'] }).props));
+});
+
+test('once defined, the later of the property and the attribute wins, in both orders', () => {
+  const [red, green] = [line({ colors: ['#ff0000', '#0000ff'] }), line({ colors: ['#00aa00', '#aa00aa'] })];
+  const el = element();
+  el.spec = red;
+  el.setAttribute('spec', JSON.stringify(green));
+  expect(drawn(el)).toBe(reference(lineChart, green.props));
+  el.spec = red;
+  expect(drawn(el)).toBe(reference(lineChart, red.props));
+  el.setAttribute('spec', JSON.stringify(green));
+  expect(el.spec).toEqual(green);
+});
+
+test('a spec of the same kind with other colours or other data of as many series keeps the canvas node', () => {
+  const el = element();
+  el.spec = line();
+  const canvas = canvasOf(el);
+  for (const next of [
+    line({ colors: ['#ff0000', '#0000ff'] }),
+    line({ data: rows.map(r => ({ ...r, a: r.a * 2 })) }),
+  ]) {
+    el.spec = next;
+    expect(canvasOf(el)).toBe(canvas);
+    expect(drawn(el)).toBe(reference(lineChart, next.props));
+  }
+});
+
+test('data going from one series to two turns the legend on and replaces the canvas, as does toggling the legend', () => {
+  const el = element();
+  el.spec = line({ y: 'a' });
+  const one = canvasOf(el);
+  el.spec = line();
+  expect(canvasOf(el)).not.toBe(one);
+  expect(entriesOf(inner(el))).toHaveLength(2);
+  const two = canvasOf(el);
+  el.spec = line({ legend: false });
+  expect(canvasOf(el)).not.toBe(two);
+  expect(entriesOf(inner(el))).toHaveLength(0);
+});
+
+test('a spec that leaves out a prop the last one set returns it to its default', () => {
+  const el = element();
+  el.spec = line({ colors: ['#ff0000', '#0000ff'], yAxis: { domain: [0, 10] } });
+  el.spec = line();
+  expect(drawn(el)).toBe(reference(lineChart, base));
+});
+
+test('after a spec that hid a series and zoomed, one with no hidden and no view shows them all and the whole domain', () => {
+  const el = element();
+  el.spec = line({ hidden: ['a'], view: { x: [1, 2] } });
+  expect(drawn(el)).toBe(reference(lineChart, { ...base, hidden: ['a'], view: { x: [1, 2] } }));
+  el.spec = line();
+  expect(drawn(el)).toBe(reference(lineChart, base));
+});
+
+test('after a spec that set selected and pointer, one without shows no selection and no tooltip and keeps the canvas', () => {
+  const el = element();
+  el.spec = line({ selected: [{ id: 'a', rows: [1] }], pointer: { x: 1, y: 2 } });
+  const shown = tipOf(inner(el));
+  expect(shown()).toBe(true);
+  const canvas = canvasOf(el);
+  el.spec = line();
+  expect(shown()).toBe(false);
+  expect(canvasOf(el)).toBe(canvas);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+});
+
+test('bad JSON, a spec that is not { chart, props } and props the chart throws on keep the last good chart and fire swift-plot-error', () => {
+  const el = element();
+  const errors = errorsOf(el);
+  el.spec = line();
+  const [canvas, before] = [canvasOf(el), drawn(el)];
+  el.setAttribute('spec', '{ chart: ');
+  el.spec = { chart: 'line' } as Spec;
+  el.spec = { chart: 1, props: {} } as unknown as Spec;
+  el.spec = line({ x: 'nowhere' });
+  expect(errors).toHaveLength(4);
+  expect(errors[0]).toMatch(/^swift-plot: the spec attribute is not JSON: /);
+  expect(errors[1]).toBe('swift-plot: a spec is { chart: string, props: object }');
+  expect(errors[2]).toBe(errors[1]);
+  expect(errors[3]).toMatch(/nowhere/);
+  expect(canvasOf(el)).toBe(canvas);
+  expect(drawn(el)).toBe(before);
+});
+
+test('a line spec followed by a pie spec that throws leaves the line drawn and still taking updates', () => {
+  define({ pie: pieChart });
+  const el = element();
+  const errors = errorsOf(el);
+  el.spec = line();
+  el.spec = { chart: 'pie', props: { data: rows, label: 'nowhere', animate: false } };
+  expect(errors).toHaveLength(1);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+  expect(el.shadowRoot!.querySelectorAll('canvas').length).toBeLessThanOrEqual(2);
+  const next = line({ colors: ['#ff0000', '#0000ff'] });
+  el.spec = next;
+  expect(drawn(el)).toBe(reference(lineChart, next.props));
+});
+
+test('a pie spec followed by another draws the second, with no view or hidden it has no use for', () => {
+  define({ pie: pieChart });
+  const el = element();
+  const errors = errorsOf(el);
+  const slices = [
+    { name: 'a', value: 3 },
+    { name: 'b', value: 1 },
+  ];
+  el.spec = { chart: 'pie', props: { data: slices, animate: false } };
+  const next = { data: slices, inner: 0.5, animate: false };
+  el.spec = { chart: 'pie', props: next };
+  expect(errors).toEqual([]);
+  expect(drawn(el)).toBe(reference(pieChart as never, next));
+});
+
+test('a kind not registered fires swift-plot-error and draws once define() adds it, unless the spec moved on', () => {
+  const el = element();
+  const errors = errorsOf(el);
+  el.spec = { chart: 'later', props: base };
+  expect(errors).toEqual([
+    'swift-plot: no chart is registered as "later"; add it with define({ later: ... })',
+  ]);
+  expect(canvasOf(el)).toBeNull();
+  define({ later: barChart });
+  expect(drawn(el)).toBe(reference(barChart, base));
+
+  const moved = element();
+  moved.spec = { chart: 'afterwards', props: base };
+  moved.spec = line();
+  define({ afterwards: barChart });
+  expect(drawn(moved)).toBe(reference(lineChart, base));
+});
+
+test('toBlob of the element resolves the PNG of the chart it shows, also after another kind, and rejects with no chart', async () => {
+  define({ bar: barChart });
+  const el = element();
+  el.spec = line();
+  const png = async (target: Parameters<typeof toBlob>[0]) =>
+    (await decode(await toBlob(target, { scale: 1 }))).all;
+  const div = document.body.appendChild(document.createElement('div'));
+  div.style.cssText = 'width:400px;height:300px';
+  made.push(div);
+  const expected = async (chart: typeof lineChart) => {
+    const c = chart(div, base as never);
+    const all = await png(c);
+    c.destroy();
+    return all;
+  };
+  expect(await png(el)).toEqual(await expected(lineChart));
+  el.spec = { chart: 'bar', props: base };
+  expect(await png(el)).toEqual(await expected(barChart));
+  el.remove();
+  await expect(toBlob(el)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  await expect(toBlob(element())).rejects.toThrow(/^toBlob: no chart is mounted$/);
+});
+
+test('define() again adds kinds, and a name given another function keeps the first and warns once', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  define({ first: lineChart });
+  define({ second: barChart });
+  define({ first: barChart });
+  expect(warn).toHaveBeenCalledTimes(1);
+  const [a, b] = [element(), element()];
+  a.spec = { chart: 'first', props: base };
+  b.spec = { chart: 'second', props: base };
+  expect(drawn(a)).toBe(reference(lineChart, base));
+  expect(drawn(b)).toBe(reference(barChart, base));
+});
+
+test('a second copy of the element module registers through the class already defined', async () => {
+  const defined = customElements.get('swift-plot');
+  const path = '../src/element/index.ts?copy';
+  const copy = (await import(/* @vite-ignore */ path)) as typeof import('../src/element/index.js');
+  expect(copy.define).not.toBe(define);
+  copy.define({ copied: barChart });
+  expect(customElements.get('swift-plot')).toBe(defined);
+  const el = element();
+  el.spec = { chart: 'copied', props: base };
+  expect(drawn(el)).toBe(reference(barChart, base));
+});
+
+test('removing the element destroys its chart, and putting it back draws the current spec', () => {
+  const el = element();
+  el.spec = line();
+  const root = inner(el).firstElementChild!;
+  el.remove();
+  expect(root.isConnected).toBe(false);
+  expect(canvasOf(el)).toBeNull();
+  el.spec = line({ colors: ['#ff0000', '#0000ff'] });
+  document.body.append(el);
+  expect(drawn(el)).toBe(reference(lineChart, line({ colors: ['#ff0000', '#0000ff'] }).props));
+});
+
+test('after a legend click and a wheel zoom, twice over, a spec with no hidden and no view shows every series and the whole domain', async () => {
+  const el = element();
+  const zoomed = line({ zoom: true });
+  const whole = reference(lineChart, zoomed.props);
+  el.spec = zoomed;
+  for (let n = 0; n < 2; n++) {
+    const entry = entriesOf(inner(el))[0]!;
+    entry.dispatchEvent(new MouseEvent('click', middleOf(entry)));
+    expect(drawn(el)).not.toBe(whole);
+    el.spec = line({ zoom: true });
+    expect(drawn(el)).toBe(whole);
+    wheel(inner(el), 200, 150, -300, { ctrlKey: true });
+    await new Promise(requestAnimationFrame);
+    expect(drawn(el)).not.toBe(whole);
+    el.spec = line({ zoom: true });
+    expect(drawn(el)).toBe(whole);
+  }
+});
+
+test("a chart made by one copy exports through that copy's toBlob and rejects through another's", async () => {
+  const el = element();
+  el.spec = line();
+  const { view } = await other();
+  const url = new URL('../src/index.ts', import.meta.url).href;
+  const copy = (await view.eval(`import(${JSON.stringify(url)})`)) as typeof import('../src/index.js');
+  expect(copy.toBlob).not.toBe(toBlob);
+  await expect(toBlob(el)).resolves.toBeInstanceOf(Blob);
+  await expect(copy.toBlob(el)).rejects.toThrow(
+    'toBlob: this chart is not registered with this copy of swiftplot; check that it is still mounted and that toBlob is imported from the copy that made it',
+  );
+});
+
+test('swiftplot/element/all registers the sixteen kinds, and each draws its schema fixtures', async () => {
+  await import('../src/element/all.js');
+  const kinds = new Set(fixtures.valid.map(f => f.chart));
+  expect(kinds.size).toBe(16);
+  for (const spec of fixtures.valid) {
+    const el = element();
+    const errors = errorsOf(el);
+    el.spec = spec as Spec;
+    expect(errors, spec.chart).toEqual([]);
+    expect(canvasOf(el), spec.chart).not.toBeNull();
+  }
+});

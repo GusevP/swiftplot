@@ -25,6 +25,7 @@ export function llms(site: URL, guides: readonly Guide[]): string {
       link('Scales and helpers', referencePath('scales'), scalesIntro),
       link('toBlob', referencePath('toBlob'), api.toBlob!.intro),
       ...[...markNames, ...featureNames].map(n => link(n, referencePath(n), api[n]!.intro)),
+      link('define', referencePath('define'), api.define!.intro),
     ]),
     section(
       'Examples',

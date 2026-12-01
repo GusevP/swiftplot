@@ -24,7 +24,9 @@
     "url": "https://github.com/GusevP/swiftplot/issues"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/element/all.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -33,6 +35,14 @@
     "./charts": {
       "types": "./dist/charts/index.d.ts",
       "default": "./dist/charts/index.js"
+    },
+    "./element": {
+      "types": "./dist/element/index.d.ts",
+      "default": "./dist/element/index.js"
+    },
+    "./element/all": {
+      "types": "./dist/element/all.d.ts",
+      "default": "./dist/element/all.js"
     },
     "./schema.json": "./dist/schema.json"
   },

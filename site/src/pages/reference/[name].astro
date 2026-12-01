@@ -18,7 +18,7 @@ export function getStaticPaths() {
   const name = (page: string) => referencePath(page).split('/').pop();
   return [
     ...chartNames.map(chart => ({ params: { name: name(chart) }, props: { chart } })),
-    ...['plot', 'scales', 'toBlob', ...markNames, ...featureNames].map(page => ({ params: { name: name(page) }, props: { page } })),
+    ...['plot', 'scales', 'toBlob', ...markNames, ...featureNames, 'define'].map(page => ({ params: { name: name(page) }, props: { page } })),
   ];
 }
 
@@ -44,7 +44,8 @@ const kept: Record<Framework, string> = {
   vue: 'An update that throws leaves the previous chart on screen.',
 };
 
-const shows: Record<string, readonly string[]> = { toBlob: ['download-png'] };
+const shows: Record<string, readonly string[]> = { toBlob: ['download-png'], define: ['custom-element'] };
+const entries: Record<string, string> = { define: 'swiftplot/element' };
 const using = chart
   ? [...examples.values()].filter(e => e.kind !== 'plot' && e.chart === chart)
   : listed.filter(e => shows[page]?.includes(e.id));
@@ -132,7 +133,7 @@ const errorHeaders = ['Message contains', 'Cause', 'Fix'] as const;
           ) : (
             <>
               <p>
-                <code>{`import { ${page} } from 'swiftplot';`}</code> <code>{fns[0]!.call}</code>
+                <code>{`import { ${page} } from '${entries[page!] ?? 'swiftplot'}';`}</code> <code>{fns[0]!.call}</code>
               </p>
               <h2 id="options">Options</h2>
               <PropsTable entries={fns[0]!.entries} />

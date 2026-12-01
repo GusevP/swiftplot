@@ -28,6 +28,8 @@ const extensions: Record<Framework, string> = { js: '.js', react: '.react.tsx', 
 const paths = {
   swiftplot: ['../../packages/core/src/index.ts'],
   'swiftplot/charts': ['../../packages/core/src/charts/index.ts'],
+  'swiftplot/element': ['../../packages/core/src/element/index.ts'],
+  'swiftplot/element/all': ['../../packages/core/src/element/all.ts'],
   '@swiftplot/react': ['../../packages/react/src/index.ts'],
   '@swiftplot/vue': ['../../packages/vue/src/index.ts'],
 };

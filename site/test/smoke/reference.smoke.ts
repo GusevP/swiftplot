@@ -57,7 +57,7 @@ test('every reference page loads with no error and draws the examples that use i
     }
   }
   await page.goto('/reference');
-  for (const name of [...chartNames, 'plot', 'scales', 'toBlob', ...markNames, ...featureNames]) {
+  for (const name of [...chartNames, 'plot', 'scales', 'toBlob', ...markNames, ...featureNames, 'define']) {
     await expect(page.locator(`main a[href="${referencePath(name)}"]`)).toHaveText(name);
     await page.goto(referencePath(name));
     await expect(page.locator('h1')).toHaveText(name === 'scales' ? 'Scales and helpers' : name);
@@ -111,6 +111,24 @@ test('/reference/to-blob shows its import line, its call and a row for each opti
   ]);
   await expect(page.locator('aside.side [aria-current="page"]')).toHaveText('toBlob');
   await expect(page.locator('#examples + .cards a')).toHaveAttribute('href', '/examples/download-png');
+  expect(errors).toEqual([]);
+});
+
+test('/reference/define shows its import from swiftplot/element, its call and the example that uses it', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await page.goto('/reference/define');
+  await expect(page.locator('h1')).toHaveText('define');
+  await expect(page.locator('main code', { hasText: 'import' })).toHaveText(
+    "import { define } from 'swiftplot/element';",
+  );
+  await expect(page.locator('main code', { hasText: 'define(' })).toHaveText('define(kinds)');
+  expect(await page.locator('table.props tbody tr').evaluateAll(trs => trs.map(tr => tr.id))).toEqual([
+    'kinds',
+  ]);
+  await expect(page.locator('aside.side [aria-current="page"]')).toHaveText('define');
+  await expect(page.locator('#examples + .cards a')).toHaveAttribute('href', '/examples/custom-element');
   expect(errors).toEqual([]);
 });
 

@@ -1,0 +1,173 @@
+import { plain } from '../equal.js';
+import type { EasyChart } from '../charts/controller.js';
+import type { ChartRef } from '../export.js';
+
+/** What `<swift-plot>` draws: a chart name given to `define()`, and that chart's props. */
+export type Spec = { chart: string; props: Record<string, unknown> };
+
+/** A chart function of `swiftplot/charts`, such as `lineChart`. */
+export type Kind = (el: HTMLElement, props: never) => EasyChart<never>;
+
+/** The `<swift-plot>` element, which `toBlob` takes as it takes a chart. */
+export interface SwiftPlotElement extends HTMLElement, ChartRef {
+  /**
+   * The chart shown. A `spec` attribute of the same JSON sets it too, and the later of the two wins; functions
+   * (formatters, callbacks) can be given only here. Each spec replaces the last whole: a prop it leaves out is back
+   * to its default.
+   */
+  spec: Spec | undefined;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'swift-plot': SwiftPlotElement;
+  }
+}
+
+const TAG = 'swift-plot';
+const RESET = { hidden: [], view: {}, selected: null, pointer: null };
+
+const make = () =>
+  class SwiftPlot extends HTMLElement {
+    static observedAttributes = ['spec'];
+    static #kinds = new Map<string, Kind>();
+    static #waiting = new Set<SwiftPlot>();
+
+    static register(kinds: Readonly<Record<string, Kind>>) {
+      for (const [name, kind] of Object.entries(kinds)) {
+        const had = SwiftPlot.#kinds.get(name);
+        if (had && had !== kind)
+          console.warn(`swift-plot: "${name}" is already registered with another function, which stays`);
+        else SwiftPlot.#kinds.set(name, kind);
+      }
+      for (const el of SwiftPlot.#waiting) if (el.#wanted!.chart in kinds) el.#draw();
+    }
+
+    #wanted: Spec | undefined;
+    #easy: EasyChart<never> | undefined;
+    #kind: Kind | undefined;
+    #host: HTMLElement | undefined;
+    #applied: Record<string, unknown> = {};
+    #slot = this.ownerDocument.createElement('slot');
+    #upgrading = false;
+
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' });
+      // A property set before the class was defined is an own property hiding the accessor.
+      if (Object.hasOwn(this, 'spec')) {
+        const early = (this as { spec?: unknown }).spec;
+        delete (this as { spec?: unknown }).spec;
+        this.#upgrading = true;
+        queueMicrotask(() => (this.#upgrading = false));
+        this.#take(early);
+      }
+    }
+
+    get spec() {
+      return this.#wanted;
+    }
+    set spec(spec: Spec | undefined) {
+      this.#take(spec);
+    }
+
+    [Symbol.for('swiftplot.chart')]() {
+      return this.#easy ? this.#host! : null;
+    }
+
+    attributeChangedCallback(_name: string, _old: string | null, value: string | null) {
+      // Before upgrade, a property and an attribute cannot be ordered: the property wins.
+      if (this.#upgrading || value === null) return;
+      let spec: unknown;
+      try {
+        spec = JSON.parse(value);
+      } catch (e) {
+        return this.#fail(new Error(`swift-plot: the spec attribute is not JSON: ${(e as Error).message}`));
+      }
+      this.#take(spec);
+    }
+
+    connectedCallback() {
+      this.#draw();
+    }
+
+    disconnectedCallback() {
+      SwiftPlot.#waiting.delete(this);
+      this.#drop();
+    }
+
+    #take(spec: unknown) {
+      const s = spec as Spec | undefined;
+      if (!plain(s) || typeof s.chart !== 'string' || !plain(s.props) || Array.isArray(s.props))
+        return this.#fail(new Error('swift-plot: a spec is { chart: string, props: object }'));
+      this.#wanted = s;
+      this.#draw();
+    }
+
+    #draw() {
+      const want = this.#wanted;
+      if (!want || !this.isConnected) return;
+      SwiftPlot.#waiting.delete(this);
+      const kind = SwiftPlot.#kinds.get(want.chart);
+      if (!kind) {
+        SwiftPlot.#waiting.add(this);
+        return this.#fail(
+          new Error(
+            `swift-plot: no chart is registered as "${want.chart}"; add it with define({ ${want.chart}: ... })`,
+          ),
+        );
+      }
+      try {
+        if (kind === this.#kind) {
+          const easy = this.#easy!;
+          // The controller keeps live state for a key left out, and skips one equal to what it last sent.
+          easy.update({ hidden: undefined, view: undefined } as never);
+          easy.update({
+            ...Object.fromEntries(Object.keys(this.#applied).map(k => [k, undefined])),
+            ...RESET,
+            ...want.props,
+          } as never);
+        } else {
+          const host = this.shadowRoot!.appendChild(this.ownerDocument.createElement('div'));
+          host.style.height = '100%';
+          let easy: EasyChart<never>;
+          try {
+            easy = kind(host, want.props as never);
+          } catch (e) {
+            host.remove();
+            throw e;
+          }
+          this.#drop();
+          [this.#easy, this.#kind, this.#host] = [easy, kind, host];
+          easy.overlay.append(this.#slot);
+        }
+        this.#applied = want.props;
+      } catch (e) {
+        this.#fail(e as Error);
+      }
+    }
+
+    #drop() {
+      this.#easy?.destroy();
+      this.#host?.remove();
+      this.#easy = this.#kind = this.#host = undefined;
+      this.#applied = {};
+    }
+
+    #fail(error: Error) {
+      this.dispatchEvent(new ErrorEvent('swift-plot-error', { error, message: error.message }));
+    }
+  };
+
+/**
+ * Registers chart functions under the names a `<swift-plot>` spec gives as `chart`, and defines the element the
+ * first time. Called again, or by another copy of swiftplot on the page, it adds to the same list; a name already
+ * registered keeps its first function. An element that asked for a name not yet registered draws once it is.
+ * @param kinds Each name with the chart function that draws it, such as `{ line: lineChart }`.
+ */
+export function define(kinds: Readonly<Record<string, Kind>>): void {
+  const registry = globalThis.customElements;
+  if (!registry) return;
+  if (!registry.get(TAG)) registry.define(TAG, make());
+  (registry.get(TAG) as unknown as { register(kinds: Readonly<Record<string, Kind>>): void }).register(kinds);
+}
