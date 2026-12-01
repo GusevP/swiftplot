@@ -201,10 +201,15 @@ export async function toBlob(
       if (s.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth) {
         const from = local(at);
         const room = local(r).left + e.clientLeft + e.clientWidth - from.left;
-        let cut = text;
-        while (cut && ctx.measureText(`${cut}…`).width > room) cut = cut.slice(0, -1);
+        let [lo, hi] = [0, text.length];
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (ctx.measureText(`${text.slice(0, mid)}…`).width > room) hi = mid - 1;
+          else lo = mid;
+        }
+        if (lo && text.charCodeAt(lo) >> 10 === 0x37) lo--;
         ctx.textAlign = 'left';
-        ctx.fillText(`${cut}…`, -from.width / 2, 0);
+        ctx.fillText(`${text.slice(0, lo)}…`, -from.width / 2, 0);
       } else ctx.fillText(text, 0, 0);
       ctx.restore();
     }

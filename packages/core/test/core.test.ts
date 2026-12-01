@@ -13471,6 +13471,33 @@ test('a legend entry cut to an ellipsis puts no ink between it and "+N more"', a
   expect(inBox(png, more).some(inky)).toBe(true);
 });
 
+test.each([
+  ['a long label', 'x'.repeat(10_000)],
+  ['a label of emoji', '😀'.repeat(200)],
+  ['a label of emoji after a letter', `a${'😀'.repeat(200)}`],
+])(
+  'toBlob cuts %s to its ellipsis in few measurements and never inside a surrogate pair',
+  async (_, label) => {
+    const chart = plot(host(), {
+      ...frame,
+      width: 200,
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label })],
+      use: [legend()],
+    });
+    await nextFrame();
+    const measured = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'measureText')
+      .mockImplementation(s => ({ width: s.length * 7 }) as TextMetrics);
+    const drawn = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    await toBlob(chart, { scale: 1 });
+    expect(measured.mock.calls.length).toBeLessThanOrEqual(20);
+    const cut = drawn.mock.calls.map(c => c[0]).find(t => t.endsWith('…'))!;
+    expect(cut.length).toBeGreaterThan(1);
+    expect(label.startsWith(cut.slice(0, -1))).toBe(true);
+    expect(() => encodeURIComponent(cut)).not.toThrow();
+  },
+);
+
 test('toBlob partway through an entrance exports the frame on screen and leaves it there', async () => {
   fakeClock();
   const el = host();
