@@ -281,8 +281,10 @@ export type Options = {
      */
     align?: 'zero';
   };
-  /** Draws the grid lines of `y`; the tick marks of `x` stay either way. @default true */
+  /** Draws the grid lines of `y`, or of `x` when `valueAxis` is 'x'; the tick marks of `x` stay either way. @default true */
   grid?: boolean;
+  /** The axis the values run along: with 'x', as for lying bars, the grid lines stand at the x ticks and the description names x by y. @default 'y' */
+  valueAxis?: 'x' | 'y';
   /**
    * 'polar' and 'blank' have no axes: a mark is given the plot rectangle only, and reports a hit
    * as fractions of it, x from the left and y from the bottom. 'polar' is for marks drawn round

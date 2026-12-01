@@ -838,7 +838,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const names = [...new Set(marks.flatMap(k => k.label ?? []))].join(', ');
       const [xName, yName] = [axisOf(o, 'x').label, axisOf(o, 'y').label];
       const yNamed = [yName, ys2 ? axisOf(o, 'y2').label : ''].filter(Boolean).join(' and ');
-      const axesNamed = yNamed && xName ? `${yNamed} by ${xName}` : yNamed || xName;
+      const [value, by] = o.valueAxis === 'x' ? [xName, yNamed] : [yNamed, xName];
+      const axesNamed = value && by ? `${value} by ${by}` : value || by;
       return [axesNamed, names].filter(Boolean).join(': ') || 'Chart';
     };
     canvas.setAttribute('aria-label', o.description ?? described());
@@ -950,10 +951,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ctx.lineWidth = dpr;
     ctx.strokeStyle = view.theme.grid;
     ctx.beginPath();
-    for (const t of o.grid === false ? [] : ys.ticks) {
-      const y = Math.round(oy - t.value * ky) + dpr / 2;
-      ctx.moveTo(left, y);
-      ctx.lineTo(left + width, y);
+    const across = o.valueAxis === 'x';
+    for (const t of o.grid === false ? [] : across ? xs.ticks : ys.ticks) {
+      const at = Math.round(across ? ox + t.value * kx : oy - t.value * ky) + dpr / 2;
+      if (across) {
+        ctx.moveTo(at, top);
+        ctx.lineTo(at, top + height);
+      } else {
+        ctx.moveTo(left, at);
+        ctx.lineTo(left + width, at);
+      }
     }
     ctx.stroke();
     ctx.strokeStyle = view.theme.muted;
@@ -1661,7 +1668,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (
         refresh(
           data,
-          resized || restyled || (hid && !relaid) || o.grid !== prev.grid
+          resized || restyled || (hid && !relaid) || o.grid !== prev.grid || o.valueAxis !== prev.valueAxis
             ? 'size'
             : lost || o.dim !== prev.dim || o.selected !== prev.selected
               ? 'focus'

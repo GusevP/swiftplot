@@ -238,21 +238,12 @@ const dodged = (o: Spread): Mark => {
       lay: members =>
         members.map(({ options }, i) => {
           const own = options as Spread;
-          const slot = lying ? members.length - 1 - i : i;
-          const [from, to] = bands('y' in own ? own.y : own.x, { slot, of: members.length });
+          const [from, to] = bands('y' in own ? own.y : own.x, { slot: i, of: members.length });
           const mid = from.map((v, j) => (v + to[j]!) / 2);
           return errorBars({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread);
         }),
     },
   };
-};
-
-/** Lying dodged bars laid in reverse, so the first series is on top as the first category is. */
-const topFirst = (m: Mark): Mark => {
-  const { arrange } = m;
-  return arrange
-    ? { ...m, arrange: { ...arrange, lay: members => arrange.lay(members.toReversed()).toReversed() } }
-    : m;
 };
 
 /** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
@@ -398,7 +389,7 @@ export function xy(
     const numeric = scaled('yAxis', ay.label);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const y: typeof numeric = lying
-      ? band({ label, categories: categories.toReversed() })
+      ? band({ label, categories, reverse: true })
       : ay.categories
         ? band({ label: ya.label ?? ay.label, categories: ay.categories })
         : numeric;
@@ -468,8 +459,6 @@ export function xy(
       ...ys.map((_, i) => barred(i)),
     ];
     const marks = memo('marks', deps, () => {
-      const top = categories.length - 1;
-      const flip = (c: Col) => Float64Array.from(c, v => top - v);
       const drawn = ys.map((r, i) => {
         if (scatter) {
           const at = {
@@ -510,7 +499,7 @@ export function xy(
             key: `series:${r.name}`,
             label: r.label ?? r.name,
             group: r.name,
-            ...(lying ? { x: own.y, y: flip(own.x), horizontal: true } : { x: own.x, y: own.y }),
+            ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
             color: colors[i]!,
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
@@ -523,7 +512,7 @@ export function xy(
               },
             }),
           });
-          if (!combo) return lying && !stacked ? topFirst(drawn) : drawn;
+          if (!combo) return drawn;
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
@@ -547,7 +536,7 @@ export function xy(
         });
         if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high })];
         const o: Spread = lying
-          ? { ...common, y: flip(r.x), x1: r.low, x2: r.high }
+          ? { ...common, y: r.x, x1: r.low, x2: r.high }
           : { ...common, x: r.x, y1: r.low, y2: r.high };
         return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
       });
@@ -665,20 +654,10 @@ export function xy(
               return added ? shown + added(id, at ?? row(id, shownX)) : shown;
             },
           };
-    // The core names its axes "y by x"; lying bars still read as their values by their categories.
-    const description =
-      lying && p.description === undefined
-        ? [
-            [x.label, y.label].filter(Boolean).join(' by '),
-            [...new Set(ys.map(r => r.label ?? r.name))].join(', '),
-          ]
-            .filter(Boolean)
-            .join(': ') || 'Chart'
-        : undefined;
     return {
       options: {
         ...sizeOf(p),
-        ...(description && { description }),
+        ...(lying && { valueAxis: 'x' as const }),
         theme,
         x,
         y,

@@ -233,10 +233,17 @@ export function create<P extends ControllerProps>(
     }
     const want = wanted(next, b);
     const hidden = live ? internals!.hidden() : held;
-    const carried = (p: P) => ({
-      ...(p.view === undefined && Object.keys(windowed).length && { view: { ...windowed } }),
-      ...(p.hidden === undefined && hidden.length && { hidden: [...hidden] }),
-    });
+    // A window kept on an axis whose scale changed, as when bars lie down, is in values the new one does not have.
+    const stale = (['x', 'y', 'y2'] as const).filter(
+      k => k in windowed && b.options[k]?.scale !== built.options[k]?.scale,
+    );
+    const carried = (p: P, gone: readonly string[] = []) => {
+      const w = Object.fromEntries(Object.entries(windowed).filter(([k]) => !gone.includes(k)));
+      return {
+        ...(p.view === undefined && Object.keys(w).length && { view: w }),
+        ...(p.hidden === undefined && hidden.length && { hidden: [...hidden] }),
+      };
+    };
     const fail = (e: unknown): never => {
       if (t !== themed) t.dispose();
       pending = hovered ? { hover: null } : {};
@@ -263,12 +270,13 @@ export function create<P extends ControllerProps>(
         themed = t;
       }
       sent = s;
+      for (const k of stale) delete windowed[k];
     };
     if (!live) uses ??= b.use();
     if (uses) {
       try {
         drop();
-        chart = plot(el, { ...want, ...carried(next), use: [...uses, keep] } as Options);
+        chart = plot(el, { ...want, ...carried(next, stale), use: [...uses, keep] } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -293,6 +301,7 @@ export function create<P extends ControllerProps>(
             : equal(was, now);
       if (!same) partial[k] = now;
     }
+    if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
     if (Object.keys(partial).length) {
       try {
         chart.update(partial);

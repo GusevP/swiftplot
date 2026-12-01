@@ -218,7 +218,7 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "xAxis": {
@@ -239,15 +239,15 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -324,15 +324,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -811,15 +811,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -1017,15 +1017,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -1237,7 +1237,7 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "xAxis": {
@@ -1258,15 +1258,15 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -1343,15 +1343,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -1792,15 +1792,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -1970,15 +1970,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -2162,7 +2162,7 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "xAxis": {
@@ -2183,15 +2183,15 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -2268,15 +2268,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -2693,7 +2693,7 @@
           "type": "boolean"
         },
         "horizontal": {
-          "description": "Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, and up and down arrows step the categories. Not with `y2`.",
+          "description": "Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`.",
           "type": "boolean"
         }
       },
@@ -2717,15 +2717,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -2919,15 +2919,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -3154,7 +3154,7 @@
           "additionalProperties": false
         },
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "xAxis": {
@@ -3175,15 +3175,15 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -3260,15 +3260,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -3694,15 +3694,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -3892,15 +3892,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -5372,7 +5372,7 @@
           }
         },
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "xAxis": {
@@ -5472,7 +5472,7 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "yAxis": {
@@ -5489,15 +5489,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -5752,11 +5752,11 @@
               "type": "object",
               "properties": {
                 "fit": {
-                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -5803,7 +5803,7 @@
                   ]
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "label": {
@@ -6057,7 +6057,7 @@
           }
         },
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "fill": {
@@ -6134,15 +6134,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -6282,7 +6282,7 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "xAxis": {
@@ -6303,15 +6303,15 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -6388,15 +6388,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -6722,7 +6722,7 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text.",
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
           "type": "boolean"
         },
         "xAxis": {
@@ -6743,15 +6743,15 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -6828,15 +6828,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -6934,15 +6934,15 @@
               "type": "string"
             },
             "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
               "type": "number"
             },
             "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
               "enum": ["shown", "all", "window"]
             },
             "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
               "anyOf": [
                 {
                   "enum": ["nice", "data"]

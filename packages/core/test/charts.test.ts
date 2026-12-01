@@ -9047,14 +9047,21 @@ test('with horizontal, zoom and brush act on y unless given axes, and a release 
   drag(brushed, [50, 10], [50, 50]);
   const range = onBrush.mock.lastCall![0];
   expect(range.x).toEqual([0, 10]);
-  expect(range.y[0]).toBeCloseTo(4.5, 0);
-  expect(range.y[1]).toBeCloseTo(8.5, 0);
+  expect(range.y[0]).toBeCloseTo(0.5, 1);
+  expect(range.y[1]).toBeCloseTo(4.5, 1);
+
+  const onHover = vi.fn();
+  const top = host();
+  barChart(top, { ...LYING, data, x: 'c', y: 'v', horizontal: true, view: { y: [0, 2] }, onHover });
+  expect(leftTicks(top)).toEqual(['c0', 'c1', 'c2']);
+  hover(top, 5, 10);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ y: 0, source: 0 });
 
   onViewChange.mockClear();
   const along = host();
   barChart(along, { ...LYING, data, x: 'c', y: 'v', horizontal: true, zoom: { axes: 'x' }, onViewChange });
   await zoomIn(along);
-  expect(onViewChange.mock.lastCall![0].y).toEqual([-0.5, 9.5]);
+  expect(onViewChange.mock.lastCall![0].y).toEqual([9.5, -0.5]);
 });
 
 test('with horizontal, the bars grow into view from the left', async () => {
@@ -9161,6 +9168,70 @@ test('with horizontal, xAxis: false hides the values and yAxis: false the catego
   expect(drawn({ yAxis: false })).toEqual({ left: [], bottom: shown.bottom });
 });
 
+test('a window zoomed on both axes is dropped when update() lays the bars down or stands them up', async () => {
+  const el = host();
+  const onViewChange = vi.fn();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const props = {
+    ...LYING,
+    data: SIDED,
+    x: 'c',
+    y: 'v',
+    zoom: { axes: 'xy' },
+    onViewChange,
+    onLayout,
+  } as const;
+  const c = barChart(el, { ...props, horizontal: true });
+  const whole = () => {
+    const { x, y } = onLayout.mock.lastCall![0];
+    return { x: x!.domain, y: y!.domain };
+  };
+  const lying = whole();
+  await zoomIn(el);
+  expect(whole()).not.toEqual(lying);
+  c.update({ horizontal: false });
+  const upright = whole();
+  const fresh = host();
+  barChart(fresh, { ...props });
+  expect(upright).toEqual(whole());
+  c.update({ horizontal: true });
+  expect(whole()).toEqual(lying);
+});
+
+test('with horizontal, the grid lines stand at the value ticks, none lies across a category, and grid: false hides them', () => {
+  const drawn = (extra: object) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    barChart(el, {
+      ...KEPT,
+      data: SIDED,
+      x: 'c',
+      y: 'v',
+      horizontal: true,
+      xAxis: { domain: [-4, 4], step: 1 },
+      onLayout,
+      ...extra,
+    });
+    const { xPx } = onLayout.mock.lastCall![0];
+    const most = (v: number) => Math.max(...[-1, 0, 1].map(d => tall(columnOf(el, xPx!(v) + d), light.grid)));
+    return { atTick: most(2), between: most(3) };
+  };
+  const shown = drawn({});
+  expect(shown.atTick).toBeGreaterThan(100);
+  expect(shown.between).toBe(0);
+  expect(drawn({ grid: false })).toEqual({ atTick: 0, between: 0 });
+});
+
+test('with horizontal, the description names the values by the categories, as the upright chart does', () => {
+  const named = (horizontal: boolean) => {
+    const el = host();
+    barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', horizontal });
+    return el.querySelector('canvas')!.getAttribute('aria-label');
+  };
+  expect(named(true)).toBe('v by c: v');
+  expect(named(false)).toBe('v by c: v');
+});
+
 test('horizontal throws on a combo and with y2 or y2Axis, from update() too', () => {
   const data = [{ c: 'a', v: 1, w: 2 }];
   expect(() => comboChart.spec({ data, x: 'c', bars: 'v', horizontal: true } as never)).toThrow(
@@ -9176,13 +9247,20 @@ test('horizontal throws on a combo and with y2 or y2Axis, from update() too', ()
 test('update() lays the bars down and stands them up again, with the keys, zoom and help text following', async () => {
   const el = host();
   const onViewChange = vi.fn();
-  const c = barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', zoom: true, onViewChange });
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', zoom: true, onViewChange, onLayout });
   const upright = helpOf(el);
+  const whole = () => {
+    const { x, y } = onLayout.mock.lastCall![0];
+    return { x: x!.domain, y: y!.domain };
+  };
+  const first = whole();
   c.update({ horizontal: true });
   expect(helpOf(el)).toContain('Up and down arrows step through the rows.');
   await zoomIn(el);
   expect(onViewChange.mock.lastCall![0].x).toEqual([-1, 2]);
-  c.update({ horizontal: false, view: {} });
+  c.update({ horizontal: false });
+  expect(whole()).toEqual(first);
   expect(helpOf(el)).toBe(upright);
   onViewChange.mockClear();
   await zoomIn(el);

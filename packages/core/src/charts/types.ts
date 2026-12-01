@@ -17,13 +17,13 @@ type AxisProps = {
   label?: string;
 };
 export type YAxisProps = AxisProps & {
-  /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit. */
+  /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it. */
   step?: number;
-  /** The text of each tick, and of the values in the tooltip. */
+  /** The text of each tick, and of the values in the tooltip; horizontal bars' categories ignore it. */
   format?: (v: number) => string;
-  /** Which series the automatic extent covers: those shown, all of them, or those inside the x window. @default 'shown' */
+  /** Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it. @default 'shown' */
   fit?: Axis['fit'];
-  /** 'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other. @default 'nice' */
+  /** 'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end. @default 'nice' */
   domain?: Axis['domain'];
 };
 type TurnedAxisProps = AxisProps & {
@@ -31,13 +31,13 @@ type TurnedAxisProps = AxisProps & {
   rotate?: number;
 };
 export type XAxisProps = TurnedAxisProps & {
-  /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it. */
+  /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it. */
   step?: number;
-  /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and bars ignore it. */
+  /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. */
   format?: (v: number) => string;
-  /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it. @default 'shown' */
+  /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
-  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end. */
+  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end. */
   domain?: Axis['domain'];
   /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC. @default true */
   utc?: boolean;
@@ -48,7 +48,7 @@ export type XAxisProps = TurnedAxisProps & {
 };
 
 type Gridded = {
-  /** Draws the grid lines of the y axis; `false` leaves them out and keeps the ticks and their text. @default true */
+  /** Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text. @default true */
   grid?: boolean;
 };
 export type Axes = Gridded & {
@@ -326,7 +326,7 @@ export type BarProps<D> = Props<D> &
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. */
     errorBars?: ErrorBars<SeriesField<D>>;
-    /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, and up and down arrows step the categories. Not with `y2`. @default false */
+    /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`. @default false */
     horizontal?: boolean;
   };
 type NotNumbersOrText<D> = [D] extends [readonly (infer R)[]]

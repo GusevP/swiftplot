@@ -245,6 +245,7 @@ describe('extractApi()', () => {
     expect(api.band!.entries.map(e => [e.name, e.lines[0]!.type])).toEqual([
       ['label', 'string'],
       ['categories', 'readonly string[]'],
+      ['reverse', 'boolean'],
     ]);
   });
 

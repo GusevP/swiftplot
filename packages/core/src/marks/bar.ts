@@ -145,11 +145,12 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
     const xb = x2[i]!;
     const ya = y1 ? y1[i]! : 0;
     const yb = y2[i]!;
-    const l = (box[j] = Math.round(ox + Math.min(xa, xb) * kx));
-    const t = (box[j + 1] = Math.round(oy - Math.max(ya, yb) * ky));
+    const [pa, pb, qa, qb] = [ox + xa * kx, ox + xb * kx, oy - ya * ky, oy - yb * ky];
+    const l = (box[j] = Math.round(Math.min(pa, pb)));
+    const t = (box[j + 1] = Math.round(Math.min(qa, qb)));
     // A bar with a size keeps one pixel of it, so a narrow bin or a small value stays visible.
-    const r = Math.max(Math.round(ox + Math.max(xa, xb) * kx), l + +(xa !== xb));
-    const b = Math.max(Math.round(oy - Math.min(ya, yb) * ky), t + +(ya !== yb));
+    const r = Math.max(Math.round(Math.max(pa, pb)), l + +(xa !== xb));
+    const b = Math.max(Math.round(Math.max(qa, qb)), t + +(ya !== yb));
     box[j + 2] = r - Math.max(0, Math.min(gapX, r - l - 1));
     box[j + 3] = b - Math.max(0, Math.min(gapY, b - t - 1));
   }
