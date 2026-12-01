@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { expectChartDrawn, watch } from './charts';
 
@@ -45,7 +46,7 @@ const HOST = `<!doctype html>
 
 let viewer: string;
 test.beforeAll(() => {
-  execFileSync(process.execPath, [new URL('build.mjs', example).pathname]);
+  execFileSync(process.execPath, [fileURLToPath(new URL('build.mjs', example))]);
   viewer = readFileSync(new URL('dist/viewer.html', example), 'utf8');
 });
 

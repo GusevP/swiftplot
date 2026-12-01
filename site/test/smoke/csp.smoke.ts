@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { build, type Rolldown } from 'vite';
 import { expectChartDrawn, hover, tooltipOf, watch } from './charts';
@@ -13,7 +14,7 @@ const bundle = async (name: string) => {
   const out = (await build({
     configFile: false,
     logLevel: 'silent',
-    build: { write: false, minify: false, rollupOptions: { input: new URL(name, host).pathname } },
+    build: { write: false, minify: false, rollupOptions: { input: fileURLToPath(new URL(name, host)) } },
   })) as Rolldown.RolldownOutput;
   return out.output.find((o): o is Rolldown.OutputChunk => o.type === 'chunk' && o.isEntry)!.code;
 };

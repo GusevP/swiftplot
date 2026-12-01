@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import { fileURLToPath } from 'node:url';
 import schema from 'swiftplot/schema.json' with { type: 'json' };
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import fixtures from '../../../packages/core/test/schema-fixtures.json' with { type: 'json' };
@@ -24,7 +25,7 @@ beforeAll(() =>
   client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: [new URL('../server.mjs', import.meta.url).pathname],
+      args: [fileURLToPath(new URL('../server.mjs', import.meta.url))],
     }),
   ),
 );
