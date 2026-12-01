@@ -328,6 +328,10 @@ export type BarProps<D> = Props<D> &
     errorBars?: ErrorBars<SeriesField<D>>;
     /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`. @default false */
     horizontal?: boolean;
+    /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    xAxis?: false | XAxisProps;
+    /** Settings for the y axis. `false` hides it: no tick text or title, no grid lines except on horizontal bars, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
+    yAxis?: false | YAxisProps;
   };
 type NotNumbersOrText<D> = [D] extends [readonly (infer R)[]]
   ? Exclude<Name<R>, NumberKey<R, number | string>>
@@ -680,9 +684,9 @@ type ComboBase = Axes &
     stack?: boolean;
     /** Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
-    /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;
-    /** Settings for the y axis; a log scale is for lines alone. `false` hides it: no tick text or title, no grid lines except on horizontal bars, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
+    /** Settings for the y axis; a log scale is for lines alone. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | ScaledYAxisProps;
     /** Settings for the right-hand axis of `y2Lines` and `y2Bars`, drawn only with one of them; a log scale is for lines alone. */
     y2Axis?: ScaledY2AxisProps;
