@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import core from '../../../packages/core/package.json' with { type: 'json' };
 import { chartOf, codeOf, drawing, expectChartDrawn, watch } from './charts';
 
 const visible = (page: Page, selector: string) =>
@@ -45,6 +46,13 @@ test('the framework select changes every code block and every framework-specific
         now[kind].forEach((text, i) => expect(text).not.toEqual(before![kind][i]));
     before = now;
   }
+});
+
+test("the custom element guide's CDN script names the package's version", async ({ page }) => {
+  await page.goto('/guides/custom-element');
+  await expect(page.locator('.doc pre.astro-code', { hasText: 'esm.sh' })).toContainText(
+    `src="https://esm.sh/swiftplot@${core.version}/element/all"`,
+  );
 });
 
 const guides = [

@@ -10,6 +10,7 @@
 - `center` on `pieChart` and `arcs()` takes `{ value, caption }`, or a function of the total that returns it: the value larger, over the caption.
 - `locale` on the easy charts and on `plot()` writes ticks, tooltip values, bin edges, shares and the ends of a colour strip in that locale's numbers, each to the precision it has without one. Left out, every text is as before.
 - Charts mount in jsdom and happy-dom without a canvas backend, given `width` and `height`: they write their axes, legend, labels, live region and table, call `onLayout` and draw nothing, where they threw. So do the React and Vue components given numeric `width` and `height`.
+- A React or Vue chart mounted under a hidden parent that has a height fills that parent once it is shown, where it stayed 300 px tall.
 - An MCP Apps example in `examples/mcp-app`: a server whose `show_chart` tool checks a `{ chart, props }` spec against `swiftplot/schema.json`, and a one-file view on `<swift-plot>` that draws it in the host. Recipes for json-render and the Vercel AI SDK are guides on the site.
 
 ## 0.6.1 - 2026-11-30

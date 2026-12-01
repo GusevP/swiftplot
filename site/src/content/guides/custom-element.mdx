@@ -4,6 +4,10 @@ summary: <swift-plot>, a chart as an HTML element given a { chart, props } spec,
 order: 16
 ---
 
+import { Code } from 'astro:components';
+import core from '../../../../packages/core/package.json';
+import { theme } from '../../code-theme';
+
 ## Define, then use
 
 `swiftplot/element` exports `define(kinds)`, which defines `<swift-plot>` the first time and registers the chart
@@ -89,11 +93,16 @@ asks for it.
 `scatter`, `pie`, `funnel`, `radialBar`, `radar`, `heatmap`, `histogram`, `boxPlot`, `candlestick`, `combo`,
 `sankey`, `treemap` and `sunburst`. On a page with no build step it is one script:
 
-```html
-<script type="module" src="https://esm.sh/swiftplot/element/all"></script>
+<Code
+  lang="html"
+  theme={theme}
+  code={`<script type="module" src="https://esm.sh/swiftplot@${core.version}/element/all"></script>
 
-<swift-plot spec='{"chart":"pie","props":{"data":[["Search",420],["Direct",260]],"inner":0.6}}'></swift-plot>
-```
+<swift-plot spec='{"chart":"pie","props":{"data":[["Search",420],["Direct",260]],"inner":0.6}}'></swift-plot>`}
+/>
+
+Keep the version in the URL, so a new release cannot change the page. For an integrity hash, bundle the script or
+serve the file yourself: esm.sh builds its output for each browser.
 
 ## Export
 
