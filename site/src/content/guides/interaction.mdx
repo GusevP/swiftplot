@@ -63,6 +63,9 @@ until a click elsewhere on the plot moves it or lets it go, a press off the char
 next resize or update of anything but `pointer` and the callbacks. On a touch screen a tap shows the tooltip, and it stays after the finger lifts in the same way.
 A pen behaves as a mouse.
 
+The keyboard moves a point of its own: with [`a11y`](/guides/accessibility) the arrow keys show the tooltip, the
+crosshair and `onHover` at the point they step to, until the pointer moves again.
+
 ## Zoom and pan
 
 `zoom()` zooms x about the pointer on ctrl or cmd and the wheel, or a trackpad pinch, and pans on a drag. A double click

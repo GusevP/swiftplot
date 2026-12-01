@@ -44,7 +44,12 @@ const kept: Record<Framework, string> = {
   vue: 'An update that throws leaves the previous chart on screen.',
 };
 
-const shows: Record<string, readonly string[]> = { toBlob: ['download-png'], define: ['custom-element'] };
+const shows: Record<string, readonly string[]> = {
+  toBlob: ['download-png'],
+  define: ['custom-element'],
+  a11y: ['keyboard-table'],
+  table: ['keyboard-table'],
+};
 const entries: Record<string, string> = { define: 'swiftplot/element' };
 const using = chart
   ? [...examples.values()].filter(e => e.kind !== 'plot' && e.chart === chart)

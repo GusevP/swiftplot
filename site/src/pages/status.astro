@@ -71,19 +71,16 @@ const sidebar = [
   <h2 id="what-it-does-not-do-yet">What it does not do yet</h2>
   <ul>
     <li>
-      <b>No export to PNG.</b> Axis text is DOM, not canvas text, so an export has to draw the text onto the canvas
-      first.
-    </li>
-    <li>
-      <b>The data is not exposed to assistive technology.</b> A chart is an image with a text label, set by its
-      <code>description</code> option; a screen reader cannot read the values.
+      <b>Not yet checked with a screen reader.</b> Charts take the keyboard, and a live region reads the values at the
+      point the keys step to, as <a href="/guides/accessibility">Accessibility</a> describes. Their tests check the
+      page, not what VoiceOver or NVDA says, and nobody has tried them with either yet.
     </li>
   </ul>
 
   <h2 id="what-1-0-needs">What 1.0 needs</h2>
   <ul>
     <li>Three minor releases in a row with no breaking change to the API.</li>
-    <li>Export to PNG, with the axis text drawn in.</li>
+    <li>Export to PNG, with the axis text drawn in. Met: <a href="/guides/export"><code>toBlob</code></a>, in 0.7.</li>
     <li>Charts a screen reader can read: the values, not only a label.</li>
     <li>Used in production by someone other than me.</li>
   </ul>

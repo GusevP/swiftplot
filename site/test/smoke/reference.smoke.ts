@@ -132,6 +132,15 @@ test('/reference/define shows its import from swiftplot/element, its call and th
   expect(errors).toEqual([]);
 });
 
+for (const name of ['a11y', 'table'])
+  test(`/reference/${name} links the keyboard-and-table example`, async ({ page }) => {
+    const errors = watch(page);
+    await page.goto(`/reference/${name}`);
+    await expect(page.locator('h1')).toHaveText(name);
+    await expect(page.locator('#examples + .cards a')).toHaveAttribute('href', '/examples/keyboard-table');
+    expect(errors).toEqual([]);
+  });
+
 test('/reference/plot renders the code in its intro', async ({ page }) => {
   await page.goto('/reference/plot');
   const intro = page.locator('.intro');
