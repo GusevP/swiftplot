@@ -478,8 +478,11 @@ export function xy(
             ...(room && { width: room.width }),
             ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),
             ...(labels && {
-              text: (row: number, v: number) =>
-                labels === true ? formatOn(r.yAxis)(v) : labels(v, stacked ? undefined : r.rows[row]),
+              text: (row: number, v: number) => {
+                if (labels === true) return formatOn(r.yAxis)(v);
+                const src = r.rows[row]!;
+                return labels(v, stacked || !Number.isFinite(src) ? undefined : src);
+              },
             }),
           });
           if (!combo) return drawn;

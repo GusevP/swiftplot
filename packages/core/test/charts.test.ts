@@ -8683,6 +8683,25 @@ test("barChart text as a function gets each bar's value and its row in data, and
   expect(show({ c: ['a', 'b'], v: [5, 6] })).toEqual(['5@0', '6@1']);
 });
 
+test('a cumulative bar a series has no row for gives the text function no source', () => {
+  const el = host();
+  const data = [
+    { c: 'a', s: 'x', v: 1 },
+    { c: 'b', s: 'x', v: 3 },
+    { c: 'b', s: 'y', v: 2 },
+  ];
+  barChart(el, {
+    ...TEXT_BOX,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    cumulative: true,
+    text: (v, source) => `${v}@${source === undefined ? '-' : data[source]!.c}`,
+  });
+  expect(barTexts(el).map(l => l.text).sort()).toEqual(['0@-', '1@a', '2@b', '4@b']);
+});
+
 test('barChart labels follow update() of the data, the text, the format and the locale, and go with text', () => {
   const el = host();
   const c = barChart(el, { ...TEXT_BOX, data: [{ c: 'a', v: 1000 }], x: 'c', y: 'v', text: true });
