@@ -1,3 +1,4 @@
+import type { Font } from './text.js';
 import type { Theme } from './theme.js';
 
 export type Col = ArrayLike<number>;
@@ -16,6 +17,8 @@ export type View = {
   ctx: CanvasRenderingContext2D;
   theme: Theme;
   locale?: Options['locale'];
+  /** The chart's font, which labels are measured in. */
+  font: Font;
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -175,8 +178,8 @@ export type Mark = {
   arrange?: { key: string; lay(members: readonly Mark[]): Mark[] };
 };
 
-/** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), and at most how many pixels along it one label takes, as a rotated one needs fewer. */
-export type Room = { length: number; horizontal: boolean; slot?: number };
+/** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), at most how many pixels along it one label takes, as a rotated one needs fewer, and the font its labels are measured in: 12px system-ui when left out. */
+export type Room = { length: number; horizontal: boolean; slot?: number; font?: Font };
 
 export type Tick = { value: number; label: string };
 export type Resolved = { lo: number; hi: number; ticks: Tick[] };
@@ -427,6 +430,8 @@ export type Internals = {
   size(): { width: number; height: number };
   margin(): Margin;
   theme(): Theme;
+  /** The font the chart's text is in, as read from where the chart stands. */
+  font(): Font;
   locale(): Options['locale'];
   /** A CSS colour with its variables resolved, as the canvas draws it. */
   color(css: string): string;

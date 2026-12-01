@@ -1,4 +1,4 @@
-import { numberText, textWidth } from '../text.js';
+import { numberText } from '../text.js';
 import type { Feature } from '../types.js';
 
 const ROW = 20;
@@ -81,6 +81,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
           : ramps.length;
       const rows: Entry[][] = [[]];
       const most = Math.max(1, Math.floor(cap ?? budget - kept) || 1);
+      const { width: textWidth } = chart.font();
       const wide = (e: Entry) => SWATCH + textWidth(e.label);
       const more = (n: number) => `+${n} more`;
       let used = 0;

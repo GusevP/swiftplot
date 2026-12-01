@@ -46,6 +46,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
     back.textContent = 'Previous';
     next.textContent = 'Next';
     for (const b of [button, back, next]) b.type = 'button';
+    back.style.font = next.style.font = 'inherit';
     nav.append(back, status, next);
     panel.append(shown, nav);
     panel.hidden = true;

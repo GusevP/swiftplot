@@ -36,6 +36,7 @@ export { log } from './scales/log.js';
 export type { LogAxis, LogOptions } from './scales/log.js';
 export { time } from './scales/time.js';
 export { dark, light } from './theme.js';
+export type { Font } from './text.js';
 export type { Theme } from './theme.js';
 export { bands, bin, cumulate, fiveNumbers, stack } from './transforms.js';
 export type { AnimateOptions } from './features/animate.js';

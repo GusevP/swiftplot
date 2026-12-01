@@ -2,7 +2,6 @@ import { glLayer } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
-import { textWidth } from '../text.js';
 import { base, inside, stackKey } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Blend, type Part } from './rects.js';
@@ -206,8 +205,9 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const labelled = (view: View, box: Float64Array) => {
     const labels: Label[] = [];
     const { dpr, left, top, width, height } = view;
+    const half = ((8 * view.font.size) / 12) * dpr;
     const fits = (w: number, j: number) =>
-      w * dpr <= box[j + 2]! - box[j]! && 16 * dpr <= box[j + 3]! - box[j + 1]!;
+      w * dpr <= box[j + 2]! - box[j]! && 2 * half <= box[j + 3]! - box[j + 1]!;
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
       const at = said.at[i]!;
       const v = said.value[i]!;
@@ -226,7 +226,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const end = Math.round(view.ox + at * view.kx);
         const y = (box[j + 1]! + box[j + 3]!) / 2;
         if (end < left || end > left + width || y < top || y > top + height) continue;
-        const w = textWidth(text);
+        const w = view.font.width(text);
         const beside = end + out * (w + 4) * dpr;
         const room = fits(w + 8, j);
         // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
@@ -244,12 +244,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const end = Math.round(view.oy - at * view.ky);
         const x = (box[j]! + box[j + 2]!) / 2;
         if (end < top || end > top + height || x < left || x > left + width) continue;
-        const y = end - out * 8 * dpr;
-        const off = y - 8 * dpr < 0 || y + 8 * dpr > top + height;
-        const room = fits(textWidth(text), j);
+        const y = end - out * half;
+        const off = y - half < 0 || y + half > top + height;
+        const room = fits(view.font.width(text), j);
         labels.push({
           x,
-          y: off ? end + out * 8 * dpr : y,
+          y: off ? end + out * half : y,
           text,
           color: off && room ? '#fff' : undefined,
           priority: v,

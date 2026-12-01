@@ -1,4 +1,4 @@
-import { textWidth, widest as widestOf } from './text.js';
+import { widest as widestOf, widthIn } from './text.js';
 import type { Axis, Col, Room, Span } from './types.js';
 
 /** The 1, 2 or 5 times a power of ten that cuts the span into at most `max` steps. */
@@ -23,7 +23,7 @@ export function extent(cols: Col[]): [number, number] {
 
 /** The pixels a tick label takes along the axis. */
 export const slot = (widest: number, room: Room) =>
-  room.horizontal ? Math.min(widest + 16, room.slot ?? 1 / 0) : 22;
+  room.horizontal ? Math.min(widest + 16, room.slot ?? 1 / 0) : (22 * (room.font?.size ?? 12)) / 12;
 
 /** Whether this many labels, the widest so many CSS pixels wide, fit side by side (x) or stacked (y) along the axis. */
 export const fits = (count: number, widest: number, room: Room) =>
@@ -124,7 +124,7 @@ export function scale(
     }
     return ticks;
   };
-  const widest = () => widestOf(ticks.map(format), room?.horizontal ? textWidth : () => 0);
+  const widest = () => widestOf(ticks.map(format), room?.horizontal ? widthIn(room) : () => 0);
   let ticks = at(step);
   if (fixed)
     return {

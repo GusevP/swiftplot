@@ -1,5 +1,5 @@
 import { rgba } from '../gl.js';
-import { percent, textWidth } from '../text.js';
+import { percent } from '../text.js';
 import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { Path } from '../blank.js';
@@ -81,7 +81,7 @@ export function arcs(o: ArcsOptions): Mark {
     points: n,
     channels: { x: [], y: [] },
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, locale }) {
+    prepare({ ctx, dpr, left, top, width, height, locale, font }) {
       const [cx, cy] = [left + width / 2, top + height / 2];
       const outer = Math.max(0, Math.min(width, height) / 2);
       const hole = outer * Math.max(0, Math.min(inner, 1));
@@ -136,7 +136,7 @@ export function arcs(o: ArcsOptions): Mark {
         ? []
         : !caption
           ? [{ x: cx, y: cy, text: middle, priority: Infinity }]
-          : 2 * hole < 40 * dpr || Math.max(textWidth(middle) * 1.5, textWidth(caption)) * dpr > width
+          : 2 * hole < 40 * dpr || Math.max(font.width(middle) * 1.5, font.width(caption)) * dpr > width
             ? []
             : [
                 { x: cx, y: cy - 10 * dpr, text: middle, scale: 1.5, priority: Infinity },
@@ -151,7 +151,8 @@ export function arcs(o: ArcsOptions): Mark {
               // A slice narrower at the rim than one character has no room, so it is not asked.
               const text = share * TURN * outer >= 7 * dpr ? said(i, share) : '';
               const [x, y] = anchor(i);
-              if (!text || !within(i, x, y, textWidth(text) * dpr, 16 * dpr)) return undefined;
+              if (!text || !within(i, x, y, font.width(text) * dpr, ((16 * font.size) / 12) * dpr))
+                return undefined;
               return { x, y, text, color: '#fff', priority: share };
             }).filter(l => l !== undefined)),
       ];

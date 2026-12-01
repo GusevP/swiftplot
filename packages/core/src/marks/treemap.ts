@@ -1,4 +1,3 @@
-import { textWidth } from '../text.js';
 import type { Label, Mark } from '../types.js';
 import { gradient, painter } from '../paint.js';
 import { first, grow, type TreeColumns } from './tree.js';
@@ -49,7 +48,7 @@ export function treemap(o: TreemapOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
-    prepare({ ctx, dpr, left, top, width, height }) {
+    prepare({ ctx, dpr, left, top, width, height, font }) {
       // Each node's room as x, y, width and height; a node of no size has none.
       const room = new Float64Array(n * 4);
       // Rows of rectangles along the shorter side of what is left, each row closed when one
@@ -142,10 +141,10 @@ export function treemap(o: TreemapOptions): Mark {
       for (const i of o.text === false ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
         const [x, y, w, h] = box(i);
-        if (!text || (textWidth(text) + 8) * dpr > w || 20 * dpr > h) continue;
+        if (!text || (font.width(text) + 8) * dpr > w || ((20 * font.size) / 12) * dpr > h) continue;
         labels.push({
           x: x + 4 * dpr,
-          y: y + 10 * dpr,
+          y: y + ((10 * font.size) / 12) * dpr,
           text,
           align: 'start',
           color: '#fff',

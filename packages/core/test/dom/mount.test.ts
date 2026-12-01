@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { legend, line, plot, toBlob } from '../../src/index.js';
+import { band, legend, line, plot, toBlob } from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -244,4 +244,19 @@ test('without requestAnimationFrame a wheel zooms the view', () => {
   const [lo, hi] = onViewChange.mock.calls[0]![0].x;
   expect(hi - lo).toBeLessThan(4);
   expect(seen).toEqual([]);
+});
+
+test('with no canvas and no document.fonts the chart mounts and lays its labels out by the estimate', () => {
+  expect('fonts' in document).toBe(false);
+  const onLayout = vi.fn();
+  const errored = errors();
+  plot(host(), {
+    ...SIZE,
+    x: { domain: [0, 1], label: '' },
+    y: band({ label: '', categories: ['apples', 'quince jelly'] }),
+    marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })],
+    onLayout,
+  });
+  expect(onLayout.mock.lastCall![0].margin.left).toBe(14 + 12 * 7);
+  expect(errored).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { closed, niceStep, slot, spaced, thin } from '../scale.js';
-import { estimated, textWidth, widest as widestOf } from '../text.js';
+import { estimated, widest as widestOf, widthIn } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -111,7 +111,7 @@ function resolve(axis: TimeAxis, extent: () => [number, number], room?: Room): R
   );
   const widest = widestOf(
     ticks.map(t => t.label),
-    axis.format ? textWidth : estimated,
+    axis.format ? widthIn(room) : s => estimated(s, room?.font?.size),
   );
   return {
     lo,

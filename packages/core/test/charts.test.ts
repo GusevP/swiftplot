@@ -7192,6 +7192,22 @@ test.each(LOCALE_KINDS)(
   },
 );
 
+test.each(LOCALE_KINDS)(
+  '%s writes all its text in the family of its element, at the size --swiftplot-font-size gives',
+  (_, chart, props) => {
+    const el = host();
+    el.style.cssText = 'font-family: monospace; font-size: 20px; --swiftplot-font-size: 14px';
+    (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    const own = [...el.querySelectorAll<HTMLElement>('*')].filter(e =>
+      [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()),
+    );
+    expect(own).not.toEqual([]);
+    for (const e of own)
+      expect([e.textContent, getComputedStyle(e).fontFamily]).toEqual([e.textContent, 'monospace']);
+    expect(getComputedStyle(el.firstElementChild!).fontSize).toBe('14px');
+  },
+);
+
 test('update({ locale }) writes the numbers again without new data, and as before once it goes', () => {
   for (const [name, chart, props] of LOCALE_KINDS.filter(([n]) => n === 'lineChart' || n === 'pieChart')) {
     const el = host();

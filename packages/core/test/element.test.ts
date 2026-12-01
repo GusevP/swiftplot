@@ -104,6 +104,20 @@ test('a spec given as a property or as a JSON attribute draws what the chart fun
   expect(drawn(other)).toBe(reference(lineChart, line({ colors: ['#ff0000', '#0000ff'] }).props));
 });
 
+test('the chart in the element takes the family of the page and --swiftplot-font-size through the shadow root', () => {
+  const el = element();
+  el.style.fontFamily = 'monospace';
+  el.style.setProperty('--swiftplot-font-size', '14px');
+  el.spec = line();
+  const root = inner(el).firstElementChild!;
+  const own = [...root.querySelectorAll('*')].filter(e =>
+    [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE),
+  );
+  expect(own).not.toEqual([]);
+  for (const e of own) expect(getComputedStyle(e).fontFamily).toBe('monospace');
+  expect(getComputedStyle(root).fontSize).toBe('14px');
+});
+
 test('grid: false and a hidden axis in a spec draw what the chart function draws with them', () => {
   const el = element();
   for (const props of [{ grid: false }, { xAxis: false, yAxis: false }]) {

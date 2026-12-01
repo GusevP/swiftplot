@@ -4,6 +4,13 @@ export function host() {
   return document.body.appendChild(document.createElement('div'));
 }
 
+/** A host in 12px system-ui, the font textWidth() measures in. */
+export function uiHost() {
+  const el = host();
+  el.style.fontFamily = 'system-ui,sans-serif';
+  return el;
+}
+
 /** A same-origin iframe with a host in it; the library stays loaded in this window. */
 export async function other() {
   const iframe = document.createElement('iframe');

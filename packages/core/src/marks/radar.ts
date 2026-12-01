@@ -1,5 +1,5 @@
 import { scale } from '../scale.js';
-import { numberText, textWidth } from '../text.js';
+import { numberText } from '../text.js';
 import type { Col, Label, Mark, View } from '../types.js';
 import { TURN } from './common.js';
 import { Path } from '../blank.js';
@@ -47,11 +47,11 @@ export function radar(o: RadarOptions): Mark[] {
   // The rim is as far out as leaves every spoke's name inside the chart, 8 px beyond the rim
   // sideways and 12 px up or down. It keeps half the room whatever the names; one that then
   // does not fit is left out.
-  const disc = ({ dpr, left, top, width, height }: View) => {
+  const disc = ({ dpr, left, top, width, height, font }: View) => {
     let r = Math.min(width, height) / 2;
     for (let i = 0; i < n; i++) {
       const [c, s] = [Math.abs(toward(i)[0]), Math.abs(toward(i)[1])];
-      if (c >= 0.01) r = Math.min(r, (width / 2 - (textWidth(axes[i]!) + 4) * dpr) / c - 8 * dpr);
+      if (c >= 0.01) r = Math.min(r, (width / 2 - (font.width(axes[i]!) + 4) * dpr) / c - 8 * dpr);
       if (s >= 0.01) r = Math.min(r, (height / 2 - 10 * dpr) / s - 12 * dpr);
     }
     r = Math.max(r, Math.min(width, height) / 4, 0);
@@ -86,7 +86,7 @@ export function radar(o: RadarOptions): Mark[] {
     prepare(view) {
       const { ctx, dpr } = view;
       const { cx, cy, r } = disc(view);
-      const { ticks } = scale([0, hi], [0, hi], { length: r / dpr, horizontal: false });
+      const { ticks } = scale([0, hi], [0, hi], { length: r / dpr, horizontal: false, font: view.font });
       // The rim is drawn and given its value even where it has been thinned out of the ticks.
       const rings = [...new Set([...ticks.filter(t => t > 0), hi])];
       const lines = new Path();

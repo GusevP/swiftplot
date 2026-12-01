@@ -1,4 +1,4 @@
-import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
+import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import {
@@ -67,6 +67,8 @@ import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
 import {
   host,
+  uiHost,
+  other as framed,
   pixel,
   hover,
   touch,
@@ -4757,13 +4759,13 @@ test('a donut holds its own text or one of its total in the centre, and redraws 
 
 test('the centre text outranks a slice label it would cover, and is drawn over a pie with no hole', () => {
   const marks = (center?: string) => [arcs({ values: [1, 1], colors: [RED, BLUE], text: true, center })];
-  const plain = host();
+  const plain = uiHost();
   plot(plain, { ...pie, width: 300, height: 300, marks: marks() });
   expect(labelsOf(plain).map(d => d.textContent)).toEqual(['50%', '50%']);
-  const short = host();
+  const short = uiHost();
   plot(short, { ...pie, width: 300, height: 300, marks: marks('All') });
   expect(labelsOf(short).map(d => d.textContent)).toEqual(['All', '50%', '50%']);
-  const wide = host();
+  const wide = uiHost();
   plot(wide, { ...pie, width: 300, height: 300, marks: marks('wide enough to cover both') });
   expect(labelsOf(wide).map(d => d.textContent)).toEqual(['wide enough to cover both']);
 });
@@ -9675,7 +9677,7 @@ test('a rule draws its text wholly inside the plot or not at all, in either dire
     { mark: { x: 2 }, text: 'now', shown: true },
   ] as const;
   for (const c of cases) {
-    const el = host();
+    const el = uiHost();
     const [width, height] = ['width' in c ? c.width : 100, 'height' in c ? c.height : 100];
     const margin = 'margin' in c ? c.margin : ZONED.margin;
     plot(el, { ...RULED, width, height, margin, marks: [rule({ ...c.mark, color: BLUE, text: c.text })] });
@@ -14134,7 +14136,7 @@ test('bar text labels each upright bar above its end, a negative one below and a
 });
 
 test('a label on the tallest bar under a tight domain and a given top margin is drawn inside its end in white', () => {
-  const el = host();
+  const el = uiHost();
   plot(el, { ...frame, marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => 'top' })] });
   expect(barLabels(el)).toEqual([
     {
@@ -14215,7 +14217,7 @@ test('a narrow upright bar at a tight end of y, either sign, labels inside its e
 test('a lying bar at either end of x whose label has no room beside it in the plot labels inside its end in the text colour', () => {
   const text = 'a long lying bar label';
   const w = textWidth(text);
-  const el = host();
+  const el = uiHost();
   const chart = plotted(el, {
     width: 200,
     height: 100,
@@ -14284,7 +14286,7 @@ test('a stack gets one label, the net sum of its shown members, at the end its s
 test('a lying stack labels its net sum beside the end its sign points to, never inside its last member', () => {
   const text = (_: number, v: number) => `net ${v}`;
   const stacked = (hidden: string[]) => {
-    const el = host();
+    const el = uiHost();
     plot(el, {
       ...frame,
       width: 400,
@@ -14307,7 +14309,7 @@ test('a lying stack labels its net sum beside the end its sign points to, never 
 test('a lying bar labels inside its far end in white when it fits with 8 px to spare, else beside it', () => {
   const w = textWidth('label');
   const [fits, tight] = [Math.ceil(w) + 10, Math.floor(w) + 6];
-  const el = host();
+  const el = uiHost();
   plot(el, {
     ...frame,
     width: 200,
@@ -14355,7 +14357,7 @@ test('on a reversed value axis a bar labels and rounds the end its value reaches
   for (const lying of [false, true])
     for (const reversed of [false, true])
       for (const v of [5, -5]) {
-        const el = host();
+        const el = uiHost();
         const values: Axis = { domain: reversed ? [10, -10] : [-10, 10], label: '' };
         plot(el, {
           ...frame,
@@ -14437,4 +14439,270 @@ test('bars drawn by WebGL carry their labels too', () => {
     ['1', 70, 0, WHITE_TEXT],
     ['0.5', 30, 34, ''],
   ]);
+});
+
+const FIGTREE = new URL('../../../site/public/fonts/figtree-normal.woff2', import.meta.url).href;
+const UI = 'system-ui,sans-serif';
+const measured = (family: string, s: string, size = 12, doc = document) => {
+  const pen = doc.createElement('canvas').getContext('2d')!;
+  pen.font = `${size}px ${family}`;
+  return pen.measureText(s).width;
+};
+const widestIn = (family: string, labels: readonly string[], doc = document) =>
+  Math.max(...labels.map(s => measured(family, s, 12, doc)));
+/** A generic family whose width of these labels differs from system-ui's by at least one glyph; no named font is assumed. */
+const otherFamily = (labels: readonly string[]) =>
+  ['monospace', 'serif', 'cursive'].find(
+    f => Math.abs(widestIn(f, labels) - widestIn(UI, labels)) >= measured(UI, 'x'),
+  );
+const inFamily = (family: string, css = '') => {
+  const el = host();
+  el.style.cssText = css;
+  el.style.fontFamily = family;
+  return el;
+};
+const FRUIT = ['apple crumble', 'pears', 'quince jelly'];
+const fruity = (onLayout?: (l: Layout) => void): Options => ({
+  width: 300,
+  height: 200,
+  x: { domain: [0, 10], label: '' },
+  y: band({ label: '', categories: FRUIT }),
+  marks: [line({ x: [0, 10], y: [0, 2], color: RED, label: 'fruit' })],
+  onLayout,
+});
+const leftOf = (onLayout: ReturnType<typeof vi.fn>) => (onLayout.mock.lastCall![0] as Layout).margin.left;
+/** Every element with text of its own: a text node among its children. */
+const textLeaves = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('*')].filter(e =>
+    [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()),
+  );
+
+test("a chart's text is in its element's family: tick labels, legend, tooltip, labels and the table", ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const el = inFamily(family);
+  plot(el, {
+    ...fruity(),
+    marks: [...fruity().marks, labelled([{ x: 150, y: 100, text: 'note' }])],
+    use: [
+      legend(),
+      tooltip({ mode: 'x', title: String, value: String }),
+      table({ mode: 'x', title: String, value: String }),
+    ],
+  });
+  hover(el, 150, 100);
+  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  expect(tip.style.display).not.toBe('none');
+  const leaves = textLeaves(el);
+  for (const text of ['pears', 'fruit', 'note', 'View data'])
+    expect(leaves.map(e => e.textContent)).toContain(text);
+  expect(leaves.filter(e => tip.contains(e))).not.toEqual([]);
+  const want = getComputedStyle(el).fontFamily;
+  expect(want).not.toBe(getComputedStyle(uiHost()).fontFamily);
+  for (const e of leaves)
+    expect([e.textContent, getComputedStyle(e).fontFamily]).toEqual([e.textContent, want]);
+});
+
+test('margins, thinning and legend rows are measured in the family of the chart, and two charts with two fonts share no widths', ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const [a, b] = [vi.fn(), vi.fn()];
+  plot(inFamily(family), fruity(a));
+  plot(uiHost(), fruity(b));
+  expect(leftOf(a)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+  expect(leftOf(b)).toBe(14 + Math.ceil(widestIn(UI, FRUIT)));
+  expect(leftOf(a)).not.toBe(leftOf(b));
+
+  const names = Array.from({ length: 30 }, (_, i) => `name ${String.fromCharCode(97 + (i % 26))}${i}`);
+  const wide = otherFamily(names);
+  if (!wide) return skip('no generic family measures these names differently from system-ui here');
+  const count = (length: number, fam: string) =>
+    Math.ceil(
+      names.length / Math.ceil(names.length / Math.max(1, Math.floor(length / (widestIn(fam, names) + 16)))),
+    );
+  const thinned = (el: HTMLElement, width: number) => {
+    const onLayout = vi.fn();
+    plot(el, {
+      width,
+      height: 100,
+      x: band({ label: '', categories: names }),
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+      onLayout,
+    });
+    const { margin } = onLayout.mock.lastCall![0] as Layout;
+    return [
+      textLeaves(el).filter(e => names.includes(e.textContent!)).length,
+      width - margin.left - margin.right,
+    ] as const;
+  };
+  let width = 200;
+  for (; width <= 1000; width += 10) {
+    const [[shownOther, other], [shownUi, ui]] = [thinned(inFamily(wide), width), thinned(uiHost(), width)];
+    expect(shownOther).toBe(count(other, wide));
+    expect(shownUi).toBe(count(ui, UI));
+    if (shownOther !== shownUi) break;
+  }
+  expect(width, 'some width thins the two families differently').toBeLessThanOrEqual(1000);
+
+  const labels = ['alpha beta', 'gamma delta'];
+  const need = (fam: string) => 16 * 2 + 14 + labels.reduce((s, l) => s + measured(fam, l), 0);
+  const room = Math.round((need(family) + need(UI)) / 2) + 20;
+  const rows = (el: HTMLElement) => {
+    plot(el, {
+      width: room,
+      height: 200,
+      margin: { top: 10, right: 10, bottom: 10, left: 10 },
+      marks: labels.map(label => line({ x: [0, 1], y: [0, 1], color: RED, label })),
+      use: [legend()],
+    });
+    return new Set(entriesOf(el).map(e => e.getBoundingClientRect().top)).size;
+  };
+  expect(rows(inFamily(family))).toBe(need(family) <= room - 20 ? 1 : 2);
+  expect(rows(uiHost())).toBe(need(UI) <= room - 20 ? 1 : 2);
+});
+
+test('a chart in an iframe whose document alone has a font measures in that document', async () => {
+  const { view, doc, el } = await framed();
+  const face = new view.FontFace('OnlyThere', await (await fetch(FIGTREE)).arrayBuffer());
+  doc.fonts.add(face);
+  await face.load();
+  el.style.fontFamily = 'OnlyThere, monospace';
+  const onLayout = vi.fn();
+  plot(el, fruity(onLayout));
+  const there = widestIn('OnlyThere, monospace', FRUIT, doc);
+  expect(there).not.toBe(widestIn('OnlyThere, monospace', FRUIT));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(there));
+});
+
+test('--swiftplot-font-size sets the size of the text, the estimate and the label boxes; unset it is 12px as before', () => {
+  const sized = (css: string) => {
+    const el = inFamily(UI, css);
+    const onLayout = vi.fn();
+    plot(el, {
+      width: 300,
+      height: 200,
+      x: { domain: [0, 10], label: '' },
+      y: { domain: [0, 1000], label: '' },
+      marks: [labelled([{ x: 150, y: 100, text: 'note' }])],
+      onLayout,
+    });
+    const tick = textLeaves(el).find(e => e.textContent === '1000')!;
+    const note = textLeaves(el).find(e => e.textContent === 'note')!;
+    return {
+      left: leftOf(onLayout),
+      bottom: (onLayout.mock.lastCall![0] as Layout).margin.bottom,
+      size: getComputedStyle(tick).fontSize,
+      box: [parseFloat(note.style.top), parseFloat(note.style.lineHeight)],
+    };
+  };
+  expect(sized('--swiftplot-font-size: 14px')).toEqual({
+    left: 14 + Math.ceil((4 * 7 * 14) / 12),
+    bottom: 10 + Math.ceil((16 * 14) / 12),
+    size: '14px',
+    box: [expect.closeTo(100 - (8 * 14) / 12, 3), expect.closeTo((16 * 14) / 12, 3)],
+  });
+  const today = { left: 14 + 28, bottom: 26, size: '12px', box: [92, 16] };
+  expect(sized('')).toEqual(today);
+  expect(sized('font-size: 16px')).toEqual(today);
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect(sized('--swiftplot-font-size: 1.25em')).toEqual(today);
+  expect(sized('--swiftplot-font-size: 1.25em')).toEqual(today);
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn.mock.calls[0]![0]).toMatch(/--swiftplot-font-size "1.25em"/);
+  warn.mockRestore();
+
+  const onLayout = vi.fn();
+  plot(uiHost(), fruity(onLayout));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...FRUIT.map(textWidth))));
+});
+
+test('a page that sets no font gets its own default family in the chart, measured in it', () => {
+  const el = host();
+  const onLayout = vi.fn();
+  plot(el, fruity(onLayout));
+  const family = getComputedStyle(document.body).fontFamily;
+  expect(getComputedStyle(textLeaves(el).find(e => e.textContent === 'pears')!).fontFamily).toBe(family);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+});
+
+test('once a web font the chart asked for has loaded, the chart lays out once more, labels included, and not when no width changed', async () => {
+  const name = `Late${Math.random().toString(36).slice(2)}`;
+  const face = new FontFace(name, `url(${FIGTREE})`);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer());
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const text = 'fourteen chars';
+  const [late, fallback] = [measured(`${name}Probe`, text), measured('monospace', text)];
+  expect(late).toBeLessThan(fallback - 8);
+
+  const onLayout = vi.fn();
+  plot(inFamily(`${name}, monospace`), fruity(onLayout));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  const margin = { top: 10, right: 10, bottom: 10, left: 10 };
+  const ruled = inFamily(`${name}, monospace`);
+  plot(ruled, {
+    width: Math.round((late + fallback) / 2) + 20,
+    height: 100,
+    margin,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 10], label: '' },
+    marks: [rule({ y: 5, color: BLUE, text })],
+  });
+  expect(labelsOf(ruled).map(d => d.textContent)).toEqual([]);
+  const still = vi.fn();
+  plot(uiHost(), fruity(still));
+
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...FRUIT.map(s => measured(`${name}Probe`, s)))));
+  expect(labelsOf(ruled).map(d => d.textContent)).toEqual([text]);
+  expect(still).toHaveBeenCalledTimes(1);
+});
+
+test('toBlob draws the text in the family the chart inherits', async ({ skip }) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const el = inFamily(family);
+  const chart = plot(el, fruity());
+  const fonts: string[] = [];
+  const native = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font')!;
+  const spy = vi.spyOn(CanvasRenderingContext2D.prototype, 'font', 'set').mockImplementation(function (
+    this: CanvasRenderingContext2D,
+    v: string,
+  ) {
+    fonts.push(v);
+    native.set!.call(this, v);
+  });
+  await toBlob(chart);
+  spy.mockRestore();
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const f of fonts) expect(f).toContain(getComputedStyle(el).fontFamily);
+});
+
+test('update() with a new theme object reads the font again and lays out in it; one that changes nothing lays out nothing', ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const el = inFamily(family);
+  const onLayout = vi.fn();
+  const chart = plot(el, fruity(onLayout));
+  chart.update({ theme: { ...light } });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  el.style.fontFamily = UI;
+  el.style.setProperty('--swiftplot-font-size', '14px');
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+  chart.update({ theme: { ...light } });
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...FRUIT.map(s => measured(UI, s, 14)))));
+  expect(getComputedStyle(el.firstElementChild!).fontSize).toBe('14px');
 });

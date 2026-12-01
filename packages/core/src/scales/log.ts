@@ -1,5 +1,5 @@
 import { closed, fits, scale as linear, slot, spaced } from '../scale.js';
-import { widest as widestOf } from '../text.js';
+import { widest as widestOf, widthIn } from '../text.js';
 import type { Axis, Col, Resolved, Room, Span, Tick } from '../types.js';
 
 export type LogAxis = Axis & {
@@ -72,7 +72,11 @@ function resolve(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
       if (times === 1) powers.push(t);
     }
   }
-  const widest = (ts: Tick[]) => widestOf(ts.map(t => t.label));
+  const widest = (ts: Tick[]) =>
+    widestOf(
+      ts.map(t => t.label),
+      widthIn(room),
+    );
   const ordered = (ticks: Tick[]) => ({
     lo,
     hi,

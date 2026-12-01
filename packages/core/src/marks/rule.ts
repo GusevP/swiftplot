@@ -1,4 +1,3 @@
-import { textWidth } from '../text.js';
 import type { Col, Label, Mark, Prepared } from '../types.js';
 
 /** A line across the whole plot at each x or each y value, over the data and never a series. */
@@ -38,13 +37,14 @@ export function rule(o: RuleOptions): Mark {
     channels: { x: [], y: [] },
     // It paints nothing on a canvas: as a backdrop it holds no mark off the WebGL layer and fits no domain.
     backdrop: true,
-    prepare({ dpr, ox, kx, oy, ky, left, top, width: w, height: h }) {
+    prepare({ dpr, ox, kx, oy, ky, left, top, width: w, height: h, font }) {
       const at = 'x' in o ? o.x : o.y;
       const rules: NonNullable<Prepared['rules']> = [];
+      const half = ((8 * font.size) / 12) * dpr;
       const inPlot = ({ x, y, text, align }: Label) => {
-        const len = textWidth(text) * dpr;
+        const len = font.width(text) * dpr;
         const l = align === 'start' ? x : align === 'end' ? x - len : x - len / 2;
-        return l >= left && l + len <= left + w && y - 8 * dpr >= top && y + 8 * dpr <= top + h;
+        return l >= left && l + len <= left + w && y - half >= top && y + half <= top + h;
       };
       const labels: Label[] = [];
       const place = (...tries: Label[]) => {
