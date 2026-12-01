@@ -188,8 +188,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       (flat
         ? { text: o.text, at: x2, value: x2, from: x1 }
         : { text: o.text, at: y2, value: value ?? y2, from: own.y1 }));
-  // Upright: above the value end, or inside it in white where the chart or the plot's bottom has no
-  // room. Lying: inside the far end in white with 8 px to spare or where beside it leaves the plot.
+  // Upright: above the value end, or inside it where the chart or the plot's bottom has no room.
+  // Lying: inside the far end with 8 px to spare or where beside it leaves the plot. White only fits.
   const labelled = (view: View, box: Float64Array) => {
     const labels: Label[] = [];
     const { dpr, left, top, width, height } = view;
@@ -206,17 +206,15 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         if (end < left || end > left + width || y < top || y > top + height) continue;
         const w = textWidth(text);
         const beside = end + out * (w + 4) * dpr;
-        const inner =
-          (w + 8) * dpr <= Math.abs(end - (view.ox + from * view.kx)) ||
-          beside < left ||
-          beside > left + width;
+        const room = (w + 8) * dpr <= Math.abs(end - (view.ox + from * view.kx));
+        const inner = room || beside < left || beside > left + width;
         const x = end + (inner ? -out : out) * 4 * dpr;
         labels.push({
           x,
           y,
           text,
           align: inner === out > 0 ? 'end' : 'start',
-          color: inner ? '#fff' : undefined,
+          color: room ? '#fff' : undefined,
           priority: v,
         });
       } else {
@@ -225,11 +223,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         if (end < top || end > top + height || x < left || x > left + width) continue;
         const y = end - out * 8 * dpr;
         const off = y - 8 * dpr < 0 || y + 8 * dpr > top + height;
+        const room = Math.abs(end - (view.oy - from * view.ky)) >= 16 * dpr;
         labels.push({
           x,
           y: off ? end + out * 8 * dpr : y,
           text,
-          color: off ? '#fff' : undefined,
+          color: off && room ? '#fff' : undefined,
           priority: v,
         });
       }

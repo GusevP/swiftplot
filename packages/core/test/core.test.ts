@@ -14001,7 +14001,21 @@ test('a label on a negative bar at the bottom of the domain is drawn inside its 
   ]);
 });
 
-test('a lying bar at either end of x whose label has no room beside it in the plot labels inside its end', () => {
+test('a label on a short negative bar at a tight bottom sits inside its end in the text colour', () => {
+  const el = host();
+  const chart = plotted(el, {
+    width: 100,
+    height: 100,
+    x: frame.x,
+    y: { domain: [-0.1, 10], label: '' },
+    marks: [bar({ x1: [4], x2: [6], y: [-0.1], color: RED, text: () => 'low' })],
+  });
+  expect(barLabels(el)).toEqual([
+    expect.objectContaining({ text: 'low', top: 100 - chart.margin().bottom - 16, color: '' }),
+  ]);
+});
+
+test('a lying bar at either end of x whose label has no room beside it in the plot labels inside its end in the text colour', () => {
   const text = 'a long lying bar label';
   const w = textWidth(text);
   const el = host();
@@ -14016,8 +14030,8 @@ test('a lying bar at either end of x whose label has no room beside it in the pl
   expect(w + 8).toBeGreaterThan((200 - left - right) / 2);
   const near = (v: number) => expect.closeTo(v, 0);
   expect(barLabels(el).map(l => [l.text, l.left, l.color])).toEqual([
-    [text, near(200 - right - 4 - w), WHITE_TEXT],
-    [text, near(left + 4), WHITE_TEXT],
+    [text, near(200 - right - 4 - w), ''],
+    [text, near(left + 4), ''],
   ]);
 });
 
