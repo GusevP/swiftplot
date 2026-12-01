@@ -720,7 +720,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const wx = wholes.x;
     const y2Label = ys2 ? titleOf(o, 'y2') : '';
     const given = o.margin ?? {};
-    const wideX = widestOf([...xs.ticks, ...wx.ticks].map(t => t.label));
+    const wideX = deg ? widestOf([...xs.ticks, ...wx.ticks].map(t => t.label)) : 0;
     let widest = 0;
     if (given.left === undefined)
       for (const t of [...ys.ticks, ...wholes.y.ticks]) widest = Math.max(widest, textWidth(t.label));
@@ -742,18 +742,27 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // this is done for the whole domain's ticks, so the margins hold still as the window moves.
     const span = wx.hi - wx.lo || 1;
     // A rotated label reaches out on one side only, its length times the cosine. Its slot does not grow
-    // with the labels, so an inner one can reach past the end tick: the widest is taken at the end.
-    const edge = (t: { value: number; label: string } | undefined, side: number) =>
-      t && {
+    // with the labels, so an inner one can reach past the end tick: each tick binds at its own place.
+    type Edge = { u: number; half: number };
+    const edges = (ts: { value: number; label: string }[], side: number): Edge[] =>
+      ts.map(t => ({
         u: (t.value - wx.lo) / span,
-        half: deg ? (deg * side > 0 ? wideX * cos : 0) + 8 : t.label.length * 3.5 + 4,
-      };
-    const [a, b] = [edge(wx.ticks[0], -1), edge(wx.ticks.at(-1), 1)];
+        half: deg ? (deg * side > 0 ? textWidth(t.label) * cos : 0) + 8 : t.label.length * 3.5 + 4,
+      }));
+    const leftOf = (c: Edge, right: number) => (c.u < 1 ? (c.half - c.u * (W - right)) / (1 - c.u) : 0);
+    const rightOf = (c: Edge, left: number) => (c.u > 0 ? W - (W - c.half - (1 - c.u) * left) / c.u : 0);
+    const worst = (cs: Edge[], f: (c: Edge) => number) =>
+      cs.reduce<Edge | undefined>((p, c) => (p && f(p) >= f(c) ? p : c), undefined);
+    const ls = edges(deg ? wx.ticks : wx.ticks.slice(0, 1), -1);
+    const rs = edges(deg ? wx.ticks : wx.ticks.slice(-1), 1);
     const [freeLeft, freeRight] = [given.left === undefined, given.right === undefined];
-    const leftFor = (right: number) => (a && a.u < 1 ? (a.half - a.u * (W - right)) / (1 - a.u) : 0);
+    let a = worst(ls, c => leftOf(c, m.right));
+    const leftFor = (right: number) => (a ? leftOf(a, right) : 0);
     if (freeLeft) m.left = Math.max(m.left, leftFor(m.right));
+    const b = worst(rs, c => rightOf(c, m.left));
     if (freeRight && b && b.u > 0) {
-      m.right = Math.max(m.right, W - (W - b.half - (1 - b.u) * m.left) / b.u);
+      m.right = Math.max(m.right, rightOf(b, m.left));
+      a = worst(ls, c => leftOf(c, m.right));
       if (freeLeft && a && a.u !== b.u && leftFor(m.right) > m.left) {
         const p = a.half - a.u * W;
         const q = (1 - b.u) * W - b.half;
@@ -801,9 +810,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
       };
       for (const t of xs.ticks) {
         const x = xPx(t.value);
-        const w = textWidth(t.label);
-        const [l, r] = deg ? (deg < 0 ? [w * cos + 8, 8] : [8, w * cos + 8]) : [w / 2, w / 2];
-        if (xs !== wx && (x < l || x > W - r)) continue;
+        if (xs !== wx) {
+          const w = textWidth(t.label);
+          const [l, r] = deg ? (deg < 0 ? [w * cos + 8, 8] : [8, w * cos + 8]) : [w / 2, w / 2];
+          if (x < l || x > W - r) continue;
+        }
         text(
           t.label,
           x,

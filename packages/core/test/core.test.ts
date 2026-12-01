@@ -13776,6 +13776,31 @@ test('a short first category beside a long second one keeps every rotated label 
   }
 });
 
+test('a long rotated end label reaches inward from its own tick and leaves every slot standing', () => {
+  const long = wideLabel('long', 340);
+  const short = Array.from({ length: 11 }, (_, i) => `c${i}`);
+  for (const [rotate, categories] of [
+    [-45, [...short, long]],
+    [45, [long, ...short]],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      width: 600,
+      height: 400,
+      x: { ...band({ label: '', categories }), rotate },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const ticks = xTicksIn(el, categories);
+    expect(ticks.map(t => t.textContent)).toEqual(categories);
+    for (const t of ticks) {
+      const r = boxIn(el, t);
+      expect(r.left, t.textContent!).toBeGreaterThanOrEqual(0);
+      expect(r.right, t.textContent!).toBeLessThanOrEqual(600);
+    }
+  }
+});
+
 test('under a window a rotated edge label is dropped only when its turned text leaves the chart', () => {
   const categories = Array.from({ length: 20 }, (_, i) => `${'W'.repeat(8)}${i}`);
   for (const rotate of [-45, 45, -90]) {
