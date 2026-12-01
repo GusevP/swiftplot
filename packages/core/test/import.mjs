@@ -134,7 +134,6 @@ deepStrictEqual(
     'boxPlotChart',
     'candlestickChart',
     'comboChart',
-    'dropFallback',
     'equal',
     'fallback',
     'funnelChart',

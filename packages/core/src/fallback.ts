@@ -4,15 +4,22 @@ const installs = new WeakMap<Element, ((el: HTMLElement) => void) | undefined>()
 const windowOf = (el: Node) => (el.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
 
 /**
+ * Exported for `@swiftplot/react` and `@swiftplot/vue`; not part of the chart API.
+ *
  * Marks a host with no height of its own `data-swiftplot-fallback="fill"` when its parent has a height, else
  * `"fixed"`, for the host's CSS to give it 100% or 300 px. `install` is called once the host is marked `fill`, to
- * put that CSS in place before the second reading. A detached host is marked once it is laid out.
+ * put that CSS in place before the second reading. A detached host is marked once it is laid out;
+ * the function returned stops waiting for that.
  */
 export function fallback(el: HTMLElement, install?: (el: HTMLElement) => void) {
   const win = windowOf(el);
+  const drop = () => {
+    detached.get(win)?.unobserve(el);
+    installs.delete(el);
+  };
   let observer = detached.get(win);
   if (!el.isConnected) {
-    if (!win.ResizeObserver) return;
+    if (!win.ResizeObserver) return drop;
     if (!observer) {
       observer = new win.ResizeObserver(entries => {
         for (const { target } of entries)
@@ -22,9 +29,9 @@ export function fallback(el: HTMLElement, install?: (el: HTMLElement) => void) {
     }
     installs.set(el, install);
     observer.observe(el);
-    return;
+    return drop;
   }
-  dropFallback(el);
+  drop();
   const contain = el.style.contain;
   el.removeAttribute(FALLBACK);
   el.style.contain = 'size';
@@ -35,10 +42,5 @@ export function fallback(el: HTMLElement, install?: (el: HTMLElement) => void) {
     if (h === 'fill') install?.(el);
   }
   el.style.contain = contain;
-}
-
-/** Stops waiting for a detached host to be laid out. */
-export function dropFallback(el: HTMLElement) {
-  detached.get(windowOf(el))?.unobserve(el);
-  installs.delete(el);
+  return drop;
 }

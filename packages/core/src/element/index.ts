@@ -197,7 +197,10 @@ const make = () =>
           }
           this.#drop();
           [this.#easy, this.#kind, this.#host] = [easy, kind, host];
-          easy.overlay.append(this.#slot);
+          const o = easy.overlay;
+          o.append(this.#slot);
+          // Deliberate override: the chart asks the overlay whether it owns a hover or press, and contains() does not follow slots.
+          o.contains = n => HTMLElement.prototype.contains.call(o, n) || this.contains(n);
         }
         this.#applied = props;
         this.#shown = want;

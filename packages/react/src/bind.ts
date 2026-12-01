@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChartRef, Hover, Layout } from 'swiftplot';
-import { dropFallback, equal, fallback, plain } from 'swiftplot/charts';
+import { equal, fallback, plain } from 'swiftplot/charts';
 
 export type Mount<P> = (
   el: HTMLElement,
@@ -46,6 +46,7 @@ type Bound<P> = {
   attempted?: Props;
   sizing?: unknown[];
   children?: Children;
+  drop?: () => void;
 };
 type Key = [error: unknown, data: unknown, rest: unknown];
 
@@ -229,7 +230,7 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       const sizing = [width, height, className, id, style];
       const b = bound.current;
       if ((!b.chart || !equal(sizing, b.sizing)) && style?.height === undefined && height === undefined)
-        fallback(el, install);
+        b.drop = fallback(el, install);
       b.sizing = sizing;
       const failed = b.attempted && b.attempted !== b.applied;
       // After a failure only a change to a prop other than a callback is tried again; callbacks reach the last good chart.
@@ -269,9 +270,8 @@ export function bind<P extends Sized>(chart: Mount<P>) {
     // After the effect above, so a callback ref that exports at once gets the chart with these props.
     useImperativeHandle(ref, () => handle, [handle]);
     useLayout(() => {
-      const el = host.current!;
       return () => {
-        dropFallback(el);
+        bound.current.drop?.();
         bound.current.chart?.destroy();
         bound.current = {};
         store.clear('layout');

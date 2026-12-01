@@ -1,5 +1,5 @@
 import type { Hover, Layout } from 'swiftplot';
-import { dropFallback, equal, fallback, plain } from 'swiftplot/charts';
+import { equal, fallback, plain } from 'swiftplot/charts';
 import {
   defineComponent,
   effect,
@@ -242,6 +242,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       const attempted = shallowRef<Props>();
       let reported: Key | undefined;
       let sizing: unknown[] | undefined;
+      let drop: (() => void) | undefined;
       // emit calls a .once listener (onClickOnce, an attr) on its first emit only, for the life of the component.
       const fired = new Set<string>();
       const listens = (event: string) =>
@@ -287,7 +288,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         const style = hostStyle(attrs.style);
         const next = [props.width, props.height, attrs.class, attrs.id, style];
         if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height === undefined)
-          fallback(el, install);
+          drop = fallback(el, install);
         sizing = next;
         // width and height size the host only: the core measures it on both axes, so its ResizeObserver
         // follows whatever else resizes the host (min-/max-, !important, a parent, a media query).
@@ -348,7 +349,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         gone = true;
         // A Suspense boundary unmounted while pending never set the ref.
         if (!host.value) return;
-        dropFallback(host.value);
+        drop?.();
         bound?.destroy();
         bound = undefined;
       });
