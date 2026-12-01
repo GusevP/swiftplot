@@ -139,6 +139,7 @@ export const build: Build<CandlestickInput> = (p, { source: s, theme, memo }) =>
     },
     features,
     text: said,
+    rowOf: (_, row) => row,
     use: () => {
       ref.current = text;
       return install(features, said);

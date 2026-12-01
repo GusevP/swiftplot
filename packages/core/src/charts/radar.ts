@@ -80,6 +80,7 @@ export const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
     options: { ...sizeOf(p), theme, frame: 'polar', marks },
     features,
     text,
+    rowOf: (_, row) => row,
     use: () => {
       ref.current = shown;
       return install(features, text);

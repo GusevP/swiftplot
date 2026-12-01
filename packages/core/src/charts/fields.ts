@@ -25,6 +25,8 @@ export type Series = {
   low?: Col;
   high?: Col;
   yAxis?: 'y2';
+  /** The row of the data each row comes from; NaN where none does. */
+  rows: Col;
 };
 export type Assigned = {
   x: { label: string; kind: Kind | 'index'; categories?: string[] };
@@ -297,6 +299,7 @@ export function assign<R>(
     name: id,
     ...(label !== undefined && { label }),
     x: at(xs, rows),
+    rows,
     y: at(y, rows),
     ...(rColumn && { r: at(rColumn, rows) }),
     ...(bounds && { low: at(bounds.low, rows), high: at(bounds.high, rows) }),

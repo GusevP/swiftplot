@@ -77,7 +77,7 @@ import {
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
 import type { ColorScale } from '../src/scales/color.js';
-import type { Col, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
+import type { Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
@@ -8038,4 +8038,252 @@ test("toBlob takes an easy chart's handle, and exports the chart a feature toggl
   const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
   expect(png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2)).toEqual([255, 0, 0, 255]);
   await expect(toBlob(before)).rejects.toThrow(/not registered with this copy/);
+});
+
+type Got = {
+  key?: string;
+  group?: string;
+  row?: number;
+  source?: number;
+  x: number;
+  y: number;
+  value?: number;
+};
+type Handlers = { onClick: NonNullable<Base['onClick']>; onHover: NonNullable<Base['onHover']> };
+/** Every distinct hit that clicks across the chart give, after checking that hovers give the same ones. */
+const hitsOf = (draw: (el: HTMLElement, on: Handlers) => unknown): Got[] => {
+  const el = host();
+  const id = (h: Got) => `${h.key}/${h.row}/${h.source}`;
+  const [clicked, hovered] = [new Map<string, Got>(), new Set<string>()];
+  const got = (h: Hit & { mark: Mark }): Got => ({
+    key: h.mark.key,
+    group: h.mark.group,
+    row: h.row,
+    source: h.source,
+    x: h.x,
+    y: h.y,
+    value: h.value,
+  });
+  draw(el, {
+    onClick: h => h && clicked.set(id(got(h)), got(h)),
+    onHover: v => v?.hit && hovered.add(id(got(v.hit))),
+  });
+  for (let y = 1; y < 100; y += 3)
+    for (let x = 1; x < 100; x += 3) {
+      click(el, x, y);
+      hover(el, x, y);
+    }
+  expect([...hovered].sort()).toEqual([...clicked.keys()].sort());
+  return [...clicked.values()];
+};
+const sourcesOf = (hits: Got[]) => [...new Set(hits.map(h => h.source!))].sort((a, b) => a - b);
+
+test('scatterChart hits name their row in the data, with series, a missing x and an unsorted x', () => {
+  const data = [
+    { x: null, y: 9, s: 'a' },
+    { x: 3, y: 30, s: 'b' },
+    { x: 1, y: 10, s: 'a' },
+    { x: 2, y: 20, s: 'b' },
+    { x: 0, y: 0, s: 'a' },
+  ];
+  const hits = hitsOf((el, on) => scatterChart(el, { data, x: 'x', y: 'y', series: 's', ...BOX, ...on }));
+  for (const h of hits) expect(data[h.source!]).toEqual({ x: h.x, y: h.y, s: h.group });
+  expect(sourcesOf(hits)).toEqual([1, 2, 3, 4]);
+  expect(hits.some(h => h.row !== h.source)).toBe(true);
+
+  const pairs: [number, number][] = [
+    [2, 8],
+    [0, 2],
+    [1, 5],
+  ];
+  const paired = hitsOf((el, on) => scatterChart(el, { data: pairs, ...BOX, ...on }));
+  for (const h of paired) expect(pairs[h.source!]).toEqual([h.x, h.y]);
+  expect(sourcesOf(paired)).toEqual([0, 1, 2]);
+});
+
+test('barChart hits name their row in the data, dodged and stacked, the last row of a category winning', () => {
+  const data = [
+    { c: 'p', s: 'a', v: 1 },
+    { c: 'q', s: 'b', v: 2 },
+    { c: 'p', s: 'b', v: 3 },
+    { c: null, s: 'a', v: 9 },
+    { c: 'q', s: 'a', v: 4 },
+    { c: 'p', s: 'a', v: 5 },
+  ];
+  for (const stack of [false, true]) {
+    const hits = hitsOf((el, on) =>
+      barChart(el, { data, x: 'c', y: 'v', series: 's', stack, ...BOX, legend: false, ...on }),
+    );
+    for (const h of hits) {
+      const row = data[h.source!]!;
+      expect([row.c, row.s, row.v]).toEqual([['p', 'q'][h.row!], h.group, h.value ?? h.y]);
+    }
+    expect(sourcesOf(hits)).toEqual([1, 2, 4, 5]);
+  }
+
+  const columns = { c: [null, 'p', 'q'], v: [9, 1, 2] };
+  const wide = hitsOf((el, on) => barChart(el, { data: columns, x: 'c', y: 'v', ...BOX, ...on }));
+  for (const h of wide) expect([h.source, columns.v[h.source!]]).toEqual([h.row! + 1, h.y]);
+  expect(sourcesOf(wide)).toEqual([1, 2]);
+
+  const numbers = [5, 3, 8];
+  const listed = hitsOf((el, on) => barChart(el, { data: numbers, ...BOX, ...on }));
+  for (const h of listed) expect(numbers[h.source!]).toBe(h.y);
+  expect(sourcesOf(listed)).toEqual([0, 1, 2]);
+});
+
+test('comboChart bars give their row in the data as source, with a missing x', () => {
+  const data = { n: [null, 5, 1, null, 3], v: [1000, 50, 10, 1000, 30], w: [9, 5, 1, 9, 3] };
+  for (const stack of [false, true]) {
+    const hits = hitsOf((el, on) =>
+      comboChart(el, {
+        data,
+        x: 'n',
+        bars: 'v',
+        lines: 'w',
+        stack,
+        ...BOX,
+        legend: false,
+        xAxis: { domain: [0, 6] },
+        yAxis: { domain: [0, 50] },
+        ...on,
+      }),
+    );
+    for (const h of hits)
+      expect([h.source, data.n[h.source!], data.v[h.source!]]).toEqual([h.row, h.x, h.value ?? h.y]);
+    expect(sourcesOf(hits)).toEqual([1, 2, 4]);
+  }
+});
+
+test('pie, funnel, radial bar, radar and candlestick hits give the row they draw as source', () => {
+  const data = [
+    { name: 'a', n: 3 },
+    { name: 'b', n: 5 },
+    { name: 'c', n: 2 },
+  ];
+  for (const chart of [pieChart, funnelChart, radialBarChart]) {
+    const hits = hitsOf((el, on) =>
+      chart(el, { data, label: 'name', value: 'n', ...BOX, legend: false, ...on }),
+    );
+    for (const h of hits) expect(data[h.source!]!.name).toBe(['a', 'b', 'c'][h.row!]);
+    expect(sourcesOf(hits)).toEqual([0, 1, 2]);
+  }
+  const spokes = [
+    { k: 'a', p: 4, q: 1 },
+    { k: 'b', p: 4, q: 1 },
+    { k: 'c', p: 4, q: 1 },
+  ];
+  const radar = hitsOf((el, on) => radarChart(el, { data: spokes, x: 'k', y: ['p', 'q'], ...BOX, ...on }));
+  for (const h of radar) expect(h.source).toBe(h.row);
+  expect(sourcesOf(radar)).toEqual([0, 1, 2]);
+  const days = ['2024-01-01', '2024-01-02', '2024-01-03'];
+  const candles = days.map((day, i) => ({ day, open: i, close: i + 2, low: i - 1, high: i + 3 }));
+  const candle = hitsOf((el, on) => candlestickChart(el, { data: candles, x: 'day', ...BOX, ...on }));
+  for (const h of candle) expect(Date.parse(candles[h.source!]!.day)).toBe(h.x);
+  expect(sourcesOf(candle)).toEqual([0, 1, 2]);
+});
+
+test('a heatmap cell gives the row it shows, the last of those at the cell', () => {
+  const data = [
+    { x: 'a', y: 'u', v: 2 },
+    { x: 'a', y: 'u', v: 9 },
+    { x: null, y: 'u', v: 7 },
+    { x: 'b', y: 'u', v: 1 },
+  ];
+  let shown: Hover | undefined;
+  const hits = hitsOf((el, on) =>
+    heatmapChart(el, {
+      data,
+      ...BOX,
+      ...on,
+      onHover: v => {
+        on.onHover(v);
+        if (v?.hit?.row === 0) shown = v;
+      },
+    }),
+  );
+  expect(hits.map(h => [h.row, h.source]).sort((a, b) => a[0]! - b[0]!)).toEqual([
+    [0, 1],
+    [1, 3],
+  ]);
+  expect(shown?.hit).toMatchObject({ row: 0, source: 1 });
+});
+
+test('a sankey link gives its row in the data, counted with the rows dropped for a missing end; a node gives none', () => {
+  const data = [
+    { from: null, to: 'b', n: 5 },
+    { from: 'a', to: 'b', n: 3 },
+  ];
+  const hits = hitsOf((el, on) =>
+    sankeyChart(el, { data, source: 'from', target: 'to', value: 'n', ...BOX, ...on }),
+  );
+  expect(hits.filter(h => h.row! >= 2).map(h => h.source)).toEqual([1]);
+  const nodes = hits.filter(h => h.row! < 2);
+  expect(nodes.length).toBeGreaterThan(0);
+  for (const h of nodes) expect(h).toHaveProperty('source', undefined);
+});
+
+test('a histogram bin, a box plot group, a treemap and a sunburst node give no source', () => {
+  const tree = {
+    name: 'r',
+    children: [
+      { name: 'a', value: 1 },
+      { name: 'b', value: 2 },
+    ],
+  };
+  const charts: ((el: HTMLElement, on: Handlers) => unknown)[] = [
+    (el, on) => histogramChart(el, { data: [1, 1, 9], bins: 4, ...BOX, ...on }),
+    (el, on) =>
+      boxPlotChart(el, {
+        data: [
+          { g: 'a', v: 1 },
+          { g: 'a', v: 3 },
+          { g: 'b', v: 2 },
+        ],
+        x: 'g',
+        y: 'v',
+        ...BOX,
+        ...on,
+      }),
+    (el, on) => treemapChart(el, { data: tree, ...BOX, ...on }),
+    (el, on) => sunburstChart(el, { data: tree, ...BOX, ...on }),
+  ];
+  for (const draw of charts) {
+    const hits = hitsOf(draw);
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(h).toHaveProperty('source', undefined);
+  }
+});
+
+test('a row the data does not have gives no source, and spec() passes onClick and onHover as given', () => {
+  let answer: number | undefined;
+  const build: Build<ControllerProps & { data: number[] }> = (_, { theme }) => ({
+    options: {
+      ...SIZE,
+      theme,
+      marks: [dots({ key: 'd', x: [0, 1, 2], y: [0, 1, 2], r: [4, 4, 4], color: RED })],
+    },
+    features: null,
+    use: () => [],
+    rowOf: () => answer,
+  });
+  const onClick = vi.fn();
+  const el = host();
+  create(el, { data: [1, 2, 3], onClick }, build);
+  for (const [given, source] of [
+    [-1, undefined],
+    [3, undefined],
+    [1.5, undefined],
+    [Number.NaN, undefined],
+    [undefined, undefined],
+    [2, 2],
+  ] as const) {
+    answer = given;
+    click(el, 50, 50);
+    expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1 });
+    expect(onClick.mock.lastCall![0].source).toBe(source);
+  }
+
+  const [f, g] = [vi.fn(), vi.fn()];
+  expect(barChart.spec({ data: [1, 2], onClick: f, onHover: g })).toMatchObject({ onClick: f, onHover: g });
 });

@@ -32,6 +32,8 @@ export type Built = {
   use(): Feature[];
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
+  /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
+  rowOf?(mark: Mark, row: number): number | undefined;
 };
 export type Build<P> = (props: P, context: Context) => Built;
 export type EasyChart<P> = {
@@ -43,8 +45,15 @@ export type EasyChart<P> = {
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer'] as const;
-const CALLBACKS = ['onHiddenChange', 'onClick', 'onPointerChange'] as const;
-export const PASSED = new Set<string>([...STATE, ...CALLBACKS, 'onViewChange', 'onLayout', 'onHover']);
+const CALLBACKS = ['onHiddenChange', 'onPointerChange'] as const;
+export const PASSED = new Set<string>([
+  ...STATE,
+  ...CALLBACKS,
+  'onClick',
+  'onViewChange',
+  'onLayout',
+  'onHover',
+]);
 
 /** As the core keeps a mark: by key, type and options. */
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
@@ -119,10 +128,17 @@ export function create<P extends ControllerProps>(
   let applying = false;
   let pending: { layout?: Layout; hover?: Hover | null } = {};
   let hovered = false;
+  const sourced = <H extends { mark: Mark; row?: number }>(hit: H): H => {
+    const at = hit.row === undefined ? undefined : built.rowOf?.(hit.mark, hit.row);
+    return at !== undefined && Number.isInteger(at) && at >= 0 && at < read!.source.length
+      ? { ...hit, source: at }
+      : hit;
+  };
   const tell = (hover: Hover | null) => {
     hovered = !!hover;
-    props.onHover?.(hover);
+    props.onHover?.(hover?.hit ? { ...hover, hit: sourced(hover.hit) } : hover);
   };
+  const onClick: NonNullable<Options['onClick']> = (hit, at) => props.onClick?.(hit && sourced(hit), at);
   const onLayout = (layout: Layout) => {
     if (applying) pending.layout = layout;
     else props.onLayout?.(layout);
@@ -150,6 +166,7 @@ export function create<P extends ControllerProps>(
       onViewChange,
       onLayout: p.onLayout && onLayout,
       onHover: p.onHover && onHover,
+      onClick: p.onClick && onClick,
     };
     for (const k of CALLBACKS) w[k] = p[k];
     for (const k of STATE) if (p[k] !== undefined) w[k] = p[k];

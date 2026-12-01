@@ -923,7 +923,7 @@ test('@click gets the core payload; selected is a plain prop', () => {
   click(r.el, 50, 50);
   expect(onClick).toHaveBeenCalledOnce();
   const [hit, at] = onClick.mock.calls[0]!;
-  expect(hit).toMatchObject({ mark: expect.anything() });
+  expect(hit).toMatchObject({ mark: expect.anything(), row: 5, source: 5 });
   expect(at).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
 
   const { mount: chart, calls } = fake<Props & { selected?: unknown }>();

@@ -101,6 +101,7 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
     return {
       ...s,
       x: xs.get(s.x)!,
+      rows: Array.from(o, i => s.rows[i]!),
       ...columns(s, c => Float64Array.from(o, i => c[i]!)),
       ...(keep && { order: o }),
     };
@@ -117,7 +118,7 @@ function laid(ys: Series[], order: ArrayLike<number>, x: Col): Series[] {
       for (let i = 0; i < slots.length; i++) out[slots[i]!] = c[i]!;
       return out;
     };
-    return { ...s, x, ...columns(s, lay) };
+    return { ...s, x, rows: lay(s.rows), ...columns(s, lay) };
   });
 }
 
@@ -612,6 +613,11 @@ export function xy(
       },
       features,
       text: said,
+      rowOf: (m, row) => {
+        const i = ys.findIndex(r => m.key === `series:${r.name}`);
+        // A combo's bars already number their rows as the data does.
+        return i < 0 ? undefined : combo && barred(i) ? row : ys[i]!.rows[row];
+      },
       use: () => {
         ref.current = text;
         const drawn = install(features, said);

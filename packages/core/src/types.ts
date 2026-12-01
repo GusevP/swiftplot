@@ -27,6 +27,11 @@ export type Hit = {
   value?: number;
   /** Which row of the mark was hit, when it draws one shape per row. */
   row?: number;
+  /**
+   * On an easy chart, the index in `data` (for columns, into the columns) of the one row that was hit;
+   * undefined where what was hit stands for no single row, such as a histogram bin or a stack's total.
+   */
+  source?: number;
   /** The colour of what was hit, where the rows of a mark differ in colour and are not its entries. */
   color?: string;
 };

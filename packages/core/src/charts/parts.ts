@@ -102,6 +102,7 @@ function parts<P>(
       },
       features,
       text,
+      rowOf: (_, row) => row,
       use: () => {
         ref.current = shown;
         return install(features, text);

@@ -177,6 +177,7 @@ test('types: children is a function of the layout and the hover on Plot and on a
       {(layout, hover) => {
         expectTypeOf(layout).toEqualTypeOf<Layout>();
         expectTypeOf(hover).toEqualTypeOf<Hover | null>();
+        expectTypeOf(hover?.hit?.source).toEqualTypeOf<number | undefined>();
         expectTypeOf(layout.xPx).toEqualTypeOf<((x: number) => number) | undefined>();
         return <b style={{ left: layout.xPx?.(1) }}>{hover?.hit?.row}</b>;
       }}

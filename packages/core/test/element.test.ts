@@ -770,3 +770,23 @@ test('onLayout and onHover given in spec.props are called, and a spec attribute 
   expect(onLayout).not.toHaveBeenCalled();
   expect(onHover).not.toHaveBeenCalled();
 });
+
+test('<swift-plot> hands onClick the row of the data a bar draws as source', () => {
+  define({ bar: barChart });
+  const el = element();
+  const onClick = vi.fn();
+  el.spec = {
+    chart: 'bar',
+    props: {
+      data: { c: [null, 'p', 'q'], v: [9, 1, 2] },
+      x: 'c',
+      y: 'v',
+      animate: false,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      yAxis: { domain: [0, 2] },
+      onClick,
+    },
+  };
+  sendUnder(el, 'click', 300, 280);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1, source: 2 });
+});

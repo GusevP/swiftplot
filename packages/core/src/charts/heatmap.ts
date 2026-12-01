@@ -14,7 +14,14 @@ type HeatmapInput = Base &
   HeatmapFields<never> &
   Pick<HeatmapProps<undefined>, 'color' | 'xAxis' | 'yAxis'> & { data?: unknown };
 type Side = { label: string; categories: string[] };
-type Picked = { x: Side; y: Side; label: string; values: Col; some: boolean };
+type Picked = {
+  x: Side;
+  y: Side;
+  label: string;
+  values: Col;
+  some: boolean;
+  rowOf: (cell: number) => number | undefined;
+};
 
 const NAME = 'heatmapChart';
 const MAX_CELLS = 10_000_000;
@@ -65,15 +72,22 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
       `a grid of ${formatNumber(columns.size)} columns by ${formatNumber(rows.size)} rows is over the limit of ${formatNumber(MAX_CELLS)} cells`,
       'x and y as fields with fewer distinct values',
     );
+  const cellOf = (i: number) => rows.get(ys.values[i]!)! * columns.size + columns.get(xs.values[i]!)!;
   const cells = new Float64Array(columns.size * rows.size).fill(Number.NaN);
-  for (const i of kept)
-    cells[rows.get(ys.values[i]!)! * columns.size + columns.get(xs.values[i]!)!] = values[i]!;
+  for (const i of kept) cells[cellOf(i)] = values[i]!;
+  // Made on the first hit rather than beside cells, which may be millions long.
+  let owners: Map<number, number> | undefined;
+  const rowOf = (cell: number) => {
+    owners ??= new Map(kept.map(i => [cellOf(i), i]));
+    return owners.get(cell);
+  };
   return {
     x: across,
     y: up,
     label: typeof value === 'string' ? value : 'value',
     values: cells,
     some: cells.some(Number.isFinite),
+    rowOf,
   };
 }
 
@@ -139,6 +153,7 @@ export const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
     },
     features,
     text,
+    rowOf: (_, row) => picked?.rowOf(row),
     use: () => {
       ref.current = shown;
       return install(features, text);

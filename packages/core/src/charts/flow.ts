@@ -15,7 +15,7 @@ type LinkFields<R> = { source?: Field<R>; target?: Field<R>; value?: Field<R> };
 type SankeyInput = Base &
   LinkFields<never> &
   Pick<SankeyProps<undefined>, 'blend' | 'text'> & { data?: unknown };
-type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array };
+type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array; rows: number[] };
 type TreeInput = Base & Pick<TreemapProps, 'data' | 'shade' | 'text'>;
 type Tree = TreeColumns & { branches: number; totals: Float64Array };
 
@@ -84,10 +84,13 @@ function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
   const [source, target] = ends;
   const [sourceName, targetName] = [namer(source), namer(target)];
   const list: Parameters<typeof fromLinks>[0] = [];
+  const rows: number[] = [];
   for (let i = 0; i < s.length; i++) {
     const [a, b] = [source.values[i]!, target.values[i]!];
-    if (Number.isFinite(a) && Number.isFinite(b))
+    if (Number.isFinite(a) && Number.isFinite(b)) {
       list.push({ source: sourceName(a), target: targetName(b), value: values[i]! });
+      rows.push(i);
+    }
   }
   const flow = fromLinks(list);
   const [out, into] = [new Float64Array(flow.nodes.length), new Float64Array(flow.nodes.length)];
@@ -99,6 +102,7 @@ function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
     ...flow,
     label: typeof value === 'string' ? value : 'value',
     totals: out.map((v, i) => Math.max(v, into[i]!)),
+    rows,
   };
 }
 
@@ -158,6 +162,8 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) =
     options: { ...sizeOf(p), theme, frame: 'blank', marks },
     features,
     text,
+    // A link's row follows the nodes' rows; a node stands for no one row.
+    rowOf: (_, row) => picked?.rows[row - picked.nodes.length],
     use: () => {
       ref.current = shown;
       return install(features, text);
