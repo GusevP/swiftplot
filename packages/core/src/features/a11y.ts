@@ -131,7 +131,7 @@ export function accessible(t: Grouped): Feature {
       if (named && label !== undefined) lines.unshift(label);
       if (t.mode === 'x' && passed && passed[0] <= passed[1]) {
         const on = chart.yAxis(k);
-        const format = (v: number) => t.value(v, on, label!, k.group ?? label!);
+        const format = (v: number) => t.value(v, on, label!, k.group ?? label!, -1);
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
       }
       at = { k, row };

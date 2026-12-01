@@ -5157,6 +5157,15 @@ test('a cumulative chart gives each of two rows at one x its own change, in the 
   expect(said(el)).toEqual(['1', 'v: 5 (+3)']);
 });
 
+test('a cumulative chart reads no change beside the running totals a page step passes over', async () => {
+  const el = host();
+  const data = Array.from({ length: 41 }, (_, x) => ({ x, v: x + 1 }));
+  lineChart(el, { ...A11Y_BOX, data, x: 'x', y: 'v', cumulative: true });
+  groupOf(el).focus();
+  await keys('{Home}', '{PageUp}');
+  expect(said(el)).toEqual(['4', 'v: 15 (+5)', 'v, passed over: 3 to 10']);
+});
+
 test('a cumulative wide chart snaps to the x column its series share without building a union', () => {
   const el = host();
   const sort = vi.spyOn(Float64Array.prototype, 'sort');
