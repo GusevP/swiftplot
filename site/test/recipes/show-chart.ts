@@ -1,45 +1,7 @@
-import { Ajv2020, type ErrorObject } from 'ajv/dist/2020';
-import { jsonSchema, tool, type JSONSchema7, type UIToolInvocation } from 'ai';
-import type { ComponentType } from 'react';
+import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js';
+import { jsonSchema, tool, type JSONSchema7 } from 'ai';
 import type { Spec } from 'swiftplot/element';
-import schema from 'swiftplot/schema.json';
-import {
-  AreaChart,
-  BarChart,
-  BoxPlotChart,
-  CandlestickChart,
-  ComboChart,
-  FunnelChart,
-  HeatmapChart,
-  HistogramChart,
-  LineChart,
-  PieChart,
-  RadarChart,
-  RadialBarChart,
-  SankeyChart,
-  ScatterChart,
-  SunburstChart,
-  TreemapChart,
-} from '@swiftplot/react';
-
-const charts = {
-  line: LineChart,
-  area: AreaChart,
-  bar: BarChart,
-  scatter: ScatterChart,
-  pie: PieChart,
-  funnel: FunnelChart,
-  radialBar: RadialBarChart,
-  radar: RadarChart,
-  heatmap: HeatmapChart,
-  histogram: HistogramChart,
-  boxPlot: BoxPlotChart,
-  candlestick: CandlestickChart,
-  combo: ComboChart,
-  sankey: SankeyChart,
-  treemap: TreemapChart,
-  sunburst: SunburstChart,
-} as Record<string, ComponentType<Record<string, unknown>>>;
+import schema from 'swiftplot/schema.json' with { type: 'json' };
 
 const ajv = new Ajv2020().addSchema(schema, 'swiftplot');
 const envelope: JSONSchema7 = {
@@ -84,9 +46,3 @@ export const showChart = tool({
   }),
   execute: async spec => spec,
 });
-
-export function ChartPart({ part }: { part: UIToolInvocation<typeof showChart> }) {
-  if (part.state !== 'output-available') return null;
-  const Chart = charts[part.output.chart]!;
-  return <Chart {...part.output.props} />;
-}

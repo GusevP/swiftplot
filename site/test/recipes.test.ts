@@ -2,22 +2,24 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { JSONUIProvider, Renderer } from '@json-render/react';
 import { generateText } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import Ajv2020 from 'ajv/dist/2020';
+import { build, type Rolldown } from 'vite';
 import { act, createElement as h, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import schema from '../../packages/core/schema.json';
-import { ChartPart, showChart } from './recipes/ai-sdk';
+import { ChartPart } from './recipes/chart-part';
+import { showChart } from './recipes/show-chart';
 import { catalog, registry } from './recipes/json-render';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const recipes = { 'json-render': 'json-render.tsx', 'ai-sdk': 'ai-sdk.tsx' };
+const recipes = { 'json-render': ['json-render.tsx'], 'ai-sdk': ['show-chart.ts', 'chart-part.tsx'] };
 const kinds = { LineChart: 'line', AreaChart: 'area', BarChart: 'bar', PieChart: 'pie' } as const;
 type Json = { [key: string]: unknown };
 const defs = schema.$defs as Record<string, Json>;
@@ -51,6 +53,11 @@ function propertySets(def: Json): Json[] {
   return [def, ...branches].flatMap(d => (d.properties ? [d.properties as Json] : []));
 }
 
+function requiredProps(def: Json): string[] {
+  const branches = (def.anyOf ?? []) as Json[];
+  return [def, ...branches].flatMap(d => (d.required ?? []) as string[]);
+}
+
 function enums(node: unknown): unknown[] {
   if (!node || typeof node !== 'object') return [];
   const own = Array.isArray((node as Json).enum) ? ((node as Json).enum as unknown[]) : [];
@@ -69,10 +76,11 @@ test(
   'each guide shows its recipe file as it is, and the recipes type-check against the pinned versions',
   { timeout: 120_000 },
   () => {
-    for (const [guide, file] of Object.entries(recipes)) {
+    for (const [guide, files] of Object.entries(recipes)) {
       const mdx = readFileSync(join(import.meta.dirname, `../src/content/guides/${guide}.mdx`), 'utf8');
-      const fences = [...mdx.matchAll(/^```tsx\n([\s\S]*?)^```$/gm)].map(([, source]) => source);
-      expect(fences, guide).toContain(readFileSync(join(import.meta.dirname, 'recipes', file), 'utf8'));
+      const fences = [...mdx.matchAll(/^```tsx?\n([\s\S]*?)^```$/gm)].map(([, source]) => source);
+      for (const file of files)
+        expect(fences, file).toContain(readFileSync(join(import.meta.dirname, 'recipes', file), 'utf8'));
     }
 
     const root = join(import.meta.dirname, '../.recipes-check/');
@@ -80,7 +88,7 @@ test(
     mkdirSync(root);
     writeFileSync(
       `${root}control.ts`,
-      "import { catalog } from '../test/recipes/json-render';\nimport { showChart } from '../test/recipes/ai-sdk';\ncatalog.nope;\nshowChart.nope;\n",
+      "import { catalog } from '../test/recipes/json-render';\nimport { showChart } from '../test/recipes/show-chart';\ncatalog.nope;\nshowChart.nope;\n",
     );
     writeFileSync(
       `${root}tsconfig.json`,
@@ -95,7 +103,10 @@ test(
             '@swiftplot/react': ['../../packages/react/src/index.ts'],
           },
         },
-        include: ['control.ts', ...Object.values(recipes).map(file => `../test/recipes/${file}`)],
+        include: [
+          'control.ts',
+          ...Object.values(recipes).flatMap(files => files.map(file => `../test/recipes/${file}`)),
+        ],
       }),
     );
     const run = spawnSync(
@@ -125,8 +136,9 @@ describe('the json-render entries', () => {
         const allowed = new Set(owned.flatMap(enums));
         for (const value of enums(shape)) expect(allowed, `${prop}: ${String(value)}`).toContain(value);
       }
-      const required = (props.required ?? []) as string[];
-      for (const prop of (defs[kind]!.required ?? []) as string[]) expect(required).toContain(prop);
+      const needed = requiredProps(defs[kind]!);
+      expect(needed, `required props of $defs/${kind}`).toEqual([]);
+      expect(props.required ?? []).toEqual(expect.arrayContaining(needed));
     },
   );
 
@@ -161,6 +173,23 @@ test('the AI SDK message part draws the chart of the tool output', () => {
   );
   expect(r.el.textContent).toContain('February');
   r.unmount();
+});
+
+test('the AI SDK message part bundles without ajv or the schema', async () => {
+  const out = (await build({
+    configFile: false,
+    logLevel: 'silent',
+    oxc: { jsx: { runtime: 'automatic' } },
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: join(import.meta.dirname, 'recipes/chart-part.tsx'), formats: ['es'] },
+      rollupOptions: { external: id => !id.startsWith('.') && !isAbsolute(id) },
+    },
+  })) as Rolldown.RolldownOutput[];
+  const code = out[0]!.output.map(o => (o.type === 'chunk' ? o.code : '')).join('');
+  expect(code).toContain('@swiftplot/react');
+  expect(code).not.toMatch(/ajv|schema\.json|show-chart/);
 });
 
 describe('the AI SDK tool', () => {

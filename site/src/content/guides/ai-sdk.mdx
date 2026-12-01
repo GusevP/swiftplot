@@ -17,7 +17,7 @@ below is a tool, `showChart`, whose input is an easy chart as JSON, and the part
 npm i swiftplot @swiftplot/react ai ajv
 ```
 
-## The tool and the part
+## The tool
 
 The input is `{ chart, props }`, the shape `swiftplot/schema.json` describes: `chart` names one of the sixteen easy
 charts and `#/$defs/<chart>` holds its props. The schema the model sees leaves `props` open, which keeps every request
@@ -26,49 +26,13 @@ small; the whole schema is about 160 KB. The AI SDK checks an input only through
 not a chart, such as one with a prop the chart does not have, becomes a tool error that names it, and the model can
 correct the call.
 
-```tsx
-import { Ajv2020, type ErrorObject } from 'ajv/dist/2020';
-import { jsonSchema, tool, type JSONSchema7, type UIToolInvocation } from 'ai';
-import type { ComponentType } from 'react';
-import type { Spec } from 'swiftplot/element';
-import schema from 'swiftplot/schema.json';
-import {
-  AreaChart,
-  BarChart,
-  BoxPlotChart,
-  CandlestickChart,
-  ComboChart,
-  FunnelChart,
-  HeatmapChart,
-  HistogramChart,
-  LineChart,
-  PieChart,
-  RadarChart,
-  RadialBarChart,
-  SankeyChart,
-  ScatterChart,
-  SunburstChart,
-  TreemapChart,
-} from '@swiftplot/react';
+The tool runs on the server, so keep it in a module of its own, `show-chart.ts`, that only the server imports:
 
-const charts = {
-  line: LineChart,
-  area: AreaChart,
-  bar: BarChart,
-  scatter: ScatterChart,
-  pie: PieChart,
-  funnel: FunnelChart,
-  radialBar: RadialBarChart,
-  radar: RadarChart,
-  heatmap: HeatmapChart,
-  histogram: HistogramChart,
-  boxPlot: BoxPlotChart,
-  candlestick: CandlestickChart,
-  combo: ComboChart,
-  sankey: SankeyChart,
-  treemap: TreemapChart,
-  sunburst: SunburstChart,
-} as Record<string, ComponentType<Record<string, unknown>>>;
+```ts
+import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js';
+import { jsonSchema, tool, type JSONSchema7 } from 'ai';
+import type { Spec } from 'swiftplot/element';
+import schema from 'swiftplot/schema.json' with { type: 'json' };
 
 const ajv = new Ajv2020().addSchema(schema, 'swiftplot');
 const envelope: JSONSchema7 = {
@@ -113,6 +77,54 @@ export const showChart = tool({
   }),
   execute: async spec => spec,
 });
+```
+
+## The part
+
+The page draws the tool's output with `ChartPart`. It imports the tool's type alone, so neither ajv nor the schema
+reaches the browser:
+
+```tsx
+import type { UIToolInvocation } from 'ai';
+import type { ComponentType } from 'react';
+import {
+  AreaChart,
+  BarChart,
+  BoxPlotChart,
+  CandlestickChart,
+  ComboChart,
+  FunnelChart,
+  HeatmapChart,
+  HistogramChart,
+  LineChart,
+  PieChart,
+  RadarChart,
+  RadialBarChart,
+  SankeyChart,
+  ScatterChart,
+  SunburstChart,
+  TreemapChart,
+} from '@swiftplot/react';
+import type { showChart } from './show-chart';
+
+const charts = {
+  line: LineChart,
+  area: AreaChart,
+  bar: BarChart,
+  scatter: ScatterChart,
+  pie: PieChart,
+  funnel: FunnelChart,
+  radialBar: RadialBarChart,
+  radar: RadarChart,
+  heatmap: HeatmapChart,
+  histogram: HistogramChart,
+  boxPlot: BoxPlotChart,
+  candlestick: CandlestickChart,
+  combo: ComboChart,
+  sankey: SankeyChart,
+  treemap: TreemapChart,
+  sunburst: SunburstChart,
+} as Record<string, ComponentType<Record<string, unknown>>>;
 
 export function ChartPart({ part }: { part: UIToolInvocation<typeof showChart> }) {
   if (part.state !== 'output-available') return null;

@@ -4,6 +4,7 @@ import { schema } from '@json-render/react/schema';
 import { AreaChart, BarChart, LineChart, PieChart } from '@swiftplot/react';
 import { z } from 'zod';
 
+// z.any(), not z.unknown(): the charts' y and value take only a field whose values are numbers.
 const data = z
   .array(z.record(z.string(), z.any()))
   .describe('The rows, one object of numbers and text each, such as { "month": "Jan", "sales": 120 }.');
