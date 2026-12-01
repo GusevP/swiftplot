@@ -8207,6 +8207,10 @@ test('a heatmap cell gives the row it shows, the last of those at the cell', () 
     [1, 3],
   ]);
   expect(shown?.hit).toMatchObject({ row: 0, source: 1 });
+  const el = host();
+  heatmapChart(el, { data, ...BOX, legend: false });
+  hover(el, 25, 50);
+  expect(tipRows(el)).toEqual(['a · u · v: 9']);
 });
 
 test('a sankey link gives its row in the data, counted with the rows dropped for a missing end; a node gives none', () => {

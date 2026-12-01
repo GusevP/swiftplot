@@ -1022,6 +1022,21 @@ test('a hovered dot shows the overlay tooltip at its anchor until the pointer le
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
 });
 
+test('a hit given to children names its row in data, counted with a row the chart drops', () => {
+  const data = [{ x: Number.NaN, a: 0.5 }, ...rows(() => 0.5)];
+  const r = mount(
+    h(ScatterChart<Row[]>, {
+      data,
+      width: 200,
+      height: 100,
+      ...look,
+      children: (_: Layout, hover: Hover | null) => h('s', null, String(hover?.hit?.source)),
+    }),
+  );
+  point(r.el, 103, 52);
+  expect(r.el.querySelector('s')!.textContent).toBe('6');
+});
+
 test('with children the app still gets its own onLayout and onHover, the latest ones', () => {
   const [first, second] = [0, 1].map(() => ({ onLayout: vi.fn(), onHover: vi.fn() }));
   const marks = dot();

@@ -1458,6 +1458,18 @@ test('a hovered dot shows the slot tooltip at its anchor until the pointer leave
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
 });
 
+test('a hit given to the slot names its row in data, counted with a row the chart drops', async () => {
+  const data = [{ x: Number.NaN, a: 0.5 }, ...rows(() => 0.5)];
+  const r = slotted(
+    ScatterChart,
+    () => ({ data, ...size, ...look }),
+    () => ({ default: ({ hover: at }: Scope) => h('s', String(at?.hit?.source)) }),
+  );
+  await nextTick();
+  await point(r.el, 103, 52);
+  expect(r.el.querySelector('s')!.textContent).toBe('6');
+});
+
 test('@layout and @hover fire while bound, with a slot and without one', async () => {
   const marks = dot();
   for (const slots of [undefined, { default: marked }]) {
