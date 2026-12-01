@@ -222,7 +222,7 @@
           "type": "boolean"
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -311,7 +311,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -1241,7 +1241,7 @@
           "type": "boolean"
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -1330,7 +1330,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -2166,7 +2166,7 @@
           "type": "boolean"
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -2255,7 +2255,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -3158,7 +3158,7 @@
           "type": "boolean"
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -3247,7 +3247,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -5376,7 +5376,7 @@
           "type": "boolean"
         },
         "xAxis": {
-          "description": "The x axis, which names every column. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "The x axis, which names every column. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -5398,7 +5398,7 @@
           ]
         },
         "yAxis": {
-          "description": "The y axis, which names every row of the grid. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "The y axis, which names every row of the grid. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -5476,7 +5476,7 @@
           "type": "boolean"
         },
         "yAxis": {
-          "description": "The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -5743,7 +5743,7 @@
           }
         },
         "xAxis": {
-          "description": "Settings for the x axis of the values counted. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "Settings for the x axis of the values counted. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6099,7 +6099,7 @@
           ]
         },
         "xAxis": {
-          "description": "The x axis, which names every box. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "The x axis, which names every box. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6121,7 +6121,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6286,7 +6286,7 @@
           "type": "boolean"
         },
         "xAxis": {
-          "description": "The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6375,7 +6375,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6726,7 +6726,7 @@
           "type": "boolean"
         },
         "xAxis": {
-          "description": "Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown.",
+          "description": "Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6815,7 +6815,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis; a log scale is for lines alone. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown.",
+          "description": "Settings for the y axis; a log scale is for lines alone. `false` hides it: no tick text or title, no grid lines except on horizontal bars, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
