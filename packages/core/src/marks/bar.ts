@@ -50,9 +50,9 @@ export type BarOptions = Common & {
             }
         ) & { stack?: never; dodge?: never; width?: never })
     | ({
-        /** The place of each bar's category on a band axis. */
+        /** The place of each bar's category on a band axis; with `horizontal`, each bar's value. */
         x: Col;
-        /** Each bar's value. */
+        /** Each bar's value; with `horizontal`, the place of each bar's category on a band axis. */
         y: Col;
         /** How much of the category axis the bars of one place take together, in data units. @default 0.8 */
         width?: number;
@@ -174,7 +174,7 @@ export function bar(o: BarOptions): Mark {
       key:
         a.stack !== undefined
           ? stackKey(a.horizontal ? 'bar:lying' : 'bar', a)
-          : `bar:dodge:${a.horizontal ? 'lying:' : ''}${a.dodge}`,
+          : `${a.horizontal ? 'bar:lying' : 'bar'}:dodge:${a.dodge}`,
       lay: members => arranged(members.map(k => k.options as Arranged)),
     },
   };

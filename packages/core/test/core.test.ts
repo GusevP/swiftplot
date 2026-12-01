@@ -9175,6 +9175,24 @@ test('a gap comes off the height of lying dodged bars, the far edge of each', ()
   ]);
 });
 
+test('an upright dodge named lying:d and a lying dodge named d are laid out apart, each on its own axis', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 0.5], label: '' },
+    y: { domain: [-0.5, 0.5], label: '' },
+    marks: [
+      bar({ x: [0], y: [0.5], dodge: 'lying:d', color: RED }),
+      bar({ x: [0.5], y: [0], dodge: 'd', horizontal: true, color: BLUE }),
+    ],
+  });
+  expect([pixel(el, 20, 25), pixel(el, 75, 75), pixel(el, 20, 75)]).toEqual([
+    RED_PIXEL,
+    BLUE_PIXEL,
+    [0, 0, 0, 0],
+  ]);
+});
+
 test('a lying dodged or stacked bar answers hit, row and select for the bar under the pointer', () => {
   const cases = [
     [{ dodge: 'd' }, [30, 15], { x: 0.6, y: 1.2 }, [15, 65]],
