@@ -134,13 +134,6 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       return { marks, xs, at, n: xs.length };
     };
 
-    const cellsOf = (marks: Mark[], at: number[], r: number) => {
-      if (t.mode !== 'nearest') return [];
-      const k = marks[at[2 * r]!]!;
-      const placed = chart.row(k, at[2 * r + 1]!);
-      return placed ? nearest(chart, t, { ...placed, mark: k }).cells() : [];
-    };
-
     const lines = (from: number, to: number): [string[], string[][]] => {
       const { marks, xs, at } = rows!;
       const body: string[][] = [];
@@ -162,7 +155,8 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       const place = (r: number, line: string[] = []) => {
         const k = marks[at[2 * r]!]!;
         const seen = new Map<string, number>();
-        const cells = cellsOf(marks, at, r);
+        const placed = chart.row(k, at[2 * r + 1]!);
+        const cells = placed ? nearest(chart, t, { ...placed, mark: k }).cells() : [];
         const own = cells.findLastIndex(c => c.header === k.label);
         for (const [i, c] of cells.entries()) {
           const n = seen.get(c.header) ?? 0;

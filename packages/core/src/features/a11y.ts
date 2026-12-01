@@ -171,8 +171,9 @@ export function accessible(t: Grouped): Feature {
       ringX = p.px;
       Object.assign(ring.style, { left: `${p.px}px`, top: `${p.py}px`, borderColor: chart.theme().text });
       const lines = heard(p.mark, p.row);
-      if (lines.join('\n') === said) return;
-      said = lines.join('\n');
+      const text = lines.join('\n');
+      if (text === said) return;
+      said = text;
       tell(lines);
     };
     const across = (list: Mark[], s: number, dir: 1 | -1, px: number) => {

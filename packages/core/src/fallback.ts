@@ -1,7 +1,8 @@
+import { windowOf } from './color.js';
+
 const FALLBACK = 'data-swiftplot-fallback';
 const detached = new WeakMap<Window, ResizeObserver>();
 const installs = new WeakMap<Element, ((el: HTMLElement) => void) | undefined>();
-const windowOf = (el: Node) => (el.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
 
 /**
  * Exported for `@swiftplot/react` and `@swiftplot/vue`; not part of the chart API.

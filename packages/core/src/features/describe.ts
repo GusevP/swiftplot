@@ -4,7 +4,7 @@ import type { Grouped } from './tooltip.js';
 type Mode<M> = Extract<Grouped, { mode: M }>;
 
 /** A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour. */
-export type Line = { label: string; value: string; color: string };
+type Line = { label: string; value: string; color: string };
 /** One value of what is hit in mode 'nearest', under its header. */
 export type Cell = { header: string; value: string };
 
@@ -42,7 +42,7 @@ export function atX(
   chart: Internals,
   t: Mode<'x'>,
   x: number,
-  samples = new Map<Mark, number | Sample | undefined>(),
+  samples?: Map<Mark, number | Sample | undefined>,
   own?: { mark: Mark; row: number },
 ): { title: string; rows: Line[] } {
   // First: a title may note the x that the values after it read.
@@ -51,7 +51,7 @@ export function atX(
   for (const k of chart.marks()) {
     if (!k.sampleAtX) continue;
     const s = k.sampleAtX(x);
-    samples.set(k, s);
+    samples?.set(k, s);
     if (k.label !== undefined) rows.push(lineOf(chart, t, k, k === own?.mark ? sampleOf(k, own.row) : s));
   }
   return { title, rows };
