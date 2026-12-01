@@ -413,3 +413,46 @@ test('an update whose onLayout sets a newer spec or removes the element is not o
   gone.spec = line({ legend: false, onLayout: once(() => gone.remove()) });
   expect(gone.shadowRoot!.children).toHaveLength(0);
 });
+
+test('a spec that throws while the element is out of the DOM leaves the last good chart, drawn again when it is put back', async () => {
+  const el = element();
+  const errors = errorsOf(el);
+  const good = line();
+  el.spec = good;
+  el.remove();
+  el.spec = line({ x: 'nowhere' });
+  document.body.append(el);
+  expect(errors).toHaveLength(1);
+  expect(el.spec).toBe(good);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+  await expect(toBlob(el)).resolves.toBeInstanceOf(Blob);
+});
+
+test('a spec whose first onLayout sets one that throws keeps its chart, on a first draw and on a change of kind', () => {
+  define({ bar: barChart });
+  for (const before of [undefined, line()]) {
+    const el = element();
+    const errors = errorsOf(el);
+    if (before) el.spec = before;
+    const spec = {
+      chart: 'bar',
+      props: { ...base, onLayout: once(() => (el.spec = line({ x: 'nowhere' }))) },
+    };
+    el.spec = spec;
+    expect(errors).toHaveLength(1);
+    expect(el.spec).toBe(spec);
+    expect(el.shadowRoot!.children).toHaveLength(1);
+    expect(drawn(el)).toBe(reference(barChart, base));
+  }
+});
+
+test('an update whose onLayout sets a spec that throws keeps the update and reports it as the spec', () => {
+  const el = element();
+  const errors = errorsOf(el);
+  el.spec = line();
+  const next = line({ legend: false, onLayout: once(() => (el.spec = line({ x: 'nowhere' }))) });
+  el.spec = next;
+  expect(errors).toHaveLength(1);
+  expect(el.spec).toBe(next);
+  expect(drawn(el)).toBe(reference(lineChart, { ...base, legend: false }));
+});

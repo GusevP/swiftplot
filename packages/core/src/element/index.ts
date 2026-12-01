@@ -52,6 +52,7 @@ const make = () =>
     #host: HTMLElement | undefined;
     #applied: Record<string, unknown> = {};
     #shown: Spec | undefined;
+    #drawing: Spec | undefined;
     #slot = this.ownerDocument.createElement('slot');
     #upgrading = false;
     #connected = false;
@@ -129,6 +130,10 @@ const make = () =>
       // An onLayout or onHover the chart calls may set another spec or remove the element.
       const draw = ++this.#draws;
       const live = () => draw === this.#draws;
+      const outer = this.#drawing;
+      this.#drawing = want;
+      let failed = false;
+      let error: unknown;
       try {
         if (kind === this.#kind) {
           const easy = this.#easy!;
@@ -166,9 +171,21 @@ const make = () =>
         this.#applied = want.props;
         this.#shown = want;
       } catch (e) {
-        if (live()) this.#wanted = this.#shown;
-        this.#fail(e as Error);
+        [failed, error] = [true, e];
+      } finally {
+        this.#drawing = outer;
       }
+      if (!failed) return;
+      // A spec that throws counts as never set: a draw it was set from goes on, else the last good spec stays.
+      if (live()) {
+        this.#draws--;
+        if (!outer && !this.#easy && this.#shown === want) this.#shown = undefined;
+        this.#wanted = outer ?? this.#shown;
+      }
+      this.#fail(error as Error);
+      // Removal dropped the last good chart, so a spec that fails on the way back draws it again.
+      const redraw = this.#wanted === this.#shown && this.#shown !== want;
+      if (!outer && !this.#easy && redraw && this.#draws === draw - 1) this.#draw();
     }
 
     #drop() {
