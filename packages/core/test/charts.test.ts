@@ -9255,7 +9255,8 @@ test('horizontal throws on a combo and with y2 or y2Axis, from update() too', ()
     );
   const message = 'barChart: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis';
   expect(() => barChart.spec({ data, x: 'c', y: 'v', y2: 'w', horizontal: true })).toThrow(message);
-  expect(() => barChart.spec({ data, x: 'c', y: 'v', y2Axis: {}, horizontal: true })).toThrow(message);
+  for (const y2Axis of [{}, false] as const)
+    expect(() => barChart.spec({ data, x: 'c', y: 'v', y2Axis, horizontal: true })).toThrow(message);
   const c = barChart(host(), { ...BOX, data, x: 'c', y: 'v', y2: 'w' });
   expect(() => c.update({ horizontal: true })).toThrow(message);
 });

@@ -293,7 +293,7 @@ export function xy(
     ] as const)
       if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
     const lying = kind === 'bar' && !!p.horizontal;
-    if (lying && (list(p.y2).length || p.y2Axis))
+    if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
         `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
       );
