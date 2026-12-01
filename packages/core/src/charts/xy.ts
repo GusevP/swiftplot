@@ -236,11 +236,11 @@ function nearest(x: Col, v: number): number {
 }
 
 /** Bars that answer an x with the value of their nearest row; the columns are theirs with x ascending. */
-function sampled(m: Mark, { x, y }: { x: Col; y: Col }): Mark {
+function sampled(m: Mark, { x, y }: { x: Col; y: Col }, row: (i: number) => number): Mark {
   const { arrange } = m;
   return {
     ...m,
-    rows: { x, at: i => y[i] },
+    rows: { x, at: i => y[i], row },
     sampleAtX: v => {
       const at = y[nearest(x, v)];
       return Number.isFinite(at) ? at : undefined;
@@ -318,8 +318,8 @@ export function xy(
     const placed: Placed[] =
       bars?.ys ??
       (scatter ? assigned.ys : undefined) ??
-      memo('sorted', [assigned, stacked, combo && cumulative], () =>
-        stacked && p.series !== undefined ? aligned(assigned.ys) : sorted(assigned.ys, combo && cumulative),
+      memo('sorted', [assigned, stacked, combo], () =>
+        stacked && p.series !== undefined ? aligned(assigned.ys) : sorted(assigned.ys, combo),
       );
     const { x: ax, y: ay } = assigned;
     const room =
@@ -470,7 +470,9 @@ export function xy(
             ...(room && { width: room.width }),
             ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),
           });
-          return combo ? sampled(drawn, r) : drawn;
+          if (!combo) return drawn;
+          const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
+          return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         if (combo || kind === 'line') return line(defined({ ...o, fill: p.fill }));
         return area(

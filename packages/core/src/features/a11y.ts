@@ -66,7 +66,7 @@ export function accessible(t: Grouped): Feature {
       return m;
     };
     const anchor = (k: Mark, i: number) => {
-      const hit = chart.row(k, i);
+      const hit = chart.row(k, rowed ? i : (k.rows?.row?.(i) ?? i));
       if (hit || rowed) return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };
       const s = sampleOf(k, i);
       const y = typeof s === 'number' ? s : s?.y2;

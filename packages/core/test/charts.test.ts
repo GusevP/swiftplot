@@ -7733,6 +7733,28 @@ test('a combo chart steps along x and reads its lines and its bars', async () =>
   expect(said(el)).toEqual(['2,000.5', 'a: 2,345.75', 'b: 1,234.5']);
 });
 
+test('a combo chart of an unsorted x with gaps reads, rings and reports the same bar on each key', async () => {
+  const data = { n: [null, 3, 1, null, 2], v: [99, 30, 10, 99, 20] };
+  for (const stack of [false, true]) {
+    const el = host();
+    const onHover = vi.fn();
+    comboChart(el, { ...A11Y_BOX, data, x: 'n', bars: 'v', stack, onHover });
+    const ring = groupOf(el).querySelector<HTMLElement>('div[style*="border-radius"]')!;
+    groupOf(el).focus();
+    for (const [key, row] of [
+      ['{Home}', 2],
+      ['{ArrowRight}', 4],
+      ['{ArrowRight}', 1],
+    ] as const) {
+      await keys(key);
+      expect(said(el)).toEqual([String(data.n[row]), `v: ${data.v[row]}`]);
+      const { hit } = onHover.mock.lastCall![0]!;
+      expect(hit.row).toBe(row);
+      expect(parseFloat(ring.style.left)).toBeCloseTo(hit.px, 0);
+    }
+  }
+});
+
 test('with tooltip: false a time chart announces a date and a combo reads the snapped row', async () => {
   const dated = host();
   lineChart(dated, { ...A11Y_BOX, data: days(3, i => ({ v: i })), tooltip: false });

@@ -133,8 +133,11 @@ export type Mark = {
    * `straight` asks for a smooth curve as drawn where its rows share a pixel column: straight.
    */
   sampleAtX?(x: number, straight?: boolean): number | Sample | undefined;
-  /** The mark's rows in the space sampleAtX answers in: their x, ascending, and what row i shows, read as a sample is. */
-  rows?: { x: Col; at(i: number): number | Sample | undefined };
+  /**
+   * The mark's rows in the space sampleAtX answers in: their x, ascending, and what row i shows, read as a sample is.
+   * `row` is the index Internals.row() and hits know row i by, when it is not i.
+   */
+  rows?: { x: Col; at(i: number): number | Sample | undefined; row?(i: number): number };
   /** A chart has dropped the mark; `layer` is that chart's, so only what was made for it is freed. */
   release?(layer: GlLayer | null): void;
   /**
