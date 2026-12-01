@@ -31,6 +31,6 @@ export default example({
   notes: [
     'center takes a string, { value, caption }, or a function of the total of the positive values that returns either.',
     'The value is drawn larger, over the caption at the size of the other labels.',
-    'A share the centre would cover is dropped, and a centre wider than the hole leaves the caption out, then the value.',
+    'A share the centre would cover is dropped. A centre with a caption is left out whole when the hole is under 40 pixels across or either line is wider than the chart; one line is always drawn.',
   ],
 });

@@ -37,7 +37,9 @@ another series starts with its name.
 `a11y` is on by default in the sixteen charts from data; `a11y: false` leaves the chart as an image with a text
 label. `table: true` adds a View data button, hidden until Tab reaches it, that shows the chart's values as a table
 over the plot: a column for x and one per series, a row per x of the window shown, 100 rows a page. A chart drawn a
-shape per row gives a row per shape, with the headers its tooltip names, such as a slice's name, value and share.
+shape per row heads its columns with the names its tooltip gives, such as a slice's name, value and share, and gives a
+row per shape, except where series share a place: a bar chart's category, a radar's spoke or a scatter's x is one row,
+each series in its own column.
 Escape closes it. The button and the table are left out of an exported picture.
 
 ## In plot()

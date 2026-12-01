@@ -104,12 +104,13 @@ picture is the first frame of its reveal:
 async function exportAt(props, width, height) {
   const box = document.body.appendChild(document.createElement('div'));
   box.style.cssText = 'position: fixed; left: -10000px; top: 0';
-  const copy = lineChart(box, { ...props, width, height, animate: false });
+  let copy;
   try {
+    copy = lineChart(box, { ...props, width, height, animate: false });
     await document.fonts.ready;
     return await toBlob(copy, { scale: 2, background: '#ffffff' });
   } finally {
-    copy.destroy();
+    copy?.destroy();
     box.remove();
   }
 }

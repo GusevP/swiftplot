@@ -423,8 +423,9 @@ the pointer moves. On `plot()`, `mount()` and `<Plot>`: `use: [tooltip(tip), a11
 ### A data table
 
 `table: true` (or `use: [table(tip, { label?, x? })]`) adds a "View data" button, visually hidden until it has focus,
-that toggles a `<table>` over the plot: a column for x and one per series, a row per x of the window shown (a row per
-shape on charts drawn a shape per row), 100 rows a page with Previous and Next. Escape closes it.
+that toggles a `<table>` over the plot: a column for x and one per series, a row per x of the window shown (on charts
+drawn a shape per row, a row per shape, but series sharing a bar's category, a radar's spoke or a scatter's x share a
+row, a column each), 100 rows a page with Previous and Next. Escape closes it.
 
 ### Export to PNG
 
