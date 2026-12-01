@@ -70,6 +70,7 @@ export default defineConfig({
         { find: /^swiftplot\/charts$/, replacement: source('core/src/charts/index.ts') },
         { find: /^swiftplot\/element$/, replacement: source('core/src/element/index.ts') },
         { find: /^swiftplot\/element\/all$/, replacement: source('core/src/element/all.ts') },
+        { find: /^swiftplot\/schema\.json$/, replacement: source('core/schema.json') },
         { find: /^@swiftplot\/react$/, replacement: source('react/src/index.ts') },
         { find: /^@swiftplot\/vue$/, replacement: source('vue/src/index.ts') },
       ],

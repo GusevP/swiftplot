@@ -8,4 +8,5 @@ packages/*/README.md
 packages/*/LICENSE
 site/.astro
 site/.codegen-check
+site/.recipes-check
 site/test-results

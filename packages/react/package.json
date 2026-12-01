@@ -12,7 +12,8 @@
     "dataviz",
     "timeseries",
     "typescript",
-    "react"
+    "react",
+    "json-render"
   ],
   "license": "MIT",
   "repository": {

@@ -58,8 +58,10 @@ const guides = [
   'mantine',
   'chakra',
   'mcp-apps',
+  'json-render',
+  'ai-sdk',
 ];
-const chartless = new Set(['mantine', 'chakra', 'mcp-apps']);
+const chartless = new Set(['mantine', 'chakra', 'mcp-apps', 'json-render', 'ai-sdk']);
 
 for (const id of guides.slice(1).filter(id => !chartless.has(id)))
   test(`/guides/${id} loads and draws every embedded chart`, async ({ page }) => {

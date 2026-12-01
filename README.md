@@ -15,7 +15,9 @@ project stands, what it lacks and what 1.0 needs: [swiftplot.dev/status](https:/
 
 **For AI coding assistants:** [`llms-full.txt`](https://swiftplot.dev/llms-full.txt) is a guide to writing code with
 swiftplot, and [`llms.txt`](https://swiftplot.dev/llms.txt) its index. `swiftplot/schema.json` is a JSON Schema of the
-easy charts' props, for a model that answers with a chart as JSON.
+easy charts' props, for a model that answers with a chart as JSON; the recipes
+[Charts for json-render](https://swiftplot.dev/guides/json-render) and [Vercel AI SDK](https://swiftplot.dev/guides/ai-sdk)
+put it to work in those libraries.
 
 <img src="https://raw.githubusercontent.com/GusevP/swiftplot/main/assets/pan.gif" alt="Panning and zooming a line of a million points" width="640" />
 
