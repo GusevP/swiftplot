@@ -4,6 +4,7 @@ summary: A chart as a tool result in an AI SDK chat. A tool whose input is a { c
 order: 12
 ---
 
+import Install from '../../components/Install.astro';
 import site from '../../../package.json';
 
 In the [AI SDK](https://ai-sdk.dev), a model calls tools, and `useChat` hands each call to your page as a part of the
@@ -13,9 +14,7 @@ below is a tool, `showChart`, whose input is an easy chart as JSON, and the part
 
 ## Install
 
-```sh
-npm i swiftplot @swiftplot/react ai @ai-sdk/react ajv
-```
+<Install packages="swiftplot @swiftplot/react ai @ai-sdk/react ajv" />
 
 ## The tool
 

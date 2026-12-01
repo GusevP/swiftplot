@@ -55,6 +55,38 @@ test("the custom element guide's CDN script names the package's version", async 
   );
 });
 
+test('a recipe guide shows its own install line under every framework, in the package manager picked', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  for (const [id, packages] of [
+    ['mantine', 'swiftplot @swiftplot/react'],
+    ['chakra', 'swiftplot @swiftplot/react'],
+    ['json-render', 'swiftplot @swiftplot/react @json-render/core @json-render/react zod'],
+    ['ai-sdk', 'swiftplot @swiftplot/react ai @ai-sdk/react ajv'],
+  ]) {
+    await page.goto(`/guides/${id}`);
+    const install = page.locator('.doc .snip:visible', { has: page.locator('header .pm') });
+    await expect(install.locator('code')).toHaveText(`npm i ${packages}`, { useInnerText: true });
+    await page.getByLabel('Framework').selectOption('vue');
+    await expect(install.locator('code')).toHaveText(`npm i ${packages}`, { useInnerText: true });
+    await page.getByLabel('Framework').selectOption('js');
+  }
+  const install = page.locator('.doc .snip:visible', { has: page.locator('header .pm') });
+  await install.getByRole('button', { name: 'yarn' }).click();
+  await expect(install.locator('code')).toHaveText(
+    'yarn add swiftplot @swiftplot/react ai @ai-sdk/react ajv',
+    {
+      useInnerText: true,
+    },
+  );
+  await install.getByRole('button', { name: 'Copy' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'yarn add swiftplot @swiftplot/react ai @ai-sdk/react ajv',
+  );
+});
+
 const guides = [
   'getting-started',
   'marks-and-plot',
