@@ -52,7 +52,7 @@ const make = () =>
     #host: HTMLElement | undefined;
     #applied: Record<string, unknown> = {};
     #shown: Spec | undefined;
-    #drawing: Spec | undefined;
+    #drawing: { spec: Spec; draw: number } | undefined;
     #slot = this.ownerDocument.createElement('slot');
     #upgrading = false;
     #connected = false;
@@ -131,9 +131,22 @@ const make = () =>
       const draw = ++this.#draws;
       const live = () => draw === this.#draws;
       const outer = this.#drawing;
-      this.#drawing = want;
+      this.#drawing = { spec: want, draw };
       let failed = false;
       let error: unknown;
+      // The controller calls onLayout and onHover only once it has committed, so a throw from them is not a failed draw.
+      let committed = false;
+      const own = (f: unknown) =>
+        typeof f === 'function'
+          ? function (this: unknown, ...args: unknown[]) {
+              try {
+                return f.apply(this, args);
+              } catch (e) {
+                committed = true;
+                throw e;
+              }
+            }
+          : f;
       try {
         if (kind === this.#kind) {
           const easy = this.#easy!;
@@ -147,6 +160,8 @@ const make = () =>
             ...Object.fromEntries(Object.keys(applied).map(k => [k, undefined])),
             ...RESET,
             ...want.props,
+            onLayout: own(want.props.onLayout),
+            onHover: own(want.props.onHover),
           } as never);
           if (!live()) return;
         } else {
@@ -172,15 +187,19 @@ const make = () =>
         this.#shown = want;
       } catch (e) {
         [failed, error] = [true, e];
+        if (committed && live()) {
+          this.#applied = want.props;
+          this.#shown = want;
+        }
       } finally {
         this.#drawing = outer;
       }
       if (!failed) return;
       // A spec that throws counts as never set: a draw it was set from goes on, else the last good spec stays.
-      if (live()) {
+      if (live() && !committed) {
         this.#draws--;
         if (!outer && !this.#easy && this.#shown === want) this.#shown = undefined;
-        this.#wanted = outer ?? this.#shown;
+        this.#wanted = outer && this.#draws === outer.draw ? outer.spec : this.#shown;
       }
       this.#fail(error as Error);
       // Removal dropped the last good chart, so a spec that fails on the way back draws it again.

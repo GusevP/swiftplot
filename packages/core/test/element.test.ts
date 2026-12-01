@@ -456,3 +456,36 @@ test('an update whose onLayout sets a spec that throws keeps the update and repo
   expect(el.spec).toBe(next);
   expect(drawn(el)).toBe(reference(lineChart, { ...base, legend: false }));
 });
+
+test('an onLayout that sets a spec which draws, then one that throws, leaves the drawn one as the spec', () => {
+  const el = element();
+  const errors = errorsOf(el);
+  el.spec = line();
+  const shown = line({ colors: ['#ff0000', '#0000ff'] });
+  el.spec = line({
+    legend: false,
+    onLayout: once(() => {
+      el.spec = shown;
+      el.spec = line({ x: 'nowhere' });
+    }),
+  });
+  expect(errors).toHaveLength(1);
+  expect(el.spec).toBe(shown);
+  expect(drawn(el)).toBe(reference(lineChart, shown.props));
+});
+
+test('an onLayout of the app that throws after an update keeps the update as the spec', () => {
+  const el = element();
+  const errors = errorsOf(el);
+  el.spec = line();
+  const next = line({
+    legend: false,
+    onLayout: once(() => {
+      throw new Error('app');
+    }),
+  });
+  el.spec = next;
+  expect(errors).toEqual(['app']);
+  expect(el.spec).toBe(next);
+  expect(drawn(el)).toBe(reference(lineChart, { ...base, legend: false }));
+});
