@@ -2,6 +2,8 @@ import type { Hover, Layout } from 'swiftplot';
 import { equal, plain } from 'swiftplot/charts';
 import {
   defineComponent,
+  effect,
+  getCurrentInstance,
   Fragment,
   h,
   normalizeStyle,
@@ -10,6 +12,7 @@ import {
   onUpdated,
   ref,
   shallowRef,
+  stop,
   Teleport,
   toHandlerKey,
   toRaw,
@@ -223,8 +226,25 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
     setup(props: Props, { attrs, emit, slots, expose }) {
       const host = ref<HTMLElement>();
       let bound: ReturnType<Mount<P>> | undefined;
+      const self = getCurrentInstance()!;
+      let due = true;
+      let gone = false;
       // expose() closes the template ref to what it names, so the props are named beside the ChartRef's function.
-      const exposed = { [Symbol.for('swiftplot.chart')]: () => (bound ? host.value! : null) };
+      const exposed = {
+        [Symbol.for('swiftplot.chart')]: () => {
+          // A function ref is called in the parent's patch, before onMounted or the post watcher has given the chart its props.
+          if (due && self.isMounted && !gone) {
+            // An effect of its own, so the parent's render, which calls the function ref, does not track what sync reads.
+            stop(
+              effect(() => {
+                host.value ??= self.proxy!.$el as HTMLElement;
+                sync();
+              }),
+            );
+          }
+          return bound ? host.value! : null;
+        },
+      };
       for (const k of Object.keys(props))
         Object.defineProperty(exposed, k, { get: () => props[k], enumerable: true });
       expose(exposed);
@@ -276,6 +296,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           (!!was.hover && was.hover !== hover.value));
 
       const sync = () => {
+        due = false;
         const el = host.value!;
         const style = hostStyle(attrs.style);
         const next = [props.width, props.height, attrs.class, attrs.id, style];
@@ -327,14 +348,18 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         reported = undefined;
       };
 
-      onMounted(sync);
+      const settle = () => due && sync();
+      onMounted(settle);
       // attrs are not props, but reading them through setup's attrs is tracked, so class, style and id changes resize.
-      watch(() => [{ ...props }, attrs.class, attrs.style, attrs.id], sync, { flush: 'post' });
+      const source = () => [{ ...props }, attrs.class, attrs.style, attrs.id];
+      watch(source, () => (due = true), { flush: 'sync' });
+      watch(source, settle, { flush: 'post' });
       // A slot that appears or goes changes no prop, so the watcher does not see it.
       onUpdated(() => {
         if (slotted !== !!slots.default) sync();
       });
       onBeforeUnmount(() => {
+        gone = true;
         // A Suspense boundary unmounted while pending never set the ref.
         if (!host.value) return;
         detached.get(windowOf(host.value))?.unobserve(host.value);

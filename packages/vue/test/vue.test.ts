@@ -2001,6 +2001,26 @@ test('a template ref on LineChart and on Plot is a ChartRef toBlob exports a PNG
   expect((await decode(await toBlob(plotted.value, { scale: 1 }))).at(50, 50)).toEqual([0, 0, 255, 255]);
 });
 
+test('a function ref that exports the moment it gets the object exports the committed props, at mount and on update', async () => {
+  let made: Promise<Blob> | undefined;
+  const color = ref('#ff0000');
+  mount(LineChart, () => ({
+    ref: (at: unknown) => {
+      if (at) made = toBlob(at as ChartRef, { scale: 1 });
+    },
+    data: rows(() => 0.5),
+    width: 100,
+    height: 100,
+    ...look,
+    colors: [color.value],
+  }));
+  expect(red((await decode(await made!)).at(50, 50))).toBe(true);
+  color.value = '#0000ff';
+  await nextTick();
+  const [R, G, B] = (await decode(await made!)).at(50, 50);
+  expect([R! < 120, G! < 120, B! > 200]).toEqual([true, true, true]);
+});
+
 test('a template ref still reads every declared prop, data among them', async () => {
   const at = shallowRef<Record<string, unknown> | null>(null);
   const data = rows(() => 0.5);

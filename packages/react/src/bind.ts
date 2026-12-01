@@ -230,7 +230,6 @@ export function bind<P extends Sized>(chart: Mount<P>) {
     const [handle] = useState(
       () => ({ [KEY]: () => (bound.current.chart ? host.current : null) }) as unknown as ChartRef,
     );
-    useImperativeHandle(ref, () => handle, [handle]);
     const layoutTo = useCallback(
       (layout: Layout) => {
         // With the children of the last props the chart took: they may have waited for this layout.
@@ -292,6 +291,8 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       b.applied = props;
       reported.current = undefined;
     });
+    // After the effect above, so a callback ref that exports at once gets the chart with these props.
+    useImperativeHandle(ref, () => handle, [handle]);
     useLayout(() => {
       const el = host.current!;
       return () => {
