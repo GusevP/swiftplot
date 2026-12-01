@@ -1,0 +1,23 @@
+import { sales } from './data/sales';
+import { example } from './define';
+
+export default example({
+  id: 'bar-horizontal',
+  title: 'Bars lying down',
+  summary:
+    'Made-up sales by region for each quarter, the quarters down the left and the bars reaching right.',
+  group: 'Bar',
+  tags: ['compare', 'stack'],
+  chart: 'barChart',
+  data: { file: 'sales.json', rows: sales },
+  props: { horizontal: true },
+  switches: [
+    { prop: 'stack', label: 'Stack', kind: 'boolean', value: false },
+    { prop: 'text', label: 'Values', kind: 'boolean', value: true },
+  ],
+  notes: [
+    'horizontal: true lays the bars down: the first category at the top, the values along the bottom.',
+    'xAxis then styles the values and yAxis the categories; the up and down arrows step the categories.',
+    'A value is written inside its bar where it fits, else beside it; a stack gets its total beside it.',
+  ],
+});

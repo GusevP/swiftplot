@@ -15,13 +15,16 @@ const cafes = [
   { name: 'Juniper', price: 4.0, rating: 4.9 },
 ];
 
-const pinned = ref<number[]>([]);
-const selected = computed(() => [{ id: 'rating', rows: pinned.value }]);
+const pinned = ref<{ row: number; source: number }[]>([]);
+const selected = computed(() => [{ id: 'rating', rows: pinned.value.map(p => p.row) }]);
 
-function toggle(hit: { row?: number } | null) {
+function toggle(hit: { row?: number; source?: number } | null) {
   const row = hit?.row;
-  if (row === undefined) return;
-  pinned.value = pinned.value.includes(row) ? pinned.value.filter(r => r !== row) : [...pinned.value, row];
+  const source = hit?.source;
+  if (row === undefined || source === undefined) return;
+  pinned.value = pinned.value.some(p => p.row === row)
+    ? pinned.value.filter(p => p.row !== row)
+    : [...pinned.value, { row, source }];
 }
 </script>
 
@@ -36,6 +39,10 @@ function toggle(hit: { row?: number } | null) {
     @click="toggle"
   />
   <p>
-    {{ pinned.length ? `Pinned: ${pinned.map(i => cafes[i]?.name).join(', ')}` : 'Click a dot to pin it.' }}
+    {{
+      pinned.length
+        ? `Pinned: ${pinned.map(p => cafes[p.source]?.name).join(', ')}`
+        : 'Click a dot to pin it.'
+    }}
   </p>
 </template>

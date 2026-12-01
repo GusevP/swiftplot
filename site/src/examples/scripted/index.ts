@@ -23,8 +23,8 @@ export const scripted: readonly ScriptedExample[] = [
     title: 'Click to pin',
     summary: 'Ten made-up cafes by price and rating: click a dot to pin it, and again to let it go.',
     notes: [
-      'onClick gets what is within 20 px of the click, or null: its row is the row of the data.',
-      'selected names the rows to pick out, by the series they belong to: they are outlined and the rest fade.',
+      'onClick gets what is within 20 px of the click, or null: its source is the index of the row in data, which names the cafe.',
+      'selected names the rows to pick out by the series they belong to and their row in it, the hit’s row: they are outlined and the rest fade.',
       'The chart keeps nothing of this itself. The list of pinned rows is yours, and the chart draws what it is given.',
     ],
   },

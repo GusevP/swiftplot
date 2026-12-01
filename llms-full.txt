@@ -18,7 +18,8 @@ Packages: `swiftplot` (the core, with the entry `swiftplot/charts`), `@swiftplot
 | A radar, heatmap, histogram, box plot or candlesticks | `radarChart`, `heatmapChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` |
 | A sankey, treemap or sunburst | `sankeyChart`, `treemapChart`, `sunburstChart` |
 | A second y axis, reference lines, zones, a brush, a log y axis, error bars | props of the easy charts: `y2`, `rules`, `zones`, `brush`, `yAxis.scale`, `errorBars` |
-| Marks mixed in a way no easy chart does, bars lying down, a log x axis, your own mark | the explicit API: `plot()` from `swiftplot`, or `<Plot>` from a wrapper |
+| Bars lying down | `barChart` with `horizontal: true` |
+| Marks mixed in a way no easy chart does, a log x axis, your own mark | the explicit API: `plot()` from `swiftplot`, or `<Plot>` from a wrapper |
 | A million points already in typed arrays | the explicit API |
 
 The functions in the table other than `plot()` are the easy charts, all from `swiftplot/charts`. Start with one
@@ -91,7 +92,7 @@ Every chart takes:
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
 | `selected` | `{ id: string, rows: number[] }[] \| null` | rows picked out |
-| `onClick` | `(hit, at) => void` | |
+| `onClick` | `(hit, at) => void` | `hit` is `{ x, y, distance, value?, row?, source?, color?, mark }` or `null`; `row` is the row's place in its mark, which `selected` takes, and `source` the index in `data` (for columns, into the columns) of the one row that was hit, `undefined` where what was hit stands for no single row, such as a histogram bin or a stack's total |
 | `pointer`, `onPointerChange` | `{ x, y? } \| null` | show a tooltip from code; link two charts |
 | `onLayout` | `(layout) => void` | the chart's geometry, after the first paint and whenever it changes, for your own nodes over the chart: `{ width, height, margin, frame }`, and with axes `x`, `y`, `y2` as `{ domain, ticks }` and `xPx(x)`, `yPx(y, axis?)`, `xValue(px)`, `yValue(px, axis?)`. Values are real ones, pixels are CSS pixels relative to the chart, and the layout is frozen |
 | `onHover` | `(hover \| null) => void` | the user's pointer over the plot in CSS pixels and what is under it: `{ px, py, hit }`, where `hit` is the one `onClick` gets plus its anchor `px`, `py` (a dot's centre), or `null` with nothing within 20 px (a line answers no pointer). Again when a zoom, new data or a resize changes what is under a resting pointer; `null` once as it leaves the plot or a drag starts |
@@ -101,13 +102,14 @@ Every chart takes:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `{ label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. `rotate` turns the tick text by -90 to 90 degrees (another value throws), so long names fit before every other one is dropped |
-| `yAxis` | `{ label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply |
+| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names fit before every other one is dropped. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown |
+| `yAxis` | `false \| { label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown |
+| `grid` | `boolean` | default `true`: the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
 | `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given |
 
 `boxPlotChart` takes `xAxis: { label, rotate }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label, rotate }` and
-`yAxis: { label }`, and neither zooms. The other charts have no axes.
+`yAxis: { label }`, both take `false` for either axis and `grid`, and neither zooms. The other charts have no axes.
 
 `lineChart`, `areaChart`, `barChart` and `scatterChart`:
 
@@ -122,6 +124,8 @@ Every chart takes:
 | `join` | `boolean` | line and area only: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
+| `text` | `boolean \| (value, source) => string` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none |
+| `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
 | `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it |
 | `r` | `number` or a field | scatter only: radius in px (default 4) |
@@ -269,13 +273,14 @@ lineChart(el, { data: rows, x: 'date', y: ['api', 'web'] });
 
 | x field | Axis | `xAxis` settings that apply |
 |---|---|---|
-| numbers, or the row index | linear | `label`, `domain`, `step`, `format`, `fit` |
-| dates | time | `label`, `utc`, `unit` with `every`, `format`, `fit`, `domain: [fromMs, toMs]` |
-| text, and every bar chart, box plot and heatmap | category | `label` only |
+| numbers, or the row index | linear | `label`, `domain`, `step`, `format`, `fit`, `rotate` |
+| dates | time | `label`, `utc`, `unit` with `every`, `format`, `fit`, `domain: [fromMs, toMs]`, `rotate` |
+| text, and every bar chart, box plot and heatmap | category | `label` and `rotate` |
 
 A bar chart always uses categories: one per row (or, with `series`, one per distinct x). A combo or
 candlestick chart uses them for text only; on dates and numbers a bar or candle takes 0.6 of the smallest gap
-between x values.
+between x values. With `horizontal` a bar chart's categories run down the left, so `yAxis` takes `label` only and
+`xAxis` is the linear axis of the values along the bottom.
 
 ### Errors and their fixes
 
@@ -411,6 +416,15 @@ if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, an
 lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden and the series' keys use 'dau'; colors go by position
 pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) });
 barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000
+```
+
+### Labels on bars
+
+```ts
+barChart(el, { data: rows, text: true, yAxis: false, grid: false }); // the values over the bars in place of an axis
+barChart(el, { data: rows, stack: true, text: true }); // one label a stack: the net sum of its shown series
+barChart(el, { data: rows, text: (value, source) => (source === undefined ? '' : `${value}%`) }); // '' writes none
+barChart(el, { data: rows, horizontal: true, text: true }); // inside a bar where it fits, else beside it
 ```
 
 ### Keyboard and screen readers
@@ -632,7 +646,9 @@ mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align:
 Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2Bars` on `comboChart`.
 
 Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
-unit?, every?, format? })`, `band({ label, categories })`, `log({ label, base? })`, `bare()`.
+unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`. `rotate` on `x`, on any
+scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal (`[0, 0]`) or not finite
+(`[0, Math.max()]` over no values) spans one unit from the finite end, `[0, 1]`, on `bare()` as on a linear axis.
 Helpers: `bin(values, count)` for histograms, `cumulate(values, out?)` for running totals, `stack(series)`, `bands(n, { slot, of })`,
 `fiveNumbers(groups)`, `fromTree(tree)`, `fromLinks(links)`, `gradient(from, to, direction)`,
 `sequential({ stops })`.
@@ -653,6 +669,10 @@ import { PieChart } from '@swiftplot/react';
 
 ### Bars lying down
 
+On an easy chart, `barChart(el, { data: rows, horizontal: true })` (`<BarChart horizontal />`) lays the bars down,
+stacked and dodged series too. With `plot()`, give a band y and bars with `y1`, `y2` and `x`; `reverse: true` puts the
+first category at the top:
+
 ```ts
 import { band, bands, bar, plot } from 'swiftplot';
 
@@ -660,7 +680,7 @@ const categories = ['Mon', 'Tue', 'Wed'];
 const [y1, y2] = bands(categories.length);
 plot(el, {
   x: { domain: 'nice', label: 'Orders' },
-  y: band({ label: 'Day', categories }),
+  y: band({ label: 'Day', categories, reverse: true }),
   marks: [bar({ y1, y2, x: [12, 19, 7], color: '#2563eb', label: 'Orders' })],
 });
 ```

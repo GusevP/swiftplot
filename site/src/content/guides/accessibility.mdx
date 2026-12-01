@@ -19,6 +19,8 @@ The keys step through what is drawn:
 - Escape lets the point go.
 
 Charts drawn a shape per row, such as bars, slices, cells or nodes, step through their shapes in the order drawn.
+On bars lying down, `horizontal: true` on `barChart`, up and down arrows step through the categories and left and right
+change series, and the help text says so.
 A ring marks the point, the tooltip shows there as if the pointer were on it, the other series dim, and `onHover`
 gets it, until the pointer moves again. Only those keys, and only while the plot has focus, are taken from the page.
 

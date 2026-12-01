@@ -12,6 +12,7 @@ export default example({
   props: {},
   switches: [
     { prop: 'stack', label: 'Stack', kind: 'boolean', value: false },
+    { prop: 'text', label: 'Values', kind: 'boolean', value: false },
     { prop: 'legend', label: 'Legend', kind: 'boolean', value: true },
     { prop: 'tooltip', label: 'Tooltip', kind: 'boolean', value: true },
   ],
