@@ -8,20 +8,26 @@ const STRICT = "default-src 'self'; script-src 'self'; style-src 'self'; img-src
 const NONCED =
   "default-src 'self'; script-src 'nonce-script-nonce'; style-src 'nonce-style-nonce'; img-src 'self' data:";
 
-let entry: string;
-test.beforeAll(async () => {
+// One build per entry: two in one build could share a chunk, which the page would not be served.
+const bundle = async (name: string) => {
   const out = (await build({
     configFile: false,
     logLevel: 'silent',
-    build: { write: false, minify: false, rollupOptions: { input: new URL('entry.ts', host).pathname } },
+    build: { write: false, minify: false, rollupOptions: { input: new URL(name, host).pathname } },
   })) as Rolldown.RolldownOutput;
-  entry = out.output.find((o): o is Rolldown.OutputChunk => o.type === 'chunk' && o.isEntry)!.code;
+  return out.output.find((o): o is Rolldown.OutputChunk => o.type === 'chunk' && o.isEntry)!.code;
+};
+let entry: string;
+let element: string;
+test.beforeAll(async () => {
+  [entry, element] = await Promise.all([bundle('entry.ts'), bundle('element.ts')]);
 });
 
 async function open(page: Page, name: string, policy: string) {
   const files: Record<string, [string, string]> = {
     [`${name}.html`]: [readFileSync(new URL(`${name}.html`, host), 'utf8'), 'text/html'],
     'entry.js': [entry, 'text/javascript'],
+    'element.js': [element, 'text/javascript'],
     'page.css': [readFileSync(new URL('page.css', host), 'utf8'), 'text/css'],
     'styles.css': [
       readFileSync(new URL(import.meta.resolve('@swiftplot/react/styles.css')), 'utf8'),
@@ -63,3 +69,14 @@ for (const [name, policy] of [
     expect(await page.evaluate(() => (globalThis as { violations?: string[] }).violations)).toEqual([]);
     expect(errors).toEqual([]);
   });
+
+test(`<swift-plot> draws at its fallback height under ${STRICT}, with no stylesheet`, async ({ page }) => {
+  const errors = await open(page, 'element', STRICT);
+  const chart = page.locator('#element');
+  await expectChartDrawn(page, chart);
+  expect(await chart.evaluate(e => e.clientHeight)).toBe(300);
+  await hover(page, chart);
+  await expect(tooltipOf(chart)).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as { violations?: string[] }).violations)).toEqual([]);
+  expect(errors).toEqual([]);
+});

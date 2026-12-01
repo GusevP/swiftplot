@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChartRef, Hover, Layout } from 'swiftplot';
-import { equal, plain } from 'swiftplot/charts';
+import { dropFallback, equal, fallback, plain } from 'swiftplot/charts';
 
 export type Mount<P> = (
   el: HTMLElement,
@@ -100,41 +100,16 @@ const RULE = `@layer swiftplot {
   }
 }\n`;
 const styles = new WeakMap<Node, HTMLStyleElement>();
-const detached = new WeakMap<Window, ResizeObserver>();
 const windowOf = (el: Node) => (el.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
 
 /**
  * Lowest priority: with no height from the app, fill a parent that has one, else 300 px. A rule in the
  * first cascade layer of the host's document or shadow root rather than an inline height, so a height
- * the app's CSS gives later (a media query, a layered utility class) wins. A detached host falls back
- * once it is laid out.
+ * the app's CSS gives later (a media query, a layered utility class) wins.
  */
-function fallback(el: HTMLElement) {
-  const win = windowOf(el);
-  let observer = detached.get(win);
-  if (!el.isConnected) {
-    if (!win.ResizeObserver) return;
-    if (!observer) {
-      observer = new win.ResizeObserver(entries => {
-        for (const { target } of entries) if (target.isConnected) fallback(target as HTMLElement);
-      });
-      detached.set(win, observer);
-    }
-    observer.observe(el);
-    return;
-  }
-  observer?.unobserve(el);
-  const contain = el.style.contain;
-  el.removeAttribute(FALLBACK);
-  el.style.contain = 'size';
-  const cs = win.getComputedStyle(el);
-  for (const h of ['fill', 'fixed']) {
-    if (el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) > 0) break;
-    el.setAttribute(FALLBACK, h);
-    if (h === 'fill' && !shipped(el)) sheet(el);
-  }
-  el.style.contain = contain;
-}
+const install = (el: HTMLElement) => {
+  if (!shipped(el)) sheet(el);
+};
 
 // A probe of its own rather than the host, whose counter-reset the app's CSS may set.
 function shipped(el: HTMLElement) {
@@ -254,7 +229,7 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       const sizing = [width, height, className, id, style];
       const b = bound.current;
       if ((!b.chart || !equal(sizing, b.sizing)) && style?.height === undefined && height === undefined)
-        fallback(el);
+        fallback(el, install);
       b.sizing = sizing;
       const failed = b.attempted && b.attempted !== b.applied;
       // After a failure only a change to a prop other than a callback is tried again; callbacks reach the last good chart.
@@ -296,7 +271,7 @@ export function bind<P extends Sized>(chart: Mount<P>) {
     useLayout(() => {
       const el = host.current!;
       return () => {
-        detached.get(windowOf(el))?.unobserve(el);
+        dropFallback(el);
         bound.current.chart?.destroy();
         bound.current = {};
         store.clear('layout');

@@ -1,4 +1,5 @@
 import { plain } from '../equal.js';
+import { fallback } from '../fallback.js';
 import type { EasyChart } from '../charts/controller.js';
 import type { ChartRef } from '../export.js';
 
@@ -26,6 +27,9 @@ declare global {
 
 const TAG = 'swift-plot';
 const RESET = { hidden: [], view: {}, selected: null, pointer: null };
+// :host rules lose to any rule of the page, so they need no cascade layer.
+const CSS = `:host{display:block}:host([hidden]){display:none}
+:host([data-swiftplot-fallback=fill]){height:100%}:host([data-swiftplot-fallback=fixed]){height:300px}`;
 
 /** A spec as set, with the chart name and props it had then: the app may change and set the same object again. */
 type Taken = { given: Spec; chart: string; props: Record<string, unknown> };
@@ -63,7 +67,14 @@ const make = () =>
 
     constructor() {
       super();
-      this.attachShadow({ mode: 'open' });
+      const shadow = this.attachShadow({ mode: 'open' });
+      // A constructed sheet rather than a <style>, which style-src 'self' blocks.
+      const Sheet = this.ownerDocument.defaultView?.CSSStyleSheet;
+      if (Sheet && shadow.adoptedStyleSheets) {
+        const sheet = new Sheet();
+        sheet.replaceSync(CSS);
+        shadow.adoptedStyleSheets = [sheet];
+      }
       // A property set before the class was defined is an own property hiding the accessor.
       if (Object.hasOwn(this, 'spec')) {
         const early = (this as { spec?: unknown }).spec;
@@ -98,6 +109,7 @@ const make = () =>
     }
 
     connectedCallback() {
+      fallback(this);
       this.#connected = true;
       this.#draw();
     }

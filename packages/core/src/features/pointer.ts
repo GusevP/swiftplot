@@ -46,8 +46,12 @@ export const strayed = ({ overlay }: Internals, e: MouseEvent) => {
 };
 
 /** Whether a hover is the chart's own: on it or on the app's DOM over it, and not on a control such as a legend's. */
-export const owns = (chart: Internals, target: EventTarget | null) =>
-  target === chart.root || !!chart.overlay?.contains(target as Node | null);
+export const owns = (chart: Internals, target: EventTarget | null) => {
+  // A child of <swift-plot> is in the overlay through a slot, which contains() does not follow.
+  for (let n = target as Node | null; n; n = (n as Element).assignedSlot ?? n.parentNode)
+    if (n === chart.overlay) return true;
+  return target === chart.root;
+};
 
 /** Where a pointer event is in CSS pixels, and whether it is on the plot of a chart with axes itself, and not on the app's DOM over it. */
 export function locate(chart: Internals, e: MouseEvent) {

@@ -1,9 +1,11 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
-import { barChart, lineChart, pieChart } from '../src/charts/index.js';
+import { barChart, fallback, lineChart, pieChart } from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
 import { toBlob } from '../src/index.js';
-import { decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
+import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
+import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
 
 const SIZE = 'display:block;width:400px;height:300px';
@@ -534,4 +536,204 @@ test('an onLayout of the app that throws after an update keeps the update as the
   expect(errors).toEqual(['app']);
   expect(el.spec).toBe(next);
   expect(drawn(el)).toBe(reference(lineChart, { ...base, legend: false }));
+});
+
+const FILL = '[data-swiftplot-fallback=fill] { height: 100% }';
+const styled = (css: string) => {
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = css;
+  onTestFinished(() => style.remove());
+};
+const parentOf = (height?: number) => {
+  const parent = document.body.appendChild(document.createElement('div'));
+  if (height !== undefined) parent.style.height = `${height}px`;
+  made.push(parent);
+  return parent;
+};
+
+test('the fallback probe marks a host fill in a parent with a height, fixed in one without, and none with a height of its own', () => {
+  const install = vi.fn(() => styled(FILL));
+  const [sized, bare] = [parentOf(180), parentOf()];
+  const div = (p: HTMLElement) => p.appendChild(document.createElement('div'));
+  const [filled, fixed, own] = [div(sized), div(bare), div(bare)];
+  own.style.height = '50px';
+  for (const el of [filled, fixed, own]) fallback(el, install);
+  expect([filled, fixed, own].map(e => e.getAttribute('data-swiftplot-fallback'))).toEqual([
+    'fill',
+    'fixed',
+    null,
+  ]);
+  expect(install.mock.calls).toEqual([[filled], [fixed]]);
+  expect(filled.clientHeight).toBe(180);
+});
+
+test('a detached host is probed once laid out, with the install it was given', async () => {
+  const install = vi.fn(() => styled(FILL));
+  const el = document.createElement('div');
+  fallback(el, install);
+  expect(install).not.toHaveBeenCalled();
+  parentOf(140).append(el);
+  await expect.poll(() => el.getAttribute('data-swiftplot-fallback')).toBe('fill');
+  expect(install).toHaveBeenCalledWith(el);
+  expect(el.clientHeight).toBe(140);
+});
+
+/** A <swift-plot> with no CSS of its own, reporting each layout's height. */
+function unstyled(parent: HTMLElement = document.body) {
+  const el = document.createElement('swift-plot');
+  made.push(el);
+  const heights: number[] = [];
+  el.spec = line({ onLayout: (l: { height: number }) => heights.push(l.height) });
+  parent.append(el);
+  return { el, heights };
+}
+
+test('<swift-plot> with no height from the page is a block of 300 px, or fills a sized parent, from its shadow sheet alone', () => {
+  const styles = document.querySelectorAll('style').length;
+  const { el, heights } = unstyled();
+  expect(getComputedStyle(el).display).toBe('block');
+  expect([el.clientHeight, heights.at(-1)]).toEqual([300, 300]);
+  const filled = unstyled(parentOf(180));
+  expect([filled.el.clientHeight, filled.heights.at(-1)]).toEqual([180, 180]);
+  expect(document.querySelectorAll('style')).toHaveLength(styles);
+  expect(el.shadowRoot!.querySelector('style')).toBeNull();
+  el.hidden = true;
+  expect(getComputedStyle(el).display).toBe('none');
+});
+
+test("any rule of the page beats <swift-plot>'s own display and fallback height", () => {
+  const { el } = unstyled();
+  styled('swift-plot.ruled { display: flex; height: 120px }');
+  el.className = 'ruled';
+  expect(getComputedStyle(el).display).toBe('flex');
+  expect(el.clientHeight).toBe(120);
+});
+
+/** Sends a pointer event to what is under the CSS pixel (x, y) of the element's chart. */
+const sendUnder = (el: HTMLElement, type: string, x: number, y: number, init: MouseEventInit = {}) => {
+  const where = { ...at(inner(el), x, y), ...init };
+  const target = el.shadowRoot!.elementFromPoint(where.clientX, where.clientY)!;
+  target.dispatchEvent(
+    type === 'wheel'
+      ? new WheelEvent(type, { deltaY: -200, ...where })
+      : new PointerEvent(type, { pointerType: 'mouse', pointerId: 1, ...where }),
+  );
+  return target;
+};
+/** A child of the element over the middle of its plot, with a grandchild filling it. */
+const slotted = (el: HTMLElement, pointerEvents?: string) => {
+  const child = el.appendChild(document.createElement('div'));
+  child.style.cssText = 'position:absolute;left:170px;top:110px;width:60px;height:60px';
+  if (pointerEvents) child.style.pointerEvents = pointerEvents;
+  const grandchild = child.appendChild(document.createElement('b'));
+  grandchild.style.cssText = 'display:block;width:100%;height:100%';
+  return { child, grandchild };
+};
+
+test('a child of <swift-plot> is drawn over the plot through the slot, and replacing its children keeps the canvas', () => {
+  const el = element();
+  el.spec = line();
+  const { child } = slotted(el, 'auto');
+  const overlay = child.assignedSlot!.parentElement!;
+  expect(overlay.parentElement).toBe(inner(el).firstElementChild);
+  const { clientX, clientY } = middleOf(child);
+  expect(el.shadowRoot!.elementFromPoint(clientX, clientY)).toBe(child.firstElementChild);
+  const [canvas, picture, slot] = [canvasOf(el), drawn(el), child.assignedSlot];
+  el.innerHTML = '<p>note</p>';
+  expect(canvasOf(el)).toBe(canvas);
+  expect(drawn(el)).toBe(picture);
+  expect(el.querySelector('p')!.assignedSlot).toBe(slot);
+});
+
+test('a hover goes through a child of <swift-plot> that takes no pointer, and onto one that does, as through an overlay child', () => {
+  for (const pointerEvents of [undefined, 'auto']) {
+    const el = element();
+    const onHover = vi.fn();
+    el.spec = line({ onHover });
+    const { child, grandchild } = slotted(el, pointerEvents);
+    const tip = tipOf(inner(el));
+    expect(sendUnder(el, 'pointermove', 200, 140)).toBe(
+      pointerEvents ? grandchild : inner(el).firstElementChild,
+    );
+    expect(tip()).toBe(true);
+    expect(onHover.mock.lastCall![0]).toMatchObject({ px: 200, py: 140 });
+    child.remove();
+  }
+});
+
+test("a click, a wheel and a drag that start on a child of <swift-plot> stay the child's, wherever the press is released", async () => {
+  const el = element();
+  const [onClick, onBrush] = [vi.fn(), vi.fn()];
+  el.spec = line({ zoom: true, brush: true, onClick, onBrush });
+  const { child } = slotted(el, 'auto');
+  const own = vi.fn();
+  child.addEventListener('click', own);
+  const whole = drawn(el);
+  expect(sendUnder(el, 'wheel', 200, 140, { ctrlKey: true })).not.toBe(inner(el).firstElementChild);
+  await new Promise(requestAnimationFrame);
+  expect(drawn(el)).toBe(whole);
+  sendUnder(el, 'pointerdown', 200, 140, { buttons: 1 });
+  for (const type of ['pointermove', 'pointerup']) sendUnder(el, type, 300, 140);
+  // The browser clicks the common ancestor of the two ends.
+  inner(el).firstElementChild!.dispatchEvent(new MouseEvent('click', at(inner(el), 300, 140)));
+  expect(onBrush).not.toHaveBeenCalled();
+  expect(onClick).not.toHaveBeenCalled();
+  sendUnder(el, 'click', 200, 140);
+  expect(own).toHaveBeenCalledTimes(1);
+  expect(onClick).not.toHaveBeenCalled();
+});
+
+test("theme 'auto' follows .dark on <html> and reads again the page's CSS variables", async () => {
+  styled(':root { --s: #00ff00 } :root.dark { --s: #0000ff }');
+  const el = element();
+  el.spec = line({ colors: ['var(--s)', '#ff0000'] });
+  const light = drawn(el);
+  const swatch = () => getComputedStyle(entriesOf(inner(el))[0]!.firstElementChild!).backgroundColor;
+  expect(swatch()).toBe('rgb(0, 255, 0)');
+  document.documentElement.classList.add('dark');
+  onTestFinished(() => document.documentElement.classList.remove('dark'));
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(swatch()).toBe('rgb(0, 0, 255)');
+  expect(drawn(el)).not.toBe(light);
+  expect(drawn(el)).toBe(reference(lineChart, line({ colors: ['var(--s)', '#ff0000'] }).props));
+});
+
+test('inside the shadow root the legend takes Enter and keeps the focus, and a11y is reached by Tab and announces', async () => {
+  const el = element();
+  const onHover = vi.fn();
+  el.spec = line({ onHover });
+  const entry = entriesOf(inner(el))[1]!;
+  entry.focus();
+  const whole = drawn(el);
+  expect(await keys('{Enter}')).toBe(true);
+  expect(drawn(el)).not.toBe(whole);
+  expect(el.shadowRoot!.activeElement).toBe(entriesOf(inner(el))[1]);
+  await keys('{Enter}');
+  expect(drawn(el)).toBe(whole);
+
+  const before = el.parentNode!.insertBefore(document.createElement('button'), el);
+  onTestFinished(() => before.remove());
+  before.focus();
+  for (let i = 0; i < 10 && el.shadowRoot!.activeElement !== groupOf(inner(el)); i++) await userEvent.tab();
+  expect(el.shadowRoot!.activeElement).toBe(groupOf(inner(el)));
+  expect(await keys('{ArrowRight}')).toBe(true);
+  expect(said(inner(el)).join('')).not.toBe('');
+  expect(onHover.mock.lastCall![0]).not.toBeNull();
+});
+
+test('onLayout and onHover given in spec.props are called, and a spec attribute set afterwards drops them', () => {
+  const el = element();
+  const [onLayout, onHover] = [vi.fn(), vi.fn()];
+  el.spec = line({ onLayout, onHover });
+  expect(onLayout).toHaveBeenCalled();
+  sendUnder(el, 'pointermove', 200, 140);
+  expect(onHover).toHaveBeenCalled();
+  onLayout.mockClear();
+  onHover.mockClear();
+  el.setAttribute('spec', JSON.stringify(line({ colors: ['#ff0000', '#0000ff'] })));
+  sendUnder(el, 'pointermove', 150, 140);
+  sendUnder(el, 'pointermove', 250, 140);
+  expect(onLayout).not.toHaveBeenCalled();
+  expect(onHover).not.toHaveBeenCalled();
 });
