@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-01
+
 - Keyboard and screen-reader access, on by default in the easy charts (`a11y: false` turns it off) and `use: [a11y(tip)]` on `plot()`, `mount()` and `<Plot>`: Tab focuses the plot, a group labelled by the chart's description; the arrow keys step along x or through the shapes, Shift one row at a time, Page Up and Page Down jump, Home and End go to the ends and up and down change series; a polite live region reads what the tooltip shows there, and the tooltip, the crosshair, the dimming and `onHover` follow the point until the pointer moves.
 - `table: true` on the easy charts, and `table(tip, { label?, x? })` in `use`, add a View data button, hidden until it has focus, that shows the chart's values as a table over the plot, 100 rows a page of the window shown.
 - `toBlob(target, { scale?, background? })` from `swiftplot` resolves a PNG of a chart: its marks on the canvas and on WebGL, its axis text, labels, rules and legend, without the tooltip, the table or the overlay's nodes. It takes the chart `plot()` or an easy chart returned, a `<swift-plot>` element, or the ref of a React or Vue component, typed `ChartRef`, which is the same object across rebuilds; it rejects by name with no chart mounted or one made by another copy of swiftplot.
