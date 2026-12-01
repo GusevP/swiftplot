@@ -78,7 +78,10 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
   // Made on the first hit rather than beside cells, which may be millions long.
   let owners: Map<number, number> | undefined;
   const rowOf = (cell: number) => {
-    owners ??= new Map(kept.map(i => [cellOf(i), i]));
+    if (!owners) {
+      owners = new Map();
+      for (const i of kept) owners.set(cellOf(i), i);
+    }
     return owners.get(cell);
   };
   return {

@@ -8235,8 +8235,17 @@ test('a histogram bin, a box plot group, a treemap and a sunburst node give no s
       { name: 'b', value: 2 },
     ],
   };
+  const bins = hitsOf((el, on) =>
+    histogramChart(el, { data: [1, 1, 9], bins: 4, cumulative: true, ...BOX, ...on }),
+  );
+  expect(bins.map(h => [h.row, h.x]).sort((a, b) => a[0]! - b[0]!)).toEqual([
+    [0, 2],
+    [1, 4],
+    [2, 6],
+    [3, 8],
+  ]);
+  for (const h of bins) expect(h).toHaveProperty('source', undefined);
   const charts: ((el: HTMLElement, on: Handlers) => unknown)[] = [
-    (el, on) => histogramChart(el, { data: [1, 1, 9], bins: 4, ...BOX, ...on }),
     (el, on) =>
       boxPlotChart(el, {
         data: [
