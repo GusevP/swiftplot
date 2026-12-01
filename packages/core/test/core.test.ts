@@ -630,10 +630,14 @@ test('a fixed domain that is empty spans one unit, and an end that is not finite
 });
 
 test('a chart on an empty or all-zero fixed domain shows zero to one and draws a bar of 0 on the baseline', () => {
+  const rects = vi.spyOn(Path2D.prototype, 'rect');
+  const dpr = devicePixelRatio;
   for (const y of [bare([0, 0]), { domain: [0, 0] as [number, number], label: '' }]) {
+    rects.mockClear();
     const { internals } = windowed({ y, marks: [bar({ x1: [1], x2: [4], y: [0], color: RED })] });
     expect(internals.domain().y).toEqual([0, 1]);
     expect(internals.yPx(0)).toBe(100);
+    expect(rects.mock.calls).toEqual([[10 * dpr, 100 * dpr, 30 * dpr, 0]]);
   }
   for (const domain of [
     [0, Math.max(...([] as number[]))],
