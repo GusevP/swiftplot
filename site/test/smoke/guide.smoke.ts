@@ -57,8 +57,9 @@ const guides = [
   'large-data',
   'mantine',
   'chakra',
+  'mcp-apps',
 ];
-const chartless = new Set(['mantine', 'chakra']);
+const chartless = new Set(['mantine', 'chakra', 'mcp-apps']);
 
 for (const id of guides.slice(1).filter(id => !chartless.has(id)))
   test(`/guides/${id} loads and draws every embedded chart`, async ({ page }) => {
