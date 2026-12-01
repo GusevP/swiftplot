@@ -14178,6 +14178,16 @@ test('a bar with a missing bound is not labelled, upright or lying', () => {
   ).toEqual(['side', 'up']);
 });
 
+test('a bar near the largest double keeps its label', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    y: { domain: [0, 1.5e308], label: '' },
+    marks: [bar({ x1: [4], x2: [6], y: [1e308], color: RED, text: () => 'huge' })],
+  });
+  expect(barLabels(el).map(l => l.text)).toEqual(['huge']);
+});
+
 test('bars drawn by WebGL carry their labels too', () => {
   const el = host();
   plot(el, {

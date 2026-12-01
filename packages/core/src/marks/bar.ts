@@ -199,7 +199,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const at = said.at[i]!;
       const v = said.value[i]!;
       const from = said.from ? said.from[i]! : 0;
-      const drawn = Number.isFinite(at + v + box[j]! + box[j + 1]! + box[j + 2]! + box[j + 3]!);
+      const drawn =
+        Number.isFinite(at) &&
+        Number.isFinite(v) &&
+        Number.isFinite(box[j]!) &&
+        Number.isFinite(box[j + 1]!) &&
+        Number.isFinite(box[j + 2]!) &&
+        Number.isFinite(box[j + 3]!);
       const text = drawn ? said.text(i, v) : '';
       if (!text) continue;
       const out = at >= from ? 1 : -1;
