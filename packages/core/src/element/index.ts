@@ -40,7 +40,7 @@ const make = () =>
           console.warn(`swift-plot: "${name}" is already registered with another function, which stays`);
         else SwiftPlot.#kinds.set(name, kind);
       }
-      for (const el of SwiftPlot.#waiting) if (el.#wanted!.chart in kinds) el.#draw();
+      for (const el of SwiftPlot.#waiting) if (SwiftPlot.#kinds.has(el.#wanted!.chart)) el.#draw();
     }
 
     #wanted: Spec | undefined;
@@ -48,6 +48,7 @@ const make = () =>
     #kind: Kind | undefined;
     #host: HTMLElement | undefined;
     #applied: Record<string, unknown> = {};
+    #shown: Spec | undefined;
     #slot = this.ownerDocument.createElement('slot');
     #upgrading = false;
 
@@ -58,8 +59,7 @@ const make = () =>
       if (Object.hasOwn(this, 'spec')) {
         const early = (this as { spec?: unknown }).spec;
         delete (this as { spec?: unknown }).spec;
-        this.#upgrading = true;
-        queueMicrotask(() => (this.#upgrading = false));
+        this.#upgrading = this.hasAttribute('spec');
         this.#take(early);
       }
     }
@@ -76,8 +76,9 @@ const make = () =>
     }
 
     attributeChangedCallback(_name: string, _old: string | null, value: string | null) {
-      // Before upgrade, a property and an attribute cannot be ordered: the property wins.
-      if (this.#upgrading || value === null) return;
+      // Before upgrade, a property and an attribute cannot be ordered: the property wins over the call upgrade queues.
+      if (this.#upgrading) return void (this.#upgrading = false);
+      if (value === null) return;
       let spec: unknown;
       try {
         spec = JSON.parse(value);
@@ -142,7 +143,9 @@ const make = () =>
           easy.overlay.append(this.#slot);
         }
         this.#applied = want.props;
+        this.#shown = want;
       } catch (e) {
+        this.#wanted = this.#shown;
         this.#fail(e as Error);
       }
     }

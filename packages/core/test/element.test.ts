@@ -67,6 +67,22 @@ test('set before define, the property wins over the attribute in either order an
   }
 });
 
+test('set before define, an attribute set after define in the same task wins over the property', async () => {
+  const { view, doc } = await other();
+  const url = (p: string) => JSON.stringify(new URL(p, import.meta.url).href);
+  const [mod, charts] = (await Promise.all([
+    view.eval(`import(${url('../src/element/index.ts')})`),
+    view.eval(`import(${url('../src/charts/index.ts')})`),
+  ])) as [typeof import('../src/element/index.js'), typeof import('../src/charts/index.js')];
+  const el = doc.body.appendChild(doc.createElement('swift-plot'));
+  el.style.cssText = SIZE;
+  const [red, green] = [line({ colors: ['#ff0000', '#0000ff'] }), line({ colors: ['#00aa00', '#aa00aa'] })];
+  (el as { spec?: Spec }).spec = red;
+  mod.define({ line: charts.lineChart });
+  el.setAttribute('spec', JSON.stringify(green));
+  expect(el.spec).toEqual(green);
+});
+
 test('a spec given as a property or as a JSON attribute draws what the chart function draws', () => {
   const el = element();
   el.spec = line();
@@ -158,6 +174,33 @@ test('bad JSON, a spec that is not { chart, props } and props the chart throws o
   expect(errors[3]).toMatch(/nowhere/);
   expect(canvasOf(el)).toBe(canvas);
   expect(drawn(el)).toBe(before);
+});
+
+test('props the chart throws on leave the last good spec, which a move in the DOM draws again', () => {
+  define({ pie: pieChart });
+  const el = element();
+  const errors = errorsOf(el);
+  const good = line();
+  el.spec = good;
+  el.spec = line({ x: 'nowhere' });
+  expect(el.spec).toBe(good);
+  el.spec = { chart: 'pie', props: { data: rows, label: 'nowhere', animate: false } };
+  expect(el.spec).toBe(good);
+  document.body.append(el);
+  expect(errors).toHaveLength(2);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+});
+
+test('a chart named after an Object.prototype member fires swift-plot-error once per spec and define() returns', () => {
+  const names = ['toString', 'constructor', '__proto__', 'valueOf'];
+  const els = names.map(chart => {
+    const el = element();
+    const errors = errorsOf(el);
+    el.spec = { chart, props: base };
+    return errors;
+  });
+  define({ unrelated: barChart });
+  for (const errors of els) expect(errors).toHaveLength(1);
 });
 
 test('a line spec followed by a pie spec that throws leaves the line drawn and still taking updates', () => {
