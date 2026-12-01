@@ -16,6 +16,13 @@ export type ToBlobOptions = {
   background?: string;
 };
 
+const KEY: unique symbol = Symbol.for('swiftplot.chart');
+/**
+ * What the ref of a React or Vue chart component holds: hand it to `toBlob`.
+ * The same object for the component's life, so it exports the chart live at the call, after any rebuild.
+ */
+export type ChartRef = { readonly [KEY]: () => HTMLElement | null };
+
 const MOST = 16384;
 const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 const TURNS: Record<string, number> = { 'to top': 0, 'to right': 90, 'to bottom': 180, 'to left': 270 };
@@ -28,15 +35,19 @@ const fail = (why: string): never => {
  * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules and
  * legend, without the tooltip, the crosshair, the keyboard ring, the data table or the overlay's nodes. The
  * picture is taken in the call, so a change made after it does not show; fonts are the app's to wait for.
- * @param target The chart `plot()` or an easy chart returned.
+ * @param target The chart `plot()` or an easy chart returned, or a wrapper's `ChartRef`; `null` rejects.
  */
 export async function toBlob(
-  target: Chart | { readonly chart: Chart } | null,
+  target: Chart | { readonly chart: Chart } | ChartRef | null,
   options: ToBlobOptions = {},
 ): Promise<Blob> {
-  if (target == null) fail('no chart is mounted');
-  const capture =
-    captures.get(target as Chart) ?? ('chart' in target! ? captures.get(target.chart) : undefined);
+  const none = 'no chart is mounted';
+  if (target == null) fail(none);
+  const el = KEY in target! ? target[KEY]() : undefined;
+  if (el === null) fail(none);
+  const capture = el
+    ? [...el.children].map(c => captures.get(c)).find(Boolean)
+    : (captures.get(target as Chart) ?? ('chart' in target! ? captures.get(target.chart) : undefined));
   const { scale, background } = options;
   if (scale !== undefined && !(Number.isFinite(scale) && scale > 0))
     fail(`scale must be a finite number above 0, not ${scale}`);

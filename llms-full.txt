@@ -447,7 +447,8 @@ export function Requests({ rows }: { rows: Row[] }) {
 - The package is marked `'use client'`; it renders one `div` on the server and draws after hydration.
   Give a server-rendered chart a `height`.
 - Keep a `theme` object outside render or in `useMemo`: a new one has CSS variables read again each time.
-- There is no ref and no imperative API: control the chart through props.
+- Control the chart through props. A ref (`useRef<ChartRef>(null)`, `ChartRef` from `swiftplot`) is for
+  `toBlob(ref.current)` alone: it holds no methods, and it exports the chart live at the call, after a rebuild too.
 
 ## 4. Vue
 
@@ -486,6 +487,7 @@ const failed = ref<unknown>();
 - The default slot, `v-slot="{ layout, hover }"`, is rendered over the chart with the layout it has taken. While an update
   fails, a slot whose hover or layout changed is hidden.
 - `class`, `style` and `id` go to the chart's `div`.
+- A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from.
 
 ## 5. The explicit API
 

@@ -79,6 +79,7 @@ export type TreemapChartProps = TreemapProps & StillListeners;
 export type SunburstChartProps = SunburstProps & StillListeners;
 export type PlotProps = PlotOptions & Listeners;
 
+/** A template ref gives the component, which is a `ChartRef` for `toBlob`: type it `ref<ChartRef | null>(null)`. */
 type Host = AllowedComponentProps & VNodeProps & { id?: string };
 type Context = { slots: { default?: OverlaySlot } };
 

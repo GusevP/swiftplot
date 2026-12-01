@@ -14,7 +14,19 @@ import {
 import { createPortal, version as domVersion } from 'react-dom';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { a11y, arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
+import {
+  a11y,
+  arcs,
+  dark,
+  dots,
+  legend,
+  toBlob,
+  zoom,
+  type ChartRef,
+  type Feature,
+  type Hover,
+  type Layout,
+} from 'swiftplot';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import siblingShipped from '../../vue/styles.css?raw';
@@ -24,6 +36,7 @@ import { BarChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.
 import {
   act,
   callsWith,
+  decode,
   failingOnB,
   fake,
   host,
@@ -1416,4 +1429,132 @@ test('a chart whose own component comes through lazy() mounts once when it resol
   expect([r.container.querySelector('p'), r.el.querySelectorAll('canvas').length]).toEqual([null, 1]);
   expect([n.made, n.gone, messages()]).toEqual([1, 0, []]);
   expect(n.paints).toBeGreaterThan(0);
+});
+
+const ref = () => createRef<ChartRef>();
+const two = [
+  { x: 0, a: 0.2, b: 0.8 },
+  { x: 10, a: 0.2, b: 0.8 },
+];
+const swatchAt = (el: HTMLElement, png: Awaited<ReturnType<typeof decode>>) => {
+  const swatch = [...el.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
+  const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
+  return png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2);
+};
+
+test('a ref on LineChart and on Plot gives an object toBlob exports a PNG of the chart from', async () => {
+  const line = ref();
+  mount(
+    h(LineChart<Row[]>, {
+      ref: line,
+      data: rows(() => 0.5),
+      x: 'x',
+      y: 'a',
+      width: 100,
+      height: 100,
+      ...look,
+    }),
+  );
+  expect(red((await decode(await toBlob(line.current, { scale: 1 }))).at(50, 50))).toBe(true);
+  const plotted = ref();
+  mount(
+    h(Plot, {
+      ref: plotted,
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      marks: [dots({ x: [0], y: [0], r: [50], color: '#0000ff' })],
+    }),
+  );
+  expect((await decode(await toBlob(plotted.current, { scale: 1 }))).at(50, 50)).toEqual([0, 0, 255, 255]);
+});
+
+test('a Plot given a new key gives a new ref, and the object of the old one rejects', async () => {
+  const at = ref();
+  const view = (key: number) => h(Plot, { key, ref: at, width: 100, height: 100, marks: [] });
+  const r = mount(view(1));
+  const first = at.current!;
+  r.rerender(view(2));
+  expect(at.current).not.toBe(first);
+  await expect(toBlob(at.current, { scale: 1 })).resolves.toBeInstanceOf(Blob);
+  await expect(toBlob(first)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+});
+
+test("an easy chart's ref stays one object across a data update and a legend toggle, and exports the chart rebuilt", async () => {
+  const at = ref();
+  const view = (data: typeof two, legend: boolean) =>
+    h(LineChart<typeof two>, {
+      ref: at,
+      data,
+      x: 'x',
+      y: ['a', 'b'],
+      width: 300,
+      height: 200,
+      colors: ['#ff0000', '#0000ff'],
+      legend,
+      animate: false,
+    });
+  const r = mount(view(two, false));
+  const first = at.current;
+  r.rerender(view([...two], false));
+  expect(at.current).toBe(first);
+  const before = toBlob(at.current, { scale: 1 });
+  r.rerender(view(two, true));
+  expect(at.current).toBe(first);
+  const png = await decode(await toBlob(at.current, { scale: 1 }));
+  expect(swatchAt(r.el, png)).toEqual([255, 0, 0, 255]);
+  expect(swatchAt(r.el, await decode(await before))).not.toEqual([255, 0, 0, 255]);
+});
+
+test('the ref holds one symbol and no keys, and its function returns the host element, nothing with destroy', () => {
+  const at = ref();
+  const r = mount(
+    h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a', width: 100, height: 100 }),
+  );
+  const object = at.current!;
+  expect(Object.keys(object)).toEqual([]);
+  const symbols = Object.getOwnPropertySymbols(object);
+  expect(symbols).toEqual([Symbol.for('swiftplot.chart')]);
+  const found = (object as unknown as Record<symbol, () => unknown>)[symbols[0]!]!();
+  expect(found).toBe(r.el);
+  expect(found).not.toHaveProperty('destroy');
+});
+
+test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {
+  const at = ref();
+  await expect(toBlob(at.current)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  const r = render(
+    h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a', width: 100, height: 100 }),
+  );
+  const kept = at.current;
+  r.unmount();
+  expect(at.current).toBeNull();
+  await expect(toBlob(at.current)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  await expect(toBlob(kept)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  expect(() =>
+    renderToString(h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a' })),
+  ).not.toThrow();
+});
+
+test('a first mount that fails into onError leaves a ref that rejects as not mounted; props that work then export', async () => {
+  const at = ref();
+  const onError = vi.fn();
+  const view = (y: string) =>
+    h(LineChart<Row[]>, {
+      ref: at,
+      data: rows(() => 0.5),
+      x: 'x',
+      y: y as 'a',
+      width: 100,
+      height: 100,
+      onError,
+      ...look,
+    });
+  const r = mount(view('nope'));
+  expect(onError).toHaveBeenCalledOnce();
+  const first = at.current;
+  await expect(toBlob(first)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  r.rerender(view('a'));
+  expect(at.current).toBe(first);
+  expect(red((await decode(await toBlob(first, { scale: 1 }))).at(50, 50))).toBe(true);
 });

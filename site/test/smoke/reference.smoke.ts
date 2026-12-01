@@ -110,6 +110,7 @@ test('/reference/to-blob shows its import line, its call and a row for each opti
     'background',
   ]);
   await expect(page.locator('aside.side [aria-current="page"]')).toHaveText('toBlob');
+  await expect(page.locator('#examples + .cards a')).toHaveAttribute('href', '/examples/download-png');
   expect(errors).toEqual([]);
 });
 
@@ -171,7 +172,7 @@ test('the framework select swaps the signature, what the chart returns and what 
       'react',
       '@swiftplot/react',
       '<BarChart data={rows} {...props} />',
-      'there is no ref',
+      'a ref gives a ChartRef',
       'renders its fallback',
       2,
     ],

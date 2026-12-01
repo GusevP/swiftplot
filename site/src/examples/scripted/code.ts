@@ -20,6 +20,9 @@ import linkedJs from './linked-crosshairs/chart.js?raw';
 import hiddenReact from './series-hidden/Chart.tsx?raw';
 import hiddenVue from './series-hidden/Chart.vue?raw';
 import hiddenJs from './series-hidden/chart.js?raw';
+import downloadReact from './download-png/Chart.tsx?raw';
+import downloadVue from './download-png/Chart.vue?raw';
+import downloadJs from './download-png/chart.js?raw';
 
 /** The files of each hand-written example, as the page shows them. */
 export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, string>>>> = {
@@ -30,4 +33,5 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'series-hidden': { js: hiddenJs, react: hiddenReact, vue: hiddenVue },
   'overlay-tooltip': { js: overlayJs, react: overlayReact, vue: overlayVue },
   'css-variables': { js: variablesJs, react: variablesReact, vue: variablesVue },
+  'download-png': { js: downloadJs, react: downloadReact, vue: downloadVue },
 };

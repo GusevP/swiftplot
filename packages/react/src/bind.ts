@@ -1,19 +1,21 @@
 import {
   createElement,
+  forwardRef,
   Fragment,
   memo,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
-  type FunctionComponent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { Hover, Layout } from 'swiftplot';
+import type { ChartRef, Hover, Layout } from 'swiftplot';
 import { equal, plain } from 'swiftplot/charts';
 
 export type Mount<P> = (
@@ -29,6 +31,11 @@ export type HostProps = {
   onError?: (error: unknown) => void;
   /** Rendered over the chart, in its overlay, from its layout and what the pointer is over. */
   children?: Children;
+  /**
+   * Takes a `ChartRef` for `toBlob`: one object for the component's life, which exports the chart live at the call,
+   * after a rebuild too. While none is mounted (before mount, on the server, after unmount) `toBlob` rejects.
+   */
+  ref?: Ref<ChartRef>;
 };
 type Observers = { onLayout?: (layout: Layout) => void; onHover?: (hover: Hover | null) => void };
 type Sized = { width?: number; height?: number };
@@ -205,29 +212,25 @@ const Overlay = memo(({ store }: { store: ReturnType<typeof storeOf> }) => {
   return layout && children ? children(layout, hover) : null;
 });
 
-export function bind<P extends Sized>(chart: Mount<P>): FunctionComponent<P & HostProps> {
-  return function Chart(all) {
+const KEY = Symbol.for('swiftplot.chart');
+
+export function bind<P extends Sized>(chart: Mount<P>) {
+  return forwardRef<ChartRef, P & HostProps>(function Chart(all, ref) {
     // width and height size the host only: the core measures it on both axes, so its ResizeObserver
     // follows whatever else resizes the host (min-/max-, !important, a parent, a media query).
-    const {
-      className,
-      style,
-      id,
-      onError,
-      children,
-      onLayout,
-      onHover,
-      ref: _,
-      width,
-      height,
-      ...rest
-    } = all as P & HostProps & Observers & { ref?: unknown };
+    const { className, style, id, onError, children, onLayout, onHover, width, height, ...rest } = all as P &
+      HostProps &
+      Observers;
     const props: Props = rest;
     const host = useRef<HTMLDivElement>(null);
     const bound = useRef<Bound<P>>({});
     const reported = useRef<Key>(undefined);
     const [store] = useState(storeOf);
     const [overlay, setOverlay] = useState<HTMLElement>();
+    const [handle] = useState(
+      () => ({ [KEY]: () => (bound.current.chart ? host.current : null) }) as unknown as ChartRef,
+    );
+    useImperativeHandle(ref, () => handle, [handle]);
     const layoutTo = useCallback(
       (layout: Layout) => {
         // With the children of the last props the chart took: they may have waited for this layout.
@@ -324,5 +327,5 @@ export function bind<P extends Sized>(chart: Mount<P>): FunctionComponent<P & Ho
       div,
       children && overlay && createPortal(createElement(Overlay, { store }), overlay),
     );
-  };
+  });
 }

@@ -7,7 +7,7 @@ import Unbroken from '../../components/Unbroken.astro';
 import { frameworks, signature } from '../../codegen/index';
 import { packages } from '../../codegen/js';
 import { chartNames, referencePath, type ChartName } from '../../examples/define';
-import { examples } from '../../examples/index';
+import { examples, listed } from '../../examples/index';
 import Docs from '../../layouts/Docs.astro';
 import { errorsFor } from '../../reference/errors';
 import { featureNames, markNames } from '../../examples/tree';
@@ -32,8 +32,8 @@ const brushes = !!chart && reference[chart].some(e => e.name === 'onBrush');
 const returns: Record<Framework, string> = {
   js: 'An object with update(props), which merges the props given into the ones the chart has, destroy(), overlay, an element over the chart for your own DOM, and chart, the underlying chart of the explicit API.',
   react:
-    'A component that renders one div. It also takes className, style, id, onError and children, a function of the layout and the hover whose nodes are drawn over the chart; there is no ref and no imperative API.',
-  vue: `A component that renders one div; class, style and id go to it. Changes are events: ${zooms ? 'v-model:view, ' : ''}v-model:hidden, v-model:pointer, ${brushes ? '@brush, ' : ''}@click, @layout, @hover and @error. The default slot, v-slot="{ layout, hover }", is drawn over the chart.`,
+    'A component that renders one div. It also takes className, style, id, onError and children, a function of the layout and the hover whose nodes are drawn over the chart; a ref gives a ChartRef, the object toBlob exports the chart from, the same one across rebuilds.',
+  vue: `A component that renders one div; class, style and id go to it. Changes are events: ${zooms ? 'v-model:view, ' : ''}v-model:hidden, v-model:pointer, ${brushes ? '@brush, ' : ''}@click, @layout, @hover and @error. The default slot, v-slot="{ layout, hover }", is drawn over the chart. A template ref, typed ChartRef, is what toBlob exports the chart from.`,
 };
 
 const errors = chart ? errorsFor(chart) : [];
@@ -44,7 +44,10 @@ const kept: Record<Framework, string> = {
   vue: 'An update that throws leaves the previous chart on screen.',
 };
 
-const using = [...examples.values()].filter(e => e.kind !== 'plot' && e.chart === chart);
+const shows: Record<string, readonly string[]> = { toBlob: ['download-png'] };
+const using = chart
+  ? [...examples.values()].filter(e => e.kind !== 'plot' && e.chart === chart)
+  : listed.filter(e => shows[page]?.includes(e.id));
 const fns = page === 'scales' ? [...scaleNames, ...helperNames].map(n => api[n]!) : page ? [api[page]!] : [];
 const title = chart ?? (page === 'scales' ? 'Scales and helpers' : page);
 const intro = chart ? intros[chart] : page === 'scales' ? scalesIntro : fns[0]!.intro;

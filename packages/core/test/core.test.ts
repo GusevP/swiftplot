@@ -47,7 +47,7 @@ import {
   zone,
   zoom,
 } from '../src/index.js';
-import type { Axis, Col, Hover, Internals, Layout, Mark, Options } from '../src/index.js';
+import type { Axis, ChartRef, Col, Hover, Internals, Layout, Mark, Options } from '../src/index.js';
 import type { GlLayer } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
@@ -13396,6 +13396,23 @@ test.each([
   ],
 ] as const)('toBlob rejects for %s', async (_, call, message) => {
   await expect(call()).rejects.toThrow(message);
+});
+
+const refTo = (find: () => HTMLElement | null) =>
+  ({ [Symbol.for('swiftplot.chart')]: find }) as unknown as ChartRef;
+
+test("toBlob of a wrapper's ref resolves the PNG of the chart live in the element its function returns", async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flatIn(0.5, RED)] });
+  const ref = refTo(() => el);
+  expect((await decode(await toBlob(ref, { scale: 1 }))).at(50, 50)).toEqual(RED_PIXEL);
+  chart.destroy();
+  await expect(toBlob(ref)).rejects.toThrow(/not registered with this copy/);
+});
+
+test('toBlob of a ref whose function returns null, or an element with no chart, rejects by name', async () => {
+  await expect(toBlob(refTo(() => null))).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  await expect(toBlob(refTo(() => host()))).rejects.toThrow(/not registered with this copy of swiftplot/);
 });
 
 test('toBlob rejects when the encoder answers null', async () => {

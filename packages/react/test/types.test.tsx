@@ -1,23 +1,31 @@
-import { arcs, legend, type Hover, type Layout, type Options } from 'swiftplot';
+import { arcs, legend, toBlob, type ChartRef, type Hover, type Layout, type Options } from 'swiftplot';
 import type {
   LineChartProps as CoreLineChartProps,
   PieChartProps as CorePieChartProps,
   PlotOptions,
   TreemapChartProps as CoreTreemapChartProps,
 } from 'swiftplot/charts';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { expectTypeOf, test } from 'vitest';
 
 import type { HostProps } from '../src/bind.js';
 import {
   AreaChart,
   BarChart,
+  BoxPlotChart,
+  CandlestickChart,
   ComboChart,
+  FunnelChart,
+  HeatmapChart,
   HistogramChart,
   LineChart,
   PieChart,
   Plot,
+  RadarChart,
+  RadialBarChart,
+  SankeyChart,
   ScatterChart,
+  SunburstChart,
   TreemapChart,
   type AreaChartProps,
   type BarChartProps,
@@ -199,4 +207,35 @@ test('types: an axis constant typed with the exported axis types keeps its open 
     <LineChart data={[] as Row[]} y="api" yAxis={logY} y2Axis={logY2} />,
   ];
   expectTypeOf(elements).toBeArray();
+});
+
+test('types: every chart component takes a useRef<ChartRef>, whose current toBlob takes; a plain object is no ChartRef', () => {
+  // Never called: a hook runs only in a render, and toBlob would reject.
+  const App = () => {
+    const ref = useRef<ChartRef>(null);
+    expectTypeOf(ref.current).toEqualTypeOf<ChartRef | null>();
+    void toBlob(ref.current);
+    // @ts-expect-error a plain object is not a ChartRef
+    void toBlob({});
+    return [
+      <LineChart data={[1]} ref={ref} />,
+      <AreaChart data={[1]} ref={ref} />,
+      <BarChart data={[1]} ref={ref} />,
+      <ScatterChart data={[1]} ref={ref} />,
+      <PieChart data={[1]} ref={ref} />,
+      <FunnelChart data={[1]} ref={ref} />,
+      <RadialBarChart data={[1]} ref={ref} />,
+      <RadarChart data={[]} ref={ref} />,
+      <HeatmapChart data={[]} ref={ref} />,
+      <HistogramChart data={[1]} ref={ref} />,
+      <BoxPlotChart data={[]} ref={ref} />,
+      <CandlestickChart data={[]} ref={ref} />,
+      <ComboChart data={[]} ref={ref} />,
+      <SankeyChart data={[]} ref={ref} />,
+      <TreemapChart data={[]} ref={ref} />,
+      <SunburstChart data={[]} ref={ref} />,
+      <Plot marks={[]} ref={ref} />,
+    ];
+  };
+  expectTypeOf(App).returns.toBeArray();
 });

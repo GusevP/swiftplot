@@ -220,9 +220,14 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       onError: null,
       ...Object.fromEntries(Object.values(LISTENERS).map(e => [toHandlerKey(e), null])),
     },
-    setup(props: Props, { attrs, emit, slots }) {
+    setup(props: Props, { attrs, emit, slots, expose }) {
       const host = ref<HTMLElement>();
       let bound: ReturnType<Mount<P>> | undefined;
+      // expose() closes the template ref to what it names, so the props are named beside the ChartRef's function.
+      const exposed = { [Symbol.for('swiftplot.chart')]: () => (bound ? host.value! : null) };
+      for (const k of Object.keys(props))
+        Object.defineProperty(exposed, k, { get: () => props[k], enumerable: true });
+      expose(exposed);
       let slotted = false;
       const overlay = shallowRef<HTMLElement>();
       const layout = shallowRef<Layout>();

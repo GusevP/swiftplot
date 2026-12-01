@@ -1,4 +1,16 @@
-import { a11y, arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
+import {
+  a11y,
+  arcs,
+  dark,
+  dots,
+  legend,
+  toBlob,
+  zoom,
+  type ChartRef,
+  type Feature,
+  type Hover,
+  type Layout,
+} from 'swiftplot';
 import {
   createApp,
   createSSRApp,
@@ -23,6 +35,7 @@ import { HistogramChart, LineChart, PieChart, Plot, ScatterChart } from '../src/
 import {
   callsWith,
   click,
+  decode,
   drag,
   entriesOf,
   failingOnB,
@@ -1959,4 +1972,122 @@ test('no loop: an inline slot, listeners that set state, marks and axis conversi
   await twoFrames();
   near(spot(inline.el, 'b'), [100, 50]);
   expect(draws - before).toBe(1);
+});
+
+const KEY = Symbol.for('swiftplot.chart');
+const two = [
+  { x: 0, a: 0.2, b: 0.8 },
+  { x: 10, a: 0.2, b: 0.8 },
+];
+const swatchAt = (el: HTMLElement, png: Awaited<ReturnType<typeof decode>>) => {
+  const swatch = [...el.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
+  const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
+  return png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2);
+};
+
+test('a template ref on LineChart and on Plot is a ChartRef toBlob exports a PNG from', async () => {
+  const line = shallowRef<ChartRef | null>(null);
+  const plotted = shallowRef<ChartRef | null>(null);
+  mount(LineChart, () => ({ ref: line, data: rows(() => 0.5), width: 100, height: 100, ...look }));
+  mount(Plot, () => ({
+    ref: plotted,
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    marks: [dots({ x: [0], y: [0], r: [50], color: '#0000ff' })],
+  }));
+  await nextTick();
+  expect(red((await decode(await toBlob(line.value, { scale: 1 }))).at(50, 50))).toBe(true);
+  expect((await decode(await toBlob(plotted.value, { scale: 1 }))).at(50, 50)).toEqual([0, 0, 255, 255]);
+});
+
+test('a template ref still reads every declared prop, data among them', async () => {
+  const at = shallowRef<Record<string, unknown> | null>(null);
+  const data = rows(() => 0.5);
+  mount(LineChart, () => ({ ref: at, data, x: 'x', y: 'a', width: 100, height: 100, ...look }));
+  await nextTick();
+  expect(at.value!.data).toBe(data);
+  expect([at.value!.x, at.value!.y, at.value!.width, at.value!.animate]).toEqual(['x', 'a', 100, false]);
+  expect(at.value![KEY as unknown as string]).toBeTypeOf('function');
+});
+
+test('a Plot given a new key gives a new template ref, and the old object rejects', async () => {
+  const at = shallowRef<ChartRef | null>(null);
+  const key = ref(1);
+  render(() => h(Plot, { key: key.value, ref: at, width: 100, height: 100, marks: [] }));
+  await nextTick();
+  const first = at.value!;
+  key.value = 2;
+  await nextTick();
+  expect(at.value).not.toBe(first);
+  await expect(toBlob(at.value, { scale: 1 })).resolves.toBeInstanceOf(Blob);
+  await expect(toBlob(first)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+});
+
+test("an easy chart's template ref stays one object across a data update and a legend toggle, and exports the chart rebuilt", async () => {
+  const at = shallowRef<ChartRef | null>(null);
+  const data = shallowRef(two);
+  const legend = ref(false);
+  mount(LineChart, () => ({
+    ref: at,
+    data: data.value,
+    x: 'x',
+    y: ['a', 'b'],
+    width: 300,
+    height: 200,
+    colors: ['#ff0000', '#0000ff'],
+    legend: legend.value,
+    animate: false,
+  }));
+  await nextTick();
+  const first = at.value;
+  data.value = [...two];
+  await nextTick();
+  expect(at.value).toBe(first);
+  const before = toBlob(at.value, { scale: 1 });
+  legend.value = true;
+  await nextTick();
+  expect(at.value).toBe(first);
+  const el = (first as unknown as Record<symbol, () => HTMLElement>)[KEY]!();
+  expect(swatchAt(el, await decode(await toBlob(at.value, { scale: 1 })))).toEqual([255, 0, 0, 255]);
+  expect(swatchAt(el, await decode(await before))).not.toEqual([255, 0, 0, 255]);
+});
+
+test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {
+  const at = shallowRef<ChartRef | null>(null);
+  await expect(toBlob(at.value)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  const r = render(() => h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), width: 100, height: 100 }));
+  await nextTick();
+  const kept = at.value;
+  expect(kept).not.toBeNull();
+  r.unmount();
+  expect(at.value).toBeNull();
+  await expect(toBlob(kept)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  await expect(
+    renderToString(createSSRApp({ render: () => h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5) }) })),
+  ).resolves.toContain('<div');
+});
+
+test('a first mount that fails into @error leaves a ref that rejects as not mounted; props that work then export', async () => {
+  const at = shallowRef<ChartRef | null>(null);
+  const onError = vi.fn();
+  const y = ref('nope');
+  mount(LineChart, () => ({
+    ref: at,
+    data: rows(() => 0.5),
+    x: 'x',
+    y: y.value,
+    width: 100,
+    height: 100,
+    onError,
+    ...look,
+  }));
+  await nextTick();
+  expect(onError).toHaveBeenCalledOnce();
+  const first = at.value;
+  await expect(toBlob(first)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  y.value = 'a';
+  await nextTick();
+  expect(at.value).toBe(first);
+  expect(red((await decode(await toBlob(first, { scale: 1 }))).at(50, 50))).toBe(true);
 });

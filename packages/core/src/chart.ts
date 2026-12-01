@@ -28,8 +28,8 @@ import type {
 } from './types.js';
 
 export const NEAREST_PX = 20;
-/** Repaints a chart now and gives its internals: false while it has no room to draw, undefined once destroyed. */
-export const captures = new WeakMap<Chart, () => Internals | false | undefined>();
+/** By handle and by root element, repaints a chart now and gives its internals: false while it has no room to draw, undefined once destroyed. */
+export const captures = new WeakMap<Chart | Element, () => Internals | false | undefined>();
 const RELEASES = ['pointermove', 'pointerup', 'pointercancel'] as const;
 
 // What an update of these alone leaves alone: a tip held by a tap stays.
@@ -1638,6 +1638,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return overlay;
     },
   };
-  captures.set(handle, () => (destroyed ? undefined : drawable && (render(), internals)));
+  const capture = () => (destroyed ? undefined : drawable && (render(), internals));
+  captures.set(handle, capture).set(root, capture);
   return handle;
 }

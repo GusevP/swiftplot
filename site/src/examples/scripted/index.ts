@@ -90,4 +90,16 @@ export const scripted: readonly ScriptedExample[] = [
       'In React keep the theme objects outside the component: one made in each render has the variables read each time.',
     ],
   },
+  {
+    ...page,
+    tags: ['time'],
+    id: 'download-png',
+    title: 'Download a PNG',
+    summary: 'Eight made-up weeks of visits and signups, and a button that saves the chart as a picture.',
+    notes: [
+      'toBlob takes the chart: its handle in JavaScript, the ref of the component in React and Vue.',
+      'The picture holds the lines, the axes and the legend, and leaves out the tooltip. It is taken in the call.',
+      'Fonts are yours to wait for: document.fonts.ready, before the call. scale: 2 gives twice the pixels.',
+    ],
+  },
 ];

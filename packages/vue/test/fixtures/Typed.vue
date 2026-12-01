@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { arcs, legend } from 'swiftplot';
+import { arcs, legend, toBlob, type ChartRef } from 'swiftplot';
 import { ref } from 'vue';
 
 import {
@@ -35,6 +35,10 @@ const view = ref<{ x?: [number, number]; y?: [number, number] }>();
 const hidden = ref<string[]>([]);
 const tree = { name: 'all', children: [{ name: 'a', value: 1 }] };
 const pie = [arcs({ values: [1], colors: ['red'] })];
+const chart = ref<ChartRef | null>(null);
+const save = () => toBlob(chart.value);
+// @ts-expect-error a plain object is not a ChartRef
+const plain = () => toBlob({});
 const props: [
   LineChartProps<Row[]>,
   AreaChartProps<Row[]>,
@@ -60,6 +64,8 @@ const hosts = [
 
 <template>
   <LineChart :data="rows" x="date" y="api" v-model:view="view" v-model:hidden="hidden" class="c" />
+  <LineChart ref="chart" :data="rows" x="date" y="api" @click="save" />
+  <Plot ref="chart" :marks="pie" @click="plain" />
   <AreaChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <ScatterChart :data="rows" x="date" y="api" v-model:view="view" r="api" />
