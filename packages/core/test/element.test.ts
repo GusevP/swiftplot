@@ -618,6 +618,22 @@ test('<swift-plot> connected hidden, or under a hidden parent, fills its sized p
   await expect.poll(() => [under.el.clientHeight, under.heights.at(-1)]).toEqual([140, 140]);
 });
 
+test('<swift-plot> removed before it was ever shown is no longer observed, and measures again when reconnected', async () => {
+  const unobserve = vi.spyOn(ResizeObserver.prototype, 'unobserve');
+  const el = document.createElement('swift-plot');
+  el.hidden = true;
+  made.push(el);
+  const heights: number[] = [];
+  el.spec = line({ onLayout: (l: { height: number }) => heights.push(l.height) });
+  parentOf(180).append(el);
+  el.remove();
+  expect(unobserve).toHaveBeenCalledWith(el);
+
+  parentOf(140).append(el);
+  el.hidden = false;
+  await expect.poll(() => [el.clientHeight, heights.at(-1)]).toEqual([140, 140]);
+});
+
 test("any rule of the page beats <swift-plot>'s own display and fallback height", () => {
   const { el } = unstyled();
   styled('swift-plot.ruled { display: flex; height: 120px }');

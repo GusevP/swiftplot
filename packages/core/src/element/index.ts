@@ -64,6 +64,7 @@ const make = () =>
     #upgrading = false;
     #connected = false;
     #draws = 0;
+    #unfallback: (() => void) | undefined;
 
     constructor() {
       super();
@@ -109,12 +110,13 @@ const make = () =>
     }
 
     connectedCallback() {
-      fallback(this);
+      this.#unfallback = fallback(this);
       this.#connected = true;
       this.#draw();
     }
 
     disconnectedCallback() {
+      this.#unfallback?.();
       this.#draws++;
       SwiftPlot.#waiting.delete(this);
       this.#drop();
