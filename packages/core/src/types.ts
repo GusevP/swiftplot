@@ -188,7 +188,7 @@ export type Axis = {
   domain: [number, number] | [number, 'nice' | 'data'] | ['nice' | 'data', number] | 'nice' | 'data';
   /** The axis title; an empty string shows none. */
   label: string;
-  /** Draws no ticks, tick text or grid lines for this axis, which places the marks as it would shown. @default false */
+  /** Draws no ticks, tick text, title or grid lines for this axis, which places the marks as it would shown; the label still names it in the chart's description. @default false */
   hidden?: boolean;
   /**
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every

@@ -8373,7 +8373,12 @@ const shownAndHidden = (
     const el = host();
     const onLayout = vi.fn<(layout: Layout) => void>();
     draw(el, { ...props, ...KEPT, onLayout, ...extra });
-    return { el, layout: onLayout.mock.lastCall![0], text: axisTextOf(el) };
+    return {
+      el,
+      layout: onLayout.mock.lastCall![0],
+      text: axisTextOf(el),
+      named: el.querySelector('canvas')!.getAttribute('aria-label'),
+    };
   });
 
 test.each(withAxes)(
@@ -8389,6 +8394,8 @@ test.each(withAxes)(
     expect(hidden!.text.xTicks.length).toBeGreaterThan(0);
     expect(hidden!.layout.margin.left).toBe(14);
     expect(shown!.layout.margin.left).toBeGreaterThan(14);
+    expect(shown!.named).toContain('up');
+    expect(hidden!.named).toBe(shownAndHidden(draw, props, {})[0]!.named);
   },
 );
 
@@ -8410,6 +8417,8 @@ test.each(withAxes)(
     expect(hidden!.text.yTicks).toEqual(shown!.text.yTicks);
     expect(gridAt(hidden!.el, hidden!.layout)).toBeGreaterThan(0);
     expect([shown!.layout.margin.bottom, hidden!.layout.margin.bottom]).toEqual([44, 26]);
+    expect(shown!.named).toContain('across');
+    expect(hidden!.named).toBe(shownAndHidden(draw, props, {})[0]!.named);
   },
 );
 

@@ -65,6 +65,10 @@ type YKey = 'y' | 'y2';
 type Key = 'x' | YKey;
 type Window = { x?: Span; y?: Span; y2?: Span };
 const axisOf = (o: Options, which: Key) => (bare(o) ? NONE : (o[which] ?? AUTO));
+const titleOf = (o: Options, which: Key) => {
+  const a = axisOf(o, which);
+  return a.hidden ? '' : a.label;
+};
 const sameAxis = (a: Axis, b: Axis) =>
   same({ ...a, domain: String(a.domain) }, { ...b, domain: String(b.domain) });
 const within = (want: Span | undefined, [lo, hi]: Span, least = (hi - lo) * 1e-6): Span | undefined => {
@@ -633,7 +637,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   // ones, which is what catches a legend or a wide label taking the room away.
   const rescale = (laidOut: boolean) => {
     const g = o.margin ?? {};
-    const bottom = g.bottom ?? (axisOf(o, 'x').label ? 44 : 26);
+    const bottom = g.bottom ?? (titleOf(o, 'x') ? 44 : 26);
     const [w, h] = laidOut
       ? [W - m.left - m.right, H - m.top - m.bottom]
       : [W - (g.left ?? 44) - (g.right ?? (has2() ? 44 : 16)), H - (g.top ?? 12) - bottom];
@@ -705,8 +709,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
   };
 
   const layout = () => {
-    const [xLabel, yLabel] = [axisOf(o, 'x').label, axisOf(o, 'y').label];
-    const y2Label = ys2 ? axisOf(o, 'y2').label : '';
+    const [xLabel, yLabel] = [titleOf(o, 'x'), titleOf(o, 'y')];
+    const y2Label = ys2 ? titleOf(o, 'y2') : '';
     const given = o.margin ?? {};
     let widest = 0;
     if (given.left === undefined)
@@ -799,8 +803,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
 
     const described = () => {
       const names = [...new Set(marks.flatMap(k => k.label ?? []))].join(', ');
-      const yNamed = [yLabel, y2Label].filter(Boolean).join(' and ');
-      const axesNamed = yNamed && xLabel ? `${yNamed} by ${xLabel}` : yNamed || xLabel;
+      const [xName, yName] = [axisOf(o, 'x').label, axisOf(o, 'y').label];
+      const yNamed = [yName, ys2 ? axisOf(o, 'y2').label : ''].filter(Boolean).join(' and ');
+      const axesNamed = yNamed && xName ? `${yNamed} by ${xName}` : yNamed || xName;
       return [axesNamed, names].filter(Boolean).join(': ') || 'Chart';
     };
     canvas.setAttribute('aria-label', o.description ?? described());

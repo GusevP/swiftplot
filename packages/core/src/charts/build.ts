@@ -121,7 +121,7 @@ const withAxes =
       } as Shown<P>,
       context,
     );
-    const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, label: '', hidden: true } : a);
+    const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
     const { x, y } = b.options;
     return {
       ...b,
