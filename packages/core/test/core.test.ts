@@ -13424,6 +13424,89 @@ test('a chart moved off WebGL to the canvas exports its new dot and none of the 
   expect(png.at(51, 51)).toEqual(WHITE);
 });
 
+test('a chart under a CSS-scaled ancestor exports the same picture as one that is not scaled', async () => {
+  const options = {
+    width: 200,
+    height: 150,
+    x: { domain: [0, 10], label: 'x' },
+    y: { domain: [0, 1], label: 'y' },
+    marks: [pile(30_000), line({ x: [0, 10], y: [0.2, 0.8], color: BLUE, width: 2, label: 'a' })],
+    use: [legend()],
+  } satisfies Options;
+  const plain = plot(host(), options);
+  const wrap = host();
+  wrap.style.cssText = 'transform:scale(.5);transform-origin:0 0';
+  const scaled = plot(wrap.appendChild(document.createElement('div')), options);
+  const [a, b] = [
+    await decode(await toBlob(plain, { scale: 1 })),
+    await decode(await toBlob(scaled, { scale: 1 })),
+  ];
+  expect(sameImage(b.all, a.all)).toBe(true);
+  const red = (png: typeof a) => png.all.some((v, i) => i % 4 === 0 && v === 255 && png.all[i + 1] === 0);
+  expect(red(b)).toBe(true);
+});
+
+test('a legend entry cut to an ellipsis puts no ink between it and "+N more"', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    width: 200,
+    marks: ['a very long series label indeed', 'b', 'c'].map(label =>
+      line({ x: [0, 10], y: [0.5, 0.5], color: RED, label }),
+    ),
+    use: [legend({ rows: 1 })],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const [entry, more] = [boxIn(el, entriesOf(el)[0]!), boxIn(el, moreOf(el)!)];
+  expect(inBox(png, { ...entry, left: entry.left + 20 }).some(inky)).toBe(true);
+  expect(inBox(png, { ...more, left: entry.right, right: more.left }).filter(inky)).toEqual([]);
+  expect(inBox(png, more).some(inky)).toBe(true);
+});
+
+test('toBlob partway through an entrance exports the frame on screen and leaves it there', async () => {
+  fakeClock();
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.55)], use: [animate({ duration: 600 })] });
+  vi.advanceTimersByTime(100);
+  const canvas = el.querySelector('canvas')!;
+  const live = () => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+  const before = live();
+  expect(pixel(el, 10, 45)).toEqual(RED_PIXEL);
+  expect(pixel(el, 97, 45)[3]).toBe(0);
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(10, 45)).toEqual(RED_PIXEL);
+  expect(png.at(97, 45)).toEqual(WHITE);
+  expect(sameImage(live(), before)).toBe(true);
+  vi.advanceTimersByTime(700);
+  expect(pixel(el, 97, 45)).toEqual(RED_PIXEL);
+});
+
+test('toBlob partway through an entrance shows the WebGL layer as uncovered or faded so far', async () => {
+  fakeClock();
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(30_000)], use: [animate({ duration: 600 })] });
+  vi.advanceTimersByTime(100);
+  const layer = el.querySelectorAll('canvas')[1]!.style;
+  const clip = layer.clipPath;
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(51, 51)).toEqual(WHITE);
+  expect(layer.clipPath).toBe(clip);
+  vi.advanceTimersByTime(700);
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(51, 51)).toEqual(RED_PIXEL);
+
+  const faded = host();
+  const fading = plot(faded, {
+    ...frame,
+    marks: [pile(30_000)],
+    use: [animate({ duration: 600, enter: 'fade' })],
+  });
+  vi.advanceTimersByTime(100);
+  const opacity = faded.querySelectorAll('canvas')[1]!.style.opacity;
+  const dot = (await decode(await toBlob(fading, { scale: 1 }))).at(51, 51);
+  expect(dot[1]).toBeGreaterThan(0);
+  expect(dot[1]).toBeLessThan(255);
+  expect(faded.querySelectorAll('canvas')[1]!.style.opacity).toBe(opacity);
+});
+
 test.each(['first', 'second'] as const)(
   'two charts in one element each export their own colour, the %s one destroyed',
   async gone => {

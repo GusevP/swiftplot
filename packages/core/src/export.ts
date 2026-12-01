@@ -1,6 +1,6 @@
 import { context } from './blank.js';
 import { captures } from './chart.js';
-import { unprinted } from './features/unprinted.js';
+import { replays, unprinted } from './features/unprinted.js';
 import type { Chart } from './types.js';
 
 export type ToBlobOptions = {
@@ -46,6 +46,7 @@ export async function toBlob(
       'this chart is not registered with this copy of swiftplot; check that it is still mounted and that toBlob is imported from the copy that made it',
     );
   if (!chart) return fail('the chart has no room to draw');
+  replays.get(chart)?.();
   const { root, win } = chart;
   const { width: W, height: H } = chart.size();
   const k = scale ?? win.devicePixelRatio;
@@ -60,8 +61,18 @@ export async function toBlob(
   ctx.fillRect(0, 0, W, H);
 
   const origin = root.getBoundingClientRect();
-  const center = (r: DOMRect) =>
-    [r.left - origin.left + r.width / 2, r.top - origin.top + r.height / 2] as const;
+  // ponytail: an ancestor's scale is undone; a rotated or skewed ancestor is not.
+  const [sx, sy] = [origin.width / W, origin.height / H];
+  const local = (r: DOMRect) => ({
+    left: (r.left - origin.left) / sx,
+    top: (r.top - origin.top) / sy,
+    width: r.width / sx,
+    height: r.height / sy,
+  });
+  const center = (r: DOMRect) => {
+    const l = local(r);
+    return [l.left + l.width / 2, l.top + l.height / 2] as const;
+  };
   // A box drawn about its centre: an element's bounding box is centred on the image of its own centre under any transform.
   const place = (r: DOMRect, m: DOMMatrix) => {
     ctx.translate(...center(r));
@@ -121,13 +132,24 @@ export async function toBlob(
       ctx.stroke();
     }
   };
-  // The clip a layer is given as inset(), which is all the chart sets once painted.
-  const clip = (s: CSSStyleDeclaration, r: DOMRect) => {
-    const by = /^inset\(([^)]*)\)$/.exec(s.clipPath)?.[1]!.split(' ').map(parseFloat);
-    if (!by) return;
-    const [t, right = t, b = t, left = right] = by as [number, number?, number?, number?];
+  // The clips the chart sets: inset() once painted, polygon() while an entrance uncovers it.
+  const clip = (s: CSSStyleDeclaration, l: ReturnType<typeof local>) => {
+    const [, kind, args] = /^(inset|polygon)\((.*)\)$/.exec(s.clipPath) ?? [];
+    if (!args) return;
     ctx.beginPath();
-    ctx.rect(r.left - origin.left + left, r.top - origin.top + t, r.width - left - right, r.height - t - b);
+    if (kind === 'inset') {
+      const [t, right = t, b = t, left = right] = args.split(' ').map(parseFloat) as [
+        number,
+        number?,
+        number?,
+        number?,
+      ];
+      ctx.rect(l.left + left, l.top + t, l.width - left - right, l.height - t - b);
+    } else
+      for (const p of args.split(',')) {
+        const [x, y] = p.trim().split(' ').map(parseFloat) as [number, number];
+        ctx.lineTo(l.left + x, l.top + y);
+      }
     ctx.clip();
   };
   const paint = (e: Element, alpha: number, m: DOMMatrix) => {
@@ -138,18 +160,29 @@ export async function toBlob(
     const own = s.transform === 'none' ? m : m.multiply(new win.DOMMatrix(s.transform));
     ctx.save();
     ctx.globalAlpha = alpha *= Number(s.opacity);
-    clip(s, r);
+    const l = local(r);
+    clip(s, l);
     if (e.nodeName === 'CANVAS') {
-      if (shown)
-        ctx.drawImage(e as HTMLCanvasElement, r.left - origin.left, r.top - origin.top, r.width, r.height);
+      if (shown) ctx.drawImage(e as HTMLCanvasElement, l.left, l.top, l.width, l.height);
       ctx.restore();
       return;
     }
-    if (shown && 'offsetWidth' in e) {
-      ctx.save();
-      place(r, own);
-      box(e as HTMLElement, s);
-      ctx.restore();
+    if ('offsetWidth' in e) {
+      const [bw, bh] = [(e as HTMLElement).offsetWidth, (e as HTMLElement).offsetHeight];
+      if (shown) {
+        ctx.save();
+        place(r, own);
+        box(e as HTMLElement, s);
+        ctx.restore();
+      }
+      if (s.overflowX !== 'visible') {
+        const kept = ctx.getTransform();
+        place(r, own);
+        ctx.beginPath();
+        ctx.rect(-bw / 2, -bh / 2, bw, bh);
+        ctx.setTransform(kept);
+        ctx.clip();
+      }
     }
     for (const n of e.childNodes) {
       if (n.nodeType === 1) paint(n as Element, alpha, own);
@@ -157,13 +190,21 @@ export async function toBlob(
       if (!text) continue;
       const range = e.ownerDocument.createRange();
       range.selectNodeContents(n);
+      const at = range.getBoundingClientRect();
       ctx.save();
-      place(range.getBoundingClientRect(), own);
+      place(at, own);
       ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
       ctx.fillStyle = s.color;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, 0, 0);
+      if (s.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth) {
+        const from = local(at);
+        const room = local(r).left + e.clientLeft + e.clientWidth - from.left;
+        let cut = text;
+        while (cut && ctx.measureText(`${cut}…`).width > room) cut = cut.slice(0, -1);
+        ctx.textAlign = 'left';
+        ctx.fillText(`${cut}…`, -from.width / 2, 0);
+      } else ctx.fillText(text, 0, 0);
       ctx.restore();
     }
     ctx.restore();
