@@ -1,9 +1,10 @@
 import { glLayer } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, ends } from './common.js';
+import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Part } from './rects.js';
+import { Path } from '../blank.js';
 
 /**
  * A box from q1 to q3 with a line at the median and whiskers out to min and max, one per x.
@@ -55,21 +56,33 @@ export function box(o: BoxOptions): Mark {
     }
     return edges;
   };
-  // The box itself answers, with its median; reported as the weakest hit like any filled shape.
-  const hit =
-    ({ dpr, left, top, width: plotWidth, height }: View, bounded: () => Float64Array): Prepared['hit'] =>
-    (px, py, reach) => {
+  // The box itself answers, with its median, which is all a box with no height shows; reported as the weakest hit like any filled shape.
+  const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+    hit(px, py, reach) {
+      const { dpr, left, top, width: plotWidth, height } = view;
       const [hx, hy] = [px * dpr, py * dpr];
       if (hx < left || hx > left + plotWidth || hy < top || hy > top + height) return null;
       const edges = bounded();
       for (let i = n - 1; i >= 0; i--) {
         const j = i * 4;
-        if (hx >= edges[j]! && hy >= edges[j + 1]! && hx < edges[j + 2]! && hy < edges[j + 3]!) {
+        if (
+          hx >= edges[j]! &&
+          hy >= edges[j + 1]! &&
+          hx < edges[j + 2]! &&
+          hy < Math.max(edges[j + 3]!, edges[j + 1]! + 1)
+        ) {
           return { x: x[i]!, y: median[i]!, distance: reach, row: i };
         }
       }
       return null;
-    };
+    },
+    row(i) {
+      const edges = bounded();
+      const [l, t, r, b] = edges.subarray(i * 4, i * 4 + 4);
+      const at = inside(view, l!, t!, r!, Math.max(b!, t! + 1));
+      return at && { x: x[i]!, y: median[i]!, distance: 0, row: i, ...at };
+    },
+  });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max]),
     overhang: 0.75,
@@ -90,7 +103,7 @@ export function box(o: BoxOptions): Mark {
       };
       // The bodies, their outlines, the whiskers with their ends, and the medians.
       const paths = (rows: (i: number) => boolean) => {
-        const [body, frame, whisk, mid] = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+        const [body, frame, whisk, mid] = [new Path(), new Path(), new Path(), new Path()];
         for (let i = 0; i < n; i++) {
           const [l, t, r, b] = [edges[i * 4]!, edges[i * 4 + 1]!, edges[i * 4 + 2]!, edges[i * 4 + 3]!];
           // A row with a number missing draws nothing: see errorBars for what a NaN does to a path.
@@ -146,7 +159,7 @@ export function box(o: BoxOptions): Mark {
           draw(split.others, a * rest);
           draw(split.one, a);
         },
-        hit: hit(view, () => edges),
+        ...answers(view, () => edges),
       };
     },
     gl: {
@@ -196,7 +209,7 @@ export function box(o: BoxOptions): Mark {
               });
             }
           },
-          hit: hit(view, () => (edges ??= bounds(view))),
+          ...answers(view, () => (edges ??= bounds(view))),
         };
       },
     },

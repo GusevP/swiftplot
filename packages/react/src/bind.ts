@@ -1,20 +1,22 @@
 import {
   createElement,
+  forwardRef,
   Fragment,
   memo,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
-  type FunctionComponent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { Hover, Layout } from 'swiftplot';
-import { equal, plain } from 'swiftplot/charts';
+import type { ChartRef, Hover, Layout } from 'swiftplot';
+import { equal, fallback, plain } from 'swiftplot/charts';
 
 export type Mount<P> = (
   el: HTMLElement,
@@ -29,6 +31,11 @@ export type HostProps = {
   onError?: (error: unknown) => void;
   /** Rendered over the chart, in its overlay, from its layout and what the pointer is over. */
   children?: Children;
+  /**
+   * Takes a `ChartRef` for `toBlob`: one object for the component's life, which exports the chart live at the call,
+   * after a rebuild too. While none is mounted (before mount, on the server, after unmount) `toBlob` rejects.
+   */
+  ref?: Ref<ChartRef>;
 };
 type Observers = { onLayout?: (layout: Layout) => void; onHover?: (hover: Hover | null) => void };
 type Sized = { width?: number; height?: number };
@@ -39,6 +46,7 @@ type Bound<P> = {
   attempted?: Props;
   sizing?: unknown[];
   children?: Children;
+  drop?: () => void;
 };
 type Key = [error: unknown, data: unknown, rest: unknown];
 
@@ -93,40 +101,16 @@ const RULE = `@layer swiftplot {
   }
 }\n`;
 const styles = new WeakMap<Node, HTMLStyleElement>();
-const detached = new WeakMap<Window, ResizeObserver>();
 const windowOf = (el: Node) => (el.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
 
 /**
  * Lowest priority: with no height from the app, fill a parent that has one, else 300 px. A rule in the
  * first cascade layer of the host's document or shadow root rather than an inline height, so a height
- * the app's CSS gives later (a media query, a layered utility class) wins. A detached host falls back
- * once it is laid out.
+ * the app's CSS gives later (a media query, a layered utility class) wins.
  */
-function fallback(el: HTMLElement) {
-  const win = windowOf(el);
-  let observer = detached.get(win);
-  if (!el.isConnected) {
-    if (!observer) {
-      observer = new win.ResizeObserver(entries => {
-        for (const { target } of entries) if (target.isConnected) fallback(target as HTMLElement);
-      });
-      detached.set(win, observer);
-    }
-    observer.observe(el);
-    return;
-  }
-  observer?.unobserve(el);
-  const contain = el.style.contain;
-  el.removeAttribute(FALLBACK);
-  el.style.contain = 'size';
-  const cs = win.getComputedStyle(el);
-  for (const h of ['fill', 'fixed']) {
-    if (el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) > 0) break;
-    el.setAttribute(FALLBACK, h);
-    if (h === 'fill' && !shipped(el)) sheet(el);
-  }
-  el.style.contain = contain;
-}
+const install = (el: HTMLElement) => {
+  if (!shipped(el)) sheet(el);
+};
 
 // A probe of its own rather than the host, whose counter-reset the app's CSS may set.
 function shipped(el: HTMLElement) {
@@ -204,29 +188,24 @@ const Overlay = memo(({ store }: { store: ReturnType<typeof storeOf> }) => {
   return layout && children ? children(layout, hover) : null;
 });
 
-export function bind<P extends Sized>(chart: Mount<P>): FunctionComponent<P & HostProps> {
-  return function Chart(all) {
+const KEY = Symbol.for('swiftplot.chart');
+
+export function bind<P extends Sized>(chart: Mount<P>) {
+  return forwardRef<ChartRef, P & HostProps>(function Chart(all, ref) {
     // width and height size the host only: the core measures it on both axes, so its ResizeObserver
     // follows whatever else resizes the host (min-/max-, !important, a parent, a media query).
-    const {
-      className,
-      style,
-      id,
-      onError,
-      children,
-      onLayout,
-      onHover,
-      ref: _,
-      width,
-      height,
-      ...rest
-    } = all as P & HostProps & Observers & { ref?: unknown };
+    const { className, style, id, onError, children, onLayout, onHover, width, height, ...rest } = all as P &
+      HostProps &
+      Observers;
     const props: Props = rest;
     const host = useRef<HTMLDivElement>(null);
     const bound = useRef<Bound<P>>({});
     const reported = useRef<Key>(undefined);
     const [store] = useState(storeOf);
     const [overlay, setOverlay] = useState<HTMLElement>();
+    const [handle] = useState(
+      () => ({ [KEY]: () => (bound.current.chart ? host.current : null) }) as unknown as ChartRef,
+    );
     const layoutTo = useCallback(
       (layout: Layout) => {
         // With the children of the last props the chart took: they may have waited for this layout.
@@ -251,7 +230,7 @@ export function bind<P extends Sized>(chart: Mount<P>): FunctionComponent<P & Ho
       const sizing = [width, height, className, id, style];
       const b = bound.current;
       if ((!b.chart || !equal(sizing, b.sizing)) && style?.height === undefined && height === undefined)
-        fallback(el);
+        b.drop = fallback(el, install);
       b.sizing = sizing;
       const failed = b.attempted && b.attempted !== b.applied;
       // After a failure only a change to a prop other than a callback is tried again; callbacks reach the last good chart.
@@ -288,10 +267,11 @@ export function bind<P extends Sized>(chart: Mount<P>): FunctionComponent<P & Ho
       b.applied = props;
       reported.current = undefined;
     });
+    // After the effect above, so a callback ref that exports at once gets the chart with these props.
+    useImperativeHandle(ref, () => handle, [handle]);
     useLayout(() => {
-      const el = host.current!;
       return () => {
-        detached.get(windowOf(el))?.unobserve(el);
+        bound.current.drop?.();
         bound.current.chart?.destroy();
         bound.current = {};
         store.clear('layout');
@@ -323,5 +303,5 @@ export function bind<P extends Sized>(chart: Mount<P>): FunctionComponent<P & Ho
       div,
       children && overlay && createPortal(createElement(Overlay, { store }), overlay),
     );
-  };
+  });
 }

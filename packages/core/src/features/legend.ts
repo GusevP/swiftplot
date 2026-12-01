@@ -1,4 +1,4 @@
-import { textWidth } from '../text.js';
+import { numberText, textWidth } from '../text.js';
 import type { Feature } from '../types.js';
 
 const ROW = 20;
@@ -15,9 +15,9 @@ type Entry = {
 };
 
 /** The two ends of a domain to as few digits as tell them apart, and at least three. */
-function ends(lo: number, hi: number) {
+function ends(lo: number, hi: number, number: (v: number) => string) {
   for (let digits = 3; ; digits++) {
-    const said = [lo, hi].map(v => String(+v.toPrecision(digits)));
+    const said = [lo, hi].map(v => number(+v.toPrecision(digits)));
     if (said[0] !== said[1] || lo === hi || digits > 16) return said;
   }
 }
@@ -41,12 +41,14 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
     const off = (e: Entry) => e.id !== undefined && chart.hidden().includes(e.id);
     const box = chart.layer('div', `color:${chart.theme().text}`);
     const shown = new Map<HTMLElement, Entry>();
-    const cut = new chart.win.ResizeObserver(seen => {
-      for (const { target: t } of seen) {
-        if (t.scrollWidth > t.clientWidth) t.setAttribute('title', t.textContent!);
-        else t.removeAttribute('title');
-      }
-    });
+    const cut =
+      chart.win.ResizeObserver &&
+      new chart.win.ResizeObserver(seen => {
+        for (const { target: t } of seen) {
+          if (t.scrollWidth > t.clientWidth) t.setAttribute('title', t.textContent!);
+          else t.removeAttribute('title');
+        }
+      });
     let built = '';
     let hovered: string | undefined;
     let at: [number, number] | undefined;
@@ -98,7 +100,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       // A strip is described by a few of its colours, which is also all the page is given of them.
       const strips = ramps.map(r => ({
         label: r.label,
-        ends: ends(r.lo, r.hi),
+        ends: ends(r.lo, r.hi, numberText(chart.locale())),
         colors: [0, 51, 102, 153, 204, 255].map(i => {
           const p = r.table[i]!;
           return `rgb(${p & 255},${(p >> 8) & 255},${(p >> 16) & 255})`;
@@ -124,7 +126,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
         const tree = root.getRootNode() as Document | ShadowRoot;
         const focused = [...shown].find(([item]) => item.contains(tree.activeElement))?.[1].id;
         shown.clear();
-        cut.disconnect();
+        cut?.disconnect();
         box.replaceChildren(
           ...rows.map((row, r) => {
             const line = doc.createElement('div');
@@ -139,7 +141,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
                 'display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px';
               swatch.style.backgroundColor = e.color;
               item.append(e.label);
-              cut.observe(item);
+              cut?.observe(item);
               if (toggles(e)) {
                 item.setAttribute('role', 'button');
                 item.tabIndex = 0;
@@ -243,7 +245,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
         root.removeEventListener('pointerleave', lift);
         root.removeEventListener('pointercancel', leave);
         doc.removeEventListener('pointerdown', leave, true);
-        cut.disconnect();
+        cut?.disconnect();
         box.remove();
       },
     };

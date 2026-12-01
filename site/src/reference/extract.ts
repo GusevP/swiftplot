@@ -58,7 +58,14 @@ export function extract(source: string): Record<ChartName, Entry[]> {
 
   const byShape = (node: ts.Node): node is ts.IndexedAccessTypeNode =>
     ts.isIndexedAccessTypeNode(node) && local(node.objectType)?.name.text === 'Props';
-  const mentionsShape = (node: ts.Node): boolean => byShape(node) || !!ts.forEachChild(node, mentionsShape);
+  const mentionsShape = (node: ts.Node): boolean => {
+    const decl = ts.isTypeNode(node) ? local(node) : undefined;
+    return (
+      byShape(node) ||
+      (!!decl?.typeParameters && decl.name.text !== 'Props' && mentionsShape(decl.type)) ||
+      !!ts.forEachChild(node, mentionsShape)
+    );
+  };
 
   const wrap = (u: string[]) =>
     u.length > 1 || u[0]?.startsWith('readonly ') ? `(${u.join(' | ')})` : u.join('');
@@ -82,14 +89,30 @@ export function extract(source: string): Record<ChartName, Entry[]> {
       const name = node.typeName.text;
       const args = (node.typeArguments ?? []).map(a => render(a, shape, params));
       if (params.has(name)) return params.get(name)!;
-      if (name === 'Exclude' && args[1]?.join() === 'readonly unknown[]')
-        return args[0]!.filter(t => !t.endsWith('[]'));
+      if (name === 'Exclude' && args[1]?.[0] === 'readonly unknown[]') {
+        const labelled = args[1].includes('{ label: string }');
+        return args[0]!.filter(t => !t.endsWith('[]') && !(labelled && t.startsWith('{ field')));
+      }
       if (name === 'Exclude' && args[1]?.join() === 'NotNumbersOrText<D>') return args[0]!;
       if (name === 'NonNullable') return args[0]!.filter(t => t !== 'null' && t !== 'undefined');
       const decl = aliases.get(name);
-      if (decl && ts.isUnionTypeNode(decl.type))
+      if (
+        decl &&
+        (ts.isUnionTypeNode(decl.type) || (decl.typeParameters && ts.isTypeReferenceNode(decl.type)))
+      )
         return render(decl.type, shape, new Map(decl.typeParameters?.map((p, i) => [p.name.text, args[i]!])));
       return [args.length ? `${name}<${args.map(a => a.join(' | ')).join(', ')}>` : name];
+    }
+    if (ts.isTypeLiteralNode(node)) {
+      const members = node.members.filter(ts.isPropertySignature).map(m => ({
+        m,
+        type: m.type ? render(m.type, shape, params) : [],
+      }));
+      // An object with a required member of no type, such as `{ field: never }`, is never.
+      if (members.some(({ m, type }) => !m.questionToken && !type.length)) return [];
+      return [
+        `{ ${members.map(({ m, type }) => `${text(m.name)}${m.questionToken ? '?' : ''}: ${type.join(' | ')}`).join('; ')} }`,
+      ];
     }
     return [node.getText()];
   };
@@ -249,16 +272,17 @@ export type Fn = {
 };
 
 /**
- * Reads each name exported from core's index.ts: a function's parameters, with a parameter of an
+ * Reads each name exported from `entry`, a module of core: a function's parameters, with a parameter of an
  * object type as that type's fields, or a type alias's fields, from core's `files` as coreProgram() takes them.
  */
 export function extractApi(
   files: Readonly<Record<string, string>>,
   names: readonly string[],
+  entry = 'index.ts',
 ): Record<string, Fn> {
-  const program = coreProgram(files, ['index.ts']);
+  const program = coreProgram(files, [entry]);
   const checker = program.getTypeChecker();
-  const index = program.getSourceFile(`${CORE}index.ts`) ?? fail('no index.ts among the core files');
+  const index = program.getSourceFile(`${CORE}${entry}`) ?? fail(`no ${entry} among the core files`);
   const exported = new Map(
     checker
       .getExportsOfModule(checker.getSymbolAtLocation(index)!)

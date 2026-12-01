@@ -81,6 +81,9 @@ Every chart takes:
 | `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
 | `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes. `false` draws at once |
 | `dim` | `number \| false` | default `0.3`: the opacity of everything else while one series, or one part of a single series, is pointed at. `false` leaves it |
+| `a11y` | `boolean` | default on: Tab focuses the plot, the arrow keys step through the points and a live region reads the tooltip's text (see Keyboard and screen readers) |
+| `table` | `boolean` | default off: a View data button, hidden until it has focus, that shows the values as a table |
+| `locale` | `string \| string[]` | numbers (ticks, tooltip values, bin edges, shares) in that locale, such as `'de-DE'`; left out, ticks as `String` writes them and the rest as `'en-US'`. Dates and a `format` you pass are left alone |
 | `width`, `height` | `number` (px) | default: follow the container |
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
@@ -111,8 +114,8 @@ Every chart takes:
 | Prop | Type | Notes |
 |---|---|---|
 | `x` | field name or `(row, i) => value` | which field is x. Not an axis config |
-| `y` | field name, accessor, or a list of them | which fields are series. A scatter chart takes one, of numbers, or of text for a band per category (from `yAxis` only `label` then applies) |
-| `y2` | field name, accessor, or a list of them | more series, drawn against an axis on the right. Never guessed; not with `series` or `errorBars` |
+| `y` | field name, accessor, `{ field, label }`, or a list of them | which fields are series; `label` names the series in the legend, the tooltip and the axis title. A scatter chart takes one, of numbers, or of text for a band per category (from `yAxis` only `label` then applies) |
+| `y2` | field name, accessor, `{ field, label }`, or a list of them | more series, drawn against an axis on the right. Never guessed; not with `series` or `errorBars` |
 | `y2Axis` | as `yAxis`, plus `align` | settings of the right-hand axis, drawn only with `y2`. `align: 'zero'` puts zero at the same height on both axes |
 | `series` | field name or accessor | for long data: one series per distinct value |
 | `curve` | `'linear' \| 'step' \| 'smooth'` | line and area only |
@@ -140,15 +143,15 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, or a function of the total) |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, `{ value, caption }` for two lines, or a function of the total that returns either) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
-| `radarChart` | `x` (spokes), `y` (one shape per field) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
+| `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
 | `heatmapChart` | `x`, `y`, `value` | the first two text or date fields, in order; the only number field left | `color` (a `sequential()` scale) |
 | `histogramChart` | `x` (the values counted) | the only number field | `bins` (a count, or ascending edges), `cumulative` (`true` for running counts, `'share'` for their share from 0 to 1) |
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
-| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `cumulative` (running totals) |
+| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `cumulative` (running totals) |
 | `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true) |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
@@ -399,6 +402,63 @@ import schema from 'swiftplot/schema.json' with { type: 'json' };
 if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, answer.props);
 ```
 
+### Series labels, a donut centre, a number locale
+
+```ts
+lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden and the series' keys use 'dau'; colors go by position
+pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) });
+barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000
+```
+
+### Keyboard and screen readers
+
+`a11y` is on in every easy chart. The plot is a focusable `role="group"` with `aria-roledescription="chart"`, labelled by
+`description` (by default the axis labels and series names); the canvas is then `aria-hidden`. Keys, only while it has
+focus: left and right step along x (to the next row at least a pixel away; Shift: one row), Page Up and Page Down jump a
+tenth, Home and End go to the ends, up and down change series, Escape lets go. Charts drawn a shape per row (bars, slices,
+cells) step through the shapes. A polite `[aria-live]` region reads what the tooltip shows there, a line per child:
+the title, then `label: value` per series. The tooltip, crosshair, dimming and `onHover` follow the keyboard point until
+the pointer moves. On `plot()`, `mount()` and `<Plot>`: `use: [tooltip(tip), a11y(tip)]`, with the same `tip`.
+
+### A data table
+
+`table: true` (or `use: [table(tip, { label?, x? })]`) adds a "View data" button, visually hidden until it has focus,
+that toggles a `<table>` over the plot: a column for x and one per series, a row per x of the window shown (on charts
+drawn a shape per row, a row per shape, but series sharing a bar's category, a radar's spoke or a scatter's x share a
+row, a column each), 100 rows a page with Previous and Next. Escape closes it.
+
+### Export to PNG
+
+```ts
+import { toBlob } from 'swiftplot';
+
+await document.fonts.ready; // the picture is taken in the call
+const blob = await toBlob(chart, { scale: 2 }); // scale: default devicePixelRatio; background: default the theme's
+```
+
+`toBlob` takes the handle of `plot()` or an easy chart, a `<swift-plot>` element, or a React or Vue ref typed
+`ChartRef` from `swiftplot` (`useRef<ChartRef>(null)`, `ref<ChartRef | null>(null)`). The PNG has the marks, axis
+text, rules and legend, not the tooltip, the table or overlay nodes. It rejects with `toBlob: no chart is mounted`
+(`null`, an unmounted ref) or `toBlob: this chart is not registered with this copy of swiftplot...` (destroyed, or made
+by another copy: import `toBlob` from the copy that made the chart). For a fixed size, mount a second chart off screen
+with `width`, `height` and `animate: false`, export it, and destroy it.
+
+### The custom element
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import { define } from 'swiftplot/element';
+
+define({ line: lineChart }); // or import 'swiftplot/element/all' for all sixteen, named as in schema.json
+document.querySelector('swift-plot').spec = { chart: 'line', props: { data: rows } };
+```
+
+`<swift-plot>` takes `spec` as a property or as a JSON `spec` attribute; the later wins. Functions (formatters,
+callbacks) go through the property only. Each spec replaces the last whole: a prop left out, `hidden` and `view`
+included, is back to its default. A bad spec, or a chart name not registered, fires `swift-plot-error` and keeps the last
+good chart. The element's children are shown over the chart, in its overlay. With no height it fills a sized parent, else
+is 300 px. In Vue bind `.spec` and set `compilerOptions.isCustomElement`; React 18 sets attributes only, so pass JSON.
+
 ## 3. React
 
 ```tsx
@@ -447,7 +507,8 @@ export function Requests({ rows }: { rows: Row[] }) {
 - The package is marked `'use client'`; it renders one `div` on the server and draws after hydration.
   Give a server-rendered chart a `height`.
 - Keep a `theme` object outside render or in `useMemo`: a new one has CSS variables read again each time.
-- There is no ref and no imperative API: control the chart through props.
+- Control the chart through props. A ref (`useRef<ChartRef>(null)`, `ChartRef` from `swiftplot`) is for
+  `toBlob(ref.current)` alone: it holds no methods, and it exports the chart live at the call, after a rebuild too.
 
 ## 4. Vue
 
@@ -486,6 +547,7 @@ const failed = ref<unknown>();
 - The default slot, `v-slot="{ layout, hover }"`, is rendered over the chart with the layout it has taken. While an update
   fails, a slot whose hover or layout changed is hidden.
 - `class`, `style` and `id` go to the chart's `div`.
+- A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from.
 
 ## 5. The explicit API
 
@@ -518,8 +580,8 @@ Rules of the explicit API:
   categories are indices on a `band({ label, categories })` axis; dates are milliseconds on `time()`.
 - **`line`, `area`, `bar`, `dots` and the other series marks need a `color`**; marks made of parts
   (`arcs`, `funnel`, `treemap`…) take `colors`; `label` names a mark in the legend and tooltip. Use `palette` (eight colours) to give them out in order.
-- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`. `use`
-  is read once, when the chart is created.
+- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`. `use`
+  is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text.
 - **The tooltip has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
   labelled series at the pointer's x, with a crosshair; for lines and areas; `snap: x => other` reads them
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
@@ -530,7 +592,7 @@ Rules of the explicit API:
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
 - **Frames**: `'axes'` (default), `'polar'` (pie, donut, radar, radial bars, sunburst), `'blank'`
   (funnel, sankey, treemap).
-- **The container must have a height**, or pass `width` and `height`. `plot()` needs a browser.
+- **The container must have a height**, or pass `width` and `height`. `plot()` draws in a browser; in jsdom and happy-dom it mounts and draws nothing (section 7).
 - **The theme of `plot()` is `light` unless given**: `theme: dark` and `paletteDark` for a dark page. `mount()` and
   `<Plot>` default to `theme: 'auto'` and follow the page as the easy charts do; their marks' colours are still yours.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
@@ -650,3 +712,15 @@ update rules: it sends the chart only what changed.
 - Calling `plot()` or an easy chart on the server. Importing is safe; drawing needs a browser.
 - Stacking on a log axis, or `bar({ x, y })` on a log axis (give both ends).
 - Inventing props. If a prop is not in this file or the package's types, it does not exist.
+
+## 7. Testing
+
+- In jsdom or happy-dom, with no canvas package, a chart mounts given numeric `width` and `height` (props of the React and
+  Vue components too): it writes its axis text, legend, labels, live region and table, calls `onLayout`, and draws
+  nothing. Do not mock `getContext`.
+- Assert on DOM text: legend entries are `[aria-pressed]` buttons; tick labels and titles are text in the element; the
+  label is the one `[aria-label]` outside `aria-hidden`; after a `keydown` `ArrowRight` on `[role=group]`, the
+  `[aria-live]` children hold the title and `label: value` lines; with `table: true`, click `button[aria-expanded]` and
+  read `tbody tr`.
+- `lineChart.spec(props)` (each easy chart has `.spec`) returns the explicit options in Node, with no DOM.
+- Pixels, colours, WebGL and `toBlob` need a real browser (Vitest browser mode, Playwright).

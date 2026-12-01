@@ -1,7 +1,14 @@
 import { rgba } from '../gl.js';
-import { textWidth } from '../text.js';
+import { percent, textWidth } from '../text.js';
 import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
+import { Path } from '../blank.js';
+
+/** A donut's centre on two lines: the value, in a larger font, over its caption. */
+export type Center = {
+  value: string;
+  caption?: string;
+};
 
 /**
  * Slices of a pie, or of a ring, for a polar frame. They start at 12 o'clock and run clockwise,
@@ -19,10 +26,12 @@ export type ArcsOptions = {
   /** Text on each slice that has room for it: true for its share as a percentage, or your own. */
   text?: true | ((row: number, share: number) => string);
   /**
-   * Text in the middle, or a function of the total of the values drawn. It is kept over any slice
-   * label it would cover, and with `inner` 0 it is drawn over the slices.
+   * Text in the middle, a value over a caption, or a function of the total of the values drawn
+   * that returns either. It is kept over any slice label it would cover, and with `inner` 0 it is
+   * drawn over the slices; one with a caption is left out whole where the hole is too short for both
+   * lines or either line is wider than the chart.
    */
-  center?: string | ((total: number) => string);
+  center?: string | Center | ((total: number) => string | Center);
   /**
    * Each slice starts at this opacity and reaches its full colour at its end, clockwise. Where
    * the browser has no conic gradient the slices stay solid.
@@ -38,22 +47,27 @@ export type ArcsOptions = {
   group?: string;
 };
 
+/** Where each slice ends, as a share of the turn; the last entry is 1 unless every value is 0. */
+export function sliceEnds(values: Col): Float64Array {
+  const n = values.length;
+  const ends = new Float64Array(n);
+  // Shares are summed as fractions of the largest value: the values themselves can overflow.
+  let most = 0;
+  for (let i = 0; i < n; i++) most = Math.max(most, worth(values[i]));
+  let total = 0;
+  for (let i = 0; i < n; i++) ends[i] = total += worth(values[i]) / (most || 1);
+  for (let i = 0; i < n; i++) ends[i]! /= total || 1;
+  return ends;
+}
+
+const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0);
+
 export function arcs(o: ArcsOptions): Mark {
   const { values, colors, inner = 0, alpha = 1 } = o;
   const n = values.length;
-  // Where each slice ends, as a share of the turn; the last entry is 1 unless every value is 0.
-  const ends = new Float64Array(n);
-  const worth = (i: number) => (values[i]! > 0 && Number.isFinite(values[i]) ? values[i]! : 0);
-  // Shares are summed as fractions of the largest value: the values themselves can overflow.
-  let most = 0;
-  for (let i = 0; i < n; i++) most = Math.max(most, worth(i));
-  let [total, sum] = [0, 0];
-  for (let i = 0; i < n; i++) {
-    const w = worth(i);
-    ends[i] = total += w / (most || 1);
-    sum += w;
-  }
-  for (let i = 0; i < n; i++) ends[i]! /= total || 1;
+  const ends = sliceEnds(values);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += worth(values[i]);
   let wide = 0;
   for (let i = 0; i < n; i++) wide += +(ends[i]! > (ends[i - 1] ?? 0));
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
@@ -67,7 +81,7 @@ export function arcs(o: ArcsOptions): Mark {
     points: n,
     channels: { x: [], y: [] },
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height }) {
+    prepare({ ctx, dpr, left, top, width, height, locale }) {
       const [cx, cy] = [left + width / 2, top + height / 2];
       const outer = Math.max(0, Math.min(width, height) / 2);
       const hole = outer * Math.max(0, Math.min(inner, 1));
@@ -84,7 +98,7 @@ export function arcs(o: ArcsOptions): Mark {
         if (end > start) {
           const gap = wide > 1 ? Math.min(0.5 / outer, ((end - start) * TURN) / 4) : 0;
           const [a, b] = [start * TURN - TURN / 4 + gap, end * TURN - TURN / 4 - gap];
-          const path = new Path2D();
+          const path = new Path();
           path.arc(cx, cy, outer, a, b);
           path.arc(cx, cy, hole, b, a, true);
           path.closePath();
@@ -103,18 +117,33 @@ export function arcs(o: ArcsOptions): Mark {
         (round as CanvasGradient).addColorStop(span[0], `rgba(${red},${green},${blue},${a * o.sweep!})`);
         (round as CanvasGradient).addColorStop(span[1], `rgba(${red},${green},${blue},${a})`);
       }
+      const at = (row: number, distance: number) => {
+        const [x, y] = anchor(row);
+        return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };
+      };
       // Where a slice's label and its tooltip sit: half-way round it and half-way out.
       const anchor = (i: number) => {
         const middle = (((ends[i - 1] ?? 0) + ends[i]!) / 2) * TURN - TURN / 4;
         const far = (hole + outer) / 2;
         return [cx + Math.cos(middle) * far, cy + Math.sin(middle) * far] as const;
       };
-      const said = o.text === true ? (_: number, share: number) => `${Math.round(share * 100)}%` : o.text;
+      const said = o.text === true ? (_: number, share: number) => percent(locale)(share) : o.text;
       const within = (i: number, x: number, y: number, w: number, h: number) =>
         inRing([cx, cy, hole, outer, ends[i - 1] ?? 0, ends[i]!], x, y, w, h);
-      const middle = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
+      const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
+      const [middle, caption] = typeof given === 'object' ? [given.value, given.caption] : [given];
+      const centre = !middle
+        ? []
+        : !caption
+          ? [{ x: cx, y: cy, text: middle, priority: Infinity }]
+          : 2 * hole < 40 * dpr || Math.max(textWidth(middle) * 1.5, textWidth(caption)) * dpr > width
+            ? []
+            : [
+                { x: cx, y: cy - 10 * dpr, text: middle, scale: 1.5, priority: Infinity },
+                { x: cx, y: cy + 10 * dpr, text: caption, priority: Infinity },
+              ];
       const labels = [
-        ...(middle ? [{ x: cx, y: cy, text: middle, priority: Infinity }] : []),
+        ...centre,
         ...(!said
           ? []
           : Array.from(ends, (end, i) => {
@@ -148,14 +177,12 @@ export function arcs(o: ArcsOptions): Mark {
             if (ends[mid]! > share) past = mid;
             else row = mid + 1;
           }
-          if (row >= n) return null;
-          const [x, y] = anchor(row);
-          return {
-            x: (x - left) / width,
-            y: 1 - (y - top) / height,
-            distance: reach,
-            row,
-          };
+          return row >= n ? null : at(row, reach);
+        },
+        row(i) {
+          if (!outer || !(width1(i) > 0)) return null;
+          const [px, py] = anchor(i);
+          return { ...at(i, 0), px: px / dpr, py: py / dpr };
         },
       };
     },

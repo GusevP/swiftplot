@@ -1,4 +1,5 @@
 import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { easyChart } from '../src/charts/build.js';
 import { create, type Build, type ControllerProps, type EasyChart } from '../src/charts/controller.js';
@@ -20,17 +21,31 @@ import {
   type Y2AxisProps,
   type YAxisProps,
 } from '../src/charts/index.js';
-import { sankeyChart, sunburstChart, treemapChart } from '../src/charts/flow.js';
-import { funnelChart, pieChart, radialBarChart } from '../src/charts/parts.js';
-import { candlestickChart } from '../src/charts/candlestick.js';
-import { boxPlotChart, histogramChart } from '../src/charts/distribution.js';
-import { fits, heatmapChart } from '../src/charts/heatmap.js';
-import { comboChart } from '../src/charts/combo.js';
-import { radarChart } from '../src/charts/radar.js';
+import {
+  sankeyBuild,
+  sankeyChart,
+  sunburstBuild,
+  sunburstChart,
+  treemapBuild,
+  treemapChart,
+} from '../src/charts/flow.js';
+import {
+  funnelBuild,
+  funnelChart,
+  pieBuild,
+  pieChart,
+  radialBarBuild,
+  radialBarChart,
+} from '../src/charts/parts.js';
+import { build as candlestickBuild, candlestickChart } from '../src/charts/candlestick.js';
+import { boxPlotChart, buildBoxPlot, buildHistogram, histogramChart } from '../src/charts/distribution.js';
+import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap.js';
+import { build as comboBuild, comboChart } from '../src/charts/combo.js';
+import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { bandTitle, colorsFor, formatNumber, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
-import { source, type Data } from '../src/charts/source.js';
+import { source, type Data, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';
 import type {
   AreaProps,
@@ -44,6 +59,7 @@ import type {
   ScatterProps,
 } from '../src/charts/types.js';
 import {
+  a11y,
   bin,
   dots,
   fiveNumbers,
@@ -52,7 +68,9 @@ import {
   line,
   plot,
   sequential,
+  table as tableOf,
   time,
+  toBlob,
   tooltip,
   type Nested,
   zoom,
@@ -64,6 +82,7 @@ import { palette, paletteDark } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
   click,
+  decode,
   doubleClick,
   drag,
   entriesOf,
@@ -77,6 +96,7 @@ import {
   twoFrames,
   wheel,
 } from './helpers.js';
+import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -2906,6 +2926,16 @@ test('y2 adds series on a right-hand axis with its own settings, and its fields 
     ['wind', 'y'],
     ['rain', 'y2'],
   ]);
+  const rain = { field: 'rain', label: 'Rain' } as const;
+  expect(axesOf(lineChart.spec({ data: BOTH, y2: rain }))).toEqual([
+    ['sun', 'y'],
+    ['wind', 'y'],
+    ['Rain', 'y2'],
+  ]);
+  expect(axesOf(scatterChart.spec({ data: BOTH, y2: rain }))).toEqual([
+    ['sun', 'y'],
+    ['Rain', 'y2'],
+  ]);
   const noted = BOTH.map(d => ({ ...d, note: 'a' }));
   expect(axesOf(lineChart.spec({ data: noted, y: 'sun', y2: 'rain' }))).toEqual([
     ['sun', 'y'],
@@ -3454,7 +3484,7 @@ test('with zoom a release of the brush shows the range brushed, and a spec holds
   drag(still, [20, 50], [60, 50]);
   expect(onViewChange).not.toHaveBeenCalled();
   expect(lineChart.spec(base)).not.toHaveProperty('onBrush');
-  expect(lineChart.spec(base).use).toHaveLength(2);
+  expect(lineChart.spec(base).use).toHaveLength(3);
 });
 
 test("an easy chart's zoom passes min and max on", () => {
@@ -4251,6 +4281,19 @@ test.each(partCharts)(
   },
 );
 
+test('pieChart sends nothing when its centre is replaced by an equal one', () => {
+  const el = host();
+  const data = visits();
+  const props = () =>
+    ({ data, value: 'visits', inner: 0.6, center: { value: '3', caption: 'in all' }, ...BOX }) as const;
+  const c = pieChart(el, props());
+  const spy = vi.spyOn(c.chart, 'update');
+  c.update(props());
+  expect(spy).not.toHaveBeenCalled();
+  c.update({ center: { value: '3', caption: 'all told' } });
+  expect(keysOf(spy)).toEqual([['marks']]);
+});
+
 test('pieChart, funnelChart and radialBarChart pass their own props to the mark', () => {
   const props = { data: visits(), value: 'visits' } as const;
   expect(partOf(pieChart.spec(props)).rest).toEqual({ key: 'pie', label: 'visits', text: true });
@@ -4265,6 +4308,10 @@ test('pieChart, funnelChart and radialBarChart pass their own props to the mark'
   });
   const total = (n: number) => `${n}`;
   expect(partOf(pieChart.spec({ ...props, center: total })).rest).toMatchObject({ center: total });
+  const centre = { value: '1 240', caption: 'users' };
+  expect(partOf(pieChart.spec({ ...props, center: centre })).rest).toMatchObject({ center: centre });
+  const both = () => centre;
+  expect(partOf(pieChart.spec({ ...props, center: both })).rest).toMatchObject({ center: both });
   const fill = gradient(RED, BLUE);
   expect(partOf(funnelChart.spec(props)).rest).toEqual({ key: 'funnel', label: 'visits', text: true });
   expect(partOf(funnelChart.spec({ ...props, text: false, fill })).rest).toEqual({
@@ -5085,6 +5132,38 @@ test("a cumulative tooltip gives the running total first and the row's own value
   });
   hover(long, 55, 50);
   expect(tipRows(long)).toEqual(['2', 'a: 1.5', 'b: 3 (+2)']);
+});
+
+test('a cumulative chart gives each of two rows at one x its own change, in the table and on the keys', async () => {
+  const el = host();
+  const data = [
+    { x: 1, v: 2 },
+    { x: 1, v: 3 },
+    { x: 2, v: 4 },
+  ];
+  lineChart(el, { ...A11Y_BOX, data, x: 'x', y: 'v', cumulative: true, table: true });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    body: [
+      ['1', '2 (+2)'],
+      ['1', '5 (+3)'],
+      ['2', '9 (+4)'],
+    ],
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['1', 'v: 2 (+2)']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['1', 'v: 5 (+3)']);
+});
+
+test('a cumulative chart reads no change beside the running totals a page step passes over', async () => {
+  const el = host();
+  const data = Array.from({ length: 41 }, (_, x) => ({ x, v: x + 1 }));
+  lineChart(el, { ...A11Y_BOX, data, x: 'x', y: 'v', cumulative: true });
+  groupOf(el).focus();
+  await keys('{Home}', '{PageUp}');
+  expect(said(el)).toEqual(['4', 'v: 15 (+5)', 'v, passed over: 3 to 10']);
 });
 
 test('a cumulative wide chart snaps to the x column its series share without building a union', () => {
@@ -5981,6 +6060,21 @@ test('a total past the largest number says so in the tooltip of a parent and of 
   sankeyChart(flow, { ...BOX, data, text: false });
   hover(flow, 97, 50);
   expect(tipRows(flow)).toEqual(['Out: over 1.79e+308']);
+  const ru = host();
+  sankeyChart(ru, { ...BOX, data, text: false, locale: 'ru-RU' });
+  hover(ru, 97, 50);
+  expect(tipRows(ru)).toEqual(['Out: over 1,79E308']);
+  const ruTree = host();
+  sunburstChart(ruTree, { ...BOX, data: { name: 'All', children: kids }, locale: 'ru-RU' });
+  hover(ruTree, 50, 50);
+  expect(tipRows(ruTree)).toEqual(['All: over 1,79E308']);
+  const [later, laterTree] = [host(), host()];
+  sankeyChart(later, { ...BOX, data, text: false }).update({ locale: 'ru-RU' });
+  hover(later, 97, 50);
+  expect(tipRows(later)).toEqual(['Out: over 1,79E308']);
+  sunburstChart(laterTree, { ...BOX, data: { name: 'All', children: kids } }).update({ locale: 'ru-RU' });
+  hover(laterTree, 50, 50);
+  expect(tipRows(laterTree)).toEqual(['All: over 1,79E308']);
 });
 
 test('types: sankeyChart checks field names; the tree charts take a nested tree and no fields', () => {
@@ -6899,6 +6993,246 @@ test.each(EMPTY_KINDS)(
   },
 );
 
+const BIG = 1234.5;
+const ROWS = [
+  { x: 1000.25, a: BIG, b: 2345.75 },
+  { x: 2000.5, a: 2345.75, b: BIG },
+];
+const PARTS = {
+  data: [
+    { n: 'a', v: BIG },
+    { n: 'b', v: 2345.75 },
+  ],
+  label: 'n',
+  value: 'v',
+};
+const TREE = {
+  name: 'root',
+  children: [
+    { name: 'a', value: BIG },
+    { name: 'b', value: 2345.75 },
+  ],
+};
+const LOCALE_KINDS = [
+  ['lineChart', lineChart, { data: ROWS }],
+  ['areaChart', areaChart, { data: ROWS }],
+  ['barChart', barChart, { data: ROWS }],
+  ['scatterChart', scatterChart, { data: ROWS }],
+  ['comboChart', comboChart, { data: ROWS, bars: 'a' }],
+  ['pieChart', pieChart, PARTS],
+  ['funnelChart', funnelChart, PARTS],
+  ['radialBarChart', radialBarChart, PARTS],
+  [
+    'radarChart',
+    radarChart,
+    {
+      data: [
+        { f: 'a', y: BIG },
+        { f: 'b', y: 2345.75 },
+        { f: 'c', y: 1000.25 },
+      ],
+      x: 'f',
+      y: 'y',
+    },
+  ],
+  [
+    'heatmapChart',
+    heatmapChart,
+    {
+      data: [
+        { d: 'a', h: 'b', v: BIG },
+        { d: 'b', h: 'b', v: 1234.75 },
+      ],
+      x: 'd',
+      y: 'h',
+      value: 'v',
+    },
+  ],
+  ['histogramChart', histogramChart, { data: [1000.25, 1000.75, 1001.25] }],
+  ['boxPlotChart', boxPlotChart, { data: [BIG, 2345.75, 1000.25] }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    {
+      data: [{ t: 1000.5, o: BIG, h: 2345.75, l: 1000.25, c: 1500.5 }],
+      x: 't',
+      open: 'o',
+      high: 'h',
+      low: 'l',
+      close: 'c',
+    },
+  ],
+  ['sankeyChart', sankeyChart, { data: [{ source: 'a', target: 'b', value: BIG }] }],
+  ['treemapChart', treemapChart, { data: TREE }],
+  ['sunburstChart', sunburstChart, { data: TREE }],
+  ['mount', mount, { marks: [line({ x: [1000.25, 2000.5], y: [BIG, 2345.75], label: 'a', color: RED })] }],
+] as const;
+/** '_' for the no-break space ru-RU groups digits with. */
+const nb = (s: string) => s.replaceAll('_', '\u00a0');
+// The chart's text, then the tooltip's: recorded before locale existed, and in ru-RU.
+const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
+  lineChart: [
+    ['10001500200015002000xab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
+    ['1_0001_5002_0001_5002_000xab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+  ],
+  areaChart: [
+    ['100015002000010002000xab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
+    ['1_0001_5002_00001_0002_000xab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+  ],
+  barChart: [
+    ['1000.252000.5010002000xab', '1000.25 · b: 2,345.75'],
+    ['1000.252000.501_0002_000xab', '1000.25 · b: 2_345,75'],
+  ],
+  scatterChart: [
+    ['10001500200015002000xa', 'a: 2,000.5, 2,345.75'],
+    ['1_0001_5002_0001_5002_000xa', 'a: 2_000,5, 2_345,75'],
+  ],
+  comboChart: [
+    ['10001500200005001000150020002500xa', '1,000.25 / a: 1,234.5'],
+    ['1_0001_5002_00005001_0001_5002_0002_500xa', '1_000,25 / a: 1_234,5'],
+  ],
+  pieChart: [
+    ['ab66%34%', 'b: 2,345.75'],
+    ['ab66_%34_%', 'b: 2_345,75'],
+  ],
+  funnelChart: [
+    ['aba 100%b 190%', 'a: 1,234.5'],
+    ['aba 100_%b 190_%', 'a: 1_234,5'],
+  ],
+  radialBarChart: [
+    ['abab', 'a: 1,234.5'],
+    ['abab', 'a: 1_234,5'],
+  ],
+  radarChart: [
+    ['abc25001000', 'a · y: 1,234.5'],
+    ['abc2_5001_000', 'a · y: 1_234,5'],
+  ],
+  heatmapChart: [
+    ['abbdhv 1234.51234.8', 'a · b · v: 1,234.5'],
+    ['abbdhv 1_234,51_234,8', 'a · b · v: 1_234,5'],
+  ],
+  histogramChart: [
+    ['1000.5100100.20.40.60.81valuecount', '1,000.25 – 1,000.58 · count: 1'],
+    ['1_000,51_00100,20,40,60,81valuecount', '1_000,25 – 1_000,58 · count: 1'],
+  ],
+  boxPlotChart: [
+    ['100015002000value', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
+    ['1_0001_5002_000value', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
+  ],
+  candlestickChart: [
+    ['10001000.51001100015002000t', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
+    [
+      '1_0001_000,51_0011_0001_5002_000t',
+      '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5',
+    ],
+  ],
+  sankeyChart: [
+    ['ab', 'a: 1,234.5'],
+    ['ab', 'a: 1_234,5'],
+  ],
+  treemapChart: [
+    ['ba', 'root · b: 2,345.75'],
+    ['ba', 'root · b: 2_345,75'],
+  ],
+  sunburstChart: [
+    ['rootba', 'root · b: 2,345.75'],
+    ['rootba', 'root · b: 2_345,75'],
+  ],
+  mount: [
+    ['1000150020001200140016001800200022002400', ''],
+    ['1_0001_5002_0001_2001_4001_6001_8002_0002_2002_400', ''],
+  ],
+};
+/** The chart's text, then the tooltip's at the first point, scanning the chart in rows, where one shows. */
+const textsOf = (el: HTMLElement) => {
+  const all = [...el.firstElementChild!.children]
+    .filter(c => (c as HTMLElement).style.zIndex !== '100' && c.getAttribute('role') !== 'group')
+    .map(c => c.textContent)
+    .join('');
+  for (let y = 5; y < 200; y += 5)
+    for (let x = 5; x < 300; x += 5) {
+      hover(el, x, y);
+      const rows = tipRows(el);
+      if (!rows) return [all, ''];
+      if (tipOf(el)()) return [all, rows.join(' / ')];
+    }
+  return [all, ''];
+};
+
+test.each(LOCALE_KINDS)(
+  '%s with no locale writes every number as before it had one',
+  (name, chart, props) => {
+    const el = host();
+    (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![0]);
+  },
+);
+
+test.each(LOCALE_KINDS)(
+  "%s with a locale writes ticks, values, shares and edges in that locale's separators",
+  (name, chart, props) => {
+    const el = host();
+    (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, locale: 'ru-RU', ...props });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![1]!.map(nb));
+  },
+);
+
+test('update({ locale }) writes the numbers again without new data, and as before once it goes', () => {
+  for (const [name, chart, props] of LOCALE_KINDS.filter(([n]) => n === 'lineChart' || n === 'pieChart')) {
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    c.update({ locale: 'ru-RU' });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![1]!.map(nb));
+    c.update({ locale: undefined });
+    expect(textsOf(el)).toEqual(LOCALE_TEXT[name]![0]);
+  }
+});
+
+test('a format the app passes wins over the locale, and dates are written as without one', () => {
+  const format = (v: number) => `${v} u`;
+  const data = days(3, i => ({ a: BIG + i }));
+  const [plain, ru] = [host(), host()];
+  for (const [el, locale] of [
+    [plain, undefined],
+    [ru, 'ru-RU'],
+  ] as const)
+    lineChart(el, { width: 300, height: 200, animate: false, data, locale, yAxis: { format } });
+  const [text, tip] = textsOf(ru);
+  expect(text).toContain('1234.5 u');
+  expect(tip).toMatch(/a: 1234\.5\d* u/);
+  expect(text).toContain('Jan');
+  expect([text, tip]).toEqual(textsOf(plain));
+});
+
+test('an error message writes its numbers as in en-US whatever the locale', () => {
+  expect(() => histogramChart(host(), { locale: 'ru-RU', data: [1, 2], bins: 2_000_000 })).toThrow(
+    '2,000,000 bins are over the limit of 1,000,000',
+  );
+});
+
+test('adjacent histogram bins keep edges apart in a locale', () => {
+  const el = host();
+  histogramChart(el, {
+    width: 300,
+    height: 200,
+    margin: ZERO,
+    animate: false,
+    locale: 'ru-RU',
+    data: [1000, 1000.001, 1000.002, 1000.003],
+    bins: [1000, 1000.001, 1000.002, 1000.003],
+  });
+  const tips = new Set<string>();
+  for (let x = 2; x < 300; x += 4) {
+    hover(el, x, 195);
+    if (tipOf(el)()) tips.add(tipRows(el)![0]!);
+  }
+  expect([...tips]).toEqual([
+    nb('1_000 – 1_000,001 · count: 1'),
+    nb('1_000,001 – 1_000,002 · count: 1'),
+    nb('1_000,002 – 1_000,003 · count: 2'),
+  ]);
+});
+
 test('empty stays shown over a rule label that covers it', () => {
   const el = host();
   const text = 'a rule label that reaches past the middle';
@@ -7011,4 +7345,697 @@ test('types: an axis constant typed with the exported axis types needs no cast',
   expect(lineChart.spec({ data, y: 'a', y2: 'b', yAxis: logY, y2Axis: logY2 }).y).toMatchObject({
     base: 10,
   });
+});
+
+const DAU = days(3, i => ({ dau: i + 1, mau: 10 * (i + 1) }));
+const labelled = { field: 'dau', label: 'DAU' } as const;
+
+test('a series given as { field, label } shows the label in the legend, the tooltip and the default description', () => {
+  const el = host();
+  lineChart(el, { data: DAU, ...BOX, y: [labelled, 'mau'], yAxis: { domain: [0, 40] } });
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['DAU', 'mau']);
+  hover(el, 50, 50);
+  expect(tipRows(el)).toEqual(['2024-01-02', 'DAU: 2', 'mau: 20']);
+  expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe('date: DAU, mau');
+
+  const mixed = lineChart.spec({ data: DAU, y: ['mau', labelled] });
+  expect(mixed.marks.map(m => [m.label, m.group])).toEqual([
+    ['mau', 'mau'],
+    ['DAU', 'dau'],
+  ]);
+  expect(mixed.marks.map(m => m.color)).toEqual(
+    lineChart.spec({ data: DAU, y: ['mau', 'dau'] }).marks.map(m => m.color),
+  );
+  expect(lineChart.spec({ data: DAU, y: labelled }).y).toMatchObject({ label: 'DAU' });
+  expect(lineChart.spec({ data: DAU, y: 'mau', y2: { field: 'dau', label: 'DAU' } }).y2).toMatchObject({
+    label: 'DAU',
+  });
+});
+
+test('hidden and the legend go by the field name of a labelled series', () => {
+  const el = host();
+  const onHiddenChange = vi.fn();
+  const props = { data: DAU, ...BOX, y: [labelled, 'mau'], colors: [RED, BLUE], onHiddenChange } as const;
+  lineChart(el, { ...props, hidden: ['dau'] });
+  expect([shows(el, RED), shows(el, BLUE)]).toEqual([false, true]);
+  const toggled = host();
+  lineChart(toggled, props);
+  hideFirst(toggled);
+  expect(onHiddenChange).toHaveBeenLastCalledWith(['dau']);
+  expect([shows(toggled, RED), shows(toggled, BLUE)]).toEqual([false, true]);
+});
+
+test('a labelled series reads its own values: running totals, a log axis and y2 give the text they give unlabelled', () => {
+  const rename = (rows: (string | null)[] | undefined, from: string, to: string) =>
+    rows?.map(r => r?.replace(`${from}:`, `${to}:`));
+
+  const cumulative = (y: LineChartProps<{ date: string; v: number }[]>['y']) => {
+    const el = host();
+    lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), y, cumulative: true, ...BOX });
+    hover(el, 50, 50);
+    return tipRows(el);
+  };
+  expect(cumulative('v')).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
+  expect(cumulative({ field: 'v', label: 'Total' })).toEqual(rename(cumulative('v'), 'v', 'Total'));
+
+  const growth = [{ week: 1, users: 100.123456789012 }];
+  const logged = (y: ScatterChartProps<typeof growth>['y']) => {
+    const el = host();
+    scatterChart(el, {
+      data: growth,
+      x: 'week',
+      y,
+      ...BOX,
+      xAxis: { domain: [0, 4] },
+      yAxis: { scale: 'log', format: String, domain: [1, 1e4] },
+    });
+    hover(el, 25, 50);
+    return tipRows(el);
+  };
+  expect(logged('users')).toEqual(['users: 1, 100.123456789012']);
+  expect(logged({ field: 'users', label: 'Users' })).toEqual(rename(logged('users'), 'users', 'Users'));
+
+  const second = (y2: BarChartProps<{ name: string; p: number; q: number }[]>['y2']) => {
+    const el = host();
+    barChart(el, {
+      data: [{ name: 'a', p: 2, q: 30 }],
+      y: 'p',
+      y2,
+      ...BOX,
+      legend: false,
+      yAxis: { domain: [0, 4], format: v => `${v} h` },
+      y2Axis: { domain: [0, 40], format: v => `${v} mm` },
+    });
+    hover(el, 70, 90);
+    return tipRows(el);
+  };
+  expect(second('q')).toEqual(['a · q: 30 mm']);
+  expect(second({ field: 'q', label: 'Rain' })).toEqual(['a · Rain: 30 mm']);
+});
+
+test('two fields labelled alike stay two series, each with its own running total', () => {
+  const el = host();
+  const data = days(3, i => ({ a: i + 1, b: 10 * (i + 1) }));
+  const y = [
+    { field: 'a', label: 'Total' },
+    { field: 'b', label: 'Total' },
+  ] as const;
+  lineChart(el, { data, y, cumulative: true, ...BOX, width: 300, height: 300 });
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['Total', 'Total']);
+  hover(el, 150, 150);
+  expect(tipRows(el)).toEqual(['2024-01-02', 'Total: 3 (+2)', 'Total: 30 (+20)']);
+  expect(lineChart.spec({ data, y }).marks.map(m => m.group)).toEqual(['a', 'b']);
+});
+
+test("the tooltip's value and text get the label, and an easy chart's format one number", () => {
+  const x = Float64Array.of(0, 1, 2);
+  const y = Float64Array.of(1, 2, 3);
+  const value = vi.fn(String);
+  const text = vi.fn(String);
+  const options = {
+    ...SIZE,
+    x: { label: '', domain: [0, 2] },
+    y: { label: '', domain: [0, 4] },
+  } satisfies Partial<Options>;
+  const lined = host();
+  plot(lined, {
+    ...options,
+    marks: [line({ key: 'l', label: 'DAU', group: 'dau', x, y, color: RED })],
+    use: [tooltip({ mode: 'x', title: String, value })],
+  });
+  hover(lined, 50, 50);
+  expect(value).toHaveBeenLastCalledWith(2, 'y', 'DAU');
+  const dotted = host();
+  plot(dotted, {
+    ...options,
+    marks: [dots({ key: 'd', label: 'DAU', group: 'dau', x, y, r: Float64Array.of(4, 4, 4), color: RED })],
+    use: [tooltip({ mode: 'nearest', text })],
+  });
+  hover(dotted, 50, 50);
+  expect(text.mock.lastCall?.[0]).toBe('DAU');
+
+  const format = vi.fn((v: number) => String(v));
+  const el = host();
+  lineChart(el, { data: DAU, ...BOX, y: [labelled, 'mau'], yAxis: { domain: [0, 40], format } });
+  format.mockClear();
+  hover(el, 50, 50);
+  expect(format.mock.calls).toEqual([[2], [20]]);
+  for (const args of format.mock.calls) expect(args).toEqual([expect.any(Number)]);
+});
+
+test('an accessor with a label is named by it; a labelled field that is not one throws as a bad name does', () => {
+  const spec = lineChart.spec({ data: DAU, y: [{ field: d => d.dau * 2, label: 'Double' }, 'mau'] });
+  expect(spec.marks.map(m => [m.label, m.group])).toEqual([
+    ['Double', 'Double'],
+    ['mau', 'mau'],
+  ]);
+  expect(lineChart.spec({ data: DAU, y: { field: d => d.dau, label: 'Daily' } }).y).toMatchObject({
+    label: 'Daily',
+  });
+
+  const messageOf = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      return (e as Error).message;
+    }
+    throw new Error('did not throw');
+  };
+  expect(messageOf(() => lineChart.spec({ data: DAU, y: { field: 'nope', label: 'Nope' } as never }))).toBe(
+    messageOf(() => lineChart.spec({ data: DAU, y: 'nope' as never })),
+  );
+  const unlabelled = messageOf(() => lineChart.spec({ data: DAU, y: { field: 'dau' } as never }));
+  expect(unlabelled).toMatch(
+    /^lineChart: y \{"field":"dau"\} .+\. The fields are date \(time\), dau \(number\), mau \(number\)\. Pass y as one of these fields\.$/,
+  );
+
+  const line = lineChart(host(), { data: DAU, ...BOX, y: 'dau' });
+  expect(() => line.update({ data: DAU, ...BOX, y: { field: 'dau' } as never })).toThrow(
+    /y \{"field":"dau"\}/,
+  );
+  const radar = radarChart(host(), { data: LABELLED_DATA, ...BOX, x: 'name', y: 'a' });
+  expect(() => radar.update({ data: LABELLED_DATA, ...BOX, x: 'name', y: { field: 'a' } as never })).toThrow(
+    /y \{"field":"a"\}/,
+  );
+  const combo = comboChart(host(), { data: DAU, ...BOX, lines: 'dau' });
+  expect(() => combo.update({ data: DAU, ...BOX, lines: { field: 'dau' } as never })).toThrow(
+    /lines \{"field":"dau"\}/,
+  );
+});
+
+test('a labelled accessor named like a field toggles apart from it, and with series the ids are the groups', () => {
+  const y = ['mau', { field: (d: (typeof DAU)[0]) => d.dau, label: 'mau' }] as const;
+  expect(lineChart.spec({ data: DAU, y }).marks.map(m => [m.label, m.group])).toEqual([
+    ['mau', 'mau'],
+    ['mau', 'mau (2)'],
+  ]);
+  const el = host();
+  const onHiddenChange = vi.fn();
+  lineChart(el, { data: DAU, y, ...BOX, colors: [RED, BLUE], onHiddenChange });
+  hideFirst(el);
+  expect(onHiddenChange).toHaveBeenLastCalledWith(['mau']);
+  hideFirst(el);
+  entriesOf(el)[1]!.click();
+  expect(onHiddenChange).toHaveBeenLastCalledWith(['mau (2)']);
+  expect([shows(el, RED), shows(el, BLUE)]).toEqual([true, false]);
+
+  const long = [
+    { x: 1, s: 'a', v: 1 },
+    { x: 1, s: 'b', v: 2 },
+  ];
+  const grouped = lineChart.spec({ data: long, x: 'x', y: { field: 'v', label: 'Value' }, series: 's' });
+  expect(grouped.marks.map(m => [m.label, m.group])).toEqual([
+    ['a', 'a'],
+    ['b', 'b'],
+  ]);
+  expect(grouped.y).toMatchObject({ label: 'Value' });
+});
+
+const LABELLED_DATA = [
+  { name: 'p', x: 1, a: 1, b: 2 },
+  { name: 'q', x: 2, a: 2, b: 1 },
+  { name: 'r', x: 3, a: 3, b: 3 },
+];
+const NUMBERS = LABELLED_DATA.map(({ x, a, b }) => ({ x, a, b }));
+const ALPHA = { field: 'a', label: 'Alpha' } as const;
+test.each([
+  ['line', (el: HTMLElement) => lineChart(el, { data: NUMBERS, ...BOX, x: 'x', y: [ALPHA, 'b'] })],
+  ['area', (el: HTMLElement) => areaChart(el, { data: NUMBERS, ...BOX, x: 'x', y: [ALPHA, 'b'] })],
+  ['bar', (el: HTMLElement) => barChart(el, { data: LABELLED_DATA, ...BOX, x: 'name', y: [ALPHA, 'b'] })],
+  ['scatter', (el: HTMLElement) => scatterChart(el, { data: NUMBERS, ...BOX, x: 'x', y: ALPHA, y2: 'b' })],
+  ['combo', (el: HTMLElement) => comboChart(el, { data: NUMBERS, ...BOX, x: 'x', lines: ALPHA, bars: 'b' })],
+  ['radar', (el: HTMLElement) => radarChart(el, { data: LABELLED_DATA, ...BOX, x: 'name', y: [ALPHA, 'b'] })],
+] as const)('%s shows the label of a labelled series in its legend', (_, draw) => {
+  const el = host();
+  draw(el);
+  expect(
+    entriesOf(el)
+      .map(e => e.textContent)
+      .sort(),
+  ).toEqual(['Alpha', 'b']);
+});
+
+test('types: a series takes { field, label } where it names a series, and nowhere else', () => {
+  type Row = { date: string; api: number; lag: number | null; note: string; open: number };
+  const rows: Row[] = [];
+  lineChart.spec({ data: rows, y: [{ field: 'api', label: 'API' }, 'lag'] });
+  lineChart.spec({ data: rows, y: { field: d => d.api, label: 'API' }, y2: { field: 'lag', label: 'Lag' } });
+  // @ts-expect-error a text field is not a y, labelled or not
+  lineChart.spec({ data: rows, y: { field: 'note', label: 'Note' } });
+  // @ts-expect-error a label is required beside the field
+  lineChart.spec({ data: rows, y: { field: 'api' } });
+  const columns = { t: [] as number[], '2024': [] as number[], name: [] as string[] };
+  lineChart.spec({ data: columns, x: 't', y: { field: '2024', label: 'This year' } });
+  // @ts-expect-error not a column of numbers
+  lineChart.spec({ data: columns, y: { field: 'name', label: 'Name' } });
+  lineChart.spec({ y: { field: 'api', label: 'API' } });
+  const later = lineChart(host(), {});
+  later.update({ data: rows, y: [{ field: 'api', label: 'API' }] });
+  areaChart.spec({ data: rows, y: [{ field: 'api', label: 'API' }] });
+  barChart.spec({ data: rows, y: { field: 'api', label: 'API' } });
+  comboChart.spec({
+    data: rows,
+    lines: { field: 'api', label: 'API' },
+    y2Bars: [{ field: 'lag', label: 'Lag' }],
+  });
+  radarChart.spec({ data: rows, x: 'note', y: [{ field: 'api', label: 'API' }] });
+  scatterChart.spec({ data: rows, y: 'note' });
+  scatterChart.spec({ data: rows, y: { field: 'note', label: 'Note' } });
+  scatterChart.spec({ data: rows, y: 'api', r: 'lag', errorBars: { low: 'lag', high: d => d.api } });
+  // @ts-expect-error r takes a field, not a labelled one
+  scatterChart.spec({ data: rows, r: { field: 'lag', label: 'Lag' } });
+  // @ts-expect-error error bounds take a field, not a labelled one
+  lineChart.spec({ data: rows, y: 'api', errorBars: { low: { field: 'lag', label: 'Lag' }, high: 'api' } });
+  barChart.spec({ data: rows, y: 'api', errorBars: { low: 'lag', high: 'api' } });
+  // @ts-expect-error error bounds take a field, not a labelled one
+  barChart.spec({ data: rows, y: 'api', errorBars: { low: 'lag', high: { field: 'api', label: 'API' } } });
+  pieChart.spec({ data: rows, value: 'api' });
+  // @ts-expect-error a pie's value is not a series
+  pieChart.spec({ data: rows, value: { field: 'api', label: 'API' } });
+  candlestickChart.spec({ data: rows, open: 'open' });
+  // @ts-expect-error a price is not a series
+  candlestickChart.spec({ data: rows, open: { field: 'open', label: 'Open' } });
+});
+
+const textOf = (build: Build<never>, props: object) =>
+  build(props as never, {
+    source: source((props as { data?: Data }).data) as Source<never>,
+    theme: light,
+    memo: (_name, _deps, make) => make(),
+  }).text!;
+
+test('an easy chart makes its text without a tooltip: a time chart its date title, a combo its snapping', () => {
+  const dated = textOf(xy('lineChart') as Build<never>, { data: days(3, i => ({ v: i })), tooltip: false });
+  expect(dated.mode === 'x' && dated.title(Date.UTC(2024, 0, 3))).toBe('2024-01-03');
+  const combo = textOf(comboBuild as Build<never>, { data: ramp(3), lines: 'a', tooltip: false });
+  expect(combo.mode === 'x' && combo.snap!(0.8)).toBe(1);
+});
+
+test('a slice gives its name, value and share as cells, and a heatmap cell its column, row and value', () => {
+  const pie = textOf(pieBuild as Build<never>, { data: visits(), value: 'visits', locale: 'ru-RU' });
+  if (pie.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(pie.text('direct', 0.5, 0.5, 1, 'visits')).toBe('direct: 1');
+  expect(pie.cells!('direct', 0.5, 0.5, 1, 'visits')).toEqual([
+    { header: 'source', value: 'direct' },
+    { header: 'visits', value: '1' },
+    { header: 'share', value: '50\u00a0%' },
+  ]);
+  const thirds = textOf(pieBuild as Build<never>, { data: [1, 6, 1] });
+  if (thirds.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(thirds.cells!('', 0.5, 0.5, 0, 'value')[2]).toEqual({ header: 'share', value: '12%' });
+  const huge = textOf(pieBuild as Build<never>, { data: [Number.MAX_VALUE, Number.MAX_VALUE] });
+  if (huge.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(huge.cells!('', 0.5, 0.5, 0, 'value')[2]).toEqual({ header: 'share', value: '50%' });
+  const reused = Float64Array.of(1, 1);
+  const before = textOf(pieBuild as Build<never>, { data: reused });
+  if (before.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(before.cells!('', 0.5, 0.5, 0, 'value')[2]).toEqual({ header: 'share', value: '50%' });
+  reused[0] = 3;
+  const after = textOf(pieBuild as Build<never>, { data: reused });
+  if (after.mode !== 'nearest') throw new Error('pie is not nearest');
+  expect(after.cells!('', 0.5, 0.5, 0, 'value')[2]).toEqual({ header: 'share', value: '75%' });
+  const cells = textOf(heatmapBuild as Build<never>, {
+    data: [{ d: 'a', h: 'b', v: 1234.5 }],
+    x: 'd',
+    y: 'h',
+    value: 'v',
+  });
+  if (cells.mode !== 'nearest') throw new Error('heatmap is not nearest');
+  expect(cells.text('v', 0, 0, 0, 'v')).toBe('a · b · v: 1,234.5');
+  expect(cells.cells!('v', 0, 0, 0, 'v')).toEqual([
+    { header: 'd', value: 'a' },
+    { header: 'h', value: 'b' },
+    { header: 'v', value: '1,234.5' },
+  ]);
+});
+
+const NEAREST_BUILDS: [string, Build<never>, object][] = [
+  ['scatterChart', xy('scatterChart', 'scatter') as Build<never>, { data: ramp(3) }],
+  ['barChart', xy('barChart', 'bar') as Build<never>, { data: ramp(3) }],
+  ['pieChart', pieBuild as Build<never>, { data: visits(), value: 'visits' }],
+  ['funnelChart', funnelBuild as Build<never>, { data: visits(), value: 'visits' }],
+  ['radialBarChart', radialBarBuild as Build<never>, { data: visits(), value: 'visits' }],
+  ['radarChart', radarBuild as Build<never>, { data: ratings(), x: 'feature', y: ['a', 'b'] }],
+  [
+    'heatmapChart',
+    heatmapBuild as Build<never>,
+    { data: [{ d: 'a', h: 'b', v: 1 }], x: 'd', y: 'h', value: 'v' },
+  ],
+  ['histogramChart', buildHistogram as Build<never>, { data: [1, 2, 3] }],
+  ['cumulative histogramChart', buildHistogram as Build<never>, { data: [1, 2, 3], cumulative: true }],
+  ['boxPlotChart', buildBoxPlot as Build<never>, { data: [1, 2, 3] }],
+  [
+    'candlestickChart',
+    candlestickBuild as Build<never>,
+    { data: [{ t: 0, o: 1, h: 2, l: 0, c: 1 }], x: 't', open: 'o', high: 'h', low: 'l', close: 'c' },
+  ],
+  ['sankeyChart', sankeyBuild as Build<never>, { data: [{ source: 'a', target: 'b', value: 1 }] }],
+  ['treemapChart', treemapBuild as Build<never>, { data: disk() }],
+  ['sunburstChart', sunburstBuild as Build<never>, { data: disk() }],
+];
+
+test.each(NEAREST_BUILDS)(
+  '%s gives the values its tooltip text holds as cells under headers',
+  (_, build, props) => {
+    const t = textOf(build, props);
+    if (t.mode !== 'nearest') throw new Error('not nearest');
+    for (const row of [0, 1]) {
+      const args = ['L', 0, 1, row, 'L'] as const;
+      const text = t.text(...args);
+      const cells = t.cells!(...args);
+      expect(cells.length).toBeGreaterThanOrEqual(2);
+      for (const c of cells) {
+        expect(typeof c.header).toBe('string');
+        if (c.header !== 'share') expect(text).toContain(c.value);
+      }
+    }
+  },
+);
+
+const plotText = { mode: 'x', title: String, value: String } as const;
+/** Each kind with its props, and the props that leave a11y out. */
+const A11Y_KINDS: [string, unknown, object, object][] = [
+  ...LOCALE_KINDS.map(([name, chart, given]): [string, unknown, object, object] =>
+    name === 'mount'
+      ? [
+          name,
+          chart,
+          { ...given, use: [tooltip(plotText), a11y(plotText)] },
+          { ...given, use: [tooltip(plotText)] },
+        ]
+      : [name, chart, given, { ...given, a11y: false }],
+  ),
+  [
+    'scatterChart with ticks',
+    scatterChart,
+    { data: ROWS, shape: 'tick' },
+    { data: ROWS, shape: 'tick', a11y: false },
+  ],
+];
+const A11Y_BOX = { width: 300, height: 200, animate: false };
+/** Tabs from just before the chart until focus leaves the elements before its plot. */
+async function tabTo(el: HTMLElement) {
+  const before = el.parentNode!.insertBefore(document.createElement('button'), el);
+  before.focus();
+  for (let i = 0; i < 10 && document.activeElement !== groupOf(el); i++) await userEvent.tab();
+  before.remove();
+  return document.activeElement;
+}
+
+test.each(A11Y_KINDS)(
+  "%s is reached by Tab and announces on Right the tooltip's text there; a11y: false leaves no trace",
+  async (_, chart, given, without) => {
+    const el = host();
+    (chart as Loose)(el, { ...A11Y_BOX, ...given });
+    expect(await tabTo(el)).toBe(groupOf(el));
+    expect(await keys('{ArrowRight}')).toBe(true);
+    expect(said(el).join('')).not.toBe('');
+    expect(said(el)).toEqual(tipRows(el));
+
+    const [on, off] = [host(), host()];
+    (chart as Loose)(on, { ...A11Y_BOX, ...given });
+    (chart as Loose)(off, { ...A11Y_BOX, ...without });
+    expect(off.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
+    groupOf(on).remove();
+    on.querySelector('canvas')!.removeAttribute('aria-hidden');
+    expect(off.innerHTML).toBe(on.innerHTML);
+  },
+);
+
+test('a combo chart steps along x and reads its lines and its bars', async () => {
+  const el = host();
+  comboChart(el, { ...A11Y_BOX, data: ROWS, bars: 'a', lines: 'b' });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['1,000.25', 'a: 1,234.5', 'b: 2,345.75']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['2,000.5', 'a: 2,345.75', 'b: 1,234.5']);
+});
+
+test('a combo chart of an unsorted x with gaps reads, rings and reports the same bar on each key', async () => {
+  const data = { n: [null, 3, 1, null, 2], v: [99, 30, 10, 99, 20] };
+  for (const stack of [false, true]) {
+    const el = host();
+    const onHover = vi.fn();
+    comboChart(el, { ...A11Y_BOX, data, x: 'n', bars: 'v', stack, onHover });
+    const ring = groupOf(el).querySelector<HTMLElement>('div[style*="border-radius"]')!;
+    groupOf(el).focus();
+    for (const [key, row] of [
+      ['{Home}', 2],
+      ['{ArrowRight}', 4],
+      ['{ArrowRight}', 1],
+    ] as const) {
+      await keys(key);
+      expect(said(el)).toEqual([String(data.n[row]), `v: ${data.v[row]}`]);
+      const { hit } = onHover.mock.lastCall![0]!;
+      expect(hit.row).toBe(row);
+      expect(parseFloat(ring.style.left)).toBeCloseTo(hit.px, 0);
+    }
+  }
+});
+
+test('a stacked combo bar drawn wholly outside the y domain is not stepped to', async () => {
+  const el = host();
+  const onHover = vi.fn();
+  comboChart(el, {
+    ...A11Y_BOX,
+    data: [{ n: 1, a: 10, b: 2 }],
+    x: 'n',
+    bars: ['a', 'b'],
+    stack: true,
+    yAxis: { domain: [0, 5] },
+    onHover,
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['1', 'a: 10', 'b: 2']);
+  expect(onHover.mock.lastCall![0]!.hit.row).toBe(0);
+  const calls = onHover.mock.calls.length;
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['1', 'a: 10', 'b: 2']);
+  expect(onHover.mock.calls.length).toBe(calls);
+});
+
+test('with tooltip: false a time chart announces a date and a combo reads the snapped row', async () => {
+  const dated = host();
+  lineChart(dated, { ...A11Y_BOX, data: days(3, i => ({ v: i })), tooltip: false });
+  groupOf(dated).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(dated)).toEqual(['2024-01-02', 'v: 1']);
+  const combo = host();
+  comboChart(combo, { ...A11Y_BOX, data: ROWS, bars: 'a', lines: 'b', tooltip: false });
+  groupOf(combo).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(combo)).toEqual(['2,000.5', 'a: 2,345.75', 'b: 1,234.5']);
+});
+
+test('the label a screen reader gets is on the group alone, and update({ a11y }) turns it off and on', () => {
+  const el = host();
+  const heard = () => [...el.querySelectorAll('[aria-label]')].filter(e => !e.closest('[aria-hidden=true]'));
+  const c = lineChart(el, { ...A11Y_BOX, data: ROWS, description: 'Sales' });
+  expect(heard()).toEqual([groupOf(el)]);
+  expect(groupOf(el).getAttribute('aria-label')).toBe('Sales');
+  const first = c.chart;
+  c.update({ a11y: false });
+  expect(c.chart).not.toBe(first);
+  expect(el.querySelector('[role=group]')).toBeNull();
+  expect(heard()).toEqual([el.querySelector('canvas')]);
+  c.update({ a11y: true });
+  expect(heard()).toEqual([groupOf(el)]);
+});
+
+test('mount() takes a11y() as a feature', async () => {
+  const el = host();
+  mount(el, { ...explicit(), description: 'Half', use: [a11y({ mode: 'x', title: String, value: String })] });
+  expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual([String(XS[0]), 'a: 0.5']);
+});
+
+/** Each kind with table on. */
+const TABLE_KINDS: [string, unknown, object][] = [
+  ...LOCALE_KINDS.map(([name, chart, given]): [string, unknown, object] =>
+    name === 'mount'
+      ? [name, chart, { ...given, use: [tableOf(plotText)] }]
+      : [name, chart, { ...given, table: true }],
+  ),
+  ['scatterChart with ticks', scatterChart, { data: ROWS, shape: 'tick', table: true }],
+];
+
+test.each(TABLE_KINDS)('%s with table shows its data in a table', (_, chart, given) => {
+  const el = host();
+  const c = (chart as Loose)(el, { ...A11Y_BOX, ...given });
+  viewData(el).click();
+  const shown = dataOf(el)!;
+  expect(shown.body.length).toBeGreaterThan(0);
+  expect(shown.body.flat().join('|')).toMatch(/1,?234\.5|1,?000\.25/);
+  if (_ === 'mount') return;
+  c.update({ table: false });
+  expect(viewData(el)).toBeNull();
+});
+
+test("a bar chart's table has a row per category, each series in its own column", () => {
+  const el = host();
+  const data = [
+    { m: 'Jan', a: 10, b: 12 },
+    { m: 'Feb', a: 20, b: 22 },
+  ];
+  barChart(el, { ...A11Y_BOX, data, x: 'm', y: ['a', 'b'], table: true });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['m', 'a', 'b'],
+    body: [
+      ['Jan', '10', '12'],
+      ['Feb', '20', '22'],
+    ],
+  });
+});
+
+test("a bar chart's table gives two fields of one label a column each, keeps the categories in order and hides paging on one page", () => {
+  const el = host();
+  const data = [
+    { m: 'Jan', a: 10, b: 12 },
+    { m: 'Feb', b: 22 },
+    { m: 'Mar', a: 30, b: 32 },
+  ];
+  const y = [
+    { field: 'a', label: 'Sales' },
+    { field: 'b', label: 'Sales' },
+  ] as const;
+  barChart(el, { ...A11Y_BOX, data, x: 'm', y: [...y], table: true });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['m', 'Sales', 'Sales'],
+    body: [
+      ['Jan', '10', '12'],
+      ['Feb', '', '22'],
+      ['Mar', '30', '32'],
+    ],
+  });
+  const next = [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!;
+  expect(next.checkVisibility()).toBe(false);
+});
+
+test("a bar chart's table keeps x in one column when the x axis's title is a series' label", () => {
+  const el = host();
+  const data = [
+    { m: 'Jan', a: 10, b: 12 },
+    { m: 'Feb', a: 20, b: 22 },
+  ];
+  barChart(el, {
+    ...A11Y_BOX,
+    data,
+    x: 'm',
+    xAxis: { label: 'Sales' },
+    y: [
+      { field: 'a', label: 'Sales' },
+      { field: 'b', label: 'Cost' },
+    ],
+    table: true,
+  });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['Sales', 'Sales', 'Cost'],
+    body: [
+      ['Jan', '10', '12'],
+      ['Feb', '20', '22'],
+    ],
+  });
+});
+
+test("a heatmap's and a pie's table head their cells and give each value a cell of its own", () => {
+  const heat = host();
+  heatmapChart(heat, {
+    ...A11Y_BOX,
+    ...(LOCALE_KINDS.find(([n]) => n === 'heatmapChart')![2] as object),
+    table: true,
+  } as never);
+  viewData(heat).click();
+  expect(dataOf(heat)).toEqual({
+    caption: expect.any(String),
+    head: ['d', 'h', 'v'],
+    body: [
+      ['a', 'b', '1,234.5'],
+      ['b', 'b', '1,234.75'],
+    ],
+  });
+  const pie = host();
+  pieChart(pie, { ...A11Y_BOX, data: PARTS.data, label: 'n', value: 'v', table: true });
+  viewData(pie).click();
+  expect(dataOf(pie)).toEqual({
+    caption: expect.any(String),
+    head: ['n', 'v', 'share'],
+    body: [
+      ['a', '1,234.5', '34%'],
+      ['b', '2,345.75', '66%'],
+    ],
+  });
+});
+
+test('with tooltip off a time chart lists dates, and a combo with tooltip and a11y off lists every x of its series', () => {
+  const dated = host();
+  lineChart(dated, { ...A11Y_BOX, data: days(3, i => ({ v: i })), tooltip: false, table: true });
+  viewData(dated).click();
+  expect(dataOf(dated)!.head).toEqual(['date', 'v']);
+  expect(dataOf(dated)!.body).toEqual([
+    ['2024-01-01', '0'],
+    ['2024-01-02', '1'],
+    ['2024-01-03', '2'],
+  ]);
+  const combo = host();
+  const data: { date: string; a?: number; b?: number }[] = [
+    ...days(2, i => ({ a: i + 1 })),
+    ...days(3, i => ({ b: i + 10 })).slice(1),
+  ];
+  comboChart(combo, { ...A11Y_BOX, data, bars: 'a', lines: 'b', tooltip: false, a11y: false, table: true });
+  viewData(combo).click();
+  expect(dataOf(combo)!.body).toEqual([
+    ['2024-01-01', '1', ''],
+    ['2024-01-02', '2', '11'],
+    ['2024-01-03', '', '12'],
+  ]);
+});
+
+test('toBlob of a WebGL scatter asked a few frames later has its dot, which the live layer has lost by then', async () => {
+  const el = host();
+  // On screen, or the page never shows the frame and the layer keeps its drawing.
+  el.style.cssText = 'position:fixed;left:0;top:0';
+  const data = Array.from({ length: 30_000 }, () => ({ h: 5, w: 5 }));
+  const chart = scatterChart(el, { data, ...BOX, ...DOMAINS, colors: [RED] });
+  onTestFinished(() => {
+    chart.destroy();
+    el.remove();
+  });
+  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+  await twoFrames();
+  expect(pixel(el, 50, 50, 1)[3]).toBe(0);
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 50)).toEqual([255, 0, 0, 255]);
+});
+
+test("toBlob takes an easy chart's handle, and exports the chart a feature toggle put in its place", async () => {
+  const el = host();
+  const data = [
+    { x: 0, a: 1, b: 2 },
+    { x: 10, a: 3, b: 4 },
+  ];
+  const c = lineChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data,
+    y: ['a', 'b'],
+    colors: [RED, BLUE],
+    legend: false,
+  });
+  expect((await decode(await toBlob(c, { scale: 1 }))).width).toBe(300);
+  const before = c.chart;
+  c.update({ legend: true });
+  expect(c.chart).not.toBe(before);
+  const png = await decode(await toBlob(c, { scale: 1 }));
+  const swatch = [...el.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
+  const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
+  expect(png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2)).toEqual([255, 0, 0, 255]);
+  await expect(toBlob(before)).rejects.toThrow(/not registered with this copy/);
 });

@@ -3,6 +3,7 @@ import { textWidth } from '../text.js';
 import type { Label, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { first, grow, type TreeColumns } from './tree.js';
+import { Path } from '../blank.js';
 
 /**
  * A tree as rings round a centre, for a polar frame: the roots innermost, each node's children
@@ -104,7 +105,7 @@ export function sunburst(o: SunburstOptions): Mark {
           if (span * TURN * far < 1 && i !== last) continue;
           const gap = span >= 1 || !outer ? 0 : Math.min(0.5 / far, (span * TURN) / 4);
           const [a, b] = [start * TURN - TURN / 4 + gap, to[i]! * TURN - TURN / 4 - gap];
-          const path = new Path2D();
+          const path = new Path();
           path.arc(cx, cy, far, a, b);
           path.arc(cx, cy, near, b, a, true);
           path.closePath();
@@ -135,6 +136,10 @@ export function sunburst(o: SunburstOptions): Mark {
           cx + (Math.cos(middle) * (near + far)) / 2,
           cy + (Math.sin(middle) * (near + far)) / 2,
         ] as const;
+      };
+      const report = (row: number, distance: number) => {
+        const [x, y] = anchor(row);
+        return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row, color: shade(row) };
       };
       const labels: Label[] = [];
       for (const i of o.text === false || !outer ? [] : largest) {
@@ -187,14 +192,12 @@ export function sunburst(o: SunburstOptions): Mark {
           // A node gathered with its neighbours answers from the gaps round them too.
           const wide = (to[node]! - from[node]!) * TURN * reach(node)[1] >= 1;
           if (wide && !ctx.isPointInPath(shape.path, hx, hy)) return null;
-          const [x, y] = anchor(node);
-          return {
-            x: (x - left) / width,
-            y: 1 - (y - top) / height,
-            distance: max,
-            row: node,
-            color: shade(node),
-          };
+          return report(node, max);
+        },
+        row(i) {
+          if (!thick || !shapes[part[i]!]) return null;
+          const [px, py] = anchor(i);
+          return { ...report(i, 0), px: px / dpr, py: py / dpr };
         },
       };
     },

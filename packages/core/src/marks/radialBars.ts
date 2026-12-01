@@ -2,6 +2,7 @@ import { scale } from '../scale.js';
 import { rgba } from '../gl.js';
 import type { Label, Col, Mark } from '../types.js';
 import { TURN, turnAt } from './common.js';
+import { Path } from '../blank.js';
 
 /**
  * One bar per value, bent round the centre on its own ring, for a polar frame. A bar starts at
@@ -70,7 +71,7 @@ export function radialBars(o: RadialBarsOptions): Mark {
       const bent = (first: number, last: number, share: number) => {
         const [near, far] = [reach(last)[0], reach(first)[1]];
         const [a, b] = [-TURN / 4, share * TURN - TURN / 4];
-        const path = new Path2D();
+        const path = new Path();
         path.arc(cx, cy, far, a, b);
         path.arc(cx, cy, near, b, a, true);
         path.closePath();
@@ -79,7 +80,7 @@ export function radialBars(o: RadialBarsOptions): Mark {
       // Rings thinner than a device pixel are drawn several to a band a pixel thick, which is as
       // long as its longest bar and has that bar's colour: more shapes than pixels cost time and show nothing.
       const per = thick && thick < 1 ? Math.ceil(1 / thick) : 1;
-      const tracks = new Path2D();
+      const tracks = new Path();
       if (per > 1) tracks.addPath(bent(0, n - 1, SWEEP));
       else for (let i = 0; i < n && thick; i++) tracks.addPath(bent(i, i, SWEEP));
       const bars: { path: Path2D; from: number; to: number; lead: number; ink?: CanvasGradient }[] = [];
@@ -133,6 +134,18 @@ export function radialBars(o: RadialBarsOptions): Mark {
           if (Math.hypot(dx, dy) < reach(row)[0] || turnAt(dx, dy) >= round[row]!) return null;
           const [x, y] = anchor(row);
           return { x: (x - left) / width, y: 1 - (y - top) / height, distance: max, row };
+        },
+        row(i) {
+          if (!(i >= 0 && i < n) || !round[i] || !thick) return null;
+          const [x, y] = anchor(i);
+          return {
+            x: (x - left) / width,
+            y: 1 - (y - top) / height,
+            distance: 0,
+            row: i,
+            px: x / dpr,
+            py: y / dpr,
+          };
         },
       };
     },

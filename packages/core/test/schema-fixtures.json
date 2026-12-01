@@ -204,6 +204,25 @@
       "chart": "pie",
       "props": {
         "data": [
+          {
+            "page": "/",
+            "visits": 3
+          },
+          {
+            "page": "/docs",
+            "visits": 5
+          }
+        ],
+        "label": "page",
+        "value": "visits",
+        "inner": 0.6,
+        "center": { "value": "8", "caption": "visits" }
+      }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [
           ["a", 1],
           ["b", 2]
         ],
@@ -498,6 +517,50 @@
           ]
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "day": "2026-11-01",
+            "dau": 3,
+            "mau": 9
+          },
+          {
+            "day": "2026-11-02",
+            "dau": 4,
+            "mau": 10
+          }
+        ],
+        "x": "day",
+        "y": [
+          {
+            "field": "dau",
+            "label": "DAU"
+          }
+        ],
+        "y2": {
+          "field": "mau",
+          "label": "MAU"
+        }
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": {
+          "t": [1, 2],
+          "v": [3, 1],
+          "w": [2, 2]
+        },
+        "x": "t",
+        "lines": {
+          "field": "v",
+          "label": "Visits"
+        },
+        "bars": ["w"]
+      }
     }
   ],
   "invalid": {
@@ -528,6 +591,19 @@
       "props": {
         "data": [1, 2],
         "curve": "wavy"
+      }
+    },
+    "a labelled field without its label": {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "a": 1
+          }
+        ],
+        "y": {
+          "field": "a"
+        }
       }
     }
   }

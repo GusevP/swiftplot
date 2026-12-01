@@ -1,8 +1,9 @@
 import { glLayer } from '../gl.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, ends } from './common.js';
+import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Part } from './rects.js';
+import { Path } from '../blank.js';
 
 /** A candle per x: a wick from low to high and a body from open to close. */
 export type CandlestickOptions = Common & {
@@ -58,9 +59,16 @@ export function candlestick(o: CandlestickOptions): Mark {
     return edges;
   };
   // The whole candle answers, wick included, and from 3 CSS pixels beside it: a candle is often a pixel or two wide.
-  const hit =
-    ({ dpr, left, top, width: plotWidth, height }: View, bounded: () => Float64Array): Prepared['hit'] =>
-    (px, py, reach) => {
+  const report = (row: number, distance: number) => ({
+    x: x[row]!,
+    y: close[row]!,
+    distance,
+    row,
+    color: inks[+falls(row)]!,
+  });
+  const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+    hit(px, py, reach) {
+      const { dpr, left, top, width: plotWidth, height } = view;
       const [hx, hy] = [px * dpr, py * dpr];
       if (hx < left || hx > left + plotWidth || hy < top || hy > top + height) return null;
       const edges = bounded();
@@ -71,8 +79,20 @@ export function candlestick(o: CandlestickOptions): Mark {
         const beside = Math.max(edges[j]! - hx, hx - edges[j + 1]!, 0);
         if (beside < gap || (beside === gap && row < 0)) [row, gap] = [i, beside];
       }
-      return row < 0 ? null : { x: x[row]!, y: close[row]!, distance: reach, row, color: inks[+falls(row)]! };
-    };
+      return row < 0 ? null : report(row, reach);
+    },
+    // The body's middle, which a wick of a pixel or two could miss, or the wick's where the body is out of the plot.
+    row(i) {
+      const edges = bounded();
+      const j = i * EDGES;
+      const [l, r, high, low] = [edges[j]!, edges[j + 1]!, edges[j + 2]!, edges[j + 3]!];
+      const c = Math.round((l + r) / 2);
+      const at =
+        inside(view, l, edges[j + 4]!, r, edges[j + 5]!) ??
+        inside(view, c, high, c + 1, Math.max(low, high + 1));
+      return at && { ...report(i, 0), ...at };
+    },
+  });
   return {
     ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high]),
     prepare(view) {
@@ -81,7 +101,7 @@ export function candlestick(o: CandlestickOptions): Mark {
       const wick = Math.max(1, Math.round(dpr));
       // The rising candles and the falling ones, each one filled shape.
       const paths = (rows: (i: number) => boolean) => {
-        const made = [new Path2D(), new Path2D()];
+        const made = [new Path(), new Path()];
         for (let i = 0; i < n; i++) {
           const j = i * EDGES;
           const [l, r] = [edges[j]!, edges[j + 1]!];
@@ -113,7 +133,7 @@ export function candlestick(o: CandlestickOptions): Mark {
           draw(split.others, a * rest);
           draw(split.one, a);
         },
-        hit: hit(view, () => edges),
+        ...answers(view, () => edges),
       };
     },
     gl: {
@@ -145,7 +165,7 @@ export function candlestick(o: CandlestickOptions): Mark {
               });
             }
           },
-          hit: hit(view, () => (edges ??= bounds(view))),
+          ...answers(view, () => (edges ??= bounds(view))),
         };
       },
     },

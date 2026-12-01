@@ -1,6 +1,8 @@
 import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import {
+  a11y,
   animate,
   arcs,
   area,
@@ -36,16 +38,23 @@ import {
   sequential,
   stack,
   sunburst,
+  table,
+  ticks,
   time,
+  toBlob,
   tooltip,
   treemap,
   zone,
   zoom,
 } from '../src/index.js';
-import type { Axis, Col, Hover, Internals, Layout, Mark, Options } from '../src/index.js';
+import type { Axis, ChartRef, Col, Hover, Internals, Layout, Mark, Options } from '../src/index.js';
 import type { GlLayer } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
+import { textWidth } from '../src/text.js';
+import { atX, nearest } from '../src/features/describe.js';
+import { tabled } from '../src/features/table.js';
+import { comboChart } from '../src/charts/combo.js';
 import {
   host,
   pixel,
@@ -64,7 +73,10 @@ import {
   middleOf,
   nextFrame,
   tipOf,
+  decode,
+  twoFrames,
 } from './helpers.js';
+import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
 const RED = '#ff0000';
 const frame = {
@@ -693,6 +705,31 @@ test('with an x tooltip a bar under the pointer is focused, as a line near it is
   hover(el, 25, 60);
   expect(pixel(el, 25, 60)).toEqual([0, 0, 255, 255]);
   expect(pixel(el, 80, 10)[3]).toBeLessThan(100);
+});
+
+test('the x tooltip calls the methods of a class instance on it', () => {
+  class Tip {
+    mode = 'x' as const;
+    unit = 'u';
+    title(x: number) {
+      return `x=${x.toFixed(0)}${this.unit}`;
+    }
+    value(y: number) {
+      return `${y.toFixed(1)}${this.unit}`;
+    }
+    snap() {
+      return 5;
+    }
+  }
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 5], y: [0.2, 0.8], curve: 'step', color: RED, label: 'S' })],
+    use: [tooltip(new Tip())],
+  });
+  const root = hover(el, 70, 50);
+  expect(root.innerText).toContain('x=5u');
+  expect(root.innerText).toContain('S: 0.8u');
 });
 
 test('the x tooltip lists the sample of each line at the pointer', () => {
@@ -4674,6 +4711,88 @@ test('the centre text outranks a slice label it would cover, and is drawn over a
   const wide = host();
   plot(wide, { ...pie, width: 300, height: 300, marks: marks('wide enough to cover both') });
   expect(labelsOf(wide).map(d => d.textContent)).toEqual(['wide enough to cover both']);
+});
+
+type Centre = Parameters<typeof arcs>[0]['center'];
+const fontSize = (d: HTMLElement) => parseFloat(getComputedStyle(d).fontSize);
+
+test('a donut centre with a caption draws its value over it in a larger font, and redraws on update', () => {
+  const el = host();
+  const ring = (center: Centre) => arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center });
+  const chart = plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [ring({ value: '1 240', caption: 'users' })],
+  });
+  const [value, caption] = labelsOf(el);
+  expect([value!.textContent, caption!.textContent]).toEqual(['1 240', 'users']);
+  expect(fontSize(value!)).toBeGreaterThan(fontSize(caption!));
+  expect(fontSize(caption!)).toBe(12);
+  const [v, c, at] = [value!, caption!, el].map(d => d.getBoundingClientRect());
+  expect(v!.bottom).toBeLessThanOrEqual(c!.top);
+  expect((v!.top + c!.bottom) / 2 - at!.top).toBeCloseTo(150, 0);
+  expect((v!.left + v!.right) / 2 - at!.left).toBeCloseTo(150, 0);
+  expect((c!.left + c!.right) / 2 - at!.left).toBeCloseTo(150, 0);
+  chart.update({ marks: [ring(total => ({ value: `${total}`, caption: 'in all' }))] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['2', 'in all']);
+  chart.update({ marks: [ring({ value: '2', caption: 'total' })] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['2', 'total']);
+  chart.update({ marks: [ring(() => 'All')] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['All']);
+});
+
+test('a donut centre whose value is too wide for a narrow chart leaves out its caption too', () => {
+  const el = host();
+  const center = { value: '1 240 000 users', caption: 'total' };
+  plot(el, { ...pie, marks: [arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center })] });
+  expect(labelsOf(el)).toHaveLength(0);
+});
+
+test('a donut centre without a caption is the string form, over a pie with no hole too', () => {
+  const html = (center: Centre, inner: number) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [arcs({ values: [1, 1], colors: [RED, BLUE], inner, center })],
+    });
+    return labelsOf(el).map(d => d.outerHTML);
+  };
+  for (const inner of [0, 0.6]) {
+    expect(html({ value: 'All' }, inner)).toHaveLength(1);
+    expect(html({ value: 'All' }, inner)).toEqual(html('All', inner));
+    expect(html(() => ({ value: 'All' }), inner)).toEqual(html('All', inner));
+  }
+});
+
+test('a donut centre with a caption drops a share either line covers, and is left out of a hole too short for it', () => {
+  const texts = (center: Centre, inner = 0.4) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [arcs({ values: [1, 1], colors: [RED, BLUE], text: true, inner, center })],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  // The shares sit 105 px either side of the centre and a line wider than the 300 px chart is left
+  // out, so a line that covers them is sized by the host's font, inside that window.
+  const spanning = (px: number) => {
+    let s = 'wide';
+    while (textWidth(s) < px) s += ' wide';
+    return s;
+  };
+  const [value, caption] = [spanning(145), spanning(220)];
+  expect(texts({ value: '7', caption: 'users' })).toEqual(['7', 'users', '50%', '50%']);
+  expect(texts({ value, caption: 'users' })).toEqual([value, 'users']);
+  expect(texts({ value: '7', caption })).toEqual(['7', caption]);
+  expect(texts({ value: '7', caption: 'users' }, 0.1)).toEqual(['50%', '50%']);
+  expect(texts({ value: '7', caption: 'users' }, 0)).toEqual(['50%', '50%']);
+  expect(texts('7', 0.1)).toEqual(['7', '50%', '50%']);
+  expect(texts({ value: '7' }, 0)).toEqual(['7', '50%', '50%']);
 });
 
 test('a funnel narrows stage by stage, names its stages and answers for the one under the pointer', () => {
@@ -11984,3 +12103,1480 @@ test("a feature's own control over the plot stays out of the hover, the click an
   expect(onClick).not.toHaveBeenCalled();
   expect(internals.view().x).toEqual([0, 10]);
 });
+
+const nb = (s: string) => s.replaceAll('_', '\u00a0');
+const tickTexts = (el: HTMLElement) =>
+  [...el.firstElementChild!.children[1]!.children].map(d => d.textContent);
+
+test("locale writes a linear and a log axis's ticks in its separators, to every digit String writes", () => {
+  const el = host();
+  const options = {
+    width: 400,
+    height: 300,
+    x: log({ label: '', domain: [1, 10_000] }),
+    y: { domain: [1000, 1001] as [number, number], step: 0.25, label: '' },
+    marks: [],
+  };
+  const c = plot(el, options);
+  expect(tickTexts(el)).toEqual(expect.arrayContaining(['10000', '1000.25', '1000.75']));
+  c.update({ locale: 'ru-RU' });
+  expect(tickTexts(el)).toEqual(expect.arrayContaining(['10_000', '1_000,25', '1_000,75'].map(nb)));
+  expect(tickTexts(el)).not.toContain('1000.25');
+});
+
+test('update() with a locale Intl rejects throws and leaves the chart drawing as it was', async () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const chart = plot(el, { ...unsized, locale: 'ru-RU', marks: [flat(0.5)] });
+  const drawn = el.textContent;
+  for (const locale of ['en_US', ['ru-RU', ''], ''])
+    expect(() => chart.update({ locale })).toThrow(RangeError);
+  expect(() => plot(host(), { ...unsized, locale: '', marks: [flat(0.5)] })).toThrow(RangeError);
+  expect(el.textContent).toBe(drawn);
+  const errors: unknown[] = [];
+  const caught = (e: ErrorEvent) => errors.push(e.error);
+  window.addEventListener('error', caught);
+  el.style.cssText = 'width:400px;height:300px';
+  await expect.poll(() => pixel(el, 350, 150)).toEqual([255, 0, 0, 255]);
+  window.removeEventListener('error', caught);
+  expect(errors).toEqual([]);
+  expect(el.textContent).toContain('0,5');
+});
+
+test("locale writes radar's rings, arcs' and funnel's shares and a colour strip's ends, and update() writes them again", () => {
+  const el = host();
+  const c = plot(el, {
+    width: 300,
+    height: 300,
+    frame: 'polar',
+    marks: [
+      ...radar({ axes: ['a', 'b', 'c'], series: [{ values: [1500, 1000, 500], color: RED }], max: 1500 }),
+      arcs({ values: [1, 3], colors: [RED, RED], text: true }),
+      funnel({ values: [4, 1], colors: [RED, RED], labels: ['p', 'q'], text: true }),
+      heatmap({ values: [1234.5, 1234.75], columns: 2, color: sequential({ stops: [RED, '#0000ff'] }) }),
+    ],
+    use: [legend()],
+  });
+  const text = () => el.firstElementChild!.textContent;
+  expect(text()).toContain('1500');
+  expect(text()).toContain('25%');
+  expect(text()).toContain('q 25%');
+  expect(text()).toContain('1234.51234.8');
+  c.update({ locale: 'ru-RU' });
+  expect(text()).toContain(nb('1_500'));
+  expect(text()).toContain(nb('25_%'));
+  expect(text()).toContain(nb('q 25_%'));
+  expect(text()).toContain(nb('1_234,51_234,8'));
+  c.update({ locale: ['ru-RU'] });
+  expect(text()).toContain(nb('1_500'));
+});
+
+test('a share in a locale rounds as without one', () => {
+  const el = host();
+  const marks = [funnel({ values: [200, 29], colors: [RED, RED], labels: ['p', 'q'], text: true })];
+  const c = plot(el, { width: 300, height: 300, frame: 'polar', marks });
+  expect(el.textContent).toContain('q 14%');
+  c.update({ locale: 'ru-RU' });
+  expect(el.textContent).toContain(nb('q 14_%'));
+});
+
+const internalsOf = (options: Partial<Options> & Pick<Options, 'marks'>) => {
+  let chart!: Internals;
+  const el = host();
+  const made = plot(el, {
+    ...frame,
+    width: 200,
+    height: 200,
+    ...options,
+    use: [...(options.use ?? []), (c: Internals) => ((chart = c), { destroy() {} })],
+  });
+  return { el, chart, made };
+};
+const tipText = (el: HTMLElement) =>
+  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(c => c.textContent);
+
+test('describe gives the title and a row per labelled line at x, which joined are the tooltip, and none for a hidden one', () => {
+  const t = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => `${y}: a, b` } as const;
+  const lines = [
+    line({ x: [0, 10], y: [0.2, 0.2], color: RED, label: 'a' }),
+    line({ x: [0, 10], y: [0.6, 0.6], color: BLUE, label: 'b' }),
+    line({ x: [0, 10], y: [0.9, 0.9], color: GREEN }),
+  ];
+  const { el, chart, made } = internalsOf({ marks: lines, use: [tooltip(t)] });
+  hover(el, 100, 50);
+  expect(atX(chart, t, 5)).toEqual({
+    title: 'x=5',
+    rows: [
+      { label: 'a', value: '0.2: a, b', color: RED },
+      { label: 'b', value: '0.6: a, b', color: BLUE },
+    ],
+  });
+  const { title, rows } = atX(chart, t, 5);
+  expect(tipText(el)).toEqual([title, ...rows.map(r => `${r.label}: ${r.value}`)]);
+  made.update({ hidden: ['b'] });
+  expect(atX(chart, t, 5).rows.map(r => r.label)).toEqual(['a']);
+});
+
+test.each<[string, Partial<Options> & Pick<Options, 'marks'>, [number, number]]>([
+  ['a bar', { marks: [bar({ x1: [4], x2: [6], y: [0.5], color: RED, label: 'b' })] }, [100, 150]],
+  [
+    'a slice',
+    { frame: 'polar', marks: [arcs({ values: [1, 3], colors: [RED, BLUE], labels: ['p', 'q'] })] },
+    [150, 100],
+  ],
+  [
+    'a heatmap cell',
+    { marks: [heatmap({ values: [1, 2], columns: 2, x: [0, 10], y: [0, 1], label: 'h' })] },
+    [150, 100],
+  ],
+])("describe gives %s the tooltip's text, and text an app wrote as one cell", (_, options, [px, py]) => {
+  const t = { mode: 'nearest', text: (label: string, x: number, y: number) => `${label} ${x} ${y}` } as const;
+  const { el, chart } = internalsOf({ ...options, use: [tooltip(t)] });
+  hover(el, px, py);
+  const said = nearest(chart, t, chart.hit(px, py, 20)!);
+  expect(tipText(el)).toEqual([said.text]);
+  expect(said.cells()).toEqual([{ header: '', value: said.text }]);
+});
+
+const lastMark = (chart: Internals) => chart.marks().at(-1)!;
+const ROW_MARKS: [string, Partial<Options> & Pick<Options, 'marks'>, number[], number[]][] = [
+  ['arcs', { frame: 'polar', marks: [arcs({ values: [1, 0, 2], colors: [RED, BLUE] })] }, [0, 2], [1]],
+  ['bar', { marks: [bar({ x1: [1, 4, 7], x2: [3, 6, 9], y: [0.5, NaN, 0.8], color: RED })] }, [0, 2], [1]],
+  [
+    'stacked bar',
+    {
+      marks: [
+        bar({ x: [2, 8], y: [0.3, 0.2], stack: 's', color: RED }),
+        bar({ x: [2, 8], y: [0.4, 0.5], stack: 's', color: BLUE }),
+      ],
+    },
+    [0, 1],
+    [2],
+  ],
+  [
+    'box',
+    {
+      marks: [
+        box({
+          x: [3, 7],
+          min: [0.1, 0.1],
+          q1: [0.3, NaN],
+          median: [0.5, 0.5],
+          q3: [0.7, 0.7],
+          max: [0.9, 0.9],
+          color: RED,
+        }),
+      ],
+    },
+    [0],
+    [1],
+  ],
+  [
+    'collapsed box',
+    {
+      marks: [box({ x: [5], min: [0.5], q1: [0.5], median: [0.5], q3: [0.5], max: [0.5], color: RED })],
+    },
+    [0],
+    [],
+  ],
+  ['candlestick', { marks: [candles(first => [first, NaN] as unknown as Col)] }, [0], [1]],
+  [
+    'candle with its body above the plot',
+    {
+      marks: [candlestick({ x: [5], open: [8], high: [10], low: [0.5], close: [9], color: RED })],
+    },
+    [0],
+    [],
+  ],
+  ['dots', { marks: [dots({ x: [2, 5, 20], y: [0.5, 0.2, 0.5], r: [3, 3, 3], color: RED })] }, [0, 1], [2]],
+  ['funnel', { frame: 'blank', marks: [funnel({ values: [4, 2, 0], colors: [RED] })] }, [0, 1], [2]],
+  [
+    'heatmap',
+    { marks: [heatmap({ values: [1, NaN, 3, 4], columns: 2, x: [0, 10], y: [0, 1] })] },
+    [0, 2, 3],
+    [1],
+  ],
+  [
+    'radar',
+    { frame: 'polar', marks: radar({ axes: ['a', 'b', 'c'], series: [{ values: [1, 2, 3], color: RED }] }) },
+    [0, 1, 2],
+    [3],
+  ],
+  [
+    'radialBars',
+    { frame: 'polar', marks: [radialBars({ values: [1, 0, 2], max: 2, colors: [RED] })] },
+    [0, 2],
+    [1],
+  ],
+  [
+    'sankey',
+    {
+      frame: 'blank',
+      marks: [
+        sankey({ nodes: ['a', 'b', 'c'], source: [0, 0], target: [1, 2], value: [1, 0], colors: [RED] }),
+      ],
+    },
+    [0, 1, 3],
+    [2, 4],
+  ],
+  [
+    'sunburst',
+    {
+      frame: 'polar',
+      marks: [sunburst({ nodes: ['r', 'x', 'y'], parent: [-1, 0, 0], value: [0, 1, 0], colors: [RED] })],
+    },
+    [0, 1],
+    [2],
+  ],
+  [
+    'treemap',
+    {
+      frame: 'blank',
+      marks: [treemap({ nodes: ['a', 'b'], parent: [-1, -1], value: [1, 0], colors: [RED] })],
+    },
+    [0],
+    [1],
+  ],
+];
+test.each(ROW_MARKS)(
+  'the row lookup of %s gives what a hit at its pixel gives, and null for a row not drawn',
+  (_, options, rows, missing) => {
+    const { chart } = internalsOf(options);
+    const mark = lastMark(chart);
+    for (const i of rows) {
+      const found = chart.row(mark, i)!;
+      expect(found).toMatchObject({ row: i, distance: 0 });
+      const { mark: on, ...hit } = chart.hit(found.px, found.py, 0.5)!;
+      expect(on).toBe(mark);
+      expect(found).toEqual({ ...hit, distance: 0, px: found.px, py: found.py });
+    }
+    for (const i of missing) expect(chart.row(mark, i)).toBeNull();
+  },
+);
+
+test.each([2, 20_000])('two of %i dots on one pixel are each reached by their row', n => {
+  const { el, chart } = internalsOf({ marks: [pile(n)] });
+  expect(el.querySelectorAll('canvas').length).toBe(n > 2 ? 2 : 1);
+  const mark = lastMark(chart);
+  expect(chart.hit(100, 100, 5)!.row).toBe(0);
+  expect([0, 1].map(i => chart.row(mark, i))).toEqual(
+    [0, 1].map(row => ({ x: 5, y: 0.5, distance: 0, row, px: 100, py: 100 })),
+  );
+});
+
+test('a tick scatter answers the row lookup from its data, though it answers no pointer', () => {
+  const { chart } = internalsOf({
+    marks: [ticks({ x: [2, 5, 20], y: [0.5, 0.25, 0.5], size: 3, color: RED })],
+  });
+  const mark = lastMark(chart);
+  expect(chart.hit(100, 150, 5)).toBeNull();
+  expect(chart.row(mark, 1)).toEqual({ x: 5, y: 0.25, distance: 0, row: 1, px: 100, py: 150 });
+  expect(chart.row(mark, 2)).toBeNull();
+  expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
+});
+
+const xText = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => y.toFixed(2) } as const;
+
+test('a11y() makes the plot a focusable group labelled by the description, with key help, a polite live region and the canvas hidden', () => {
+  const el = host();
+  const chart = plot(el, { ...frame, description: 'Orders fell', marks: twoLines(), use: [a11y(xText)] });
+  const group = groupOf(el);
+  expect(group.tabIndex).toBe(0);
+  expect(group.getAttribute('aria-roledescription')).toBe('chart');
+  expect(group.getAttribute('aria-label')).toBe('Orders fell');
+  const help = document.getElementById(group.getAttribute('aria-describedby')!)!;
+  expect(help.textContent).toContain('arrows step along x');
+  expect(group.querySelector('[aria-live]')!.getAttribute('aria-live')).toBe('polite');
+  expect(el.querySelector('canvas')!.getAttribute('aria-hidden')).toBe('true');
+  chart.update({ description: 'Orders rose' });
+  expect(group.getAttribute('aria-label')).toBe('Orders rose');
+  const other = host();
+  plot(other, { ...frame, marks: twoLines(), use: [a11y(xText)] });
+  expect(groupOf(other).getAttribute('aria-label')).toBe('aa, bb');
+  expect(groupOf(other).getAttribute('aria-describedby')).not.toBe(help.id);
+});
+
+test('without a11y() the plot has no group, no live region and a canvas that is not hidden', () => {
+  const el = host();
+  plot(el, { ...frame, marks: twoLines(), use: [tooltip(xText)] });
+  expect(el.querySelector('[role=group], [aria-live], [tabindex]')).toBeNull();
+  expect(el.querySelector('canvas')!.hasAttribute('aria-hidden')).toBe(false);
+});
+
+test('a11y() keys step along x, page, go to the ends, change series and drop the point, only while the plot has focus', async () => {
+  const el = host();
+  const a = line({
+    x: Array.from({ length: 21 }, (_, i) => i / 2),
+    y: Array.from({ length: 21 }, (_, i) => i * 0.04),
+    color: RED,
+    label: 'a',
+  });
+  const b = line({ x: [1, 3, 5, 7, 9], y: [0.9, 0.8, 0.7, 0.6, 0.5], color: RED, label: 'b' });
+  plot(el, { ...frame, marks: [a, b], use: [a11y(xText)] });
+  groupOf(el).focus();
+  expect(await keys('{ArrowRight}')).toBe(true);
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0.5', 'a: 0.04', 'b: –']);
+  await keys('{ArrowRight}', '{ArrowLeft}');
+  expect(said(el)).toEqual(['x=0.5', 'a: 0.04', 'b: –']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90']);
+  await keys('{End}');
+  expect(said(el)).toEqual(['x=10', 'a: 0.80', 'b: –']);
+  await keys('{Home}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+  await keys('{PageUp}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90', 'a, passed over: 0.04 to 0.04']);
+  await keys('{PageUp}', '{PageDown}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.08', 'b: 0.90', 'a, passed over: 0.12 to 0.12']);
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['b', 'x=1', 'a: 0.08', 'b: 0.90']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=3', 'a: 0.24', 'b: 0.80']);
+  await keys('{ArrowUp}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=3.5', 'a: 0.28', 'b: 0.78']);
+  expect(await keys('{Escape}')).toBe(true);
+  expect(said(el)).toEqual([]);
+  expect(await keys('{Escape}')).toBe(false);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+  groupOf(el).blur();
+  for (const k of ['{ArrowRight}', '{PageDown}', '{End}', '{ArrowDown}', '{Escape}'])
+    expect(await keys(k)).toBe(false);
+  expect(said(el)).toEqual(['x=0', 'a: 0.00', 'b: –']);
+});
+
+test('with 100,000 rows in 400 px a Right press moves a pixel and names the least and greatest value passed over', async () => {
+  const el = host();
+  const n = 100_000;
+  const y = new Float64Array(n).fill(0.5);
+  y[100] = 0.95;
+  y[150] = 0.05;
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  plot(el, {
+    ...frame,
+    width: 400,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [line({ x, y, color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=250', 'a: 0.50', 'a, passed over: 0.05 to 0.95']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=251', 'a: 0.50']);
+});
+
+test('two rows at one x are two Shift steps, each read with its own value', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 1, 1, 2], y: [0.1, 0.2, 0.6, 0.3], color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.20']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.60']);
+  await keys('{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=2', 'a: 0.30']);
+});
+
+test("a stacked area reads its band's thickness, and the extremes it passes over are of that thickness", async () => {
+  const el = host();
+  const n = 1000;
+  const low = new Float64Array(n).fill(0.3);
+  const high = new Float64Array(n).fill(0.1);
+  high[5] = 0.4;
+  const [under, over] = stack([low, high]);
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  plot(el, {
+    ...frame,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [
+      area({ x, ...under!, color: RED, label: 'low' }),
+      area({ x, ...over!, color: RED, label: 'high' }),
+    ],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowDown}');
+  expect(said(el)).toEqual(['high', 'x=0', 'low: 0.30', 'high: 0.10']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=10', 'low: 0.30', 'high: 0.10', 'high, passed over: 0.10 to 0.40']);
+});
+
+test('the point stays on its series when a series before it is hidden', async () => {
+  const el = host();
+  const of = (label: string, y: number) =>
+    line({ x: [0, 1, 2], y: [y, y + 0.1, y + 0.2], color: RED, label });
+  const c = line({ x: [0, 0.5, 1, 1.5, 2], y: [0.6, 0.65, 0.7, 0.75, 0.8], color: RED, label: 'c' });
+  const chart = plot(el, { ...frame, marks: [of('a', 0.1), of('b', 0.4), c], use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowDown}');
+  expect(said(el)).toEqual(['b', 'x=0', 'a: 0.10', 'b: 0.40', 'c: 0.60']);
+  chart.update({ hidden: ['a'] });
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'b: 0.50', 'c: 0.70']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['x=1', 'b: 0.50', 'c: 0.70']);
+});
+
+test('a one-row area on a log y reads its value from 0, as the tooltip does', async () => {
+  const el = host();
+  const y = log({ label: '', domain: [1, 1000] });
+  plot(el, {
+    ...frame,
+    y,
+    marks: [area({ x: [5], y: y.col([100]), color: RED, label: 'a' })],
+    use: [a11y({ mode: 'x', title: (x: number) => `x=${x}`, value: (v: number) => v.toFixed(0) })],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=5', 'a: 100']);
+});
+
+test.each([false, true])('combo bars, stacked %s, read their own row and x', async stacked => {
+  const el = host();
+  const spec = comboChart.spec({
+    data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3], b: [0.4, 0.3, 0.2] },
+    x: 'd',
+    bars: ['a', 'b'],
+    stack: stacked,
+  });
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.40']);
+  await keys('{ArrowRight}', '{ArrowDown}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=2', 'a: 0.30', 'b: 0.20']);
+});
+
+test('the point stays on a stacked series when one stacked under it is hidden', async () => {
+  const el = host();
+  const of = (label: string) =>
+    area({ key: label, x: [0, 1, 2], y: [0.1, 0.2, 0.3], stack: 's', color: RED, label });
+  const chart = plot(el, { ...frame, marks: [of('a'), of('b'), of('c')], use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowDown}', '{ArrowDown}');
+  expect(said(el)).toEqual(['c', 'x=0', 'a: 0.10', 'b: 0.10', 'c: 0.10']);
+  chart.update({ hidden: ['a'] });
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'b: 0.20', 'c: 0.20']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['b', 'x=1', 'b: 0.20', 'c: 0.20']);
+});
+
+test('the keys start on the first series with a point in the x window, and up and down pass over series with none', async () => {
+  const el = host();
+  const of = (label: string, x: number[], y: number[]) => line({ x, y, color: RED, label });
+  plot(el, {
+    ...frame,
+    x: { domain: [0, 10], label: '' },
+    marks: [
+      of('out', [20, 30], [0.1, 0.2]),
+      of('a', [1, 2], [0.3, 0.4]),
+      of('gaps', [1, 2], [NaN, NaN]),
+      of('c', [1, 2], [0.5, 0.6]),
+    ],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['c', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['a', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['a', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+});
+
+test('a band row with one edge missing is a gap the keys step over', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [area({ x: [0, 1, 2], y1: [0.1, NaN, 0.2], y2: [0.3, 0.6, 0.5], color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{Shift>}{ArrowRight}{/Shift}');
+  expect(said(el)).toEqual(['x=2', 'a: 0.30']);
+});
+
+const ringOf = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].find(d => d.style.borderRadius === '50%')!;
+/** The CSS pixel of the ring's centre in the chart, or null while it is hidden. */
+const ringAt = (el: HTMLElement) => {
+  const ring = ringOf(el);
+  if (ring.style.display === 'none') return null;
+  const r = ring.getBoundingClientRect();
+  const box = el.firstElementChild!.getBoundingClientRect();
+  return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+};
+const keyedLines = () => [
+  line({
+    key: 'a',
+    x: [2, 4, 6, 8],
+    y: [0.25, 0.25, 0.25, 0.25],
+    color: RED,
+    width: 4,
+    label: 'aa',
+    group: 'aa',
+  }),
+  line({
+    key: 'b',
+    x: [2, 4, 6, 8],
+    y: [0.75, 0.75, 0.75, 0.75],
+    color: RED,
+    width: 4,
+    label: 'bb',
+    group: 'bb',
+  }),
+];
+const keyedChart = (options: Partial<Options> = {}) => {
+  const el = host();
+  let internals!: Internals;
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: keyedLines(),
+    onHover,
+    use: [tooltip(xText), a11y(xText), grab(c => (internals = c))],
+    ...options,
+  });
+  const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
+  const last = () => onHover.mock.lastCall![0];
+  groupOf(el).focus();
+  return { el, chart, onHover, last, strength };
+};
+
+test('a key press puts the ring, the tooltip, the crosshair and the dimming on its point, over a resting mouse', async () => {
+  const { el, strength } = keyedChart();
+  hover(el, 70, 50);
+  expect(tipText(el)[0]).toBe('x=7');
+  expect(ringAt(el)).toBeNull();
+  await keys('{ArrowRight}');
+  expect(ringAt(el)).toEqual([20, 75]);
+  expect(tipText(el)).toEqual(['x=2', 'aa: 0.25', 'bb: 0.75']);
+  expect(tipText(el)).toEqual(said(el));
+  expect(crossOf(el).style.left).toBe('20px');
+  expect(strength()[0]).toBe(255);
+  expect(strength()[1]).toBeLessThan(100);
+  await keys('{ArrowDown}');
+  expect(ringAt(el)).toEqual([20, 25]);
+  expect(strength()[0]).toBeLessThan(100);
+  expect(strength()[1]).toBe(255);
+});
+
+test("the keyboard point wins over the app's pointer, which shows again after Escape", async () => {
+  const { el, chart } = keyedChart();
+  chart.update({ pointer: { x: 9 } });
+  expect(tipText(el)[0]).toBe('x=9');
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(tipText(el)).toEqual(['x=4', 'aa: 0.25', 'bb: 0.75']);
+  chart.update({ pointer: { x: 8 } });
+  expect(tipText(el)[0]).toBe('x=4');
+  expect(crossOf(el).style.left).toBe('40px');
+  await keys('{Escape}');
+  expect(tipText(el)[0]).toBe('x=8');
+  expect(ringAt(el)).toBeNull();
+});
+
+test('a pointer that moves takes the point over, one at rest does not, and a later key press takes it back from where it was', async () => {
+  const { el, last } = keyedChart();
+  hover(el, 70, 50);
+  await keys('{ArrowRight}');
+  expect(last()).toEqual({ px: 20, py: 75, hit: null });
+  hover(el, 70, 50);
+  expect(tipText(el)[0]).toBe('x=2');
+  expect(ringAt(el)).toEqual([20, 75]);
+  hover(el, 71, 50);
+  expect(tipText(el)[0]).toBe('x=7.1');
+  expect(ringAt(el)).toBeNull();
+  expect(last()).toEqual({ px: 71, py: 50, hit: null });
+  await keys('{ArrowRight}');
+  expect(tipText(el)[0]).toBe('x=4');
+  expect(ringAt(el)).toEqual([40, 75]);
+  expect(last()).toEqual({ px: 40, py: 75, hit: null });
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerdown', at(el, 71, 50)));
+  expect(tipText(el)[0]).toBe('x=7.1');
+  expect(ringAt(el)).toBeNull();
+});
+
+test("onHover gets the keyed row's hit where its mark answers the row lookup", async () => {
+  const el = host();
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const spec = comboChart.spec({ data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3] }, x: 'd', bars: ['a'] });
+  let internals!: Internals;
+  plot(el, {
+    ...spec,
+    ...frame,
+    x: spec.x,
+    y: spec.y,
+    onHover,
+    use: [a11y(xText), grab(c => (internals = c))],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  const hover = onHover.mock.lastCall![0]!;
+  expect(hover.hit).toMatchObject({ row: 1, x: about(1), y: about(0.2) });
+  const placed = internals.row(
+    internals.marks().find(k => k.type === 'bar')!,
+    1,
+  )!;
+  expect([hover.px, hover.py]).toEqual([placed.px, placed.py]);
+  expect(ringAt(el)).toEqual([expect.closeTo(hover.px, 1), expect.closeTo(hover.py, 1)]);
+});
+
+test("a dodged bar's ring and onHover stand on that bar, not on its category's middle", async () => {
+  const el = host();
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const spec = comboChart.spec({
+    data: { d: [0, 1, 2], a: [0.1, 0.2, 0.3], b: [0.4, 0.5, 0.6] },
+    x: 'd',
+    bars: ['a', 'b'],
+  });
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  const a = onHover.mock.lastCall![0]!;
+  await keys('{ArrowDown}');
+  const b = onHover.mock.lastCall![0]!;
+  expect(a.hit).toMatchObject({ row: 1, y: about(0.2) });
+  expect(b.hit).toMatchObject({ row: 1, y: about(0.5) });
+  expect(a.px).toBeLessThan(50);
+  expect(b.px).toBeGreaterThan(50);
+  expect(ringAt(el)).toEqual([expect.closeTo(b.px, 1), expect.closeTo(b.py, 1)]);
+});
+
+test('with a fixed y domain the keys step over a point drawn above the plot', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [2, 4, 6], y: [0.25, 2, 0.25], color: RED, label: 'a' })],
+    use: [a11y(xText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=6', 'a: 0.25']);
+  await keys('{ArrowLeft}');
+  expect(said(el)[0]).toBe('x=2');
+});
+
+test("new data at the keyboard point reads the row's new value in the live region, as in the tooltip", async () => {
+  const { el, chart } = keyedChart();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=2', 'aa: 0.25', 'bb: 0.75']);
+  const [, b] = keyedLines();
+  chart.update({
+    marks: [line({ key: 'a', x: [2, 4], y: [0.5, 0.5], color: RED, label: 'aa', group: 'aa' }), b!],
+  });
+  expect(said(el)).toEqual(['x=2', 'aa: 0.50', 'bb: 0.75']);
+  expect(said(el)).toEqual(tipText(el));
+});
+
+test('a zoom or new data keeps the keyboard point where its row is still drawn and drops it where not', async () => {
+  const { el, chart, onHover, last } = keyedChart();
+  await keys('{ArrowRight}');
+  expect(last()).toEqual({ px: 20, py: 75, hit: null });
+  chart.update({ view: { x: [0, 5] } });
+  expect(last()).toEqual({ px: 40, py: 75, hit: null });
+  expect(ringAt(el)).toEqual([40, 75]);
+  expect(crossOf(el).style.left).toBe('40px');
+  chart.update({ view: { x: [3, 10] } });
+  expect(last()).toBeNull();
+  expect(ringAt(el)).toBeNull();
+  expect(tipOf(el)()).toBe(false);
+  chart.update({ view: undefined });
+  expect(last()).toEqual({ px: 20, py: 75, hit: null });
+  onHover.mockClear();
+  chart.update({ dim: 0.5 });
+  expect(onHover).not.toHaveBeenCalled();
+  const [, b] = keyedLines();
+  chart.update({
+    marks: [line({ key: 'a', x: [2, 4], y: [0.5, 0.5], color: RED, label: 'aa', group: 'aa' }), b!],
+  });
+  expect(last()).toEqual({ px: 20, py: 50, hit: null });
+  expect(tipText(el)).toEqual(['x=2', 'aa: 0.50', 'bb: 0.75']);
+  chart.update({ marks: [line({ key: 'a', x: [2], y: [0.5], color: RED, label: 'aa' }), b!] });
+  expect(last()).toEqual({ px: 20, py: 50, hit: null });
+  chart.update({ marks: [line({ key: 'a', x: [5], y: [0.5], color: RED, label: 'aa' }), b!] });
+  expect(last()).toEqual({ px: 50, py: 50, hit: null });
+  chart.update({ marks: [b!] });
+  expect(last()).toBeNull();
+  expect(tipOf(el)()).toBe(false);
+});
+
+test('a key press lets a pinned tooltip go', async () => {
+  const { el } = keyedChart();
+  hover(el, 70, 50);
+  el.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect(tipText(el)[0]).toBe('x=7');
+  await keys('{ArrowRight}');
+  expect(tipText(el)[0]).toBe('x=2');
+  await keys('{Escape}');
+  expect(tipOf(el)()).toBe(false);
+});
+
+const nearText = {
+  mode: 'nearest',
+  text: (label: string, x: number, y: number, row?: number) => `${label} ${x} ${y} row ${row}`,
+} as const;
+
+test.each<(typeof ROW_MARKS)[number]>([
+  ...ROW_MARKS,
+  [
+    'tick scatter',
+    { marks: [ticks({ x: [2, 5, 20, 8], y: [0.5, 0.25, 0.5, 0.75], size: 3, color: RED })] },
+    [0, 1, 3],
+    [2],
+  ],
+])(
+  "a11y() steps the rows of %s in order, passing those not drawn, and reads the tooltip's text there",
+  async (_, options, rows) => {
+    const onHover = vi.fn<(hover: Hover | null) => void>();
+    const { el, chart } = internalsOf({ ...options, onHover, use: [tooltip(nearText), a11y(nearText)] });
+    const mark = chart.marks().find(k => chart.row(k, rows[0]!) !== null)!;
+    groupOf(el).focus();
+    const step = async (key: string, i: number) => {
+      expect(await keys(key)).toBe(true);
+      const placed = chart.row(mark, i)!;
+      expect(said(el)).toEqual([nearest(chart, nearText, { ...placed, mark }).text]);
+      expect(said(el)[0]).toMatch(new RegExp(` row ${i}$`));
+      expect(tipText(el)).toEqual(said(el));
+      const hover = onHover.mock.lastCall![0]!;
+      expect([hover.px, hover.py]).toEqual([placed.px, placed.py]);
+      expect(hover.hit).toMatchObject({ row: i, x: placed.x, y: placed.y, mark: { color: mark.color } });
+      expect(ringAt(el)).toEqual([expect.closeTo(placed.px, 1), expect.closeTo(placed.py, 1)]);
+    };
+    for (const i of rows) await step('{ArrowRight}', i);
+    await step('{ArrowRight}', rows.at(-1)!);
+    for (const i of rows.slice(0, -1).reverse()) await step('{ArrowLeft}', i);
+    await step('{End}', rows.at(-1)!);
+    await step('{Home}', rows[0]!);
+  },
+);
+
+test.each([2, 20_000])(
+  'two of %i dots on one pixel are two key steps, and onHover reports each row',
+  async n => {
+    const onHover = vi.fn<(hover: Hover | null) => void>();
+    const { el } = internalsOf({ marks: [pile(n)], onHover, use: [a11y(nearText)] });
+    groupOf(el).focus();
+    const row = () => onHover.mock.lastCall![0]!.hit;
+    await keys('{ArrowRight}');
+    expect(row()).toMatchObject({ row: 0, px: 100, py: 100 });
+    await keys('{ArrowRight}');
+    expect(row()).toMatchObject({ row: 1, px: 100, py: 100 });
+    expect(said(el)).toEqual([' 5 0.5 row 1']);
+    await keys('{ArrowLeft}');
+    expect(row()).toMatchObject({ row: 0, px: 100, py: 100 });
+  },
+);
+
+test('a11y() in mode nearest passes a row that is not drawn, pages a tenth of the rows and changes mark with up and down', async () => {
+  const el = host();
+  const x = Array.from({ length: 21 }, (_, i) => i / 2);
+  plot(el, {
+    ...frame,
+    marks: [
+      dots({ x, y: x.map((_, i) => (i === 3 ? NaN : 0.5)), r: x.map(() => 3), color: RED, label: 'p' }),
+      dots({ x: [1, 2], y: [0.25, 0.25], r: [3, 3], color: BLUE, label: 'q' }),
+    ],
+    use: [a11y(nearText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}', '{ArrowRight}');
+  expect(said(el)).toEqual(['p 1 0.5 row 2']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 2 0.5 row 4']);
+  await keys('{PageUp}');
+  expect(said(el)).toEqual(['p 3.5 0.5 row 7']);
+  await keys('{PageDown}');
+  expect(said(el)).toEqual(['p 2 0.5 row 4']);
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['q', 'q 2 0.25 row 1']);
+  expect(await keys('{ArrowDown}')).toBe(true);
+  expect(said(el)).toEqual(['q', 'q 2 0.25 row 1']);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['p', 'p 2 0.5 row 4']);
+});
+
+test('a11y() in mode nearest changes mark from where the keyed row was last drawn after an update stops drawing it', async () => {
+  const el = host();
+  const p = (y0: number) => dots({ key: 'p', x: [1, 2], y: [y0, 0.5], r: [3, 3], color: RED, label: 'p' });
+  const q = dots({ x: [1, 2], y: [0.25, 0.25], r: [3, 3], color: BLUE, label: 'q' });
+  const chart = plot(el, { ...frame, marks: [p(0.5), q], use: [a11y(nearText)] });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 1 0.5 row 0']);
+  chart.update({ marks: [p(NaN), q] });
+  expect(await keys('{ArrowDown}')).toBe(true);
+  expect(said(el)).toEqual(['q', 'q 1 0.25 row 0']);
+});
+
+test('a11y() in mode nearest steps the new marks after the app updates the chart from onHover', async () => {
+  const el = host();
+  const p = (y: number) =>
+    dots({ key: 'p', x: [1, 2, 3], y: [y, y, y], r: [3, 3, 3], color: RED, label: 'p' });
+  let updated = false;
+  const chart = plot(el, {
+    ...frame,
+    marks: [p(0.5)],
+    onHover: () => {
+      if (updated) return;
+      updated = true;
+      chart.update({ marks: [p(0.25)] });
+    },
+    use: [a11y(nearText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(updated).toBe(true);
+  expect(await keys('{ArrowRight}')).toBe(true);
+  expect(said(el)).toEqual(['p 2 0.25 row 1']);
+});
+
+test('a11y() in mode nearest makes no row lookups for a key it does not step on, and scans a mark with no row drawn once per redraw', async () => {
+  const { el, chart } = internalsOf({
+    marks: [
+      line({ x: [0, 5, 10], y: [0.2, 0.4, 0.6], color: BLUE, label: 'l' }),
+      dots({ x: [2, 5], y: [0.5, 0.5], r: [3, 3], color: RED, label: 'p' }),
+    ],
+    use: [a11y(nearText)],
+  });
+  const [flatLine] = chart.marks();
+  const row = vi.spyOn(chart, 'row');
+  groupOf(el).focus();
+  expect(await keys('a')).toBe(false);
+  expect(row).not.toHaveBeenCalled();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 2 0.5 row 0']);
+  row.mockClear();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p 5 0.5 row 1']);
+  expect(row.mock.calls.filter(([k]) => k === flatLine)).toEqual([]);
+});
+
+test('a11y() over a mark that answers neither lookup keeps the labelled group, with no stepping', async () => {
+  const el = host();
+  plot(el, { ...frame, description: 'Flat', marks: [flat(0.5)], use: [a11y(nearText)] });
+  const group = groupOf(el);
+  group.focus();
+  expect(document.activeElement).toBe(group);
+  expect(group.getAttribute('aria-label')).toBe('Flat');
+  expect(await keys('{ArrowRight}')).toBe(false);
+  expect(await keys('{End}')).toBe(false);
+  expect(said(el)).toEqual([]);
+  expect(ringAt(el)).toBeNull();
+});
+
+const ab = () => [
+  line({ x: [0, 5, 10], y: [0.25, 0.5, 0.75], color: RED, label: 'a' }),
+  line({ x: [0, 10], y: [1, 0], color: RED, label: 'b', group: 'b' }),
+];
+
+test('table() is a button in the tab order, hidden until focused, that shows the values by x and closes on a second press or Escape', async () => {
+  const el = host();
+  plot(el, { ...frame, description: 'Orders', marks: ab(), use: [table(xText)] });
+  const button = viewData(el);
+  expect(button.textContent).toBe('View data');
+  expect(getComputedStyle(button).clipPath).toBe('inset(50%)');
+  expect(dataOf(el)).toBeNull();
+  const before = el.parentNode!.insertBefore(document.createElement('button'), el);
+  before.focus();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(button);
+  expect(getComputedStyle(button).clipPath).toBe('none');
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)).toEqual({
+    caption: 'Orders',
+    head: ['', 'a', 'b'],
+    body: [
+      ['x=0', '0.25', '1.00'],
+      ['x=5', '0.50', ''],
+      ['x=10', '0.75', '0.00'],
+    ],
+  });
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)).toBeNull();
+  expect(document.activeElement).toBe(button);
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)).not.toBeNull();
+  await userEvent.keyboard('{Escape}');
+  expect(dataOf(el)).toBeNull();
+  expect(document.activeElement).toBe(button);
+  before.focus();
+  expect(getComputedStyle(button).clipPath).toBe('inset(50%)');
+});
+
+test("table() heads x with its x option, such as the x axis's label", () => {
+  const el = host();
+  plot(el, { ...frame, x: { ...frame.x, label: 'Date' }, marks: ab(), use: [table(xText, { x: 'Date' })] });
+  viewData(el).click();
+  expect(dataOf(el)!.head).toEqual(['Date', 'a', 'b']);
+});
+
+test('table() takes its button text from label, and a formatter text goes whole into one cell', () => {
+  const el = host();
+  const odd = { mode: 'x', title: () => '1,5: ok', value: () => '1,5: ok' } as const;
+  plot(el, { ...frame, marks: ab(), use: [table(odd, { label: 'Numbers' })] });
+  expect(viewData(el).textContent).toBe('Numbers');
+  viewData(el).click();
+  expect(dataOf(el)!.body[0]).toEqual(['1,5: ok', '1,5: ok', '1,5: ok']);
+});
+
+test('table() shows 100 rows a page with previous and next, the window shown, no hidden series and no rows without data', () => {
+  const el = host();
+  let internals!: Internals;
+  const n = 250;
+  const long = line({
+    x: Array.from({ length: n }, (_, i) => i),
+    y: Array.from({ length: n }, () => 0.5),
+    color: RED,
+    label: 'a',
+  });
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [long, line({ x: [0, 1], y: [0, 0], color: RED, label: 'b', group: 'b' })],
+    hidden: ['b'],
+    use: [table(xText), grab(c => (internals = c))],
+  });
+  viewData(el).click();
+  const nav = (name: string) => [...el.querySelectorAll('button')].find(b => b.textContent === name)!;
+  const firsts = () => dataOf(el)!.body.map(r => r[0]);
+  expect(dataOf(el)!.head).toEqual(['', 'a']);
+  expect(dataOf(el)!.body).toHaveLength(100);
+  expect(nav('Previous').disabled).toBe(true);
+  expect(nav('Next').checkVisibility()).toBe(true);
+  nav('Next').click();
+  expect(firsts()[0]).toBe('x=100');
+  nav('Next').click();
+  expect(firsts()).toEqual(Array.from({ length: 50 }, (_, i) => `x=${200 + i}`));
+  expect(nav('Next').disabled).toBe(true);
+  nav('Previous').click();
+  expect(firsts()[0]).toBe('x=100');
+  internals.propose({ x: [2, 4] });
+  expect(firsts()).toEqual(['x=2', 'x=3', 'x=4']);
+  expect(nav('Next').closest('[hidden]')).not.toBeNull();
+  expect(nav('Next').checkVisibility()).toBe(false);
+  chart.update({ marks: [] });
+  expect(dataOf(el)!.body).toEqual([]);
+});
+
+test("table() with an app's own text in mode nearest shows that text in one cell a row", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [dots({ x: [2, 8], y: [0.5, 0.25], r: [3, 3], color: RED })],
+    use: [table(nearText)],
+  });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({ head: [''], body: [[' 2 0.5 row 0'], [' 8 0.25 row 1']] });
+});
+
+test('table() formats nothing while closed, a page of rows when opened and one more page for next', () => {
+  const el = host();
+  const n = 100_000;
+  const value = vi.fn((y: number) => y.toFixed(2));
+  const title = vi.fn((x: number) => `x=${x}`);
+  const xs = Float64Array.from({ length: n }, (_, i) => i);
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [0, n - 1], label: '' },
+    marks: [line({ x: xs, y: new Float64Array(n).fill(0.5), color: RED, label: 'a' })],
+    use: [table({ mode: 'x', title, value })],
+  });
+  chart.update({ y: { domain: [0, 2], label: '' } });
+  expect(value.mock.calls.length + title.mock.calls.length).toBe(0);
+  viewData(el).click();
+  expect(value).toHaveBeenCalledTimes(100);
+  expect(title).toHaveBeenCalledTimes(100);
+  [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
+  expect(value).toHaveBeenCalledTimes(200);
+  expect(dataOf(el)!.body[0]).toEqual(['x=100', '0.50']);
+});
+
+test('table() in mode nearest over two marks formats a page of rows when opened, on update and for next', () => {
+  const n = 10_000;
+  const xs = Float64Array.from({ length: n }, (_, i) => (i * 10) / n);
+  const two = (label: string) => [
+    dots({ x: xs, y: new Float64Array(n).fill(0.5), r: new Float64Array(n).fill(1), color: RED, label: 'a' }),
+    dots({ x: xs, y: new Float64Array(n).fill(0.25), r: new Float64Array(n).fill(1), color: RED, label }),
+  ];
+  const text = vi.fn((label: string, x: number, y: number) => `${label} ${x} ${y}`);
+  const cells = vi.fn((label: string, x: number, y: number) => [
+    { header: 'x', value: String(x) },
+    { header: label, value: String(y) },
+  ]);
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    marks: two('b'),
+    use: [tabled({ mode: 'nearest', text, cells, key: x => x })],
+  });
+  chart.update({ y: { domain: [0, 2], label: '' } });
+  expect(text.mock.calls.length + cells.mock.calls.length).toBe(0);
+  viewData(el).click();
+  // A page of 100 lines, two rows each, and each mark's first row to set the columns.
+  expect(cells).toHaveBeenCalledTimes(202);
+  expect(dataOf(el)!.body[1]).toEqual(['0.001', '0.5', '0.25']);
+  chart.update({ y: { domain: [0, 1], label: '' } });
+  expect(cells).toHaveBeenCalledTimes(404);
+  [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
+  expect(cells).toHaveBeenCalledTimes(606);
+
+  const own = host();
+  const said = vi.fn((label: string, x: number) => `${label} ${x}`);
+  plot(own, { ...frame, marks: two('a'), use: [table({ mode: 'nearest', text: said })] });
+  viewData(own).click();
+  expect(said).toHaveBeenCalledTimes(100 + 2);
+});
+
+test('table() gives an x a series reads twice two rows, each reading on its own row and none under another x', () => {
+  const el = host();
+  const a = line({ x: [1, 1, 3], y: [0.1, 0.2, 0.3], color: RED, label: 'A' });
+  const b = line({ x: [2, 3], y: [0.5, 0.6], color: RED, label: 'B', group: 'B' });
+  plot(el, { ...frame, marks: [a, b], use: [table(xText)] });
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([
+    ['x=1', '0.10', ''],
+    ['x=1', '0.20', ''],
+    ['x=2', '', '0.50'],
+    ['x=3', '0.30', '0.60'],
+  ]);
+});
+
+const WHITE = [255, 255, 255, 255];
+const flatIn = (y: number, color: string) => line({ x: [0, 10], y: [y, y], curve: 'step', color, width: 4 });
+const sameImage = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
+const inBox = (
+  png: Awaited<ReturnType<typeof decode>>,
+  r: { left: number; top: number; right: number; bottom: number },
+) => {
+  const seen: number[][] = [];
+  for (let y = Math.ceil(r.top); y < Math.floor(r.bottom); y++)
+    for (let x = Math.ceil(r.left); x < Math.floor(r.right); x++) seen.push(png.at(x, y));
+  return seen;
+};
+const boxIn = (el: HTMLElement, e: Element) => {
+  const [o, r] = [el.firstElementChild!.getBoundingClientRect(), e.getBoundingClientRect()];
+  return { left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top };
+};
+const inky = (p: number[]) => p[3]! > 0 && p[0]! + p[1]! + p[2]! < 600;
+
+test('toBlob resolves a PNG of the chart at its CSS size times scale, the line in its colour, on the theme surface', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  const blob = await toBlob(chart, { scale: 2 });
+  expect(blob.type).toBe('image/png');
+  const png = await decode(blob);
+  expect([png.width, png.height]).toEqual([200, 200]);
+  expect(png.at(100, 100)).toEqual(RED_PIXEL);
+  expect(png.at(100, 20)).toEqual(WHITE);
+});
+
+test('toBlob draws the y tick labels and the legend swatches', async () => {
+  const el = host();
+  const chart = plot(el, {
+    width: 300,
+    height: 200,
+    marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 2, label: 'a' })],
+    use: [legend()],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const root = el.firstElementChild!;
+  const tick = [...root.querySelectorAll('div')].find(d => d.style.transform === 'translate(-100%, -50%)')!;
+  expect(inBox(png, boxIn(el, tick)).some(inky)).toBe(true);
+  const swatch = [...root.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
+  const r = boxIn(el, swatch);
+  expect(png.at((r.left + r.right) / 2, (r.top + r.bottom) / 2)).toEqual(RED_PIXEL);
+});
+
+test('background fills what nothing draws on, the theme surface by default, and a dark theme exports dark', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 10)).toEqual(WHITE);
+  expect((await decode(await toBlob(chart, { scale: 1, background: '#00ff00' }))).at(50, 10)).toEqual([
+    0, 255, 0, 255,
+  ]);
+  const night = plot(host(), { ...frame, theme: dark, marks: [flat(0.5)] });
+  expect((await decode(await toBlob(night, { scale: 1 }))).at(50, 10)).toEqual([26, 26, 26, 255]);
+});
+
+test('scale defaults to the window devicePixelRatio when toBlob is called', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  vi.stubGlobal('devicePixelRatio', 3);
+  try {
+    const png = await decode(await toBlob(chart));
+    expect([png.width, png.height]).toEqual([300, 300]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('a rotated y-axis title runs up the left edge, from bottom to top', async () => {
+  const el = host();
+  const chart = plot(el, {
+    width: 300,
+    height: 240,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: 'WWWWWWWW.........', format: () => '' },
+    marks: [flat(0.9)],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const title = [...el.querySelectorAll('div')].find(d => d.textContent === 'WWWWWWWW.........')!;
+  const tall = boxIn(el, title);
+  expect(tall.bottom - tall.top).toBeGreaterThan(tall.right - tall.left);
+  const inked = inBox(png, tall).filter(inky).length;
+  expect(inked).toBeGreaterThan(20);
+  const mid = (tall.top + tall.bottom) / 2;
+  const lower = inBox(png, { ...tall, top: mid }).filter(inky).length;
+  const upper = inBox(png, { ...tall, bottom: mid }).filter(inky).length;
+  expect(lower).toBeGreaterThan(upper * 1.4);
+  // Where an unrotated title would run, right of the tall box, nothing is drawn.
+  const half = (title as HTMLElement).offsetWidth / 2;
+  const across = {
+    left: tall.right + 1,
+    right: (tall.left + tall.right) / 2 + half,
+    top: mid - 6,
+    bottom: mid + 6,
+  };
+  expect(inBox(png, across).filter(inky)).toEqual([]);
+});
+
+test('a dashed rule has gaps in the picture', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [rule({ y: 0.5, color: RED, width: 2, dashed: true })] });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const along = Array.from({ length: 80 }, (_, i) => png.at(10 + i, 50));
+  const reddish = (p: number[]) => p[0]! > 200 && p[1]! < 120;
+  expect(along.some(reddish)).toBe(true);
+  expect(along.some(p => !reddish(p))).toBe(true);
+});
+
+test('a gradient legend strip differs from one end to the other', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    width: 300,
+    height: 200,
+    x: { domain: 'data', label: '' },
+    y: { domain: 'data', label: '' },
+    marks: [
+      heatmap({
+        values: [0, 1],
+        columns: 2,
+        label: 'Load',
+        color: sequential({ stops: ['#ff0000', '#0000ff'] }),
+      }),
+    ],
+    use: [legend()],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const strip = [...el.querySelectorAll('span')].find(s => s.style.backgroundImage)!;
+  const r = boxIn(el, strip);
+  const y = (r.top + r.bottom) / 2;
+  const [start, end] = [png.at(r.left + 3, y), png.at(r.right - 3, y)];
+  expect(start[0]).toBeGreaterThan(200);
+  expect(start[2]).toBeLessThan(60);
+  expect(end[2]).toBeGreaterThan(200);
+  expect(end[0]).toBeLessThan(60);
+});
+
+test('a zoomed WebGL mark leaves the margin clean, as the page clips it', async () => {
+  const el = host();
+  const n = 30_000;
+  const chart = plot(el, {
+    ...frame,
+    width: 200,
+    margin: { top: 0, right: 40, bottom: 0, left: 0 },
+    view: { x: [4, 5] },
+    marks: [
+      dots({
+        x: Float64Array.from({ length: n }, (_, i) => (i / n) * 10),
+        y: new Float64Array(n).fill(0.5),
+        r: new Float64Array(n).fill(3),
+        color: RED,
+      }),
+    ],
+  });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(80, 50)).toEqual(RED_PIXEL);
+  expect(png.at(190, 50)).toEqual(WHITE);
+});
+
+test('a WebGL dot is in the picture in its colour, also when asked after the frame it was drawn in', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(30_000)] });
+  expect(pixel(el, 50, 50, 1)).toEqual(RED_PIXEL);
+  await twoFrames();
+  // The WebGL drawing buffer is gone once the frame is shown, so toBlob must repaint before it copies.
+  expect(pixel(el, 50, 50, 1)[3]).toBe(0);
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 50)).toEqual(RED_PIXEL);
+});
+
+test('the tooltip, the crosshair, the a11y ring, an open table and the overlay children are not in the picture', async () => {
+  const text = { mode: 'x', title: (x: number) => x.toFixed(1), value: (y: number) => y.toFixed(1) } as const;
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    width: 200,
+    marks: [line({ x: [0, 10], y: [0.2, 0.8], color: RED, width: 2, label: 'a' })],
+    use: [tooltip(text), a11y(text), table(text)],
+  });
+  const before = (await decode(await toBlob(chart, { scale: 1 }))).all;
+
+  hover(el, 100, 50);
+  expect(tipOf(el)()).toBe(true);
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+
+  const group = groupOf(el);
+  group.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  const ring = [...group.querySelectorAll('div')].find(d => d.style.borderRadius === '50%')!;
+  expect(ring.style.display).not.toBe('none');
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+
+  const button = el.querySelector('button')!;
+  button.click();
+  expect(el.querySelector('table')).not.toBeNull();
+  const mine = chart.overlay.appendChild(document.createElement('div'));
+  mine.style.cssText = 'position:absolute;inset:0;background:#00f';
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+});
+
+test('a chart mounted off screen exports at its own size', async () => {
+  const el = host();
+  el.style.cssText = 'position:absolute;left:-5000px;top:-5000px;width:300px;height:150px';
+  const chart = plot(el, { ...unsized, marks: [flat(0.5)] });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect([png.width, png.height]).toEqual([300, 150]);
+  expect(png.at(150, 75)).toEqual(RED_PIXEL);
+});
+
+test.each([
+  ['no room to draw', () => toBlob(plot(host(), { ...frame, width: 0, marks: [flat(0.5)] })), /no room/],
+  [
+    'a scale of 0',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: 0 }),
+    /scale must be/,
+  ],
+  [
+    'a negative scale',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: -1 }),
+    /scale must be/,
+  ],
+  [
+    'a NaN scale',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: NaN }),
+    /scale must be/,
+  ],
+  [
+    'a picture over 16384 px',
+    () => toBlob(plot(host(), { ...frame, marks: [flat(0.5)] }), { scale: 200 }),
+    /1 to 16384/,
+  ],
+  ['null', () => toBlob(null), /^toBlob: no chart is mounted$/],
+  [
+    'a destroyed chart',
+    () => {
+      const chart = plot(host(), { ...frame, marks: [flat(0.5)] });
+      chart.destroy();
+      return toBlob(chart);
+    },
+    /not registered with this copy of swiftplot; check that it is still mounted/,
+  ],
+] as const)('toBlob rejects for %s', async (_, call, message) => {
+  await expect(call()).rejects.toThrow(message);
+});
+
+const refTo = (find: () => HTMLElement | null) =>
+  ({ [Symbol.for('swiftplot.chart')]: find }) as unknown as ChartRef;
+
+test("toBlob of a wrapper's ref resolves the PNG of the chart live in the element its function returns", async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flatIn(0.5, RED)] });
+  const ref = refTo(() => el);
+  expect((await decode(await toBlob(ref, { scale: 1 }))).at(50, 50)).toEqual(RED_PIXEL);
+  chart.destroy();
+  await expect(toBlob(ref)).rejects.toThrow(/not registered with this copy/);
+});
+
+test('toBlob of a ref whose function returns null, or an element with no chart, rejects by name', async () => {
+  await expect(toBlob(refTo(() => null))).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  await expect(toBlob(refTo(() => host()))).rejects.toThrow(/not registered with this copy of swiftplot/);
+});
+
+test('toBlob rejects when the encoder answers null', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(null));
+  const chart = plot(host(), { ...frame, marks: [flat(0.5)] });
+  await expect(toBlob(chart)).rejects.toThrow('toBlob: the browser could not encode the PNG');
+});
+
+test('toBlob takes its picture in the call: data replaced and the chart destroyed after it do not show', async () => {
+  const chart = plot(host(), { ...frame, marks: [flatIn(0.5, RED)] });
+  const pending = toBlob(chart, { scale: 1 });
+  chart.update({ marks: [flatIn(0.5, BLUE)] });
+  chart.destroy();
+  expect((await decode(await pending)).at(50, 50)).toEqual(RED_PIXEL);
+});
+
+test('a chart moved off WebGL to the canvas exports its new dot and none of the old', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(30_000)] });
+  expect(pixel(el, 51, 51, 1)).toEqual(RED_PIXEL);
+  chart.update({
+    marks: [dots({ x: [2], y: [0.5], r: [3], color: BLUE })],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(20, 50)).toEqual(BLUE_PIXEL);
+  expect(png.at(51, 51)).toEqual(WHITE);
+});
+
+test('a chart under a CSS-scaled ancestor exports the same picture as one that is not scaled', async () => {
+  const options = {
+    width: 200,
+    height: 150,
+    x: { domain: [0, 10], label: 'x' },
+    y: { domain: [0, 1], label: 'y' },
+    marks: [pile(30_000), line({ x: [0, 10], y: [0.2, 0.8], color: BLUE, width: 2, label: 'a' })],
+    use: [legend()],
+  } satisfies Options;
+  const plain = plot(host(), options);
+  const wrap = host();
+  wrap.style.cssText = 'transform:scale(.5);transform-origin:0 0';
+  const scaled = plot(wrap.appendChild(document.createElement('div')), options);
+  const [a, b] = [
+    await decode(await toBlob(plain, { scale: 1 })),
+    await decode(await toBlob(scaled, { scale: 1 })),
+  ];
+  expect(sameImage(b.all, a.all)).toBe(true);
+  const red = (png: typeof a) => png.all.some((v, i) => i % 4 === 0 && v === 255 && png.all[i + 1] === 0);
+  expect(red(b)).toBe(true);
+});
+
+test('a chart in a host of fractional width exports its canvas 1:1', async () => {
+  const el = host();
+  el.style.cssText = 'width:300.5px;height:100px';
+  const chart = plot(el, { ...unsized, marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 3 })] });
+  const png = await decode(await toBlob(chart, { background: 'transparent' }));
+  expect(sameImage(png.all, pixels(el))).toBe(true);
+});
+
+test('a legend entry cut to an ellipsis puts no ink between it and "+N more"', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    width: 200,
+    marks: ['a very long series label indeed', 'b', 'c'].map(label =>
+      line({ x: [0, 10], y: [0.5, 0.5], color: RED, label }),
+    ),
+    use: [legend({ rows: 1 })],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const [entry, more] = [boxIn(el, entriesOf(el)[0]!), boxIn(el, moreOf(el)!)];
+  expect(inBox(png, { ...entry, left: entry.left + 20 }).some(inky)).toBe(true);
+  expect(inBox(png, { ...more, left: entry.right, right: more.left }).filter(inky)).toEqual([]);
+  expect(inBox(png, more).some(inky)).toBe(true);
+});
+
+test.each([
+  ['a long label', 'x'.repeat(10_000)],
+  ['a label of emoji', '😀'.repeat(200)],
+  ['a label of emoji after a letter', `a${'😀'.repeat(200)}`],
+])(
+  'toBlob cuts %s to its ellipsis in few measurements and never inside a surrogate pair',
+  async (_, label) => {
+    const chart = plot(host(), {
+      ...frame,
+      width: 200,
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label })],
+      use: [legend()],
+    });
+    await nextFrame();
+    const measured = vi
+      .spyOn(CanvasRenderingContext2D.prototype, 'measureText')
+      .mockImplementation(s => ({ width: s.length * 7 }) as TextMetrics);
+    const drawn = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText');
+    await toBlob(chart, { scale: 1 });
+    expect(measured.mock.calls.length).toBeLessThanOrEqual(20);
+    const cut = drawn.mock.calls.map(c => c[0]).find(t => t.endsWith('…'))!;
+    expect(cut.length).toBeGreaterThan(1);
+    expect(label.startsWith(cut.slice(0, -1))).toBe(true);
+    expect(() => encodeURIComponent(cut)).not.toThrow();
+  },
+);
+
+test('toBlob partway through an entrance exports the frame on screen and leaves it there', async () => {
+  fakeClock();
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.55)], use: [animate({ duration: 600 })] });
+  vi.advanceTimersByTime(100);
+  const canvas = el.querySelector('canvas')!;
+  const live = () => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+  const before = live();
+  expect(pixel(el, 10, 45)).toEqual(RED_PIXEL);
+  expect(pixel(el, 97, 45)[3]).toBe(0);
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(10, 45)).toEqual(RED_PIXEL);
+  expect(png.at(97, 45)).toEqual(WHITE);
+  expect(sameImage(live(), before)).toBe(true);
+  vi.advanceTimersByTime(700);
+  expect(pixel(el, 97, 45)).toEqual(RED_PIXEL);
+});
+
+test('toBlob partway through an entrance shows the WebGL layer as uncovered or faded so far', async () => {
+  fakeClock();
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(30_000)], use: [animate({ duration: 600 })] });
+  vi.advanceTimersByTime(100);
+  const layer = el.querySelectorAll('canvas')[1]!.style;
+  const clip = layer.clipPath;
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(51, 51)).toEqual(WHITE);
+  expect(layer.clipPath).toBe(clip);
+  vi.advanceTimersByTime(700);
+  expect((await decode(await toBlob(chart, { scale: 1 }))).at(51, 51)).toEqual(RED_PIXEL);
+
+  const faded = host();
+  const fading = plot(faded, {
+    ...frame,
+    marks: [pile(30_000)],
+    use: [animate({ duration: 600, enter: 'fade' })],
+  });
+  vi.advanceTimersByTime(100);
+  const opacity = faded.querySelectorAll('canvas')[1]!.style.opacity;
+  const dot = (await decode(await toBlob(fading, { scale: 1 }))).at(51, 51);
+  expect(dot[1]).toBeGreaterThan(0);
+  expect(dot[1]).toBeLessThan(255);
+  expect(faded.querySelectorAll('canvas')[1]!.style.opacity).toBe(opacity);
+});
+
+test.each(['first', 'second'] as const)(
+  'two charts in one element each export their own colour, the %s one destroyed',
+  async gone => {
+    const el = host();
+    const red = plot(el, { ...frame, marks: [flatIn(0.5, RED)] });
+    const blue = plot(el, { ...frame, marks: [flatIn(0.5, BLUE)] });
+    const [kept, colour] = gone === 'first' ? [blue, BLUE_PIXEL] : [red, RED_PIXEL];
+    (gone === 'first' ? red : blue).destroy();
+    expect((await decode(await toBlob(kept, { scale: 1 }))).at(50, 50)).toEqual(colour);
+    const other =
+      gone === 'first'
+        ? plot(el, { ...frame, marks: [flatIn(0.5, RED)] })
+        : plot(el, { ...frame, marks: [flatIn(0.5, BLUE)] });
+    const [a, b] = await Promise.all([toBlob(kept, { scale: 1 }), toBlob(other, { scale: 1 })]);
+    expect((await decode(a)).at(50, 50)).toEqual(colour);
+    expect((await decode(b)).at(50, 50)).toEqual(gone === 'first' ? RED_PIXEL : BLUE_PIXEL);
+  },
+);

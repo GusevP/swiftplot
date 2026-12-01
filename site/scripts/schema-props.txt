@@ -6,6 +6,8 @@ y2Axis line area bar scatter combo
 colors *
 theme *
 tooltip *
+a11y *
+table *
 legend *
 animate *
 dim *
@@ -13,6 +15,7 @@ width *
 height *
 margin *
 description *
+locale *
 empty *
 hidden *
 x line area bar scatter radar heatmap histogram boxPlot candlestick combo

@@ -3,11 +3,18 @@ import { palette, paletteDark } from '../paint.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
 import type { Kind } from './source.js';
+import type { Base } from './types.js';
 
 export const DAY = 864e5;
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 export const formatNumber = (v: number) => numbers.format(v);
+/** An easy chart's values: two decimals at most, in the locale's separators. */
+export function numbersIn(locale: Base['locale']) {
+  if (!locale) return formatNumber;
+  const f = new Intl.NumberFormat(locale as string[], { maximumFractionDigits: 2 });
+  return (v: number) => f.format(v);
+}
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
@@ -143,13 +150,14 @@ export function themeOf(
     const found = marked(doc);
     if (found || !d) return found ?? light;
     if (!mq) {
-      mq = win.matchMedia('(prefers-color-scheme: dark)');
-      mq.addEventListener('change', listen);
+      mq = win.matchMedia?.('(prefers-color-scheme: dark)');
+      mq?.addEventListener('change', listen);
     }
-    return mq.matches ? dark : light;
+    return mq?.matches ? dark : light;
   };
   let frame = 0;
   const watch = new win.MutationObserver(() => {
+    if (!win.requestAnimationFrame) return listen();
     frame ||= win.requestAnimationFrame(() => {
       frame = 0;
       listen();
@@ -160,7 +168,7 @@ export function themeOf(
     theme: resolve(),
     dispose: () => {
       watch.disconnect();
-      win.cancelAnimationFrame(frame);
+      win.cancelAnimationFrame?.(frame);
       mq?.removeEventListener('change', listen);
     },
   };

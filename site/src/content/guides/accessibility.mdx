@@ -1,0 +1,78 @@
+---
+title: Accessibility
+summary: Keyboard access, what a screen reader is told, and a table of the values, on by default in the charts from data and one import away in plot().
+order: 13
+---
+
+import GuideExample from '../../components/GuideExample.astro';
+
+## The plot takes the keyboard
+
+Every chart from data can be reached with Tab. The plot is then a group a screen reader calls a chart, labelled by the
+chart's `description`, or by its axis labels and series names when there is none, with one line of help on the keys.
+The keys step through what is drawn:
+
+- Left and right arrows step along x. A step goes to the next row at least a pixel away, so a million points take
+  about as many presses as the plot is wide; Shift with an arrow goes one row at a time.
+- Page Up and Page Down jump a tenth of the plot, Home and End go to the first and the last row.
+- Up and down arrows move to the series above or below, at the nearest x.
+- Escape lets the point go.
+
+Charts drawn a shape per row, such as bars, slices, cells or nodes, step through their shapes in the order drawn.
+A ring marks the point, the tooltip shows there as if the pointer were on it, the other series dim, and `onHover`
+gets it, until the pointer moves again. Only those keys, and only while the plot has focus, are taken from the page.
+
+<GuideExample id="keyboard-table" />
+
+## What is announced
+
+A polite live region reads what the tooltip shows at the point: the title, such as the date, then a line per series
+with its label and value, written as the tooltip writes them, so `locale` and a `format` reach it too. In the
+nearest mode it reads the text of the shape. When a step passes over rows closer than a pixel, a last line gives the
+least and the greatest of their values, `api, passed over: 120 to 164`, so a spike the line shows is heard. Moving to
+another series starts with its name.
+
+## The props, and the table
+
+`a11y` is on by default in the sixteen charts from data; `a11y: false` leaves the chart as an image with a text
+label. `table: true` adds a View data button, hidden until Tab reaches it, that shows the chart's values as a table
+over the plot: a column for x and one per series, a row per x of the window shown, 100 rows a page. A chart drawn a
+shape per row heads its columns with the names its tooltip gives, such as a slice's name, value and share, and gives a
+row per shape, except where series share a place: a bar chart's category, a radar's spoke or a scatter's x is one row,
+each series in its own column.
+Escape closes it. The button and the table are left out of an exported picture.
+
+## In plot()
+
+`plot()`, `mount()` and `<Plot>` take the same two as features. Each is given the tooltip's options, which is
+where the text comes from, and `table()` takes the button's text and the header of the x column:
+
+```js
+import { a11y, line, plot, table, time, tooltip } from 'swiftplot';
+
+const tip = { mode: 'x', title: ms => new Date(ms).toISOString().slice(0, 10), value: v => v.toFixed(0) };
+
+plot(el, {
+  x: time({ label: 'Date' }),
+  marks: [line({ x, y, color: '#2563eb', label: 'api' })],
+  description: 'Requests to the API in November',
+  use: [tooltip(tip), a11y(tip), table(tip, { x: 'Date' })],
+});
+```
+
+`a11y()` without `tooltip()` still announces: the text comes from the options it is given, not from the tooltip.
+See [`a11y()`](/reference/a11y) and [`table()`](/reference/table).
+
+## One text for readers, tests and agents
+
+The live region and the table are plain DOM, written from the same rows as the tooltip. So what a screen reader says
+is what a test can assert on, and what an agent reading the page gets, with no canvas to decode:
+[Testing](/guides/testing) shows how.
+
+The keys and the live region are tested in Chromium, jsdom and happy-dom. They have not yet been tried with VoiceOver
+or NVDA, so [the status page](/status) keeps "charts a screen reader can read" open until someone has.
+
+## Where to go next
+
+- [Testing](/guides/testing): the live region and the table in jsdom and happy-dom.
+- [Interaction](/guides/interaction): the tooltip whose text is announced.

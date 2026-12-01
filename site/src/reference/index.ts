@@ -26,7 +26,7 @@ export const intros: Record<ChartName, string> = {
 };
 
 const core = import.meta.glob<string>(
-  ['../../../packages/core/src/*.ts', '../../../packages/core/src/{marks,features,scales}/*.ts'],
+  ['../../../packages/core/src/*.ts', '../../../packages/core/src/{marks,features,scales,element}/*.ts'],
   { query: '?raw', import: 'default', eager: true },
 );
 
@@ -44,13 +44,10 @@ export const helperNames = [
 export const coreFiles = Object.fromEntries(
   Object.entries(core).map(([path, text]) => [path.split('/core/src/')[1]!, text]),
 );
-export const api = extractApi(coreFiles, [
-  'plot',
-  ...markNames,
-  ...featureNames,
-  ...scaleNames,
-  ...helperNames,
-]);
+export const api = {
+  ...extractApi(coreFiles, ['plot', 'toBlob', ...markNames, ...featureNames, ...scaleNames, ...helperNames]),
+  ...extractApi(coreFiles, ['define'], 'element/index.ts'),
+};
 
 const owners: Readonly<Record<string, string>> = {
   Options: 'plot',
@@ -97,6 +94,6 @@ export const pages: Readonly<Record<string, readonly Entry[]>> = {
 const links = (names: readonly string[]) => names.map(n => ({ href: referencePath(n), label: n }));
 export const sidebar = [
   { label: 'Charts from data', links: links(chartNames) },
-  { label: 'Explicit API', links: links(['plot', 'scales', ...markNames]) },
+  { label: 'Explicit API', links: links(['plot', 'scales', 'toBlob', 'define', ...markNames]) },
   { label: 'Features', links: links(featureNames) },
 ];

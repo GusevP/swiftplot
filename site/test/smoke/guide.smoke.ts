@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import core from '../../../packages/core/package.json' with { type: 'json' };
 import { chartOf, codeOf, drawing, expectChartDrawn, watch } from './charts';
 
 const visible = (page: Page, selector: string) =>
@@ -47,6 +48,13 @@ test('the framework select changes every code block and every framework-specific
   }
 });
 
+test("the custom element guide's CDN script names the package's version", async ({ page }) => {
+  await page.goto('/guides/custom-element');
+  await expect(page.locator('.doc pre.astro-code', { hasText: 'esm.sh' })).toContainText(
+    `src="https://esm.sh/swiftplot@${core.version}/element/all"`,
+  );
+});
+
 const guides = [
   'getting-started',
   'marks-and-plot',
@@ -57,8 +65,24 @@ const guides = [
   'large-data',
   'mantine',
   'chakra',
+  'mcp-apps',
+  'json-render',
+  'ai-sdk',
+  'accessibility',
+  'testing',
+  'export',
+  'custom-element',
 ];
-const chartless = new Set(['mantine', 'chakra']);
+const chartless = new Set([
+  'mantine',
+  'chakra',
+  'mcp-apps',
+  'json-render',
+  'ai-sdk',
+  'testing',
+  'export',
+  'custom-element',
+]);
 
 for (const id of guides.slice(1).filter(id => !chartless.has(id)))
   test(`/guides/${id} loads and draws every embedded chart`, async ({ page }) => {

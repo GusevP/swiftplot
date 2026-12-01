@@ -214,6 +214,8 @@ export function smoke({ dir, source, run }) {
 for (const [name, file] of [
   ['swiftplot', 'swiftplot/dist/index.js'],
   ['swiftplot/charts', 'swiftplot/dist/charts/index.js'],
+  ['swiftplot/element', 'swiftplot/dist/element/index.js'],
+  ['swiftplot/element/all', 'swiftplot/dist/element/all.js'],
   ['@swiftplot/react', '@swiftplot/react/dist/index.js'],
   ['@swiftplot/vue', '@swiftplot/vue/dist/index.js'],
 ]) strictEqual(await import(name), await import(\`./node_modules/\${file}\`), name);

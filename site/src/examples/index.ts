@@ -10,6 +10,10 @@ import candlesticksZoom from './candlesticks-zoom';
 import comboStacked from './combo-stacked';
 import heatmapColours from './heatmap-colours';
 import lineBand from './line-band';
+import lineLabels from './line-labels';
+import keyboardTable from './keyboard-table';
+import barLocale from './bar-locale';
+import pieCenter from './pie-center';
 import pieSweep from './pie-sweep';
 import scatterGroups from './scatter-groups';
 import axisTicks from './axis-ticks';
@@ -59,6 +63,8 @@ export const examples = registry([
   lineGaps,
   axisTicks,
   legendRows,
+  lineLabels,
+  keyboardTable,
   lineBrush,
   lineLive,
   runningTotal,
@@ -72,6 +78,7 @@ export const examples = registry([
   barTimeTarget,
   barNegative,
   barEmpty,
+  barLocale,
   barErrorBars,
   comboStacked,
   scatterLarge,
@@ -79,6 +86,7 @@ export const examples = registry([
   scatterGroups,
   pieDonut,
   pieSweep,
+  pieCenter,
   radar,
   radialBars,
   funnel,

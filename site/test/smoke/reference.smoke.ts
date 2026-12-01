@@ -57,7 +57,7 @@ test('every reference page loads with no error and draws the examples that use i
     }
   }
   await page.goto('/reference');
-  for (const name of [...chartNames, 'plot', 'scales', ...markNames, ...featureNames]) {
+  for (const name of [...chartNames, 'plot', 'scales', 'toBlob', ...markNames, ...featureNames, 'define']) {
     await expect(page.locator(`main a[href="${referencePath(name)}"]`)).toHaveText(name);
     await page.goto(referencePath(name));
     await expect(page.locator('h1')).toHaveText(name === 'scales' ? 'Scales and helpers' : name);
@@ -93,6 +93,51 @@ for (const [name, group] of [
         if (line.mode) await expect(row.locator('td').nth(1)).toContainText(line.mode);
       }
     }
+    expect(errors).toEqual([]);
+  });
+
+test('/reference/to-blob shows its import line, its call and a row for each option', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/reference/to-blob');
+  await expect(page.locator('h1')).toHaveText('toBlob');
+  await expect(page.locator('main code', { hasText: 'import' })).toHaveText(
+    "import { toBlob } from 'swiftplot';",
+  );
+  await expect(page.locator('main code', { hasText: 'toBlob(' })).toHaveText('toBlob(target, options?)');
+  expect(await page.locator('table.props tbody tr').evaluateAll(trs => trs.map(tr => tr.id))).toEqual([
+    'target',
+    'scale',
+    'background',
+  ]);
+  await expect(page.locator('aside.side [aria-current="page"]')).toHaveText('toBlob');
+  await expect(page.locator('#examples + .cards a')).toHaveAttribute('href', '/examples/download-png');
+  expect(errors).toEqual([]);
+});
+
+test('/reference/define shows its import from swiftplot/element, its call and the example that uses it', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await page.goto('/reference/define');
+  await expect(page.locator('h1')).toHaveText('define');
+  await expect(page.locator('main code', { hasText: 'import' })).toHaveText(
+    "import { define } from 'swiftplot/element';",
+  );
+  await expect(page.locator('main code', { hasText: 'define(' })).toHaveText('define(kinds)');
+  expect(await page.locator('table.props tbody tr').evaluateAll(trs => trs.map(tr => tr.id))).toEqual([
+    'kinds',
+  ]);
+  await expect(page.locator('aside.side [aria-current="page"]')).toHaveText('define');
+  await expect(page.locator('#examples + .cards a')).toHaveAttribute('href', '/examples/custom-element');
+  expect(errors).toEqual([]);
+});
+
+for (const name of ['a11y', 'table'])
+  test(`/reference/${name} links the keyboard-and-table example`, async ({ page }) => {
+    const errors = watch(page);
+    await page.goto(`/reference/${name}`);
+    await expect(page.locator('h1')).toHaveText(name);
+    await expect(page.locator('#examples + .cards a')).toHaveAttribute('href', '/examples/keyboard-table');
     expect(errors).toEqual([]);
   });
 
@@ -154,7 +199,7 @@ test('the framework select swaps the signature, what the chart returns and what 
       'react',
       '@swiftplot/react',
       '<BarChart data={rows} {...props} />',
-      'there is no ref',
+      'a ref gives a ChartRef',
       'renders its fallback',
       2,
     ],

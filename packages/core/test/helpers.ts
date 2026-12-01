@@ -124,6 +124,23 @@ export const middleOf = (e: Element) => {
   };
 };
 
+/** A PNG decoded, with the RGBA of a pixel and of every pixel. */
+export async function decode(blob: Blob) {
+  const bitmap = await createImageBitmap(blob);
+  const ctx = Object.assign(document.createElement('canvas'), {
+    width: bitmap.width,
+    height: bitmap.height,
+  }).getContext('2d')!;
+  ctx.drawImage(bitmap, 0, 0);
+  const all = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  return {
+    width: bitmap.width,
+    height: bitmap.height,
+    all,
+    at: (x: number, y: number) => [...ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data],
+  };
+}
+
 export const nextFrame = () => new Promise(requestAnimationFrame);
 
 export const twoFrames = async () => {

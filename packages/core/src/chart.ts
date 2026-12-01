@@ -1,10 +1,11 @@
+import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
 import { copied, keep, sameData } from './equal.js';
 import { owns, position, presses, released, strayed } from './features/pointer.js';
 import { upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { FONT, textWidth } from './text.js';
+import { FONT, numberText, textWidth } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
   Axis,
@@ -27,6 +28,8 @@ import type {
 } from './types.js';
 
 export const NEAREST_PX = 20;
+/** By handle and by root element, repaints a chart now and gives its internals: false while it has no room to draw, undefined once destroyed. */
+export const captures = new WeakMap<Chart | Element, () => Internals | false | undefined>();
 const RELEASES = ['pointermove', 'pointerup', 'pointercancel'] as const;
 
 // What an update of these alone leaves alone: a tip held by a tap stays.
@@ -55,11 +58,6 @@ const same = (a: object, b: object) => {
   );
 };
 
-const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
-  if (a.scale) return a.scale(a, of, room);
-  const s = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, a);
-  return { ...s, ticks: s.ticks.map(value => ({ value, label: (a.format ?? String)(value) })) };
-};
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
@@ -114,6 +112,7 @@ const linearOnly = (o: Options) => {
       throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
 };
 const checked = (o: Options) => {
+  numberText(o.locale);
   linearOnly(o);
   if (bare(o)) return;
   for (const k of ['x', 'y', 'y2'] as const) {
@@ -136,6 +135,13 @@ export const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined =>
 export function plot(el: HTMLElement, options: Options): Chart {
   checked(options);
   let o = options;
+  const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
+    const number = numberText(o.locale);
+    if (a.scale) return a.scale(a, of, room, number);
+    const format = a.format ?? number;
+    const s = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
+    return { ...s, ticks: s.ticks.map(value => ({ value, label: format(value) })) };
+  };
   const doc = el.ownerDocument;
   const win = windowOf(el);
   let dpr = win.devicePixelRatio;
@@ -148,9 +154,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return root.insertBefore(e, overlay?.parentNode === root ? overlay : null);
   };
   const canvas = layer('canvas', 'left:0;top:0');
-  const ctx = canvas.getContext('2d')!;
+  const ctx: CanvasRenderingContext2D = context(canvas) ?? blank;
   const { color, forget, reread } = resolver(root, () => (o.theme ?? light).muted);
-  extend(ctx, color);
+  if (ctx !== blank) extend(ctx, color);
   const axes = layer('div', 'inset:0');
   canvas.setAttribute('role', 'img');
   axes.ariaHidden = 'true';
@@ -282,8 +288,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const measure = () => {
     root.style.width = o.width === undefined ? '100%' : `${o.width}px`;
     root.style.height = o.height === undefined ? '100%' : `${o.height}px`;
-    const w = o.width ?? root.clientWidth;
-    const h = o.height ?? root.clientHeight;
+    // With no layout at all (jsdom, happy-dom), the host's own size in pixels, as the framework wrappers set it from
+    // width and height; a browser host measuring zero is hidden and stays so.
+    const px = (s: string) =>
+      !el.ownerDocument.documentElement.clientWidth && s.endsWith('px') ? parseFloat(s) : 0;
+    const w = o.width ?? (root.clientWidth || px(el.style.width));
+    const h = o.height ?? (root.clientHeight || px(el.style.height));
     if (w === W && h === H) return false;
     W = w;
     H = h;
@@ -357,7 +367,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   };
 
   // The marks' labels, as DOM in a layer made when the first one is asked for.
-  type Box = { l: number; t: number; r: number; b: number; text: string; color?: string };
+  type Box = { l: number; t: number; r: number; b: number; text: string; scale: number; color?: string };
   let notes: HTMLDivElement | undefined;
   let noted = '[]';
   let boxes: (Box & { el: HTMLElement })[] = [];
@@ -366,9 +376,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const wanted = [...new Set(visible)].flatMap(k => cache.get(k)?.p.labels ?? []);
     const kept: Box[] = [];
     for (const label of wanted.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-      const [x, y, w] = [label.x / dpr, label.y / dpr, textWidth(label.text)];
+      const { text, scale = 1 } = label;
+      const [x, y, w] = [label.x / dpr, label.y / dpr, textWidth(text) * scale];
       const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
-      const box = { l, t: y - 8, r: l + w, b: y + 8, text: label.text, color: color(label.color) };
+      const box = { l, t: y - 8, r: l + w, b: y + 8, text, scale, color: color(label.color) };
       if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
       if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
       kept.push(box);
@@ -379,7 +390,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     boxes = kept.map(k => {
       const el = doc.createElement('div');
       el.textContent = k.text;
-      el.style.cssText = `position:absolute;white-space:nowrap;line-height:16px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+      el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:16px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
       if (k.color) el.style.color = k.color;
       return { ...k, el };
     });
@@ -749,6 +760,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       dpr,
       ctx,
       theme: theme(),
+      locale: o.locale,
     };
     const ky2 = ys2 ? height / (ys2.hi - ys2.lo) : ky;
     view2 = ys2 ? { ...view, ky: ky2, oy: top + height + ys2.lo * ky2 } : view;
@@ -787,9 +799,21 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const axesNamed = yNamed && xLabel ? `${yNamed} by ${xLabel}` : yNamed || xLabel;
       return [axesNamed, names].filter(Boolean).join(': ') || 'Chart';
     };
-    canvas.ariaLabel = o.description ?? described();
+    canvas.setAttribute('aria-label', o.description ?? described());
 
-    viewKey = [kx, view.ox, ky, view.oy, view2.ky, view2.oy, left, top, width, height].join();
+    viewKey = [
+      kx,
+      view.ox,
+      ky,
+      view.oy,
+      view2.ky,
+      view2.oy,
+      left,
+      top,
+      width,
+      height,
+      String(o.locale),
+    ].join();
   };
 
   // The browser takes a context away when too many are open, so a lost layer gives its marks back to the canvas.
@@ -833,6 +857,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // Each mark fills its own share of the threshold, so a mark may ask for the layer sooner or later.
     let useGl =
       !deep &&
+      ctx !== blank &&
       visible.reduce((sum, k) => sum + (onLayer(k) ? k.points / (k.gl!.from ?? GL_FROM) : 0), 0) >= 1;
     if (useGl && gl === undefined) {
       makeGl = make!;
@@ -1155,6 +1180,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     size: () => ({ width: W, height: H }),
     margin: () => m,
     theme,
+    locale: () => o.locale,
     color,
     xPx,
     yPx,
@@ -1248,6 +1274,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       }
       return best;
     },
+    row: (k, i) => cache.get(k)?.p.row?.(i) ?? null,
     pointer() {
       const p = o.pointer;
       if (!p || bare(o) || !drawable) return null;
@@ -1299,8 +1326,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (seen || !hoverMark) return;
     }
     let next: Hover | null = null;
-    if (under && drawable) {
-      const { px, py, hit } = under;
+    const u = internals.keyed?.() ?? under;
+    if (u && drawable) {
+      const { px, py, hit } = u;
       next = {
         px,
         py,
@@ -1447,8 +1475,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const auto = o.width === undefined || o.height === undefined;
     if (auto === observing) return;
     observing = auto;
-    if (auto) observer!.observe(root);
-    else observer!.disconnect();
+    if (auto) observer?.observe(root);
+    else observer?.disconnect();
   };
   // A density query matches one value only, so each change is listened for once and asked for again.
   let density: MediaQueryList | undefined;
@@ -1462,8 +1490,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     report();
   };
   const watch = () => {
-    density = win.matchMedia(`(resolution: ${dpr}dppx)`);
-    density.addEventListener('change', redensify, { once: true });
+    density = win.matchMedia?.(`(resolution: ${dpr}dppx)`);
+    density?.addEventListener('change', redensify, { once: true });
   };
   const teardown = () => {
     destroyed = true;
@@ -1494,11 +1522,13 @@ export function plot(el: HTMLElement, options: Options): Chart {
     root.addEventListener('pointerdown', point);
     root.addEventListener('pointermove', point, true);
     if (refresh(true)) sync();
-    observer = new win.ResizeObserver(() => {
-      letGo();
-      if (refresh(false, measure() ? 'size' : undefined)) sync();
-      report();
-    });
+    observer =
+      win.ResizeObserver &&
+      new win.ResizeObserver(() => {
+        letGo();
+        if (refresh(false, measure() ? 'size' : undefined)) sync();
+        report();
+      });
     observe();
     watch();
     report();
@@ -1509,7 +1539,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     throw e;
   }
 
-  return {
+  const handle: Chart = {
     update(partial) {
       const given = partial.theme ?? light;
       const restyled =
@@ -1608,4 +1638,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return overlay;
     },
   };
+  const capture = () => (destroyed ? undefined : drawable && (render(), internals));
+  captures.set(handle, capture).set(root, capture);
+  return handle;
 }

@@ -154,3 +154,10 @@ test('/examples/css-variables repaints its bars and text from the variables chan
   await expect.poll(colours).toEqual({ bar: [8, 145, 178, 255], text: 'rgb(51, 65, 85)' });
   expect(errors).toEqual([]);
 });
+
+test('/examples/custom-element draws its lines inside the <swift-plot> element', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, 'custom-element');
+  await expect(demo(page).locator('swift-plot canvas').first()).toBeAttached();
+  expect(errors).toEqual([]);
+});

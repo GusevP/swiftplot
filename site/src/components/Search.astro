@@ -81,7 +81,10 @@
 <script>
   type Sub = { title: string; url: string; plain_excerpt: string };
   type Data = { meta: { title?: string }; sub_results: Sub[] };
-  type Pagefind = { debouncedSearch(query: string): Promise<{ results: { data(): Promise<Data> }[] } | null> };
+  type Pagefind = {
+    options(options: { ranking: { pageLength: number } }): Promise<void>;
+    debouncedSearch(query: string): Promise<{ results: { data(): Promise<Data> }[] } | null>;
+  };
 
   const box = document.querySelector<HTMLElement>('[data-search]')!;
   const input = box.querySelector('input')!;
@@ -129,7 +132,11 @@
     status.className = 'sr';
     if (!query) return;
     try {
-      pagefind ??= import(/* @vite-ignore */ bundle);
+      // A reference page is one long table of rows, each its own result; the default 0.75 sinks them below short examples.
+      pagefind ??= import(/* @vite-ignore */ bundle).then(async (p: Pagefind) => {
+        await p.options({ ranking: { pageLength: 0.5 } });
+        return p;
+      });
       const search = await (await pagefind).debouncedSearch(query);
       if (!search) return;
       const pages = await Promise.all(search.results.slice(0, 6).map(r => r.data()));

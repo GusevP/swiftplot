@@ -71,6 +71,21 @@ test('llms-full.txt gives the explicit API the overlay, its callbacks and the ax
     expect(section).toContain(`\`${name}\``);
 });
 
+test('llms-full.txt has a section for each feature of 0.7, a Testing section, and their props in the props table', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  for (const heading of [
+    '### Series labels, a donut centre, a number locale',
+    '### Keyboard and screen readers',
+    '### A data table',
+    '### Export to PNG',
+    '### The custom element',
+    '## 7. Testing',
+  ])
+    expect(full).toContain(`\n${heading}\n`);
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0];
+  for (const name of ['a11y', 'table', 'locale']) expect(props).toContain(`| \`${name}\` |`);
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(

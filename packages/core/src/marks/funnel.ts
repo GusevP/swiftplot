@@ -1,6 +1,7 @@
 import { painter, type Gradient } from '../paint.js';
-import { textWidth } from '../text.js';
+import { percent, textWidth } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
+import { Path } from '../blank.js';
 
 /**
  * Stages of a funnel from top to bottom, for a blank frame. All stages are equally tall and each
@@ -30,20 +31,23 @@ export type FunnelOptions = {
   group?: string;
 };
 
+const worthIn = (values: Col, i: number) => (values[i]! > 0 && Number.isFinite(values[i]) ? values[i]! : 0);
+
+/** Each stage's value as a share of the first stage's. */
+export function firstShares(values: Col): (i: number) => number {
+  return i => (worthIn(values, 0) ? worthIn(values, i) / worthIn(values, 0) : 0);
+}
+
 export function funnel(o: FunnelOptions): Mark {
   const { values, colors, alpha = 1 } = o;
   const n = values.length;
-  const worth = (i: number) => (values[i]! > 0 && Number.isFinite(values[i]) ? values[i]! : 0);
+  const worth = (i: number) => worthIn(values, i);
   let most = 0;
   for (let i = 0; i < n; i++) most = Math.max(most, worth(i));
-  // Each stage's width as a share of the widest, and its value as a share of the first stage's.
+  // Each stage's width as a share of the widest.
   const wide = Float64Array.from({ length: n }, (_, i) => worth(i) / (most || 1));
-  const share = (i: number) => (worth(0) ? worth(i) / worth(0) : 0);
+  const share = firstShares(values);
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
-  const said =
-    o.text === true
-      ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${Math.round(s * 100)}%`.trim()
-      : o.text;
   return {
     type: 'funnel',
     key: o.key,
@@ -55,7 +59,11 @@ export function funnel(o: FunnelOptions): Mark {
     channels: { x: [], y: [] },
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height }) {
+    prepare({ ctx, dpr, left, top, width, height, locale }) {
+      const said =
+        o.text === true
+          ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${percent(locale)(s)}`.trim()
+          : o.text;
       const cx = left + width / 2;
       const tall = height / (n || 1);
       // A pixel of space under each stage but the last.
@@ -90,7 +98,7 @@ export function funnel(o: FunnelOptions): Mark {
       for (let i = 0; i < n; i += per) {
         const to = Math.min(i + per, n);
         const [y0, y1] = [span(i)[0], span(to - 1)[1]];
-        const path = new Path2D();
+        const path = new Path();
         stages.push({ path, from: i, to });
         path.moveTo(cx - half(i), y0);
         path.lineTo(cx + half(i), y0);
@@ -141,6 +149,11 @@ export function funnel(o: FunnelOptions): Mark {
           const across = reach(row, hy);
           if (Math.abs(hx - cx) > across || !across) return null;
           return { x: 0.5, y: 1 - (row + 0.5) / n, distance: max, row };
+        },
+        row(i) {
+          const y = top + (i + 0.5) * tall;
+          if (!(i >= 0 && i < n) || !most || !reach(i, y)) return null;
+          return { x: 0.5, y: 1 - (i + 0.5) / n, distance: 0, row: i, px: cx / dpr, py: y / dpr };
         },
       };
     },

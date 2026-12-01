@@ -1,9 +1,10 @@
+import type { Grouped } from '../features/tooltip.js';
 import { heatmap } from '../marks/heatmap.js';
 import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, sizeOf } from './build.js';
 import type { Build } from './controller.js';
-import { formatNumber, namesOf } from './defaults.js';
+import { formatNumber, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, HeatmapProps } from './types.js';
@@ -76,7 +77,7 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
   };
 }
 
-const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
+export const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
     if (given(p, 'zoom')) throw new Error(`${NAME}: zoom does not apply to a grid of cells`);
@@ -92,8 +93,30 @@ const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
   const axis = (side: Side | undefined, label: string | undefined) =>
     band({ label: label ?? side?.label ?? '', categories: side?.categories ?? [] });
   const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
-  const ref = memo<{ current?: Picked }>('tooltip', [], () => ({}));
-  ref.current = picked;
+  const shown = picked && { ...picked, number: numbersIn(p.locale) };
+  const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
+  ref.current = shown;
+  const place = (row: number) => {
+    const { x, y } = ref.current!;
+    const n = x.categories.length;
+    return [x.categories[row % n], y.categories[Math.floor(row / n)]] as const;
+  };
+  const text: Grouped = {
+    mode: 'nearest',
+    text: (label, _x, _y, row) => {
+      const [column, line] = place(row!);
+      return `${column} · ${line} · ${label}: ${ref.current!.number(ref.current!.values[row!]!)}`;
+    },
+    cells: (label, _x, _y, row) => {
+      const { x, y, values, number } = ref.current!;
+      const [column, line] = place(row!);
+      return [
+        { header: x.label, value: column ?? '' },
+        { header: y.label, value: line ?? '' },
+        { header: label, value: number(values[row!]!) },
+      ];
+    },
+  };
   return {
     options: {
       ...sizeOf(p),
@@ -115,17 +138,10 @@ const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
         : [],
     },
     features,
+    text,
     use: () => {
-      ref.current = picked;
-      return install(features, {
-        mode: 'nearest',
-        text: (label, _x, _y, row) => {
-          const { x, y, values } = ref.current!;
-          const n = x.categories.length;
-          const [column, line] = [x.categories[row! % n], y.categories[Math.floor(row! / n)]];
-          return `${column} · ${line} · ${label}: ${formatNumber(values[row!]!)}`;
-        },
-      });
+      ref.current = shown;
+      return install(features, text);
     },
   };
 };

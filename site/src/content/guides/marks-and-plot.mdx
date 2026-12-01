@@ -146,11 +146,16 @@ plot(el, {
       labels: ['A', 'B', 'C'],
       colors: palette,
       inner: 0.6,
-      center: t => `${t} in all`,
+      center: t => ({ value: String(t), caption: 'in all' }),
     }),
   ],
 });
 ```
+
+`center` writes text in the middle: a string, `{ value, caption }` for the value in a larger font over a caption, or
+a function of the total of the values drawn that returns either. A slice's share it would cover is dropped. One line is
+drawn wherever it fits the chart; the two lines are left out together when the hole is under 40 pixels across or either
+line is wider than the chart. `pieChart` takes the same `center`, as in [A total in the middle of a donut](/examples/pie-center).
 
 ## The marks
 

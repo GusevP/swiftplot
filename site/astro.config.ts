@@ -5,10 +5,9 @@ import { join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import type { AstroIntegration } from 'astro';
+import { theme } from './src/code-theme';
 
 const source = (path: string) => fileURLToPath(new URL(`../packages/${path}`, import.meta.url));
-
-const colour = (name: string) => ({ foreground: `var(--code-${name})` });
 
 const fixtures: AstroIntegration = {
   name: 'test-fixtures',
@@ -50,17 +49,7 @@ export default defineConfig({
   integrations: [mdx(), sitemap(), fixtures, devSearch],
   markdown: {
     shikiConfig: {
-      theme: {
-        name: 'site',
-        type: 'dark',
-        colors: { 'editor.foreground': 'var(--code-ink)', 'editor.background': 'var(--code-bg)' },
-        tokenColors: [
-          { scope: ['comment', 'punctuation.definition.comment'], settings: colour('dim') },
-          { scope: ['string', 'punctuation.definition.string'], settings: colour('str') },
-          { scope: ['keyword', 'storage', 'constant.language'], settings: colour('key') },
-          { scope: ['keyword.operator', 'storage.type.function.arrow'], settings: colour('ink') },
-        ],
-      },
+      theme,
     },
   },
   vite: {
@@ -68,6 +57,9 @@ export default defineConfig({
       alias: [
         { find: /^swiftplot$/, replacement: source('core/src/index.ts') },
         { find: /^swiftplot\/charts$/, replacement: source('core/src/charts/index.ts') },
+        { find: /^swiftplot\/element$/, replacement: source('core/src/element/index.ts') },
+        { find: /^swiftplot\/element\/all$/, replacement: source('core/src/element/all.ts') },
+        { find: /^swiftplot\/schema\.json$/, replacement: source('core/schema.json') },
         { find: /^@swiftplot\/react$/, replacement: source('react/src/index.ts') },
         { find: /^@swiftplot\/vue$/, replacement: source('vue/src/index.ts') },
       ],

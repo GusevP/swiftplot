@@ -1,10 +1,11 @@
 import { glLayer } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
-import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, stackKey } from './common.js';
+import type { Col, Hit, Mark, Prepared, View } from '../types.js';
+import { base, inside, stackKey } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Blend, type Part } from './rects.js';
+import { Path } from '../blank.js';
 
 /**
  * One rectangle per row, from (x1, y1) to (x2, y2) in data units; either pair may be in any order.
@@ -108,7 +109,7 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
 }
 
 function rects(box: Float64Array) {
-  const path = new Path2D();
+  const path = new Path();
   for (let j = 0; j < box.length; j += 4) {
     path.rect(box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!);
   }
@@ -155,7 +156,7 @@ function make(o: BarOptions, value?: Col): Mark {
   };
   const shaped = (box: Float64Array, dpr: number) => {
     if (!corner) return rects(box);
-    const path = new Path2D();
+    const path = new Path();
     for (let i = 0; i < n; i++) trace(path, box, i, dpr);
     return path;
   };
@@ -164,30 +165,37 @@ function make(o: BarOptions, value?: Col): Mark {
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
   // ponytail: linear scan per pointer move. The value end is y2, or x2 for a bar given as a
   // single x; a horizontal bar given all four bounds still reports as a vertical one.
-  const hit =
-    ({ dpr, left, top, width, height }: View, boxed: () => Float64Array): Prepared['hit'] =>
-    (px, py, max) => {
+  const report = (i: number, distance: number): Hit => {
+    const y1i = own.y1 ? own.y1[i]! : 0;
+    return 'x' in o
+      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i }
+      : {
+          x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2,
+          y: y2[i]!,
+          distance,
+          row: i,
+          ...(value && { value: value[i]! }),
+        };
+  };
+  const answers = (view: View, boxed: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+    hit(px, py, max) {
+      const { dpr, left, top, width, height } = view;
       const box = boxed();
       const x = px * dpr;
       const y = py * dpr;
       if (x < left || x > left + width || y < top || y > top + height) return null;
       for (let i = n - 1; i >= 0; i--) {
         const j = i * 4;
-        if (x >= box[j]! && y >= box[j + 1]! && x < box[j + 2]! && y < box[j + 3]!) {
-          const y1i = own.y1 ? own.y1[i]! : 0;
-          return 'x' in o
-            ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance: max, row: i }
-            : {
-                x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2,
-                y: y2[i]!,
-                distance: max,
-                row: i,
-                ...(value && { value: value[i]! }),
-              };
-        }
+        if (x >= box[j]! && y >= box[j + 1]! && x < box[j + 2]! && y < box[j + 3]!) return report(i, max);
       }
       return null;
-    };
+    },
+    row(i) {
+      const box = boxed();
+      const at = inside(view, box[i * 4]!, box[i * 4 + 1]!, box[i * 4 + 2]!, box[i * 4 + 3]!);
+      return at && { ...report(i, 0), ...at };
+    },
+  });
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero]),
     prepare(view, previous) {
@@ -217,11 +225,11 @@ function make(o: BarOptions, value?: Col): Mark {
           ctx.fillStyle = ink([]);
           ctx.globalAlpha = alpha * k;
           if (row === undefined || row >= n) return ctx.fill(path);
-          const one = new Path2D();
+          const one = new Path();
           trace(one, shown, row, view.dpr);
           ctx.fill(one);
           // The rest is drawn through a hole where that bar is, so it is not painted twice.
-          const around = new Path2D(one);
+          const around = new Path(one);
           around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
           ctx.save();
           ctx.clip(around, 'evenodd');
@@ -231,7 +239,7 @@ function make(o: BarOptions, value?: Col): Mark {
         },
         select(rows, outline) {
           for (const i of rows) {
-            const one = new Path2D();
+            const one = new Path();
             trace(one, shown, i, view.dpr);
             ctx.globalAlpha = alpha;
             ctx.fillStyle = ink([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);
@@ -254,7 +262,7 @@ function make(o: BarOptions, value?: Col): Mark {
             shown = box.map((v, i) => Math.round(from[i]! + (v - from[i]!) * t));
             path = shaped(shown, view.dpr);
           }),
-        hit: hit(view, () => box),
+        ...answers(view, () => box),
       };
     },
     gl: {
@@ -296,7 +304,7 @@ function make(o: BarOptions, value?: Col): Mark {
               for (const i of chosen) ring(part as Part, 1, i, 1);
             });
           },
-          hit: hit(view, () => (box ??= laid(own, view))),
+          ...answers(view, () => (box ??= laid(own, view))),
         };
       },
     },

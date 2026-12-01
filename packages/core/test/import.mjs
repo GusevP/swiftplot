@@ -7,6 +7,7 @@ import * as lib from '../dist/index.js';
 deepStrictEqual(
   Object.keys(lib).sort(),
   [
+    'a11y',
     'animate',
     'arcs',
     'area',
@@ -43,8 +44,10 @@ deepStrictEqual(
     'sequential',
     'stack',
     'sunburst',
+    'table',
     'ticks',
     'time',
+    'toBlob',
     'tooltip',
     'treemap',
     'zone',
@@ -132,6 +135,7 @@ deepStrictEqual(
     'candlestickChart',
     'comboChart',
     'equal',
+    'fallback',
     'funnelChart',
     'heatmapChart',
     'histogramChart',
@@ -149,6 +153,15 @@ deepStrictEqual(
   'charts exports',
 );
 strictEqual(await import('swiftplot/charts'), charts, 'swiftplot/charts');
+const element = await import('../dist/element/index.js');
+deepStrictEqual(Object.keys(element), ['define'], 'element exports');
+strictEqual(await import('swiftplot/element'), element, 'swiftplot/element');
+element.define({ line: charts.lineChart });
+strictEqual(
+  await import('swiftplot/element/all'),
+  await import('../dist/element/all.js'),
+  'swiftplot/element/all',
+);
 const json = { with: { type: 'json' } };
 const { default: schema } = await import('swiftplot/schema.json', json);
 strictEqual(schema, (await import('../dist/schema.json', json)).default, 'swiftplot/schema.json');

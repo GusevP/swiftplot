@@ -2,6 +2,7 @@ import { textWidth } from '../text.js';
 import type { Label, Mark } from '../types.js';
 import { gradient, painter } from '../paint.js';
 import { first, grow, type TreeColumns } from './tree.js';
+import { Path } from '../blank.js';
 
 /**
  * Rectangles as large as their values, packed as near to square as they go, for a blank frame.
@@ -123,10 +124,20 @@ export function treemap(o: TreemapOptions): Mark {
             o.shade === undefined ? undefined : gradient(o.shade, 1),
             shade(i),
           )([x!, y!, x! + w!, y! + h!]);
-          sheets.set(sheetOf(i), { path: new Path2D(), ink });
+          sheets.set(sheetOf(i), { path: new Path(), ink });
         }
         sheets.get(sheetOf(i))!.path.rect(...box(i));
       }
+      const report = (row: number, distance: number) => {
+        const [x, y, w, h] = box(row);
+        return {
+          x: (x + w / 2 - left) / width,
+          y: 1 - (y + h / 2 - top) / height,
+          distance,
+          row,
+          color: shade(row),
+        };
+      };
       const labels: Label[] = [];
       for (const i of o.text === false ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
@@ -150,7 +161,7 @@ export function treemap(o: TreemapOptions): Mark {
             ctx.fillStyle = sheets.get(sheetOf(row))?.ink ?? shade(row);
             ctx.fillRect(...box(row));
             // The rest is drawn through a hole where that rectangle is, so it is not painted twice.
-            const around = new Path2D();
+            const around = new Path();
             around.rect(...box(row));
             around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
             ctx.clip(around, 'evenodd');
@@ -179,13 +190,12 @@ export function treemap(o: TreemapOptions): Mark {
           if (node === undefined) return null;
           const [x, y, w, h] = box(node);
           if (hx < x || hx >= x + w || hy < y || hy >= y + h) return null;
-          return {
-            x: (x + w / 2 - left) / width,
-            y: 1 - (y + h / 2 - top) / height,
-            distance: max,
-            row: node,
-            color: shade(node),
-          };
+          return report(node, max);
+        },
+        row(i) {
+          if (!solid[i]) return null;
+          const [x, y, w, h] = box(i);
+          return { ...report(i, 0), px: (x + w / 2) / dpr, py: (y + h / 2) / dpr };
         },
       };
     },

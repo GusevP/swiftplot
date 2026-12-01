@@ -1,6 +1,6 @@
 {
   "name": "swiftplot",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Small, fast charts on Canvas 2D and WebGL2",
   "keywords": [
     "chart",
@@ -24,7 +24,9 @@
     "url": "https://github.com/GusevP/swiftplot/issues"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/element/all.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -34,6 +36,14 @@
       "types": "./dist/charts/index.d.ts",
       "default": "./dist/charts/index.js"
     },
+    "./element": {
+      "types": "./dist/element/index.d.ts",
+      "default": "./dist/element/index.js"
+    },
+    "./element/all": {
+      "types": "./dist/element/all.d.ts",
+      "default": "./dist/element/all.js"
+    },
     "./schema.json": "./dist/schema.json"
   },
   "files": [
@@ -42,11 +52,14 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node -e \"const fs = process.getBuiltinModule('fs'); fs.writeFileSync('dist/schema.json', JSON.stringify(JSON.parse(fs.readFileSync('schema.json', 'utf8'))))\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "test": "vitest run",
+    "test": "vitest run && vitest run -c vitest.dom.config.ts",
     "test:import": "node test/import.mjs"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@vitest/browser-playwright": "^5.1.1",
+    "happy-dom": "^21.0.4",
+    "jsdom": "^31.0.1",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.1"

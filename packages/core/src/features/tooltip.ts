@@ -1,6 +1,8 @@
 import { NEAREST_PX } from '../chart.js';
-import type { Feature } from '../types.js';
+import type { Feature, Mark, Sample } from '../types.js';
+import { atX, nearest, xsOf, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';
+import { unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
 export type TooltipOptions =
@@ -23,11 +25,43 @@ export type TooltipOptions =
       text: (label: string, x: number, y: number, row?: number) => string;
     };
 
+type Mode<M> = Extract<TooltipOptions, { mode: M }>;
+/** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
+export type Grouped =
+  | (Omit<Mode<'x'>, 'value'> & {
+      /** row is the mark's row read, when one row is; -1 when the value is no one row's. */
+      value: (y: number, axis: 'y' | 'y2', label: string, group: string, row?: number) => string;
+      /** The x axis's title, which heads x in a table. */
+      xLabel?: () => string;
+    })
+  | (Omit<Mode<'nearest'>, 'text'> & {
+      text: (label: string, x: number, y: number, row: number | undefined, group: string) => string;
+      /** The values the text holds, each under its header, from the same arguments. */
+      cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
+      /** In a table, rows of different labels with the same key share a line; without it each row has its own. */
+      key?: (x: number, row: number | undefined) => number;
+    });
+
 type Row = { text: string; color?: string };
 
 const FOCUS_PX = 30;
 
+/** The app's formatters, called with the arguments they declare and no more. */
+export const grouping = (t: TooltipOptions): Grouped =>
+  t.mode === 'x'
+    ? {
+        mode: 'x',
+        title: x => t.title(x),
+        value: (y, axis, label) => t.value(y, axis, label),
+        ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+      }
+    : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) };
+
 export function tooltip(t: TooltipOptions): Feature {
+  return grouped(grouping(t));
+}
+
+export function grouped(t: Grouped): Feature {
   return chart => {
     const { root, doc } = chart;
     const cross = chart.layer('div', 'display:none;border-left:1px dashed');
@@ -35,6 +69,7 @@ export function tooltip(t: TooltipOptions): Feature {
       'div',
       'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;z-index:100',
     );
+    unprinted.add(cross).add(tip);
     const restyle = () => {
       const { text, muted, surface, border } = chart.theme();
       cross.style.borderLeftColor = muted;
@@ -75,9 +110,14 @@ export function tooltip(t: TooltipOptions): Feature {
     };
     const place = () => {
       const { width, height } = chart.size();
+      const key = chart.keyed?.();
       let px: number;
       let py: number | undefined;
-      if (at) {
+      if (key) {
+        if (held) [held, at] = [false, null];
+        fromApp = true;
+        ({ px, py } = key);
+      } else if (at) {
         fromApp = false;
         const [x, y, left, top] = at;
         const box = held ? root.getBoundingClientRect() : { left, top };
@@ -97,46 +137,35 @@ export function tooltip(t: TooltipOptions): Feature {
       if (chart.drag.active || chart.drag.child) return hide();
       if (t.mode === 'nearest') {
         if (py === undefined) return hide();
-        const hit = chart.hit(px, py, NEAREST_PX);
+        const hit = key ? key.hit : chart.hit(px, py, NEAREST_PX);
         if (!hit) return hide();
         chart.focus(
           hit.mark.group ?? null,
           hit.row === undefined ? undefined : { mark: hit.mark, row: hit.row },
         );
-        // A mark made of named parts, such as slices, is spoken for by the part that was hit.
-        const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
-        const { label = '', color } = part ?? hit.mark;
-        const on = chart.yAxis(hit.mark);
-        const text = t.text(label, chart.real('x', hit.x), chart.real(on, hit.value ?? hit.y), hit.row);
-        show(chart.xPx(hit.x), chart.yPx(hit.y, on), [{ text, color: hit.color ?? color }]);
+        const { text, color } = nearest(chart, t, hit);
+        show(chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark)), [{ text, color }]);
         return;
       }
       const m = chart.margin();
       const off = py !== undefined && (py < m.top || py > height - m.bottom);
-      if (px < m.left || px > width - m.right || off) return hide();
+      if (!key && (px < m.left || px > width - m.right || off)) return hide();
       const under = chart.xValue(px);
-      const v = t.snap?.(under) ?? under;
-      const rows: Row[] = [{ text: t.title(chart.real('x', v)) }];
+      const v = key ? xsOf(key.mark)[key.row]! : (t.snap?.(under) ?? under);
+      const samples = new Map<Mark, number | Sample | undefined>();
+      const { title, rows: lines } = atX(chart, t, v, samples, key ?? undefined);
+      const rows: Row[] = [
+        { text: title },
+        ...lines.map(l => ({ text: `${l.label}: ${l.value}`, color: l.color })),
+      ];
       // A line within reach of the pointer is focused before the filled mark the pointer is in, and of
       // several filled marks the thinnest there, so each of overlapping areas has a part that picks it.
       let near = FOCUS_PX;
       let line: string | undefined;
       let fill: string | undefined;
       let thin = Infinity;
-      for (const k of chart.marks()) {
-        if (!k.sampleAtX) continue;
-        const s = k.sampleAtX(v);
+      for (const [k, s] of samples) {
         const on = chart.yAxis(k);
-        const value =
-          typeof s === 'number'
-            ? chart.real(on, s)
-            : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
-        if (k.label !== undefined) {
-          rows.push({
-            text: `${k.label}: ${value === undefined ? '–' : t.value(value, on, k.label)}`,
-            color: k.color,
-          });
-        }
         if (s === undefined || k.group === undefined || py === undefined) continue;
         if (typeof s === 'number') {
           const gap = Math.abs(chart.yPx(s, on) - py);
@@ -150,7 +179,9 @@ export function tooltip(t: TooltipOptions): Feature {
         }
       }
       // A mark that answers the pointer where it is, such as a bar, is focused where neither applies.
-      const group = line ?? fill ?? (py === undefined ? undefined : chart.hit(px, py, 0)?.mark.group) ?? null;
+      const group = key
+        ? (key.mark.group ?? null)
+        : (line ?? fill ?? (py === undefined ? undefined : chart.hit(px, py, 0)?.mark.group) ?? null);
       cross.style.display = '';
       cross.style.left = `${px}px`;
       cross.style.top = `${m.top}px`;
@@ -235,7 +266,7 @@ export function tooltip(t: TooltipOptions): Feature {
     return {
       update() {
         restyle();
-        if (!(held && aside)) place();
+        if (chart.keyed || !(held && aside)) place();
       },
       // What a tap or a click pinned is let go: the chart under it is redrawn.
       letGo,

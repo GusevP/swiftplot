@@ -1,4 +1,6 @@
+import { context } from '../blank.js';
 import type { Feature } from '../types.js';
+import { replays } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
 const REPAINT_BUDGET = 6;
@@ -26,8 +28,9 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
   if (!Number.isFinite(duration) || duration <= 0) return () => ({ destroy() {} });
   return chart => {
     const { canvas, win } = chart;
+    const ctx = context(canvas);
+    if (!ctx) return { destroy() {} };
     const motion = win.matchMedia('(prefers-reduced-motion: reduce)');
-    const ctx = canvas.getContext('2d')!;
     const from = new OffscreenCanvas(0, 0);
     const to = new OffscreenCanvas(0, 0);
     let frame = 0;
@@ -89,6 +92,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       ctx.drawImage(to, 0, 0);
     });
 
+    replays.set(chart, () => shown?.());
     chart.onPaint((draw, why) => {
       // A focus change lands while the entrance runs: it goes into both pictures, which may have a new layout.
       if (why === 'focus' && entering && shown) {

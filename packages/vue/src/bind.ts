@@ -1,7 +1,9 @@
 import type { Hover, Layout } from 'swiftplot';
-import { equal, plain } from 'swiftplot/charts';
+import { equal, fallback, plain } from 'swiftplot/charts';
 import {
   defineComponent,
+  effect,
+  getCurrentInstance,
   Fragment,
   h,
   normalizeStyle,
@@ -10,6 +12,7 @@ import {
   onUpdated,
   ref,
   shallowRef,
+  stop,
   Teleport,
   toHandlerKey,
   toRaw,
@@ -107,40 +110,16 @@ const RULE = `@layer swiftplot {
   }
 }\n`;
 const styles = new WeakMap<Node, HTMLStyleElement>();
-const detached = new WeakMap<Window, ResizeObserver>();
 const windowOf = (el: Node) => (el.ownerDocument?.defaultView ?? globalThis) as Window & typeof globalThis;
 
 /**
  * Lowest priority: with no height from the app, fill a parent that has one, else 300 px. A rule in the
  * first cascade layer of the host's document or shadow root rather than an inline height, so a height
- * the app's CSS gives later (a media query, a layered utility class) wins. A detached host falls back
- * once it is laid out.
+ * the app's CSS gives later (a media query, a layered utility class) wins.
  */
-function fallback(el: HTMLElement) {
-  const win = windowOf(el);
-  let observer = detached.get(win);
-  if (!el.isConnected) {
-    if (!observer) {
-      observer = new win.ResizeObserver(entries => {
-        for (const { target } of entries) if (target.isConnected) fallback(target as HTMLElement);
-      });
-      detached.set(win, observer);
-    }
-    observer.observe(el);
-    return;
-  }
-  observer?.unobserve(el);
-  const contain = el.style.contain;
-  el.removeAttribute(FALLBACK);
-  el.style.contain = 'size';
-  const cs = win.getComputedStyle(el);
-  for (const h of ['fill', 'fixed']) {
-    if (el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) > 0) break;
-    el.setAttribute(FALLBACK, h);
-    if (h === 'fill' && !shipped(el)) sheet(el);
-  }
-  el.style.contain = contain;
-}
+const install = (el: HTMLElement) => {
+  if (!shipped(el)) sheet(el);
+};
 
 // A probe of its own rather than the host, whose counter-reset the app's CSS may set.
 function shipped(el: HTMLElement) {
@@ -219,9 +198,42 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       onError: null,
       ...Object.fromEntries(Object.values(LISTENERS).map(e => [toHandlerKey(e), null])),
     },
-    setup(props: Props, { attrs, emit, slots }) {
+    setup(props: Props, { attrs, emit, slots, expose }) {
       const host = ref<HTMLElement>();
       let bound: ReturnType<Mount<P>> | undefined;
+      const self = getCurrentInstance()!;
+      let due = true;
+      let gone = false;
+      // expose() closes the template ref to what it names, so the props are named beside the ChartRef's function.
+      const exposed = {
+        [Symbol.for('swiftplot.chart')]: () => {
+          // A function ref is called in the parent's patch, before onMounted or the post watcher has given the chart its props.
+          if (due && self.isMounted && !gone) {
+            // An effect of its own, so the parent's render, which calls the function ref, does not track what sync reads.
+            let failed: { error: unknown } | undefined;
+            stop(
+              effect(() => {
+                host.value ??= self.proxy!.$el as HTMLElement;
+                // Caught inside: Vue 3.4's effect() is left active, never stopped, when its first run throws.
+                try {
+                  sync();
+                } catch (error) {
+                  failed = { error };
+                }
+              }),
+            );
+            if (failed) {
+              // onMounted or the post watcher tries again and reports the failure through Vue.
+              due = true;
+              throw failed.error;
+            }
+          }
+          return bound ? host.value! : null;
+        },
+      };
+      for (const k of Object.keys(props))
+        Object.defineProperty(exposed, k, { get: () => props[k], enumerable: true });
+      expose(exposed);
       let slotted = false;
       const overlay = shallowRef<HTMLElement>();
       const layout = shallowRef<Layout>();
@@ -230,6 +242,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       const attempted = shallowRef<Props>();
       let reported: Key | undefined;
       let sizing: unknown[] | undefined;
+      let drop: (() => void) | undefined;
       // emit calls a .once listener (onClickOnce, an attr) on its first emit only, for the life of the component.
       const fired = new Set<string>();
       const listens = (event: string) =>
@@ -270,11 +283,12 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           (!!was.hover && was.hover !== hover.value));
 
       const sync = () => {
+        due = false;
         const el = host.value!;
         const style = hostStyle(attrs.style);
         const next = [props.width, props.height, attrs.class, attrs.id, style];
         if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height === undefined)
-          fallback(el);
+          drop = fallback(el, install);
         sizing = next;
         // width and height size the host only: the core measures it on both axes, so its ResizeObserver
         // follows whatever else resizes the host (min-/max-, !important, a parent, a media query).
@@ -321,17 +335,21 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         reported = undefined;
       };
 
-      onMounted(sync);
+      const settle = () => due && sync();
+      onMounted(settle);
       // attrs are not props, but reading them through setup's attrs is tracked, so class, style and id changes resize.
-      watch(() => [{ ...props }, attrs.class, attrs.style, attrs.id], sync, { flush: 'post' });
+      const source = () => [{ ...props }, attrs.class, attrs.style, attrs.id];
+      watch(source, () => (due = true), { flush: 'sync' });
+      watch(source, settle, { flush: 'post' });
       // A slot that appears or goes changes no prop, so the watcher does not see it.
       onUpdated(() => {
         if (slotted !== !!slots.default) sync();
       });
       onBeforeUnmount(() => {
+        gone = true;
         // A Suspense boundary unmounted while pending never set the ref.
         if (!host.value) return;
-        detached.get(windowOf(host.value))?.unobserve(host.value);
+        drop?.();
         bound?.destroy();
         bound = undefined;
       });

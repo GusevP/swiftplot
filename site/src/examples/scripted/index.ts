@@ -90,4 +90,28 @@ export const scripted: readonly ScriptedExample[] = [
       'In React keep the theme objects outside the component: one made in each render has the variables read each time.',
     ],
   },
+  {
+    ...page,
+    tags: ['time'],
+    id: 'download-png',
+    title: 'Download a PNG',
+    summary: 'Eight made-up weeks of visits and signups, and a button that saves the chart as a picture.',
+    notes: [
+      'toBlob takes the chart: its handle in JavaScript, the ref of the component in React and Vue.',
+      'The picture holds the lines, the axes and the legend, and leaves out the tooltip. It is taken in the call.',
+      'Fonts are yours to wait for: document.fonts.ready, before the call. scale: 2 gives twice the pixels.',
+    ],
+  },
+  {
+    ...page,
+    tags: ['time'],
+    id: 'custom-element',
+    title: 'A chart as an HTML element',
+    summary: 'Eight made-up weeks of visits and signups, drawn by a <swift-plot> element given a spec.',
+    notes: [
+      'define() registers the chart functions a spec may name. swiftplot/element/all registers all sixteen, for a page with no build step.',
+      'spec is { chart, props }, set as a property or as a JSON attribute. Each spec replaces the last whole; functions go through the property only.',
+      'In Vue, tell the compiler the tag is an element: compilerOptions.isCustomElement = tag => tag === "swift-plot".',
+    ],
+  },
 ];

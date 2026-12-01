@@ -14,16 +14,29 @@ import {
 import { createPortal, version as domVersion } from 'react-dom';
 import { hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { arcs, dark, dots, legend, zoom, type Feature, type Hover, type Layout } from 'swiftplot';
+import {
+  a11y,
+  arcs,
+  dark,
+  dots,
+  legend,
+  toBlob,
+  zoom,
+  type ChartRef,
+  type Feature,
+  type Hover,
+  type Layout,
+} from 'swiftplot';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { bind } from '../src/bind.js';
-import { LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
+import { BarChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
 import {
   act,
   callsWith,
+  decode,
   failingOnB,
   fake,
   host,
@@ -172,6 +185,55 @@ test('bind(lineChart) draws the data, redraws new data, reports and follows the 
   expect(red(pixel(v.el, 50, 75))).toBe(true);
 });
 
+test('locale reaches the chart, as a LineChart prop and a Plot option, and a change writes the numbers again', () => {
+  const nb = (s: string) => s.replaceAll('_', '\u00a0');
+  const data = rows(x => 1000 + x * 100);
+  const line = (locale?: string) =>
+    h(LineChart<Row[]>, { data, width: 300, height: 200, animate: false, locale });
+  const r = mount(line('ru-RU'));
+  expect(r.el.textContent).toContain(nb('2_000'));
+  r.rerender(line());
+  expect(r.el.textContent).toContain('2000');
+  const p = mount(
+    h(Plot, {
+      width: 100,
+      height: 100,
+      frame: 'polar',
+      marks: [arcs({ values: [1, 1], colors: ['#ff0000', '#0000ff'], text: true })],
+      locale: 'ru-RU',
+    }),
+  );
+  expect(p.el.textContent).toContain(nb('50_%'));
+});
+
+test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', () => {
+  const group = (el: HTMLElement) => el.querySelector('[role=group]');
+  const line = (on?: boolean) =>
+    h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false, a11y: on });
+  const r = mount(line(false));
+  expect(group(r.el)).toBeNull();
+  r.rerender(line());
+  expect(group(r.el)).not.toBeNull();
+  const p = mount(
+    h(Plot, {
+      width: 100,
+      height: 100,
+      marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })],
+      use: [a11y({ mode: 'x', title: String, value: String })],
+    }),
+  );
+  expect(group(p.el)).not.toBeNull();
+});
+
+test('table reaches the chart as a LineChart prop', () => {
+  const line = (on?: boolean) =>
+    h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false, table: on });
+  const r = mount(line(true));
+  expect(r.el.querySelector('button[aria-expanded]')).not.toBeNull();
+  r.rerender(line());
+  expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
+});
+
 test('a LineChart follows the class dark on the root with no prop change', async () => {
   const r = mount(h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100 }));
   const ink = () => [...r.el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!.style.color;
@@ -296,6 +358,17 @@ test('with no height anywhere the host fills a parent that has one, else is 300 
   mount(h(bind(chart), {}), sized);
   mount(h(bind(chart), {}));
   expect(calls.create.map(c => c.height)).toEqual([240, 300]);
+});
+
+test('a host mounted under a hidden parent fills that parent once shown', async () => {
+  const parent = host();
+  parent.style.cssText = 'height: 240px; display: none';
+  const onLayout = vi.fn();
+  const r = mount(h(LineChart<Row[]>, { data: rows(() => 0.5), onLayout }), parent);
+  parent.style.display = '';
+  await settle();
+  expect(heightOf(r.el)).toEqual([240, '240px']);
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ height: 240 });
 });
 
 test('the fallback gives way to a class or id added later, comes back when the id goes and when the height prop goes', async () => {
@@ -1145,6 +1218,25 @@ test('children given while the chart has no room or failed to mount show once it
   near(spot(failed.el, 'b'), [100, 50]);
 });
 
+test('without a 2D context a hidden chart with a numeric size waits for its parent to show', async () => {
+  const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  onTestFinished(() => spy.mockRestore());
+  const hidden = host();
+  hidden.style.display = 'none';
+  const onLayout = vi.fn();
+  const data = [{ name: 'a', visits: 1 }];
+  const r = mount(
+    h(BarChart<typeof data>, { data, x: 'name', y: 'visits', width: 400, height: 200, onLayout }),
+    hidden,
+  );
+  await settle();
+  expect(onLayout).not.toHaveBeenCalled();
+  hidden.style.display = '';
+  await settle();
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
+  expect(canvasOf(r.el).style.width).toBe('400px');
+});
+
 test('children for another frame, given as the chart loses its room, wait for the layout of that frame', async () => {
   const round = {
     marks: [arcs({ values: [1, 2], colors: ['#ff0000', '#0000ff'] })],
@@ -1348,4 +1440,154 @@ test('a chart whose own component comes through lazy() mounts once when it resol
   expect([r.container.querySelector('p'), r.el.querySelectorAll('canvas').length]).toEqual([null, 1]);
   expect([n.made, n.gone, messages()]).toEqual([1, 0, []]);
   expect(n.paints).toBeGreaterThan(0);
+});
+
+const ref = () => createRef<ChartRef>();
+const two = [
+  { x: 0, a: 0.2, b: 0.8 },
+  { x: 10, a: 0.2, b: 0.8 },
+];
+const swatchAt = (el: HTMLElement, png: Awaited<ReturnType<typeof decode>>) => {
+  const swatch = [...el.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
+  const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
+  return png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2);
+};
+
+test('a ref on LineChart and on Plot gives an object toBlob exports a PNG of the chart from', async () => {
+  const line = ref();
+  mount(
+    h(LineChart<Row[]>, {
+      ref: line,
+      data: rows(() => 0.5),
+      x: 'x',
+      y: 'a',
+      width: 100,
+      height: 100,
+      ...look,
+    }),
+  );
+  expect(red((await decode(await toBlob(line.current, { scale: 1 }))).at(50, 50))).toBe(true);
+  const plotted = ref();
+  mount(
+    h(Plot, {
+      ref: plotted,
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      marks: [dots({ x: [0], y: [0], r: [50], color: '#0000ff' })],
+    }),
+  );
+  expect((await decode(await toBlob(plotted.current, { scale: 1 }))).at(50, 50)).toEqual([0, 0, 255, 255]);
+});
+
+test('a Plot given a new key gives a new ref, and the object of the old one rejects', async () => {
+  const at = ref();
+  const view = (key: number) => h(Plot, { key, ref: at, width: 100, height: 100, marks: [] });
+  const r = mount(view(1));
+  const first = at.current!;
+  r.rerender(view(2));
+  expect(at.current).not.toBe(first);
+  await expect(toBlob(at.current, { scale: 1 })).resolves.toBeInstanceOf(Blob);
+  await expect(toBlob(first)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+});
+
+test("an easy chart's ref stays one object across a data update and a legend toggle, and exports the chart rebuilt", async () => {
+  const at = ref();
+  const view = (data: typeof two, legend: boolean) =>
+    h(LineChart<typeof two>, {
+      ref: at,
+      data,
+      x: 'x',
+      y: ['a', 'b'],
+      width: 300,
+      height: 200,
+      colors: ['#ff0000', '#0000ff'],
+      legend,
+      animate: false,
+    });
+  const r = mount(view(two, false));
+  const first = at.current;
+  r.rerender(view([...two], false));
+  expect(at.current).toBe(first);
+  const before = toBlob(at.current, { scale: 1 });
+  r.rerender(view(two, true));
+  expect(at.current).toBe(first);
+  const png = await decode(await toBlob(at.current, { scale: 1 }));
+  expect(swatchAt(r.el, png)).toEqual([255, 0, 0, 255]);
+  expect(swatchAt(r.el, await decode(await before))).not.toEqual([255, 0, 0, 255]);
+});
+
+test('a callback ref that exports the moment it gets the object exports the committed props, at mount and as a new callback on update', async () => {
+  let made: Promise<Blob> | undefined;
+  const view = (color: string) =>
+    h(LineChart<Row[]>, {
+      ref: (at: ChartRef | null) => {
+        if (at) made = toBlob(at, { scale: 1 });
+      },
+      data: rows(() => 0.5),
+      x: 'x',
+      y: 'a',
+      width: 100,
+      height: 100,
+      ...look,
+      colors: [color],
+    });
+  const r = mount(view('#ff0000'));
+  expect(red((await decode(await made!)).at(50, 50))).toBe(true);
+  r.rerender(view('#0000ff'));
+  const [R, G, B] = (await decode(await made!)).at(50, 50);
+  expect([R! < 120, G! < 120, B! > 200]).toEqual([true, true, true]);
+});
+
+test('the ref holds one symbol and no keys, and its function returns the host element, nothing with destroy', () => {
+  const at = ref();
+  const r = mount(
+    h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a', width: 100, height: 100 }),
+  );
+  const object = at.current!;
+  expect(Object.keys(object)).toEqual([]);
+  const symbols = Object.getOwnPropertySymbols(object);
+  expect(symbols).toEqual([Symbol.for('swiftplot.chart')]);
+  const found = (object as unknown as Record<symbol, () => unknown>)[symbols[0]!]!();
+  expect(found).toBe(r.el);
+  expect(found).not.toHaveProperty('destroy');
+});
+
+test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {
+  const at = ref();
+  await expect(toBlob(at.current)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  const r = render(
+    h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a', width: 100, height: 100 }),
+  );
+  const kept = at.current;
+  r.unmount();
+  expect(at.current).toBeNull();
+  await expect(toBlob(at.current)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  await expect(toBlob(kept)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  expect(() =>
+    renderToString(h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a' })),
+  ).not.toThrow();
+});
+
+test('a first mount that fails into onError leaves a ref that rejects as not mounted; props that work then export', async () => {
+  const at = ref();
+  const onError = vi.fn();
+  const view = (y: string) =>
+    h(LineChart<Row[]>, {
+      ref: at,
+      data: rows(() => 0.5),
+      x: 'x',
+      y: y as 'a',
+      width: 100,
+      height: 100,
+      onError,
+      ...look,
+    });
+  const r = mount(view('nope'));
+  expect(onError).toHaveBeenCalledOnce();
+  const first = at.current;
+  await expect(toBlob(first)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  r.rerender(view('a'));
+  expect(at.current).toBe(first);
+  expect(red((await decode(await toBlob(first, { scale: 1 }))).at(50, 50))).toBe(true);
 });

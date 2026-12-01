@@ -1,7 +1,8 @@
 import { scale } from '../scale.js';
-import { textWidth } from '../text.js';
+import { numberText, textWidth } from '../text.js';
 import type { Col, Label, Mark, View } from '../types.js';
 import { TURN } from './common.js';
+import { Path } from '../blank.js';
 
 /**
  * A radar chart for a polar frame: `marks: radar({ axes, series })`. It gives one mark for the
@@ -69,7 +70,7 @@ export function radar(o: RadarOptions): Mark[] {
     return [...best].filter(i => i >= 0);
   };
   const ring = (cx: number, cy: number, far: (i: number) => number, spokes: number[]) => {
-    const path = new Path2D();
+    const path = new Path();
     for (const i of spokes) path.lineTo(cx + toward(i)[0] * far(i), cy + toward(i)[1] * far(i));
     path.closePath();
     return path;
@@ -88,7 +89,7 @@ export function radar(o: RadarOptions): Mark[] {
       const { ticks } = scale([0, hi], [0, hi], { length: r / dpr, horizontal: false });
       // The rim is drawn and given its value even where it has been thinned out of the ticks.
       const rings = [...new Set([...ticks.filter(t => t > 0), hi])];
-      const lines = new Path2D();
+      const lines = new Path();
       const spokes = drawn(r);
       for (const t of rings) lines.addPath(ring(cx, cy, () => (t / hi) * r, spokes));
       for (const i of spokes) {
@@ -106,7 +107,7 @@ export function radar(o: RadarOptions): Mark[] {
         labels.push({
           x,
           y,
-          text: String(t),
+          text: numberText(view.locale)(t),
           align: 'start',
           color: view.theme.muted,
           priority: t === hi ? 0.5 : 0,
@@ -142,9 +143,19 @@ export function radar(o: RadarOptions): Mark[] {
         const { cx, cy, r } = disc(view);
         const far = (i: number) => (Math.min(worth(s.values[i]), hi) / hi) * r;
         const at = (i: number) => [cx + toward(i)[0] * far(i), cy + toward(i)[1] * far(i)] as const;
+        const corner = (row: number, distance: number) => {
+          const [x, y] = at(row);
+          return {
+            x: (x - left) / width,
+            y: 1 - (y - top) / height,
+            distance,
+            row,
+            value: s.values[row] ?? NaN,
+          };
+        };
         const spokes = drawn(r, far);
         const shape = ring(cx, cy, far, spokes);
-        const corners = new Path2D();
+        const corners = new Path();
         for (const i of spokes) {
           corners.moveTo(...at(i));
           corners.arc(...at(i), 2 * dpr, 0, TURN);
@@ -168,15 +179,12 @@ export function radar(o: RadarOptions): Mark[] {
               const d = Math.hypot(px - x / dpr, py - y / dpr);
               if (d <= near) [row, near] = [i, d];
             }
-            if (row < 0) return null;
-            const [x, y] = at(row);
-            return {
-              x: (x - left) / width,
-              y: 1 - (y - top) / height,
-              distance: near,
-              row,
-              value: s.values[row] ?? NaN,
-            };
+            return row < 0 ? null : corner(row, near);
+          },
+          row(i) {
+            if (!r || !(i >= 0 && i < n)) return null;
+            const [px, py] = at(i);
+            return { ...corner(i, 0), px: px / dpr, py: py / dpr };
           },
         };
       },

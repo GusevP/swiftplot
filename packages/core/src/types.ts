@@ -15,6 +15,7 @@ export type View = {
   dpr: number;
   ctx: CanvasRenderingContext2D;
   theme: Theme;
+  locale?: Options['locale'];
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -39,6 +40,8 @@ export type Label = {
   x: number;
   y: number;
   text: string;
+  /** The font size as a multiple of the chart's; 1 by default. */
+  scale?: number;
   /** Which edge of the text sits at x; 'center' by default. */
   align?: 'start' | 'center' | 'end';
   color?: string;
@@ -67,7 +70,12 @@ export type Prepared = {
    * at a point, reports `max` as its distance, so a point within reach wins over it.
    */
   hit?(px: number, py: number, max: number): Hit | null;
+  /** Row i as hit() reports it, at distance 0, with px and py a CSS pixel inside its shape; null where hit() never gives it. */
+  row?(i: number): Placed | null;
 };
+
+/** A hit with a CSS pixel, relative to the chart, inside what was hit. */
+export type Placed = Hit & { px: number; py: number };
 
 export type GlLayer = {
   gl: WebGL2RenderingContext;
@@ -125,6 +133,11 @@ export type Mark = {
    * `straight` asks for a smooth curve as drawn where its rows share a pixel column: straight.
    */
   sampleAtX?(x: number, straight?: boolean): number | Sample | undefined;
+  /**
+   * The mark's rows in the space sampleAtX answers in: their x, ascending, and what row i shows, read as a sample is.
+   * `row` is the index Internals.row() and hits know row i by, when it is not i.
+   */
+  rows?: { x: Col; at(i: number): number | Sample | undefined; row?(i: number): number };
   /** A chart has dropped the mark; `layer` is that chart's, so only what was made for it is freed. */
   release?(layer: GlLayer | null): void;
   /**
@@ -174,9 +187,15 @@ export type Axis = {
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
-   * called; and the room there is for ticks. It runs again whenever that room may have changed.
+   * called; the room there is for ticks; and the chart's text for a number, for an axis with no `format` of its
+   * own. It runs again whenever that room may have changed.
    */
-  scale?(axis: Axis, extent: () => [number, number], room?: Room): Resolved;
+  scale?(
+    axis: Axis,
+    extent: () => [number, number],
+    room?: Room,
+    number?: (value: number) => string,
+  ): Resolved;
   /**
    * Which marks the extent is taken from: those shown (the default), or all of them, hidden or not.
    * 'window', on a y axis with an automatic domain, takes it from the shown marks inside the x window
@@ -267,6 +286,12 @@ export type Options = {
    * the labelled marks. The data itself is not exposed.
    */
   description?: string;
+  /**
+   * The locale numbers are written in, as `Intl.NumberFormat` takes it: the ticks of a linear or log() axis, the shares
+   * arcs() and funnel() write, the rings of radar() and the ends of a legend's colour strip. Dates and an axis's own
+   * `format` are left as they are. Left out, they are written as `String` writes them, and shares as a whole percent.
+   */
+  locale?: string | readonly string[];
   /** Opacity multiplier for every other group while one is focused. @default 1 */
   dim?: number;
   /** `light` when left out. Replaced by another object, CSS variables are read again, and the chart is restyled if a colour changed. */
@@ -315,9 +340,9 @@ export type Options = {
    */
   onLayout?(layout: Layout): void;
   /**
-   * Called as the user's pointer moves over the plot, and when what is under it at rest changes, such as
-   * after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark that answers no
-   * pointer, such as a line, gives a null hit. Nothing is called twice for the same pointer and hit.
+   * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
+   * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
+   * that answers no pointer, such as a line, gives a null hit. Nothing is called twice for the same pointer and hit.
    */
   onHover?(hover: Hover | null): void;
 };
@@ -387,6 +412,7 @@ export type Internals = {
   size(): { width: number; height: number };
   margin(): Margin;
   theme(): Theme;
+  locale(): Options['locale'];
   /** A CSS colour with its variables resolved, as the canvas draws it. */
   color(css: string): string;
   xPx(x: number): number;
@@ -424,6 +450,15 @@ export type Internals = {
   /** Runs every feature's update() and then reports the hover to the app, for a change under a resting pointer that the chart cannot see, such as the end of a drag. */
   sync(): void;
   hit(px: number, py: number, max: number): (Hit & { mark: Mark }) | null;
+  /** Row i of a shown mark by index, so rows that share a pixel are each reached; null when it is not drawn. */
+  row(mark: Mark, i: number): Placed | null;
+  /**
+   * The point the keys chose, set by the feature that steps through rows: until the user's pointer next moves it wins
+   * over both pointers in the tooltip, the dimming and onHover. Asked each time, it gives null while its row is not drawn.
+   */
+  keyed?:
+    | (() => { mark: Mark; row: number; px: number; py: number; hit: (Hit & { mark: Mark }) | null } | null)
+    | null;
   /** The app's `pointer`, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
   pointer(): { x: number; y?: number } | null;
   /**

@@ -2,6 +2,7 @@ import { glLayer, program, rgba } from '../gl.js';
 import type { Col, GlLayer, Mark, Prepared, View } from '../types.js';
 import { base } from './common.js';
 import type { Common } from './common.js';
+import { Path } from '../blank.js';
 
 /** A dot at each point, each with its own radius. */
 export type DotsOptions = Common & {
@@ -49,9 +50,18 @@ export function dots(o: DotsOptions): Mark {
   const overhang = reach + (o.ring ?? 0) / 2;
 
   // ponytail: linear scan per pointer move, fine at 100k points; a grid index when it shows in a profile.
-  const hit =
-    ({ ox, kx, oy, ky, dpr, left, top, width, height }: View): Prepared['hit'] =>
-    (px, py, max) => {
+  const answers = ({
+    ox,
+    kx,
+    oy,
+    ky,
+    dpr,
+    left,
+    top,
+    width,
+    height,
+  }: View): Pick<Prepared, 'hit' | 'row'> => ({
+    hit(px, py, max) {
       let best = max ** 2;
       let at = -1;
       for (let i = 0; i < n; i++) {
@@ -62,7 +72,14 @@ export function dots(o: DotsOptions): Mark {
         if (d < best) [best, at] = [d, i];
       }
       return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at };
-    };
+    },
+    row(i) {
+      const cx = ox + x[i]! * kx;
+      const cy = oy - y[i]! * ky;
+      if (!(cx >= left && cx <= left + width && cy >= top && cy <= top + height)) return null;
+      return { x: x[i]!, y: y[i]!, distance: 0, row: i, px: cx / dpr, py: cy / dpr };
+    },
+  });
 
   const prepareGl = (view: View, layer: GlLayer): Prepared => {
     const { gl } = layer;
@@ -126,7 +143,7 @@ export function dots(o: DotsOptions): Mark {
         gl.uniform4f(u.color, r2!, g2!, b2!, a2);
         for (const i of rows) gl.drawArrays(gl.POINTS, i, 1);
       },
-      hit: hit(view),
+      ...answers(view),
     };
   };
 
@@ -145,7 +162,7 @@ export function dots(o: DotsOptions): Mark {
         path.moveTo(px + radius, py);
         path.arc(px, py, radius, 0, TAU);
       };
-      const path = new Path2D();
+      const path = new Path();
       for (let i = 0; i < n; i++) circle(path, i);
       const fill = (shape: Path2D, a: number) => {
         ctx.globalAlpha = alpha * a;
@@ -160,13 +177,13 @@ export function dots(o: DotsOptions): Mark {
         paint(a, row, rest = 1) {
           if (row === undefined) return fill(path, a);
           fill(path, a * rest);
-          const one = new Path2D();
+          const one = new Path();
           circle(one, row);
           fill(one, a);
         },
         select(rows, outline) {
-          const some = new Path2D();
-          const edge = new Path2D();
+          const some = new Path();
+          const edge = new Path();
           for (const i of rows) {
             circle(some, i);
             circle(edge, i, ((o.ring ?? 0) / 2) * dpr);
@@ -180,7 +197,7 @@ export function dots(o: DotsOptions): Mark {
           ctx.stroke(edge);
           ctx.restore();
         },
-        hit: hit(view),
+        ...answers(view),
       };
     },
     gl: o.ring ? undefined : { layer: glLayer, from: GL_FROM, prepare: prepareGl },
