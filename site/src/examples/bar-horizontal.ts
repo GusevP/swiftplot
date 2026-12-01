@@ -18,6 +18,6 @@ export default example({
   notes: [
     'horizontal: true lays the bars down: the first category at the top, the values along the bottom.',
     'xAxis then styles the values and yAxis the categories; the up and down arrows step the categories.',
-    'A value is written inside its bar where it fits, else beside it; a stack gets its total beside it.',
+    'A value is written inside its bar where it fits, else beside it; a stack gets its total beside it, either one inside where beside would leave the plot.',
   ],
 });

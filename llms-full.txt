@@ -102,8 +102,8 @@ Every chart takes:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names fit before every other one is dropped. `false` hides it: no ticks, tick text or title, and the marks placed as when it is shown |
-| `yAxis` | `false \| { label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text, title or grid lines, and the marks placed as when it is shown |
+| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown, the plot growing into the room unless `margin` sets that side |
+| `yAxis` | `false \| { label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no ticks, tick text or title, its grid lines too except on horizontal bars, and the same domain as when it is shown, the plot growing into the room unless `margin` sets that side |
 | `grid` | `boolean` | default `true`: the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
 | `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given |
@@ -124,7 +124,7 @@ Every chart takes:
 | `join` | `boolean` | line and area only: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
-| `text` | `boolean \| (value, source) => string` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none |
+| `text` | `boolean \| (value, source) => string` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
 | `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it |
@@ -648,8 +648,10 @@ Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2
 
 Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
 unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`. `rotate` on `x`, on any
-scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal (`[0, 0]`) or not finite
-(`[0, Math.max()]` over no values) spans one unit from the finite end, `[0, 1]`, on `bare()` as on a linear axis.
+scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal or not finite
+runs one unit up from its finite end, or from 0 when neither is, on `bare()` as on a linear axis: `[0, 0]` and
+`[0, Math.max()]` give `[0, 1]` and `[5, 5]` gives `[5, 6]`; an end that adding one does not change, such as `1e300`,
+is widened by half its size instead.
 Helpers: `bin(values, count)` for histograms, `cumulate(values, out?)` for running totals, `stack(series)`, `bands(n, { slot, of })`,
 `fiveNumbers(groups)`, `fromTree(tree)`, `fromLinks(links)`, `gradient(from, to, direction)`,
 `sequential({ stops })`.

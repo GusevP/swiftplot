@@ -5,7 +5,8 @@ import { example } from './define';
 export default example({
   id: 'bar-rotated',
   title: 'Long names on a turned axis',
-  summary: 'Staff in ten made-up departments with long names, the names turned so that every one is shown.',
+  summary:
+    'Staff in ten made-up departments with long names, the names turned so that every one can be shown.',
   group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
@@ -23,7 +24,7 @@ export default example({
   ],
   notes: [
     'xAxis.rotate turns the tick text by -90 to 90 degrees, each label ending at its tick.',
-    'The labels are turned before they are thinned, so names too wide to stand side by side all fit.',
-    'At 0 every other name is dropped once they collide. The bottom margin grows to fit the turned names.',
+    'The labels are turned before they are thinned, so names too wide to stand side by side can all fit; a plot too narrow for the turned names still drops some.',
+    'At 0 names are dropped once they collide. The bottom margin grows to fit the turned names.',
   ],
 });
