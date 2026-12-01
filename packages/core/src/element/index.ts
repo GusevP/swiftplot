@@ -32,13 +32,16 @@ const make = () =>
     static observedAttributes = ['spec'];
     static #kinds = new Map<string, Kind>();
     static #waiting = new Set<SwiftPlot>();
+    static #warned = new Set<string>();
 
     static register(kinds: Readonly<Record<string, Kind>>) {
       for (const [name, kind] of Object.entries(kinds)) {
         const had = SwiftPlot.#kinds.get(name);
-        if (had && had !== kind)
+        if (had && had !== kind) {
+          if (SwiftPlot.#warned.has(name)) continue;
+          SwiftPlot.#warned.add(name);
           console.warn(`swift-plot: "${name}" is already registered with another function, which stays`);
-        else SwiftPlot.#kinds.set(name, kind);
+        } else SwiftPlot.#kinds.set(name, kind);
       }
       for (const el of SwiftPlot.#waiting) if (SwiftPlot.#kinds.has(el.#wanted!.chart)) el.#draw();
     }
@@ -51,6 +54,8 @@ const make = () =>
     #shown: Spec | undefined;
     #slot = this.ownerDocument.createElement('slot');
     #upgrading = false;
+    #connected = false;
+    #draws = 0;
 
     constructor() {
       super();
@@ -89,10 +94,12 @@ const make = () =>
     }
 
     connectedCallback() {
+      this.#connected = true;
       this.#draw();
     }
 
     disconnectedCallback() {
+      this.#draws++;
       SwiftPlot.#waiting.delete(this);
       this.#drop();
     }
@@ -107,7 +114,8 @@ const make = () =>
 
     #draw() {
       const want = this.#wanted;
-      if (!want || !this.isConnected) return;
+      // Before connectedCallback, an upgrade still has it to come: drawing now would draw twice.
+      if (!want || !this.#connected || !this.isConnected) return;
       SwiftPlot.#waiting.delete(this);
       const kind = SwiftPlot.#kinds.get(want.chart);
       if (!kind) {
@@ -118,16 +126,24 @@ const make = () =>
           ),
         );
       }
+      // An onLayout or onHover the chart calls may set another spec or remove the element.
+      const draw = ++this.#draws;
+      const live = () => draw === this.#draws;
       try {
         if (kind === this.#kind) {
           const easy = this.#easy!;
+          const applied = this.#applied;
+          // A spec set from a callback during this update must also clear the keys this one sets.
+          this.#applied = { ...applied, ...want.props };
           // The controller keeps live state for a key left out, and skips one equal to what it last sent.
           easy.update({ hidden: undefined, view: undefined } as never);
+          if (!live()) return;
           easy.update({
-            ...Object.fromEntries(Object.keys(this.#applied).map(k => [k, undefined])),
+            ...Object.fromEntries(Object.keys(applied).map(k => [k, undefined])),
             ...RESET,
             ...want.props,
           } as never);
+          if (!live()) return;
         } else {
           const host = this.shadowRoot!.appendChild(this.ownerDocument.createElement('div'));
           host.style.height = '100%';
@@ -138,6 +154,11 @@ const make = () =>
             host.remove();
             throw e;
           }
+          if (!live()) {
+            easy.destroy();
+            host.remove();
+            return;
+          }
           this.#drop();
           [this.#easy, this.#kind, this.#host] = [easy, kind, host];
           easy.overlay.append(this.#slot);
@@ -145,7 +166,7 @@ const make = () =>
         this.#applied = want.props;
         this.#shown = want;
       } catch (e) {
-        this.#wanted = this.#shown;
+        if (live()) this.#wanted = this.#shown;
         this.#fail(e as Error);
       }
     }
@@ -171,6 +192,11 @@ const make = () =>
 export function define(kinds: Readonly<Record<string, Kind>>): void {
   const registry = globalThis.customElements;
   if (!registry) return;
-  if (!registry.get(TAG)) registry.define(TAG, make());
-  (registry.get(TAG) as unknown as { register(kinds: Readonly<Record<string, Kind>>): void }).register(kinds);
+  const defined = registry.get(TAG) as unknown as
+    | { register(kinds: Readonly<Record<string, Kind>>): void }
+    | undefined;
+  if (defined) return defined.register(kinds);
+  const made = make();
+  made.register(kinds);
+  registry.define(TAG, made);
 }

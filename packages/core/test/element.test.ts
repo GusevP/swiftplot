@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { barChart, lineChart, pieChart } from '../src/charts/index.js';
-import { define, type Spec } from '../src/element/index.js';
+import { define, type Kind, type Spec } from '../src/element/index.js';
 import { toBlob } from '../src/index.js';
 import { decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
 import fixtures from './schema-fixtures.json';
@@ -49,17 +49,27 @@ function reference(chart: typeof lineChart, props: Record<string, unknown>) {
   return url;
 }
 
-test('set before define, the property wins over the attribute in either order and is picked up', () => {
+test('set before define, the property wins over the attribute in either order and is picked up, drawn once with no error', () => {
   expect(customElements.get('swift-plot')).toBeUndefined();
   const [first, second, alone] = [element(), element(), element(false)];
+  const errors = [first, second, alone].flatMap(errorsOf);
+  const updates: ReturnType<typeof vi.fn>[] = [];
+  const counted: Kind = (el, props) => {
+    const c = lineChart(el, props);
+    updates.push(vi.spyOn(c, 'update'));
+    return c;
+  };
   const [shown, other] = [line({ colors: ['#ff0000', '#0000ff'] }), line({ colors: ['#00aa00', '#aa00aa'] })];
   (first as { spec?: Spec }).spec = shown;
   first.setAttribute('spec', JSON.stringify(other));
   second.setAttribute('spec', JSON.stringify(other));
   (second as { spec?: Spec }).spec = shown;
   (alone as { spec?: Spec }).spec = shown;
-  define({ line: lineChart });
+  define({ line: counted });
   document.body.append(alone);
+  expect(errors).toEqual([]);
+  expect(updates).toHaveLength(3);
+  for (const update of updates) expect(update).not.toHaveBeenCalled();
   const want = reference(lineChart, shown.props);
   for (const el of [first, second, alone]) {
     expect(el.spec).toBe(shown);
@@ -278,6 +288,8 @@ test('define() again adds kinds, and a name given another function keeps the fir
   define({ first: lineChart });
   define({ second: barChart });
   define({ first: barChart });
+  define({ first: barChart });
+  define({ first: pieChart as never });
   expect(warn).toHaveBeenCalledTimes(1);
   const [a, b] = [element(), element()];
   a.spec = { chart: 'first', props: base };
@@ -353,4 +365,51 @@ test('swiftplot/element/all registers the sixteen kinds, and each draws its sche
     expect(errors, spec.chart).toEqual([]);
     expect(canvasOf(el), spec.chart).not.toBeNull();
   }
+});
+
+const once = (f: () => void) => {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    f();
+  };
+};
+
+test('a spec whose first onLayout sets a newer spec shows the newer one, on a first draw and on a change of kind', () => {
+  define({ bar: barChart });
+  const next = line({ colors: ['#ff0000', '#0000ff'] });
+  for (const before of [undefined, line()]) {
+    const el = element();
+    if (before) el.spec = before;
+    el.spec = { chart: 'bar', props: { ...base, onLayout: once(() => (el.spec = next)) } };
+    expect(el.spec).toBe(next);
+    expect(el.shadowRoot!.children).toHaveLength(1);
+    expect(drawn(el)).toBe(reference(lineChart, next.props));
+  }
+});
+
+test('a spec whose first onLayout removes the element leaves no chart, on a first draw and on a change of kind', async () => {
+  define({ bar: barChart });
+  for (const before of [undefined, line()]) {
+    const el = element();
+    if (before) el.spec = before;
+    el.spec = { chart: 'bar', props: { ...base, onLayout: once(() => el.remove()) } };
+    expect(el.shadowRoot!.children).toHaveLength(0);
+    await expect(toBlob(el)).rejects.toThrow(/^toBlob: no chart is mounted$/);
+  }
+});
+
+test('an update whose onLayout sets a newer spec or removes the element is not overwritten by the older one', () => {
+  const next = line({ colors: ['#ff0000', '#0000ff'] });
+  const el = element();
+  el.spec = line();
+  el.spec = line({ legend: false, onLayout: once(() => (el.spec = next)) });
+  expect(el.spec).toBe(next);
+  expect(drawn(el)).toBe(reference(lineChart, next.props));
+
+  const gone = element();
+  gone.spec = line();
+  gone.spec = line({ legend: false, onLayout: once(() => gone.remove()) });
+  expect(gone.shadowRoot!.children).toHaveLength(0);
 });
