@@ -67,6 +67,8 @@ describe('schema.json', () => {
     expect(at('$defs/pie/properties')).not.toHaveProperty('grid');
     expect(at('$defs/bar/properties/text')).toMatchObject({ type: 'boolean' });
     expect(at('$defs/combo/properties')).not.toHaveProperty('text');
+    expect(at('$defs/bar/properties/horizontal')).toMatchObject({ type: 'boolean' });
+    expect(at('$defs/combo/properties')).not.toHaveProperty('horizontal');
   });
 
   test('the generator throws for an allowlisted prop a kind does not have', () => {

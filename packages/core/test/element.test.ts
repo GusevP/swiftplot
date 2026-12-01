@@ -815,6 +815,16 @@ test('<swift-plot> hands onClick the row of the data a bar draws as source', () 
   expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1, source: 2 });
 });
 
+test('horizontal in a bar spec lays the bars down and gives the keys to step them', () => {
+  const el = element();
+  const props = { data: [{ c: 'a', v: 7 }], x: 'c', y: 'v', animate: false, legend: false };
+  const help = 'Up and down arrows step through the rows.';
+  el.spec = { chart: 'bar', props: { ...props, horizontal: true } };
+  expect(inner(el).textContent).toContain(help);
+  el.spec = { chart: 'bar', props };
+  expect(inner(el).textContent).not.toContain(help);
+});
+
 test('text in a bar spec writes the labels the chart function writes', () => {
   const el = element();
   const props = {

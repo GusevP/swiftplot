@@ -32,6 +32,7 @@ fill line funnel radar boxPlot
 errorBars line bar scatter
 stack area bar combo
 cumulative line area bar histogram combo
+horizontal bar
 shape scatter
 r scatter
 alpha scatter

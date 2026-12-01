@@ -40,6 +40,8 @@ export type Grouped =
       cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
       /** In a table, rows of different labels with the same key share a line; without it each row has its own. */
       key?: (x: number, row: number | undefined) => number;
+      /** Whether the rows run down the chart, as lying bars' categories do: up and down arrows step them. */
+      lying?: () => boolean;
     });
 
 type Row = { text: string; color?: string };

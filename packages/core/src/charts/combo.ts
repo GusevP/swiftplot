@@ -40,6 +40,8 @@ const drawn = xy(NAME, 'combo');
 
 export const build: Build<Shown<ComboInput>> = (p, context) => {
   const { source: s, memo } = context;
+  if ((p as { horizontal?: unknown }).horizontal)
+    throw new Error(`${NAME}: horizontal does not apply, as a combo's bars stand upright`);
   if (s.length)
     for (const k of ['y', 'y2', 'series', 'errorBars'])
       if (given(p, k)) throw new Error(`${NAME}: use ${LISTED}, not ${k}`);

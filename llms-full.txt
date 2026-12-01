@@ -315,6 +315,9 @@ error about which field to use also lists the fields with their kinds and says w
 | line, bar | `errorBars.axis applies to scatterChart only` | `errorBars.axis` given | leave out `axis` |
 | scatter | `does not apply to shape 'tick'` | `ring` or a field of `r` with ticks | leave the prop out |
 | line, area, bar, scatter, combo | `takes x or y` | a rule or a zone with neither | give it `x` or `y` |
+| bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y`, or a category as its `x` | give it a number as `x` |
+| bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
+| combo | `horizontal does not apply, as a combo's bars stand upright` | `horizontal` on a combo | leave out `horizontal`, or draw a `barChart` |
 | pie, funnel, radial bars, heatmap, sankey | `there is no field of numbers for value` | no number field; often numbers held as text | convert the values with `Number()`, or name `value` |
 | histogram | `there is no field of numbers for x` | no number field; often numbers held as text | convert the values with `Number()`, or name `x` |
 | pie, funnel, radial bars, heatmap, sankey | `are all fields of numbers, so value cannot be guessed` | several number fields and no `value` | pass `value` |

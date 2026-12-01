@@ -357,6 +357,24 @@ test('table reaches the chart as a LineChart prop', async () => {
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
 });
 
+test('horizontal reaches the chart as a BarChart prop, and false stands the bars up again', async () => {
+  const horizontal = ref<unknown>('');
+  const help = 'Up and down arrows step through the rows.';
+  const r = mount(BarChart, () => ({
+    data: [{ c: 'a', v: 3 }],
+    x: 'c',
+    y: 'v',
+    width: 300,
+    height: 200,
+    animate: false,
+    horizontal: horizontal.value,
+  }));
+  expect(r.el.textContent).toContain(help);
+  horizontal.value = false;
+  await nextTick();
+  expect(r.el.textContent).not.toContain(help);
+});
+
 test('text reaches the chart as a BarChart prop: a bare attribute is true, and a function arrives uncalled', async () => {
   const text = ref<unknown>('');
   const r = mount(BarChart, () => ({

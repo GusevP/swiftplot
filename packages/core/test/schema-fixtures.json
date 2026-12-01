@@ -665,6 +665,29 @@
         "text": true,
         "yAxis": false
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "s": "p",
+            "v": 2
+          },
+          {
+            "c": "a",
+            "s": "q",
+            "v": -1
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "horizontal": true,
+        "text": true,
+        "rules": [{ "x": 1 }]
+      }
     }
   ],
   "invalid": {
@@ -722,6 +745,20 @@
       "props": {
         "data": [1, 2],
         "yAxis": true
+      }
+    },
+    "horizontal on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "m": "jan",
+            "sales": 3
+          }
+        ],
+        "x": "m",
+        "bars": "sales",
+        "horizontal": true
       }
     },
     "text on a combo": {

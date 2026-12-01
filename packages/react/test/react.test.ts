@@ -234,6 +234,17 @@ test('table reaches the chart as a LineChart prop', () => {
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
 });
 
+test('horizontal reaches the chart as a BarChart prop, and false stands the bars up again', () => {
+  const data = [{ c: 'a', v: 3 }];
+  const help = 'Up and down arrows step through the rows.';
+  const bars = (horizontal?: boolean) =>
+    h(BarChart<typeof data>, { data, x: 'c', y: 'v', width: 300, height: 200, animate: false, horizontal });
+  const r = mount(bars(true));
+  expect(r.el.textContent).toContain(help);
+  r.rerender(bars(false));
+  expect(r.el.textContent).not.toContain(help);
+});
+
 test('text reaches the chart as a BarChart prop, true or a function', () => {
   const data = [{ c: 'a', v: 3 }];
   const bars = (text?: boolean | ((v: number) => string)) =>

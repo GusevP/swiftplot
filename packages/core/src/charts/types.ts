@@ -324,8 +324,10 @@ export type BarProps<D> = Props<D> &
     text?: boolean | ((value: number, source: number | undefined) => string);
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
-    /** An upright bar from low to high over each bar, in the text colour; takes one y, and no stacked series. */
+    /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. */
     errorBars?: ErrorBars<SeriesField<D>>;
+    /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, and up and down arrows step the categories. Not with `y2`. @default false */
+    horizontal?: boolean;
   };
 type NotNumbersOrText<D> = [D] extends [readonly (infer R)[]]
   ? Exclude<Name<R>, NumberKey<R, number | string>>

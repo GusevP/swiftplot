@@ -264,6 +264,18 @@ test('types: every chart component takes a useRef<ChartRef>, whose current toBlo
   expectTypeOf(App).returns.toBeArray();
 });
 
+test('types: BarChart takes horizontal; a combo and a line take none', () => {
+  const elements = [
+    <BarChart data={[] as Row[]} y="api" horizontal />,
+    // @ts-expect-error -- a combo's bars stand upright
+    <ComboChart data={[] as Row[]} bars="api" horizontal />,
+    // @ts-expect-error -- a line has no bars
+    <LineChart data={[] as Row[]} y="api" horizontal />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf<BarChartProps<Row[]>['horizontal']>().toEqualTypeOf<boolean | undefined>();
+});
+
 test('types: BarChart takes text, true or a function of the value and the source; a combo and a line take none', () => {
   const elements = [
     <BarChart data={[] as Row[]} y="api" text />,

@@ -4,10 +4,12 @@ import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
 const KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
-const ENDS = 'Page Up and Page Down jump, Home and End go to the ends, up and down arrows change series.';
+const JUMPS = 'Page Up and Page Down jump, Home and End go to the ends';
+const ENDS = `${JUMPS}, up and down arrows change series.`;
 const HELP = {
   x: `Left and right arrows step along x, one row at a time with Shift. ${ENDS}`,
   nearest: `Left and right arrows step through the rows. ${ENDS}`,
+  lying: `Up and down arrows step through the rows. ${JUMPS}, left and right arrows change series.`,
 };
 
 /**
@@ -160,6 +162,7 @@ export function accessible(t: Grouped): Feature {
     };
     let moved: number[] = [];
     let ringX = NaN;
+    let ringY = NaN;
     const mark = (e?: PointerEvent) => {
       if (e) {
         if (!e.composedPath().includes(chart.root)) return;
@@ -171,6 +174,7 @@ export function accessible(t: Grouped): Feature {
       ring.style.display = p ? '' : 'none';
       if (!p) return;
       ringX = p.px;
+      ringY = p.py;
       Object.assign(ring.style, { left: `${p.px}px`, top: `${p.py}px`, borderColor: chart.theme().text });
       const lines = heard(p.mark, p.row);
       const text = lines.join('\n');
@@ -178,13 +182,16 @@ export function accessible(t: Grouped): Feature {
       said = text;
       tell(lines);
     };
-    const across = (list: Mark[], s: number, dir: 1 | -1, px: number) => {
+    const lying = () => rowed && !!t.lying?.();
+    // The rows of the next series nearest `to` across the steps: along x, or along y where the rows run down.
+    const across = (list: Mark[], s: number, dir: 1 | -1, to: number, down: boolean) => {
       for (let j = s + dir; j >= 0 && j < list.length; j += dir) {
         const k = list[j]!;
         let best = -1;
         let gap = Infinity;
         for (let i = 0; i < count(k); i++) {
-          const d = Math.abs((rowed ? (chart.row(k, i)?.px ?? NaN) : pos(k, i)) - px);
+          const placed = rowed ? chart.row(k, i) : null;
+          const d = Math.abs((rowed ? ((down ? placed?.py : placed?.px) ?? NaN) : pos(k, i)) - to);
           if (d < gap && drawn(k, i)) [best, gap] = [i, d];
         }
         if (best >= 0) return say(list, j, best, null, true);
@@ -211,7 +218,9 @@ export function accessible(t: Grouped): Feature {
       at = found(list);
       const s = at ? list.indexOf(at.k) : 0;
       const k = list[s]!;
-      const dir = e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'ArrowUp' ? -1 : 1;
+      const down = lying();
+      const dir =
+        e.key === 'ArrowLeft' || e.key === (down ? 'PageUp' : 'PageDown') || e.key === 'ArrowUp' ? -1 : 1;
       if (!at || e.key === 'Home' || e.key === 'End') {
         const back = e.key === 'End';
         const end = (j: number) => go(list[j]!, back ? count(list[j]!) : -1, back ? -1 : 1, 0);
@@ -219,10 +228,13 @@ export function accessible(t: Grouped): Feature {
         let to = end(j);
         while (!at && !to && ++j < list.length) to = end(j);
         if (to) say(list, j, to.row);
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      } else if (
+        down ? e.key === 'ArrowLeft' || e.key === 'ArrowRight' : e.key === 'ArrowUp' || e.key === 'ArrowDown'
+      ) {
         // A kept row the update stopped drawing has no pixel, so the series change starts from where it was last drawn.
-        const { px } = anchor(k, at.row);
-        across(list, s, dir, Number.isNaN(px) ? ringX : px);
+        const { px, py } = anchor(k, at.row);
+        const from = down ? py : px;
+        across(list, s, dir, Number.isNaN(from) ? (down ? ringY : ringX) : from, down);
       } else {
         const page = e.key === 'PageUp' || e.key === 'PageDown';
         const far = rowed ? Math.max(1, k.points / 10) : (edge - m.left) / 10;
@@ -240,6 +252,7 @@ export function accessible(t: Grouped): Feature {
     return {
       update() {
         group.setAttribute('aria-label', canvas.getAttribute('aria-label') ?? '');
+        help.textContent = lying() ? HELP.lying : HELP[t.mode];
         stepped = null;
         redraws++;
         mark();

@@ -8750,3 +8750,441 @@ test('bar labels add nothing to the data table, and the page text holds each lab
   expect(dataOf(labelled)).toEqual(dataOf(tabled()));
   for (const t of ['#10', '#20']) expect(labelled.textContent!.split(t)).toHaveLength(2);
 });
+
+const LYING = { ...BOX, legend: false, colors: [RED, BLUE] } as const;
+const SIDED = [
+  { c: 'a', v: 2 },
+  { c: 'b', v: -1 },
+];
+const isColor = (p: number[], hex: string) => near(p, [...rgb(hex), 255]);
+/** The tick labels on the left, top to bottom. */
+const leftTicks = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')]
+    .filter(d => !d.children.length && d.style.transform.startsWith('translate(-100%'))
+    .sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top))
+    .map(d => d.textContent);
+
+test('barChart horizontal lays the categories down the left, the first at the top, and the values along the bottom', () => {
+  const el = host();
+  barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', horizontal: true, xAxis: { domain: [-2, 2] } });
+  expect(isColor(pixel(el, 90, 25), RED)).toBe(true);
+  expect(isColor(pixel(el, 40, 25), RED)).toBe(false);
+  expect(isColor(pixel(el, 30, 75), RED)).toBe(true);
+  expect(isColor(pixel(el, 60, 75), RED)).toBe(false);
+
+  const upright = host();
+  barChart(upright, { ...LYING, data: SIDED, x: 'c', y: 'v', yAxis: { domain: [-2, 2] } });
+  expect(isColor(pixel(upright, 25, 10), RED)).toBe(true);
+  expect(isColor(pixel(upright, 90, 25), RED)).toBe(false);
+
+  const named = host();
+  const long = 'a category with a long name';
+  barChart(named, {
+    ...KEPT,
+    data: [
+      { c: long, v: 3 },
+      { c: 'b', v: 1 },
+      { c: 'c', v: 2 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+  });
+  expect(leftTicks(named)).toEqual([long, 'b', 'c']);
+  expect(axisTextOf(named).xTicks).toContain('2');
+});
+
+test('with horizontal, xAxis styles the values and yAxis the categories', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  barChart(el, {
+    ...KEPT,
+    data: SIDED,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    onLayout,
+    text: true,
+    xAxis: { format: v => `${v}%`, label: 'Share', domain: [-4, 4], rotate: -45 },
+    yAxis: { label: 'Team' },
+  });
+  const turned = turnedTicks(el, -45).map(d => d.textContent);
+  expect(turned).toContain('4%');
+  expect(turned).not.toContain('a');
+  expect(axisTextOf(el).xTitle).toEqual(['Share']);
+  expect(axisTextOf(el).yTitle).toEqual(['Team']);
+  expect(leftTicks(el)).toEqual(['a', 'b']);
+  expect(onLayout.mock.lastCall![0].x!.domain).toEqual([-4, 4]);
+  expect(
+    barTexts(el)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['-1%', '2%']);
+  expect(() => barChart.spec({ data: SIDED, horizontal: true, yAxis: { domain: [0, 'nice'] } })).toThrow(
+    'barChart: yAxis.domain with one open end does not apply to categories',
+  );
+  expect(() =>
+    barChart.spec({ data: SIDED, horizontal: true, xAxis: { domain: [0, 'nice'] } }),
+  ).not.toThrow();
+});
+
+test('with horizontal, series dodge with the first on top in each category, and stack lays them end to end', () => {
+  const data = [
+    { c: 'a', s: 'p', v: 1 },
+    { c: 'a', s: 'q', v: 2 },
+  ];
+  const dodged = host();
+  barChart(dodged, {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+  });
+  expect(isColor(pixel(dodged, 10, 30), RED)).toBe(true);
+  expect(isColor(pixel(dodged, 10, 70), BLUE)).toBe(true);
+  expect(isColor(pixel(dodged, 40, 70), BLUE)).toBe(true);
+  expect(isColor(pixel(dodged, 40, 30), RED)).toBe(false);
+
+  const stacked = host();
+  barChart(stacked, {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    stack: true,
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+  });
+  expect(isColor(pixel(stacked, 10, 50), RED)).toBe(true);
+  expect(isColor(pixel(stacked, 40, 50), BLUE)).toBe(true);
+  expect(isColor(pixel(stacked, 60, 50), BLUE)).toBe(true);
+  expect(isColor(pixel(stacked, 80, 50), BLUE)).toBe(false);
+});
+
+/** Whether a pixel within two CSS pixels up or down of y at x is inked in this colour, if only in part. */
+const INK = '#123456';
+const around = (el: HTMLElement, x: number, y: number, hex: string) =>
+  [-2, -1, 0, 1, 2].some(d => {
+    const p = pixel(el, x, y + d);
+    return p[3]! > 0 && rgb(hex).every((v, i) => Math.abs(p[i]! - v) <= 3);
+  });
+
+test('with horizontal, errorBars lie across the value end of their own bar, dodged or alone', () => {
+  const data = [
+    { c: 'a', s: 'p', v: 2, lo: 1, hi: 3 },
+    { c: 'a', s: 'q', v: 0.4, lo: 0.3, hi: 0.5 },
+  ];
+  const props: BarChartProps<typeof data> = {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    errorBars: { low: 'lo', high: 'hi' },
+    xAxis: { domain: [0, 4] },
+    theme: { ...light, text: INK },
+  };
+  const both = host();
+  barChart(both, props);
+  expect(around(both, 62, 30, INK)).toBe(true);
+  expect(around(both, 62, 70, INK)).toBe(false);
+  expect(around(both, 11, 70, INK)).toBe(true);
+  const alone = host();
+  barChart(alone, { ...props, hidden: ['p'] });
+  expect(around(alone, 11, 50, INK)).toBe(true);
+  expect(around(alone, 62, 50, INK)).toBe(false);
+});
+
+test('with horizontal, text sits white inside a bar it fits and beside one it does not, in the theme colour', () => {
+  const el = host();
+  barChart(el, {
+    ...TEXT_BOX,
+    data: [
+      { c: 'a', v: 100 },
+      { c: 'b', v: 2 },
+      { c: 'c', v: -100 },
+      { c: 'd', v: -2 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    text: true,
+    margin: ZERO,
+    xAxis: { domain: [-200, 200] },
+  });
+  const divs = [...el.querySelectorAll('div')].filter(
+    d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute',
+  );
+  const at = (t: string) => {
+    const d = divs.find(d => d.textContent === t)!;
+    return {
+      left: parseFloat(d.style.left),
+      right: parseFloat(d.style.left) + parseFloat(d.style.width),
+      color: d.style.color,
+      top: parseFloat(d.style.top),
+    };
+  };
+  const [big, small, below, short] = [at('100'), at('2'), at('-100'), at('-2')];
+  expect(big.right).toBeLessThanOrEqual(300);
+  expect(big.left).toBeGreaterThan(200);
+  expect(big.color).toBe('rgb(255, 255, 255)');
+  expect(small.left).toBeGreaterThan(201);
+  expect(small.color).not.toBe('rgb(255, 255, 255)');
+  expect(below.left).toBeGreaterThanOrEqual(100);
+  expect(below.right).toBeLessThan(200);
+  expect(below.color).toBe('rgb(255, 255, 255)');
+  expect(short.right).toBeLessThan(199);
+  expect(short.color).not.toBe('rgb(255, 255, 255)');
+  expect(big.top).toBeLessThan(small.top);
+  expect(small.top).toBeLessThan(below.top);
+  expect(below.top).toBeLessThan(short.top);
+});
+
+test("with horizontal, the tooltip gives the category and the bar's own value, dodged, negative or stacked", () => {
+  const data = [
+    { c: 'a', s: 'p', v: -1 },
+    { c: 'a', s: 'q', v: 2 },
+  ];
+  const dodged = host();
+  barChart(dodged, {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    xAxis: { domain: [-2, 2] },
+  });
+  hover(dodged, 40, 30);
+  expect(tipRows(dodged)).toEqual(['a · p: -1']);
+  hover(dodged, 75, 70);
+  expect(tipRows(dodged)).toEqual(['a · q: 2']);
+
+  const stacked = host();
+  const up = data.map(d => ({ ...d, v: Math.abs(d.v) }));
+  barChart(stacked, {
+    ...LYING,
+    data: up,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    stack: true,
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+  });
+  hover(stacked, 50, 50);
+  expect(tipRows(stacked)).toEqual(['a · q: 2']);
+  hover(stacked, 10, 50);
+  expect(tipRows(stacked)).toEqual(['a · p: 1']);
+});
+
+const ruled = (el: HTMLElement, hex: string) =>
+  [...el.querySelectorAll('div')].filter(d =>
+    d.style.borderLeft.endsWith('rgb(' + rgb(hex).join(', ') + ')'),
+  );
+
+test('with horizontal, an x rule and an x zone are a value line and a value band across the categories', () => {
+  const el = host();
+  barChart(el, {
+    ...LYING,
+    data: [{ c: 'a', v: 1 }],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+    rules: [{ x: 3, color: BLUE }],
+    zones: [{ x: [1, 2], color: BLUE }],
+  });
+  const [line] = ruled(el, BLUE);
+  expect([parseFloat(line!.style.left), parseFloat(line!.style.height)]).toEqual([75, 100]);
+  expect(pixel(el, 37, 95)[3]).toBeGreaterThan(0);
+  expect(pixel(el, 60, 95)[3]).toBe(0);
+  expect(pixel(el, 20, 95)[3]).toBe(0);
+});
+
+test('with horizontal, a y rule or zone and a category as x throw, and update() checks them as the first render does', () => {
+  const base = { data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', horizontal: true } as const;
+  const wrong = [
+    [{ rules: [{ y: 1 }] }, 'barChart: rules[0] takes only x, in numbers, on a horizontal chart'],
+    [
+      { zones: [{ x: [0, 1] }, { y: [0, 1] }] },
+      'barChart: zones[1] takes only x, in numbers, on a horizontal chart',
+    ],
+    [{ rules: [{ x: 'a' }] }, 'barChart: rules[0] takes only x, in numbers, on a horizontal chart'],
+    [{ zones: [{ x: [0, 'a'] }] }, 'barChart: zones[0] takes only x, in numbers, on a horizontal chart'],
+  ] as const;
+  for (const [props, message] of wrong) {
+    expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(message);
+    const c = barChart(host(), { ...base, ...BOX });
+    expect(() => c.update(props as never)).toThrow(message);
+    expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).not.toThrow();
+  }
+  const wrongTypes = () => {
+    // @ts-expect-error a rule on y takes a number
+    lineChart.spec({ data: BOTH, rules: [{ y: 'a' }] });
+  };
+  expect(wrongTypes).toBeTypeOf('function');
+});
+
+test('with horizontal, zoom and brush act on y unless given axes, and a release reports the categories brushed', async () => {
+  const data = Array.from({ length: 10 }, (_, i) => ({ c: 'c' + i, v: i + 1 }));
+  const onViewChange = vi.fn();
+  const zoomed = host();
+  barChart(zoomed, { ...LYING, data, x: 'c', y: 'v', horizontal: true, zoom: true, onViewChange });
+  await zoomIn(zoomed);
+  const view = onViewChange.mock.lastCall![0];
+  expect(view.y[1] - view.y[0]).toBeLessThan(10);
+  expect(view.x).toEqual([0, 10]);
+
+  const onBrush = vi.fn();
+  const brushed = host();
+  barChart(brushed, { ...LYING, data, x: 'c', y: 'v', horizontal: true, brush: true, onBrush });
+  drag(brushed, [50, 10], [50, 50]);
+  const range = onBrush.mock.lastCall![0];
+  expect(range.x).toEqual([0, 10]);
+  expect(range.y[0]).toBeCloseTo(4.5, 0);
+  expect(range.y[1]).toBeCloseTo(8.5, 0);
+
+  onViewChange.mockClear();
+  const along = host();
+  barChart(along, { ...LYING, data, x: 'c', y: 'v', horizontal: true, zoom: { axes: 'x' }, onViewChange });
+  await zoomIn(along);
+  expect(onViewChange.mock.lastCall![0].y).toEqual([-0.5, 9.5]);
+});
+
+test('with horizontal, the bars grow into view from the left', async () => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const el = host();
+  barChart(el, {
+    ...SIZE,
+    legend: false,
+    colors: [RED],
+    data: [{ c: 'a', v: 4 }],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+    animate: { duration: 600 },
+  });
+  vi.advanceTimersByTime(100);
+  expect(isColor(pixel(el, 5, 40), RED)).toBe(true);
+  expect(pixel(el, 95, 40)[3]).toBe(0);
+  vi.advanceTimersByTime(600);
+  expect(isColor(pixel(el, 95, 40), RED)).toBe(true);
+});
+
+test('with horizontal, onHover and onClick hits carry the row of the data as source', () => {
+  const data = [
+    { c: 'p', s: 'a', v: 1 },
+    { c: 'q', s: 'b', v: 2 },
+    { c: null, s: 'a', v: 9 },
+    { c: 'q', s: 'a', v: 3 },
+  ];
+  const hits = hitsOf((el, on) =>
+    barChart(el, { ...BOX, data, x: 'c', y: 'v', series: 's', horizontal: true, ...on }),
+  );
+  for (const h of hits) expect(data[h.source!]).toMatchObject({ s: h.group, v: h.x });
+  expect(sourcesOf(hits)).toEqual([0, 1, 3]);
+});
+
+const helpOf = (el: HTMLElement) =>
+  document.getElementById(groupOf(el).getAttribute('aria-describedby')!)!.textContent;
+const LYING_ROWS = [
+  { c: 'a', s: 'p', v: 1 },
+  { c: 'a', s: 'q', v: 4 },
+  { c: 'b', s: 'p', v: 2 },
+  { c: 'b', s: 'q', v: 5 },
+  { c: 'c', s: 'p', v: 3 },
+  { c: 'c', s: 'q', v: 6 },
+];
+
+test('with horizontal, up and down step the categories, left and right change series, and the ring sits on the bar', async () => {
+  const el = host();
+  const onHover = vi.fn();
+  barChart(el, { ...A11Y_BOX, data: LYING_ROWS, x: 'c', y: 'v', series: 's', horizontal: true, onHover });
+  expect(helpOf(el)).toBe(
+    'Up and down arrows step through the rows. Page Up and Page Down jump, Home and End go to the ends, left and right arrows change series.',
+  );
+  const ring = groupOf(el).querySelector<HTMLElement>('div[style*="border-radius"]')!;
+  groupOf(el).focus();
+  const steps = [
+    ['{ArrowDown}', ['a · p: 1']],
+    ['{ArrowDown}', ['b · p: 2']],
+    ['{ArrowRight}', ['q', 'b · q: 5']],
+    ['{ArrowUp}', ['a · q: 4']],
+    ['{ArrowLeft}', ['p', 'a · p: 1']],
+    ['{End}', ['c · p: 3']],
+    ['{PageUp}', ['b · p: 2']],
+    ['{PageDown}', ['c · p: 3']],
+  ] as const;
+  let last = Infinity;
+  for (const [key, text] of steps) {
+    await keys(key);
+    expect(said(el)).toEqual(text);
+    const { hit } = onHover.mock.lastCall![0]!;
+    expect(parseFloat(ring.style.top)).toBeCloseTo(hit.py, 0);
+    expect(parseFloat(ring.style.left)).toBeLessThan(hit.px);
+    expect(hit.py).not.toBe(last);
+    last = hit.py;
+  }
+});
+
+test('with horizontal, the data table is the one the upright chart gives', () => {
+  const tabled = (horizontal: boolean) => {
+    const el = host();
+    barChart(el, { ...A11Y_BOX, data: LYING_ROWS, x: 'c', y: 'v', series: 's', table: true, horizontal });
+    viewData(el).click();
+    return dataOf(el);
+  };
+  const upright = tabled(false);
+  expect(upright!.body.length).toBe(3);
+  expect(upright!.caption).toBe('v by c: p, q');
+  expect(tabled(true)).toEqual(upright);
+});
+
+test('with horizontal, xAxis: false hides the values and yAxis: false the categories', () => {
+  const drawn = (props: object) => {
+    const el = host();
+    barChart(el, { ...KEPT, data: SIDED, x: 'c', y: 'v', horizontal: true, ...props });
+    return { left: leftTicks(el), bottom: axisTextOf(el).xTicks };
+  };
+  const shown = drawn({});
+  expect(shown.left).toEqual(['a', 'b']);
+  expect(shown.bottom.length).toBeGreaterThan(0);
+  expect(drawn({ xAxis: false })).toEqual({ left: ['a', 'b'], bottom: [] });
+  expect(drawn({ yAxis: false })).toEqual({ left: [], bottom: shown.bottom });
+});
+
+test('horizontal throws on a combo and with y2 or y2Axis, from update() too', () => {
+  const data = [{ c: 'a', v: 1, w: 2 }];
+  expect(() => comboChart.spec({ data, x: 'c', bars: 'v', horizontal: true } as never)).toThrow(
+    "comboChart: horizontal does not apply, as a combo's bars stand upright",
+  );
+  const message = 'barChart: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis';
+  expect(() => barChart.spec({ data, x: 'c', y: 'v', y2: 'w', horizontal: true })).toThrow(message);
+  expect(() => barChart.spec({ data, x: 'c', y: 'v', y2Axis: {}, horizontal: true })).toThrow(message);
+  const c = barChart(host(), { ...BOX, data, x: 'c', y: 'v', y2: 'w' });
+  expect(() => c.update({ horizontal: true })).toThrow(message);
+});
+
+test('update() lays the bars down and stands them up again, with the keys, zoom and help text following', async () => {
+  const el = host();
+  const onViewChange = vi.fn();
+  const c = barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', zoom: true, onViewChange });
+  const upright = helpOf(el);
+  c.update({ horizontal: true });
+  expect(helpOf(el)).toContain('Up and down arrows step through the rows.');
+  await zoomIn(el);
+  expect(onViewChange.mock.lastCall![0].x).toEqual([-1, 2]);
+  c.update({ horizontal: false, view: {} });
+  expect(helpOf(el)).toBe(upright);
+  onViewChange.mockClear();
+  await zoomIn(el);
+  expect(onViewChange.mock.lastCall![0].y).toEqual([-1, 2]);
+});
