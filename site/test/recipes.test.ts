@@ -14,12 +14,16 @@ import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import schema from '../../packages/core/schema.json';
 import { ChartPart } from './recipes/chart-part';
+import { Messages } from './recipes/messages';
 import { showChart } from './recipes/show-chart';
 import { catalog, registry } from './recipes/json-render';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const recipes = { 'json-render': ['json-render.tsx'], 'ai-sdk': ['show-chart.ts', 'chart-part.tsx'] };
+const recipes = {
+  'json-render': ['json-render.tsx'],
+  'ai-sdk': ['show-chart.ts', 'chart-part.tsx', 'messages.tsx'],
+};
 const kinds = { LineChart: 'line', AreaChart: 'area', BarChart: 'bar', PieChart: 'pie' } as const;
 type Json = { [key: string]: unknown };
 const defs = schema.$defs as Record<string, Json>;
@@ -171,6 +175,50 @@ test('the AI SDK message part draws the chart of the tool output', () => {
       part: { toolCallId: '1', state: 'output-available', input: spec, output: spec },
     }),
   );
+  expect(r.el.textContent).toContain('February');
+  r.unmount();
+});
+
+test('a json-render chart that cannot draw shows its error, and the elements beside it stay', () => {
+  const spec = {
+    root: 'chart',
+    elements: {
+      chart: { type: 'LineChart', props: { data: rows, x: 'month', y: 'missing' }, children: [] },
+    },
+  };
+  const r = render(
+    h('div', null, [
+      h('p', { key: 'p' }, 'Beside the chart'),
+      h(JSONUIProvider, { key: 'chart', registry, children: h(Renderer, { spec, registry }) }),
+    ]),
+  );
+  expect(r.el.querySelector('[role=alert]')?.textContent).toContain('missing');
+  expect(r.el.textContent).toContain('Beside the chart');
+  r.unmount();
+});
+
+test('a chat message draws its showChart part, and a chart that cannot draw leaves the rest of the message', () => {
+  const part = (id: string, props: Json) => {
+    const spec = { chart: 'line', props: { data: rows, x: 'month', width: 300, height: 200, ...props } };
+    return { type: 'tool-showChart', toolCallId: id, state: 'output-available', input: spec, output: spec };
+  };
+  const r = render(
+    h(Messages, {
+      messages: [
+        {
+          id: 'm',
+          role: 'assistant',
+          parts: [
+            { type: 'text', text: 'Here are the sales.' },
+            part('1', { y: 'missing' }),
+            part('2', { y: 'sales' }),
+          ],
+        },
+      ] as never,
+    }),
+  );
+  expect(r.el.textContent).toContain('Here are the sales.');
+  expect(r.el.querySelector('[role=alert]')?.textContent).toContain('missing');
   expect(r.el.textContent).toContain('February');
   r.unmount();
 });

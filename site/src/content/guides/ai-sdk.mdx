@@ -14,7 +14,7 @@ below is a tool, `showChart`, whose input is an easy chart as JSON, and the part
 ## Install
 
 ```sh
-npm i swiftplot @swiftplot/react ai ajv
+npm i swiftplot @swiftplot/react ai @ai-sdk/react ajv
 ```
 
 ## The tool
@@ -86,7 +86,7 @@ reaches the browser:
 
 ```tsx
 import type { UIToolInvocation } from 'ai';
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import {
   AreaChart,
   BarChart,
@@ -127,24 +127,46 @@ const charts = {
 } as Record<string, ComponentType<Record<string, unknown>>>;
 
 export function ChartPart({ part }: { part: UIToolInvocation<typeof showChart> }) {
+  const [error, setError] = useState<string>();
   if (part.state !== 'output-available') return null;
+  if (error) return <p role="alert">{error}</p>;
   const Chart = charts[part.output.chart]!;
-  return <Chart {...part.output.props} />;
+  return <Chart {...part.output.props} onError={(e: unknown) => setError(String(e))} />;
 }
 ```
 
 ## Use it
 
-On the server, pass the tool to `streamText` with the others, as `tools: { showChart }`. On the page, draw the parts
-of type `tool-showChart` with `ChartPart`:
+On the server, pass the tool to `streamText` with the others, as `tools: { showChart }`. On the page, give the
+message type the tool's types, so that a part of type `tool-showChart` carries the spec, and draw those parts with
+`ChartPart`:
 
 ```tsx
-{
-  message.parts.map(part =>
-    part.type === 'tool-showChart' ? <ChartPart key={part.toolCallId} part={part} /> : null,
-  );
+import type { InferUITools, UIDataTypes, UIMessage } from 'ai';
+import { ChartPart } from './chart-part';
+import type { showChart } from './show-chart';
+
+export type ChatMessage = UIMessage<unknown, UIDataTypes, InferUITools<{ showChart: typeof showChart }>>;
+
+export function Messages({ messages }: { messages: ChatMessage[] }) {
+  return messages.map(message => (
+    <div key={message.id}>
+      {message.parts.map((part, i) =>
+        part.type === 'text' ? (
+          <p key={i}>{part.text}</p>
+        ) : part.type === 'tool-showChart' ? (
+          <ChartPart key={part.toolCallId} part={part} />
+        ) : null,
+      )}
+    </div>
+  ));
 }
 ```
 
+`useChat` from `@ai-sdk/react` takes the message type, as `const { messages } = useChat<ChatMessage>()`, and its
+messages go to `<Messages messages={messages} />`.
+
 The tool hands the spec back as its output, so the part draws once the call has run. A chart takes the width of the
-element it is in and a height of 300 pixels unless the spec gives one.
+element it is in and a height of 300 pixels unless the spec gives one. A spec can pass the schema and still not draw,
+such as one whose `y` names a field the rows do not have; the part then shows the error in the chart's place, through
+the chart's `onError`, and the rest of the conversation stays.

@@ -2,6 +2,7 @@ import { defineCatalog } from '@json-render/core';
 import { defineRegistry } from '@json-render/react';
 import { schema } from '@json-render/react/schema';
 import { AreaChart, BarChart, LineChart, PieChart } from '@swiftplot/react';
+import { useState, type ComponentType } from 'react';
 import { z } from 'zod';
 
 // z.any(), not z.unknown(): the charts' y and value take only a field whose values are numbers.
@@ -47,11 +48,19 @@ export const catalog = defineCatalog(schema, {
   actions: {},
 });
 
+type OnError = { onError?: (error: unknown) => void };
+
+function Drawn<P extends object>({ Chart, props }: { Chart: ComponentType<P & OnError>; props: P }) {
+  const [failed, setFailed] = useState<{ props: P; error: string }>();
+  if (failed?.props === props) return <p role="alert">{failed.error}</p>;
+  return <Chart {...props} onError={(e: unknown) => setFailed({ props, error: String(e) })} />;
+}
+
 export const { registry } = defineRegistry(catalog, {
   components: {
-    LineChart: ({ props }) => <LineChart {...props} />,
-    AreaChart: ({ props }) => <AreaChart {...props} />,
-    BarChart: ({ props }) => <BarChart {...props} />,
-    PieChart: ({ props }) => <PieChart {...props} />,
+    LineChart: ({ props }) => <Drawn Chart={LineChart} props={props} />,
+    AreaChart: ({ props }) => <Drawn Chart={AreaChart} props={props} />,
+    BarChart: ({ props }) => <Drawn Chart={BarChart} props={props} />,
+    PieChart: ({ props }) => <Drawn Chart={PieChart} props={props} />,
   },
 });
