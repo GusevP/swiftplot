@@ -22,6 +22,8 @@ export type BarOptions = Common & {
   gap?: number;
   /** Writes a label at the value end of each bar, from its row and value; a stack gets one, its shown members' net sum. An empty string writes none. */
   text?: (i: number, value: number) => string;
+  /** Lays the bars down: x holds the values, and with `stack` or `dodge`, y holds the categories. @default false */
+  horizontal?: boolean;
 } & (
     | ((
         | {
@@ -52,7 +54,7 @@ export type BarOptions = Common & {
         x: Col;
         /** Each bar's value. */
         y: Col;
-        /** How much of x the bars of one place take together, in data units. @default 0.8 */
+        /** How much of the category axis the bars of one place take together, in data units. @default 0.8 */
         width?: number;
       } & (
         | {
@@ -75,23 +77,26 @@ type Arranged = Common & {
   dodge?: string;
   width?: number;
   text?: BarOptions['text'];
+  horizontal?: boolean;
 };
 
 type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col };
 
 const arranged = (members: readonly Arranged[]) => {
-  const stacked = members[0]?.stack !== undefined && stack(members.map(m => m.y));
+  const lying = !!members[0]?.horizontal;
+  const values = members.map(m => (lying ? m.x : m.y));
+  const stacked = members[0]?.stack !== undefined && stack(values);
   const text = stacked && members.find(m => m.text)?.text;
   let said: Said | undefined;
   if (text) {
-    const n = members[0]!.y.length;
+    const n = values[0]!.length;
     const [at, value] = [new Float64Array(n), new Float64Array(n)];
     for (let i = 0; i < n; i++) {
       let up = 0;
       let down = 0;
       let shown = 0;
-      for (const m of members) {
-        const v = m.y[i]!;
+      for (const m of values) {
+        const v = m[i]!;
         if (!Number.isFinite(v)) continue;
         shown++;
         if (v < 0) down += v;
@@ -104,14 +109,18 @@ const arranged = (members: readonly Arranged[]) => {
   }
   return members.map((m, i) => {
     const { x, y, stack: _, dodge: __, width, ...rest } = m;
-    const [x1, x2] = bands(x, stacked ? { width } : { slot: i, of: members.length, width });
-    return stacked
-      ? make(
-          { ...rest, text: undefined, x1, x2, ...stacked[i]! },
-          y,
-          i === members.length - 1 ? said : undefined,
-        )
-      : make({ ...rest, x1, x2, y });
+    const [c1, c2] = bands(lying ? y : x, stacked ? { width } : { slot: i, of: members.length, width });
+    const value = values[i]!;
+    const layer = stacked && stacked[i]!;
+    const shape = lying
+      ? { y1: c1, y2: c2, ...(layer ? { x1: layer.y1, x2: layer.y2 } : { x: value }) }
+      : { x1: c1, x2: c2, ...(layer || { y: value }) };
+    if (!stacked) return make({ ...rest, horizontal: lying, ...shape } as BarOptions);
+    return make(
+      { ...rest, horizontal: lying, text: undefined, ...shape } as BarOptions,
+      value,
+      i === members.length - 1 ? said : undefined,
+    );
   });
 };
 
@@ -162,7 +171,10 @@ export function bar(o: BarOptions): Mark {
     ...arranged([a])[0]!,
     options: o,
     arrange: {
-      key: a.stack !== undefined ? stackKey('bar', a) : `bar:dodge:${a.dodge}`,
+      key:
+        a.stack !== undefined
+          ? stackKey(a.horizontal ? 'bar:lying' : 'bar', a)
+          : `bar:dodge:${a.horizontal ? 'lying:' : ''}${a.dodge}`,
       lay: members => arranged(members.map(k => k.options as Arranged)),
     },
   };
@@ -176,7 +188,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   // The gap comes off a bar's thickness: its width, or its height when it lies down.
-  const flat = 'x' in o && !('y' in o);
+  const flat = !!o.horizontal || ('x' in o && !('y' in o));
   const gaps = (dpr: number): [number, number] => {
     const g = Math.round((o.gap ?? 0) * dpr);
     return flat ? [0, g] : [g, 0];
@@ -216,14 +228,15 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const w = textWidth(text);
         const beside = end + out * (w + 4) * dpr;
         const room = fits(w + 8, j);
-        const inner = room || beside < left || beside > left + width;
+        // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
+        const inner = (room && !stacked) || beside < left || beside > left + width;
         const x = end + (inner ? -out : out) * 4 * dpr;
         labels.push({
           x,
           y,
           text,
           align: inner === out > 0 ? 'end' : 'start',
-          color: room ? '#fff' : undefined,
+          color: inner && room ? '#fff' : undefined,
           priority: v,
         });
       } else {
@@ -252,8 +265,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     // Top left, top right, bottom right, bottom left: the value end of a bar that starts at zero.
     const up = y2[i]! >= 0 ? [r, r, 0, 0] : [0, 0, r, r];
     const along = x2[i]! >= 0 ? [0, r, r, 0] : [r, 0, 0, r];
-    const grounded = (own.y1 ? own.y1[i] : 0) === 0;
-    path.roundRect(l, t, w, h, flat ? along : grounded ? up : r);
+    const grounded = ((flat ? x1 : own.y1)?.[i] ?? 0) === 0;
+    path.roundRect(l, t, w, h, grounded ? (flat ? along : up) : r);
   };
   const shaped = (box: Float64Array, dpr: number) => {
     if (!corner) return rects(box);
@@ -265,11 +278,11 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const upright = blended?.toward === 'down' || blended?.toward === 'up';
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
   // ponytail: linear scan per pointer move. The value end is y2, or x2 for a bar given as a
-  // single x; a horizontal bar given all four bounds still reports as a vertical one.
+  // single x or laid down with `horizontal`.
   const report = (i: number, distance: number): Hit => {
     const y1i = own.y1 ? own.y1[i]! : 0;
-    return 'x' in o
-      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i }
+    return o.horizontal || 'x' in o
+      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...(value && { value: value[i]! }) }
       : {
           x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2,
           y: y2[i]!,

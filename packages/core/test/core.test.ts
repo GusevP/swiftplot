@@ -9111,6 +9111,148 @@ function rejectsArrangedBounds() {
 }
 void rejectsArrangedBounds;
 
+test('the same columns dodged or stacked with horizontal draw the upright bars turned onto a band y, rounded at the value end', () => {
+  const [cats, a, b] = [
+    [0, 1],
+    [0.6, -0.4],
+    [0.3, 0.2],
+  ];
+  const band: Axis = { domain: [-0.5, 1.5], label: '' };
+  const value: Axis = { domain: [-1, 1], label: '' };
+  for (const way of [{ dodge: 'd' }, { stack: 's' }]) {
+    const drawn = (horizontal: boolean) => {
+      const el = host();
+      const series = (v: number[], color: string) =>
+        bar({
+          ...(horizontal ? { x: v, y: cats } : { x: cats, y: v }),
+          color,
+          radius: 6,
+          horizontal,
+          ...way,
+        } as BarOptions);
+      plot(el, {
+        ...frame,
+        x: horizontal ? value : band,
+        y: horizontal ? band : value,
+        marks: [series(a, RED), series(b, BLUE)],
+      });
+      return el;
+    };
+    const [upright, lying] = [drawn(false), drawn(true)];
+    expect([way, pixel(upright, 5, 19)[3], pixel(upright, 5, 20)[3], pixel(upright, 5, 49)]).toEqual([
+      way,
+      0,
+      0,
+      RED_PIXEL,
+    ]);
+    const points = [
+      [5, 19],
+      [5, 20],
+      [5, 49],
+    ];
+    for (let x = 2; x < 100; x += 5) for (let y = 2; y < 100; y += 5) points.push([x, y]);
+    for (const [x, y] of points) {
+      expect([way, x, y, pixel(lying, 99 - y!, 99 - x!)]).toEqual([way, x, y, pixel(upright, x!, y!)]);
+    }
+  }
+});
+
+test('a gap comes off the height of lying dodged bars, the far edge of each', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [-0.5, 0.5], label: '' },
+    marks: [RED, BLUE].map(color => bar({ x: [1], y: [0], dodge: 'd', gap: 2, horizontal: true, color })),
+  });
+  expect([47, 48, 49, 50, 87, 88].map(y => pixel(el, 50, y))).toEqual([
+    BLUE_PIXEL,
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    RED_PIXEL,
+    RED_PIXEL,
+    [0, 0, 0, 0],
+  ]);
+});
+
+test('a lying dodged or stacked bar answers hit, row and select for the bar under the pointer', () => {
+  const cases = [
+    [{ dodge: 'd' }, [30, 15], { x: 0.6, y: 1.2 }, [15, 65]],
+    [{ stack: 's' }, [50, 25], { x: 0.8, y: 1, value: 0.6 }, [55, 75]],
+  ] as const;
+  for (const [way, [px, py], hit, dimmed] of cases) {
+    const onClick = vi.fn();
+    const series = (v: number[], color: string, label: string) =>
+      bar({ x: v, y: [0, 1], horizontal: true, color, label, ...way } as BarOptions);
+    const marks = [series([0.4, 0.2], RED, 'A'), series([0.3, 0.6], BLUE, 'B')];
+    const { el, internals } = windowed({
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [-0.5, 1.5], label: '' },
+      marks,
+      onClick,
+      dim: 0.3,
+      selected: [{ id: 'B', rows: [1] }],
+    });
+    expect([pixel(el, px, py), pixel(el, px, 5)]).toEqual([BLUE_PIXEL, INK]);
+    expect(pixel(el, dimmed[0], dimmed[1])).not.toEqual(BLUE_PIXEL);
+    expect(internals.row(internals.marks()[1]!, 1)).toMatchObject({ row: 1, px, py, ...hit });
+    click(el, px, py);
+    expect(onClick.mock.calls[0]![0]).toMatchObject({ mark: marks[1], row: 1, ...hit });
+  }
+});
+
+test('a bar given four bounds and horizontal reports its value end on x, as a lying bar', () => {
+  for (const [horizontal, hit] of [
+    [true, { x: 8, y: 0.5 }],
+    [false, { x: 5, y: 0.6 }],
+  ] as const) {
+    const onClick = vi.fn();
+    const { el } = windowed({
+      marks: [bar({ x1: [2], x2: [8], y1: [0.4], y2: [0.6], horizontal, color: RED })],
+      onClick,
+    });
+    click(el, 50, 50);
+    expect(onClick.mock.calls[0]![0]).toMatchObject({ row: 0, ...hit });
+  }
+});
+
+test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, with negative and missing values', () => {
+  const anchors = {
+    dodge: [
+      [40, 55, RED_PIXEL],
+      [40, 45, [0, 0, 0, 0]],
+      [35, 17, BLUE_PIXEL],
+    ],
+    stack: [
+      [40, 45, RED_PIXEL],
+      [35, 30, BLUE_PIXEL],
+      [90, 30, [0, 0, 0, 0]],
+    ],
+  } as const;
+  for (const way of [{ dodge: 'd' }, { stack: 's' }]) {
+    const draw = (col: (...first: number[]) => Col) => {
+      const el = host();
+      const series = (v: number[], color: string) =>
+        bar({ x: col(...v), y: col(0, 1, 2), horizontal: true, gap: 2, color, ...way } as BarOptions);
+      plot(el, {
+        ...frame,
+        x: { domain: [-1, 1], label: '' },
+        y: { domain: [-1, 3], label: '' },
+        marks: [series([0.6, -0.4, NaN], RED), series([0.3, NaN, -0.5], BLUE)],
+      });
+      return el;
+    };
+    const [small, large] = [draw((...v) => v), draw(padded)];
+    expect(large.querySelectorAll('canvas')[1]!.style.display).toBe('');
+    for (const [x, y, ink] of anchors['dodge' in way ? 'dodge' : 'stack']) {
+      expect([way, x, y, pixel(small, x, y), pixel(large, x, y, 1)]).toEqual([way, x, y, ink, ink]);
+    }
+    for (let x = 2; x < 100; x += 5)
+      for (let y = 2; y < 100; y += 5)
+        expect([way, x, y, pixel(large, x, y, 1)]).toEqual([way, x, y, pixel(small, x, y)]);
+  }
+});
+
 test('update() with equal options keeps the laid-out marks, and hiding and showing frees what it lays out again', () => {
   const rows = 10_000;
   const [x, y] = [Float64Array.from({ length: rows }, (_, i) => i), new Float64Array(rows).fill(1)];
@@ -14107,6 +14249,29 @@ test('a stack gets one label, the net sum of its shown members, at the end its s
   expect(stacked(['up'])).toEqual([['net -2', 50, 65]]);
   expect(stacked(['up', 'more'])).toEqual([['net -3', 50, 65]]);
   expect(calls).toEqual([3, 2, -2, -3]);
+});
+
+test('a lying stack labels its net sum beside the end its sign points to, never inside its last member', () => {
+  const text = (_: number, v: number) => `net ${v}`;
+  const stacked = (hidden: string[]) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      width: 400,
+      x: { domain: [-20, 20], label: '' },
+      y: { domain: [-0.5, 0.5], label: '' },
+      hidden,
+      marks: [
+        bar({ x: [12], y: [0], stack: 's', horizontal: true, color: RED, label: 'up', text }),
+        bar({ x: [-8], y: [0], stack: 's', horizontal: true, color: BLUE, label: 'down', text }),
+      ],
+    });
+    return barLabels(el).map(({ text, left, color }) => [text, left, color]);
+  };
+  const near = (v: number) => expect.closeTo(v, 0);
+  expect(stacked([])).toEqual([['net 4', 324, '']]);
+  expect(stacked(['down'])).toEqual([['net 12', 324, '']]);
+  expect(stacked(['up'])).toEqual([['net -8', near(116 - textWidth('net -8')), '']]);
 });
 
 test('a lying bar labels inside its far end in white when it fits with 8 px to spare, else beside it', () => {
