@@ -2,7 +2,7 @@
 import Docs from '../layouts/Docs.astro';
 import { source } from '../data/measured';
 
-const counts = { date: '26 November 2026', unit: '1,493', library: '980', smoke: '376' };
+const counts = { date: '1 December 2026', unit: '2,342', library: '1,693', smoke: '432' };
 const intro =
   'How swiftplot was built, why it will be kept up, what stage it is at, what it does not do yet and what 1.0 needs.';
 const sections = [
@@ -37,7 +37,7 @@ const sidebar = [
   <ul>
     <li>
       {counts.unit} tests, {counts.library} of them for the library and its React and Vue wrappers, the rest for this
-      site and the release scripts.
+      site, an example app and the release scripts.
     </li>
     <li>
       {counts.smoke} browser tests that load the built site in Chromium and check that its charts draw, that nothing
@@ -71,9 +71,10 @@ const sidebar = [
   <h2 id="what-it-does-not-do-yet">What it does not do yet</h2>
   <ul>
     <li>
-      <b>Not yet checked with a screen reader.</b> Charts take the keyboard, and a live region reads the values at the
-      point the keys step to, as <a href="/guides/accessibility">Accessibility</a> describes. Their tests check the
-      page, not what VoiceOver or NVDA says, and nobody has tried them with either yet.
+      <b>Not yet tried with NVDA or JAWS.</b> Charts take the keyboard, and a live region reads the values at the
+      point the keys step to, as <a href="/guides/accessibility">Accessibility</a> describes. I have tried them with
+      VoiceOver on macOS, and it reads them. Their tests check the page, not what a screen reader says, and nobody has
+      tried them with a Windows screen reader yet.
     </li>
   </ul>
 
@@ -81,7 +82,10 @@ const sidebar = [
   <ul>
     <li>Three minor releases in a row with no breaking change to the API.</li>
     <li>Export to PNG, with the axis text drawn in. Met: <a href="/guides/export"><code>toBlob</code></a>, in 0.7.</li>
-    <li>Charts a screen reader can read: the values, not only a label.</li>
+    <li>
+      Charts a screen reader can read: the values, not only a label. Met with VoiceOver on macOS, in 0.7; NVDA and JAWS
+      are not tried yet.
+    </li>
     <li>Used in production by someone other than me.</li>
   </ul>
 </Docs>
