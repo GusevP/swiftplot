@@ -325,7 +325,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // With no layout at all (jsdom, happy-dom), the host's own size in pixels, as the framework wrappers set it from
     // width and height; a browser host measuring zero is hidden and stays so.
     const px = (s: string) =>
-      !el.ownerDocument.documentElement.clientWidth && s.endsWith('px') ? parseFloat(s) : 0;
+      ctx === blank && !el.ownerDocument.documentElement.clientWidth && s.endsWith('px') ? parseFloat(s) : 0;
     const w = o.width ?? (root.clientWidth || px(el.style.width));
     const h = o.height ?? (root.clientHeight || px(el.style.height));
     if (w === W && h === H) return false;
@@ -1401,7 +1401,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       }
       return best;
     },
-    row: (k, i) => cache.get(k)?.p.row?.(i) ?? null,
+    row: (k, i) =>
+      Number.isInteger(i) && i >= 0 && i < k.points ? (cache.get(k)?.p.row?.(i) ?? null) : null,
     pointer() {
       const p = o.pointer;
       if (!p || bare(o) || !drawable) return null;

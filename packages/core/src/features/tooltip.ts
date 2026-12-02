@@ -55,7 +55,7 @@ export const grouping = (t: TooltipOptions): Grouped =>
         mode: 'x',
         title: x => t.title(x),
         value: (y, axis, label) => t.value(y, axis, label),
-        ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+        snap: x => t.snap?.(x) ?? x,
       }
     : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) };
 

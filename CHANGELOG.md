@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A zero bar keeps its label where a fractional margin, as `--swiftplot-font-size: 11px` gives, put its rounded end a fraction of a pixel outside the plot.
+- `Internals.row` answers `null` for a negative, fractional or past-the-end row, for every mark, where `box` read another row's geometry.
+- A mode-x `tooltip` reads `snap` on every hover, so removing it after mount no longer throws and adding one takes effect.
+- A candlestick's row lookup, used by the keyboard and `a11y`, lands inside its wick at a device pixel ratio of 1 when its body is outside the plot.
+- A histogram's cumulative share with a `locale` rounds as it does without one: 23 of 160 reads 14.37% either way.
+- A hidden host in a zero-width iframe, with a 2D canvas, no longer takes its size from its inline style and reports it to `onLayout`.
+
 ## 0.8.0 - 2026-12-02
 
 - `scatterChart` zooms and pans x and y together by default, where it zoomed x alone; `zoom: { axes: 'x' }` keeps the old behaviour.

@@ -5238,6 +5238,21 @@ test("histogramChart cumulative: true holds the running count and 'share' the sh
   expect(tipRows(el)).toEqual(['< 0.5 · count: 1, 25%']);
 });
 
+test('a cumulative share reads the same with and without a locale where it rounds a tie', () => {
+  for (const [part, all, text] of [
+    [23, 160, '14.37%'],
+    [29, 800, '3.62%'],
+  ] as const) {
+    const data = Array.from({ length: all }, (_, i) => +(i >= part));
+    for (const locale of [undefined, 'en-US']) {
+      const el = host();
+      histogramChart(el, { ...BOX, data, bins: 2, cumulative: 'share', locale, yAxis: { domain: [0, 1] } });
+      hover(el, 25, 99);
+      expect(tipRows(el), `${part} of ${all} in ${locale}`).toEqual([`< 0.5 · count: ${part}, ${text}`]);
+    }
+  }
+});
+
 type Trip = { day: string; minutes: number };
 const trips = (): Trip[] => [
   { day: 'Tue', minutes: 10 },

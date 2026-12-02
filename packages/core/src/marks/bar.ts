@@ -207,6 +207,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const { dpr, left, top, width, height } = view;
     const s = view.font.size / 12;
     const half = 8 * s * dpr;
+    // A value at a domain end can land a float error past the plot's edge.
+    const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v > from + size + 1e-6;
     const fits = (w: number, j: number) =>
       w * dpr <= box[j + 2]! - box[j]! && 2 * half <= box[j + 3]! - box[j + 1]!;
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
@@ -224,9 +226,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       if (!text) continue;
       const out = at >= from === (flat ? view.kx : view.ky) >= 0 ? 1 : -1;
       if (flat) {
-        const end = Math.round(view.ox + at * view.kx);
+        const exact = view.ox + at * view.kx;
         const y = (box[j + 1]! + box[j + 3]!) / 2;
-        if (end < left || end > left + width || y < top || y > top + height) continue;
+        if (beyond(exact, left, width) || y < top || y > top + height) continue;
+        const end = Math.round(exact);
         const w = view.font.width(text);
         const beside = end + out * (w + 4 * s) * dpr;
         const room = fits(w + 8 * s, j);
@@ -242,9 +245,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           priority: v,
         });
       } else {
-        const end = Math.round(view.oy - at * view.ky);
+        const exact = view.oy - at * view.ky;
         const x = (box[j]! + box[j + 2]!) / 2;
-        if (end < top || end > top + height || x < left || x > left + width) continue;
+        if (beyond(exact, top, height) || x < left || x > left + width) continue;
+        const end = Math.round(exact);
         const y = end - out * half;
         const off = y - half < 0 || y + half > top + height;
         const room = fits(view.font.width(text), j);

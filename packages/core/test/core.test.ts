@@ -245,6 +245,25 @@ test('a fixed end that is not finite beside an open one takes the end of the dat
   expect(internals.domain().y).toEqual([13, 50]);
 });
 
+test('a half-open domain whose fixed end is not finite takes that end from the data, or spans a unit without data', () => {
+  expect(scale([NaN, 'nice'], [13, 47])).toMatchObject({ lo: 13, hi: 50 });
+  expect(scale(['data', Infinity], [13, 47])).toMatchObject({ lo: 13, hi: 47 });
+  for (const domain of [
+    [NaN, 'nice'],
+    ['data', Infinity],
+  ] as Axis['domain'][]) {
+    const on = (marks: Mark[]) => windowed({ y: { domain, label: '' }, marks }).internals.domain().y;
+    expect(on([line({ x: [2, 7], y: [13, 47], color: RED })]), String(domain)).toEqual([
+      13,
+      domain[0] === 'data' ? 47 : 50,
+    ]);
+    for (const marks of [[], [flat(5)]]) {
+      const [lo, hi] = on(marks);
+      expect([Number.isFinite(lo), Number.isFinite(hi), lo < hi], String(domain)).toEqual([true, true, true]);
+    }
+  }
+});
+
 test('the open end stays finite when padding past a fixed end would overflow', () => {
   const M = Number.MAX_VALUE;
   for (const [domain, of, lo, hi] of [
@@ -381,6 +400,15 @@ test('a chart in a container with no height stays empty, and draws once the cont
   el.style.height = '200px';
   await expect.poll(() => canvas.height).toBeGreaterThan(0);
   expect(pixel(el, 150, 100)).toEqual([255, 0, 0, 255]);
+});
+
+test('a hidden host in a zero-width iframe with a 2D context takes no size from its inline style', async () => {
+  const { iframe, el } = await framed();
+  iframe.style.width = '0';
+  el.style.cssText = 'display:none;width:400px;height:200px';
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  plot(el, { ...unsized, marks: [flat(0.5)], onLayout });
+  expect(onLayout).not.toHaveBeenCalled();
 });
 
 test('a chart created inside display: none draws once its container is shown', async () => {
@@ -815,6 +843,26 @@ test('the x tooltip lists the sample of each line at the pointer', () => {
   expect(root.innerText).toContain('S: 0.8');
   root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
   expect(root.innerText).not.toContain('x=7');
+});
+
+test('a mode-x tooltip reads snap on every hover, so one removed or added after mount applies', () => {
+  const el = host();
+  const tip: Parameters<typeof tooltip>[0] & { mode: 'x' } = {
+    mode: 'x',
+    title: x => `x=${x.toFixed(0)}`,
+    value: y => y.toFixed(1),
+    snap: () => 2,
+  };
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'S' })],
+    use: [tooltip(tip)],
+  });
+  expect(hover(el, 70, 50).innerText).toContain('x=2');
+  delete tip.snap;
+  expect(hover(el, 60, 50).innerText).toContain('x=6');
+  tip.snap = () => 4;
+  expect(hover(el, 30, 50).innerText).toContain('x=4');
 });
 
 test('a dots mark shared by two WebGL charts survives the destruction of one', () => {
@@ -12954,6 +13002,32 @@ test.each(ROW_MARKS)(
   },
 );
 
+test.each(ROW_MARKS)(
+  'the row lookup of %s is null for a negative, fractional or past-the-end row',
+  (_, options, rows) => {
+    const { chart } = internalsOf(options);
+    const mark = lastMark(chart);
+    for (const i of [-1, -2, rows[0]! + 0.5, mark.points, mark.points + 1, NaN])
+      expect(chart.row(mark, i), String(i)).toBeNull();
+  },
+);
+
+test("a candlestick's row lookup at dpr 1 lands inside its wick when its edges add up to an odd pixel", () => {
+  const was = devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
+    const { el, chart } = internalsOf({
+      marks: [
+        candlestick({ x: [5], open: [8], high: [10], low: [0.5], close: [9], width: 0.65, color: RED }),
+      ],
+    });
+    const { px, py } = chart.row(lastMark(chart), 0)!;
+    expect(pixel(el, Math.floor(px), Math.floor(py))).toEqual(RED_PIXEL);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
 test.each([2, 20_000])('two of %i dots on one pixel are each reached by their row', n => {
   const { el, chart } = internalsOf({ marks: [pile(n)] });
   expect(el.querySelectorAll('canvas').length).toBe(n > 2 ? 2 : 1);
@@ -14612,6 +14686,48 @@ test('a lying stack labels its net sum beside the end its sign points to, never 
   expect(stacked(['down'])).toEqual([['net 12', 324, '']]);
   expect(stacked(['up'])).toEqual([['net -8', near(116 - textWidth('net -8')), '']]);
 });
+
+test.each([false, true])(
+  'at an 11px font and no margin a zero bar keeps its label, upright and lying (axis titles: %s)',
+  titled => {
+    const label = titled ? 'title' : '';
+    const labelled = (options: Partial<Options>) => {
+      const el = host();
+      el.style.setProperty('--swiftplot-font-size', '11px');
+      plot(el, { width: 200, height: 150, marks: [], ...options });
+      return barLabels(el).map(l => l.text);
+    };
+    const text = () => 'zero';
+    expect(
+      labelled({
+        x: { domain: [0, 10], label },
+        y: { domain: [0, 1], label },
+        marks: [bar({ x: [5], y: [0], color: RED, text })],
+      }),
+    ).toEqual(['zero']);
+    expect(
+      labelled({
+        x: { domain: [0, 10], label },
+        y: { domain: [0, 1], label },
+        marks: [bar({ x: [0], y: [0.5], horizontal: true, color: RED, text })],
+      }),
+    ).toEqual(['zero']);
+    expect(
+      labelled({
+        x: { domain: [0, 10], label },
+        y: { domain: [0, 0.7], label },
+        marks: [bar({ x: [5], y: [0.7], color: RED, text: () => 'top' })],
+      }),
+    ).toEqual(['top']);
+    expect(
+      labelled({
+        x: { domain: [0, 0.7], label },
+        y: { domain: [0, 1], label },
+        marks: [bar({ x: [0.7], y: [0.5], horizontal: true, color: RED, text: () => 'end' })],
+      }),
+    ).toEqual(['end']);
+  },
+);
 
 test('a lying bar labels inside its far end in white when it fits with 8 px to spare, else beside it', () => {
   const w = textWidth('label');

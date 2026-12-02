@@ -86,10 +86,11 @@ export function candlestick(o: CandlestickOptions): Mark {
       const edges = bounded();
       const j = i * EDGES;
       const [l, r, high, low] = [edges[j]!, edges[j + 1]!, edges[j + 2]!, edges[j + 3]!];
-      const c = Math.round((l + r) / 2);
+      const wick = Math.max(1, Math.round(view.dpr));
+      const c = Math.round((l + r - wick) / 2);
       const at =
         inside(view, l, edges[j + 4]!, r, edges[j + 5]!) ??
-        inside(view, c, high, c + 1, Math.max(low, high + 1));
+        inside(view, c, high, c + wick, Math.max(low, high + 1));
       return at && { ...report(i, 0), ...at };
     },
   });

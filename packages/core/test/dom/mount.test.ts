@@ -181,9 +181,11 @@ test('with CanvasRenderingContext2D but no context from getContext the chart is 
   vi.stubGlobal('CanvasRenderingContext2D', class {});
   const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   const el = host();
-  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'] });
+  const onLayout = vi.fn();
+  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'], onLayout });
   expect(get).toHaveBeenCalled();
   expect(series(el)).toEqual(['a', 'b']);
+  expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
   c.destroy();
   expect(seen).toEqual([]);
 });
