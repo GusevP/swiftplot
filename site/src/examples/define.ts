@@ -123,7 +123,11 @@ export type PlotExample = Page & {
 export type Example = EasyExample | PlotExample;
 
 /** An example written by hand, where state and handlers need it: the page shows each of its files as it is and runs chart.js. */
-export type ScriptedExample = Page & { kind: 'scripted' };
+export type ScriptedExample = Page & {
+  kind: 'scripted';
+  /** Its charts follow the page's theme by themselves, so a theme switch keeps the mount and the state it holds. */
+  followsTheme?: true;
+};
 
 export type State = Record<string, unknown>;
 

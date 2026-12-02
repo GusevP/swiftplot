@@ -193,6 +193,15 @@ test('/examples/css-defaults themes both charts from one rule, and refresh() re-
   expect(await look(right)).toEqual(['rgb(131, 24, 67)', 'Georgia, serif', '14px']);
   expect(await painted(left, teal)).toBeGreaterThan(100);
   expect(await look(left)).toEqual(['rgb(30, 41, 59)', family, '12px']);
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect.poll(() => look(right)).toEqual(['rgb(251, 207, 232)', 'Georgia, serif', '14px']);
+  expect(await painted(right, pink)).toBeGreaterThan(100);
+  expect(await painted(right, teal)).toBe(0);
+  await expect.poll(() => look(left)).toEqual(['rgb(226, 232, 240)', family, '12px']);
+  expect(await painted(left, teal)).toBeGreaterThan(100);
+  await page.getByRole('button', { name: 'Light' }).click();
+  await expect.poll(() => look(right)).toEqual(['rgb(131, 24, 67)', 'Georgia, serif', '14px']);
   await demo(page).getByRole('button', { name: 'Plain again' }).click();
   await expect.poll(() => painted(right, teal)).toBeGreaterThan(100);
   expect(await look(right)).toEqual(['rgb(30, 41, 59)', family, '12px']);
