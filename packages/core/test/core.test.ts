@@ -14638,7 +14638,7 @@ test("at a 16px --swiftplot-font-size the marks' labels keep their room: bar, do
     return barLabels(el).map(l => [l.left, l.color]);
   };
   expect(lying('')).toEqual([[36 - 28, WHITE_TEXT]]);
-  expect(lying(BIG)).toEqual([[44, '']]);
+  expect(lying(BIG)).toEqual([[Math.round((40 + 4 * k) * 10) / 10, '']]);
 
   const donut = inFamily(UI, BIG);
   plot(donut, {
@@ -14685,6 +14685,63 @@ test("at a 16px --swiftplot-font-size the marks' labels keep their room: bar, do
   };
   expect(stages('')).toBe(5);
   expect(stages(BIG)).toBe(0);
+});
+
+test("at a 16px --swiftplot-font-size every mark's labels keep their scaled gap from their own line or shape, inside the plot", () => {
+  const BIG = '--swiftplot-font-size: 16px';
+  const k = 16 / 12;
+  const boxes = (options: Options) => {
+    const el = inFamily(UI, BIG);
+    plot(el, options);
+    return Object.fromEntries(
+      labelsOf(el).map(d => {
+        const [l, t] = [parseFloat(d.style.left), parseFloat(d.style.top)];
+        const [r, b] = [l + parseFloat(d.style.width), t + parseFloat(d.style.lineHeight)];
+        return [d.textContent!, { l, t, r, b }];
+      }),
+    );
+  };
+
+  // RULED's plot is 10..90 both ways: x = 2 is at 26 px and y = 5 at 50 px.
+  const upright = boxes({ ...RULED, marks: [rule({ x: 2, color: BLUE, text: 'now' })] });
+  expect(upright.now).toMatchObject({ l: expect.closeTo(26 + 4 * k, 3), t: expect.closeTo(10 + 2 * k, 3) });
+  const across = boxes({ ...RULED, marks: [rule({ y: 5, color: BLUE, text: 'goal' })] });
+  expect(across.goal).toMatchObject({ r: expect.closeTo(90 - 4 * k, 3), b: expect.closeTo(50 - k, 3) });
+
+  const zoned = boxes({ ...RULED, marks: [zone({ y1: 8, y2: 10, color: BLUE, text: 'peak' })] });
+  expect(zoned.peak).toMatchObject({ l: expect.closeTo(10 + 4 * k, 3), t: expect.closeTo(10 + 2 * k, 3) });
+
+  const leaf = boxes({
+    ...blank,
+    marks: [treemap({ nodes: ['a'], parent: [-1], value: [1], colors: [RED] })],
+  });
+  expect(leaf.a).toMatchObject({ l: expect.closeTo(0.5 + 4 * k, 3), t: expect.closeTo(0.5 + 2 * k, 3) });
+
+  // The second stage is a fifth as wide, 60 px across on a 300 px plot: its text goes beside it.
+  const stages = boxes({
+    ...blank,
+    width: 300,
+    marks: [funnel({ values: [1, 0.2], colors: [RED], text: i => (i ? 'second stage' : '1') })],
+  });
+  expect(stages['second stage']).toMatchObject({ l: expect.closeTo(150 + 30 + 8 * k, 3) });
+
+  const rings = boxes({
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [radialBars({ values: [1, 2], colors: [RED, BLUE], labels: ['one', 'two'] })],
+  });
+  expect(rings.one).toMatchObject({ r: expect.closeTo(150 - 6 * k, 3) });
+  expect(rings.two).toMatchObject({ r: expect.closeTo(150 - 6 * k, 3) });
+
+  // Nodes are 12 px thick: the first column's text starts after it, the last column's ends before it.
+  const flows = boxes({
+    ...blank,
+    width: 300,
+    marks: [sankey({ nodes: ['from', 'to'], source: [0], target: [1], value: [1], colors: [RED] })],
+  });
+  expect(flows.from).toMatchObject({ l: expect.closeTo(12 + 6 * k, 3) });
+  expect(flows.to).toMatchObject({ r: expect.closeTo(300 - 12 - 6 * k, 3) });
 });
 
 test('at a 20px --swiftplot-font-size the y and y2 titles stay inside the chart, and the root resets variant and stretch', () => {

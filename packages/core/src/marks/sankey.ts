@@ -184,7 +184,7 @@ export function sankey(o: SankeyOptions): Mark {
   const strength = (k: number, row: number | undefined, rest: number, mine: number) =>
     alpha * k * (row === undefined || along(row).has(mine) ? 1 : rest);
   // Where everything sits in a view: what both the canvas and the WebGL painting draw and hit.
-  const lay = ({ ctx, dpr, left, top, width, height }: View) => {
+  const lay = ({ ctx, dpr, left, top, width, height, font }: View) => {
     // Nodes and the gaps between them give way before they crowd out the flows: a node is at
     // most half its column's share of the width, and the gaps in the fullest column a third
     // of the height.
@@ -234,10 +234,11 @@ export function sankey(o: SankeyOptions): Mark {
       return path;
     };
     const labels: Label[] = [];
+    const pad = ((6 * font.size) / 12) * dpr;
     for (let i = 0; o.text !== false && i < n; i++) {
       const last = column[i] === columns.length - 1 && columns.length > 1;
       labels.push({
-        x: last ? x[i]! - 6 * dpr : x[i]! + thick + 6 * dpr,
+        x: last ? x[i]! - pad : x[i]! + thick + pad,
         y: y[i]! + (size[i]! * scale) / 2,
         text: named(i),
         align: last ? 'end' : 'start',

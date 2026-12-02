@@ -141,10 +141,11 @@ export function treemap(o: TreemapOptions): Mark {
       for (const i of o.text === false ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
         const [x, y, w, h] = box(i);
-        if (!text || (font.width(text) + 8) * dpr > w || ((20 * font.size) / 12) * dpr > h) continue;
+        const k = (font.size / 12) * dpr;
+        if (!text || font.width(text) * dpr + 8 * k > w || 20 * k > h) continue;
         labels.push({
-          x: x + 4 * dpr,
-          y: y + ((10 * font.size) / 12) * dpr,
+          x: x + 4 * k,
+          y: y + 10 * k,
           text,
           align: 'start',
           color: '#fff',

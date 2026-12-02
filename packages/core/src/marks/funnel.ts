@@ -60,7 +60,8 @@ export function funnel(o: FunnelOptions): Mark {
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
     prepare({ ctx, dpr, left, top, width, height, locale, font }) {
-      const textHalf = ((8 * font.size) / 12) * dpr;
+      const k = (font.size / 12) * dpr;
+      const textHalf = 8 * k;
       const said =
         o.text === true
           ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${percent(locale)(s)}`.trim()
@@ -130,7 +131,7 @@ export function funnel(o: FunnelOptions): Mark {
         if (font.width(text) * dpr <= 2 * Math.min(above, below) * 0.9) {
           labels.push({ x: cx, y, text, color: '#fff', priority: n - i });
         } else {
-          labels.push({ x: cx + Math.max(above, below) + 8 * dpr, y, text, align: 'start', priority: n - i });
+          labels.push({ x: cx + Math.max(above, below) + 8 * k, y, text, align: 'start', priority: n - i });
         }
       }
       return {

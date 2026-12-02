@@ -205,7 +205,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const labelled = (view: View, box: Float64Array) => {
     const labels: Label[] = [];
     const { dpr, left, top, width, height } = view;
-    const half = ((8 * view.font.size) / 12) * dpr;
+    const s = view.font.size / 12;
+    const half = 8 * s * dpr;
     const fits = (w: number, j: number) =>
       w * dpr <= box[j + 2]! - box[j]! && 2 * half <= box[j + 3]! - box[j + 1]!;
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
@@ -227,11 +228,11 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const y = (box[j + 1]! + box[j + 3]!) / 2;
         if (end < left || end > left + width || y < top || y > top + height) continue;
         const w = view.font.width(text);
-        const beside = end + out * (w + 4) * dpr;
-        const room = fits(w + 8, j);
+        const beside = end + out * (w + 4 * s) * dpr;
+        const room = fits(w + 8 * s, j);
         // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
         const inner = (room && !stacked) || beside < left || beside > left + width;
-        const x = end + (inner ? -out : out) * 4 * dpr;
+        const x = end + (inner ? -out : out) * 4 * s * dpr;
         labels.push({
           x,
           y,

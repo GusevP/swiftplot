@@ -40,7 +40,8 @@ export function rule(o: RuleOptions): Mark {
     prepare({ dpr, ox, kx, oy, ky, left, top, width: w, height: h, font }) {
       const at = 'x' in o ? o.x : o.y;
       const rules: NonNullable<Prepared['rules']> = [];
-      const half = ((8 * font.size) / 12) * dpr;
+      const k = (font.size / 12) * dpr;
+      const half = 8 * k;
       const inPlot = ({ x, y, text, align }: Label) => {
         const len = font.width(text) * dpr;
         const l = align === 'start' ? x : align === 'end' ? x - len : x - len / 2;
@@ -58,8 +59,8 @@ export function rule(o: RuleOptions): Mark {
           rules.push({ x, color, width: width * dpr, dashed });
           if (text)
             place(
-              { x: x + 4 * dpr, y: top + 10 * dpr, text, align: 'start' },
-              { x: x - 4 * dpr, y: top + 10 * dpr, text, align: 'end' },
+              { x: x + 4 * k, y: top + half + 2 * k, text, align: 'start' },
+              { x: x - 4 * k, y: top + half + 2 * k, text, align: 'end' },
             );
         } else {
           const y = oy - v * ky;
@@ -67,8 +68,8 @@ export function rule(o: RuleOptions): Mark {
           rules.push({ y, color, width: width * dpr, dashed });
           if (text)
             place(
-              { x: left + w - 4 * dpr, y: y - 9 * dpr, text, align: 'end' },
-              { x: left + w - 4 * dpr, y: y + 9 * dpr, text, align: 'end' },
+              { x: left + w - 4 * k, y: y - half - k, text, align: 'end' },
+              { x: left + w - 4 * k, y: y + half + k, text, align: 'end' },
             );
         }
       }
@@ -115,7 +116,7 @@ export function zone(o: ZoneOptions): Mark {
     points: 0,
     channels: { x: [], y: [] },
     backdrop: true,
-    prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width, height }) {
+    prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width, height, font }) {
       const edges = (a: number, b: number, lo: number, hi: number) => {
         const [p, q] = a < b ? [a, b] : [b, a];
         return [Math.max(Math.round(p), lo), Math.min(Math.round(q), hi)] as const;
@@ -125,7 +126,8 @@ export function zone(o: ZoneOptions): Mark {
       const [t, b] =
         'y1' in o ? edges(oy - o.y1 * ky, oy - o.y2 * ky, top, top + height) : [top, top + height];
       if (!(l < r && t < b)) return { labels: [], paint() {} };
-      const [x, y] = [l + 4 * dpr, t + 10 * dpr];
+      const k = (font.size / 12) * dpr;
+      const [x, y] = [l + 4 * k, t + 10 * k];
       const fits = x < left + width && y < top + height;
       const labels: Label[] = text && fits ? [{ x, y, text, align: 'start' }] : [];
       return {
