@@ -613,6 +613,17 @@
             "type": "string"
           }
         },
+        "focused": {
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
@@ -1716,6 +1727,17 @@
             "type": "string"
           }
         },
+        "focused": {
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
@@ -2686,6 +2708,17 @@
           "items": {
             "type": "string"
           }
+        },
+        "focused": {
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
         },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
@@ -3717,6 +3750,17 @@
           "items": {
             "type": "string"
           }
+        },
+        "focused": {
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
         },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
@@ -5360,6 +5404,17 @@
           "items": {
             "type": "string"
           }
+        },
+        "focused": {
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
         },
         "max": {
           "description": "What the rim stands for, capping larger values; the largest rounded up to a whole step when left out.",
@@ -7752,6 +7807,17 @@
           "items": {
             "type": "string"
           }
+        },
+        "focused": {
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
         },
         "dash": {
           "description": "Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",

@@ -41,6 +41,7 @@ const LIGHT = new Set([
   'onHiddenChange',
   'onLayout',
   'onHover',
+  'focused',
 ]);
 
 // ponytail: measured crossover is somewhere between 10k and 100k points; tune per device if it matters.
@@ -60,6 +61,9 @@ const same = (a: object, b: object) => {
 
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
+type Lit = readonly [id: string | null, of: (k: Mark) => string | undefined];
+const groupOf = (k: Mark) => k.group;
+const isLit = (k: Mark, lit: Lit | null) => !!lit && !k.backdrop && lit[1](k) === lit[0];
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
 type YKey = 'y' | 'y2';
 type Key = 'x' | YKey;
@@ -1078,8 +1082,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
     }
     return rows.size ? rows : undefined;
   };
-  const drawnFocus = () => ((o.dim ?? 1) === 1 || drawnRow() ? null : focused);
   const hovered = () => focused !== null || focusedRow !== undefined;
+  // Hover lights a group alone, so a mark with only a label hovers as on 0.8.0; the app's id may be either.
+  const drawnFocus = (): Lit | null => {
+    if ((o.dim ?? 1) === 1 || drawnRow()) return null;
+    if (focused !== null) return [focused, groupOf];
+    const lit: Lit = [o.focused ?? null, idOf];
+    return visible.some(k => isLit(k, lit)) ? lit : null;
+  };
 
   const render = (reveal = 1) => {
     const dim = o.dim ?? 1;
@@ -1106,14 +1116,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
       else for (const row of rows) p.paint(1, row, 0);
     };
     // Beside a focused row the other marks keep their strength, unless they are other series.
-    const others = lit !== null || (only && several) || picked ? dim : 1;
+    const others = lit || (only && several) || picked ? dim : 1;
     const [under, over] = [flat.filter(([k]) => k.backdrop), flat.filter(([k]) => !k.backdrop)];
     for (const [k, p] of under) cut(k, () => p.paint(1));
     for (const [k, p] of over) {
       if (k === only?.mark) cut(k, () => p.paint(1, only.row, dim));
-      else if (k.group !== lit) cut(k, () => p.paint(others));
+      else if (!isLit(k, lit)) cut(k, () => p.paint(others));
     }
-    for (const [k, p] of over) if (k.group === lit) cut(k, () => p.paint(1));
+    for (const [k, p] of over) if (isLit(k, lit)) cut(k, () => p.paint(1));
     for (const [k, p] of over) {
       const rows = picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
@@ -1121,11 +1131,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (!onGl.length) return;
     gl!.clear();
     // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
-    for (const [k, p] of onGl) if (k !== only?.mark && k.group !== lit) p.paint(1);
+    for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1);
     if (others !== 1) gl!.fade(dim);
     for (const [k, p] of onGl) {
       if (k === only?.mark) p.paint(1, only.row, dim);
-      else if (lit !== null && k.group === lit) p.paint(1);
+      else if (isLit(k, lit)) p.paint(1);
       else if (picked?.has(k)) pick(k, p, picked.get(k)!);
     }
   };
@@ -1230,7 +1240,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
     focusedRow = row && { mark: row.mark, row: row.row };
     // Only what is drawn counts: a new row inside a focused series changes nothing on screen.
     const now = drawnRow();
-    const same = drawnFocus() === was && now?.mark === wasRow?.mark && now?.row === wasRow?.row;
+    const lit = drawnFocus();
+    const same =
+      lit?.[0] === was?.[0] &&
+      lit?.[1] === was?.[1] &&
+      now?.mark === wasRow?.mark &&
+      now?.row === wasRow?.row;
     if (same && (hovered() === wasHovered || !chosen())) return;
     if (drawable) paint('focus');
   };
@@ -1402,7 +1417,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         for (const top of [true, false]) {
           for (let i = list.length - 1; i >= 0; i--) {
             const [mark, p] = list[i]!;
-            if ((mark.group === lit && !mark.backdrop) !== top) continue;
+            if (isLit(mark, lit) !== top) continue;
             const h: Hit | null | undefined = p.hit?.(px, py, best ? best.distance : max);
             if (h && (!best || h.distance < best.distance)) best = { ...h, mark };
           }
@@ -1772,7 +1787,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
           data,
           resized || restyled || (hid && !relaid) || o.grid !== prev.grid || o.valueAxis !== prev.valueAxis
             ? 'size'
-            : lost || o.dim !== prev.dim || o.selected !== prev.selected
+            : lost ||
+                o.dim !== prev.dim ||
+                o.selected !== prev.selected ||
+                (o.focused ?? null) !== (prev.focused ?? null)
               ? 'focus'
               : undefined,
           restyled,

@@ -354,8 +354,14 @@ export type Options = {
   /** Called with the hidden ids once a feature has changed them; never for update(). */
   onHiddenChange?(hidden: string[]): void;
   /**
+   * The series drawn on top at full strength, and every other at `dim`, by the id `hidden` uses, while the
+   * pointer and the legend focus nothing: one they focus wins until they leave it. null, an id no shown mark
+   * has, and a `dim` of 1 dim nothing.
+   */
+  focused?: string | null;
+  /**
    * Rows the app has picked out, by the id `hidden` uses: drawn at full strength, and every other row
-   * at `dim`, while nothing is focused. Bars and dots outline them; a mark drawn as one shape, such as
+   * at `dim`, while the pointer and the legend focus nothing. Bars and dots outline them; a mark drawn as one shape, such as
    * a line or an area, is drawn whole, and other marks draw the rows without an outline. Unknown ids
    * and rows are ignored. A translucent row is drawn over its dimmed copy, so it shows a little
    * stronger than when focused.

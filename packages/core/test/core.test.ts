@@ -797,6 +797,145 @@ test('hovering a dot of the only group dims its other dots, and leaves the ungro
   expect(pixel(el, 80, 80)[3]).toBe(before);
 });
 
+/** A red series at x 2 and a blue one at x 8, n dots each, and n of each at x 5, where blue is drawn over red. */
+const seriesAB = (id: 'group' | 'label' | 'both', n = 1) => {
+  const of = (at: number, color: string, name: string) => {
+    const full = (v: number) => new Float64Array(2 * n).fill(v);
+    const named = { ...(id !== 'label' && { group: name }), ...(id !== 'group' && { label: name }) };
+    return dots({ x: full(at).fill(5, n), y: full(0.55), r: full(3), color, ...named });
+  };
+  return [of(2, RED, 'A'), of(8, BLUE, 'B')];
+};
+
+test('focused draws its series on top at full strength and the others at dim, by group or by label', () => {
+  for (const id of ['group', 'label'] as const) {
+    const el = host();
+    const chart = plot(el, { ...frame, dim: 0.3, focused: 'A', marks: seriesAB(id) });
+    expect([pixel(el, 20, 45), pixel(el, 50, 45)], id).toEqual([RED_PIXEL, RED_PIXEL]);
+    expect(pixel(el, 80, 45)[3], id).toBe(77);
+    for (const focused of [null, undefined, 'C', '']) {
+      chart.update({ focused });
+      expect([pixel(el, 20, 45), pixel(el, 80, 45), pixel(el, 50, 45)], String(focused)).toEqual([
+        RED_PIXEL,
+        BLUE_PIXEL,
+        BLUE_PIXEL,
+      ]);
+    }
+    chart.update({ focused: 'B' });
+    expect(pixel(el, 20, 45)[3]).toBe(77);
+    expect([pixel(el, 80, 45), pixel(el, 50, 45)]).toEqual([BLUE_PIXEL, BLUE_PIXEL]);
+    chart.update({ hidden: ['B'] });
+    expect(pixel(el, 20, 45)).toEqual(RED_PIXEL);
+    chart.update({ hidden: [], focused: 'A', dim: 1 });
+    expect([pixel(el, 20, 45), pixel(el, 80, 45), pixel(el, 50, 45)]).toEqual([
+      RED_PIXEL,
+      BLUE_PIXEL,
+      BLUE_PIXEL,
+    ]);
+  }
+});
+
+test('focused draws its series on top at full strength on the WebGL layer too', () => {
+  const el = host();
+  const chart = plot(el, { ...frame, dim: 0.3, focused: 'A', marks: seriesAB('label', 10_000) });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect([pixel(el, 20, 45, 1), pixel(el, 50, 45, 1)]).toEqual([RED_PIXEL, RED_PIXEL]);
+  expect(pixel(el, 80, 45, 1)[3]).toBeLessThan(100);
+  chart.update({ focused: null });
+  expect([pixel(el, 20, 45, 1), pixel(el, 80, 45, 1), pixel(el, 50, 45, 1)]).toEqual([
+    RED_PIXEL,
+    BLUE_PIXEL,
+    BLUE_PIXEL,
+  ]);
+});
+
+test('of two marks with only a label under the pointer, the focused one answers though listed lower', () => {
+  const { chart, internals } = windowed({ dim: 0.3, focused: 'A', marks: seriesAB('label') });
+  expect(internals.hit(50, 45, 20)?.mark.label).toBe('A');
+  chart.update({ focused: null });
+  expect(internals.hit(50, 45, 20)?.mark.label).toBe('B');
+});
+
+test('the pointer or a legend entry on another series lights it instead, and focused shows again once it leaves', () => {
+  for (const by of ['pointer', 'legend'] as const) {
+    const { el, internals } = windowed({
+      height: 140,
+      dim: 0.3,
+      focused: 'A',
+      marks: seriesAB('both'),
+      use: [
+        by === 'pointer' ? tooltip({ mode: 'nearest', text: label => label }) : legend({ toggle: false }),
+      ],
+    });
+    const [y, a, b] = [internals.yPx(0.55), internals.xPx(2), internals.xPx(8)];
+    const lit = () => [pixel(el, a, y)[3], pixel(el, b, y)[3]];
+    expect(lit(), by).toEqual([255, 77]);
+    const entry = entriesOf(el)[1]!;
+    if (by === 'legend') entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    else hover(el, b, y);
+    expect(lit(), by).toEqual([77, 255]);
+    if (by === 'legend') hover(el, a, y);
+    else el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    expect(lit(), by).toEqual([255, 77]);
+  }
+});
+
+test('an x tooltip on marks with a label and no group dims nothing, as without focused', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: seriesAB('label'),
+    use: [tooltip({ mode: 'x', title: String, value: String })],
+  });
+  hover(el, 80, 45);
+  expect([pixel(el, 20, 45), pixel(el, 80, 45)]).toEqual([RED_PIXEL, BLUE_PIXEL]);
+});
+
+test('an update of focused alone keeps a tip held by a tap and a shown brush', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: seriesAB('group'),
+    use: [tooltip({ mode: 'nearest', text: (_, x) => `${x} held` })],
+  });
+  const root = el.firstElementChild as HTMLElement;
+  const box = root.getBoundingClientRect();
+  touch(root, box.left + 20, box.top + 45);
+  chart.update({ focused: 'B' });
+  expect(root.innerText).toContain('2 held');
+
+  const made = brushed({ dim: 0.3, marks: seriesAB('group') });
+  drag(made.el, [30, 50], [70, 50]);
+  made.onSelect.mockClear();
+  made.chart.update({ focused: 'B' });
+  await nextFrame();
+  expect(made.onSelect).not.toHaveBeenCalled();
+  expect(made.shade()).not.toBe(null);
+});
+
+test('a selection beside focused keeps its rows at full strength', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    dim: 0.3,
+    focused: 'A',
+    selected: [{ id: 'B', rows: [0] }],
+    marks: seriesAB('group'),
+  });
+  expect([pixel(el, 20, 45), pixel(el, 80, 45)]).toEqual([RED_PIXEL, BLUE_PIXEL]);
+});
+
+test('toBlob exports focused, the other series dimmed', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, dim: 0.3, focused: 'A', marks: seriesAB('group') });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect([png.at(20, 45), png.at(50, 45)]).toEqual([RED_PIXEL, RED_PIXEL]);
+  const [r, g, b] = png.at(80, 45);
+  expect([r! > 150, g! > 150, b]).toEqual([true, true, 255]);
+});
+
 test('with an x tooltip a bar under the pointer is focused, as a line near it is', () => {
   const el = host();
   plot(el, {

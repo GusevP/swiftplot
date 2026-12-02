@@ -108,6 +108,7 @@ const base = {
   locale: null,
   empty: null,
   hidden: null,
+  focused: null,
   selected: null,
   pointer: null,
 };
@@ -276,6 +277,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   theme: null,
   view: null,
   hidden: null,
+  focused: null,
   selected: null,
   pointer: null,
 })) as unknown as (props: PlotProps & HostProps, ctx?: Context) => VNode;

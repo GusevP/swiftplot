@@ -189,6 +189,12 @@ export type Base = {
   hidden?: string[];
   /** Called with the hidden series once the legend has changed them; never for update(). */
   onHiddenChange?: Options['onHiddenChange'];
+  /**
+   * The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend
+   * focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial
+   * bars, sankey, treemap, sunburst), which throw.
+   */
+  focused?: string | null;
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
   selected?: Options['selected'];
   /** Called for a click on the plot with what is within 20 px of it, or null, and the values there. */

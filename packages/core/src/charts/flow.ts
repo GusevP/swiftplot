@@ -4,7 +4,7 @@ import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
 import type { Mark, Options } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
+import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -165,6 +165,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     text,
     // A link's row follows the nodes' rows; a node stands for no one row.
     rowOf: (_, row) => picked?.rows[row - picked.nodes.length],
+    unfocused: unfocused(SANKEY),
     use: () => {
       ref.current = shown;
       return install(features, text);
@@ -246,6 +247,7 @@ function trees(
       options: { ...sizeOf(p), theme, frame, marks },
       features,
       text,
+      unfocused: unfocused(name),
       use: () => {
         ref.current = shown;
         return install(features, text);

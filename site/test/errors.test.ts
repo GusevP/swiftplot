@@ -174,6 +174,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'use lines, bars, y2Lines and y2Bars, not <name>': () => ({ y: 'v' }),
   '<name> does not apply, as data is a tree': () => ({ value: 'v' }),
   '<name> does not apply, as there are no axes': () => ({ zoom: true }),
+  'focused does not apply, as its ids are the parts of one mark': () => ({ focused: 'a' }),
   'zoom does not apply to a grid of cells': () => ({ zoom: true }),
   'zoom does not apply to boxes': () => ({ zoom: true }),
   'a list of numbers or pairs has no cells': () => ({ data: [1, 2] }),

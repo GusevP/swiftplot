@@ -384,6 +384,7 @@ the fields with their kinds and says which prop to pass.
 | combo | `use lines, bars, y2Lines and y2Bars, not <name>` | a prop of another chart | use the props named in the message |
 | treemap, sunburst | `<name> does not apply, as data is a tree` | a field prop | leave the prop out |
 | charts without axes | `<name> does not apply, as there are no axes` | `xAxis`, `yAxis` or `zoom` | leave the prop out |
+| pie, funnel, radial bars, sankey, treemap, sunburst | `focused does not apply, as its ids are the parts of one mark` | `focused` on a chart of parts | leave `focused` out |
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `grid takes true, false, 'x', 'y' or 'both'` | another string as `grid`, on a chart or on `plot()` | pass one of those |

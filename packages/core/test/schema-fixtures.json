@@ -763,7 +763,8 @@
         "dashes": {
           "control": [0, 6]
         },
-        "dashFrom": 0.5
+        "dashFrom": 0.5,
+        "focused": "control"
       }
     },
     {
@@ -784,7 +785,8 @@
         "lines": "a",
         "bars": "b",
         "dashes": [[4, 2]],
-        "dashFrom": 0
+        "dashFrom": 0,
+        "focused": null
       }
     },
     {
@@ -949,6 +951,13 @@
       "props": {
         "data": [[0, 1]],
         "shapes": ["tick"]
+      }
+    },
+    "focused that is not text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": 1
       }
     },
     "dashes on an area": {

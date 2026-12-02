@@ -218,6 +218,24 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('focused reaches the chart as a LineChart prop and a Plot option, and null clears it', () => {
+  const data = Array.from({ length: 11 }, (_, x) => ({ x, a: x / 10, b: 1 - x / 10 }));
+  const chart = (focused?: string | null) =>
+    h(LineChart<typeof data>, { data, y: ['a', 'b'], width: 300, height: 200, animate: false, focused });
+  const shot = (el: HTMLElement) => canvasOf(el).toDataURL();
+  const plain = shot(mount(chart()).el);
+  const r = mount(chart('a'));
+  expect(shot(r.el)).not.toBe(plain);
+  r.rerender(chart(null));
+  expect(shot(r.el)).toBe(plain);
+  const marks = [
+    dots({ x: [0.4, 0.5], y: [0.5, 0.5], r: [4, 4], color: '#ff0000', label: 'a' }),
+    dots({ x: [0.6, 0.5], y: [0.5, 0.5], r: [4, 4], color: '#0000ff', label: 'b' }),
+  ];
+  const plot = (focused?: string) => h(Plot, { width: 100, height: 100, dim: 0.3, marks, focused });
+  expect(shot(mount(plot('a')).el)).not.toBe(shot(mount(plot()).el));
+});
+
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(

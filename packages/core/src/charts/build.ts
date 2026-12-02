@@ -11,6 +11,7 @@ import type { Axis, Feature, Mark, Options } from '../types.js';
 import {
   create,
   PASSED,
+  refuse,
   type Build,
   type Context,
   type ControllerProps,
@@ -176,6 +177,9 @@ export const dates = (a: XAxisProps | undefined, name: string, utc: boolean): Ax
 
 export const given = (p: object, k: string) => (p as Record<string, unknown>)[k] !== undefined;
 
+export const unfocused = (name: string) =>
+  `${name}: focused does not apply, as its ids are the parts of one mark`;
+
 export function noAxes(p: object, name: string) {
   for (const k of ['xAxis', 'yAxis', 'grid', 'zoom'])
     if (given(p, k)) throw new Error(`${name}: ${k} does not apply, as there are no axes`);
@@ -193,6 +197,7 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
     memo: (_name, _deps, make) => make(),
   };
   const b = build(p, context);
+  refuse(p, b);
   const passed = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
   );

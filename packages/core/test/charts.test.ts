@@ -9550,6 +9550,139 @@ test('spec() throws on another string as grid, as the chart does, and keeps the 
   ).toThrow('grid does not apply, as there are no axes');
 });
 
+const AB = [
+  { x: 1, a: 1, b: 3 },
+  { x: 2, a: 2, b: 1 },
+  { x: 3, a: 3, b: 2 },
+];
+const FOCUS_KINDS: [string, (el: HTMLElement, p: object) => PublicChart<object>, object][] = [
+  ['lineChart', lineChart as never, { data: AB, x: 'x', y: ['a', 'b'], ...KEPT }],
+  ['areaChart', areaChart as never, { data: AB, x: 'x', y: ['a', 'b'], ...KEPT }],
+  ['barChart', barChart as never, { data: AB, x: 'x', y: ['a', 'b'], ...KEPT }],
+  [
+    'scatterChart',
+    scatterChart as never,
+    {
+      data: AB.flatMap(r => [
+        { x: r.x, y: r.a, s: 'a' },
+        { x: r.x, y: r.b, s: 'b' },
+      ]),
+      x: 'x',
+      y: 'y',
+      series: 's',
+      ...KEPT,
+    },
+  ],
+  ['comboChart', comboChart as never, { data: AB, x: 'x', lines: 'a', bars: 'b', ...KEPT }],
+  [
+    'radarChart',
+    radarChart as never,
+    { data: AB.map(r => ({ ...r, x: `${r.x}` })), x: 'x', y: ['a', 'b'], ...KEPT },
+  ],
+  [
+    'mount',
+    mount as never,
+    {
+      width: 300,
+      height: 200,
+      dim: 0.3,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [
+        line({ x: [0, 1], y: [0, 1], label: 'a', color: RED, width: 4 }),
+        line({ x: [0, 1], y: [1, 0], label: 'b', color: BLUE, width: 4 }),
+      ],
+    },
+  ],
+];
+const FOCUS_THROWS = 'focused does not apply, as its ids are the parts of one mark';
+
+test.each(FOCUS_KINDS)(
+  '%s draws focused over the other series, dimmed, until null; an unknown id or an update without it changes nothing',
+  (_, draw, props) => {
+    const el = host();
+    const shot = () => el.querySelector('canvas')!.toDataURL();
+    const c = draw(el, props);
+    const plain = shot();
+    c.update({ focused: 'a' });
+    const a = shot();
+    expect(a).not.toBe(plain);
+    c.update({ focused: 'b' });
+    expect(shot()).not.toBe(a);
+    c.update({ focused: 'nobody' });
+    expect(shot()).toBe(plain);
+    c.update({ focused: 'a' });
+    c.update({ focused: undefined });
+    expect(shot()).toBe(a);
+    const other = host();
+    draw(other, { ...props, focused: 'a' });
+    expect(other.querySelector('canvas')!.toDataURL()).toBe(a);
+    c.update({ focused: null });
+    expect(shot()).toBe(plain);
+  },
+);
+
+test.each(FOCUS_KINDS.filter(([name]) => name !== 'mount'))(
+  '%s made again for a feature keeps focused',
+  (_, draw, props) => {
+    const shotOf = (extra: object) => {
+      const el = host();
+      draw(el, { ...props, ...extra });
+      return el.querySelector('canvas')!.toDataURL();
+    };
+    const el = host();
+    const c = draw(el, { ...props, focused: 'a' });
+    const first = c.chart;
+    c.update({ legend: true });
+    expect(c.chart).not.toBe(first);
+    expect(el.querySelector('canvas')!.toDataURL()).toBe(shotOf({ legend: true, focused: 'a' }));
+    expect(el.querySelector('canvas')!.toDataURL()).not.toBe(shotOf({ legend: true }));
+  },
+);
+
+test('an update of focused alone reaches the core as it is and keeps a tooltip held by a tap and a brush', async () => {
+  const onBrush = vi.fn();
+  const el = host();
+  const c = lineChart(el, { data: AB, x: 'x', y: ['a', 'b'], ...KEPT, brush: true, onBrush });
+  const spy = vi.spyOn(c.chart, 'update');
+  tap(el, 150, 100);
+  const shown = tipOf(el);
+  expect(shown()).toBe(true);
+  c.update({ focused: 'a' });
+  expect(shown()).toBe(true);
+  c.update({ focused: 'a' });
+  expect(keysOf(spy)).toEqual([['focused']]);
+
+  drag(el, [60, 100], [200, 100]);
+  expect(onBrush).toHaveBeenCalledTimes(1);
+  c.update({ focused: 'b' });
+  await nextFrame();
+  expect(onBrush).toHaveBeenCalledTimes(1);
+});
+
+test.each(
+  LOCALE_KINDS.filter(([name]) =>
+    ['pieChart', 'funnelChart', 'radialBarChart', 'sankeyChart', 'treemapChart', 'sunburstChart'].includes(
+      name,
+    ),
+  ) as unknown as [string, (el: HTMLElement, p: object) => PublicChart<object>, object][],
+)(
+  '%s throws on a focused id made, updated or as a spec, keeps what it drew, and takes null',
+  (_, draw, given) => {
+    const props = { ...given, ...KEPT };
+    expect(() => draw(host(), { ...props, focused: 'a' })).toThrow(FOCUS_THROWS);
+    expect(() => (draw as unknown as { spec(p: object): unknown }).spec({ ...given, focused: 'a' })).toThrow(
+      FOCUS_THROWS,
+    );
+    const el = host();
+    const c = draw(el, { ...props, focused: null });
+    const before = el.querySelector('canvas')!.toDataURL();
+    expect(() => c.update({ focused: 'a' })).toThrow(FOCUS_THROWS);
+    expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
+    expect(() => c.update({ focused: null, colors: [RED, BLUE] })).not.toThrow();
+  },
+);
+
 test("with horizontal, grid: 'y' draws the lines at the categories and 'x' those at the value ticks, as true does", () => {
   const lines = (grid: unknown) => {
     const el = host();

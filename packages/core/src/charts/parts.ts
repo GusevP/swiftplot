@@ -5,7 +5,7 @@ import { radialBars } from '../marks/radialBars.js';
 import type { Grouped } from '../features/tooltip.js';
 import { percent } from '../text.js';
 import type { Col, Mark, Options } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
+import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -104,6 +104,7 @@ function parts<P>(
       features,
       text,
       rowOf: (_, row) => row,
+      unfocused: unfocused(name),
       use: () => {
         ref.current = shown;
         return install(features, text);

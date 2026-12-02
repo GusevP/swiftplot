@@ -317,6 +317,23 @@ test('after a spec that set selected and pointer, one without shows no selection
   expect(drawn(el)).toBe(reference(lineChart, base));
 });
 
+test('focused in a JSON spec draws what the chart function draws with it, one without clears it, and a pie draws', () => {
+  define({ pie: pieChart });
+  const el = element();
+  el.setAttribute('spec', JSON.stringify(line({ focused: 'a' })));
+  const focused = drawn(el);
+  expect(focused).toBe(reference(lineChart, line({ focused: 'a' }).props));
+  expect(focused).not.toBe(reference(lineChart, base));
+  const canvas = canvasOf(el);
+  el.spec = line();
+  expect(canvasOf(el)).toBe(canvas);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+  const errors = errorsOf(el);
+  el.spec = { chart: 'pie', props: { data: [1, 2], animate: false } };
+  expect(errors).toEqual([]);
+  expect(drawn(el)).toBe(reference(pieChart as never, { data: [1, 2], animate: false }));
+});
+
 test('bad JSON, a spec that is not { chart, props } and props the chart throws on keep the last good chart and fire swift-plot-error', () => {
   const el = element();
   const errors = errorsOf(el);

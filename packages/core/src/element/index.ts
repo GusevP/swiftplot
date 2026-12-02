@@ -26,7 +26,7 @@ declare global {
 }
 
 const TAG = 'swift-plot';
-const RESET = { hidden: [], view: {}, selected: null, pointer: null };
+const RESET = { hidden: [], view: {}, selected: null, pointer: null, focused: null };
 // :host rules lose to any rule of the page, so they need no cascade layer.
 const CSS = `:host{display:block}:host([hidden]){display:none}
 :host([data-swiftplot-fallback=fill]){height:100%}:host([data-swiftplot-fallback=fixed]){height:300px}`;

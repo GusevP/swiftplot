@@ -305,6 +305,34 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('focused reaches the chart as a LineChart prop and a Plot option, and null clears it', async () => {
+  const data = Array.from({ length: 11 }, (_, x) => ({ x, a: x / 10, b: 1 - x / 10 }));
+  const focused = ref<string | null | undefined>();
+  const chart = () => ({
+    data,
+    y: ['a', 'b'],
+    width: 300,
+    height: 200,
+    animate: false,
+    focused: focused.value,
+  });
+  const shot = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
+  const plain = shot(mount(LineChart, chart).el);
+  focused.value = 'a';
+  const r = mount(LineChart, chart);
+  expect(shot(r.el)).not.toBe(plain);
+  focused.value = null;
+  await nextTick();
+  expect(shot(r.el)).toBe(plain);
+  const marks = [
+    line({ x: [0, 1], y: [0, 1], color: '#ff0000', width: 4, label: 'a' }),
+    line({ x: [0, 1], y: [1, 0], color: '#0000ff', width: 4, label: 'b' }),
+  ];
+  const plot = (lit?: string) =>
+    mount(Plot, () => ({ width: 100, height: 100, dim: 0.3, marks, focused: lit })).el;
+  expect(shot(plot('a'))).not.toBe(shot(plot()));
+});
+
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(

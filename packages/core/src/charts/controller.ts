@@ -20,6 +20,7 @@ type Passed =
   | 'view'
   | 'hidden'
   | 'selected'
+  | 'focused'
   | 'pointer'
   | 'onViewChange'
   | 'onHiddenChange'
@@ -36,6 +37,8 @@ export type Built = {
   text?: Grouped;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
+  /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
+  unfocused?: string;
 };
 export type Build<P> = (props: P, context: Context) => Built;
 export type EasyChart<P> = {
@@ -52,8 +55,12 @@ export type EasyChart<P> = {
   refresh(): void;
 };
 
-const STATE = ['view', 'hidden', 'selected', 'pointer'] as const;
+const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
 const CALLBACKS = ['onHiddenChange', 'onPointerChange'] as const;
+/** Checked at every build and update, as `focused` alone rebuilds nothing. */
+export const refuse = (p: Pick<Base, 'focused'>, b: Built) => {
+  if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
+};
 export const PASSED = new Set<string>([
   ...STATE,
   ...CALLBACKS,
@@ -208,6 +215,7 @@ export function create<P extends ControllerProps>(
   let chart: Chart;
   try {
     built = build(props, { source: (read = readSource(props)).source, theme, palette, memo });
+    refuse(props, built);
     sent = wanted(props, built);
     chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
   } catch (e) {
@@ -235,6 +243,7 @@ export function create<P extends ControllerProps>(
 
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
+    refuse(next, built);
     let b = built;
     let t = themed;
     let th = theme;
