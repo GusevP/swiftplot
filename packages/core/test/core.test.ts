@@ -2059,6 +2059,32 @@ test('dashFrom draws solid before its x and dashed after it, in dash or else a d
   }
 });
 
+test('dashFrom dashes where x is above it, on a reversed axis too', () => {
+  const el = dashed({ dashFrom: 5 }, { x: bare([10, 0]) });
+  expect(inked(el, 50, 100).every(Boolean)).toBe(true);
+  expect(inked(el, 0, 50).some(on => !on)).toBe(true);
+  expect(inked(el, 0, 50).some(Boolean)).toBe(true);
+});
+
+test('a dashFrom far past either end of the axis draws the line all solid or all dashed', () => {
+  for (const domain of [
+    [0, 10],
+    [10, 0],
+  ] satisfies [number, number][]) {
+    const more = { x: bare(domain) };
+    const solid = pixels(dashed({}, more));
+    const dashes = pixels(dashed({ dash: [6, 6] }, more));
+    expect(solid).not.toEqual(dashes);
+    for (const [dashFrom, like] of [
+      [Number.MAX_VALUE, solid],
+      [-Number.MAX_VALUE, dashes],
+      [1e6, solid],
+      [-1e6, dashes],
+    ] as const)
+      expect(pixels(dashed({ dashFrom }, more)), `${dashFrom} on [${domain.join(', ')}]`).toEqual(like);
+  }
+});
+
 test('dashFrom holds across a gap in the data and moves with a zoom', () => {
   const el = host();
   plot(el, {

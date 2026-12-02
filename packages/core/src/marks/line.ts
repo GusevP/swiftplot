@@ -25,7 +25,10 @@ export type LineOptions = Common & {
    * into each gap, so `[0, 6]` is dots. Throws when empty, negative or all 0.
    */
   dash?: number[];
-  /** Draws the line solid up to this x and dashed past it, in `dash` or else `[6, 6]`. */
+  /**
+   * Draws the line solid where x is below this value and dashed where it is above, on a reversed axis too, in `dash`
+   * or else `[6, 6]`.
+   */
   dashFrom?: number;
 };
 
@@ -90,8 +93,13 @@ export function line(o: LineOptions): Mark {
           color,
         )([left, high, left + wide, floor]);
       }
-      const seam = dashFrom === undefined ? undefined : Math.round(ox + dashFrom * kx);
       const { width: w, height: h } = ctx.canvas;
+      const seam = dashFrom === undefined ? 0 : Math.min(w, Math.max(0, Math.round(ox + dashFrom * kx)));
+      const clip = (left: boolean) => {
+        ctx.beginPath();
+        ctx.rect(left ? 0 : seam, 0, left ? seam : w - seam, h);
+        ctx.clip();
+      };
       return {
         paint(a) {
           ctx.globalAlpha = alpha * a;
@@ -102,16 +110,12 @@ export function line(o: LineOptions): Mark {
           ctx.lineWidth = width * dpr;
           ctx.strokeStyle = ink;
           if (!dash) return ctx.stroke(path);
-          if (seam !== undefined) {
+          if (dashFrom !== undefined) {
             ctx.save();
-            ctx.beginPath();
-            ctx.rect(0, 0, seam, h);
-            ctx.clip();
+            clip(kx >= 0);
             ctx.stroke(path);
             ctx.restore();
-            ctx.beginPath();
-            ctx.rect(seam, 0, w - seam, h);
-            ctx.clip();
+            clip(kx < 0);
           }
           ctx.lineCap = 'round';
           ctx.setLineDash(dash.map(d => d * dpr));
