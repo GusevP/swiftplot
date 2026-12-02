@@ -7439,7 +7439,9 @@ test('a class toggled on an ancestor changes the text family at once, and the co
   expect(internalsOf(c).theme()).toEqual({ ...dark, text: '#102030' });
   expect(getComputedStyle(fruitText(el)).color).toBe('rgb(16, 32, 48)');
   expect([shows(el, paletteDark[1]!), shows(el, palette[1]!)]).toEqual([true, false]);
-  expect(left() - before.left).toBeCloseTo(widestOf('monospace') - widestOf('system-ui, sans-serif'), 0);
+  expect(left() - before.left).toBe(
+    Math.ceil(widestOf('monospace')) - Math.ceil(widestOf('system-ui, sans-serif')),
+  );
   c.destroy();
 });
 

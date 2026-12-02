@@ -13826,6 +13826,8 @@ test('scale defaults to the window devicePixelRatio when toBlob is called', asyn
 
 test('a rotated y-axis title runs up the left edge, from bottom to top', async () => {
   const el = host();
+  // A serif default, as on Linux, inks the dots nearly as much as the letters.
+  el.style.fontFamily = 'sans-serif';
   const chart = plot(el, {
     width: 300,
     height: 240,
