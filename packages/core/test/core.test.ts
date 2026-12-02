@@ -16877,3 +16877,40 @@ test.each([
     expect(pixel(el, 20, 50, nth)).toEqual(pixel(chosen(), 20, 50, nth));
   },
 );
+
+test.each([
+  ['canvas', 3, 0, [242, 114, 114, 255], [121, 57, 185, 255], [185, 57, 121, 255]],
+  ['WebGL', 10_000, 1, [255, 0, 0, 128], [85, 0, 170, 192], [170, 0, 85, 192]],
+])(
+  'bars of many colours that overlap on the %s show the later row on top, selected too, and a run of one colour paints a pixel once',
+  (_, n, nth, red, blueOverRed, redOverBlue) => {
+    const column = (...first: number[]) => (n > 3 ? padded(...first) : first);
+    const at = (head: string[], o: { alpha?: number } = {}, rows?: number[]) => {
+      const colors = Array.from({ length: n }, (_, i) => head[i] ?? (i % 2 ? BLUE : RED));
+      const marks = [
+        bar({
+          x1: column(4, 4, 4),
+          x2: column(6, 6, 6),
+          y: column(1, 1, 1),
+          color: RED,
+          colors,
+          label: 'a',
+          ...o,
+        }),
+      ];
+      return pixel(windowed({ marks, ...(rows && { selected: [{ id: 'a', rows }] }) }).el, 50, 50, nth);
+    };
+    expect(at([RED, BLUE, BLUE])).toEqual([0, 0, 255, 255]);
+    expect(at([RED, BLUE, RED])).toEqual(RED_PIXEL);
+    expect(at([BLUE, RED, RED])).toEqual(RED_PIXEL);
+    expect(at([RED, BLUE, RED], {}, [0, 1])).toEqual([0, 0, 255, 255]);
+    expect(at([BLUE, RED, BLUE], {}, [0, 1, 2])).toEqual([0, 0, 255, 255]);
+    const off = (got: number[], want: number[]) => got.map((v, i) => Math.abs(v - want[i]!) <= 2);
+    for (const [head, want] of [
+      [[RED, RED, RED], red],
+      [[RED, BLUE, BLUE], blueOverRed],
+      [[BLUE, BLUE, RED], redOverBlue],
+    ] as const)
+      expect([head, off(at([...head], { alpha: 0.5 }), want)]).toEqual([head, [true, true, true, true]]);
+  },
+);

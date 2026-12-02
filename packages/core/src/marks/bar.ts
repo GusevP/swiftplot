@@ -175,10 +175,9 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
   return box;
 }
 
-function rects(box: Float64Array, rows: readonly number[] | undefined) {
+function rects(box: Float64Array, from: number, count: number) {
   const path = new Path();
-  for (let k = 0, n = rows ? rows.length : box.length / 4; k < n; k++) {
-    const j = (rows ? rows[k]! : k) * 4;
+  for (let j = from * 4; j < (from + count) * 4; j += 4) {
     path.rect(box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!);
   }
   return path;
@@ -208,19 +207,16 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   if (colors && colors.length !== n)
     throw new RangeError(`colors takes one colour per bar: ${colors.length} for ${n} bars`);
   const shade = (i: number) => (colors ? colors[i]! : color);
-  // The rows of each colour, in order of first appearance; every row in one without `colors`.
-  const groups = new Map<string, number[] | undefined>(colors ? [] : [[color, undefined]]);
-  // ponytail: WebGL draws a run of rows of one colour at a time, so alternating colours are a draw per bar; a colour attribute would make it one.
+  // A later run lies over an earlier one on both renderers, as hit() reads them; a run paints a pixel once.
+  // ponytail: a run of rows of one colour is a fill, or a WebGL draw, so alternating colours are one per bar; a colour attribute would make it one.
   const runs: [from: number, count: number, color: string][] = colors ? [] : [[0, n, color]];
   for (let i = 0; colors && i < n; i++) {
     const c = colors[i]!;
-    const rows = groups.get(c);
-    if (rows) rows.push(i);
-    else groups.set(c, [i]);
     const last = runs.at(-1);
     if (last?.[2] === c) last[1]++;
     else runs.push([i, 1, c]);
   }
+  const hues = new Set(runs.map(r => r[2]));
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   // The gap comes off a bar's thickness: its width, or its height when it lies down.
@@ -317,10 +313,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     path.roundRect(l, t, w, h, grounded ? (flat ? along : up) : r);
   };
   const shaped = (box: Float64Array, view: View): [string, Path2D][] =>
-    [...groups].map(([c, rows]) => {
-      if (!corner) return [c, rects(box, rows)];
+    runs.map(([at, length, c]) => {
+      if (!corner) return [c, rects(box, at, length)];
       const path = new Path();
-      for (let k = 0, m = rows ? rows.length : n; k < m; k++) trace(path, box, rows ? rows[k]! : k, view);
+      for (let i = at; i < at + length; i++) trace(path, box, i, view);
       return [c, path];
     });
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
@@ -362,7 +358,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const { ctx } = view;
       const box = laid(own, view);
       const full = shaped(box, view);
-      const inks = new Map([...groups.keys()].map(c => [c, painter(ctx, o.fill, c)]));
+      const inks = new Map([...hues].map(c => [c, painter(ctx, o.fill, c)]));
       const ink = (i: number) => inks.get(shade(i))!;
       const fill = (made: [string, Path2D][]) => {
         for (const [c, path] of made) {
@@ -438,7 +434,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       prepare(view, { gl }) {
         const based = upright && 'y' in o;
         const pens = new Map(
-          [...groups.keys()].map(c => {
+          [...hues].map(c => {
             const blend: Blend | undefined = blended && {
               stops: stops(view.ctx, blended, c, based),
               upright,
@@ -448,12 +444,15 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           }),
         );
         const { once } = pens.values().next().value ?? rows.on(view, gl, color);
-        const draw = (part: Part, strength: number, from: number, count: number) => {
-          for (const [at, length, c] of runs) {
+        // A run lies nearer than the runs before it; the focused row nearest of all.
+        const draw = (part: Part, strength: number, from: number, count: number, top: boolean) =>
+          runs.forEach(([at, length, c], r) => {
             const [a, b] = [Math.max(from, at), Math.min(from + count, at + length)];
-            if (a < b) pens.get(c)!.draw(part, strength, a, b - a);
-          }
-        };
+            if (a >= b) return;
+            const z = top ? 0 : 1 - (r + 1) / (runs.length + 1);
+            gl.depthRange(z, z);
+            pens.get(c)!.draw(part, strength, a, b - a);
+          });
         let box: Float64Array | undefined;
         // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.
         const [gx, gy] = gaps(view.dpr);
@@ -469,17 +468,23 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         return {
           paint(k, row, rest = 1) {
             once(() => {
-              for (const [strength, ...run] of focused(n, row, rest))
-                draw(part as Part, alpha * k * strength, ...run);
+              focused(n, row, rest).forEach(([strength, ...run], j) =>
+                draw(part as Part, alpha * k * strength, ...run, !j && row !== undefined && row < n),
+              );
+              gl.depthRange(0, 1);
             });
           },
-          // A pixel keeps the first rectangle to reach it, so the inset fill leaves a ring of the outline.
+          // A pixel keeps the first rectangle to reach it, so the inset fill leaves a ring of the outline;
+          // the last row goes first, to lie on top as on the canvas.
           select(chosen, outline) {
             const ring = rows.on(view, gl, outline).draw;
             const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
             once(() => {
-              for (const i of chosen) draw(inset as Part, alpha, i, 1);
-              for (const i of chosen) ring(part as Part, 1, i, 1);
+              for (let k = chosen.length - 1; k >= 0; k--) {
+                const i = chosen[k]!;
+                pens.get(shade(i))!.draw(inset as Part, alpha, i, 1);
+                ring(part as Part, 1, i, 1);
+              }
             });
           },
           ...answers(view, () => (box ??= laid(own, view))),
