@@ -96,7 +96,7 @@ export function arcs(o: ArcsOptions): Mark {
     entries: o.labels?.slice(0, n).map((label, i) => ({
       label,
       color: shade(i),
-      ...(!filled(i) && o.stroke !== undefined && { swatch: { outline: o.stroke } }),
+      ...(!filled(i) && outlined && { swatch: { outline: o.stroke! } }),
     })),
     prepare({ ctx, dpr, left, top, width, height, locale, font, theme, size }) {
       const [cx, cy] = [left + width / 2, top + height / 2];
@@ -117,6 +117,11 @@ export function arcs(o: ArcsOptions): Mark {
           const [a, b] = [start * TURN - TURN / 4 + gap, end * TURN - TURN / 4 - gap];
           const path = new Path();
           path.arc(cx, cy, outer, a, b);
+          // A whole turn is two circles, so its outline has no side running out from twelve.
+          if (wide < 2) {
+            path.closePath();
+            path.moveTo(cx + hole * Math.cos(b), cy + hole * Math.sin(b));
+          }
           path.arc(cx, cy, hole, b, a, true);
           path.closePath();
           slices.push({ path, from: first, to: i + 1, lead, span: [start, end] });

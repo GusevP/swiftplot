@@ -378,7 +378,7 @@ the fields with their kinds and says which prop to pass.
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `grid takes true, false, 'x', 'y' or 'both'` | another string as `grid`, on a chart or on `plot()` | pass one of those |
-| pie | `strokeWidth takes 0 or more` | a negative `strokeWidth`, or one that is not a number | pass 0 or more |
+| pie | `strokeWidth takes 0 or more` | a negative or infinite `strokeWidth`, or one that is not a number | pass 0 or more |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |
 | heatmap | `a list of numbers or pairs has no cells` | data with no fields to name | pass rows or columns |
 | candlestick | `a list of numbers or pairs has no candles` | data with no fields to name | pass rows or columns |

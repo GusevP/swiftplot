@@ -4357,6 +4357,9 @@ test('pieChart passes stroke and strokeWidth to its slices; a negative strokeWid
   expect(() => pieChart.spec({ ...props, strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
   const c = pieChart(host(), { ...props, ...BOX });
   expect(() => c.update({ strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
+  expect(() => pieChart.spec({ data: [], strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
+  const empty = pieChart(host(), { data: [], ...BOX });
+  expect(() => empty.update({ strokeWidth: Infinity })).toThrow('strokeWidth takes 0 or more');
 });
 
 test('types: the part charts check field names and take no axis props', () => {

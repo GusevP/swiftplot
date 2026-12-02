@@ -2089,7 +2089,7 @@ test('ticks({ width }) draws each tick that wide and one on the edge of the plot
   expect([none(59)[3], none(60)[3], none(109)[3]]).toEqual([0, 0, 0]);
 });
 
-test.each([-1, NaN])('ticks({ width: %d }) throws', width => {
+test.each([-1, NaN, Infinity, '1' as unknown as number])('ticks({ width: %s }) throws', width => {
   expect(() => ticks({ x: [1], y: [1], size: 3, color: RED, width })).toThrow('width takes 0 or more');
 });
 
@@ -2193,12 +2193,15 @@ test('a stacked area strokes its top edge only: not the baseline, nor the edge i
   expect([pixel(el, 19, 40)[3], pixel(el, 80, 20)[3]]).toEqual([0, 0]);
 });
 
-test.each([-1, NaN])('area({ strokeWidth: %d }) throws, stacked too', strokeWidth => {
-  expect(() => area({ x: [1], y: [1], color: RED, strokeWidth })).toThrow('strokeWidth takes 0 or more');
-  expect(() => area({ x: [1], y: [1], stack: 's', color: RED, strokeWidth })).toThrow(
-    'strokeWidth takes 0 or more',
-  );
-});
+test.each([-1, NaN, Infinity, '1' as unknown as number])(
+  'area({ strokeWidth: %s }) throws, stacked too',
+  strokeWidth => {
+    expect(() => area({ x: [1], y: [1], color: RED, strokeWidth })).toThrow('strokeWidth takes 0 or more');
+    expect(() => area({ x: [1], y: [1], stack: 's', color: RED, strokeWidth })).toThrow(
+      'strokeWidth takes 0 or more',
+    );
+  },
+);
 
 test('the x tooltip shows a dash for a line or an area at a gap', () => {
   const el = host();
@@ -4453,6 +4456,18 @@ test('arcs({ stroke, strokeWidth }) outlines each slice, its rim whole past the 
   }
 });
 
+test.each([0, 0.5])('one slice outlined, with inner %s, is drawn without a side at twelve', inner => {
+  const el = host();
+  plot(el, {
+    ...ringed,
+    marks: [arcs({ values: [0, 1, 0], colors: ['none'], stroke: GREEN, strokeWidth: 2, inner })],
+  });
+  const rim = [pixel(el, 50, 9), pixel(el, 50, 89), pixel(el, 9, 50)];
+  expect(rim.every(([r, g, b, a]) => r === 0 && g === 255 && b === 0 && a! > 200)).toBe(true);
+  expect([pixel(el, 50, 20)[3], pixel(el, 50, 50)[3]]).toEqual([0, 0]);
+  expect(pixel(el, 50, 29)[3]! > 200).toBe(inner > 0);
+});
+
 test('arcs({ stroke }) outlines slices too thin to draw alone, gathered as one', () => {
   const values = [1, ...Array<number>(200).fill(0.005)];
   const rim = (stroke?: string) => {
@@ -4474,7 +4489,7 @@ test("a mark's own swatch outlines its legend entry, in a variable's colour", ()
   expect([swatch.style.border, getComputedStyle(swatch).width]).toEqual(['1px solid rgb(0, 255, 0)', '10px']);
 });
 
-test.each([-1, NaN])('arcs({ strokeWidth: %d }) throws', strokeWidth => {
+test.each([-1, NaN, Infinity, '1' as unknown as number])('arcs({ strokeWidth: %s }) throws', strokeWidth => {
   expect(() => arcs({ values: [1], colors: [RED], strokeWidth })).toThrow('strokeWidth takes 0 or more');
 });
 
@@ -4500,9 +4515,11 @@ test("a slice coloured 'none' is not filled, sweep or not, still answers the poi
   const bare = host();
   plot(bare, { ...ringed, marks: [slices({ stroke: undefined })] });
   expect([pixel(bare, 70, 50)[3], pixel(bare, 89, 50)[3], pixel(bare, 30, 50)]).toEqual([0, 0, BLUE_PIXEL]);
-  const listed = host();
-  plot(listed, { ...ringed, marks: [slices({ stroke: undefined })], use: [legend()] });
-  expect(listed.querySelector<HTMLElement>('span > span')!.style.border).toBe('');
+  for (const o of [{ stroke: undefined }, { strokeWidth: 0 }]) {
+    const listed = host();
+    plot(listed, { ...ringed, marks: [slices(o)], use: [legend()] });
+    expect(listed.querySelector<HTMLElement>('span > span')!.style.border).toBe('');
+  }
 });
 
 test('a slice answers the tooltip from its own area, not from the hole, and holds its starting edge', () => {
