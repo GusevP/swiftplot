@@ -13,6 +13,7 @@ import {
   linear,
   sizeOf,
   titleFrom,
+  unfocused,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
@@ -155,6 +156,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     features,
     text: said,
     rowOf: (_, row) => row,
+    unfocused: unfocused(NAME),
     use: () => {
       ref.current = text;
       return install(features, said);

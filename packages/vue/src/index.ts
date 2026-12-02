@@ -90,7 +90,7 @@ type Context = { slots: { default?: OverlaySlot } };
 const flag = { type: [Boolean, Object], default: undefined };
 const bool = { type: Boolean, default: undefined };
 const choice = { type: [Boolean, String], default: undefined };
-const base = {
+const oneMark = {
   data: null,
   dataVersion: null,
   colors: null,
@@ -108,10 +108,10 @@ const base = {
   locale: null,
   empty: null,
   hidden: null,
-  focused: null,
   selected: null,
   pointer: null,
 };
+const base = { ...oneMark, focused: null };
 const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, view: null };
 const overlays = { rules: null, zones: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
@@ -186,7 +186,7 @@ export const RadarChart = /*#__PURE__*/ bind(radarChart as Mount<RadarProps<unkn
   fill: null,
 })) as unknown as <D = undefined>(props: RadarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   x: null,
   y: null,
   value: null,
@@ -196,14 +196,14 @@ export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProp
   grid: choice,
 })) as unknown as <D = undefined>(props: HeatmapChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<HistogramProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   ...axes,
   x: null,
   bins: null,
   cumulative: choice,
 })) as unknown as <D = undefined>(props: HistogramChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   x: null,
   y: null,
   fill: null,
@@ -214,7 +214,7 @@ export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProp
 export const CandlestickChart = /*#__PURE__*/ bind(
   candlestickChart as Mount<CandlestickProps<unknown>>,
   () => ({
-    ...base,
+    ...oneMark,
     ...axes,
     x: null,
     open: null,

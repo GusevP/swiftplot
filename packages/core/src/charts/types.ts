@@ -191,8 +191,8 @@ export type Base = {
   onHiddenChange?: Options['onHiddenChange'];
   /**
    * The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend
-   * focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial
-   * bars, sankey, treemap, sunburst), which throw.
+   * focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel,
+   * radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.
    */
   focused?: string | null;
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
@@ -209,8 +209,8 @@ export type Base = {
   onHover?: Options['onHover'];
 };
 
-/** The props of a chart that draws one colour, or none, which take `colors` as a list only. */
-type Uncoloured = Omit<Base, 'colors'>;
+/** The props of a chart that draws one colour, or none, which take `colors` as a list only and no `focused`. */
+type Uncoloured = Omit<Base, 'colors' | 'focused'>;
 
 type Name<T> = keyof T & string;
 type OneOrMore<T> = T | readonly T[];

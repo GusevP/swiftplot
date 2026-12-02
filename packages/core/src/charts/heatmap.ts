@@ -2,7 +2,17 @@ import type { Grouped } from '../features/tooltip.js';
 import { heatmap } from '../marks/heatmap.js';
 import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, sizeOf, titleFrom, type Shown } from './build.js';
+import {
+  defined,
+  easyChart,
+  featuresOf,
+  given,
+  install,
+  sizeOf,
+  titleFrom,
+  unfocused,
+  type Shown,
+} from './build.js';
 import type { Build } from './controller.js';
 import { formatNumber, listOnly, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -158,6 +168,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
     features,
     text,
     rowOf: (_, row) => picked?.rowOf(row),
+    unfocused: unfocused(NAME),
     use: () => {
       ref.current = shown;
       return install(features, text);

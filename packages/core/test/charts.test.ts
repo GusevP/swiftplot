@@ -9662,9 +9662,18 @@ test('an update of focused alone reaches the core as it is and keeps a tooltip h
 
 test.each(
   LOCALE_KINDS.filter(([name]) =>
-    ['pieChart', 'funnelChart', 'radialBarChart', 'sankeyChart', 'treemapChart', 'sunburstChart'].includes(
-      name,
-    ),
+    [
+      'pieChart',
+      'funnelChart',
+      'radialBarChart',
+      'sankeyChart',
+      'treemapChart',
+      'sunburstChart',
+      'heatmapChart',
+      'histogramChart',
+      'boxPlotChart',
+      'candlestickChart',
+    ].includes(name),
   ) as unknown as [string, (el: HTMLElement, p: object) => PublicChart<object>, object][],
 )(
   '%s throws on a focused id made, updated or as a spec, keeps what it drew, and takes null',

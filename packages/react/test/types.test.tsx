@@ -131,6 +131,14 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
     // @ts-expect-error a histogram has one colour
     <HistogramChart data={[1, 2]} colors={{ a: '#f00' }} />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <HeatmapChart data={rows} x="date" y="note" value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <HistogramChart data={[1, 2]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <BoxPlotChart data={[1, 2]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <CandlestickChart data={rows} x="date" open="api" high="api" low="api" close="api" focused="a" />,
     <BarChart data={rows} x="date" y="api" color="note" />,
     <BarChart
       data={rows}

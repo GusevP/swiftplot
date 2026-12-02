@@ -13,6 +13,7 @@ import {
   linear,
   sizeOf,
   titleFrom,
+  unfocused,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
@@ -144,6 +145,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     },
     features,
     text: said,
+    unfocused: unfocused(HISTOGRAM),
     use: () => {
       ref.current = text;
       return install(features, said);
@@ -273,6 +275,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     },
     features,
     text: said,
+    unfocused: unfocused(BOX_PLOT),
     use: () => {
       ref.current = text;
       return install(features, said);

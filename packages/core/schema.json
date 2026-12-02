@@ -614,7 +614,7 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
           "anyOf": [
             {
               "type": "null"
@@ -1728,7 +1728,7 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
           "anyOf": [
             {
               "type": "null"
@@ -2710,7 +2710,7 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
           "anyOf": [
             {
               "type": "null"
@@ -3752,7 +3752,7 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
           "anyOf": [
             {
               "type": "null"
@@ -5406,7 +5406,7 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
           "anyOf": [
             {
               "type": "null"
@@ -7809,7 +7809,7 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of parts (pie, funnel, radial bars, sankey, treemap, sunburst), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
           "anyOf": [
             {
               "type": "null"
