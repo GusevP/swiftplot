@@ -13839,6 +13839,21 @@ test.each([20, 0])(
   },
 );
 
+test.each([0, 20])(
+  'with a limit of %i a small dot centred on the pointer wins over a bubble around it in either mark order',
+  max => {
+    const small = dots({ x: [6.5], y: [0.5], r: [3], color: BLUE, label: 'small' });
+    for (const marks of [
+      [bubble(1, 5, 40), small],
+      [small, bubble(1, 5, 40)],
+    ]) {
+      const hit = internalsOf({ marks }).chart.hit(130, 100, max);
+      expect(hit).toMatchObject({ distance: 0, mark: { label: 'small' } });
+      expect(hit).not.toHaveProperty('inside');
+    }
+  },
+);
+
 test('a dot answers inside its ring and its fractional radius, and one of radius 0 or below never inside it', () => {
   const { chart } = internalsOf({
     marks: [

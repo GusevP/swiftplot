@@ -88,15 +88,17 @@ export function dots(o: DotsOptions): Mark {
       const on = px * dpr >= left && px * dpr <= left + width && py * dpr >= top && py * dpr <= top + height;
       let best = Infinity;
       let at = -1;
+      let inside = false;
       for (let i = 0; i < n; i++) {
         const cx = ox + x[i]! * kx;
         const cy = oy - y[i]! * ky;
         const d = (cx / dpr - px) ** 2 + (cy / dpr - py) ** 2;
         if (!(d < best)) continue;
         const shown = cx >= left && cx <= left + width && cy >= top && cy <= top + height;
-        if ((shown && d < max ** 2) || (on && d < (Math.max(0, r[i]!) + rim) ** 2)) [best, at] = [d, i];
+        const within = on && d < (Math.max(0, r[i]!) + rim) ** 2;
+        if ((shown && d < max ** 2) || within) [best, at, inside] = [d, i, within];
       }
-      return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at };
+      return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at, inside };
     },
     row(i) {
       const cx = ox + x[i]! * kx;

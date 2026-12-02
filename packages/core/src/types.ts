@@ -80,9 +80,9 @@ export type Prepared = {
   /**
    * px, py and max are CSS pixels relative to the chart. A mark hit anywhere on its shape, not
    * at a point, reports `max` as its distance, so a point within reach wins over it. A dot the
-   * pointer is inside reports the distance to its centre, past `max` too.
+   * pointer is inside reports the distance to its centre, past `max` too, and `inside: true`.
    */
-  hit?(px: number, py: number, max: number): Hit | null;
+  hit?(px: number, py: number, max: number): (Hit & { inside?: boolean }) | null;
   /** Row i as hit() reports it, at distance 0, with px and py a CSS pixel inside its shape; null where hit() never gives it, and for a dot centred outside the plot. */
   row?(i: number): Placed | null;
 };
