@@ -325,13 +325,15 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         };
         const created = !bound;
         let thrown: { e: unknown } | undefined;
+        let restore = false;
         try {
           if (created) bound = chart(el, now as P);
           else if (held) callbacks();
           else {
             const diff: Props = {};
             for (const k of changed(applied.value!, now)) diff[k] = now[k];
-            if (failed || Object.keys(diff).length) bound!.update(diff as Partial<P>);
+            if (Object.keys(diff).length) bound!.update(diff as Partial<P>);
+            else restore = !!failed;
           }
         } catch (e) {
           thrown = { e };
@@ -339,11 +341,12 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         }
         let unmeasured: { e: unknown } | undefined;
         if (bound) {
-          if (resized && !created)
+          if (restore || (resized && !created))
             try {
               bound.update({});
             } catch (e) {
-              unmeasured = { e };
+              if (restore) thrown = { e };
+              else unmeasured = { e };
             }
           inline = size;
         }

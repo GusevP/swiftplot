@@ -261,13 +261,15 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       };
       const created = !b.chart;
       let thrown: { e: unknown } | undefined;
+      let restore = false;
       try {
         if (created) b.chart = chart(el, props as P);
         else if (held) callbacks();
         else {
           const diff: Props = {};
           for (const k of changed(b.applied!, props)) diff[k] = props[k];
-          if (failed || Object.keys(diff).length) b.chart!.update(diff as Partial<P>);
+          if (Object.keys(diff).length) b.chart!.update(diff as Partial<P>);
+          else restore = !!failed;
         }
       } catch (e) {
         thrown = { e };
@@ -275,11 +277,12 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       }
       let unmeasured: { e: unknown } | undefined;
       if (b.chart) {
-        if (resized && !created)
+        if (restore || (resized && !created))
           try {
             b.chart.update({});
           } catch (e) {
-            unmeasured = { e };
+            if (restore) thrown = { e };
+            else unmeasured = { e };
           }
         b.inline = inline;
       }

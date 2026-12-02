@@ -900,15 +900,132 @@ test('a callback replaced in an update that fails reaches the last good chart', 
   expect(calls.update).toStrictEqual([{ label: 'B', onClick }, { onClick }]);
 });
 
-test('going back to the last drawn props after a failed update sends an empty update so the chart is restored', () => {
+test('going back to the last drawn props after a failed update sends one empty update so the chart is restored, resized or not', () => {
   const { chart, calls } = failingOnB<Props>();
   const Chart = bind(chart);
   const onError = vi.fn();
-  const r = mount(h(Chart, { label: 'A', onError }));
-  r.rerender(h(Chart, { label: 'B', onError }));
-  r.rerender(h(Chart, { label: 'A', onError }));
-  expect(calls.update).toEqual([{ label: 'B' }, {}]);
+  const r = mount(h(Chart, { label: 'A', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'B', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'A', width: 200, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}]);
   expect(onError).toHaveBeenCalledOnce();
+});
+
+const clicked = () => {};
+test.each([
+  ['a first mount', [{ label: 'A', width: 100 }], []],
+  [
+    'an unchanged rerender',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [],
+  ],
+  [
+    'a resize alone',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200 },
+    ],
+    [{}],
+  ],
+  [
+    'a height resize alone',
+    [
+      { label: 'A', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{}],
+  ],
+  [
+    'a prop update',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 100 },
+    ],
+    [{ label: 'C' }],
+  ],
+  [
+    'a prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 200 },
+    ],
+    [{ label: 'C' }, {}],
+  ],
+  [
+    'a failing prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 200 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a callback alone with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200, onClick: clicked },
+    ],
+    [{ onClick: clicked }, {}],
+  ],
+  [
+    'a held render with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'B', width: 200, onClick: clicked },
+    ],
+    [{ label: 'B' }, { onClick: clicked }, {}],
+  ],
+  [
+    'a return to the last good props',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a return to the last good props with a resize',
+    [
+      { label: 'A', height: 100 },
+      { label: 'B', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+] as const)('%s sends an empty update at most once', (_, renders, updates) => {
+  const { chart, calls } = failingOnB<Props>();
+  const Chart = bind(chart);
+  const onError = vi.fn();
+  const r = mount(h(Chart, { ...renders[0], onError }));
+  for (const props of renders.slice(1)) r.rerender(h(Chart, { ...props, onError }));
+  expect(calls.update).toStrictEqual(updates);
+});
+
+test('a return to the last good props with a resize whose empty update throws is tried once and goes to onError', () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind((el: HTMLElement, props: Props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  });
+  const onError = vi.fn();
+  const r = mount(h(Chart, { label: 'A', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'B', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'A', width: 200, onError }));
+  r.rerender(h(Chart, { label: 'A', width: 200, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['B', 'size']);
 });
 
 test('bad B, good A, bad B reports both failures', () => {

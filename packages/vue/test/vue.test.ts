@@ -1432,14 +1432,143 @@ test('replacing a throwing y accessor alone recovers the chart; a change of @cli
 test('going back to the last drawn props after a failed update sends an empty update; bad B, good A, bad B reports twice', async () => {
   const { chart, calls } = failingOnB<Props>();
   const onError = vi.fn();
-  const label = ref('A');
-  mount(bind(chart, declared), () => ({ label: label.value, onError }));
-  for (const l of ['B', 'A', 'B']) {
-    label.value = l;
+  const state = ref<Props>({ label: 'A', width: 100 });
+  mount(bind(chart, declared), () => ({ ...state.value, onError }));
+  for (const next of [
+    { label: 'B', width: 100 },
+    { label: 'A', width: 200 },
+    { label: 'B', width: 200 },
+  ]) {
+    state.value = next;
     await nextTick();
   }
-  expect(calls.update).toEqual([{ label: 'B' }, {}, { label: 'B' }]);
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}, { label: 'B' }]);
   expect(onError).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  ['a first mount', [{ label: 'A', width: 100 }], []],
+  [
+    'an unchanged rerender',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [],
+  ],
+  [
+    'a resize alone',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200 },
+    ],
+    [{}],
+  ],
+  [
+    'a height resize alone',
+    [
+      { label: 'A', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{}],
+  ],
+  [
+    'a prop update',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 100 },
+    ],
+    [{ label: 'C' }],
+  ],
+  [
+    'a prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 200 },
+    ],
+    [{ label: 'C' }, {}],
+  ],
+  [
+    'a failing prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 200 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a listener alone with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200, onClick: () => {} },
+    ],
+    [{ onClick: expect.any(Function) }, {}],
+  ],
+  [
+    'a held render with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'B', width: 200, onClick: () => {} },
+    ],
+    [{ label: 'B' }, { onClick: expect.any(Function) }, {}],
+  ],
+  [
+    'a return to the last good props',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a return to the last good props with a resize',
+    [
+      { label: 'A', height: 100 },
+      { label: 'B', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+] as const)('%s sends an empty update at most once', async (_, renders, updates) => {
+  const { chart, calls } = failingOnB<Props>();
+  const onError = vi.fn();
+  const state = ref<Record<string, unknown>>(renders[0]);
+  mount(bind(chart, declared), () => ({ ...state.value, onError }));
+  for (const next of renders.slice(1)) {
+    state.value = next;
+    await nextTick();
+  }
+  expect(calls.update).toStrictEqual(updates);
+});
+
+test('a return to the last good props with a resize whose empty update throws is tried once and goes to @error', async () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind<Props>((el, props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  }, declared);
+  const onError = vi.fn();
+  const state = ref({ label: 'A', width: 100 });
+  mount(Chart, () => ({ ...state.value, onError }));
+  for (const next of [
+    { label: 'B', width: 100 },
+    { label: 'A', width: 200 },
+    { label: 'A', width: 200 },
+  ]) {
+    state.value = next;
+    await nextTick();
+  }
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['B', 'size']);
 });
 
 test('a resize whose update throws is tried once and goes to @error, after a failed prop update too', async () => {
