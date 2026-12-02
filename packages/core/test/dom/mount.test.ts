@@ -190,6 +190,14 @@ test('with CanvasRenderingContext2D but no context from getContext the chart is 
   expect(seen).toEqual([]);
 });
 
+test('without a canvas, a host sized by its inline style takes that size', () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const onLayout = vi.fn();
+  lineChart(el, { data: ramp(5), x: 'x', y: ['a'], animate: false, onLayout });
+  expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
+});
+
 test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
   // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
   const mock: any = new Proxy(function () {}, {

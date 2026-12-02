@@ -7,7 +7,7 @@
 - A mode-x `tooltip` reads `snap` on every hover, so removing it after mount no longer throws and adding one takes effect.
 - A candlestick's row lookup, used by the keyboard and `a11y`, lands inside its wick at a device pixel ratio of 1 when its body is outside the plot.
 - A histogram's cumulative share with a `locale` rounds as it does without one: 23 of 160 reads 14.37% either way.
-- A hidden host in a zero-width iframe, with a 2D canvas, no longer takes its size from its inline style and reports it to `onLayout`.
+- An unsized chart in a browser takes its size from the host's inline style only under jsdom and happy-dom, told apart by their user agent: a hidden host in a zero-width iframe, or any host in a document whose root is `display: none`, no longer reports that size to `onLayout`.
 
 ## 0.8.0 - 2026-12-02
 

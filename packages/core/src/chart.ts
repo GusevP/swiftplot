@@ -322,14 +322,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const measure = () => {
     root.style.width = o.width === undefined ? '100%' : `${o.width}px`;
     root.style.height = o.height === undefined ? '100%' : `${o.height}px`;
-    // With no layout at all (jsdom, happy-dom), the host's own size in pixels, as the framework wrappers set it from
-    // width and height; a browser host measuring zero, even in a 0-by-0 iframe, has no box, is hidden and stays so.
-    const doc = el.ownerDocument.documentElement;
-    const px = (s: string) =>
-      s.endsWith('px') &&
-      (!doc.getClientRects().length || (el.getClientRects().length && !doc.clientWidth && !doc.clientHeight))
-        ? parseFloat(s)
-        : 0;
+    // jsdom and happy-dom lay nothing out and name themselves in the user agent: there the host's own size in pixels,
+    // as the framework wrappers set it from width and height. A browser host measuring zero is hidden and stays so.
+    const emulated = /jsdom\/|HappyDOM\//.test(el.ownerDocument.defaultView?.navigator.userAgent ?? '');
+    const px = (s: string) => (emulated && s.endsWith('px') ? parseFloat(s) : 0);
     const w = o.width ?? (root.clientWidth || px(el.style.width));
     const h = o.height ?? (root.clientHeight || px(el.style.height));
     if (w === W && h === H) return false;

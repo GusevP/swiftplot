@@ -402,17 +402,19 @@ test('a chart in a container with no height stays empty, and draws once the cont
   expect(pixel(el, 150, 100)).toEqual([255, 0, 0, 255]);
 });
 
-test.each(['0', '0;height:0'])(
-  'a hidden host in an iframe of width:%s takes no size from its inline style',
-  async size => {
-    const { iframe, el } = await framed();
-    iframe.style.cssText += `;width:${size}`;
-    el.style.cssText = 'display:none;width:400px;height:200px';
-    const onLayout = vi.fn<(layout: Layout) => void>();
-    plot(el, { ...unsized, marks: [flat(0.5)], onLayout });
-    expect(onLayout).not.toHaveBeenCalled();
-  },
-);
+test.each([
+  ['a display: none host in an iframe of width 0', 'width:0', '', 'display:none;'],
+  ['a display: none host in an iframe of 0 by 0', 'width:0;height:0', '', 'display:none;'],
+  ['a host in a document whose root is display: none', '', 'display:none', ''],
+])('%s takes no size from its inline style', async (_, frame, html, host) => {
+  const { iframe, doc, el } = await framed();
+  iframe.style.cssText += `;${frame}`;
+  doc.documentElement.style.cssText = html;
+  el.style.cssText = `${host}width:400px;height:200px`;
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  plot(el, { ...unsized, marks: [flat(0.5)], onLayout });
+  expect(onLayout).not.toHaveBeenCalled();
+});
 
 test('a chart created inside display: none draws once its container is shown', async () => {
   const el = host();
