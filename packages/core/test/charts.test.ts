@@ -7366,9 +7366,10 @@ test("a pie's slices take the palette's variables; a heatmap's colour scale and 
 test('mounting reads the computed style of the element once, and a re-read by the watcher with nothing changed builds and paints nothing', async () => {
   const el = under('--swiftplot-text: #102030; --swiftplot-color-1: #ff00ff');
   const spy = vi.spyOn(window, 'getComputedStyle');
-  const onEl = () => spy.mock.calls.filter(([e]) => e === el).length;
   const { c } = easy({ data: pair(), y: ['a', 'b'] }, el);
-  expect(onEl()).toBe(1);
+  expect(spy.mock.calls.map(([e]) => e)).toEqual([el]);
+  // The watcher on <html> wakes every chart other tests left mounted, so only this chart's reads count.
+  const onEl = () => spy.mock.calls.filter(([e]) => el.contains(e)).length;
   expect(built[0]!.color).toBe('#ff00ff');
   const whys: string[] = [];
   grabbed.onPaint((draw, why) => (whys.push(why), draw()));
@@ -7524,12 +7525,12 @@ test('refresh() with nothing changed reads the computed style of the element onc
   grabbed.onPaint((draw, why) => (whys.push(why), draw()));
   const was = builds;
   c.refresh();
-  expect(spy.mock.calls.filter(([e]) => e === el)).toHaveLength(1);
+  expect(spy.mock.calls.map(([e]) => e)).toEqual([el]);
   expect(builds).toBe(was);
   expect(whys).toEqual([]);
   c.destroy();
   c.refresh();
-  expect(spy.mock.calls.filter(([e]) => e === el)).toHaveLength(1);
+  expect(spy).toHaveBeenCalledTimes(1);
 });
 
 test.each(LOCALE_KINDS)(

@@ -5,7 +5,7 @@ import { owns, position, presses, released, strayed } from './features/pointer.j
 import { upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { fontFrom, fontOf, numberText, widest as widestOf } from './text.js';
+import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
   Axis,
@@ -175,7 +175,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let font = fontOf(doc, '', 12, false, added);
   // The family is inherited; only the size is the chart's, so a page's 16px body leaves the chart at 12.
   const refont = () => {
-    const { family, size } = fontFrom(win.getComputedStyle(root));
+    const { family, size } = fontAt(el);
     if (family === font.family && size === font.size) return false;
     font = fontOf(doc, family, size, false, added);
     root.style.fontSize = `${size}px`;

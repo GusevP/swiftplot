@@ -1,6 +1,7 @@
 import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
 import { palette, paletteDark } from '../paint.js';
+import { styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
 import type { Kind } from './source.js';
@@ -159,7 +160,7 @@ export function themeOf(
     onChange(theme!, colors!);
   };
   const resolve = () => {
-    const style = win.getComputedStyle(el);
+    const style = styleOf(el);
     const base = schemeOf(style);
     const read = (name: string) => style.getPropertyValue(`--swiftplot-${name}`).trim();
     theme =

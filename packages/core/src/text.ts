@@ -1,4 +1,5 @@
 import { context } from './blank.js';
+import { windowOf } from './color.js';
 import type { Room } from './types.js';
 
 /** A chart's font: its size in CSS pixels, the width of a string written in it, and the same size in another family. */
@@ -74,6 +75,20 @@ export const textWidth = (s: string) =>
   (base ??= fontOf(typeof document === 'undefined' ? undefined : document, 'system-ui,sans-serif')).width(s);
 
 export const widthIn = (room?: Room) => room?.font?.width ?? textWidth;
+
+const handed = new WeakMap<Element, CSSStyleDeclaration>();
+/** The computed style of el, which the next font read of a chart on el takes instead of reading its own. */
+export function styleOf(el: Element) {
+  const style = windowOf(el).getComputedStyle(el);
+  handed.set(el, style);
+  return style;
+}
+/** The font of a chart on el, from the style styleOf last read on it, if not yet taken. */
+export function fontAt(el: Element) {
+  const style = handed.get(el) ?? windowOf(el).getComputedStyle(el);
+  handed.delete(el);
+  return fontFrom(style);
+}
 
 const warned = new Set<string>();
 /** The family a chart's element has, and the size `--swiftplot-font-size` gives it: 12px unless a length in px. */
