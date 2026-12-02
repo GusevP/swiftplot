@@ -60,9 +60,9 @@ Each point comes from profiling uPlot, the fastest of the other twelve libraries
 
 - **Axis text is DOM, not canvas text.** uPlot's axis drawing cost 17–21 ms at 4× CPU slowdown at every data size.
 - **Each mark has its own x column.** No aligned table, so no join step.
-- **Step lines and bands are reduced to one min/max per pixel column** before the path is built.
+- **Lines and areas are reduced to one min/max per pixel column** before the path is built, and only the rows the window shows are read.
 - **Typed-array columns in, scale maths inlined** in the draw loops.
-- **Scatter switches to WebGL2 at 20,000 points, bars, error bars, box plots and candlesticks at 10,000, and a sankey at 1,000 nodes and links together.** WebGL2 set-up costs about 4 ms, so a scatter on Canvas 2D mounts sooner below roughly 20,000 points. When the browser takes a WebGL context away, as it does with many WebGL charts on one page, that chart falls back to Canvas 2D.
+- **Scatter switches to WebGL2 at 20,000 points, bars, error bars, box plots and candlesticks at 10,000, and a sankey at 1,000 nodes and links together.** Setting WebGL2 up has a fixed cost, so a scatter on Canvas 2D mounts sooner below roughly 20,000 points. Points are drawn as point sprites from one buffer in one draw call, and rectangles are instanced. When the browser takes a WebGL context away, as it does with many WebGL charts on one page, that chart falls back to Canvas 2D.
 - **Paths and GPU buffers are kept,** so a hover repaint never touches the data again.
 
 ## Measured
