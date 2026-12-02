@@ -58,8 +58,5 @@ export function mount(el) {
   };
 }
 
-/** The site keeps this mount across a theme switch: its charts follow the page's colours by themselves. */
-export const followsTheme = true;
-
 const el = document.getElementById('chart');
 export const chart = el ? mount(el) : undefined;
