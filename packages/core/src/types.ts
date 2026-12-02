@@ -79,10 +79,11 @@ export type Prepared = {
   morph?(t: number): void;
   /**
    * px, py and max are CSS pixels relative to the chart. A mark hit anywhere on its shape, not
-   * at a point, reports `max` as its distance, so a point within reach wins over it.
+   * at a point, reports `max` as its distance, so a point within reach wins over it. A dot the
+   * pointer is inside reports the distance to its centre, past `max` too.
    */
   hit?(px: number, py: number, max: number): Hit | null;
-  /** Row i as hit() reports it, at distance 0, with px and py a CSS pixel inside its shape; null where hit() never gives it. */
+  /** Row i as hit() reports it, at distance 0, with px and py a CSS pixel inside its shape; null where hit() never gives it, and for a dot centred outside the plot. */
   row?(i: number): Placed | null;
 };
 
@@ -282,9 +283,10 @@ export type Layout = {
 export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: readonly Readonly<Tick>[] };
 
 /**
- * The user's pointer, and the nearest thing within 20 px of it or null. px and py are the pointer in CSS
- * pixels relative to the chart; the hit is the one onClick gets, in real values, and its own px and py
- * are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values, not pixels.
+ * The user's pointer, and the nearest thing within 20 px of it or a dot it is inside, or null. px and py are
+ * the pointer in CSS pixels relative to the chart; the hit is the one onClick gets, in real values, and its own
+ * px and py are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values,
+ * not pixels.
  */
 export type Hover = { px: number; py: number; hit: (Hit & { mark: Mark; px: number; py: number }) | null };
 
@@ -376,8 +378,8 @@ export type Options = {
   selected?: { id: string; rows: number[] }[] | null;
   /**
    * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of
-   * it, or null, and the values at the click, y2 among them when there is a second axis. A hit's y is
-   * on its mark's own axis. While it is set, the cursor is a pointer over a hit.
+   * it or a dot it is inside, or null, and the values at the click, y2 among them when there is a
+   * second axis. A hit's y is on its mark's own axis. While it is set, the cursor is a pointer over a hit.
    */
   onClick?(hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }): void;
   /**

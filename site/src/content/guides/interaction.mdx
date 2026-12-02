@@ -57,8 +57,9 @@ below; a series read by an accessor goes by its label. See [Series named apart f
 
 `tooltip()` comes in two modes:
 
-- `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px. `text(label, x, y, row)` gets the label
-  of the mark hit, its x and y, and its row, so you can read more values from your own columns.
+- `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px, or a dot the pointer is inside.
+  `text(label, x, y, row)` gets the label of the mark hit, its x and y, and its row, so you can read more values from
+  your own columns.
 - `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x, under a crosshair.
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
 
@@ -132,8 +133,8 @@ Drag across the chart to zoom into what you mark out, and double-click to see it
 
 ## Clicks and the pointer
 
-`onClick(hit, at)` gets what is within 20 px of a click on the plot, or `null`, and the axis values at the click. A
-click that ends a drag is not one. `selected: [{ id: 'API', rows: [3] }]` picks rows out: they stay at full strength
+`onClick(hit, at)` gets what is within 20 px of a click on the plot or a dot it is inside, or `null`, and the axis
+values at the click. A click that ends a drag is not one. `selected: [{ id: 'API', rows: [3] }]` picks rows out: they stay at full strength
 and, while nothing is focused, the other rows are drawn at `dim`. Bars and dots outline the rows picked. A line or an
 area is one shape, so picking any of its rows draws the whole of it at full strength.
 
@@ -168,8 +169,8 @@ corner.
   room. Each layout is a new frozen object and keeps converting by its own geometry.
 - `onHover(hover)` gets `{ px, py, hit }` as the pointer moves over the plot, and again when a zoom, new data or a resize
   changes what is under it at rest. `hit` is the one `onClick` gets, with the `px` and `py` it is anchored at, such as a
-  dot's centre; it is `null` with nothing within 20 px, and a line or an area answers no pointer. `onHover(null)` comes once
-  as the pointer leaves the plot or a drag starts.
+  dot's centre; it is `null` with nothing within 20 px and no dot the pointer is inside, and a line or an area answers
+  no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
 
 The first `onLayout` runs inside `plot()`, before you have the chart. To place something in `chart.overlay` from it, take
 the chart first and set it with `update()`, which calls it with the current layout:

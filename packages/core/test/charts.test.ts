@@ -2491,6 +2491,23 @@ test('scatterChart series draws one coloured group per value with a legend', () 
   expect(entriesOf(el).map(e => e.textContent)).toEqual(['a', 'b']);
 });
 
+test('scatterChart answers onHover, onClick and the tooltip anywhere inside a dot of radius 32, and not past it', () => {
+  const onClick = vi.fn();
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, { data: [{ h: 5, w: 5 }], x: 'h', y: 'w', r: 32, ...BOX, ...DOMAINS, onClick, onHover });
+  hover(el, 50, 80);
+  expect(tipRows(el)).toEqual(['w: 5, 5']);
+  expect(onHover).toHaveBeenLastCalledWith(
+    expect.objectContaining({ hit: expect.objectContaining({ distance: 30 }) }),
+  );
+  hover(el, 50, 83);
+  expect(onHover).toHaveBeenLastCalledWith(expect.objectContaining({ hit: null }));
+  click(el, 50, 80);
+  click(el, 50, 83);
+  expect(onClick.mock.calls.map(([hit]) => hit && hit.distance)).toEqual([30, null]);
+});
+
 test("scatterChart tooltip is the nearest dot's series, x and y in the axis formats", () => {
   const data = [
     { s: 'a', h: 2, w: 2.5 },

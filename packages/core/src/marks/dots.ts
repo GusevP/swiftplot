@@ -69,7 +69,8 @@ export function dots(o: DotsOptions): Mark {
   const buffers = new WeakMap<WebGL2RenderingContext, WebGLBuffer>();
   let reach = 0;
   for (let i = 0; i < n; i++) reach = Math.max(reach, r[i]!);
-  const overhang = reach + (o.ring ?? 0) / 2 / near;
+  const rim = (o.ring ?? 0) / 2;
+  const overhang = reach + rim / near;
 
   // ponytail: linear scan per pointer move, fine at 100k points; a grid index when it shows in a profile.
   const answers = ({
@@ -84,14 +85,16 @@ export function dots(o: DotsOptions): Mark {
     height,
   }: View): Pick<Prepared, 'hit' | 'row'> => ({
     hit(px, py, max) {
-      let best = max ** 2;
+      const on = px * dpr >= left && px * dpr <= left + width && py * dpr >= top && py * dpr <= top + height;
+      let best = Infinity;
       let at = -1;
       for (let i = 0; i < n; i++) {
         const cx = ox + x[i]! * kx;
         const cy = oy - y[i]! * ky;
-        if (cx < left || cx > left + width || cy < top || cy > top + height) continue;
         const d = (cx / dpr - px) ** 2 + (cy / dpr - py) ** 2;
-        if (d < best) [best, at] = [d, i];
+        if (!(d < best)) continue;
+        const shown = cx >= left && cx <= left + width && cy >= top && cy <= top + height;
+        if ((shown && d < max ** 2) || (on && d < (Math.max(0, r[i]!) + rim) ** 2)) [best, at] = [d, i];
       }
       return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at };
     },

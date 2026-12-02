@@ -1427,8 +1427,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
           for (let i = list.length - 1; i >= 0; i--) {
             const [mark, p] = list[i]!;
             if (isLit(mark, lit) !== top) continue;
-            const h: Hit | null | undefined = p.hit?.(px, py, best ? best.distance : max);
-            if (h && (!best || h.distance < best.distance)) best = { ...h, mark };
+            // A dot the pointer is inside may report more than max: what comes after it must still be within max.
+            const reach: number = best ? Math.min(best.distance, max) : max;
+            const h: Hit | null | undefined = p.hit?.(px, py, reach);
+            if (h && (!best || h.distance < reach)) best = { ...h, mark };
           }
         }
       }

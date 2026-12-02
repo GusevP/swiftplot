@@ -888,7 +888,7 @@ test('an x tooltip on marks with a label and no group dims nothing, as without f
     marks: seriesAB('label'),
     use: [tooltip({ mode: 'x', title: String, value: String })],
   });
-  hover(el, 80, 45);
+  hover(el, 65, 45);
   expect([pixel(el, 20, 45), pixel(el, 80, 45)]).toEqual([RED_PIXEL, BLUE_PIXEL]);
 });
 
@@ -13726,6 +13726,150 @@ test.each([2, 20_000])('two of %i dots on one pixel are each reached by their ro
   expect([0, 1].map(i => chart.row(mark, i))).toEqual(
     [0, 1].map(row => ({ x: 5, y: 0.5, distance: 0, row, px: 100, py: 100 })),
   );
+});
+
+const bubble = (n: number, x: number, r: number, label = 'big', color = RED) =>
+  dots({
+    x: new Float64Array(n).fill(x),
+    y: new Float64Array(n).fill(0.5),
+    r: new Float64Array(n).fill(r),
+    color,
+    label,
+  });
+
+test.each([
+  ['the canvas', 1, 1],
+  ['the canvas at dpr 2', 1, 2],
+  ['WebGL', 20_000, 1],
+] as const)(
+  'on %s a dot of radius 32 answers hit, onHover, onClick and the tooltip 30 px from its centre, and not 33',
+  (_, n, dpr) => {
+    const was = devicePixelRatio;
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+      const onClick = vi.fn();
+      const onHover = vi.fn();
+      const { el, chart } = internalsOf({
+        marks: [bubble(n, 5, 32)],
+        onClick,
+        onHover,
+        use: [tooltip({ mode: 'nearest', text: label => label })],
+      });
+      expect(el.querySelectorAll('canvas').length).toBe(n > 1 ? 2 : 1);
+      expect(chart.hit(130, 100, 20)).toMatchObject({ row: 0, distance: 30 });
+      expect(chart.hit(100, 133, 20)).toBeNull();
+      const shown = tipOf(el);
+      hover(el, 130, 100);
+      expect(shown()).toBe(true);
+      expect(tipText(el)).toEqual(['big']);
+      expect(onHover).toHaveBeenLastCalledWith(
+        expect.objectContaining({ hit: expect.objectContaining({ row: 0, distance: 30, px: 100, py: 100 }) }),
+      );
+      hover(el, 133, 100);
+      expect(shown()).toBe(false);
+      expect(onHover).toHaveBeenLastCalledWith(expect.objectContaining({ hit: null }));
+      click(el, 130, 100);
+      click(el, 133, 100);
+      expect(onClick.mock.calls.map(([hit]) => hit && { row: hit.row, distance: hit.distance })).toEqual([
+        { row: 0, distance: 30 },
+        null,
+      ]);
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+    }
+  },
+);
+
+test.each([2, 20_000])(
+  'a dot of radius 3 of %i answers at 19 px and not at 21, also beside a bubble that contains the pointer',
+  n => {
+    const small = dots({ x: [6.5], y: [0.395], r: [3], color: BLUE, label: 'small' });
+    for (const [marks, at21] of [
+      [[pile(n), small], undefined],
+      [[bubble(n, 5, 32), small], 'big'],
+      [[small, bubble(n, 5, 32)], 'big'],
+    ] as const) {
+      const { chart } = internalsOf({ marks: [...marks] });
+      const label = (px: number, py: number) => chart.hit(px, py, 20)?.mark.label;
+      // The small dot is at (130, 121); the bubble's centre is (100, 100), 30 px from the pointer.
+      expect(label(130, 102)).toBe('small');
+      expect(chart.hit(130, 102, 20)!.distance).toBeCloseTo(19);
+      expect(label(130, 100)).toBe(at21);
+      expect(label(130, 142)).toBeUndefined();
+    }
+  },
+);
+
+test('a dot reports its centre distance, so a small dot nearer the pointer wins over the bubble the pointer is in', () => {
+  const { chart } = internalsOf({
+    marks: [bubble(1, 5, 32), dots({ x: [6.5], y: [0.5], r: [3], color: BLUE, label: 'small' })],
+  });
+  expect(chart.hit(125, 100, 20)).toMatchObject({ row: 0, distance: 5, mark: { label: 'small' } });
+  expect(chart.hit(118, 100, 20)).toMatchObject({ row: 0, distance: 12, mark: { label: 'small' } });
+  expect(chart.hit(116, 100, 0)).toMatchObject({ row: 0, distance: 16, mark: { label: 'big' } });
+});
+
+test.each([20, 0])(
+  'with a limit of %i a bubble over a bar keeps the pointer it contains, and a bar over it takes it',
+  max => {
+    const block = bar({ x1: [0], x2: [10], y1: [0], y2: [1], color: GREEN, label: 'bar' });
+    const over = internalsOf({ marks: [block, bubble(1, 5, 32)] }).chart;
+    expect(over.hit(130, 100, max)).toMatchObject({ distance: 30, mark: { label: 'big' } });
+    const under = internalsOf({ marks: [bubble(1, 5, 32), block] }).chart;
+    expect(under.hit(130, 100, max)).toMatchObject({ distance: max, mark: { label: 'bar' } });
+  },
+);
+
+test('a dot answers inside its ring and its fractional radius, and one of radius 0 or below never inside it', () => {
+  const { chart } = internalsOf({
+    marks: [
+      dots({ x: [2], y: [0.5], r: [10], ring: 6, color: RED, label: 'ring' }),
+      dots({ x: [5, 8, 8], y: [0.5, 0.5, 0.2], r: [2.5, 0, -5], color: BLUE, label: 'thin' }),
+    ],
+  });
+  expect(chart.hit(52.9, 100, 0)).toMatchObject({ mark: { label: 'ring' }, row: 0 });
+  expect(chart.hit(53.1, 100, 0)).toBeNull();
+  expect(chart.hit(102.4, 100, 0)).toMatchObject({ mark: { label: 'thin' }, row: 0 });
+  expect(chart.hit(102.6, 100, 0)).toBeNull();
+  expect(chart.hit(160, 100, 0)).toBeNull();
+  expect(chart.hit(160, 160, 0)).toBeNull();
+  expect(chart.hit(160, 100, 20)).toMatchObject({ mark: { label: 'thin' }, row: 1, distance: 0 });
+});
+
+test('under a window a dot centred just outside the plot answers on its painted part only', () => {
+  const view = { x: [6, 10] as Span };
+  const { el, chart } = internalsOf({
+    view,
+    marks: [bubble(1, 5.8, 32)],
+    use: [tooltip({ mode: 'nearest', text: label => label })],
+  });
+  expect(chart.hit(20, 100, 20)).toMatchObject({ row: 0, distance: 30 });
+  expect(chart.hit(25, 100, 20)).toBeNull();
+  hover(el, 20, 100);
+  expect(tipText(el)).toEqual(['big']);
+  const cap = internalsOf({ view, marks: [bubble(1, 5.98, 3, 'cap')] }).chart;
+  expect(cap.hit(1, 100, 20)).toMatchObject({ row: 0, distance: expect.closeTo(2) });
+  expect(cap.hit(3, 100, 20)).toBeNull();
+  expect(cap.hit(1, 104, 20)).toBeNull();
+});
+
+test('with an x tooltip a dot under the pointer is focused, and one 20 px away is not', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: [
+      dots({ x: [3], y: [0.5], r: [20], color: BLUE, label: 'Dot' }),
+      line({ x: [0, 10], y: [0.9, 0.9], color: RED, label: 'Line' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+  });
+  const line0 = pixel(el, 80, 10);
+  hover(el, 45, 50);
+  expect(pixel(el, 30, 50)).toEqual([0, 0, 255, 255]);
+  expect(pixel(el, 80, 10)[3]).toBeLessThan(100);
+  hover(el, 70, 50);
+  expect(pixel(el, 80, 10)).toEqual(line0);
 });
 
 test('a tick scatter answers the row lookup from its data, though it answers no pointer', () => {
