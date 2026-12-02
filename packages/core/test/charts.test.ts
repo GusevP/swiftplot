@@ -9621,6 +9621,51 @@ test('with horizontal, text sits white inside a bar it fits and beside one it do
   expect(below.top).toBeLessThan(short.top);
 });
 
+test('barChart and pieChart write inside a light bar or slice in a dark ink and inside a dark one in white', () => {
+  const inks = (el: HTMLElement) =>
+    [...el.querySelectorAll('div')]
+      .filter(d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute')
+      .map(d => [d.textContent, d.style.color]);
+  const [pale, navy, dark, white] = ['#fde68a', '#1e3a8a', 'rgb(68, 68, 68)', 'rgb(255, 255, 255)'];
+  for (const [color, ink] of [
+    [pale, dark],
+    [navy, white],
+  ]) {
+    const el = host();
+    barChart(el, {
+      ...TEXT_BOX,
+      data: [{ c: 'a', v: 100 }],
+      x: 'c',
+      y: 'v',
+      horizontal: true,
+      text: true,
+      margin: ZERO,
+      colors: [color!],
+      xAxis: { domain: [0, 100] },
+    });
+    expect(inks(el)).toEqual([['100', ink]]);
+  }
+  const pie = host();
+  pieChart(pie, {
+    ...TEXT_BOX,
+    data: [
+      { name: 'p', n: 1 },
+      { name: 'q', n: 1 },
+    ],
+    value: 'n',
+    label: 'name',
+    text: true,
+    colors: [pale, navy],
+  });
+  expect(inks(pie)).toHaveLength(2);
+  expect(inks(pie)).toEqual(
+    expect.arrayContaining([
+      ['50%', dark],
+      ['50%', white],
+    ]),
+  );
+});
+
 test("with horizontal, the tooltip gives the category and the bar's own value, dodged, negative or stacked", () => {
   const data = [
     { c: 'a', s: 'p', v: -1 },

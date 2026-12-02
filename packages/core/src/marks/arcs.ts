@@ -1,4 +1,5 @@
 import { rgba } from '../gl.js';
+import { inkOn } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
@@ -155,6 +156,7 @@ export function arcs(o: ArcsOptions): Mark {
                 { x: cx, y: cy - 9 * k, text: middle, scale: 1.5, priority: Infinity, color, font: family },
                 { x: cx, y: cy + 13 * k, text: caption, color: theme.muted, priority: Infinity },
               ];
+      const inked = inkOn(ctx);
       const labels = [
         ...centre,
         ...(!said
@@ -166,7 +168,7 @@ export function arcs(o: ArcsOptions): Mark {
               const [x, y] = anchor(i);
               if (!text || !within(i, x, y, font.width(text) * dpr, ((16 * font.size) / 12) * dpr))
                 return undefined;
-              return { x, y, text, color: '#fff', priority: share };
+              return { x, y, text, color: inked(shade(i)), priority: share };
             }).filter(l => l !== undefined)),
       ];
       return {

@@ -1,4 +1,4 @@
-import { painter, type Gradient } from '../paint.js';
+import { inkOn, painter, type Gradient } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
 import { Path } from '../blank.js';
@@ -119,6 +119,7 @@ export function funnel(o: FunnelOptions): Mark {
       }
       const ink = o.fill && painter(ctx, o.fill, shade(0))([left, top, left + width, top + height]);
       const labels: Label[] = [];
+      const inked = inkOn(ctx);
       for (let i = 0; said && i < n && most; i++) {
         const [y0, y1] = span(i);
         const y = (y0 + y1) / 2;
@@ -129,7 +130,7 @@ export function funnel(o: FunnelOptions): Mark {
         // narrower leaves room; otherwise to the right of the wider, clear of the slanted side.
         const [above, below] = [reach(i, y - textHalf), reach(i, y + textHalf)];
         if (font.width(text) * dpr <= 2 * Math.min(above, below) * 0.9) {
-          labels.push({ x: cx, y, text, color: '#fff', priority: n - i });
+          labels.push({ x: cx, y, text, color: inked(shade(o.fill ? 0 : i)), priority: n - i });
         } else {
           labels.push({ x: cx + Math.max(above, below) + 8 * k, y, text, align: 'start', priority: n - i });
         }

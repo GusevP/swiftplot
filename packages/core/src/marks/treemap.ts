@@ -1,5 +1,5 @@
 import type { Label, Mark } from '../types.js';
-import { gradient, painter } from '../paint.js';
+import { gradient, inkOn, painter } from '../paint.js';
 import { first, grow, type TreeColumns } from './tree.js';
 import { Path } from '../blank.js';
 
@@ -138,6 +138,7 @@ export function treemap(o: TreemapOptions): Mark {
         };
       };
       const labels: Label[] = [];
+      const inked = inkOn(ctx);
       for (const i of o.text === false ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
         const [x, y, w, h] = box(i);
@@ -148,7 +149,7 @@ export function treemap(o: TreemapOptions): Mark {
           y: y + 10 * k,
           text,
           align: 'start',
-          color: '#fff',
+          color: inked(shade(i)),
           priority: size[i],
         });
       }

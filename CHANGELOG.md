@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A zero bar keeps its label where a fractional margin, as `--swiftplot-font-size: 11px` gives, put its rounded end a fraction of a pixel outside the plot.
+- A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is written in dark ink, the light theme's text `#444` on either theme, where that has more contrast than white: inside a light colour such as `#fde68a`, a light solid `fill` or a lone sunburst root's grey. Inside a shape with no fill (`'none'`, transparent) it takes the theme's text colour. The colours of both palettes keep white.
 - `Internals.row` answers `null` for a negative, fractional or past-the-end row, for every mark, where `box` read another row's geometry.
 - A mode-x `tooltip` reads `snap` on every hover, so removing it after mount no longer throws and adding one takes effect.
 - A candlestick's row lookup, used by the keyboard and `a11y`, lands inside its wick at a device pixel ratio of 1 when its body is outside the plot.

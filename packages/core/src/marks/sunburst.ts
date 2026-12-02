@@ -1,4 +1,5 @@
 import { rgba } from '../gl.js';
+import { inkOn } from '../paint.js';
 import type { Label, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { first, grow, type TreeColumns } from './tree.js';
@@ -141,6 +142,7 @@ export function sunburst(o: SunburstOptions): Mark {
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row, color: shade(row) };
       };
       const labels: Label[] = [];
+      const inked = inkOn(ctx);
       for (const i of o.text === false || !outer ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
         const [x, y] = anchor(i);
@@ -155,7 +157,7 @@ export function sunburst(o: SunburstOptions): Mark {
           )
         )
           continue;
-        labels.push({ x, y, text, color: '#fff', priority: size[i]! / 2 ** depth[i]! });
+        labels.push({ x, y, text, color: inked(shade(i)), priority: size[i]! / 2 ** depth[i]! });
       }
       return {
         labels,

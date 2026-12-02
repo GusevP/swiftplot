@@ -216,6 +216,60 @@ test('with a 2D context from a canvas mock, a host sized by its inline style tak
   expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
 });
 
+test.each([
+  ['no canvas', false],
+  ['a canvas mock that keeps the colours it is given', true],
+])('with %s, labels inside bars and slices of any colour are written in white', (_, mocked) => {
+  if (mocked) {
+    // As vitest-canvas-mock does: a colour it cannot parse leaves the one before, and it has no pixels to read.
+    class Context {
+      kept = '#000000';
+      get fillStyle() {
+        return this.kept;
+      }
+      set fillStyle(v: string) {
+        if (v !== 'none') this.kept = v;
+      }
+      get strokeStyle() {
+        return this.kept;
+      }
+      set strokeStyle(v: string) {
+        this.fillStyle = v;
+      }
+    }
+    // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context
+    const mock: any = new Proxy(new Context(), {
+      get: (target, k, me) =>
+        k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
+    });
+    // oxlint-disable-next-line typescript/no-explicit-any -- as above
+    const rest: any = new Proxy(function () {}, {
+      get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
+      apply: () => rest,
+      construct: () => rest,
+    });
+    vi.stubGlobal('CanvasRenderingContext2D', Context);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+  }
+  const inks = (el: HTMLElement) =>
+    [...el.querySelectorAll('div')]
+      .filter(d => !d.children.length && d.style.lineHeight && d.style.position === 'absolute')
+      .map(d => d.style.color);
+  for (const colors of [
+    ['#fde68a', 'rgba(253, 230, 138, 0.5)'],
+    ['none', 'transparent'],
+  ]) {
+    const common = { ...SIZE, data: fruit(), text: true, colors, animate: false } as const;
+    const bars = host();
+    barChart(bars, { ...common, x: 'name', y: 'visits', horizontal: true });
+    const pie = host();
+    pieChart(pie, { ...common, value: 'visits', label: 'name' });
+    const seen = [...inks(bars), ...inks(pie)];
+    expect(seen.length).toBeGreaterThan(0);
+    for (const ink of seen) expect(['', '#fff', 'rgb(255, 255, 255)']).toContain(ink);
+  }
+});
+
 test('a click between sankey nodes names no link, as no ribbon can be tested', () => {
   const onClick = vi.fn();
   const el = host();

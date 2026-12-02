@@ -1,5 +1,5 @@
 import { glLayer } from '../gl.js';
-import { painter, stops, type Paint } from '../paint.js';
+import { inkOn, painter, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, stackKey } from './common.js';
@@ -79,7 +79,11 @@ type Arranged = Common & {
   horizontal?: boolean;
 };
 
-type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col };
+/** `on`: for a stack, the colour of the member each row's label ends in. */
+type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col; on?: string[] };
+
+/** What a label inside a bar is read against: its solid fill, else its colour. */
+const ground = (o: BarOptions | Arranged) => ('fill' in o && typeof o.fill === 'string' ? o.fill : o.color);
 
 const arranged = (members: readonly Arranged[]) => {
   const lying = !!members[0]?.horizontal;
@@ -90,21 +94,25 @@ const arranged = (members: readonly Arranged[]) => {
   if (text) {
     const n = values[0]!.length;
     const [at, value] = [new Float64Array(n), new Float64Array(n)];
+    const on: string[] = [];
     for (let i = 0; i < n; i++) {
       let up = 0;
       let down = 0;
       let shown = 0;
-      for (const m of values) {
+      let [over, under] = [members.length - 1, members.length - 1];
+      for (const [k, m] of values.entries()) {
         const v = m[i]!;
         if (!Number.isFinite(v)) continue;
         shown++;
-        if (v < 0) down += v;
+        if (v < 0) [down, under] = [down + v, k];
         else up += v;
+        if (v > 0) over = k;
       }
       value[i] = shown ? up + down : NaN;
       at[i] = value[i]! < 0 ? down : up;
+      on.push(ground(members[value[i]! < 0 ? under : over]!));
     }
-    said = { text, at, value };
+    said = { text, at, value, on };
   }
   return members.map((m, i) => {
     const { x, y, stack: _, dodge: __, width, ...rest } = m;
@@ -201,9 +209,11 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         ? { text: o.text, at: x2, value: x2, from: x1 }
         : { text: o.text, at: y2, value: y2, from: own.y1 }));
   // Upright: above the value end, or inside it where the chart or the plot's bottom has no room.
-  // Lying: inside the far end with 8 px to spare or where beside it leaves the plot. White only fits.
+  // Lying: inside the far end with 8 px to spare or where beside it leaves the plot. Inked for the fill
+  // only where it fits.
   const labelled = (view: View, box: Float64Array) => {
     const labels: Label[] = [];
+    const inked = inkOn(view.ctx);
     const { dpr, left, top, width, height } = view;
     const s = view.font.size / 12;
     const half = 8 * s * dpr;
@@ -241,7 +251,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           y,
           text,
           align: inner === out > 0 ? 'end' : 'start',
-          color: inner && room ? '#fff' : undefined,
+          color: inner && room ? inked(said.on?.[i] ?? ground(o)) : undefined,
           priority: v,
         });
       } else {
@@ -256,7 +266,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           x,
           y: off ? end + out * half : y,
           text,
-          color: off && room ? '#fff' : undefined,
+          color: off && room ? inked(said.on?.[i] ?? ground(o)) : undefined,
           priority: v,
         });
       }

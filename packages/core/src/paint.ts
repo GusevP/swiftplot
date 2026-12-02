@@ -1,4 +1,5 @@
 import { rgba } from './gl.js';
+import { light } from './theme.js';
 
 /**
  * Eight colours for eight series, to be given out in this order: the order is what keeps
@@ -90,5 +91,41 @@ export function painter(ctx: CanvasRenderingContext2D, paint: Paint | undefined,
       made.addColorStop(1, plain![1]!);
     }
     return made;
+  };
+}
+
+const luminance = (rgb: number[]) =>
+  [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+    const c = rgb[i]!;
+    return sum + k * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  }, 0);
+
+/**
+ * What a label inside a shape is written in, by the shape's colour: white, or the light theme's text where
+ * that has the higher contrast; undefined, the theme's text, for a shape with no fill. Known per call.
+ */
+export function inkOn(ctx: CanvasRenderingContext2D) {
+  const known = new Map<string, string | undefined>();
+  const judge = (color: string) => {
+    // A colour the canvas cannot read, such as 'none', leaves the fill before it in place.
+    const read = (before: string) => ((ctx.fillStyle = before), (ctx.fillStyle = color), ctx.fillStyle);
+    const css = read('#000');
+    if (css !== read('#fff')) return undefined;
+    // A stand-in for a canvas (jsdom, happy-dom, a mock) may read back no colour, or have no pixel for rgba() to read.
+    if (typeof css !== 'string') return '#fff';
+    let own: number[];
+    try {
+      own = rgba(ctx, color);
+    } catch {
+      return '#fff';
+    }
+    if (!own[3]) return undefined;
+    const [l, ink] = [own, rgba(ctx, light.text)].map(luminance) as [number, number];
+    // WCAG's contrast of the ink, (l + 0.05) / (ink + 0.05), against white's, 1.05 / (l + 0.05); a tie stays white.
+    return (l + 0.05) ** 2 > 1.05 * (ink + 0.05) ? light.text : '#fff';
+  };
+  return (color: string) => {
+    if (!known.has(color)) known.set(color, judge(color));
+    return known.get(color);
   };
 }

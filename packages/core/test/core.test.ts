@@ -29,6 +29,7 @@ import {
   light,
   line,
   log,
+  palette,
   paletteDark,
   plot,
   radar,
@@ -14879,6 +14880,203 @@ test('a bar label is white only when its text width by 16 px fits the drawn bar,
     ['lying, too thin', { x: [8], y1: [0.49], y2: [0.51], color: RED }, ''],
   ];
   for (const [name, o, color] of cases) expect([name, label(o)]).toEqual([name, [color]]);
+});
+
+const DARK_INK = 'rgb(68, 68, 68)';
+const PALE = '#fde68a';
+const NAVY = '#1e3a8a';
+const insideBar = (
+  o: Partial<BarOptions>,
+  { lying = false, vars = {}, scheme = 'light', theme = light } = {},
+) => {
+  const el = varHost(vars);
+  el.style.colorScheme = scheme;
+  const at = lying ? { x: [8], y1: [0.4], y2: [0.6] } : { x1: [4], x2: [6], y: [1] };
+  const chart = plot(el, {
+    ...frame,
+    theme,
+    marks: [bar({ ...at, color: RED, ...o, text: () => 'ab' } as BarOptions)],
+  });
+  return { el, chart, colors: () => barLabels(el).map(l => l.color) };
+};
+
+test('a label inside a bar is dark on a light fill and white on a dark one, upright or lying', () => {
+  const cases: [string, Partial<BarOptions>, string][] = [
+    ['a light colour', { color: PALE }, DARK_INK],
+    ['a dark colour', { color: NAVY }, WHITE_TEXT],
+    ['white', { color: '#fff' }, DARK_INK],
+    ['black', { color: '#000' }, WHITE_TEXT],
+    ['the darkest grey that stays white', { color: '#919191' }, WHITE_TEXT],
+    ['the lightest grey that turns dark', { color: '#929292' }, DARK_INK],
+    ['a light colour the canvas reads as no hex', { color: 'rgba(253, 230, 138, 0.5)' }, DARK_INK],
+    ['a light colour outside sRGB syntax', { color: 'color(display-p3 1 0.95 0.6)' }, DARK_INK],
+    ['a variable that resolves light', { color: 'var(--pale)' }, DARK_INK],
+    ['light-dark() on its light side', { color: `light-dark(${PALE}, ${NAVY})` }, DARK_INK],
+    ['a light fill over a dark colour', { color: NAVY, fill: PALE }, DARK_INK],
+    ['a dark fill over a light colour', { color: PALE, fill: NAVY }, WHITE_TEXT],
+    ['a blend of a light colour', { color: PALE, fill: gradient(0.4, 1) }, DARK_INK],
+    ['a blend of a dark colour over light stops', { color: NAVY, fill: gradient(PALE, PALE) }, WHITE_TEXT],
+    ['transparent', { color: 'transparent' }, ''],
+    ['none', { color: 'none' }, ''],
+  ];
+  for (const lying of [false, true])
+    for (const [name, o, color] of cases)
+      expect([lying, name, insideBar(o, { lying, vars: { '--pale': PALE } }).colors()]).toEqual([
+        lying,
+        name,
+        [color],
+      ]);
+});
+
+test('a label beside or above a light bar keeps the theme text colour', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    y: { domain: [0, 2], label: '' },
+    marks: [bar({ x1: [4], x2: [6], y: [1], color: PALE, text: () => 'ab' })],
+  });
+  expect(barLabels(el).map(l => l.color)).toEqual(['']);
+  const lying = host();
+  plot(lying, { ...frame, marks: [bar({ x: [0.5], y1: [0.4], y2: [0.6], color: PALE, text: () => 'ab' })] });
+  expect(barLabels(lying).map(l => l.color)).toEqual(['']);
+});
+
+test("with theme 'dark' a label inside a light bar is the dark ink, and one inside a bar with no fill the theme's text", () => {
+  expect(insideBar({ color: PALE }, { theme: dark }).colors()).toEqual([DARK_INK]);
+  expect(insideBar({ color: NAVY }, { theme: dark }).colors()).toEqual([WHITE_TEXT]);
+  for (const color of ['transparent', 'none']) {
+    const { el, colors } = insideBar({ color }, { theme: dark });
+    expect(colors()).toEqual(['']);
+    expect(getComputedStyle(labelsOf(el)[0]!).color).toBe('rgb(212, 212, 212)');
+  }
+});
+
+test('a label inside a light-dark() bar follows the colour scheme, and a bar updated to another colour', () => {
+  const { el, chart, colors } = insideBar({ color: `light-dark(${PALE}, ${NAVY})` });
+  expect(colors()).toEqual([DARK_INK]);
+  el.style.colorScheme = 'dark';
+  chart.update({ theme: { ...light } });
+  expect(colors()).toEqual([WHITE_TEXT]);
+  chart.update({ marks: [bar({ x1: [4], x2: [6], y: [1], color: PALE, text: () => 'ab' })] });
+  expect(colors()).toEqual([DARK_INK]);
+});
+
+test('a label inside a WebGL bar takes the ink of its colour', () => {
+  for (const [color, ink] of [
+    [PALE, DARK_INK],
+    [NAVY, WHITE_TEXT],
+  ] as const) {
+    const el = host();
+    const big = oneBar(color, 20_000).options as BarOptions;
+    plot(el, { ...frame, marks: [bar({ ...big, text: i => (i ? '' : 'ab') })] });
+    expect(barLabels(el).map(l => l.color)).toEqual([ink]);
+    expect(pixel(el, 50, 50, 1)).toEqual(color === PALE ? [253, 230, 138, 255] : [30, 58, 138, 255]);
+  }
+});
+
+test('dodged bars and a stack write inside each bar in the ink of the bar the label ends in', () => {
+  const dodged = host();
+  plot(dodged, {
+    ...frame,
+    marks: [PALE, NAVY].map(color => bar({ x: [5], y: [1], width: 4, dodge: 'd', color, text: () => 'ab' })),
+  });
+  expect(barLabels(dodged).map(l => [l.mid < 50, l.color])).toEqual([
+    [true, DARK_INK],
+    [false, WHITE_TEXT],
+  ]);
+  const stacked = (colors: string[], values: number[], lying = false) => {
+    const el = host();
+    const values_ = { domain: [-1, 1] as [number, number], label: '' };
+    plot(el, {
+      ...frame,
+      ...(lying ? { x: values_, y: { domain: [0, 10] as [number, number], label: '' } } : { y: values_ }),
+      marks: colors.map((color, i) =>
+        bar({
+          ...(lying ? { y: [5], x: [values[i]!], horizontal: true } : { x: [5], y: [values[i]!] }),
+          width: 4,
+          stack: 's',
+          color,
+          text: () => 'ab',
+        }),
+      ),
+    });
+    return barLabels(el).map(l => l.color);
+  };
+  for (const lying of [false, true]) {
+    expect([lying, stacked([NAVY, PALE], [0.5, 0.5], lying)]).toEqual([lying, [DARK_INK]]);
+    expect([lying, stacked([PALE, NAVY], [0.5, 0.5], lying)]).toEqual([lying, [WHITE_TEXT]]);
+  }
+  // The total ends in the last member on its side of zero, not in the last member, which lies on the other.
+  expect(stacked([PALE, NAVY], [1, -0.4])).toEqual([DARK_INK]);
+  expect(stacked([NAVY, PALE], [1, -0.4])).toEqual([WHITE_TEXT]);
+});
+
+test('a label inside a slice, a funnel stage, a treemap cell and a sunburst ring takes the ink of its own shade', () => {
+  const inks = (options: Options) => {
+    const el = host();
+    plot(el, { width: 300, height: 300, margin: { top: 0, right: 0, bottom: 0, left: 0 }, ...options });
+    return labelsOf(el).map(d => [d.textContent, d.style.color]);
+  };
+  const two = { values: [1, 1], colors: [PALE, NAVY], text: (i: number) => `n${i}` };
+  const both = [
+    ['n0', DARK_INK],
+    ['n1', WHITE_TEXT],
+  ];
+  expect(inks({ frame: 'polar', marks: [arcs(two)] })).toEqual(both);
+  expect(inks({ frame: 'blank', marks: [funnel(two)] })).toEqual(both);
+  // A blend paints every stage from the first colour.
+  expect(inks({ frame: 'blank', marks: [funnel({ ...two, fill: gradient(1, 0.6) })] })).toEqual([
+    ['n0', DARK_INK],
+    ['n1', DARK_INK],
+  ]);
+  for (const [frame, mark] of [
+    ['blank', treemap],
+    ['polar', sunburst],
+  ] as const) {
+    const seen = inks({ frame, marks: [mark({ ...twigs, colors: [PALE, NAVY] })] });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen).toContainEqual(['B', WHITE_TEXT]);
+    for (const [text, color] of seen)
+      expect([text, color]).toEqual([text, text === 'B' ? WHITE_TEXT : DARK_INK]);
+  }
+  // A lone root is grey, #999, which takes the dark ink.
+  const lone = fromTree({ name: 'All', children: [{ name: 'X', value: 1 }] });
+  expect(inks({ frame: 'polar', marks: [sunburst({ ...lone, colors: [NAVY] })] })).toEqual([
+    ['All', DARK_INK],
+    ['X', WHITE_TEXT],
+  ]);
+});
+
+test("with theme 'dark' a label inside a light slice is the dark ink, and on dark slices white as on 0.8.0", () => {
+  const el = host();
+  plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    theme: dark,
+    marks: [arcs({ values: [1, 1, 1], colors: [PALE, RED, BLUE], text: (i: number) => `n${i}` })],
+  });
+  expect(Object.fromEntries(labelsOf(el).map(d => [d.textContent, d.style.color]))).toEqual({
+    n0: DARK_INK,
+    n1: WHITE_TEXT,
+    n2: WHITE_TEXT,
+  });
+});
+
+test('every colour of both palettes keeps a white label inside its shape', () => {
+  for (const color of [...palette, ...paletteDark])
+    expect([color, insideBar({ color }).colors()]).toEqual([color, [WHITE_TEXT]]);
+});
+
+test('toBlob draws a label inside a bar in the ink chosen for it', async () => {
+  for (const [color, ink] of [
+    [PALE, (p: number[]) => p[0]! < 150 && p[1]! < 150 && p[2]! < 150],
+    [NAVY, (p: number[]) => p[0]! > 240 && p[1]! > 240 && p[2]! > 240],
+  ] as const) {
+    const { el, chart } = insideBar({ color });
+    const png = await decode(await toBlob(chart, { scale: 1 }));
+    expect([color, inBox(png, boxIn(el, labelsOf(el)[0]!)).some(ink)]).toEqual([color, true]);
+  }
 });
 
 test('on a reversed value axis a bar labels and rounds the end its value reaches on screen, upright or lying', () => {
