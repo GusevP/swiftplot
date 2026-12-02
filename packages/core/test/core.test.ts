@@ -16954,3 +16954,50 @@ test.each([
     }
   },
 );
+
+test('bars of 140,000 alternating colours on a 16-bit depth buffer keep every row, the later on top, and a focused row over all', () => {
+  const { prototype } = WebGL2RenderingContext;
+  const native = <K extends 'getParameter' | 'depthRange'>(name: K) =>
+    Object.getOwnPropertyDescriptor(prototype, name)!.value as WebGL2RenderingContext[K];
+  const [getParameter, depthRange] = [native('getParameter'), native('depthRange')];
+  // WebGL cannot ask for a 16-bit depth buffer; this context reports 16 bits and keeps depths to that step.
+  vi.spyOn(prototype, 'getParameter').mockImplementation(function (this: WebGL2RenderingContext, p: number) {
+    return p === this.DEPTH_BITS ? 16 : getParameter.call(this, p);
+  });
+  vi.spyOn(prototype, 'depthRange').mockImplementation(function (this: WebGL2RenderingContext, near, far) {
+    const q = (v: number) => Math.round(v * 65535) / 65535;
+    depthRange.call(this, q(near), q(far));
+  });
+  const n = 140_000;
+  const column = (...set: [row: number, value: number][]) => {
+    const c = new Float64Array(n).fill(NaN);
+    for (const [i, v] of set) c[i] = v;
+    return c;
+  };
+  const colors = Array.from({ length: n }, (_, i) => (i % 2 ? BLUE : RED));
+  const marks = [
+    bar({
+      x1: column([0, 1], [255, 6], [256, 6], [301, 2]),
+      x2: column([0, 5], [255, 8], [256, 8], [301, 3]),
+      y: column([0, 1], [255, 1], [256, 1], [301, 1]),
+      color: RED,
+      colors,
+      label: 'a',
+    }),
+  ];
+  const { el } = windowed({ marks, dim: 0.2, use: [tooltip({ mode: 'nearest', text: () => '' })] });
+  expect([pixel(el, 15, 50, 1), pixel(el, 25, 50, 1), pixel(el, 70, 50, 1)]).toEqual([
+    RED_PIXEL,
+    BLUE_PIXEL,
+    RED_PIXEL,
+  ]);
+  hover(el, 15, 50);
+  expect(pixel(el, 25, 50, 1)).toEqual(RED_PIXEL);
+  const rows = Array.from({ length: 302 }, (_, i) => i);
+  const chosen = windowed({ marks, selected: [{ id: 'a', rows }] }).el;
+  expect([pixel(chosen, 15, 50, 1), pixel(chosen, 25, 50, 1), pixel(chosen, 70, 50, 1)]).toEqual([
+    RED_PIXEL,
+    BLUE_PIXEL,
+    RED_PIXEL,
+  ]);
+});

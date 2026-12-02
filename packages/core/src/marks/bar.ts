@@ -444,15 +444,6 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           }),
         );
         const { once } = pens.values().next().value ?? rows.on(view, gl, color);
-        // A run lies nearer than the runs before it; the focused row nearest of all.
-        const draw = (part: Part, strength: number, from: number, count: number, top: boolean) =>
-          runs.forEach(([at, length, c], r) => {
-            const [a, b] = [Math.max(from, at), Math.min(from + count, at + length)];
-            if (a >= b) return;
-            const z = top ? 0 : 1 - (r + 1) / (runs.length + 1);
-            gl.depthRange(z, z);
-            pens.get(c)!.draw(part, strength, a, b - a);
-          });
         let box: Float64Array | undefined;
         // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.
         const [gx, gy] = gaps(view.dpr);
@@ -465,12 +456,34 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           shift: [-gx / 2, -gy / 2],
           pad: [-gx / 2, -gy / 2],
         };
+        // Order is drawn as depth, each draw 256 steps of the buffer nearer than the last; it tells only so many
+        // depths apart, so it is cleared every `batch` draws.
+        const batch = 2 ** Math.max(0, gl.getParameter(gl.DEPTH_BITS) - 8);
+        const depth = (i: number) => {
+          const j = i % batch;
+          if (i && !j) gl.clear(gl.DEPTH_BUFFER_BIT);
+          return [1 - (j + 1) / (batch + 1), !j] as const;
+        };
         return {
           paint(k, row, rest = 1) {
+            const [first, ...others] = focused(n, row, rest);
+            const one = row !== undefined && row < n;
             once(() => {
-              focused(n, row, rest).forEach(([strength, ...run], j) =>
-                draw(part as Part, alpha * k * strength, ...run, !j && row !== undefined && row < n),
-              );
+              runs.forEach(([at, length, c], r) => {
+                const [z, fresh] = depth(r);
+                // The focused row is nearest of all, stamped anew after each clear, so nothing paints over it.
+                if (one && fresh) {
+                  gl.depthRange(0, 0);
+                  gl.colorMask(!r, !r, !r, !r);
+                  pens.get(shade(row!))!.draw(part as Part, alpha * k, row!, 1);
+                  gl.colorMask(true, true, true, true);
+                }
+                gl.depthRange(z, z);
+                for (const [strength, from, count] of one ? others : [first!]) {
+                  const [a, b] = [Math.max(from, at), Math.min(from + count, at + length)];
+                  if (a < b) pens.get(c)!.draw(part as Part, alpha * k * strength, a, b - a);
+                }
+              });
               gl.depthRange(0, 1);
             });
           },
@@ -481,7 +494,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
             once(() => {
               chosen.forEach((i, k) => {
-                const z = 1 - (k + 1) / (chosen.length + 1);
+                const [z] = depth(k);
                 gl.depthRange(z, z);
                 pens.get(shade(i))!.draw(inset as Part, alpha, i, 1);
                 ring(part as Part, 1, i, 1);
