@@ -156,7 +156,7 @@ export function arcs(o: ArcsOptions): Mark {
                 { x: cx, y: cy - 9 * k, text: middle, scale: 1.5, priority: Infinity, color, font: family },
                 { x: cx, y: cy + 13 * k, text: caption, color: theme.muted, priority: Infinity },
               ];
-      const inked = inkOn(ctx);
+      const inked = inkOn(ctx, theme.surface);
       const labels = [
         ...centre,
         ...(!said
@@ -168,7 +168,13 @@ export function arcs(o: ArcsOptions): Mark {
               const [x, y] = anchor(i);
               if (!text || !within(i, x, y, font.width(text) * dpr, ((16 * font.size) / 12) * dpr))
                 return undefined;
-              return { x, y, text, color: inked(shade(i)), priority: share };
+              return {
+                x,
+                y,
+                text,
+                color: inked(shade(i), alpha * (round ? (1 + o.sweep!) / 2 : 1)),
+                priority: share,
+              };
             }).filter(l => l !== undefined)),
       ];
       return {

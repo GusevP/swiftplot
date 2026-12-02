@@ -15063,6 +15063,98 @@ test("with theme 'dark' a label inside a light slice is the dark ink, and on dar
   });
 });
 
+test('a label inside a shape painted see-through takes the ink of its colour blended over the surface', () => {
+  const half = 'rgba(253, 230, 138, 0.5)';
+  // Over #1a1a1a at half its strength the light colour is a mid tone, which white reads better on.
+  for (const [o, ink] of [
+    [{ color: PALE, alpha: 0.5 }, WHITE_TEXT],
+    [{ color: half }, WHITE_TEXT],
+    [{ color: half, alpha: 0.5 }, WHITE_TEXT],
+    [{ color: PALE, alpha: 0.99 }, DARK_INK],
+    [{ color: PALE, alpha: 0 }, ''],
+  ] as const)
+    expect([o, insideBar(o, { theme: dark }).colors()]).toEqual([o, [ink]]);
+  // Over white a dark colour at a third of its strength is a light tint.
+  expect(insideBar({ color: NAVY, alpha: 0.3 }).colors()).toEqual([DARK_INK]);
+  expect(insideBar({ color: NAVY, alpha: 0.3 }, { lying: true }).colors()).toEqual([DARK_INK]);
+  const stacked = (alpha: number) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      theme: dark,
+      y: { domain: [-1, 1], label: '' },
+      marks: [NAVY, PALE].map((color, i) =>
+        bar({ x: [5], y: [0.5], width: 4, stack: 's', color, alpha: i ? alpha : 1, text: () => 'ab' }),
+      ),
+    });
+    return barLabels(el).map(l => l.color);
+  };
+  expect(stacked(1)).toEqual([DARK_INK]);
+  expect(stacked(0.5)).toEqual([WHITE_TEXT]);
+  const inks = (options: Options) => {
+    const el = host();
+    plot(el, {
+      width: 300,
+      height: 300,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      theme: dark,
+      ...options,
+    });
+    return labelsOf(el).map(d => d.style.color);
+  };
+  const one = { values: [1], colors: [PALE], text: () => 'n' };
+  const lone = fromTree({ name: 'A', value: 1 });
+  for (const [frame, make] of [
+    ['polar', (alpha: number) => arcs({ ...one, alpha })],
+    ['blank', (alpha: number) => funnel({ ...one, alpha })],
+    ['blank', (alpha: number) => treemap({ ...lone, colors: [PALE], alpha })],
+    ['polar', (alpha: number) => sunburst({ ...lone, colors: [PALE], alpha })],
+  ] as const)
+    for (const [alpha, ink] of [
+      [1, DARK_INK],
+      [0.5, WHITE_TEXT],
+    ] as const) {
+      const mark = make(alpha);
+      expect([mark.type, alpha, inks({ frame, marks: [mark] })]).toEqual([mark.type, alpha, [ink]]);
+    }
+  expect(
+    inks({ frame: 'polar', marks: [arcs({ ...one, values: [1, 1], colors: [PALE], sweep: 0 })] }),
+  ).toEqual([WHITE_TEXT, WHITE_TEXT]);
+  expect(inks({ frame: 'blank', marks: [treemap({ ...lone, colors: [PALE], shade: 0.2 })] })).toEqual([
+    WHITE_TEXT,
+  ]);
+});
+
+test("a deep sunburst's faded outer rings take the ink of the colour they are painted in, on either theme", () => {
+  const chain = fromTree({
+    name: 'A',
+    children: [{ name: 'B', children: [{ name: 'C', children: [{ name: 'D', value: 1 }] }] }],
+  });
+  const inks = (colors: string[], o: { theme?: typeof dark; shade?: number } = {}) => {
+    const el = host();
+    plot(el, {
+      width: 300,
+      height: 300,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      theme: o.theme,
+      frame: 'polar',
+      marks: [sunburst({ ...chain, colors, shade: o.shade })],
+    });
+    return Object.fromEntries(labelsOf(el).map(d => [d.textContent, d.style.color]));
+  };
+  // Rings painted at 1, 0.85, 0.7 and 0.55: over #1a1a1a only the last is dark enough for white.
+  expect(inks([PALE], { theme: dark })).toEqual({ A: DARK_INK, B: DARK_INK, C: DARK_INK, D: WHITE_TEXT });
+  // The lone root is grey. Over white the last palette colour fades from one white reads on to a tint the dark ink does.
+  expect(inks([palette[7]!])).toEqual({ A: DARK_INK, B: WHITE_TEXT, C: WHITE_TEXT, D: DARK_INK });
+  // A shade replaces the fade: the disc at the centre is full, the outer ring near the rim faint.
+  expect(inks([PALE], { theme: dark, shade: 0.2 })).toEqual({
+    A: DARK_INK,
+    B: DARK_INK,
+    C: WHITE_TEXT,
+    D: WHITE_TEXT,
+  });
+});
+
 test('every colour of both palettes keeps a white label inside its shape', () => {
   for (const color of [...palette, ...paletteDark])
     expect([color, insideBar({ color }).colors()]).toEqual([color, [WHITE_TEXT]]);

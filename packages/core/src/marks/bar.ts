@@ -79,11 +79,15 @@ type Arranged = Common & {
   horizontal?: boolean;
 };
 
-/** `on`: for a stack, the colour of the member each row's label ends in. */
-type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col; on?: string[] };
+/** `on`: for a stack, the ground of the member each row's label ends in. */
+type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col; on?: Ground[] };
 
-/** What a label inside a bar is read against: its solid fill, else its colour. */
-const ground = (o: BarOptions | Arranged) => ('fill' in o && typeof o.fill === 'string' ? o.fill : o.color);
+/** What a label inside a bar is read against: its solid fill, else its colour, at the mark's opacity. */
+const ground = (o: BarOptions | Arranged): Ground => [
+  'fill' in o && typeof o.fill === 'string' ? o.fill : o.color,
+  o.alpha ?? 1,
+];
+type Ground = [color: string, opacity: number];
 
 const arranged = (members: readonly Arranged[]) => {
   const lying = !!members[0]?.horizontal;
@@ -94,7 +98,7 @@ const arranged = (members: readonly Arranged[]) => {
   if (text) {
     const n = values[0]!.length;
     const [at, value] = [new Float64Array(n), new Float64Array(n)];
-    const on: string[] = [];
+    const on: Ground[] = [];
     for (let i = 0; i < n; i++) {
       let up = 0;
       let down = 0;
@@ -213,7 +217,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   // only where it fits.
   const labelled = (view: View, box: Float64Array) => {
     const labels: Label[] = [];
-    const inked = inkOn(view.ctx);
+    const inked = inkOn(view.ctx, view.theme.surface);
     const { dpr, left, top, width, height } = view;
     const s = view.font.size / 12;
     const half = 8 * s * dpr;
@@ -251,7 +255,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           y,
           text,
           align: inner === out > 0 ? 'end' : 'start',
-          color: inner && room ? inked(said.on?.[i] ?? ground(o)) : undefined,
+          color: inner && room ? inked(...(said.on?.[i] ?? ground(o))) : undefined,
           priority: v,
         });
       } else {
@@ -266,7 +270,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           x,
           y: off ? end + out * half : y,
           text,
-          color: off && room ? inked(said.on?.[i] ?? ground(o)) : undefined,
+          color: off && room ? inked(...(said.on?.[i] ?? ground(o))) : undefined,
           priority: v,
         });
       }

@@ -100,13 +100,21 @@ const luminance = (rgb: number[]) =>
     return sum + k * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   }, 0);
 
+const ink = luminance(
+  light.text
+    .slice(1)
+    .split('')
+    .map(h => parseInt(h + h, 16) / 255),
+);
+
 /**
- * What a label inside a shape is written in, by the shape's colour: white, or the light theme's text where
- * that has the higher contrast; undefined, the theme's text, for a shape with no fill. Known per call.
+ * What a label inside a shape is written in, by the shape's colour painted at `opacity` over `surface`: white,
+ * or the light theme's text where that has the higher contrast; undefined, the theme's text, for a shape with
+ * no fill. Known per call.
  */
-export function inkOn(ctx: CanvasRenderingContext2D) {
+export function inkOn(ctx: CanvasRenderingContext2D, surface: string) {
   const known = new Map<string, string | undefined>();
-  const judge = (color: string) => {
+  const judge = (color: string, opacity: number) => {
     // A colour the canvas cannot read, such as 'none', leaves the fill before it in place.
     const read = (before: string) => ((ctx.fillStyle = before), (ctx.fillStyle = color), ctx.fillStyle);
     const css = read('#000');
@@ -114,18 +122,23 @@ export function inkOn(ctx: CanvasRenderingContext2D) {
     // A stand-in for a canvas (jsdom, happy-dom, a mock) may read back no colour, or have no pixel for rgba() to read.
     if (typeof css !== 'string') return '#fff';
     let own: number[];
+    let back: number[];
     try {
-      own = rgba(ctx, color);
+      [own, back] = [rgba(ctx, color), rgba(ctx, surface)];
     } catch {
       return '#fff';
     }
-    if (!own[3]) return undefined;
-    const [l, ink] = [own, rgba(ctx, light.text)].map(luminance) as [number, number];
+    // A mock that keeps a colour as given returns '#fff' from fillStyle, which rgba() reads as no number.
+    if (![...own, ...back].every(Number.isFinite)) return '#fff';
+    const a = own[3]! * opacity;
+    if (!a) return undefined;
+    const l = luminance(own.map((c, i) => c * a + back[i]! * (1 - a)));
     // WCAG's contrast of the ink, (l + 0.05) / (ink + 0.05), against white's, 1.05 / (l + 0.05); a tie stays white.
     return (l + 0.05) ** 2 > 1.05 * (ink + 0.05) ? light.text : '#fff';
   };
-  return (color: string) => {
-    if (!known.has(color)) known.set(color, judge(color));
-    return known.get(color);
+  return (color: string, opacity = 1) => {
+    const key = `${opacity} ${color}`;
+    if (!known.has(key)) known.set(key, judge(color, opacity));
+    return known.get(key);
   };
 }

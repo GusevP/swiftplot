@@ -76,7 +76,7 @@ export function sunburst(o: SunburstOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
-    prepare({ ctx, dpr, left, top, width, height, font }) {
+    prepare({ ctx, dpr, left, top, width, height, font, theme }) {
       const [cx, cy] = [left + width / 2, top + height / 2];
       const outer = Math.max(0, Math.min(width, height) / 2);
       const thick = outer / (rings || 1);
@@ -142,7 +142,7 @@ export function sunburst(o: SunburstOptions): Mark {
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row, color: shade(row) };
       };
       const labels: Label[] = [];
-      const inked = inkOn(ctx);
+      const inked = inkOn(ctx, theme.surface);
       for (const i of o.text === false || !outer ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
         const [x, y] = anchor(i);
@@ -157,7 +157,15 @@ export function sunburst(o: SunburstOptions): Mark {
           )
         )
           continue;
-        labels.push({ x, y, text, color: inked(shade(i)), priority: size[i]! / 2 ** depth[i]! });
+        const faint =
+          o.shade === undefined ? faded(depth[i]!) : 1 + ((o.shade - 1) * Math.hypot(x - cx, y - cy)) / outer;
+        labels.push({
+          x,
+          y,
+          text,
+          color: inked(shade(i), alpha * faint),
+          priority: size[i]! / 2 ** depth[i]!,
+        });
       }
       return {
         labels,
