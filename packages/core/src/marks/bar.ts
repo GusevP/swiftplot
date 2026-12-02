@@ -474,17 +474,19 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
               gl.depthRange(0, 1);
             });
           },
-          // A pixel keeps the first rectangle to reach it, so the inset fill leaves a ring of the outline;
-          // the last row goes first, to lie on top as on the canvas.
+          // Each row lies nearer than the rows before it, so its fill blends over theirs as on the canvas,
+          // and its ring, at its own depth, keeps out of its inset fill.
           select(chosen, outline) {
             const ring = rows.on(view, gl, outline).draw;
             const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
             once(() => {
-              for (let k = chosen.length - 1; k >= 0; k--) {
-                const i = chosen[k]!;
+              chosen.forEach((i, k) => {
+                const z = 1 - (k + 1) / (chosen.length + 1);
+                gl.depthRange(z, z);
                 pens.get(shade(i))!.draw(inset as Part, alpha, i, 1);
                 ring(part as Part, 1, i, 1);
-              }
+              });
+              gl.depthRange(0, 1);
             });
           },
           ...answers(view, () => (box ??= laid(own, view))),

@@ -16914,3 +16914,43 @@ test.each([
       expect([head, off(at([...head], { alpha: 0.5 }), want)]).toEqual([head, [true, true, true, true]]);
   },
 );
+
+test.each([
+  ['many colours', true],
+  ['one colour', false],
+])(
+  'selected translucent bars of %s that overlap blend in row order on WebGL as on the canvas, over the same background',
+  (_, many) => {
+    const seen = (n: number, rows: number[]) => {
+      const column = (...first: number[]) => (n > 3 ? padded(...first) : first);
+      const colors = many ? Array.from({ length: n }, (_, i) => (i === 1 ? BLUE : RED)) : undefined;
+      const marks = [
+        bar({
+          x1: column(4, 4, 4),
+          x2: column(6, 6, 6),
+          y: column(1, 1, 1),
+          color: RED,
+          colors,
+          alpha: 0.5,
+          label: 'a',
+        }),
+      ];
+      const { el } = windowed({ marks, selected: [{ id: 'a', rows }] });
+      const base = pixel(el, 50, 50, 0);
+      if (n <= 3) return base;
+      const top = pixel(el, 50, 50, 1);
+      return base.map((v, i) => (i < 3 ? Math.round((top[i]! * top[3]! + v * (255 - top[3]!)) / 255) : 255));
+    };
+    for (const rows of [
+      [0, 1],
+      [1, 0],
+      [0, 1, 2],
+    ]) {
+      const [canvas, webgl] = [seen(3, rows), seen(10_000, rows)];
+      expect([rows, webgl.map((v, i) => Math.abs(v - canvas[i]!) <= 2)]).toEqual([
+        rows,
+        [true, true, true, true],
+      ]);
+    }
+  },
+);
