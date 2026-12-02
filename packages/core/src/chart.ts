@@ -2,7 +2,7 @@ import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
 import { copied, keep, sameData } from './equal.js';
 import { owns, position, presses, released, strayed } from './features/pointer.js';
-import { upTo } from './marks/common.js';
+import { circleIn, upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
 import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
@@ -1151,6 +1151,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const snapshot = (): Layout => {
     const frame = o.frame ?? 'axes';
     const size = { width: W, height: H, margin: Object.freeze({ ...m }), frame };
+    if (frame === 'polar')
+      return Object.freeze({
+        ...size,
+        ...circleIn(m.left, m.top, W - m.left - m.right, H - m.top - m.bottom),
+      });
     if (bare(o)) return Object.freeze(size);
     const side = (k: Key, { lo, hi, ticks }: Resolved, at: number, by: number) => {
       const a = axisOf(o, k);

@@ -4509,6 +4509,63 @@ test('radarChart errors name the chart, the fields and the props to pass', () =>
       );
 });
 
+test('pieChart, radialBarChart and sunburstChart reach r from the centre of their layout; a radar stays inside it', () => {
+  const was = devicePixelRatio;
+  type Draw = (el: HTMLElement, onLayout: (l: Layout) => void) => unknown;
+  const laid = (draw: Draw) => {
+    const el = host();
+    let layout!: Layout;
+    draw(el, l => (layout = l));
+    return { el, ...(layout as Required<Pick<Layout, 'cx' | 'cy' | 'r'>>) };
+  };
+  const tree = { name: 'All', children: [{ name: 'a', value: 1 }] };
+  try {
+    for (const dpr of [1, 2]) {
+      Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+      for (const margin of [undefined, { left: 30, top: 4 }]) {
+        const size = { width: 201, height: 121, animate: false, legend: false, margin } as const;
+        const parts = { ...size, data: visits().slice(0, 1), value: 'visits' } as const;
+        const charts: [string, Draw][] = [
+          ['pie', (el, onLayout) => pieChart(el, { ...parts, onLayout })],
+          ['radial bars', (el, onLayout) => radialBarChart(el, { ...parts, onLayout })],
+          ['sunburst', (el, onLayout) => sunburstChart(el, { ...size, data: tree, onLayout })],
+        ];
+        for (const [name, draw] of charts) {
+          const { el, cx, cy, r } = laid(draw);
+          const at = `${name} at dpr ${dpr}, margin ${JSON.stringify(margin)}`;
+          expect(r, at).toBeGreaterThan(40);
+          // Whole pixels, as the helper blends neighbours at a fraction; just inside is as filled as further in.
+          const [inside, deeper, outside] = [2, 8, -1].map(k => (c: number) => Math.ceil(c + r) - 1 - k);
+          const [x, y] = [Math.floor(cx), Math.floor(cy)];
+          const fill = pixel(el, deeper!(cx), y);
+          expect(fill[3], at).toBeGreaterThan(0);
+          expect(pixel(el, inside!(cx), y), at).toEqual(fill);
+          expect(pixel(el, outside!(cx), y)[3], at).toBe(0);
+          expect(pixel(el, x, inside!(cy)), at).toEqual(pixel(el, x, deeper!(cy)));
+          expect(pixel(el, x, outside!(cy))[3], at).toBe(0);
+        }
+      }
+    }
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+
+  const data = ratings().map(d => ({ ...d, a: 10 }));
+  const { el, cx, cy, r } = laid((el, onLayout) =>
+    radarChart(el, { data, y: 'a', width: 300, height: 200, animate: false, colors: [RED], onLayout }),
+  );
+  const c = el.querySelector('canvas')!;
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let far = 0;
+  for (let i = 0; i < d.length; i += 4)
+    if (d[i + 3]! && d[i]! > d[i + 1]! + 100 && d[i]! > d[i + 2]! + 100) {
+      const [x, y] = [((i / 4) % c.width) / devicePixelRatio, Math.floor(i / 4 / c.width) / devicePixelRatio];
+      far = Math.max(far, Math.hypot(x - cx, y - cy));
+    }
+  expect(far).toBeGreaterThan(r / 2);
+  expect(far).toBeLessThan(r);
+});
+
 test('radarChart with no data chooses nothing, throws nothing and installs no zoom, and later data draws', () => {
   for (const data of [undefined, null, []]) {
     const spec = (props: object) => radarChart.spec({ data, x: 'a', y: 'b', ...props } as object);

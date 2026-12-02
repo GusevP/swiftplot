@@ -1893,3 +1893,14 @@ test('a first mount that fails into onError leaves a ref that rejects as not mou
   expect(at.current).toBe(first);
   expect(red((await decode(await toBlob(first, { scale: 1 }))).at(50, 50))).toBe(true);
 });
+
+test('children of a pie receive the centre and radius of its circle, and a Plot with axes none', () => {
+  const circle = (l: Layout) => h('i', null, [l.cx, l.cy, l.r].join(' '));
+  const size = { width: 200, height: 101, legend: false, animate: false } as const;
+  const pie = mount(h(PieChart<number[]>, { ...size, data: [1, 2], children: circle }));
+  expect(pie.el.querySelector('i')!.textContent).toBe('100 50.5 42.5');
+  pie.rerender(h(PieChart<number[]>, { ...size, data: [1, 2], margin: { left: 30 }, children: circle }));
+  expect(pie.el.querySelector('i')!.textContent).toBe('111 50.5 42.5');
+  const flat = mount(h(Plot, { ...plotted, marks: dot(), children: circle }));
+  expect(flat.el.querySelector('i')!.textContent).toBe('  ');
+});

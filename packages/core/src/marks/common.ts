@@ -93,6 +93,13 @@ export function widthOf(name: string, given: number | undefined) {
 
 export const TURN = 2 * Math.PI;
 
+/** The centre of a rectangle and half its shorter side: the circle a pie, radial bars and a sunburst fill. */
+export const circleIn = (left: number, top: number, width: number, height: number) => ({
+  cx: left + width / 2,
+  cy: top + height / 2,
+  r: Math.max(0, Math.min(width, height) / 2),
+});
+
 /** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */
 /**
  * Whether level text w by h, centred at (x, y), lies inside the part of a ring round (cx, cy)

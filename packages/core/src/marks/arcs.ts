@@ -2,7 +2,7 @@ import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Mark } from '../types.js';
-import { inRing, TURN, turnAt, widthOf } from './common.js';
+import { circleIn, inRing, TURN, turnAt, widthOf } from './common.js';
 import { Path } from '../blank.js';
 
 /** A donut's centre on two lines: the value, in a larger font, over its caption in the theme's muted colour. */
@@ -99,8 +99,7 @@ export function arcs(o: ArcsOptions): Mark {
       ...(!filled(i) && outlined && { swatch: { outline: o.stroke! } }),
     })),
     prepare({ ctx, dpr, left, top, width, height, locale, font, theme, size }) {
-      const [cx, cy] = [left + width / 2, top + height / 2];
-      const outer = Math.max(0, Math.min(width, height) / 2);
+      const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const hole = outer * Math.max(0, Math.min(inner, 1));
       // A gap of a device pixel between neighbours, which shows whatever is behind the chart.
       // Slices are gathered until they are a device pixel wide at the rim, and drawn as one in

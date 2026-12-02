@@ -2640,3 +2640,25 @@ test('a first mount that fails into @error leaves a ref that rejects as not moun
   expect(at.value).toBe(first);
   expect(red((await decode(await toBlob(first, { scale: 1 }))).at(50, 50))).toBe(true);
 });
+
+test('a slot of a pie receives the centre and radius of its circle, and a Plot with axes none', async () => {
+  const circle: Draw = ({ layout }) => h('i', [layout.cx, layout.cy, layout.r].join(' '));
+  const margin = ref<object>();
+  const pie = slotted(
+    PieChart,
+    () => ({ width: 200, height: 101, legend: false, animate: false, data: [1, 2], margin: margin.value }),
+    () => ({ default: circle }),
+  );
+  await nextTick();
+  expect(text(pie.el)).toBe('100 50.5 42.5');
+  margin.value = { left: 30 };
+  await nextTick();
+  expect(text(pie.el)).toBe('111 50.5 42.5');
+  const flat = slotted(
+    Plot,
+    () => ({ ...plotted, marks: dot() }),
+    () => ({ default: circle }),
+  );
+  await nextTick();
+  expect(text(flat.el)).toBe('  ');
+});

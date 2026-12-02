@@ -12461,22 +12461,57 @@ test('a layout is frozen all the way down, on copies', () => {
     () => (l.xPx = undefined),
   ])
     expect(write).toThrow(TypeError);
+  const round = laidOut({ frame: 'polar' }).layout() as any;
+  expect(() => (round.r = 1)).toThrow(TypeError);
   own[0]!.label = 'six';
   own.push({ value: 6, label: 'six' });
   expect(l.x.ticks).toEqual([{ value: 5, label: 'five' }]);
   expect(Object.isFrozen(internals.margin())).toBe(false);
 });
 
-test('a polar or a blank frame gives the size, the margin and the frame only', () => {
-  for (const name of ['polar', 'blank'] as const) {
-    const { layout } = laidOut({ frame: name, margin: {} });
-    expect(layout()).toEqual({
-      width: 100,
-      height: 100,
-      frame: name,
-      margin: { top: 8, right: 8, bottom: 8, left: 8 },
-    });
-    expect(Object.keys(layout()).sort()).toEqual(['frame', 'height', 'margin', 'width']);
+test('a blank frame gives the size, the margin and the frame only, and a polar one adds its circle', () => {
+  const blank = laidOut({ frame: 'blank', margin: {} });
+  expect(blank.layout()).toEqual({
+    width: 100,
+    height: 100,
+    frame: 'blank',
+    margin: { top: 8, right: 8, bottom: 8, left: 8 },
+  });
+  expect(Object.keys(blank.layout()).sort()).toEqual(['frame', 'height', 'margin', 'width']);
+  expect(Object.keys(laidOut({}).layout())).not.toContain('cx');
+
+  const round = laidOut({ frame: 'polar', margin: {} });
+  expect(round.layout()).toEqual({
+    width: 100,
+    height: 100,
+    frame: 'polar',
+    margin: { top: 8, right: 8, bottom: 8, left: 8 },
+    cx: 50,
+    cy: 50,
+    r: 42,
+  });
+  round.chart.update({ frame: 'blank' });
+  expect(Object.keys(round.layout()).sort()).toEqual(['frame', 'height', 'margin', 'width']);
+});
+
+test('a polar layout has the centre and radius in CSS pixels at any density, with given margins and on a narrow plot', () => {
+  const was = devicePixelRatio;
+  const circle = (l: Layout) => [l.cx, l.cy, l.r];
+  try {
+    for (const dpr of [1, 2, 1.5]) {
+      Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+      expect(circle(laidOut({ frame: 'polar', margin: {} }).layout())).toEqual([50, 50, 42]);
+      const odd = laidOut({ frame: 'polar', width: 201, height: 101, margin: { left: 30, top: 4 } });
+      expect(circle(odd.layout())).toEqual([111.5, 48.5, 44.5]);
+      odd.onLayout.mockClear();
+      odd.chart.update({ margin: { left: 0, top: 0, right: 1, bottom: 1 } });
+      expect(odd.onLayout).toHaveBeenCalledTimes(1);
+      expect(circle(odd.layout())).toEqual([100, 50, 50]);
+      const squeezed = laidOut({ frame: 'polar', margin: { left: 49, right: 49, top: 0, bottom: 0 } });
+      expect(circle(squeezed.layout())).toEqual([50, 50, 1]);
+    }
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
   }
 });
 

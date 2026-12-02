@@ -1,7 +1,7 @@
 import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
 import type { Label, Mark } from '../types.js';
-import { inRing, TURN, turnAt } from './common.js';
+import { circleIn, inRing, TURN, turnAt } from './common.js';
 import { first, grow, type TreeColumns } from './tree.js';
 import { Path } from '../blank.js';
 
@@ -77,8 +77,7 @@ export function sunburst(o: SunburstOptions): Mark {
     points: n,
     channels: { x: [], y: [] },
     prepare({ ctx, dpr, left, top, width, height, font, theme }) {
-      const [cx, cy] = [left + width / 2, top + height / 2];
-      const outer = Math.max(0, Math.min(width, height) / 2);
+      const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const thick = outer / (rings || 1);
       // A ring starts a pixel out from the one inside it; the innermost starts at the centre.
       const reach = (i: number) => {

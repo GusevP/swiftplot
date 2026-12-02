@@ -271,6 +271,13 @@ export type Layout = {
   /** A pixel as a real value. */
   readonly xValue?: (px: number) => number;
   readonly yValue?: (px: number, axis?: 'y' | 'y2') => number;
+  /**
+   * Only with frame 'polar': the centre of the plot rectangle and half its shorter side, the circle a pie, radial bars
+   * and a sunburst fill. A radar draws inside it, its rim smaller by the room its spoke names take.
+   */
+  readonly cx?: number;
+  readonly cy?: number;
+  readonly r?: number;
 };
 export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: readonly Readonly<Tick>[] };
 
