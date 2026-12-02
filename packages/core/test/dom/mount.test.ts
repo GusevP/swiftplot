@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { band, legend, light, line, plot, toBlob } from '../../src/index.js';
+import { band, dots, legend, light, line, plot, toBlob } from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -128,6 +128,19 @@ test('a dashed line and one dashed from an x are made and updated without a canv
   const c = plot(el, { ...SIZE, marks: dashed(2), use: [legend()] });
   c.update({ marks: dashed(3) });
   expect(el.querySelector<HTMLElement>('span > span')!.style.borderBottom).toContain('dashed');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('glyph dots are made and updated without a canvas, and the legend shows the glyph', () => {
+  const seen = errors();
+  const el = host();
+  const shaped = (n: number) => [
+    dots({ label: 'a', x: [0, 1, n], y: [0, 1, n], r: [3, 3, 3], color: 'red', shape: 'star' }),
+  ];
+  const c = plot(el, { ...SIZE, marks: shaped(2), use: [legend()] });
+  c.update({ marks: shaped(3) });
+  expect(el.querySelector<HTMLElement>('span > span')!.style.clipPath).toContain('polygon(');
   c.destroy();
   expect(seen).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { corners } from '../marks/common.js';
 import { numberText } from '../text.js';
 import type { Feature, Swatch } from '../types.js';
 
@@ -154,6 +155,9 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
                 swatch.style.height = '6px';
                 swatch.style.borderBottom = `2px ${[...dash, ...dash].every((d, i) => i % 2 || !d) ? 'dotted' : 'dashed'} ${e.color}`;
               } else swatch.style.backgroundColor = e.color;
+              const glyph = e.swatch?.shape && corners(e.swatch.shape);
+              if (glyph)
+                swatch.style.clipPath = `polygon(${glyph.map(([x, y]) => `${5 + 5 * x}px ${5 + 5 * y}px`).join()})`;
               if (e.swatch?.outline) swatch.style.border = `1px solid ${e.swatch.outline}`;
               item.append(e.label);
               cut?.observe(item);

@@ -14453,6 +14453,205 @@ test('toBlob draws the dashed swatch of a dashed line', async () => {
   expect(png.at((r.left + r.right) / 2, r.top + 1)).toEqual(WHITE);
 });
 
+/** Offsets from the middle of a dot of radius 20 inside its glyph, and inside the circle but outside the glyph. */
+const GLYPH_SAMPLES = {
+  square: {
+    inside: [
+      [0, 0],
+      [12, 12],
+      [-12, -12],
+      [0, -12],
+    ],
+    outside: [
+      [0, -17],
+      [17, 3],
+      [-17, -3],
+    ],
+  },
+  triangle: {
+    inside: [
+      [0, 0],
+      [0, -16],
+      [0, 7],
+    ],
+    outside: [
+      [0, 16],
+      [0, 13],
+      [-12, -8],
+      [12, -8],
+    ],
+  },
+  star: {
+    inside: [
+      [0, 0],
+      [0, -14],
+      [0, 7],
+    ],
+    outside: [
+      [0, 14],
+      [8.82, -12.14],
+      [-8.82, -12.14],
+    ],
+  },
+} as const;
+
+/** A dot of radius r at the middle of the frame, n times over, so 20,000 and more draw on WebGL. */
+const glyphs = (n: number, o: Partial<Parameters<typeof dots>[0]> = {}, r = 20) =>
+  dots({
+    x: new Float64Array(n).fill(5),
+    y: new Float64Array(n).fill(0.5),
+    r: new Float64Array(n).fill(r),
+    color: RED,
+    ...o,
+  });
+
+test.each(Object.entries(GLYPH_SAMPLES))(
+  'a %s dot fills its glyph and leaves the rest of its circle empty, on the canvas and on WebGL alike',
+  (shape, { inside, outside }) => {
+    for (const [n, nth] of [
+      [1, 0],
+      [20_000, 1],
+    ] as const) {
+      const el = host();
+      plot(el, { ...frame, marks: [glyphs(n, { shape: shape as 'square' })] });
+      expect(el.querySelectorAll('canvas'), shape).toHaveLength(nth + 1);
+      for (const [dx, dy] of inside)
+        expect(pixel(el, 50 + dx, 50 + dy, nth), `${shape} ${n} ${dx},${dy}`).toEqual(RED_PIXEL);
+      for (const [dx, dy] of outside)
+        expect(pixel(el, 50 + dx, 50 + dy, nth)[3], `${shape} ${n} ${dx},${dy}`).toBe(0);
+    }
+  },
+);
+
+test("shape 'circle' draws the pixels of a dot with no shape, on the canvas and on WebGL", () => {
+  for (const n of [1, 20_000]) {
+    const picture = (o: object) => {
+      const el = host();
+      plot(el, { ...frame, marks: [glyphs(n, o, 7.3)] });
+      const source = el.querySelectorAll('canvas')[n > 1 ? 1 : 0]!;
+      const copy = document.createElement('canvas');
+      [copy.width, copy.height] = [source.width, source.height];
+      const ctx = copy.getContext('2d')!;
+      ctx.drawImage(source, 0, 0);
+      return ctx.getImageData(0, 0, copy.width, copy.height).data;
+    };
+    const plain = picture({});
+    expect(plain.some(v => v > 0)).toBe(true);
+    expect(sameImage(picture({ shape: 'circle' }), plain), String(n)).toBe(true);
+  }
+});
+
+test('glyph dots of every shape on one WebGL chart each keep their own, and a circle after a star stays round', () => {
+  const at = (x: number, shape: 'circle' | 'star' | 'square') =>
+    dots({
+      x: new Float64Array(20_000).fill(x),
+      y: new Float64Array(20_000).fill(0.5),
+      r: new Float64Array(20_000).fill(20),
+      color: RED,
+      shape,
+    });
+  const el = host();
+  plot(el, {
+    ...frame,
+    width: 300,
+    x: { domain: [0, 30], label: '' },
+    marks: [at(5, 'star'), at(15, 'circle'), at(25, 'square')],
+  });
+  expect(pixel(el, 50, 64, 1)[3]).toBe(0);
+  expect(pixel(el, 150, 66, 1)).toEqual(RED_PIXEL);
+  expect(pixel(el, 250, 33, 1)[3]).toBe(0);
+  expect(pixel(el, 262, 62, 1)).toEqual(RED_PIXEL);
+});
+
+test('a glyph dot with r of 0, negative or fractional, or a missing row, draws without throwing', () => {
+  for (const n of [3, 20_001]) {
+    const r = new Float64Array(n).fill(0.5);
+    [r[0], r[1]] = [0, -2];
+    const y = new Float64Array(n).fill(0.5);
+    y[2] = NaN;
+    for (const shape of ['square', 'triangle', 'star'] as const) {
+      const el = host();
+      expect(() =>
+        plot(el, { ...frame, marks: [dots({ x: new Float64Array(n).fill(5), y, r, color: RED, shape })] }),
+      ).not.toThrow();
+    }
+  }
+});
+
+test('a ring follows the glyph, and its mitred corner is not cut at the edge of the plot', () => {
+  const el = host();
+  plot(el, { ...frame, marks: [glyphs(1, { shape: 'square', ring: 4, fill: BLUE }, 14.142136)] });
+  expect(pixel(el, 50, 40)).toEqual(RED_PIXEL);
+  expect(pixel(el, 50, 50)).toEqual(BLUE_PIXEL);
+  expect(pixel(el, 50, 35)[3]).toBe(0);
+  const tip = host();
+  plot(tip, {
+    ...frame,
+    margin: { top: 30, right: 0, bottom: 0, left: 0 },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [1], r: [10], color: RED, shape: 'triangle', ring: 10 })],
+  });
+  expect(pixel(tip, 50, 13)).toEqual(RED_PIXEL);
+  expect(pixel(tip, 50, 8)[3]).toBe(0);
+});
+
+test.each([
+  ['canvas', 1, 0],
+  ['WebGL', 20_000, 1],
+])("a selected glyph dot on the %s is outlined along the glyph's edge, not its circle", (_, n, nth) => {
+  const { el } = windowed({
+    marks: [glyphs(n, { shape: 'square', label: 'A' }, 14.142136)],
+    selected: [{ id: 'A', rows: [0] }],
+  });
+  for (const [x, y] of [
+    [40, 53],
+    [59, 53],
+    [50, 40],
+  ] as const)
+    expect(pixel(el, x, y, nth)[1], `${x},${y}`).toBeGreaterThan(20);
+  expect(pixel(el, 45, 50, nth)).toEqual(RED_PIXEL);
+  expect(pixel(el, 37, 53, nth)[3]).toBe(0);
+});
+
+test.each(['dot', 'tick', 'Square', ''])('dots({ shape: %j }) throws', shape => {
+  expect(() => dots({ x: [0], y: [0], r: [3], color: RED, shape: shape as 'square' })).toThrow(
+    "shape takes 'circle', 'square', 'triangle' or 'star'",
+  );
+});
+
+test('the legend swatch of a glyph dot is the glyph; a circle or no shape keeps the square', () => {
+  const swatch = (o: object) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'a', ...o })],
+      use: [legend()],
+    });
+    const s = el.querySelector<HTMLElement>('span > span')!;
+    return [s.style.backgroundColor, (s.style.clipPath.match(/-?[\d.e-]+px/g) ?? []).length];
+  };
+  expect(swatch({ shape: 'square' })).toEqual(['rgb(255, 0, 0)', 16]);
+  expect(swatch({ shape: 'triangle' })).toEqual(['rgb(255, 0, 0)', 12]);
+  expect(swatch({ shape: 'star' })).toEqual(['rgb(255, 0, 0)', 20]);
+  for (const o of [{}, { shape: 'circle' }]) expect(swatch(o)).toEqual(['rgb(255, 0, 0)', 0]);
+});
+
+test('toBlob draws a WebGL glyph and the glyph of its legend swatch', async () => {
+  const { el, chart, internals } = windowed({
+    height: 140,
+    marks: [glyphs(20_000, { shape: 'triangle', label: 'a' })],
+    use: [legend()],
+  });
+  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const [x, y] = [internals.xPx(5), internals.yPx(0.5)];
+  expect([png.at(x, y - 16), png.at(x, y + 16)]).toEqual([RED_PIXEL, WHITE]);
+  const r = boxIn(el, el.querySelector<HTMLElement>('span > span')!);
+  const middle = (r.left + r.right) / 2;
+  expect(png.at(middle, (r.top + r.bottom) / 2)).toEqual(RED_PIXEL);
+  expect([png.at(r.left + 0.5, r.top + 0.5), png.at(middle, r.bottom - 1)]).toEqual([WHITE, WHITE]);
+});
+
 test('background fills what nothing draws on, the theme surface by default, and a dark theme exports dark', async () => {
   const el = host();
   const chart = plot(el, { ...frame, marks: [flat(0.5)] });

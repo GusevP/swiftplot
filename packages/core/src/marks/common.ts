@@ -1,4 +1,4 @@
-import type { Col, Mark, View } from '../types.js';
+import type { Col, DotShape, Mark, View } from '../types.js';
 
 export type Common = {
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -289,4 +289,21 @@ export function sampleAt(x: Col, y: Col, v: number, curve: Curve, also?: Col, cu
   const [m0, m1] = [lean(a - 1) * (x1 - x0), lean(a) * (x1 - x0)];
   const s = 1 - t;
   return s * s * (1 + 2 * t) * y0 + s * s * t * m0 + t * t * (3 - 2 * t) * y1 - t * t * s * m1;
+}
+
+// [corners, inner corners' radius as a share of r, angle of the first corner]; a polygon's inner corners are its edges' middles.
+export const GLYPHS: Record<Exclude<DotShape, 'circle'>, [number, number, number]> = {
+  square: [4, Math.SQRT1_2, -Math.PI / 4],
+  triangle: [3, 0.5, -Math.PI / 2],
+  star: [5, 0.5, -Math.PI / 2],
+};
+
+/** The corners of a glyph on a circle of radius 1, or none for the circle. */
+export function corners(shape: DotShape): [number, number][] | undefined {
+  if (shape === 'circle') return undefined;
+  const [n, inner, from] = GLYPHS[shape];
+  return Array.from({ length: 2 * n }, (_, i) => {
+    const [a, s] = [from + (i * Math.PI) / n, i % 2 ? inner : 1];
+    return [s * Math.cos(a), s * Math.sin(a)];
+  });
 }

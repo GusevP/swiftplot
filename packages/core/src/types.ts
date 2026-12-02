@@ -103,12 +103,17 @@ export type GlLayer = {
  */
 export type Sample = { y1: number; y2: number; band?: boolean; value?: number };
 
+/** The glyph of a dot: a circle, or a square, triangle or star with its corners on that circle. */
+export type DotShape = 'circle' | 'square' | 'triangle' | 'star';
+
 /** A legend swatch drawn other than as a filled square. */
 export type Swatch = {
   /** An outline in this CSS colour, round the mark's colour or round nothing where that is `'none'`. */
   outline?: string;
   /** A line dashed in this pattern, as `line({ dash })` takes it; dotted where every dash is 0. */
   dash?: number[];
+  /** A dot's glyph, filled in the mark's colour. */
+  shape?: DotShape;
 };
 
 export type Mark = {
