@@ -76,8 +76,8 @@ Every chart takes:
 | Prop | Type | Notes |
 |---|---|---|
 | `data` | rows, columns, number array, or pairs; a tree for `treemapChart` and `sunburstChart` | see Data. `null` or missing draws an empty frame |
-| `colors` | `string[]` | series colours, in order, CSS variables (`var(--x)`) too; a pie, a tree or a sankey takes one per part. `heatmapChart` uses `color` instead |
-| `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update` |
+| `colors` | `string[]` | series colours, in order, CSS variables (`var(--x)`) too; a pie, a tree or a sankey takes one per part. Left out, `--swiftplot-color-1` to `-8` where set, else `palette` (`paletteDark` on the dark theme). `heatmapChart` uses `color` instead |
+| `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update`. Except with a `Theme` object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` replace those colours |
 | `tooltip` | `boolean` | default on |
 | `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
 | `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes. `false` draws at once |
@@ -147,7 +147,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, `{ value, caption }` for two lines, or a function of the total that returns either) |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
@@ -190,16 +190,53 @@ chart.update({
   the wheel, drags, double clicks and pinches on it stay its own. While it is pressed no hover is reported, until the
   pointer leaves the chart or is cancelled, which reports `null`, or the hovered mark gets new data.
 
+### Colours and a font from CSS
+
+```css
+:root {
+  --swiftplot-text: #1e293b;       /* theme.text: axis text, legend */
+  --swiftplot-muted: #64748b;      /* theme.muted: tick marks, a donut centre's caption */
+  --swiftplot-grid: #e2e8f0;       /* theme.grid: grid lines */
+  --swiftplot-surface: #ffffff;    /* theme.surface and theme.border: the tooltip box; surface is toBlob's background */
+  --swiftplot-border: #e2e8f0;
+  --swiftplot-color-1: #0d9488;    /* series colour slots 1 to 8, each on its own */
+  --swiftplot-font-size: 13px;     /* px only; unset or anything else is 12px (the latter warns) */
+  font-family: Inter, sans-serif;  /* the charts inherit the family like any text */
+}
+```
+
+- The easy charts, their React and Vue components and `<swift-plot>` read these at the chart's element, so a rule on
+  any element around it counts. `<Plot>` and `mount()` read the five theme variables; `plot()` reads none of the
+  colours.
+- A prop wins, then a variable, then the built-in default. A `Theme` object is used as given (the five theme variables
+  are not read); `'auto'`, `'light'` and `'dark'` start from the light or dark theme and the variables replace what
+  they set. `colors` given is used as given; left out, the slots are read whatever `theme` is, and an unset slot is
+  `palette` (`paletteDark` on the dark theme). A heatmap's `color` scale is not changed.
+- A value may be `light-dark()` or name another variable; `var(--kit-x)` is resolved on the element the rule is on,
+  so put the rule where the kit's variables are set.
+- The font family is the element's, inherited, `plot()` included; a page that sets no font gives the browser's
+  default. The size token scales the text and the label boxes and gaps by size / 12; the page's `font-size` does not.
+  A web font still loading is measured as its fallback, and the chart measures again once it has loaded.
+- Read when the chart is made, and again by itself when an attribute of `<html>` or `<body>` changes. For any other
+  change, such as a class toggled on a wrapper, call `chart.refresh()`: the text takes the new family at once, but the
+  colours, the size and the layout (margins, which labels fit) follow `refresh()`, which repaints only if something
+  changed. It is on the easy chart, `mount()` and `<swift-plot>`, and on the React and Vue refs. On `plot()`,
+  `chart.update({ theme: { ...theme } })` reads the font and the theme's `var()` colours again.
+
+```ts
+wrapper.classList.add('brand'); // a rule under .brand sets --swiftplot-color-1 and a font-family
+chart.refresh();
+```
+
 ### CSS variable colours
 
 A colour may be `var(--name)` or `var(--name, fallback)` in marks, gradient stops, `theme` and `colors`, and so may
 `oklch()` and `light-dark()`, bare or in a variable; `light-dark()` takes the side of the chart element's `color-scheme`.
 A variable of bare channels (shadcn's older `--primary: 222.2 47.4% 11.2%`) goes inside its function, `hsl(var(--primary))`
 or `rgb(var(--x) / 0.5)`: alone, `var(--primary)` is no colour and draws in `muted` with a warning. It is read at the
-chart's element and kept. After changing a variable, replace `theme` with another object, `chart.update({ theme: { ...theme } })`.
-An easy chart reads its variables again by itself when an attribute of `<html>` or `<body>` changes, such as a theme
-switch's class. For a variable changed elsewhere, its `theme` must be an object, not `'auto'` or `'dark'`, and only `dark`
-itself brings `paletteDark`: with a copy of it, give an easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
+chart's element and kept. After changing a variable, call `chart.refresh()`, or replace `theme` with another object,
+`chart.update({ theme: { ...theme } })`. An easy chart reads its variables again by itself when an attribute of `<html>`
+or `<body>` changes, such as a theme switch's class. Only `dark` itself brings `paletteDark`: with a copy of it, give an easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
 the console. `sequential()` takes hex stops only, and a custom mark's own `addColorStop` takes no variable or `light-dark()`.
 
 ### Data
@@ -415,7 +452,8 @@ if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, an
 
 ```ts
 lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden and the series' keys use 'dau'; colors go by position
-pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) });
+pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) }); // the caption in the theme's muted
+pieChart(el, { data: parts, inner: 0.6, center: { value: '1,000', caption: 'visits', color: '#0891b2', font: 'Georgia, serif' } }); // the value's colour and font, measured in it
 barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000
 ```
 
@@ -526,7 +564,8 @@ export function Requests({ rows }: { rows: Row[] }) {
   Give a server-rendered chart a `height`.
 - Keep a `theme` object outside render or in `useMemo`: a new one has CSS variables read again each time.
 - Control the chart through props. A ref (`useRef<ChartRef>(null)`, `ChartRef` from `swiftplot`) is for
-  `toBlob(ref.current)` alone: it holds no methods, and it exports the chart live at the call, after a rebuild too.
+  `toBlob(ref.current)`, which exports the chart live at the call, after a rebuild too, and for `ref.current.refresh()`,
+  its one method, which reads the chart's styles again after a class changes around it; call it from an effect, after the DOM has changed.
 
 ## 4. Vue
 
@@ -565,7 +604,8 @@ const failed = ref<unknown>();
 - The default slot, `v-slot="{ layout, hover }"`, is rendered over the chart with the layout it has taken. While an update
   fails, a slot whose hover or layout changed is hidden.
 - `class`, `style` and `id` go to the chart's `div`.
-- A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from.
+- A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from, and
+  `chart.value.refresh()` reads the chart's styles again; call it from a `watch` with `flush: 'post'`.
 
 ## 5. The explicit API
 
@@ -612,7 +652,9 @@ Rules of the explicit API:
   (funnel, sankey, treemap).
 - **The container must have a height**, or pass `width` and `height`. `plot()` draws in a browser; in jsdom and happy-dom it mounts and draws nothing (section 7).
 - **The theme of `plot()` is `light` unless given**: `theme: dark` and `paletteDark` for a dark page. `mount()` and
-  `<Plot>` default to `theme: 'auto'` and follow the page as the easy charts do; their marks' colours are still yours.
+  `<Plot>` default to `theme: 'auto'` and follow the page as the easy charts do, `--swiftplot-text` and the other theme
+  variables included; their marks' colours are still yours. `plot()` reads no `--swiftplot-` colour variable and has no
+  `refresh()`; `chart.update({ theme: { ...theme } })` reads its font again.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
   new array or a view of it (`x.subarray(0)`).
 - Define `format` functions and colour scales once, not inside the update.

@@ -91,6 +91,20 @@ export const scripted: readonly ScriptedExample[] = [
     ],
   },
   {
+    kind: 'scripted',
+    group: 'Bar',
+    tags: ['compare'],
+    id: 'css-defaults',
+    title: 'Colours and a font set once in CSS',
+    summary:
+      'Made-up web and app visits by month in two charts that take their greys and series colours from one CSS rule, and a button that re-brands the right one with a class.',
+    notes: [
+      'Neither chart is given theme or colors: they take --swiftplot-text, -muted, -grid and --swiftplot-color-1 and -2 from the rule on the element around them.',
+      'The class sets other colours, a font family and --swiftplot-font-size: 14px on the right chart’s section. Its text takes the family at once, and the colours, the size and the layout follow refresh().',
+      'The greys are light-dark() pairs, so the charts follow the page’s light or dark colour-scheme.',
+    ],
+  },
+  {
     ...page,
     tags: ['time'],
     id: 'download-png',

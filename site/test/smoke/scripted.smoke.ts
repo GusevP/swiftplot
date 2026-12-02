@@ -155,6 +155,50 @@ test('/examples/css-variables repaints its bars and text from the variables chan
   expect(errors).toEqual([]);
 });
 
+test('/examples/css-defaults themes both charts from one rule, and refresh() re-brands the right one', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'css-defaults');
+  const [left, right] = [demo(page).locator(':scope > div > div > div'), demo(page).locator('section')];
+  const painted = (chart: Locator, rgb: readonly number[]) =>
+    chart.locator('canvas').evaluateAll((canvases: HTMLCanvasElement[], [r, g, b]) => {
+      let n = 0;
+      for (const c of canvases) {
+        const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) n++;
+      }
+      return n;
+    }, rgb);
+  const look = (chart: Locator) =>
+    chart.getByText('Jan', { exact: true }).evaluate(e => {
+      const s = getComputedStyle(e);
+      return [s.color, s.fontFamily, s.fontSize];
+    });
+  const [teal, pink] = [
+    [13, 148, 136],
+    [219, 39, 119],
+  ] as const;
+  const family = await look(left).then(([, f]) => f);
+  expect(family).not.toContain('Georgia');
+  for (const chart of [left, right]) {
+    await expect.poll(() => painted(chart, teal)).toBeGreaterThan(100);
+    expect(await painted(chart, pink)).toBe(0);
+    expect(await look(chart)).toEqual(['rgb(30, 41, 59)', family, '12px']);
+  }
+  await demo(page).getByRole('button', { name: 'Brand the right chart' }).click();
+  await expect.poll(() => painted(right, pink)).toBeGreaterThan(100);
+  expect(await painted(right, teal)).toBe(0);
+  expect(await look(right)).toEqual(['rgb(131, 24, 67)', 'Georgia, serif', '14px']);
+  expect(await painted(left, teal)).toBeGreaterThan(100);
+  expect(await look(left)).toEqual(['rgb(30, 41, 59)', family, '12px']);
+  await demo(page).getByRole('button', { name: 'Plain again' }).click();
+  await expect.poll(() => painted(right, teal)).toBeGreaterThan(100);
+  expect(await look(right)).toEqual(['rgb(30, 41, 59)', family, '12px']);
+  expect(errors).toEqual([]);
+});
+
 test('/examples/custom-element draws its lines inside the <swift-plot> element', async ({ page }) => {
   const errors = watch(page);
   await open(page, 'custom-element');

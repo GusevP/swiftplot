@@ -67,6 +67,11 @@ The element is a block. With no height from CSS it fills a parent that has a hei
 the React and Vue components do. Its theme is `'auto'` unless the spec gives one. It needs no `'unsafe-inline'` under
 a Content-Security-Policy: its styles are a constructed sheet in its shadow root.
 
+CSS variables and the font family inherit into the shadow root, so the `--swiftplot-` variables and the font of the
+page around the element reach its chart as they reach any other
+([Set it once in CSS](/guides/themes-and-colours#set-it-once-in-css)). After a change the chart cannot see, such as a
+class toggled on an element around it, `document.querySelector('swift-plot').refresh()` reads them again.
+
 ## Your own nodes over the chart
 
 The chart lives in the element's shadow root, so a framework that diffs the element's children, or an htmx swap

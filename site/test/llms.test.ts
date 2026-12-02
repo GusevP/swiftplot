@@ -96,6 +96,15 @@ test('llms-full.txt has a section for bar labels and lying bars, and the props o
   expect(props).toContain('source');
 });
 
+test('llms-full.txt has a section for colours and a font from CSS, with every variable and refresh()', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  const section = full.split('\n### Colours and a font from CSS\n')[1]!.split('\n### ')[0];
+  for (const name of ['text', 'muted', 'grid', 'surface', 'border', 'color-1', 'font-size'])
+    expect(section).toContain(`--swiftplot-${name}`);
+  expect(section).toContain('chart.refresh()');
+  expect(full).not.toContain('it holds no methods');
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(
