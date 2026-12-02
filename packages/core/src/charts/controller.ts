@@ -47,6 +47,7 @@ export type EasyChart<P> = {
   /**
    * Reads the element's styles again, for a change the chart cannot see, such as a class toggled on an ancestor:
    * `'auto'`, the font and the `--swiftplot-*` variables. Repaints only if something changed; nothing after destroy().
+   * One computed-style read of the element, plus one per distinct `var()` or `light-dark()` colour the chart draws.
    */
   refresh(): void;
 };

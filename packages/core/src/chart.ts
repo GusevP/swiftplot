@@ -161,7 +161,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let dpr = win.devicePixelRatio;
   const root = doc.createElement('div');
   root.style.cssText =
-    'position:relative;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;line-height:normal;pointer-events:auto';
+    'position:relative;font-family:inherit;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;line-height:normal;pointer-events:auto';
   // A microtask, so that ready is taken after a new string's first width has asked for its face; once for a whole layout.
   let asking = false;
   const added = () => {

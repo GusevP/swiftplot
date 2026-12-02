@@ -7533,6 +7533,27 @@ test('refresh() with nothing changed reads the computed style of the element onc
   expect(spy).toHaveBeenCalledTimes(1);
 });
 
+test('refresh() with unchanged var() colours reads the element once and one probe per distinct expression, and paints nothing', () => {
+  const el = under('--brand: #ff00ff; --mark: #00ff00');
+  const data = pair().map(r => ({ ...r, c: r.a / 2 }));
+  const { c } = easy(
+    { data, y: ['a', 'b', 'c'], colors: ['var(--brand)', 'var(--mark)', 'var(--brand)'] },
+    el,
+  );
+  const spy = vi.spyOn(window, 'getComputedStyle');
+  const whys: string[] = [];
+  grabbed.onPaint((draw, why) => (whys.push(why), draw()));
+  const was = builds;
+  c.refresh();
+  const read = spy.mock.calls.map(([e]) => e);
+  expect(read[0]).toBe(el);
+  expect(read).toHaveLength(1 + 2);
+  expect(read.slice(1).every(e => e !== el && !e.isConnected)).toBe(true);
+  expect(builds).toBe(was);
+  expect(whys).toEqual([]);
+  c.destroy();
+});
+
 test.each(LOCALE_KINDS)(
   '%s refreshes its theme from a variable set on an ancestor after mount',
   (_, chart, props) => {

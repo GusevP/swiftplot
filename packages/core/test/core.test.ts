@@ -15319,6 +15319,25 @@ test('toBlob draws the text in the family the chart inherits', async ({ skip }) 
   for (const f of fonts) expect(f).toContain(getComputedStyle(el).fontFamily);
 });
 
+test("a page rule for the host's child root leaves the labels and the layout in the host's family", ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const style = document.createElement('style');
+  style.textContent = `.child-family > div { font-family: ${UI} }`;
+  document.head.append(style);
+  const el = inFamily(family);
+  el.className = 'child-family';
+  const onLayout = vi.fn();
+  plot(el, fruity(onLayout));
+  const pears = textLeaves(el).find(e => e.textContent === 'pears')!;
+  const drawn = getComputedStyle(pears).fontFamily;
+  style.remove();
+  expect(drawn).toBe(getComputedStyle(el).fontFamily);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+});
+
 test('update() with a new theme object reads the font again and lays out in it; one that changes nothing lays out nothing', ({
   skip,
 }) => {
