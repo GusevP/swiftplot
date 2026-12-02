@@ -69,6 +69,10 @@ export function scale(
   const held = (v: number) => Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, v));
   let lo = typeof first === 'number' ? first : of[0];
   let hi = typeof last === 'number' ? last : of[1];
+  if (typeof first !== typeof last) {
+    if (!isFinite(lo)) lo = of[0];
+    if (!isFinite(hi)) hi = of[1];
+  }
   if (typeof first === typeof last) {
     if (typeof first === 'number') {
       // An end that is not finite, as Math.max() of no values gives, takes the other end.

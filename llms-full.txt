@@ -715,8 +715,9 @@ import { PieChart } from '@swiftplot/react';
 ### Bars lying down
 
 On an easy chart, `barChart(el, { data: rows, horizontal: true })` (`<BarChart horizontal />`) lays the bars down,
-stacked and dodged series too. With `plot()`, give a band y and bars with `y1`, `y2` and `x`; `reverse: true` puts the
-first category at the top:
+stacked and dodged series too. With `plot()`, give a band y and bars with `y1`, `y2` and `x` (and `horizontal: true` on
+`bar()` for stacked or dodged series); `reverse: true` puts the first category at the top, and `valueAxis: 'x'` puts the
+grid lines at the value ticks:
 
 ```ts
 import { band, bands, bar, plot } from 'swiftplot';
@@ -726,6 +727,7 @@ const [y1, y2] = bands(categories.length);
 plot(el, {
   x: { domain: 'nice', label: 'Orders' },
   y: band({ label: 'Day', categories, reverse: true }),
+  valueAxis: 'x',
   marks: [bar({ y1, y2, x: [12, 19, 7], color: '#2563eb', label: 'Orders' })],
 });
 ```

@@ -231,6 +231,20 @@ test.each([
   },
 );
 
+test('a fixed end that is not finite beside an open one takes the end of the data', () => {
+  expect(scale([Infinity, 'nice'], [13, 47])).toMatchObject({ lo: 13, hi: 50 });
+  expect(scale([NaN, 'data'], [13, 47])).toMatchObject({ lo: 13, hi: 47 });
+  let internals!: Internals;
+  plot(host(), {
+    ...frame,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [Infinity, 'nice'], label: '' },
+    marks: [line({ x: [2, 7], y: [13, 47], color: RED })],
+    use: [c => ((internals = c), { destroy() {} })],
+  });
+  expect(internals.domain().y).toEqual([13, 50]);
+});
+
 test('the open end stays finite when padding past a fixed end would overflow', () => {
   const M = Number.MAX_VALUE;
   for (const [domain, of, lo, hi] of [

@@ -130,7 +130,9 @@ and the values of `y` along the bottom. `xAxis` then styles the values and `yAxi
 stacked series lie down as they stand; with `text`, a value is written inside its bar where it fits and beside it where
 not, and a stack's total beside it, either one inside where beside would leave the plot. Rules and zones take a number as `x`, and zoom and brush act on y, where category
 `i` sits at `i` counting from the top. It does not go with `y2`. In `plot()` the same is `band({ label, categories,
-reverse: true })` as `y` and `bar({ y1, y2, x })`, its bounds from `bands(n)`. See
+reverse: true })` as `y`, `bar({ y1, y2, x })` with its bounds from `bands(n)`, and `horizontal: true` on `bar()` for
+stacked or dodged series, with `valueAxis: 'x'` so the grid lines stand at the value ticks and the chart's description
+names the values by the categories. See
 [Bars lying down](/examples/bar-horizontal):
 
 ```js

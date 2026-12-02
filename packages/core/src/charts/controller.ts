@@ -289,6 +289,7 @@ export function create<P extends ControllerProps>(
       }
       sent = s;
       for (const k of stale) delete windowed[k];
+      if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
     };
     if (!live) uses ??= b.use();
     if (uses) {

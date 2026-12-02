@@ -8813,6 +8813,34 @@ test('onHover gives the new source when new data moves the row under a pointer a
   }
 });
 
+test('onHover turned off, the pointer leaving and onHover back on with new data gives no stale hit', () => {
+  const before = [
+    { x: 0, y: 0 },
+    { x: 10, y: 10 },
+  ];
+  const after = [{ x: Number.NaN, y: 5 }, ...before];
+  const el = host();
+  const first = vi.fn();
+  const c = scatterChart(el, {
+    data: before,
+    x: 'x',
+    y: 'y',
+    ...BOX,
+    ...DOMAINS,
+    legend: false,
+    onHover: first,
+  });
+  hover(el, 99, 1);
+  expect(first.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 1 });
+  c.update({ onHover: undefined });
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  const second = vi.fn();
+  c.update({ onHover: second, data: after });
+  expect(second).not.toHaveBeenCalled();
+  hover(el, 99, 1);
+  expect(second.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 2 });
+});
+
 test('a row the data does not have gives no source, and spec() passes onClick and onHover as given', () => {
   let answer: number | undefined;
   const build: Build<ControllerProps & { data: number[] }> = (_, { theme }) => ({

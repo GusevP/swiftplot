@@ -57,7 +57,7 @@ type Text = {
   /** Bars lie down: a value is the row's own, and keys step categories up and down. */
   lying: boolean;
   x: (x: number) => string;
-  /** The x axis's title, which heads x in a row's cells. */
+  /** The title of the axis the rows are placed along (y on lying bars), which heads that column in a row's cells. */
   xLabel: string;
   title: (x: number) => string;
   snap: (x: number) => number;
