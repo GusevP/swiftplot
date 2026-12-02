@@ -35,7 +35,7 @@ function pointProgram(gl: WebGL2RenderingContext) {
   const p = program(
     gl,
     'in vec3 a;uniform vec4 m;uniform float dpr;out float size;void main(){gl_Position=vec4(a.x*m.x+m.y,a.y*m.z+m.w,0,1);size=a.z*2.0*dpr+1.0;gl_PointSize=size;}',
-    'precision mediump float;uniform vec4 color;uniform float hole;uniform vec3 glyph;in float size;out vec4 o;void main(){vec2 p=gl_PointCoord-0.5;float d=length(p);if(glyph.x>0.0){float an=3.1415927/glyph.x;float R=0.5-0.5/size;float a=d>0.0?mod(atan(p.y,p.x)-glyph.z+an,2.0*an)-an:0.0;vec2 h=d*vec2(cos(a),abs(sin(a)))-vec2(R,0.0);vec2 e=vec2(glyph.y*cos(an)-1.0,glyph.y*sin(an))*R;float l=length(h-e*clamp(dot(h,e)/max(dot(e,e),1e-4),0.0,1.0));d=R+(e.x*h.y>e.y*h.x?-l:l);}d*=size;float al=clamp(size*0.5-d,0.0,1.0)*color.a;if(hole>0.0)al*=clamp(d-size*0.5+0.5+hole,0.0,1.0);if(al<=0.0)discard;o=vec4(color.rgb*al,al);}',
+    'precision mediump float;uniform vec4 color;uniform float hole;uniform vec3 glyph;in float size;out vec4 o;void main(){if(size<=1.0)discard;vec2 p=gl_PointCoord-0.5;float d=length(p);if(glyph.x>0.0){float an=3.1415927/glyph.x;float R=0.5-0.5/size;float a=d>0.0?mod(atan(p.y,p.x)-glyph.z+an,2.0*an)-an:0.0;vec2 h=d*vec2(cos(a),abs(sin(a)))-vec2(R,0.0);vec2 e=vec2(glyph.y*cos(an)-1.0,glyph.y*sin(an))*R;float l=length(h-e*clamp(dot(h,e)/max(dot(e,e),1e-4),0.0,1.0));d=R+(e.x*h.y>e.y*h.x?-l:l);}d*=size;float al=clamp(size*0.5-d,0.0,1.0)*color.a;if(hole>0.0)al*=clamp(d-size*0.5+0.5+hole,0.0,1.0);if(al<=0.0)discard;o=vec4(color.rgb*al,al);}',
   );
   const a = gl.getAttribLocation(p, 'a');
   gl.enableVertexAttribArray(a);

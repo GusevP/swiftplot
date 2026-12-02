@@ -14578,6 +14578,55 @@ test('a glyph dot with r of 0, negative or fractional, or a missing row, draws w
   }
 });
 
+test.each([
+  ['canvas', 1, 0],
+  ['WebGL', 20_000, 1],
+])(
+  'a dot of every shape with r of 0 or negative paints nothing on the %s, also when selected',
+  (_, n, nth) => {
+    const dpr = devicePixelRatio;
+    // The middle of a device pixel, where a point of size 1 covers the pixel.
+    const mid = (Math.round(50 * dpr) + 0.5) / dpr;
+    const block = (el: HTMLElement) => {
+      const copy = document.createElement('canvas').getContext('2d')!;
+      const side = Math.round(10 * dpr);
+      const at = Math.round(45 * dpr);
+      copy.drawImage(el.querySelectorAll('canvas')[nth]!, at, at, side, side, 0, 0, side, side);
+      return [...copy.getImageData(0, 0, side, side).data];
+    };
+    const picture = (
+      x: number,
+      r: number,
+      shape: 'circle' | 'square' | 'triangle' | 'star',
+      selected: boolean,
+    ) => {
+      const el = host();
+      plot(el, {
+        ...frame,
+        selected: selected ? [{ id: 'A', rows: [0] }] : [],
+        marks: [
+          dots({
+            x: new Float64Array(n).fill(x),
+            y: new Float64Array(n).fill(1 - mid / 100),
+            r: new Float64Array(n).fill(r),
+            color: RED,
+            shape,
+            label: 'A',
+          }),
+        ],
+      });
+      return block(el);
+    };
+    for (const shape of ['circle', 'square', 'triangle', 'star'] as const)
+      for (const selected of [false, true]) {
+        const blank = picture(100, 0, shape, selected);
+        for (const r of [0, -2])
+          expect(picture(mid / 10, r, shape, selected), `${shape} ${r} ${selected}`).toEqual(blank);
+        expect(picture(mid / 10, 3, shape, selected)).not.toEqual(blank);
+      }
+  },
+);
+
 test('a ring follows the glyph, and its mitred corner is not cut at the edge of the plot', () => {
   const el = host();
   plot(el, { ...frame, marks: [glyphs(1, { shape: 'square', ring: 4, fill: BLUE }, 14.142136)] });
