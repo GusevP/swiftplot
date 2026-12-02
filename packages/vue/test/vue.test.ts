@@ -1040,6 +1040,27 @@ test('bind(lineChart) writes empty while it has no data', async () => {
   expect(r.el.textContent).not.toContain('No data');
 });
 
+test('PieChart takes stroke and strokeWidth as props, and outlines its slices with them', async () => {
+  const stroke = ref<string>();
+  const pie = mount(PieChart, () => ({
+    data: [1, 1],
+    width: 100,
+    height: 100,
+    margin: { top: 10, right: 10, bottom: 10, left: 10 },
+    colors: ['none', '#0000ff'],
+    legend: false,
+    animate: false,
+    text: false,
+    stroke: stroke.value,
+    strokeWidth: 2,
+  }));
+  expect(pixel(pie.el, 89, 50)[3]).toBe(0);
+  stroke.value = '#ff0000';
+  await nextTick();
+  expect(red(pixel(pie.el, 89, 50))).toBe(true);
+  expect(pie.el.querySelector('[stroke], [stroke-width], [strokewidth]')).toBeNull();
+});
+
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
   const parts = (a: number, b: number) => [
     { page: 'one', visits: a },

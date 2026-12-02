@@ -68,6 +68,12 @@ describe('schema.json', () => {
       ]);
   });
 
+  test("takes a pie's outline from 0.9", () => {
+    expect(at('$defs/pie/properties/stroke')).toMatchObject({ type: 'string' });
+    expect(at('$defs/pie/properties/strokeWidth')).toMatchObject({ type: 'number' });
+    expect(at('$defs/funnel/properties')).not.toHaveProperty('stroke');
+  });
+
   test('holds the props added in 0.8', () => {
     expect(at('$defs/line/properties/yAxis/anyOf/0')).toEqual({ const: false });
     expect(at('$defs/heatmap/properties/xAxis/anyOf/0')).toEqual({ const: false });

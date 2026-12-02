@@ -230,6 +230,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
       : { xAxis: { domain: [0, 'nice'] } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
   "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
+  'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);

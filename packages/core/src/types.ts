@@ -103,6 +103,12 @@ export type GlLayer = {
  */
 export type Sample = { y1: number; y2: number; band?: boolean; value?: number };
 
+/** A legend swatch drawn other than as a filled square. */
+export type Swatch = {
+  /** An outline in this CSS colour, round the mark's colour or round nothing where that is `'none'`. */
+  outline?: string;
+};
+
 export type Mark = {
   /** Names the implementation, e.g. 'line'. */
   type: string;
@@ -172,7 +178,9 @@ export type Mark = {
    * The named parts of a mark that draws several, such as slices, in row order. A legend lists
    * these in place of the mark's own label, and pointing at one focuses that row.
    */
-  entries?: { label: string; color: string }[];
+  entries?: { label: string; color: string; swatch?: Swatch }[];
+  /** How a legend draws the mark's swatch, where its colour alone does not show it. */
+  swatch?: Swatch;
   /** paint() draws the mark as one shape and ignores a row, so selecting any of its rows draws it whole. */
   oneShape?: true;
   /**

@@ -43,6 +43,8 @@ inner pie radialBar
 text bar pie funnel sankey treemap sunburst
 sweep pie radialBar
 center pie
+stroke pie
+strokeWidth pie
 max radialBar radar
 bins histogram
 up candlestick

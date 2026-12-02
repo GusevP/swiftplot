@@ -154,6 +154,8 @@ export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>,
   text: bool,
   sweep: null,
   center: null,
+  stroke: null,
+  strokeWidth: null,
 })) as unknown as <D = undefined>(props: PieChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const FunnelChart = /*#__PURE__*/ bind(funnelChart as Mount<FunnelProps<unknown>>, () => ({
   ...base,

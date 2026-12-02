@@ -49,6 +49,7 @@ import {
   zoom,
 } from '../src/index.js';
 import type {
+  ArcsOptions,
   Axis,
   BarOptions,
   ChartRef,
@@ -2061,6 +2062,142 @@ test('a stacked layer with a missing value has no thickness there, and the layer
   expect(pixel(el, 50, 80)).toEqual([0, 0, 255, 255]);
   expect(pixel(el, 2, 85)).toEqual(RED_PIXEL);
   expect(pixel(el, 2, 50)).toEqual([0, 0, 255, 255]);
+});
+
+test('ticks({ width }) draws each tick that wide and one on the edge of the plot whole; 0 draws none', () => {
+  const drawn = (width?: number) => {
+    const el = host();
+    plot(el, {
+      ...clear,
+      width: 120,
+      margin: { top: 0, right: 10, bottom: 0, left: 10 },
+      marks: [ticks({ x: [5, 10], y: [0.5, 0.5], size: 10, color: RED, width })],
+    });
+    return (x: number) => pixel(el, x, 50);
+  };
+  const wide = drawn(2);
+  expect([wide(58)[3], wide(59), wide(60), wide(61)[3]]).toEqual([0, RED_PIXEL, RED_PIXEL, 0]);
+  expect([wide(109), wide(110)]).toEqual([RED_PIXEL, RED_PIXEL]);
+  const odd = drawn(3);
+  expect([odd(59), odd(60)]).toEqual([RED_PIXEL, RED_PIXEL]);
+  expect([odd(58), odd(61)].every(half)).toBe(true);
+  expect([odd(57)[3], odd(62)[3]]).toEqual([0, 0]);
+  const fine = drawn();
+  expect([fine(59), fine(60), fine(109)].every(half)).toBe(true);
+  expect(fine(110)[3]).toBe(0);
+  const none = drawn(0);
+  expect([none(59)[3], none(60)[3], none(109)[3]]).toEqual([0, 0, 0]);
+});
+
+test.each([-1, NaN])('ticks({ width: %d }) throws', width => {
+  expect(() => ticks({ x: [1], y: [1], size: 3, color: RED, width })).toThrow('width takes 0 or more');
+});
+
+const raised = { ...frame, x: bare([0, 10]), y: bare([-1, 1]) };
+const half = (p: number[]) => p[3]! > 100 && p[3]! < 160;
+
+test.each(['linear', 'step', 'smooth'] as const)(
+  'area({ stroke }) draws the top edge of a %s area, not its sides or its baseline',
+  curve => {
+    const el = host();
+    plot(el, {
+      ...raised,
+      marks: [area({ x: [2, 8], y: [0.5, 0.5], curve, color: RED, stroke: BLUE, strokeWidth: 2 })],
+    });
+    expect([pixel(el, 50, 23)[3], pixel(el, 50, 24), pixel(el, 50, 25), pixel(el, 50, 26)]).toEqual([
+      0,
+      BLUE_PIXEL,
+      BLUE_PIXEL,
+      RED_PIXEL,
+    ]);
+    expect([pixel(el, 50, 49), pixel(el, 50, 50)[3]]).toEqual([RED_PIXEL, 0]);
+    expect([pixel(el, 19, 40)[3], pixel(el, 20, 40), pixel(el, 79, 40), pixel(el, 80, 40)[3]]).toEqual([
+      0,
+      RED_PIXEL,
+      RED_PIXEL,
+      0,
+    ]);
+  },
+);
+
+test('area({ stroke }) draws both edges of a band and neither side; strokeWidth 0 draws none', () => {
+  const el = host();
+  const between = (strokeWidth?: number) =>
+    area({ x: [2, 8], y1: [-0.5, -0.5], y2: [0.5, 0.5], color: RED, stroke: BLUE, strokeWidth });
+  plot(el, { ...raised, marks: [between(2)] });
+  expect([pixel(el, 50, 24), pixel(el, 50, 25), pixel(el, 50, 50)]).toEqual([
+    BLUE_PIXEL,
+    BLUE_PIXEL,
+    RED_PIXEL,
+  ]);
+  expect([pixel(el, 50, 74), pixel(el, 50, 75), pixel(el, 50, 76)[3]]).toEqual([BLUE_PIXEL, BLUE_PIXEL, 0]);
+  expect([pixel(el, 19, 50)[3], pixel(el, 80, 50)[3]]).toEqual([0, 0]);
+  const fine = host();
+  plot(fine, { ...raised, marks: [between(undefined)] });
+  expect([pixel(fine, 50, 24), pixel(fine, 50, 75)].every(half)).toBe(true);
+  expect([pixel(fine, 50, 23)[3], pixel(fine, 50, 76)[3]]).toEqual([0, 0]);
+  const none = host();
+  plot(none, { ...raised, marks: [between(0)] });
+  expect([pixel(none, 50, 24)[3], pixel(none, 50, 25), pixel(none, 50, 74), pixel(none, 50, 75)[3]]).toEqual([
+    0,
+    RED_PIXEL,
+    RED_PIXEL,
+    0,
+  ]);
+});
+
+test('area({ stroke }) starts each edge afresh across a gap, so no side is drawn there', () => {
+  const el = host();
+  const y2 = [0.5, 0.5, NaN, 0.5, 0.5];
+  plot(el, {
+    ...raised,
+    marks: [
+      area({
+        x: [1, 3, 5, 7, 9],
+        y1: [-0.5, -0.5, -0.5, -0.5, -0.5],
+        y2,
+        color: RED,
+        stroke: BLUE,
+        strokeWidth: 2,
+      }),
+    ],
+  });
+  expect([pixel(el, 20, 24), pixel(el, 80, 75)]).toEqual([BLUE_PIXEL, BLUE_PIXEL]);
+  const unstroked = [
+    [50, 24],
+    [50, 75],
+    [30, 50],
+    [69, 50],
+    [9, 50],
+    [90, 50],
+  ] as const;
+  expect(unstroked.map(([x, y]) => pixel(el, x, y)[3])).toEqual([0, 0, 0, 0, 0, 0]);
+});
+
+test('a stacked area strokes its top edge only: not the baseline, nor the edge it shares with the layer below', () => {
+  const el = host();
+  const layer = (color: string) =>
+    area({ x: [2, 8], y: [0.4, 0.4], stack: 's', color, stroke: BLUE, strokeWidth: 2 });
+  plot(el, { ...raised, marks: [layer(RED), layer(GREEN)] });
+  expect([pixel(el, 50, 9), pixel(el, 50, 10), pixel(el, 50, 11)]).toEqual([
+    BLUE_PIXEL,
+    BLUE_PIXEL,
+    GREEN_PIXEL,
+  ]);
+  expect([pixel(el, 50, 29), pixel(el, 50, 30), pixel(el, 50, 31)]).toEqual([
+    GREEN_PIXEL,
+    BLUE_PIXEL,
+    RED_PIXEL,
+  ]);
+  expect([pixel(el, 50, 49), pixel(el, 50, 50)[3]]).toEqual([RED_PIXEL, 0]);
+  expect([pixel(el, 19, 40)[3], pixel(el, 80, 20)[3]]).toEqual([0, 0]);
+});
+
+test.each([-1, NaN])('area({ strokeWidth: %d }) throws, stacked too', strokeWidth => {
+  expect(() => area({ x: [1], y: [1], color: RED, strokeWidth })).toThrow('strokeWidth takes 0 or more');
+  expect(() => area({ x: [1], y: [1], stack: 's', color: RED, strokeWidth })).toThrow(
+    'strokeWidth takes 0 or more',
+  );
 });
 
 test('the x tooltip shows a dash for a line or an area at a gap', () => {
@@ -4283,6 +4420,89 @@ test('one slice fills the pie or the ring; slices worth nothing draw nothing', (
     }),
   ).not.toThrow();
   expect(pixel(none, 50, 30)[3]).toBe(0);
+});
+
+const ringed = { ...pie, margin: { top: 10, right: 10, bottom: 10, left: 10 } };
+
+test('arcs({ stroke, strokeWidth }) outlines each slice, its rim whole past the plot; strokeWidth 0 outlines none', () => {
+  const drawn = (o: Partial<ArcsOptions>) => {
+    const el = host();
+    plot(el, { ...ringed, marks: [arcs({ values: [1, 1], colors: [RED, BLUE], ...o })] });
+    return el;
+  };
+  const el = drawn({ stroke: GREEN, strokeWidth: 2 });
+  expect([pixel(el, 88, 50), pixel(el, 89, 50), pixel(el, 90, 50), pixel(el, 91, 50)[3]]).toEqual([
+    RED_PIXEL,
+    GREEN_PIXEL,
+    GREEN_PIXEL,
+    0,
+  ]);
+  expect([pixel(el, 9, 50), pixel(el, 10, 50), pixel(el, 30, 50)]).toEqual([
+    GREEN_PIXEL,
+    GREEN_PIXEL,
+    BLUE_PIXEL,
+  ]);
+  expect([pixel(el, 50, 30), pixel(el, 50, 70)]).toEqual([GREEN_PIXEL, GREEN_PIXEL]);
+  for (const o of [{}, { stroke: GREEN, strokeWidth: 0 }]) {
+    const plain = drawn(o);
+    expect([pixel(plain, 89, 50), pixel(plain, 90, 50)[3], pixel(plain, 9, 50)[3]]).toEqual([
+      RED_PIXEL,
+      0,
+      0,
+    ]);
+  }
+});
+
+test('arcs({ stroke }) outlines slices too thin to draw alone, gathered as one', () => {
+  const values = [1, ...Array<number>(200).fill(0.005)];
+  const rim = (stroke?: string) => {
+    const el = host();
+    plot(el, { ...ringed, marks: [arcs({ values, colors: [RED, BLUE], stroke })] });
+    return pixel(el, 9, 50);
+  };
+  expect(rim()[3]).toBe(0);
+  const [red, green, blue, alpha] = rim(GREEN);
+  expect([red, green, blue, alpha! > 0]).toEqual([0, 255, 0, true]);
+});
+
+test("a mark's own swatch outlines its legend entry, in a variable's colour", () => {
+  const el = host();
+  el.style.setProperty('--edge', '#00ff00');
+  const drawn = line({ x: [0, 10], y: [0, 1], color: RED, label: 'a' });
+  plot(el, { ...frame, marks: [{ ...drawn, swatch: { outline: 'var(--edge)' } }], use: [legend()] });
+  const swatch = el.querySelector<HTMLElement>('span > span')!;
+  expect([swatch.style.border, getComputedStyle(swatch).width]).toEqual(['1px solid rgb(0, 255, 0)', '10px']);
+});
+
+test.each([-1, NaN])('arcs({ strokeWidth: %d }) throws', strokeWidth => {
+  expect(() => arcs({ values: [1], colors: [RED], strokeWidth })).toThrow('strokeWidth takes 0 or more');
+});
+
+test("a slice coloured 'none' is not filled, sweep or not, still answers the pointer, and its legend swatch is an outline", () => {
+  const slices = (o: Partial<ArcsOptions>) =>
+    arcs({ values: [1, 1], colors: ['none', BLUE], labels: ['a', 'b'], stroke: GREEN, strokeWidth: 2, ...o });
+  for (const sweep of [undefined, 0.2]) {
+    const el = host();
+    plot(el, {
+      ...ringed,
+      marks: [slices({ sweep })],
+      use: [tooltip({ mode: 'nearest', text: (_, x, y, row) => `slice ${row}` })],
+    });
+    expect([pixel(el, 70, 50)[3], pixel(el, 89, 50)]).toEqual([0, GREEN_PIXEL]);
+    expect(pixel(el, 30, 50)[2]).toBe(255);
+    expect(hover(el, 70, 50).innerText).toContain('slice 0');
+    const listed = host();
+    plot(listed, { ...ringed, marks: [slices({ sweep })], use: [legend()] });
+    const [none, blue] = [...listed.querySelectorAll<HTMLElement>('span > span')];
+    expect([none!.style.border, none!.style.backgroundColor]).toEqual(['1px solid rgb(0, 255, 0)', '']);
+    expect([blue!.style.border, blue!.style.backgroundColor]).toEqual(['', 'rgb(0, 0, 255)']);
+  }
+  const bare = host();
+  plot(bare, { ...ringed, marks: [slices({ stroke: undefined })] });
+  expect([pixel(bare, 70, 50)[3], pixel(bare, 89, 50)[3], pixel(bare, 30, 50)]).toEqual([0, 0, BLUE_PIXEL]);
+  const listed = host();
+  plot(listed, { ...ringed, marks: [slices({ stroke: undefined })], use: [legend()] });
+  expect(listed.querySelector<HTMLElement>('span > span')!.style.border).toBe('');
 });
 
 test('a slice answers the tooltip from its own area, not from the hole, and holds its starting edge', () => {
@@ -14035,6 +14255,28 @@ test('toBlob draws the y tick labels and the legend swatches', async () => {
   const swatch = [...root.querySelectorAll('span')].find(s => s.style.backgroundColor)!;
   const r = boxIn(el, swatch);
   expect(png.at((r.left + r.right) / 2, (r.top + r.bottom) / 2)).toEqual(RED_PIXEL);
+});
+
+test('toBlob draws the outlines of slices and an outlined legend swatch', async () => {
+  const el = host();
+  let inside!: Internals;
+  const chart = plot(el, {
+    ...ringed,
+    height: 130,
+    marks: [
+      arcs({ values: [1, 1], colors: ['none', BLUE], labels: ['a', 'b'], stroke: GREEN, strokeWidth: 2 }),
+    ],
+    use: [legend(), c => ((inside = c), { destroy() {} })],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const swatch = el.querySelector<HTMLElement>('span > span')!;
+  const r = boxIn(el, swatch);
+  const middle = (r.top + r.bottom) / 2;
+  expect(inBox(png, r).some(([red, green, blue]) => green === 255 && red! < 100 && blue! < 100)).toBe(true);
+  expect(png.at((r.left + r.right) / 2, middle)).toEqual(WHITE);
+  const { top, bottom, right } = inside.margin();
+  const [x, y] = [100 - right - 1, (top + 130 - bottom) / 2];
+  expect([png.at(x, y), png.at(x - 20, y)]).toEqual([GREEN_PIXEL, WHITE]);
 });
 
 test('background fills what nothing draws on, the theme surface by default, and a dark theme exports dark', async () => {

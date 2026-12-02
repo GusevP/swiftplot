@@ -4447,6 +4447,14 @@
               "additionalProperties": false
             }
           ]
+        },
+        "stroke": {
+          "description": "Outlines each slice in this CSS colour; a slice coloured `'none'` in `colors` is then an outline alone.",
+          "type": "string"
+        },
+        "strokeWidth": {
+          "description": "The width of the outline in CSS pixels.",
+          "type": "number"
         }
       },
       "anyOf": [

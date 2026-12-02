@@ -116,8 +116,18 @@ const shown = (text: boolean | undefined) => (text === false ? undefined : true)
 export const pieBuild = parts(
   'pie',
   'polar',
-  (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center'>) =>
-    arcs(defined({ ...part, inner: p.inner, text: shown(p.text), sweep: p.sweep, center: p.center })),
+  (part, p: Pick<PieProps<undefined>, 'inner' | 'text' | 'sweep' | 'center' | 'stroke' | 'strokeWidth'>) =>
+    arcs(
+      defined({
+        ...part,
+        inner: p.inner,
+        text: shown(p.text),
+        sweep: p.sweep,
+        center: p.center,
+        stroke: p.stroke,
+        strokeWidth: p.strokeWidth,
+      }),
+    ),
   values => {
     let ends: Float64Array | undefined;
     return row => (ends ??= sliceEnds(values))[row]! - (ends[row - 1] ?? 0);

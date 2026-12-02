@@ -728,6 +728,15 @@
         "data": [1, 3, 2],
         "grid": "both"
       }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "colors": ["none", "#2563eb"],
+        "stroke": "#1e293b",
+        "strokeWidth": 2
+      }
     }
   ],
   "invalid": {
@@ -829,6 +838,13 @@
       "props": {
         "data": [1, 2],
         "grid": "z"
+      }
+    },
+    "a stroke that is not a colour": {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "stroke": 1
       }
     }
   }

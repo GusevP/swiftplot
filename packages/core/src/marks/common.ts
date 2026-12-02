@@ -85,6 +85,12 @@ export function smooth(path: Path2D, xs: ArrayLike<number>, ys: ArrayLike<number
   }
 }
 
+export function widthOf(name: string, given: number | undefined) {
+  const width = given ?? 1;
+  if (!(width >= 0)) throw new RangeError(`${name} takes 0 or more`);
+  return width;
+}
+
 export const TURN = 2 * Math.PI;
 
 /** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */

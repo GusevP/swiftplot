@@ -413,6 +413,10 @@ export type PieProps<D> = PartProps<D> & {
    * drawn over the slices, though one with a caption needs a hole tall enough for both lines.
    */
   center?: string | Center | ((total: number) => string | Center);
+  /** Outlines each slice in this CSS colour; a slice coloured `'none'` in `colors` is then an outline alone. */
+  stroke?: string;
+  /** The width of the outline in CSS pixels. @default 1 */
+  strokeWidth?: number;
 };
 export type FunnelProps<D> = PartProps<D> & {
   /** Writes each stage's name and its share of the first stage. @default true */

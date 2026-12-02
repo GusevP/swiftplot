@@ -4345,6 +4345,20 @@ test('pieChart, funnelChart and radialBarChart pass their own props to the mark'
   });
 });
 
+test('pieChart passes stroke and strokeWidth to its slices; a negative strokeWidth throws from the chart and from update', () => {
+  const props = { data: visits(), value: 'visits' } as const;
+  expect(partOf(pieChart.spec({ ...props, stroke: '#fff', strokeWidth: 2 })).rest).toEqual({
+    key: 'pie',
+    label: 'visits',
+    text: true,
+    stroke: '#fff',
+    strokeWidth: 2,
+  });
+  expect(() => pieChart.spec({ ...props, strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
+  const c = pieChart(host(), { ...props, ...BOX });
+  expect(() => c.update({ strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
+});
+
 test('types: the part charts check field names and take no axis props', () => {
   const rows = visits();
   const columns = { name: ['a'], n: new Float64Array([1]) };

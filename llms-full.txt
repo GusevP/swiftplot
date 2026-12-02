@@ -147,7 +147,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
@@ -321,8 +321,8 @@ between x values. With `horizontal` a bar chart's categories run down the left, 
 
 ### Errors and their fixes
 
-Errors are thrown from the chart function and from `update`, and all but `rotate takes -90 to 90` and
-`grid takes true, false, 'x', 'y' or 'both'` start with the chart's name. An error about which field to use also lists
+Errors are thrown from the chart function and from `update`, and all but `rotate takes -90 to 90`,
+`grid takes true, false, 'x', 'y' or 'both'` and `strokeWidth takes 0 or more` start with the chart's name. An error about which field to use also lists
 the fields with their kinds and says which prop to pass.
 
 | Message contains | Cause | Fix |
@@ -378,6 +378,7 @@ the fields with their kinds and says which prop to pass.
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `grid takes true, false, 'x', 'y' or 'both'` | another string as `grid`, on a chart or on `plot()` | pass one of those |
+| pie | `strokeWidth takes 0 or more` | a negative `strokeWidth`, or one that is not a number | pass 0 or more |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |
 | heatmap | `a list of numbers or pairs has no cells` | data with no fields to name | pass rows or columns |
 | candlestick | `a list of numbers or pairs has no candles` | data with no fields to name | pass rows or columns |
@@ -665,14 +666,14 @@ Marks, each with its smallest call:
 
 ```ts
 line({ x, y, color })                                  // curve: 'step' | 'smooth', join, fill
-area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'
+area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
 bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id', and width (in x, default 0.8)
 dots({ x, y, r, color })                               // r is a column of radii in px
 errorBars({ x, y1, y2, color })
 box({ x, ...fiveNumbers(groups), color })
 candlestick({ x, open, high, low, close, color, up, down, width? })   // up: close >= open
 heatmap({ values, columns })                           // color: sequential({ stops })
-arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it
+arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it; stroke, strokeWidth
 radar({ axes, series: [{ values, color, label }] })    // returns several marks: spread it
 radialBars({ values, max, colors, labels })            // frame: 'polar'
 funnel({ values, colors, labels })                     // frame: 'blank'
@@ -681,7 +682,7 @@ treemap({ ...fromTree(tree), colors })                 // frame: 'blank'; tree: 
 sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
 rule({ y: 50, color })                                 // a reference line; or { x }
 zone({ x1: 10, x2: 20, color })                        // a shaded band between two values; or { y1, y2 }
-ticks({ x, y, size, color })
+ticks({ x, y, size, color })                           // width in px, default 1
 ```
 
 A second y axis: `y2: { domain, label }` in the options (drawn on the right) and `yAxis: 'y2'` on each

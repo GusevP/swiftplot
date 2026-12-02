@@ -1,5 +1,5 @@
 import { numberText } from '../text.js';
-import type { Feature } from '../types.js';
+import type { Feature, Swatch } from '../types.js';
 
 const ROW = 20;
 const SWATCH = 16;
@@ -9,6 +9,7 @@ const GAP = 14;
 type Entry = {
   label: string;
   color: string;
+  swatch?: Swatch;
   id?: string;
   group?: string;
   part?: [mark: number, row: number];
@@ -62,15 +63,22 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       const ramps: { label?: string; table: Uint32Array; lo: number; hi: number }[] = [];
       const listed = new Set<string>();
       const hidden = chart.hidden();
+      const drawn = (s: Swatch | undefined) => s && { ...s, outline: s.outline && chart.color(s.outline) };
       chart.listed().forEach((k, at) => {
         const id = k.group ?? k.label;
         k.entries?.forEach((e, row) =>
-          entries.push({ ...e, color: chart.color(e.color), id, part: [at, row] }),
+          entries.push({ ...e, color: chart.color(e.color), swatch: drawn(e.swatch), id, part: [at, row] }),
         );
         if (k.ramp && (id === undefined || !hidden.includes(id))) ramps.push({ label: k.label, ...k.ramp() });
         if (k.entries || k.ramp || k.label === undefined || id === undefined || listed.has(id)) return;
         listed.add(id);
-        entries.push({ label: k.label, color: chart.color(k.color), id, group: k.group });
+        entries.push({
+          label: k.label,
+          color: chart.color(k.color),
+          swatch: drawn(k.swatch),
+          id,
+          group: k.group,
+        });
       });
       // By default entries and strips share one budget of rows; a strip left out goes behind "+N more",
       // which needs a row of entries to sit in.
@@ -140,8 +148,9 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
               item.style.cssText = `pointer-events:auto;${capped ? 'flex:0 1 auto;min-width:0' : 'flex:none;max-width:100%'};overflow:hidden;text-overflow:ellipsis`;
               const swatch = item.appendChild(doc.createElement('span'));
               swatch.style.cssText =
-                'display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px';
+                'display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;box-sizing:border-box';
               swatch.style.backgroundColor = e.color;
+              if (e.swatch?.outline) swatch.style.border = `1px solid ${e.swatch.outline}`;
               item.append(e.label);
               cut?.observe(item);
               if (toggles(e)) {
