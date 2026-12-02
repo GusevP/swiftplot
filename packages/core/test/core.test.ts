@@ -14662,6 +14662,14 @@ test.each([
   expect(pixel(el, 37, 53, nth)[3]).toBe(0);
 });
 
+test('40,000 ringed glyph dots paint on the canvas in well under a second', () => {
+  const el = host();
+  const start = performance.now();
+  plot(el, { ...frame, marks: [glyphs(40_000, { shape: 'star', ring: 1 }, 3)] });
+  pixel(el, 50, 50);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
 test.each(['dot', 'tick', 'Square', ''])('dots({ shape: %j }) throws', shape => {
   expect(() => dots({ x: [0], y: [0], r: [3], color: RED, shape: shape as 'square' })).toThrow(
     "shape takes 'circle', 'square', 'triangle' or 'star'",

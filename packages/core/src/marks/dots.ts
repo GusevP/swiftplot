@@ -57,6 +57,8 @@ export function dots(o: DotsOptions): Mark {
     throw new RangeError("shape takes 'circle', 'square', 'triangle' or 'star'");
   const n = x.length;
   const unit = corners(shape);
+  // Chromium's closePath() takes time in the length of the whole path; going on to the second corner closes the glyph, its first join mitred.
+  const round = unit && [...unit, unit[0]!, unit[1]!];
   const glyph: [number, number, number] = shape === 'circle' ? [0, 0, 0] : GLYPHS[shape];
   const [corner, inner] = glyph;
   const half = Math.PI / corner;
@@ -185,10 +187,9 @@ export function dots(o: DotsOptions): Mark {
           path.moveTo(px + radius, py);
           return path.arc(px, py, radius, 0, TAU);
         }
-        for (const [j, [cx, cy]] of unit.entries())
+        for (const [j, [cx, cy]] of round!.entries())
           if (j) path.lineTo(px + cx * radius, py + cy * radius);
           else path.moveTo(px + cx * radius, py + cy * radius);
-        path.closePath();
       };
       const path = new Path();
       for (let i = 0; i < n; i++) trace(path, i);
