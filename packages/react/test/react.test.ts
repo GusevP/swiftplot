@@ -344,6 +344,17 @@ test('bind(pieChart) draws its parts, redraws new data and follows a prop of its
   r.rerender(pie(next, 0.6));
   expect(red(pixel(r.el, 60, 40))).toBe(false);
   expect(red(pixel(r.el, 78, 22))).toBe(true);
+  r.rerender(
+    h(PieChart<ReturnType<typeof parts>>, {
+      ...props,
+      data: next,
+      text: false,
+      inner: 0.6,
+      center: { value: '4', caption: 'in all', color: '#0000ff', font: 'serif' },
+    }),
+  );
+  const value = [...r.el.querySelectorAll('div')].find(d => d.textContent === '4')!;
+  expect([value.style.color, value.style.fontFamily]).toEqual(['rgb(0, 0, 255)', 'serif']);
 });
 
 test('onClick reaches the chart only while given: the cursor over a point is a pointer with it, not without', () => {

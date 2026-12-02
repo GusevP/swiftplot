@@ -19,6 +19,8 @@ export type View = {
   locale?: Options['locale'];
   /** The chart's font, which labels are measured in. */
   font: Font;
+  /** The whole chart's width and height, which labels are kept within. */
+  size: readonly [number, number];
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -50,6 +52,8 @@ export type Label = {
   text: string;
   /** The font size as a multiple of the chart's; 1 by default. */
   scale?: number;
+  /** A CSS font-family in place of the chart's, which the label is measured in too. */
+  font?: string;
   /** Which edge of the text sits at x; 'center' by default. */
   align?: 'start' | 'center' | 'end';
   color?: string;

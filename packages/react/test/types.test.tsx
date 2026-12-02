@@ -124,6 +124,12 @@ test('types: PieChart checks its field names against the data; TreemapChart take
     <PieChart data={[1, 2]} />,
     <PieChart data={rows} value="api" inner={0.6} center="All" />,
     <PieChart data={rows} value="api" inner={0.6} center={total => `${total} in all`} />,
+    <PieChart
+      data={rows}
+      value="api"
+      inner={0.6}
+      center={{ value: '7', caption: 'in all', color: '#f00', font: 'serif' }}
+    />,
     // @ts-expect-error the centre is text
     <PieChart data={rows} value="api" center={1} />,
     // @ts-expect-error not a field of the rows

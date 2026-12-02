@@ -391,7 +391,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
   };
 
   // The marks' labels, as DOM in a layer made when the first one is asked for.
-  type Box = { l: number; t: number; r: number; b: number; text: string; scale: number; color?: string };
+  type Box = {
+    l: number;
+    t: number;
+    r: number;
+    b: number;
+    text: string;
+    scale: number;
+    color?: string;
+    font?: string;
+  };
   let notes: HTMLDivElement | undefined;
   let noted = '[]';
   let boxes: (Box & { el: HTMLElement })[] = [];
@@ -401,10 +410,23 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const kept: Box[] = [];
     for (const label of wanted.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
       const { text, scale = 1 } = label;
-      const [x, y, w] = [label.x / dpr, label.y / dpr, font.width(text) * scale];
-      const half = (8 * font.size) / 12;
+      const [x, y, w] = [
+        label.x / dpr,
+        label.y / dpr,
+        (label.font ? font.in(label.font) : font).width(text) * scale,
+      ];
+      const half = (8 * font.size * scale) / 12;
       const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
-      const box = { l, t: y - half, r: l + w, b: y + half, text, scale, color: color(label.color) };
+      const box = {
+        l,
+        t: y - half,
+        r: l + w,
+        b: y + half,
+        text,
+        scale,
+        color: color(label.color),
+        font: label.font,
+      };
       if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
       if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
       kept.push(box);
@@ -415,8 +437,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     boxes = kept.map(k => {
       const el = doc.createElement('div');
       el.textContent = k.text;
-      el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${(16 * font.size) / 12}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+      el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
       if (k.color) el.style.color = k.color;
+      if (k.font) el.style.fontFamily = k.font;
       return { ...k, el };
     });
     notes ??= layer('div', `inset:0;color:${theme().text}`);
@@ -815,6 +838,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       theme: theme(),
       locale: o.locale,
       font,
+      size: [W * dpr, H * dpr],
     };
     const ky2 = ys2 ? height / (ys2.hi - ys2.lo) : ky;
     view2 = ys2 ? { ...view, ky: ky2, oy: top + height + ys2.lo * ky2 } : view;

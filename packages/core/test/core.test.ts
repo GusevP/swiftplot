@@ -4661,7 +4661,10 @@ const blank = {
   margin: { top: 0, right: 0, bottom: 0, left: 0 },
   frame: 'blank' as const,
 };
-const labelled = (labels: { x: number; y: number; text: string }[], extra: Partial<Mark> = {}): Mark => ({
+const labelled = (
+  labels: { x: number; y: number; text: string; scale?: number }[],
+  extra: Partial<Mark> = {},
+): Mark => ({
   type: 'labelled',
   color: RED,
   options: { labels },
@@ -4851,6 +4854,209 @@ test('a donut centre with a caption drops a share either line covers, and is lef
   expect(texts({ value: '7', caption: 'users' }, 0)).toEqual(['50%', '50%']);
   expect(texts('7', 0.1)).toEqual(['7', '50%', '50%']);
   expect(texts({ value: '7' }, 0)).toEqual(['7', '50%', '50%']);
+});
+
+test("a donut centre's caption is in the theme's muted colour and its value in its own colour, following update", () => {
+  const el = host();
+  const ring = (center: Centre) => arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center });
+  const muted = { ...light, muted: '#123456' };
+  const chart = plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    theme: muted,
+    marks: [ring({ value: '7', caption: 'users' })],
+  });
+  const colours = () => labelsOf(el).map(d => [d.textContent, d.style.color]);
+  expect(colours()).toEqual([
+    ['7', ''],
+    ['users', 'rgb(18, 52, 86)'],
+  ]);
+  chart.update({
+    theme: { ...light, muted: '#654321' },
+    marks: [ring({ value: '7', caption: 'users', color: RED })],
+  });
+  expect(colours()).toEqual([
+    ['7', 'rgb(255, 0, 0)'],
+    ['users', 'rgb(101, 67, 33)'],
+  ]);
+  chart.update({ marks: [ring({ value: '7', color: BLUE })] });
+  expect(colours()).toEqual([['7', 'rgb(0, 0, 255)']]);
+});
+
+test("a donut centre's font sets the value's family, the caption keeping the chart's", () => {
+  const el = uiHost();
+  const ring = (center: Centre) => arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center });
+  const chart = plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [ring({ value: '7', caption: 'users', font: 'serif' })],
+  });
+  const families = () => labelsOf(el).map(d => [d.textContent, getComputedStyle(d).fontFamily]);
+  const own = getComputedStyle(el).fontFamily;
+  expect(families()).toEqual([
+    ['7', 'serif'],
+    ['users', own],
+  ]);
+  chart.update({ marks: [ring({ value: '7', font: 'serif' })] });
+  expect(families()).toEqual([['7', 'serif']]);
+  chart.update({ marks: [ring({ value: '7', caption: 'users' })] });
+  expect(families()).toEqual([
+    ['7', own],
+    ['users', own],
+  ]);
+});
+
+test("a donut centre's value is fitted in its own font, digits measured too, against the chart", ({
+  skip,
+}) => {
+  // The chart's font estimates digits at 7 px; a family whose digits measure a glyph away from that decides the fit.
+  const digits = '1234567890'.repeat(3);
+  const est = (digits.length * 7 * 18) / 12;
+  const family = ['monospace', 'serif', 'cursive'].find(f => Math.abs(measured(f, digits, 18) - est) >= 11);
+  if (!family) return skip('no generic family measures digits a glyph away from the estimate here');
+  const own = measured(family, digits, 18);
+  const width = Math.round((own + est) / 2);
+  const shown = (font?: string) => {
+    const el = uiHost();
+    plot(el, {
+      ...pie,
+      width,
+      height: 300,
+      marks: [
+        arcs({
+          values: [1, 1],
+          colors: [RED, BLUE],
+          inner: 0.6,
+          center: { value: digits, caption: 'users', font },
+        }),
+      ],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  const both = [digits, 'users'];
+  expect([shown(), shown(family)]).toEqual(own > est ? [both, []] : [[], both]);
+});
+
+test('a donut centre with a caption fits against the chart, past the plot, with the margin on either side', () => {
+  const ring = (value: string) =>
+    arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center: { value, caption: 'users' } });
+  const sized = (px: number) => {
+    let s = 'w';
+    while (textWidth(s) * 1.5 < px) s += 'w';
+    return s;
+  };
+  const texts = (value: string, margin: { left: number; right: number }) => {
+    const el = uiHost();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      margin: { top: 0, bottom: 0, ...margin },
+      marks: [ring(value)],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  // The plot is 220 wide and its centre 130 from one edge of the chart, 170 from the other.
+  const [fits, over] = [sized(240), sized(265)];
+  for (const margin of [
+    { left: 60, right: 20 },
+    { left: 20, right: 60 },
+  ]) {
+    expect(texts(fits, margin), JSON.stringify(margin)).toEqual([fits, 'users']);
+    expect(texts(over, margin), JSON.stringify(margin)).toEqual([]);
+  }
+  const even = sized(270);
+  expect(texts(even, { left: 30, right: 30 })).toEqual([even, 'users']);
+});
+
+test("a scaled label's box is as tall as its text, so a label under it is dropped", () => {
+  const texts = (scale: number) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [
+        labelled([
+          { x: 150, y: 100, text: 'big', scale },
+          { x: 150, y: 120, text: 'under' },
+        ]),
+      ],
+    });
+    return labelsOf(el).map(d => [d.textContent, parseFloat(d.style.top), parseFloat(d.style.lineHeight)]);
+  };
+  expect(texts(1)).toEqual([
+    ['big', 92, 16],
+    ['under', 112, 16],
+  ]);
+  expect(texts(3)).toEqual([['big', 76, 48]]);
+
+  // A share whose box sits in the band only the scaled value's box covers, 27 px above the centre.
+  const outer = 150;
+  const far = (0.2 * outer + outer) / 2;
+  const share = Math.acos(27 / far) / Math.PI;
+  const wide = (() => {
+    let s = 'w';
+    while (textWidth(s) * 1.5 < 2 * far * Math.sin(share * Math.PI) + 40) s += 'w';
+    return s;
+  })();
+  const donut = (value: string) => {
+    const el = uiHost();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [
+        arcs({
+          values: [share, 1 - share],
+          colors: [RED, BLUE],
+          inner: 0.2,
+          text: () => 'it',
+          center: { value, caption: 'users' },
+        }),
+      ],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  expect(donut('7')).toEqual(['7', 'users', 'it', 'it']);
+  expect(donut(wide)).toEqual([wide, 'users', 'it']);
+});
+
+test("once a web font set as the centre value's own has loaded, the centre is fitted again in it", async () => {
+  const name = `Centre${Math.random().toString(36).slice(2)}`;
+  const wide = { sizeAdjust: '200%' } as FontFaceDescriptors;
+  const face = new FontFace(name, `url(${FIGTREE})`, wide);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), wide);
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const value = 'eight chars';
+  const [late, fallback] = [measured(`${name}Probe`, value, 18), measured('monospace', value, 18)];
+  expect(late).toBeGreaterThan(fallback + 10);
+
+  const el = uiHost();
+  plot(el, {
+    ...pie,
+    width: Math.round((late + fallback) / 2),
+    height: 300,
+    marks: [
+      arcs({
+        values: [1, 1],
+        colors: [RED, BLUE],
+        inner: 0.6,
+        center: { value, caption: 'c', font: `${name}, monospace` },
+      }),
+    ],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
 });
 
 test('a funnel narrows stage by stage, names its stages and answers for the one under the pointer', () => {
@@ -14651,8 +14857,8 @@ test("at a 16px --swiftplot-font-size the marks' labels keep their room: bar, do
     ],
   });
   expect(tops(donut)).toEqual({
-    1240: expect.closeTo(150 - 18 * k, 3),
-    users: expect.closeTo(150 + 2 * k, 3),
+    1240: expect.closeTo(150 - 21 * k, 3),
+    users: expect.closeTo(150 + 5 * k, 3),
   });
 
   const web = inFamily(UI, BIG);

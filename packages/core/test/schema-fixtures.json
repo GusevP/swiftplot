@@ -238,7 +238,9 @@
         "inner": 0.6,
         "center": {
           "value": "8",
-          "caption": "visits"
+          "caption": "visits",
+          "color": "#c03",
+          "font": "Georgia, serif"
         }
       }
     },

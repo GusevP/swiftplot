@@ -7277,6 +7277,35 @@ test('--swiftplot-muted and -grid colour the tick marks and the grid lines; unse
   }
 });
 
+test("pieChart's centre caption takes --swiftplot-muted or the theme's muted, and its value its own colour and font", () => {
+  const centre = (el: HTMLElement, theme?: { muted: string }) => {
+    pieChart(el, {
+      ...BOX,
+      width: 300,
+      height: 300,
+      data: visits(),
+      value: 'visits',
+      inner: 0.6,
+      text: false,
+      theme: theme && { text: '#444', grid: '#eee', surface: '#fff', border: '#ccc', ...theme },
+      center: { value: '7', caption: 'users', color: RED, font: 'serif' },
+    });
+    return [...el.querySelectorAll<HTMLElement>('div')]
+      .filter(d => d.textContent === '7' || d.textContent === 'users')
+      .filter(d => !d.children.length)
+      .map(d => [d.textContent, d.style.color, d.style.fontFamily]);
+  };
+  expect(centre(under('--swiftplot-muted: #ff00ff'))).toEqual([
+    ['7', 'rgb(255, 0, 0)', 'serif'],
+    ['users', 'rgb(255, 0, 255)', ''],
+  ]);
+  expect(centre(under('--swiftplot-muted: #ff00ff'), { muted: '#00ff00' })[1]).toEqual([
+    'users',
+    'rgb(0, 255, 0)',
+    '',
+  ]);
+});
+
 test("the tooltip's box takes --swiftplot-text, -surface and -border", () => {
   const el = under(BOXED);
   lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });

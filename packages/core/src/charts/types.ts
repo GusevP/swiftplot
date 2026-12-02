@@ -408,8 +408,8 @@ export type PieProps<D> = PartProps<D> & {
   /** Each slice starts at this opacity, from 0 to 1, and reaches its full colour at its end; solid when left out. */
   sweep?: number;
   /**
-   * Text in the middle of the donut, a value over a caption, or a function of the total of the
-   * positive values that returns either. A share it would cover is dropped; with `inner` 0 it is
+   * Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function
+   * of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is
    * drawn over the slices, though one with a caption needs a hole tall enough for both lines.
    */
   center?: string | Center | ((total: number) => string | Center);

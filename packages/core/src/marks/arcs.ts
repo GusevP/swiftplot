@@ -4,10 +4,14 @@ import type { Col, Mark } from '../types.js';
 import { inRing, TURN, turnAt } from './common.js';
 import { Path } from '../blank.js';
 
-/** A donut's centre on two lines: the value, in a larger font, over its caption. */
+/** A donut's centre on two lines: the value, in a larger font, over its caption in the theme's muted colour. */
 export type Center = {
   value: string;
   caption?: string;
+  /** The value's colour; the theme's text colour when left out. */
+  color?: string;
+  /** A CSS font-family for the value, which it is measured in too; the chart's when left out. */
+  font?: string;
 };
 
 /**
@@ -29,7 +33,7 @@ export type ArcsOptions = {
    * Text in the middle, a value over a caption, or a function of the total of the values drawn
    * that returns either. It is kept over any slice label it would cover, and with `inner` 0 it is
    * drawn over the slices; one with a caption is left out whole where the hole is too short for both
-   * lines or either line is wider than the chart.
+   * lines or either line would run past an edge of the chart.
    */
   center?: string | Center | ((total: number) => string | Center);
   /**
@@ -81,7 +85,7 @@ export function arcs(o: ArcsOptions): Mark {
     points: n,
     channels: { x: [], y: [] },
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, locale, font }) {
+    prepare({ ctx, dpr, left, top, width, height, locale, font, theme, size }) {
       const [cx, cy] = [left + width / 2, top + height / 2];
       const outer = Math.max(0, Math.min(width, height) / 2);
       const hole = outer * Math.max(0, Math.min(inner, 1));
@@ -131,17 +135,25 @@ export function arcs(o: ArcsOptions): Mark {
       const within = (i: number, x: number, y: number, w: number, h: number) =>
         inRing([cx, cy, hole, outer, ends[i - 1] ?? 0, ends[i]!], x, y, w, h);
       const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
-      const [middle, caption] = typeof given === 'object' ? [given.value, given.caption] : [given];
-      const step = ((10 * font.size) / 12) * dpr;
+      const {
+        value: middle,
+        caption,
+        color,
+        font: family,
+      } = typeof given === 'object' ? given : { value: given };
+      const k = (font.size / 12) * dpr;
+      // At 12px the value's box is 24 px tall and the caption's 16, 2 px apart, the pair centred on the hole.
       const centre = !middle
         ? []
         : !caption
-          ? [{ x: cx, y: cy, text: middle, priority: Infinity }]
-          : 2 * hole < 4 * step || Math.max(font.width(middle) * 1.5, font.width(caption)) * dpr > width
+          ? [{ x: cx, y: cy, text: middle, priority: Infinity, color, font: family }]
+          : hole < 21 * k ||
+              Math.max((family ? font.in(family) : font).width(middle) * 1.5, font.width(caption)) * dpr >
+                2 * Math.min(cx, size[0] - cx)
             ? []
             : [
-                { x: cx, y: cy - step, text: middle, scale: 1.5, priority: Infinity },
-                { x: cx, y: cy + step, text: caption, priority: Infinity },
+                { x: cx, y: cy - 9 * k, text: middle, scale: 1.5, priority: Infinity, color, font: family },
+                { x: cx, y: cy + 13 * k, text: caption, color: theme.muted, priority: Infinity },
               ];
       const labels = [
         ...centre,

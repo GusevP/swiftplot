@@ -4280,7 +4280,7 @@
           "type": "number"
         },
         "center": {
-          "description": "Text in the middle of the donut, a value over a caption, or a function of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
+          "description": "Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
           "anyOf": [
             {
               "type": "string"
@@ -4292,6 +4292,14 @@
                   "type": "string"
                 },
                 "caption": {
+                  "type": "string"
+                },
+                "color": {
+                  "description": "The value's colour; the theme's text colour when left out.",
+                  "type": "string"
+                },
+                "font": {
+                  "description": "A CSS font-family for the value, which it is measured in too; the chart's when left out.",
                   "type": "string"
                 }
               },

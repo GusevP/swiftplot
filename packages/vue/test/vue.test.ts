@@ -984,7 +984,9 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   };
   const data = shallowRef(parts(1, 1));
   const inner = ref<number>();
-  const center = ref<string | ((total: number) => string)>();
+  const center = ref<
+    string | { value: string; caption: string; color: string; font: string } | ((total: number) => string)
+  >();
   const pie = mount(PieChart, () => ({
     ...props,
     data: data.value,
@@ -1009,6 +1011,10 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   data.value = parts(2, 3);
   await nextTick();
   expect(pie.el.textContent).toContain('5 in all');
+  center.value = { value: '5', caption: 'in all', color: '#0000ff', font: 'serif' };
+  await nextTick();
+  const value = [...pie.el.querySelectorAll('div')].find(d => d.textContent === '5')!;
+  expect([value.style.color, value.style.fontFamily]).toEqual(['rgb(0, 0, 255)', 'serif']);
 
   const values = [0, 0.1, 0.2, 10];
   const bins = ref([0, 10]);

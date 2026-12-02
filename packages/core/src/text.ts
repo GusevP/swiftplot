@@ -1,8 +1,8 @@
 import { context } from './blank.js';
 import type { Room } from './types.js';
 
-/** A chart's font: its size in CSS pixels and the width of a string written in it. */
-export type Font = { size: number; width: (s: string) => number };
+/** A chart's font: its size in CSS pixels, the width of a string written in it, and the same size in another family. */
+export type Font = { size: number; width: (s: string) => number; in(family: string): Font };
 
 const PLAIN = /^[\d\s.,:%+−-]*$/;
 const pens = new WeakMap<Document, CanvasRenderingContext2D | null>();
@@ -14,9 +14,10 @@ export const estimated = (s: string, size = 12) => (s.length * 7 * size) / 12;
  * measurement on a page costs about 3 ms (13 ms at 4x CPU slowdown, measured 2026-11-25), which a chart of numbers
  * alone should not pay.
  */
-export function fontOf(doc: Document | undefined, family: string, size = 12) {
+export function fontOf(doc: Document | undefined, family: string, size = 12, exact = false) {
   const css = `${size}px ${family}`;
   const widths = new Map<string, number>();
+  const others = new Map<string, ReturnType<typeof fontOf>>();
   const measure = (s: string) => {
     if (!doc) return undefined;
     let pen = pens.get(doc);
@@ -29,7 +30,7 @@ export function fontOf(doc: Document | undefined, family: string, size = 12) {
     family,
     size,
     width: (s: string) => {
-      if (PLAIN.test(s)) return estimated(s, size);
+      if (!exact && PLAIN.test(s)) return estimated(s, size);
       let w = widths.get(s);
       if (w === undefined) {
         w = measure(s) ?? estimated(s, size);
@@ -37,6 +38,12 @@ export function fontOf(doc: Document | undefined, family: string, size = 12) {
         widths.set(s, w);
       }
       return w;
+    },
+    /** Another family at this size, as a label in a font of its own; its numbers are measured too, as no estimate is in it. */
+    in(f: string) {
+      let other = others.get(f);
+      if (!other) others.set(f, (other = fontOf(doc, f, size, true)));
+      return other;
     },
     /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */
     remeasure() {
@@ -46,6 +53,7 @@ export function fontOf(doc: Document | undefined, family: string, size = 12) {
         changed ||= now !== w;
         widths.set(s, now);
       }
+      for (const other of others.values()) changed = other.remeasure() || changed;
       return changed;
     },
   };
