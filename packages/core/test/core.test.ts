@@ -5024,7 +5024,8 @@ test("a scaled label's box is as tall as its text, so a label under it is droppe
   expect(donut(wide)).toEqual([wide, 'users', 'it']);
 });
 
-test("once a web font set as the centre value's own has loaded, the centre is fitted again in it", async () => {
+/** A Figtree face twice as wide, added but not loaded, and a width between value at 18px in it and in monospace. */
+async function wideCentre(value: string) {
   const name = `Centre${Math.random().toString(36).slice(2)}`;
   const wide = { sizeAdjust: '200%' } as FontFaceDescriptors;
   const face = new FontFace(name, `url(${FIGTREE})`, wide);
@@ -5034,14 +5035,19 @@ test("once a web font set as the centre value's own has loaded, the centre is fi
   document.fonts.add(probe);
   onTestFinished(() => void document.fonts.delete(probe));
   await probe.load();
-  const value = 'eight chars';
   const [late, fallback] = [measured(`${name}Probe`, value, 18), measured('monospace', value, 18)];
   expect(late).toBeGreaterThan(fallback + 10);
+  return { name, face, width: Math.round((late + fallback) / 2) };
+}
+
+test("once a web font set as the centre value's own has loaded, the centre is fitted again in it", async () => {
+  const value = 'eight chars';
+  const { name, face, width } = await wideCentre(value);
 
   const el = uiHost();
   plot(el, {
     ...pie,
-    width: Math.round((late + fallback) / 2),
+    width,
     height: 300,
     marks: [
       arcs({
@@ -5060,18 +5066,8 @@ test("once a web font set as the centre value's own has loaded, the centre is fi
 });
 
 test('a web font the centre value first asks for in update() fits the centre again once it has loaded', async () => {
-  const name = `Centre${Math.random().toString(36).slice(2)}`;
-  const wide = { sizeAdjust: '200%' } as FontFaceDescriptors;
-  const face = new FontFace(name, `url(${FIGTREE})`, wide);
-  document.fonts.add(face);
-  onTestFinished(() => void document.fonts.delete(face));
-  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), wide);
-  document.fonts.add(probe);
-  onTestFinished(() => void document.fonts.delete(probe));
-  await probe.load();
   const value = 'eight chars';
-  const [late, fallback] = [measured(`${name}Probe`, value, 18), measured('monospace', value, 18)];
-  expect(late).toBeGreaterThan(fallback + 10);
+  const { name, face, width } = await wideCentre(value);
 
   const donut = (font?: string) =>
     arcs({
@@ -5083,7 +5079,7 @@ test('a web font the centre value first asks for in update() fits the centre aga
   const el = uiHost();
   const chart = plot(el, {
     ...pie,
-    width: Math.round((late + fallback) / 2),
+    width: width,
     height: 300,
     marks: [donut('monospace')],
   });

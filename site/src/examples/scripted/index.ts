@@ -95,7 +95,6 @@ export const scripted: readonly ScriptedExample[] = [
     group: 'Bar',
     tags: ['compare'],
     id: 'css-defaults',
-    followsTheme: true,
     title: 'Colours and a font set once in CSS',
     summary:
       'Made-up web and app visits by month in two charts that take their greys and series colours from one CSS rule, and a button that re-brands the right one with a class.',

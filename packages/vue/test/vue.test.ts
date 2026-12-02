@@ -31,8 +31,6 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { captures } from '../../core/src/chart.js';
-import type { Internals } from '../../core/src/types.js';
 import shipped from '../styles.css?raw';
 import { bind, type Declared } from '../src/bind.js';
 import {
@@ -60,8 +58,11 @@ import {
   other,
   pixel,
   render,
+  texts,
+  themeIn,
   tipOf,
   twoFrames,
+  varied,
   wheel,
 } from './helpers.js';
 
@@ -291,17 +292,6 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   }));
   expect(p.el.textContent).toContain(nb('50_%'));
 });
-
-const varied = () => {
-  const outer = document.body.appendChild(document.createElement('div'));
-  outer.style.cssText =
-    '--swiftplot-text: #102030; --swiftplot-surface: #fedcba; --swiftplot-border: #abcdef';
-  onTestFinished(() => outer.remove());
-  return () => outer.appendChild(document.createElement('div'));
-};
-const texts = (el: HTMLElement) => [...el.querySelectorAll('div')].map(d => d.style.color);
-const themeIn = (el: HTMLElement) =>
-  ([...el.querySelectorAll('div')].map(d => captures.get(d)).find(Boolean)!() as Internals).theme();
 
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();

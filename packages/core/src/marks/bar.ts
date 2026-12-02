@@ -199,7 +199,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     (o.text &&
       (flat
         ? { text: o.text, at: x2, value: x2, from: x1 }
-        : { text: o.text, at: y2, value: value ?? y2, from: own.y1 }));
+        : { text: o.text, at: y2, value: y2, from: own.y1 }));
   // Upright: above the value end, or inside it where the chart or the plot's bottom has no room.
   // Lying: inside the far end with 8 px to spare or where beside it leaves the plot. White only fits.
   const labelled = (view: View, box: Float64Array) => {

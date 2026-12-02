@@ -1,5 +1,8 @@
 import { onTestFinished } from 'vitest';
 
+import { captures } from '../src/chart.js';
+import type { Internals } from '../src/types.js';
+
 export function host() {
   return document.body.appendChild(document.createElement('div'));
 }
@@ -203,3 +206,15 @@ export function failingOnB<P extends { label?: string }>() {
   };
   return { chart, calls };
 }
+
+/** A host maker under an element that sets --swiftplot-text, -surface and -border. */
+export const varied = () => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.cssText =
+    '--swiftplot-text: #102030; --swiftplot-surface: #fedcba; --swiftplot-border: #abcdef';
+  onTestFinished(() => outer.remove());
+  return () => outer.appendChild(document.createElement('div'));
+};
+export const texts = (el: HTMLElement) => [...el.querySelectorAll('div')].map(d => d.style.color);
+export const themeIn = (el: HTMLElement) =>
+  ([...el.querySelectorAll('div')].map(d => captures.get(d)).find(Boolean)!() as Internals).theme();

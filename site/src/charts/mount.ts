@@ -29,7 +29,6 @@ import {
   type State,
 } from '../examples/define';
 import { fixtures } from '../examples/fixtures';
-import { scripted } from '../examples/scripted/index';
 import {
   contents,
   evaluate,
@@ -208,14 +207,14 @@ function mountEasy(el: HTMLElement, definition: EasyExample, state: State, legen
   };
 }
 
-const scripts = import.meta.glob<{ mount(el: HTMLElement): { destroy(): void } }>(
+const scripts = import.meta.glob<{ mount(el: HTMLElement): { destroy(): void }; followsTheme?: boolean }>(
   '../examples/scripted/*/chart.js',
 );
 
 /** A hand-written example: the mount of its chart.js, made again when the theme changes unless its charts follow the page's by themselves. */
 export async function loadScripted(id: string): Promise<(el: HTMLElement) => { destroy(): void }> {
   const script = await scripts[`../examples/scripted/${id}/chart.js`]!();
-  if (scripted.find(s => s.id === id)?.followsTheme) return el => script.mount(el);
+  if (script.followsTheme) return el => script.mount(el);
   return el => {
     let made = script.mount(el);
     const watch = new MutationObserver(() => {
