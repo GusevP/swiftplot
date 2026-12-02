@@ -228,7 +228,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     // A value at a domain end can land a float error past the plot's edge.
     const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v > from + size + 1e-6;
     const theirs = said?.on?.members.map(m =>
-      m === o ? box : boxes(bounds(m), view, gaps(view.dpr, m.gap)),
+      m === o ? box : boxes(bounds(m), view, gaps(view.dpr, m.gap ?? 0)),
     );
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
       const m = said.on ? said.on.members[said.on.k[i]!]! : o;

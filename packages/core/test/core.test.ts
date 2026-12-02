@@ -14984,7 +14984,7 @@ test('dodged bars and a stack write inside each bar in the ink of the bar the la
     [true, DARK_INK],
     [false, WHITE_TEXT],
   ]);
-  const stacked = (colors: string[], values: number[], lying = false) => {
+  const stacked = (colors: string[], values: number[], lying = false, gaps: (number | undefined)[] = []) => {
     const el = host();
     const values_ = { domain: [-1, 1] as [number, number], label: '' };
     plot(el, {
@@ -14994,6 +14994,7 @@ test('dodged bars and a stack write inside each bar in the ink of the bar the la
         bar({
           ...(lying ? { y: [5], x: [values[i]!], horizontal: true } : { x: [5], y: [values[i]!] }),
           width: 4,
+          gap: gaps[i],
           stack: 's',
           color,
           text: () => 'ab',
@@ -15014,6 +15015,9 @@ test('dodged bars and a stack write inside each bar in the ink of the bar the la
     expect([lying, stacked([NAVY, PALE], [1, -0.01], lying)]).toEqual([lying, [WHITE_TEXT]]);
     expect([lying, stacked([PALE, NAVY], [1, -0.01], lying)]).toEqual([lying, [DARK_INK]]);
     expect([lying, stacked([NAVY, PALE], [-1, 0.01], lying)]).toEqual([lying, [WHITE_TEXT]]);
+    // Each member keeps its own gap, none when it has none.
+    expect([lying, stacked([NAVY, PALE], [1, -0.01], lying, [undefined, 40])]).toEqual([lying, [WHITE_TEXT]]);
+    expect([lying, stacked([NAVY, PALE], [1, -0.01], lying, [40, 0])]).toEqual([lying, ['']]);
   }
 });
 
