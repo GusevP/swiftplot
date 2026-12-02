@@ -10595,6 +10595,10 @@ test('dash, dashes, dashFrom and shapes given loose, as from JSON, throw their o
   const c = lineChart(host(), { ...BOX, data: wide, y: ['a', 'b'] });
   expect(() => c.update({ dashes: [4, 2] as never })).toThrow(dashed);
   expect(() => c.update({ dashes: 4 as never })).toThrow('dashes takes a list, or an object by series id');
+  for (const loose of ['4,2', ['4', '2'], [new Number(4), 2]]) {
+    const one = lineChart(host(), { ...BOX, data: wide, y: 'a', dashes: [[4, 2]] });
+    expect(() => one.update({ dashes: [loose] as never }), JSON.stringify(loose)).toThrow(dashed);
+  }
 });
 
 test("comboChart dashes its lines, by the series' place among all of them or by id, and never its bars", () => {

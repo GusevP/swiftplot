@@ -496,7 +496,10 @@ export function xy(
       p.ring,
       p.shape,
       ...shapes,
-      ...dashes.map(String),
+      // An equal copy of a list of numbers keeps the marks; anything else is keyed as itself, so line() still rejects it.
+      ...dashes.flatMap((d): unknown[] =>
+        Array.isArray(d) && d.every(n => typeof n === 'number') ? [true, String(d)] : [false, d],
+      ),
       dashFrom,
       cap,
       width,
