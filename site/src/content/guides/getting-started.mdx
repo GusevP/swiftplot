@@ -35,6 +35,12 @@ each number field left, and adds the axes, colours, a tooltip and, with two line
 
 <GuideExample id="line-from-rows" />
 
+What the chart adds can be left out: `yAxis: false` hides the y axis and its grid lines, `xAxis: false` the x axis,
+`grid: false` only the grid lines, `legend: false` the legend and `tooltip: false` the tooltip, as in
+`lineChart(el, { data: rows, yAxis: false, grid: false })`. A hidden axis keeps its domain, and the plot
+grows into the room its tick text and title took, short of one line's height at the bottom for x, unless
+`margin` sets that side.
+
 ## Name the fields yourself
 
 Guessing works when the data is tidy. When a number field is not a measurement, such as an `id` or a `year`, name the

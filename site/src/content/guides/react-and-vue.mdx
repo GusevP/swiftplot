@@ -30,6 +30,8 @@ in Vue, `style` and `id` go to the `div`.
 
 <GuideExample id="bar-grouped" />
 
+Its Values switch sets `text`, which writes each bar's value over it, a stack's sum over the stack.
+
 Changing `legend`, `tooltip`, `zoom`, `animate` or `brush` on such a component creates the chart again, and keeps a
 zoomed window and the hidden series, so the switches below need no `key`.
 
@@ -202,10 +204,26 @@ height and is 300 px tall otherwise, but that fallback is applied in the browser
 `height`, or a CSS height, to reserve its space before hydration; under a strict `style-src`, a CSS height (see
 [Content-Security-Policy](#content-security-policy)).
 
-## A ref, for export
+## A ref, for export and refresh()
 
-A ref on a component, typed `ChartRef` from `swiftplot`, is what `toBlob` exports the chart from. It holds no
-methods: the chart is controlled through its props. [Export](/guides/export) has a Download PNG button.
+A ref on a component, typed `ChartRef` from `swiftplot`, is what `toBlob` exports the chart from. Its one method is
+`refresh()`, which reads the chart's styles again after a change it cannot see, such as a class toggled on an element
+around it; everything else is controlled through the props. [Export](/guides/export) has a Download PNG button.
+
+Call `refresh()` once the class is in the DOM: in React from an effect, in Vue from a watcher with `flush: 'post'`.
+
+```tsx
+const chart = useRef<ChartRef>(null);
+useEffect(() => chart.current?.refresh(), [brand]);
+```
+
+```ts
+const chart = ref<ChartRef | null>(null);
+watch(brand, () => chart.value?.refresh(), { flush: 'post' });
+```
+
+[Set it once in CSS](/guides/themes-and-colours#read-again) says what it reads, and
+[Colours and a font set once in CSS](/examples/css-defaults) calls it in each framework.
 
 ## Tests in jsdom and happy-dom
 
@@ -216,8 +234,9 @@ axes, legend, labels and live region and draws nothing. [Testing](/guides/testin
 
 - Each render compares the props by identity, and the chart then compares them by value, so an inline object such as
   `xAxis={{ label: 'Day' }}` costs little.
-- `theme` is the exception: replacing it is how a changed [CSS variable](/guides/themes-and-colours#css-variables) is seen,
-  so an inline theme object has the variables read on each render. Keep it outside the component.
+- `theme` is the exception: replacing it reads the [CSS variables](/guides/themes-and-colours#css-variables) again, as
+  `refresh()` on the ref does, so an inline theme object has the variables read on each render. Keep it outside the
+  component.
 - `data` built during render and inline accessors are converted again on every render, and an inline `xAxis.format`
   repaints the data. Build them outside render, or with `useMemo` and `useCallback`.
 - In Vue keep the data in a `shallowRef` and replace the array. A deep `ref` wraps every row for nothing the chart uses.

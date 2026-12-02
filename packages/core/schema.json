@@ -217,153 +217,175 @@
     "line": {
       "type": "object",
       "properties": {
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "fit": {
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "utc": {
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "enum": ["year", "month", "day", "hour", "minute", "second"]
+                },
+                "every": {
+                  "description": "With `unit`, a tick every this many units.",
+                  "type": "number"
                 }
-              ]
-            },
-            "utc": {
-              "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
-              "type": "boolean"
-            },
-            "unit": {
-              "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
-              "enum": ["year", "month", "day", "hour", "minute", "second"]
-            },
-            "every": {
-              "description": "With `unit`, a tick every this many units.",
-              "type": "number"
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "Settings for the y axis.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "scale": {
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "enum": ["linear", "log"]
                 }
-              ]
-            },
-            "scale": {
-              "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
-              "enum": ["linear", "log"]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "zoom": {
           "description": "Zoom and pan, or their options.",
@@ -375,7 +397,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -400,14 +422,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -789,15 +811,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -995,15 +1017,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -1214,149 +1236,171 @@
     "area": {
       "type": "object",
       "properties": {
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "fit": {
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "utc": {
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "enum": ["year", "month", "day", "hour", "minute", "second"]
+                },
+                "every": {
+                  "description": "With `unit`, a tick every this many units.",
+                  "type": "number"
                 }
-              ]
-            },
-            "utc": {
-              "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
-              "type": "boolean"
-            },
-            "unit": {
-              "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
-              "enum": ["year", "month", "day", "hour", "minute", "second"]
-            },
-            "every": {
-              "description": "With `unit`, a tick every this many units.",
-              "type": "number"
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "Settings for the y axis.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
                 }
-              ]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "zoom": {
           "description": "Zoom and pan, or their options.",
@@ -1368,7 +1412,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -1393,14 +1437,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -1748,15 +1792,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -1926,15 +1970,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -2117,149 +2161,171 @@
     "bar": {
       "type": "object",
       "properties": {
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "fit": {
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "utc": {
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "enum": ["year", "month", "day", "hour", "minute", "second"]
+                },
+                "every": {
+                  "description": "With `unit`, a tick every this many units.",
+                  "type": "number"
                 }
-              ]
-            },
-            "utc": {
-              "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
-              "type": "boolean"
-            },
-            "unit": {
-              "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
-              "enum": ["year", "month", "day", "hour", "minute", "second"]
-            },
-            "every": {
-              "description": "With `unit`, a tick every this many units.",
-              "type": "number"
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "Settings for the y axis.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the y axis. `false` hides it: no tick text or title, no grid lines except on horizontal bars, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
                 }
-              ]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "zoom": {
           "description": "Zoom and pan, or their options.",
@@ -2271,7 +2337,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -2296,14 +2362,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -2618,8 +2684,16 @@
           "description": "Stacks the series, not with `y2`; unstacked bars stand side by side.",
           "type": "boolean"
         },
+        "text": {
+          "description": "Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none.",
+          "type": "boolean"
+        },
         "cumulative": {
           "description": "Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value.",
+          "type": "boolean"
+        },
+        "horizontal": {
+          "description": "Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`.",
           "type": "boolean"
         }
       },
@@ -2643,15 +2717,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -2801,7 +2875,7 @@
               "type": "string"
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour; takes one y, and no stacked series.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
               "type": "object",
               "properties": {
                 "low": {
@@ -2845,15 +2919,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -3003,7 +3077,7 @@
               "type": "string"
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour; takes one y, and no stacked series.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
               "type": "object",
               "properties": {
                 "low": {
@@ -3079,153 +3153,175 @@
           },
           "additionalProperties": false
         },
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "fit": {
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "utc": {
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "enum": ["year", "month", "day", "hour", "minute", "second"]
+                },
+                "every": {
+                  "description": "With `unit`, a tick every this many units.",
+                  "type": "number"
                 }
-              ]
-            },
-            "utc": {
-              "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
-              "type": "boolean"
-            },
-            "unit": {
-              "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
-              "enum": ["year", "month", "day", "hour", "minute", "second"]
-            },
-            "every": {
-              "description": "With `unit`, a tick every this many units.",
-              "type": "number"
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "Settings for the y axis.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "scale": {
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "enum": ["linear", "log"]
                 }
-              ]
-            },
-            "scale": {
-              "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
-              "enum": ["linear", "log"]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "zoom": {
           "description": "Zoom and pan, or their options.",
@@ -3237,7 +3333,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -3262,14 +3358,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -3598,15 +3694,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -3796,15 +3892,15 @@
                   "type": "string"
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["nice", "data"]
@@ -4012,14 +4108,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -4184,7 +4280,7 @@
           "type": "number"
         },
         "center": {
-          "description": "Text in the middle of the donut, a value over a caption, or a function of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
+          "description": "Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
           "anyOf": [
             {
               "type": "string"
@@ -4196,6 +4292,14 @@
                   "type": "string"
                 },
                 "caption": {
+                  "type": "string"
+                },
+                "color": {
+                  "description": "The value's colour; the theme's text colour when left out.",
+                  "type": "string"
+                },
+                "font": {
+                  "description": "A CSS font-family for the value, which it is measured in too; the chart's when left out.",
                   "type": "string"
                 }
               },
@@ -4279,14 +4383,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -4548,14 +4652,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -4794,14 +4898,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -5123,7 +5227,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -5275,27 +5379,49 @@
             "type": "string"
           }
         },
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "xAxis": {
-          "description": "The x axis, which names every column.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "The x axis, which names every column. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "The y axis, which names every row of the grid.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "The y axis, which names every row of the grid. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         }
       },
       "anyOf": [
@@ -5353,71 +5479,82 @@
     "histogram": {
       "type": "object",
       "properties": {
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "yAxis": {
-          "description": "The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
                 }
-              ]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "zoom": {
           "description": "Zoom and pan, or their options.",
@@ -5429,7 +5566,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -5461,7 +5598,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -5614,70 +5751,81 @@
           }
         },
         "xAxis": {
-          "description": "Settings for the x axis of the values counted.",
-          "type": "object",
-          "properties": {
-            "fit": {
-              "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
-              "enum": ["shown", "all", "window"]
+          "description": "Settings for the x axis of the values counted. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "domain": {
-              "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "fit": {
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
-                },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
-                },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "step": {
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 }
-              ]
-            },
-            "step": {
-              "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
-              "type": "number"
-            },
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "bins": {
           "description": "How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order; Sturges' rule when left out.",
@@ -5764,7 +5912,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -5916,6 +6064,10 @@
             "type": "string"
           }
         },
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "fill": {
           "description": "What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out.",
           "anyOf": [
@@ -5955,81 +6107,99 @@
           ]
         },
         "xAxis": {
-          "description": "The x axis, which names every box.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "The x axis, which names every box. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
+                },
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "Settings for the y axis.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
                 }
-              ]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         }
       },
       "anyOf": [
@@ -6119,149 +6289,171 @@
     "candlestick": {
       "type": "object",
       "properties": {
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "xAxis": {
-          "description": "The x axis: dates, a category per candle for text, or a scale of numbers.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "fit": {
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "utc": {
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "enum": ["year", "month", "day", "hour", "minute", "second"]
+                },
+                "every": {
+                  "description": "With `unit`, a tick every this many units.",
+                  "type": "number"
                 }
-              ]
-            },
-            "utc": {
-              "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
-              "type": "boolean"
-            },
-            "unit": {
-              "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
-              "enum": ["year", "month", "day", "hour", "minute", "second"]
-            },
-            "every": {
-              "description": "With `unit`, a tick every this many units.",
-              "type": "number"
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "Settings for the y axis.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
                 }
-              ]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "zoom": {
           "description": "Zoom and pan, or their options.",
@@ -6273,7 +6465,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -6305,7 +6497,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -6537,153 +6729,175 @@
     "combo": {
       "type": "object",
       "properties": {
+        "grid": {
+          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
+          "type": "boolean"
+        },
         "xAxis": {
-          "description": "Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and bars ignore it.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and bars ignore it.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and bars ignore it, but reject one open end.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "rotate": {
+                  "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "fit": {
+                  "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "utc": {
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "type": "boolean"
+                },
+                "unit": {
+                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "enum": ["year", "month", "day", "hour", "minute", "second"]
+                },
+                "every": {
+                  "description": "With `unit`, a tick every this many units.",
+                  "type": "number"
                 }
-              ]
-            },
-            "utc": {
-              "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
-              "type": "boolean"
-            },
-            "unit": {
-              "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
-              "enum": ["year", "month", "day", "hour", "minute", "second"]
-            },
-            "every": {
-              "description": "With `unit`, a tick every this many units.",
-              "type": "number"
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "yAxis": {
-          "description": "Settings for the y axis; a log scale is for lines alone.",
-          "type": "object",
-          "properties": {
-            "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+          "description": "Settings for the y axis; a log scale is for lines alone. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "anyOf": [
+            {
+              "const": false
             },
-            "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
-              "type": "number"
-            },
-            "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
-              "enum": ["shown", "all", "window"]
-            },
-            "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
-              "anyOf": [
-                {
-                  "enum": ["nice", "data"]
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
+                  "type": "string"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "type": "number"
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "enum": ["nice", "data"]
-                    }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
                 },
-                {
-                  "type": "array",
-                  "prefixItems": [
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
                     {
                       "enum": ["nice", "data"]
                     },
                     {
-                      "type": "number"
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["nice", "data"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["nice", "data"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
                     }
-                  ],
-                  "minItems": 2,
-                  "items": false
+                  ]
+                },
+                "scale": {
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "enum": ["linear", "log"]
                 }
-              ]
-            },
-            "scale": {
-              "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
-              "enum": ["linear", "log"]
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "zoom": {
           "description": "Zoom and pan, or their options.",
@@ -6695,7 +6909,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -6728,15 +6942,15 @@
               "type": "string"
             },
             "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit.",
+              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
               "type": "number"
             },
             "fit": {
-              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window.",
+              "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
               "enum": ["shown", "all", "window"]
             },
             "domain": {
-              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+              "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
               "anyOf": [
                 {
                   "enum": ["nice", "data"]
@@ -6953,14 +7167,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -7520,7 +7734,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -7768,7 +7982,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -7983,7 +8197,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]

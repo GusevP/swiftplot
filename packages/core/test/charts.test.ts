@@ -47,6 +47,7 @@ import { bandTitle, colorsFor, formatNumber, themeOf, timeTitle } from '../src/c
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';
+import { captures } from '../src/chart.js';
 import type {
   AreaProps,
   Axes,
@@ -77,7 +78,7 @@ import {
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
 import type { ColorScale } from '../src/scales/color.js';
-import type { Col, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
+import type { Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
@@ -1071,10 +1072,10 @@ let builds = 0;
 let grabbed!: Internals;
 let built!: Mark[];
 
-const testBuild: Build<TestProps> = (p, { source: s, theme, memo }) => {
+const testBuild: Build<TestProps> = (p, { source: s, theme, palette: slots, memo }) => {
   builds++;
   const a = memo('fields', [s, p.x, ...[p.y ?? []].flat(), p.series], () => assign(s, p, 'xy', 'testChart'));
-  const colors = colorsFor(theme, p.colors, a.ys.length);
+  const colors = colorsFor(theme, p.colors, a.ys.length, slots);
   const lines = a.ys.map((y, i) =>
     line({ key: y.name, label: y.name, x: y.x, y: y.y, color: colors[i]!, width: 4 }),
   );
@@ -3610,6 +3611,21 @@ test('mount keeps an uncontrolled window and hidden series, sends given state an
   expect(grabbed.view().x).toEqual(view.x);
   m.update({ view, hidden: ['b'] });
   expect(keysOf(spy).at(-1)).toEqual(['hidden', 'view']);
+});
+
+test('mount keeps an uncontrolled window through an update that gives an equal axis with a new scale function', async () => {
+  const el = host();
+  const axis = () => {
+    const t = time({ label: '' });
+    return { ...t, scale: (...a: Parameters<NonNullable<typeof t.scale>>) => t.scale!(...a) };
+  };
+  const use = [zoom(), grab];
+  const m = mount(el, { ...explicit(), x: axis(), use });
+  await zoomIn(el);
+  const zoomed = grabbed.view().x;
+  narrower(zoomed, grabbed.domain().x);
+  m.update({ ...explicit(), x: axis(), use });
+  expect(grabbed.view().x).toEqual(zoomed);
 });
 
 test('mount sends an option set to undefined, so the core goes back to its default', () => {
@@ -7177,6 +7193,484 @@ test.each(LOCALE_KINDS)(
   },
 );
 
+test.each(LOCALE_KINDS)(
+  '%s writes all its text in the family of its element, at the size --swiftplot-font-size gives',
+  (_, chart, props) => {
+    const el = host();
+    el.style.cssText = 'font-family: monospace; font-size: 20px; --swiftplot-font-size: 14px';
+    (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    const own = [...el.querySelectorAll<HTMLElement>('*')].filter(e =>
+      [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()),
+    );
+    expect(own).not.toEqual([]);
+    for (const e of own)
+      expect([e.textContent, getComputedStyle(e).fontFamily]).toEqual([e.textContent, 'monospace']);
+    expect(getComputedStyle(el.firstElementChild!).fontSize).toBe('14px');
+  },
+);
+
+/** A host inside an element with this style, which goes when the test ends. */
+const under = (css: string) => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.cssText = css;
+  onTestFinished(() => outer.remove());
+  return outer.appendChild(document.createElement('div'));
+};
+const internalsOf = (c: { chart: object }) => captures.get(c.chart as never)!() as Internals;
+const BOXED = '--swiftplot-text: #102030; --swiftplot-surface: #fedcba; --swiftplot-border: #abcdef';
+const BOXED_THEME = { text: '#102030', surface: '#fedcba', border: '#abcdef' };
+/** A property on the page's root until the test ends. */
+const rooted = (name: string, value: string) => {
+  document.documentElement.style.setProperty(name, value);
+  onTestFinished(() => {
+    document.documentElement.style.removeProperty(name);
+  });
+};
+const tipBox = (el: HTMLElement) => [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+
+test.each(LOCALE_KINDS)(
+  '%s takes --swiftplot-text, -surface and -border from an ancestor into its theme and its export',
+  async (_, chart, props) => {
+    const c = (chart as unknown as Loose)(under(BOXED), {
+      width: 300,
+      height: 200,
+      animate: false,
+      ...props,
+    });
+    expect(internalsOf(c).theme()).toEqual({ ...light, ...BOXED_THEME });
+    expect((await decode(await toBlob(c, { scale: 1 }))).at(1, 1)).toEqual([...rgb('#fedcba'), 255]);
+  },
+);
+
+test.each(LOCALE_KINDS)(
+  '%s with no variable set has the light or the dark theme itself',
+  (_, chart, props) => {
+    for (const theme of [light, dark]) {
+      const c = (chart as unknown as Loose)(host(), {
+        width: 300,
+        height: 200,
+        animate: false,
+        ...props,
+        theme: theme === dark ? 'dark' : 'light',
+      });
+      expect(internalsOf(c).theme()).toBe(theme);
+      c.destroy();
+    }
+  },
+);
+
+test('--swiftplot-muted and -grid colour the tick marks and the grid lines; unset, neither colour is drawn', () => {
+  const css = '--swiftplot-muted: #ff00ff; --swiftplot-grid: #00ff00';
+  for (const [el, set] of [
+    [under(css), true],
+    [host(), false],
+  ] as const) {
+    lineChart(el, {
+      width: 300,
+      height: 200,
+      animate: false,
+      data: pair(),
+      y: ['a', 'b'],
+      colors: [RED, BLUE],
+    });
+    expect([shows(el, '#ff00ff'), shows(el, '#00ff00')]).toEqual([set, set]);
+  }
+});
+
+test("pieChart's centre caption takes --swiftplot-muted or the theme's muted, and its value its own colour and font", () => {
+  const centre = (el: HTMLElement, theme?: { muted: string }) => {
+    pieChart(el, {
+      ...BOX,
+      width: 300,
+      height: 300,
+      data: visits(),
+      value: 'visits',
+      inner: 0.6,
+      text: false,
+      theme: theme && { text: '#444', grid: '#eee', surface: '#fff', border: '#ccc', ...theme },
+      center: { value: '7', caption: 'users', color: RED, font: 'serif' },
+    });
+    return [...el.querySelectorAll<HTMLElement>('div')]
+      .filter(d => d.textContent === '7' || d.textContent === 'users')
+      .filter(d => !d.children.length)
+      .map(d => [d.textContent, d.style.color, d.style.fontFamily]);
+  };
+  expect(centre(under('--swiftplot-muted: #ff00ff'))).toEqual([
+    ['7', 'rgb(255, 0, 0)', 'serif'],
+    ['users', 'rgb(255, 0, 255)', ''],
+  ]);
+  expect(centre(under('--swiftplot-muted: #ff00ff'), { muted: '#00ff00' })[1]).toEqual([
+    'users',
+    'rgb(0, 255, 0)',
+    '',
+  ]);
+});
+
+test("the tooltip's box takes --swiftplot-text, -surface and -border", () => {
+  const el = under(BOXED);
+  lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });
+  hover(el, 150, 100);
+  const s = getComputedStyle(tipBox(el));
+  expect([s.color, s.backgroundColor, s.borderTopColor]).toEqual([
+    'rgb(16, 32, 48)',
+    'rgb(254, 220, 186)',
+    'rgb(171, 205, 239)',
+  ]);
+});
+
+test('--swiftplot-color-2 alone colours the second series on the canvas, in the legend and in the tooltip', () => {
+  const el = under('--swiftplot-color-2: #ff00ff');
+  lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });
+  const want = [`rgb(${rgb(palette[0]!).join(', ')})`, 'rgb(255, 0, 255)'];
+  expect([shows(el, palette[0]!), shows(el, '#ff00ff')]).toEqual([true, true]);
+  expect(entriesOf(el).map(e => getComputedStyle(e.firstElementChild!).backgroundColor)).toEqual(want);
+  hover(el, 150, 100);
+  expect([...tipBox(el).children].slice(1).map(e => getComputedStyle(e).color)).toEqual(want);
+});
+
+test("a pie's slices take the palette's variables; a heatmap's colour scale and a chart given colors do not", () => {
+  const css = '--swiftplot-color-1: #ff00ff; --swiftplot-color-2: #00ffff';
+  const pie = under(css);
+  (pieChart as unknown as Loose)(pie, { width: 300, height: 200, animate: false, ...PARTS });
+  expect([shows(pie, '#ff00ff'), shows(pie, '#00ffff'), shows(pie, palette[0]!)]).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  const heat = under(css);
+  heatmapChart(heat, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [
+      { d: 'a', h: 'b', v: 1 },
+      { d: 'b', h: 'b', v: 2 },
+    ],
+    x: 'd',
+    y: 'h',
+    value: 'v',
+  });
+  expect([shows(heat, '#ff00ff'), shows(heat, '#00ffff')]).toEqual([false, false]);
+  const given = under(css);
+  lineChart(given, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: pair(),
+    y: ['a', 'b'],
+    colors: [RED, BLUE],
+  });
+  expect([shows(given, '#ff00ff'), shows(given, '#00ffff'), shows(given, RED)]).toEqual([false, false, true]);
+});
+
+test('mounting reads the computed style of the element once, and a re-read by the watcher with nothing changed builds and paints nothing', async () => {
+  const el = under('--swiftplot-text: #102030; --swiftplot-color-1: #ff00ff');
+  const spy = vi.spyOn(window, 'getComputedStyle');
+  const { c } = easy({ data: pair(), y: ['a', 'b'] }, el);
+  expect(spy.mock.calls.map(([e]) => e)).toEqual([el]);
+  // The watcher on <html> wakes every chart other tests left mounted, so only this chart's reads count.
+  const onEl = () => spy.mock.calls.filter(([e]) => el.contains(e)).length;
+  expect(built[0]!.color).toBe('#ff00ff');
+  const whys: string[] = [];
+  grabbed.onPaint((draw, why) => (whys.push(why), draw()));
+  const was = builds;
+  marker('data-unrelated', '1');
+  await twoFrames();
+  expect(onEl()).toBe(2);
+  expect(builds).toBe(was);
+  expect(whys).toEqual([]);
+  c.destroy();
+});
+
+/** A rule of the page until the test ends. */
+const sheeted = (css: string) => {
+  const sheet = document.head.appendChild(document.createElement('style'));
+  sheet.textContent = css;
+  onTestFinished(() => sheet.remove());
+};
+const FRUIT = ['apple crumble', 'pears', 'quince jelly'];
+const widestOf = (family: string) => {
+  const pen = document.createElement('canvas').getContext('2d')!;
+  pen.font = `12px ${family}`;
+  return Math.max(...FRUIT.map(s => pen.measureText(s).width));
+};
+/** Lying bars with the fruit down the left, so the left margin is the widest fruit in the chart's font. */
+const fruitBars = (el: HTMLElement, props: object = {}) => {
+  const onLayout = vi.fn();
+  const c = barChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    horizontal: true,
+    data: FRUIT.map((f, i) => ({ f, v: i + 1, w: 3 - i })),
+    x: 'f',
+    y: ['v', 'w'],
+    onLayout,
+    ...props,
+  });
+  return { c, left: () => (onLayout.mock.lastCall![0] as Layout).margin.left };
+};
+const fruitText = (el: HTMLElement) => [...el.querySelectorAll('div')].find(d => d.textContent === 'pears')!;
+
+test('a class toggled on an ancestor changes the text family at once, and the colours, scheme, canvas and layout on refresh()', ({
+  skip,
+}) => {
+  if (Math.abs(widestOf('monospace') - widestOf('system-ui, sans-serif')) < 2)
+    return skip('monospace measures as system-ui here');
+  sheeted(
+    '.re-base { font-family: system-ui, sans-serif; color-scheme: light } .re-base.re-on { --swiftplot-text: #102030; color-scheme: dark; font-family: monospace }',
+  );
+  const el = under('');
+  el.parentElement!.className = 're-base';
+  const { c, left } = fruitBars(el);
+  const before = {
+    left: left(),
+    picture: drawn(el),
+    theme: internalsOf(c).theme(),
+    color: getComputedStyle(fruitText(el)).color,
+  };
+  expect(before.theme).toBe(light);
+  expect(shows(el, palette[1]!)).toBe(true);
+  el.parentElement!.classList.add('re-on');
+  expect(getComputedStyle(fruitText(el)).fontFamily).toBe('monospace');
+  expect(getComputedStyle(fruitText(el)).color).toBe(before.color);
+  expect([left(), drawn(el), internalsOf(c).theme()]).toEqual([before.left, before.picture, light]);
+  c.refresh();
+  expect(internalsOf(c).theme()).toEqual({ ...dark, text: '#102030' });
+  expect(getComputedStyle(fruitText(el)).color).toBe('rgb(16, 32, 48)');
+  expect([shows(el, paletteDark[1]!), shows(el, palette[1]!)]).toEqual([true, false]);
+  expect(left() - before.left).toBe(
+    Math.ceil(widestOf('monospace')) - Math.ceil(widestOf('system-ui, sans-serif')),
+  );
+  c.destroy();
+});
+
+test('a wider family set on an ancestor thins the category labels only on refresh()', ({ skip }) => {
+  const names = Array.from({ length: 30 }, (_, i) => `name ${String.fromCharCode(97 + (i % 26))}${i}`);
+  const shown = (el: HTMLElement) =>
+    [...el.querySelectorAll('div')].filter(d => names.includes(d.textContent!)).length;
+  const bars = (el: HTMLElement, width: number) =>
+    barChart(el, {
+      width,
+      height: 200,
+      animate: false,
+      data: names.map((n, i) => ({ n, v: i + 1 })),
+      x: 'n',
+      y: 'v',
+    });
+  const thinnedIn = (family: string, width: number) => {
+    const el = under(`font-family: ${family}`);
+    const c = bars(el, width);
+    const n = shown(el);
+    c.destroy();
+    el.parentElement!.remove();
+    return n;
+  };
+  let width = 200;
+  while (width <= 1000 && thinnedIn('monospace', width) === thinnedIn('system-ui, sans-serif', width))
+    width += 10;
+  if (width > 1000) return skip('monospace thins these names as system-ui does here');
+  const families = ['monospace', 'system-ui, sans-serif'].toSorted(
+    (a, b) => thinnedIn(b, width) - thinnedIn(a, width),
+  );
+  const [from, to] = [families[0]!, families[1]!];
+  const [before, after] = [thinnedIn(from, width), thinnedIn(to, width)];
+  expect(after).toBeLessThan(before);
+  const el = under(`font-family: ${from}`);
+  const c = bars(el, width);
+  expect(shown(el)).toBe(before);
+  el.parentElement!.style.fontFamily = to;
+  expect(shown(el)).toBe(before);
+  c.refresh();
+  expect(shown(el)).toBe(after);
+  c.destroy();
+});
+
+test('refresh() takes each late change alone: the family, the size token, a palette variable and a var() colour', ({
+  skip,
+}) => {
+  if (Math.abs(widestOf('monospace') - widestOf('system-ui, sans-serif')) < 2)
+    return skip('monospace measures as system-ui here');
+  const grown = widestOf('monospace') - widestOf('system-ui, sans-serif');
+  const cases: [
+    prop: string,
+    value: string,
+    props: object,
+    changed: (el: HTMLElement, moved: number) => boolean,
+  ][] = [
+    ['font-family', 'monospace', {}, (_, moved) => Math.abs(moved - grown) <= 1],
+    ['--swiftplot-font-size', '14px', {}, el => getComputedStyle(el.firstElementChild!).fontSize === '14px'],
+    ['--swiftplot-color-1', '#ff00ff', {}, el => shows(el, '#ff00ff')],
+    ['--brand', '#ff00ff', { colors: ['var(--brand)'] }, el => shows(el, '#ff00ff')],
+  ];
+  for (const [prop, value, props, changed] of cases) {
+    const el = under('font-family: system-ui, sans-serif; --brand: #00ff00');
+    const { c, left } = fruitBars(el, props);
+    const was = [left(), drawn(el)];
+    el.parentElement!.style.setProperty(prop, value);
+    expect([prop, left(), drawn(el)]).toEqual([prop, ...was]);
+    c.refresh();
+    expect([
+      prop,
+      changed(el, left() - (was[0] as number)),
+      drawn(el) !== was[1] || left() !== was[0],
+    ]).toEqual([prop, true, true]);
+    c.destroy();
+  }
+});
+
+test('refresh() with nothing changed reads the computed style of the element once and builds and paints nothing', () => {
+  const el = under('--swiftplot-text: #102030; --swiftplot-color-1: #ff00ff');
+  const { c } = easy({ data: pair(), y: ['a', 'b'] }, el);
+  const spy = vi.spyOn(window, 'getComputedStyle');
+  const whys: string[] = [];
+  grabbed.onPaint((draw, why) => (whys.push(why), draw()));
+  const was = builds;
+  c.refresh();
+  expect(spy.mock.calls.map(([e]) => e)).toEqual([el]);
+  expect(builds).toBe(was);
+  expect(whys).toEqual([]);
+  c.destroy();
+  c.refresh();
+  expect(spy).toHaveBeenCalledTimes(1);
+});
+
+test('refresh() with unchanged var() colours reads the element once and one probe per distinct expression, and paints nothing', () => {
+  const el = under('--brand: #ff00ff; --mark: #00ff00');
+  const data = pair().map(r => ({ ...r, c: r.a / 2 }));
+  const { c } = easy(
+    { data, y: ['a', 'b', 'c'], colors: ['var(--brand)', 'var(--mark)', 'var(--brand)'] },
+    el,
+  );
+  const spy = vi.spyOn(window, 'getComputedStyle');
+  const whys: string[] = [];
+  grabbed.onPaint((draw, why) => (whys.push(why), draw()));
+  const was = builds;
+  c.refresh();
+  const read = spy.mock.calls.map(([e]) => e);
+  expect(read[0]).toBe(el);
+  expect(read).toHaveLength(1 + 2);
+  expect(read.slice(1).every(e => e !== el && !e.isConnected)).toBe(true);
+  expect(builds).toBe(was);
+  expect(whys).toEqual([]);
+  c.destroy();
+});
+
+test.each(LOCALE_KINDS)(
+  '%s refreshes its theme from a variable set on an ancestor after mount',
+  (_, chart, props) => {
+    const el = under('');
+    const c = (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    el.parentElement!.style.setProperty('--swiftplot-surface', '#fedcba');
+    expect(internalsOf(c).theme()).toBe(light);
+    c.refresh();
+    expect(internalsOf(c).theme()).toEqual({ ...light, surface: '#fedcba' });
+    c.destroy();
+    expect(() => c.refresh()).not.toThrow();
+  },
+);
+
+test("a theme object and a colors array are used as given whatever the variables say; 'dark' and 'auto' resolving dark start from the dark theme", () => {
+  const css = `${BOXED}; --swiftplot-color-2: #ff00ff`;
+  const own = { ...light, text: '#010101' };
+  easy({ data: pair(), y: ['a', 'b'], theme: own }, under(css));
+  expect(grabbed.theme()).toBe(own);
+  expect(built.slice(0, 2).map(m => m.color)).toEqual([palette[0], '#ff00ff']);
+  easy({ data: pair(), y: ['a', 'b'], colors: [RED, BLUE] }, under(css));
+  expect(built.slice(0, 2).map(m => m.color)).toEqual([RED, BLUE]);
+  for (const [el, theme] of [
+    [under(css), 'dark'],
+    [under(`color-scheme: dark; ${css}`), 'auto'],
+  ] as const) {
+    easy({ data: pair(), y: ['a', 'b'], theme }, el);
+    expect(grabbed.theme()).toEqual({ ...dark, ...BOXED_THEME });
+    expect(built.slice(0, 2).map(m => m.color)).toEqual([paletteDark[0], '#ff00ff']);
+  }
+});
+
+test('a variable holding light-dark(), oklch() or another variable is drawn as that colour', () => {
+  const draw = (css: string, colors?: string[]) => {
+    const el = under(css);
+    lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: 'a', colors, legend: false });
+    return el;
+  };
+  const dual = '--swiftplot-color-1: light-dark(#ff0000, #0000ff)';
+  expect(shows(draw(`color-scheme: light; ${dual}`), '#ff0000')).toBe(true);
+  expect(shows(draw(`color-scheme: dark; ${dual}`), '#0000ff')).toBe(true);
+  expect(shows(draw('--brand: #ff00ff; --swiftplot-color-1: var(--brand)'), '#ff00ff')).toBe(true);
+  expect(drawn(draw('--swiftplot-color-1: oklch(0.6 0.2 30)'))).toBe(drawn(draw('', ['oklch(0.6 0.2 30)'])));
+});
+
+test('light-dark() in a variable follows a switch of the scheme on <html>', async () => {
+  rooted('color-scheme', 'light');
+  rooted('--swiftplot-color-1', 'light-dark(#ff0000, #0000ff)');
+  const el = host();
+  lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: 'a', legend: false });
+  expect(shows(el, '#ff0000')).toBe(true);
+  rooted('color-scheme', 'dark');
+  await twoFrames();
+  expect([shows(el, '#ff0000'), shows(el, '#0000ff')]).toEqual([false, true]);
+});
+
+test('a variable set on <html> after the chart is made is followed by the watch on the root', async () => {
+  const el = host();
+  const c = lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });
+  expect(shows(el, '#ff00ff')).toBe(false);
+  rooted('--swiftplot-text', '#102030');
+  rooted('--swiftplot-color-1', '#ff00ff');
+  await twoFrames();
+  expect(internalsOf(c).theme()).toEqual({ ...light, text: '#102030' });
+  expect(shows(el, '#ff00ff')).toBe(true);
+  expect(getComputedStyle(entriesOf(el)[0]!).color).toBe('rgb(16, 32, 48)');
+  c.destroy();
+});
+
+test('a variable equal to the slot it sets leaves the built-in theme itself, and so does its removal', async () => {
+  rooted('--swiftplot-text', light.text);
+  const c = lineChart(host(), { width: 300, height: 200, animate: false, data: pair(), y: 'a' });
+  expect(internalsOf(c).theme()).toBe(light);
+  document.documentElement.style.removeProperty('--swiftplot-text');
+  await twoFrames();
+  expect(internalsOf(c).theme()).toBe(light);
+  c.destroy();
+});
+
+test('a switch that changes only the palette also reads again the variables of a theme given as an object', async () => {
+  switched();
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = ':root.dark { --swiftplot-color-1: #ff0000 }';
+  onTestFinished(() => style.remove());
+  const el = host();
+  lineChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: pair(),
+    y: 'a',
+    legend: false,
+    theme: { ...light, grid: 'var(--s)' },
+  });
+  expect([shows(el, '#00ff00'), shows(el, '#ff0000')]).toEqual([true, false]);
+  marker('dark');
+  await twoFrames();
+  expect([shows(el, '#00ff00'), shows(el, '#0000ff'), shows(el, '#ff0000')]).toEqual([false, true, true]);
+});
+
+test('.spec() and plot() ignore the variables', () => {
+  rooted('--swiftplot-text', '#102030');
+  rooted('--swiftplot-color-1', '#ff00ff');
+  const spec = lineChart.spec({ data: pair(), y: 'a' });
+  expect(spec.theme).toBeUndefined();
+  expect(spec.marks[0]!.color).toBe(palette[0]);
+  expect(lineChart.spec({ data: pair(), y: 'a', theme: 'dark' }).theme).toBe(dark);
+  const chart = plot(host(), {
+    width: 100,
+    height: 100,
+    marks: [line({ x: [0, 1], y: [0, 1], color: RED })],
+  });
+  expect(internalsOf({ chart }).theme()).toBe(light);
+});
+
 test('update({ locale }) writes the numbers again without new data, and as before once it goes', () => {
   for (const [name, chart, props] of LOCALE_KINDS.filter(([n]) => n === 'lineChart' || n === 'pieChart')) {
     const el = host();
@@ -8038,4 +8532,1409 @@ test("toBlob takes an easy chart's handle, and exports the chart a feature toggl
   const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
   expect(png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2)).toEqual([255, 0, 0, 255]);
   await expect(toBlob(before)).rejects.toThrow(/not registered with this copy/);
+});
+
+type Got = {
+  key?: string;
+  group?: string;
+  row?: number;
+  source?: number;
+  x: number;
+  y: number;
+  value?: number;
+};
+type Handlers = { onClick: NonNullable<Base['onClick']>; onHover: NonNullable<Base['onHover']> };
+/** Every distinct hit that clicks across the chart give, after checking that hovers give the same ones. */
+const hitsOf = (draw: (el: HTMLElement, on: Handlers) => unknown): Got[] => {
+  const el = host();
+  const id = (h: Got) => `${h.key}/${h.row}/${h.source}`;
+  const [clicked, hovered] = [new Map<string, Got>(), new Set<string>()];
+  const got = (h: Hit & { mark: Mark }): Got => ({
+    key: h.mark.key,
+    group: h.mark.group,
+    row: h.row,
+    source: h.source,
+    x: h.x,
+    y: h.y,
+    value: h.value,
+  });
+  draw(el, {
+    onClick: h => h && clicked.set(id(got(h)), got(h)),
+    onHover: v => v?.hit && hovered.add(id(got(v.hit))),
+  });
+  for (let y = 1; y < 100; y += 3)
+    for (let x = 1; x < 100; x += 3) {
+      click(el, x, y);
+      hover(el, x, y);
+    }
+  expect([...hovered].sort()).toEqual([...clicked.keys()].sort());
+  return [...clicked.values()];
+};
+const sourcesOf = (hits: Got[]) => [...new Set(hits.map(h => h.source!))].sort((a, b) => a - b);
+
+test('scatterChart hits name their row in the data, with series, a missing x and an unsorted x', () => {
+  const data = [
+    { x: null, y: 9, s: 'a' },
+    { x: 3, y: 30, s: 'b' },
+    { x: 1, y: 10, s: 'a' },
+    { x: 2, y: 20, s: 'b' },
+    { x: 0, y: 0, s: 'a' },
+  ];
+  const hits = hitsOf((el, on) => scatterChart(el, { data, x: 'x', y: 'y', series: 's', ...BOX, ...on }));
+  for (const h of hits) expect(data[h.source!]).toEqual({ x: h.x, y: h.y, s: h.group });
+  expect(sourcesOf(hits)).toEqual([1, 2, 3, 4]);
+  expect(hits.some(h => h.row !== h.source)).toBe(true);
+
+  const pairs: [number, number][] = [
+    [2, 8],
+    [0, 2],
+    [1, 5],
+  ];
+  const paired = hitsOf((el, on) => scatterChart(el, { data: pairs, ...BOX, ...on }));
+  for (const h of paired) expect(pairs[h.source!]).toEqual([h.x, h.y]);
+  expect(sourcesOf(paired)).toEqual([0, 1, 2]);
+});
+
+test('barChart hits name their row in the data, dodged and stacked, the last row of a category winning', () => {
+  const data = [
+    { c: 'p', s: 'a', v: 1 },
+    { c: 'q', s: 'b', v: 2 },
+    { c: 'p', s: 'b', v: 3 },
+    { c: null, s: 'a', v: 9 },
+    { c: 'q', s: 'a', v: 4 },
+    { c: 'p', s: 'a', v: 5 },
+  ];
+  for (const stack of [false, true]) {
+    const hits = hitsOf((el, on) =>
+      barChart(el, { data, x: 'c', y: 'v', series: 's', stack, ...BOX, legend: false, ...on }),
+    );
+    for (const h of hits) {
+      const row = data[h.source!]!;
+      expect([row.c, row.s, row.v]).toEqual([['p', 'q'][h.row!], h.group, h.value ?? h.y]);
+    }
+    expect(sourcesOf(hits)).toEqual([1, 2, 4, 5]);
+  }
+
+  const columns = { c: [null, 'p', 'q'], v: [9, 1, 2] };
+  const wide = hitsOf((el, on) => barChart(el, { data: columns, x: 'c', y: 'v', ...BOX, ...on }));
+  for (const h of wide) expect([h.source, columns.v[h.source!]]).toEqual([h.row! + 1, h.y]);
+  expect(sourcesOf(wide)).toEqual([1, 2]);
+
+  const numbers = [5, 3, 8];
+  const listed = hitsOf((el, on) => barChart(el, { data: numbers, ...BOX, ...on }));
+  for (const h of listed) expect(numbers[h.source!]).toBe(h.y);
+  expect(sourcesOf(listed)).toEqual([0, 1, 2]);
+});
+
+test('comboChart bars give their row in the data as source, with a missing x', () => {
+  const data = { n: [null, 5, 1, null, 3], v: [1000, 50, 10, 1000, 30], w: [9, 5, 1, 9, 3] };
+  for (const stack of [false, true]) {
+    const hits = hitsOf((el, on) =>
+      comboChart(el, {
+        data,
+        x: 'n',
+        bars: 'v',
+        lines: 'w',
+        stack,
+        ...BOX,
+        legend: false,
+        xAxis: { domain: [0, 6] },
+        yAxis: { domain: [0, 50] },
+        ...on,
+      }),
+    );
+    for (const h of hits)
+      expect([h.source, data.n[h.source!], data.v[h.source!]]).toEqual([h.row, h.x, h.value ?? h.y]);
+    expect(sourcesOf(hits)).toEqual([1, 2, 4]);
+  }
+});
+
+test('pie, funnel, radial bar, radar and candlestick hits give the row they draw as source', () => {
+  const data = [
+    { name: 'a', n: 3 },
+    { name: 'b', n: 5 },
+    { name: 'c', n: 2 },
+  ];
+  for (const chart of [pieChart, funnelChart, radialBarChart]) {
+    const hits = hitsOf((el, on) =>
+      chart(el, { data, label: 'name', value: 'n', ...BOX, legend: false, ...on }),
+    );
+    for (const h of hits) expect(data[h.source!]!.name).toBe(['a', 'b', 'c'][h.row!]);
+    expect(sourcesOf(hits)).toEqual([0, 1, 2]);
+  }
+  const spokes = [
+    { k: 'a', p: 4, q: 1 },
+    { k: 'b', p: 4, q: 1 },
+    { k: 'c', p: 4, q: 1 },
+  ];
+  const radar = hitsOf((el, on) => radarChart(el, { data: spokes, x: 'k', y: ['p', 'q'], ...BOX, ...on }));
+  for (const h of radar) expect(h.source).toBe(h.row);
+  expect(sourcesOf(radar)).toEqual([0, 1, 2]);
+  const days = ['2024-01-01', '2024-01-02', '2024-01-03'];
+  const candles = days.map((day, i) => ({ day, open: i, close: i + 2, low: i - 1, high: i + 3 }));
+  const candle = hitsOf((el, on) => candlestickChart(el, { data: candles, x: 'day', ...BOX, ...on }));
+  for (const h of candle) expect(Date.parse(candles[h.source!]!.day)).toBe(h.x);
+  expect(sourcesOf(candle)).toEqual([0, 1, 2]);
+});
+
+test('a heatmap cell gives the row it shows, the last of those at the cell', () => {
+  const data = [
+    { x: 'a', y: 'u', v: 2 },
+    { x: 'a', y: 'u', v: 9 },
+    { x: null, y: 'u', v: 7 },
+    { x: 'b', y: 'u', v: 1 },
+  ];
+  let shown: Hover | undefined;
+  const hits = hitsOf((el, on) =>
+    heatmapChart(el, {
+      data,
+      ...BOX,
+      ...on,
+      onHover: v => {
+        on.onHover(v);
+        if (v?.hit?.row === 0) shown = v;
+      },
+    }),
+  );
+  expect(hits.map(h => [h.row, h.source]).sort((a, b) => a[0]! - b[0]!)).toEqual([
+    [0, 1],
+    [1, 3],
+  ]);
+  expect(shown?.hit).toMatchObject({ row: 0, source: 1 });
+  const el = host();
+  heatmapChart(el, { data, ...BOX, legend: false });
+  hover(el, 25, 50);
+  expect(tipRows(el)).toEqual(['a · u · v: 9']);
+});
+
+test('a sankey link gives its row in the data, counted with the rows dropped for a missing end; a node gives none', () => {
+  const data = [
+    { from: null, to: 'b', n: 5 },
+    { from: 'a', to: 'b', n: 3 },
+  ];
+  const hits = hitsOf((el, on) =>
+    sankeyChart(el, { data, source: 'from', target: 'to', value: 'n', ...BOX, ...on }),
+  );
+  expect(hits.filter(h => h.row! >= 2).map(h => h.source)).toEqual([1]);
+  const nodes = hits.filter(h => h.row! < 2);
+  expect(nodes.length).toBeGreaterThan(0);
+  for (const h of nodes) expect(h).toHaveProperty('source', undefined);
+});
+
+test('a histogram bin, a box plot group, a treemap and a sunburst node give no source', () => {
+  const tree = {
+    name: 'r',
+    children: [
+      { name: 'a', value: 1 },
+      { name: 'b', value: 2 },
+    ],
+  };
+  const bins = hitsOf((el, on) =>
+    histogramChart(el, { data: [1, 1, 9], bins: 4, cumulative: true, ...BOX, ...on }),
+  );
+  expect(bins.map(h => [h.row, h.x]).sort((a, b) => a[0]! - b[0]!)).toEqual([
+    [0, 2],
+    [1, 4],
+    [2, 6],
+    [3, 8],
+  ]);
+  for (const h of bins) expect(h).toHaveProperty('source', undefined);
+  const charts: ((el: HTMLElement, on: Handlers) => unknown)[] = [
+    (el, on) =>
+      boxPlotChart(el, {
+        data: [
+          { g: 'a', v: 1 },
+          { g: 'a', v: 3 },
+          { g: 'b', v: 2 },
+        ],
+        x: 'g',
+        y: 'v',
+        ...BOX,
+        ...on,
+      }),
+    (el, on) => treemapChart(el, { data: tree, ...BOX, ...on }),
+    (el, on) => sunburstChart(el, { data: tree, ...BOX, ...on }),
+  ];
+  for (const draw of charts) {
+    const hits = hitsOf(draw);
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(h).toHaveProperty('source', undefined);
+  }
+});
+
+test('onHover gives the new source when new data moves the row under a pointer at rest and leaves its dot as drawn', () => {
+  type Row = { s?: string; x: number; y: number };
+  const cases: { props: { series?: 's' }; before: Row[]; after: Row[] }[] = [
+    {
+      props: {},
+      before: [
+        { x: 0, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      after: [
+        { x: Number.NaN, y: 5 },
+        { x: 0, y: 0 },
+        { x: 10, y: 10 },
+      ],
+    },
+    {
+      props: { series: 's' },
+      before: [
+        { s: 'a', x: 0, y: 0 },
+        { s: 'a', x: 10, y: 10 },
+        { s: 'b', x: 5, y: 5 },
+      ],
+      after: [
+        { s: 'a', x: 0, y: 0 },
+        { s: 'b', x: 5, y: 5 },
+        { s: 'a', x: 10, y: 10 },
+      ],
+    },
+  ];
+  for (const { props, before, after } of cases) {
+    const el = host();
+    const onHover = vi.fn();
+    const c = scatterChart(el, {
+      data: before,
+      x: 'x',
+      y: 'y',
+      ...props,
+      ...BOX,
+      ...DOMAINS,
+      colors: [RED, BLUE],
+      legend: false,
+      onHover,
+    });
+    hover(el, 99, 1);
+    expect(onHover.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 1 });
+    const calls = onHover.mock.calls.length;
+    c.update({ data: after });
+    expect(onHover.mock.calls.length).toBe(calls + 1);
+    expect(onHover.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 2 });
+    expect(after[onHover.mock.lastCall![0].hit.source]).toMatchObject({ x: 10, y: 10 });
+  }
+});
+
+test('onHover turned off, the pointer leaving and onHover back on with new data gives no stale hit', () => {
+  const before = [
+    { x: 0, y: 0 },
+    { x: 10, y: 10 },
+  ];
+  const after = [{ x: Number.NaN, y: 5 }, ...before];
+  const el = host();
+  const first = vi.fn();
+  const c = scatterChart(el, {
+    data: before,
+    x: 'x',
+    y: 'y',
+    ...BOX,
+    ...DOMAINS,
+    legend: false,
+    onHover: first,
+  });
+  hover(el, 99, 1);
+  expect(first.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 1 });
+  c.update({ onHover: undefined });
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  const second = vi.fn();
+  c.update({ onHover: second, data: after });
+  expect(second).not.toHaveBeenCalled();
+  hover(el, 99, 1);
+  expect(second.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 2 });
+});
+
+test('onHover turned off from onLayout while a hover is queued gives no stale hit when it is back on', () => {
+  const before = [
+    { x: 0, y: 0 },
+    { x: 10, y: 10 },
+  ];
+  const el = host();
+  const first = vi.fn();
+  const onLayout = vi.fn();
+  const c = scatterChart(el, {
+    data: before,
+    x: 'x',
+    y: 'y',
+    ...BOX,
+    ...DOMAINS,
+    legend: false,
+    onHover: first,
+    onLayout,
+  });
+  hover(el, 99, 1);
+  expect(first.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 1 });
+  const calls = first.mock.calls.length;
+  onLayout.mockImplementationOnce(() => c.update({ onHover: undefined }));
+  c.update({ data: [{ x: Number.NaN, y: 5 }, ...before], height: 120 });
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  expect(first).toHaveBeenCalledTimes(calls);
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  const second = vi.fn();
+  c.update({ onHover: second, data: [{ x: Number.NaN, y: 5 }, { x: Number.NaN, y: 5 }, ...before] });
+  expect(second).not.toHaveBeenCalled();
+});
+
+test('a row the data does not have gives no source, and spec() passes onClick and onHover as given', () => {
+  let answer: number | undefined;
+  const build: Build<ControllerProps & { data: number[] }> = (_, { theme }) => ({
+    options: {
+      ...SIZE,
+      theme,
+      marks: [dots({ key: 'd', x: [0, 1, 2], y: [0, 1, 2], r: [4, 4, 4], color: RED })],
+    },
+    features: null,
+    use: () => [],
+    rowOf: () => answer,
+  });
+  const onClick = vi.fn();
+  const el = host();
+  create(el, { data: [1, 2, 3], onClick }, build);
+  for (const [given, source] of [
+    [-1, undefined],
+    [3, undefined],
+    [1.5, undefined],
+    [Number.NaN, undefined],
+    [undefined, undefined],
+    [2, 2],
+  ] as const) {
+    answer = given;
+    click(el, 50, 50);
+    expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1 });
+    expect(onClick.mock.lastCall![0].source).toBe(source);
+  }
+
+  const [f, g] = [vi.fn(), vi.fn()];
+  expect(barChart.spec({ data: [1, 2], onClick: f, onHover: g })).toMatchObject({ onClick: f, onHover: g });
+});
+
+const RISE = [
+  { x: 0, y: 0 },
+  { x: 10, y: 100 },
+];
+const TWO = [
+  { c: 'a', v: 20 },
+  { c: 'b', v: 100 },
+];
+const withAxes: [string, (el: HTMLElement, p: object) => PublicChart<object>, object][] = [
+  ['lineChart', lineChart as never, { data: RISE, x: 'x', y: 'y' }],
+  ['areaChart', areaChart as never, { data: RISE, x: 'x', y: 'y' }],
+  ['barChart', barChart as never, { data: TWO, x: 'c', y: 'v' }],
+  ['scatterChart', scatterChart as never, { data: RISE, x: 'x', y: 'y' }],
+  [
+    'comboChart',
+    comboChart as never,
+    { data: TWO.map(r => ({ ...r, w: r.v / 2 })), x: 'c', bars: 'v', lines: 'w' },
+  ],
+  ['histogramChart', histogramChart as never, { data: [1, 9, 9, 9, 9, 9, 9, 9] }],
+  [
+    'boxPlotChart',
+    boxPlotChart as never,
+    {
+      data: [1, 2, 3, 4, 5].flatMap(v => [
+        { g: 'a', v },
+        { g: 'b', v: v * 20 },
+      ]),
+      x: 'g',
+      y: 'v',
+    },
+  ],
+  ['candlestickChart', candlestickChart as never, { data: candles(), x: 'date' }],
+  [
+    'heatmapChart',
+    heatmapChart as never,
+    {
+      data: [
+        { x: 'a', y: 'p', v: 1 },
+        { x: 'b', y: 'p', v: 2 },
+        { x: 'b', y: 'q', v: 3 },
+      ],
+      x: 'x',
+      y: 'y',
+      value: 'v',
+    },
+  ],
+];
+/** An opaque grey, as the tick marks are drawn, which no series colour is. */
+const grey = (p: number[]) => p[3] === 255 && p[0]! < 200 && p[0] === p[1] && p[1] === p[2];
+const KEPT = { width: 300, height: 200, animate: false, legend: false };
+/** The axis text of a chart: tick labels and titles, by the side they are drawn on. */
+const axisTextOf = (el: HTMLElement) => {
+  const divs = [...el.querySelectorAll('div')].filter(d => !d.children.length && d.textContent);
+  const by = (f: (t: string) => boolean) => divs.filter(d => f(d.style.transform)).map(d => d.textContent);
+  return {
+    xTicks: by(t => /^translate\(-50%(, 0px)?\)$/.test(t)),
+    xTitle: by(t => t === 'translate(-50%, -100%)'),
+    yTicks: by(t => t.startsWith('translate(-100%')),
+    yTitle: by(t => t.includes('rotate(-90deg)')),
+  };
+};
+/** Device pixels of the grid's colour in the column just inside the plot's left edge. */
+const gridAt = (el: HTMLElement, layout: Layout) => tall(columnOf(el, layout.margin.left + 2), light.grid);
+const shownAndHidden = (
+  draw: (el: HTMLElement, p: object) => PublicChart<object>,
+  props: object,
+  hide: object,
+) =>
+  [{}, hide].map(extra => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    draw(el, { ...props, ...KEPT, onLayout, ...extra });
+    return {
+      el,
+      layout: onLayout.mock.lastCall![0],
+      text: axisTextOf(el),
+      named: el.querySelector('canvas')!.getAttribute('aria-label'),
+    };
+  });
+
+test.each(withAxes)(
+  '%s with yAxis: false draws no y text, title or grid lines, keeps x and narrows the left margin',
+  (_, draw, props) => {
+    const [shown, hidden] = shownAndHidden(draw, { ...props, yAxis: { label: 'up' } }, { yAxis: false });
+    expect(shown!.text.yTicks.length).toBeGreaterThan(0);
+    expect(shown!.text.yTitle).toEqual(['up']);
+    expect(gridAt(shown!.el, shown!.layout)).toBeGreaterThan(0);
+    expect(hidden!.text.yTicks).toEqual([]);
+    expect(hidden!.text.yTitle).toEqual([]);
+    expect(gridAt(hidden!.el, hidden!.layout)).toBe(0);
+    expect(hidden!.text.xTicks.length).toBeGreaterThan(0);
+    expect(hidden!.layout.margin.left).toBe(14);
+    expect(shown!.layout.margin.left).toBeGreaterThan(14);
+    expect(shown!.named).toContain('up');
+    expect(hidden!.named).toBe(shownAndHidden(draw, props, {})[0]!.named);
+  },
+);
+
+test.each(withAxes)(
+  '%s with xAxis: false draws no x text, title or tick marks, keeps y and its grid, and narrows the bottom margin',
+  (_, draw, props) => {
+    const [shown, hidden] = shownAndHidden(draw, { ...props, xAxis: { label: 'across' } }, { xAxis: false });
+    const ticks = (s: typeof shown) => {
+      const { el, layout } = s!;
+      const below = layout.height - layout.margin.bottom + 2;
+      return Array.from({ length: layout.width }, (_, x) => pixel(el, x, below)).filter(grey).length;
+    };
+    expect(shown!.text.xTicks.length).toBeGreaterThan(0);
+    expect(shown!.text.xTitle).toEqual(['across']);
+    expect(ticks(shown)).toBeGreaterThan(0);
+    expect(hidden!.text.xTicks).toEqual([]);
+    expect(hidden!.text.xTitle).toEqual([]);
+    expect(ticks(hidden)).toBe(0);
+    expect(hidden!.text.yTicks).toEqual(shown!.text.yTicks);
+    expect(gridAt(hidden!.el, hidden!.layout)).toBeGreaterThan(0);
+    expect([shown!.layout.margin.bottom, hidden!.layout.margin.bottom]).toEqual([44, 26]);
+    expect(shown!.named).toContain('across');
+    expect(hidden!.named).toBe(shownAndHidden(draw, props, {})[0]!.named);
+  },
+);
+
+test.each(withAxes)(
+  '%s places its marks on the bounds of the axis shown when either axis is hidden',
+  (_, draw, props) => {
+    const margin = { top: 10, right: 20, bottom: 30, left: 40 };
+    const [shown, ...hidden] = [{}, { xAxis: false }, { yAxis: false }, { xAxis: false, yAxis: false }].map(
+      extra => shownAndHidden(draw, { ...props, margin }, extra)[1]!,
+    );
+    for (const h of hidden) {
+      expect(h.layout.x!.domain).toEqual(shown!.layout.x!.domain);
+      expect(h.layout.y!.domain).toEqual(shown!.layout.y!.domain);
+    }
+  },
+);
+
+test('a one-category bar chart under fixed margins draws its bar at the same pixels with the category axis shown or hidden', () => {
+  const margin = { top: 10, right: 10, bottom: 30, left: 40 };
+  const bar = (extra: object) => {
+    const el = host();
+    barChart(el, { data: [{ c: 'only', v: 5 }], x: 'c', y: 'v', colors: [RED], margin, ...KEPT, ...extra });
+    const row = Array.from({ length: 300 }, (_, x) => near(pixel(el, x, 150), [...rgb(RED), 255]));
+    return { left: row.indexOf(true), right: row.lastIndexOf(true), tall: tall(columnOf(el, 150), RED) };
+  };
+  const shown = bar({});
+  expect(shown.right - shown.left).toBeGreaterThan(50);
+  expect(shown.tall).toBeGreaterThan(50);
+  expect(bar({ xAxis: false })).toEqual(shown);
+});
+
+test.each(withAxes)(
+  '%s with grid: false draws no grid lines and keeps its tick marks and text',
+  (_, draw, props) => {
+    const [shown, plain] = shownAndHidden(draw, props, { grid: false });
+    expect(gridAt(shown!.el, shown!.layout)).toBeGreaterThan(0);
+    expect(gridAt(plain!.el, plain!.layout)).toBe(0);
+    expect(plain!.text).toEqual(shown!.text);
+    expect(plain!.layout.margin).toEqual(shown!.layout.margin);
+  },
+);
+
+test('grid, xAxis: false and yAxis: false follow an update, both ways', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, { data: RISE, x: 'x', y: 'y', ...KEPT, onLayout });
+  const grid = () => gridAt(el, onLayout.mock.lastCall![0]);
+  const lines = grid();
+  expect(lines).toBeGreaterThan(0);
+  c.update({ grid: false });
+  expect(grid()).toBe(0);
+  c.update({ grid: undefined });
+  expect(grid()).toBe(lines);
+  c.update({ yAxis: false, xAxis: false });
+  expect(axisTextOf(el)).toEqual({ xTicks: [], xTitle: [], yTicks: [], yTitle: [] });
+  expect(grid()).toBe(0);
+  c.update({ yAxis: undefined, xAxis: undefined });
+  expect(axisTextOf(el).yTicks.length).toBeGreaterThan(0);
+  expect(grid()).toBe(lines);
+});
+
+test('mount() takes grid: false and an axis given hidden, as plot() does', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const marks = [line({ x: [0, 10], y: [0, 100], color: RED })];
+  const c = mount(el, { ...KEPT, marks, onLayout });
+  const grid = () => gridAt(el, onLayout.mock.lastCall![0]);
+  expect(grid()).toBeGreaterThan(0);
+  c.update({ grid: false });
+  expect(grid()).toBe(0);
+  expect(axisTextOf(el).yTicks.length).toBeGreaterThan(0);
+  c.update({ grid: true, y: { domain: 'nice', label: '', hidden: true } });
+  expect(grid()).toBe(0);
+  expect(axisTextOf(el).yTicks).toEqual([]);
+  expect(onLayout.mock.lastCall![0].y!.domain).toEqual([0, 100]);
+});
+
+const turnedTicks = (el: HTMLElement, deg: number) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.transform.includes(`rotate(${deg}deg) translate`));
+
+test.each(withAxes)('%s with xAxis: { rotate: -45 } turns every x tick label', (_, draw, props) => {
+  const el = host();
+  draw(el, { ...props, ...KEPT, xAxis: { rotate: -45 } });
+  expect(turnedTicks(el, -45).length).toBeGreaterThan(0);
+  expect(axisTextOf(el).xTicks).toEqual([]);
+});
+
+test('xAxis.rotate follows an update under a given margin, and a rotate outside -90 to 90 throws from update()', () => {
+  const el = host();
+  const margin = { top: 10, right: 10, bottom: 60, left: 40 };
+  const c = lineChart(el, { data: RISE, x: 'x', y: 'y', ...KEPT, margin, xAxis: { rotate: -45 } });
+  const count = turnedTicks(el, -45).length;
+  expect(count).toBeGreaterThan(0);
+  c.update({ xAxis: { rotate: 45 } });
+  expect(turnedTicks(el, 45)).toHaveLength(count);
+  expect(turnedTicks(el, -45)).toEqual([]);
+  expect(() => c.update({ xAxis: { rotate: 100 } })).toThrow('rotate takes -90 to 90');
+  expect(() => lineChart(host(), { data: RISE, x: 'x', y: 'y', xAxis: { rotate: -100 } })).toThrow(
+    'rotate takes -90 to 90',
+  );
+  c.update({ xAxis: {} });
+  expect(axisTextOf(el).xTicks).toHaveLength(count);
+});
+
+test('mount() takes an x axis rotate, as plot() does', () => {
+  const el = host();
+  const marks = [line({ x: [0, 10], y: [0, 100], color: RED })];
+  const x = { domain: 'nice' as const, label: '' };
+  const c = mount(el, { ...KEPT, marks, x: { ...x, rotate: -90 } });
+  expect(turnedTicks(el, -90).length).toBeGreaterThan(1);
+  c.update({ x });
+  expect(turnedTicks(el, -90)).toEqual([]);
+});
+
+test('grid, xAxis: false and yAxis: false throw on the charts without axes', () => {
+  const rows = [{ name: 'a', from: 'a', to: 'b', n: 1, s: 1, t: 2 }];
+  const tree = { name: 'r', children: [{ name: 'a', value: 1 }] };
+  const charts: [string, { spec(p: object): Options }, object][] = [
+    ['pieChart', pieChart as never, { data: rows, label: 'name', value: 'n' }],
+    ['funnelChart', funnelChart as never, { data: rows, label: 'name', value: 'n' }],
+    ['radialBarChart', radialBarChart as never, { data: rows, label: 'name', value: 'n' }],
+    ['radarChart', radarChart as never, { data: rows, x: 'name', y: ['s', 't'] }],
+    ['sankeyChart', sankeyChart as never, { data: rows, source: 'from', target: 'to', value: 'n' }],
+    ['treemapChart', treemapChart as never, { data: tree }],
+    ['sunburstChart', sunburstChart as never, { data: tree }],
+  ];
+  for (const [name, chart, props] of charts) {
+    expect(chart.spec(props).marks.length).toBeGreaterThan(0);
+    for (const wrong of [{ grid: false }, { grid: true }, { xAxis: false }, { yAxis: false }])
+      expect(() => chart.spec({ ...props, ...wrong })).toThrow(
+        `${name}: ${Object.keys(wrong)[0]} does not apply, as there are no axes`,
+      );
+  }
+});
+
+const barTexts = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')]
+    .filter(d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute')
+    .map(d => ({
+      text: d.textContent!,
+      mid: parseFloat(d.style.left) + parseFloat(d.style.width) / 2,
+      top: parseFloat(d.style.top),
+    }))
+    .sort((a, b) => a.mid - b.mid);
+const TEXT_BOX = { width: 400, height: 300, animate: false, legend: false } as const;
+
+test("barChart text: true writes each dodged bar's value in the y axis's format, else in the locale", () => {
+  const data = [
+    { c: 'a', p: 1234.5, q: 2 },
+    { c: 'b', p: 3, q: 4 },
+  ];
+  const texts = (props: object) => {
+    const el = host();
+    barChart(el, { ...TEXT_BOX, data, x: 'c', y: ['p', 'q'], text: true, ...props });
+    return barTexts(el).map(l => l.text);
+  };
+  expect(texts({})).toEqual(['1,234.5', '2', '3', '4']);
+  expect(texts({ locale: 'de-DE' })).toEqual(['1.234,5', '2', '3', '4']);
+  expect(texts({ locale: 'de-DE', yAxis: { format: (v: number) => `${v}%` } })).toEqual([
+    '1234.5%',
+    '2%',
+    '3%',
+    '4%',
+  ]);
+  expect(texts({ text: undefined })).toEqual([]);
+});
+
+test("barChart text on y2: a y2 bar's label takes y2Axis.format, a y bar's yAxis.format", () => {
+  const el = host();
+  barChart(el, {
+    ...TEXT_BOX,
+    data: [{ c: 'a', p: 1, q: 2 }],
+    x: 'c',
+    y: 'p',
+    y2: 'q',
+    yAxis: { format: v => `L${v}` },
+    y2Axis: { format: v => `R${v}` },
+    text: true,
+  });
+  expect(barTexts(el).map(l => l.text)).toEqual(['L1', 'R2']);
+});
+
+test('barChart text on a stack prints the net sum of its shown series at the end its sign points to', () => {
+  const seen: [number, number | undefined][] = [];
+  const stack = (up: number, down: number, hidden?: string[]) => {
+    const el = host();
+    barChart(el, {
+      ...TEXT_BOX,
+      data: [{ c: 'a', up, down }],
+      x: 'c',
+      y: ['up', 'down'],
+      stack: true,
+      hidden,
+      text: (v, source) => (seen.push([v, source]), `net ${v}`),
+    });
+    return barTexts(el).map(l => [l.text, l.top < 150 ? 'top' : 'bottom']);
+  };
+  expect(stack(5, -3)).toEqual([['net 2', 'top']]);
+  expect(stack(-5, -3)).toEqual([['net -8', 'bottom']]);
+  expect(stack(5, -3, ['up'])).toEqual([['net -3', 'bottom']]);
+  expect(stack(5, -3, ['down'])).toEqual([['net 5', 'top']]);
+  expect(seen).toEqual([
+    [2, undefined],
+    [-8, undefined],
+    [-3, undefined],
+    [5, undefined],
+  ]);
+});
+
+test("a legend click on a stack's first series changes the sum the text gets and moves the label", () => {
+  const el = host();
+  barChart(el, {
+    ...TEXT_BOX,
+    legend: true,
+    data: [{ c: 'a', up: 5, down: -3 }],
+    x: 'c',
+    y: ['up', 'down'],
+    stack: true,
+    yAxis: { domain: [-5, 5] },
+    text: true,
+  });
+  const before = barTexts(el);
+  expect(before.map(l => l.text)).toEqual(['2']);
+  hideFirst(el);
+  const after = barTexts(el);
+  expect(after.map(l => l.text)).toEqual(['-3']);
+  expect(after[0]!.top).toBeGreaterThan(before[0]!.top);
+});
+
+test("barChart text as a function gets each bar's value and its row in data, and '' writes none", () => {
+  const show = (data: unknown, props: object = {}) => {
+    const el = host();
+    barChart(el, {
+      ...TEXT_BOX,
+      data,
+      x: 'c',
+      y: 'v',
+      text: (v: number, source: number | undefined) => (v === 7 ? '' : `${v}@${source}`),
+      ...props,
+    } as never);
+    return barTexts(el).map(l => l.text);
+  };
+  expect(
+    show(
+      [
+        { c: 'a', s: 'x', v: 1 },
+        { c: 'a', s: 'y', v: 2 },
+        { c: 'b', s: 'x', v: 3 },
+        { c: 'b', s: 'y', v: 4 },
+      ],
+      { series: 's' },
+    ),
+  ).toEqual(['1@0', '2@1', '3@2', '4@3']);
+  expect(
+    show([
+      { c: 'a', v: 1 },
+      { c: null, v: 9 },
+      { c: 'b', v: 2 },
+      { c: 'd', v: 7 },
+    ]),
+  ).toEqual(['1@0', '2@2']);
+  expect(show({ c: ['a', 'b'], v: [5, 6] })).toEqual(['5@0', '6@1']);
+});
+
+test('a cumulative bar a series has no row for gives the text function no source', () => {
+  const el = host();
+  const data = [
+    { c: 'a', s: 'x', v: 1 },
+    { c: 'b', s: 'x', v: 3 },
+    { c: 'b', s: 'y', v: 2 },
+  ];
+  barChart(el, {
+    ...TEXT_BOX,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    cumulative: true,
+    text: (v, source) => `${v}@${source === undefined ? '-' : data[source]!.c}`,
+  });
+  expect(
+    barTexts(el)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['0@-', '1@a', '2@b', '4@b']);
+});
+
+test('barChart labels follow update() of the data, the text, the format and the locale, and go with text', () => {
+  const el = host();
+  const c = barChart(el, { ...TEXT_BOX, data: [{ c: 'a', v: 1000 }], x: 'c', y: 'v', text: true });
+  const texts = () => barTexts(el).map(l => l.text);
+  expect(texts()).toEqual(['1,000']);
+  c.update({ data: [{ c: 'a', v: 2000 }] });
+  expect(texts()).toEqual(['2,000']);
+  c.update({ locale: 'de-DE' });
+  expect(texts()).toEqual(['2.000']);
+  c.update({ yAxis: { format: v => `${v} kg` } });
+  expect(texts()).toEqual(['2000 kg']);
+  c.update({ text: v => `v${v}` });
+  expect(texts()).toEqual(['v2000']);
+  c.update({ text: v => `w${v}` });
+  expect(texts()).toEqual(['w2000']);
+  c.update({ text: undefined });
+  expect(texts()).toEqual([]);
+  c.update({ text: true });
+  expect(texts()).toEqual(['2000 kg']);
+});
+
+test("ctsim's two bar shapes are one barChart each: labelled with no y axis or grid and turned names, and lying with labels", () => {
+  const ages = [
+    { group: '18 to 24 years', share: 12 },
+    { group: '25 to 34 years', share: 31 },
+    { group: '35 to 44 years', share: 27 },
+    { group: '45 years or more', share: 30 },
+  ];
+  const upright = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  barChart(upright, {
+    ...TEXT_BOX,
+    onLayout,
+    data: ages,
+    x: 'group',
+    y: 'share',
+    text: v => `${v}%`,
+    yAxis: false,
+    grid: false,
+    xAxis: { rotate: -45 },
+  });
+  const labels = barTexts(upright);
+  expect(labels.map(l => l.text)).toEqual(['12%', '31%', '27%', '30%']);
+  for (const l of labels) expect(l.top).toBeGreaterThanOrEqual(0);
+  expect(axisTextOf(upright).yTicks).toEqual([]);
+  expect(gridAt(upright, onLayout.mock.lastCall![0])).toBe(0);
+  expect(turnedTicks(upright, -45).map(d => d.textContent)).toEqual(ages.map(a => a.group));
+
+  const lying = host();
+  barChart(lying, {
+    ...TEXT_BOX,
+    data: [
+      { answer: 'Yes', count: 1250 },
+      { answer: 'No', count: 40 },
+    ],
+    x: 'answer',
+    y: 'count',
+    horizontal: true,
+    text: true,
+  });
+  expect(
+    barTexts(lying)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['1,250', '40']);
+  expect(axisTextOf(lying).yTicks).toEqual(['Yes', 'No']);
+});
+
+test('comboChart takes no text: its bars stay unlabelled', () => {
+  const el = host();
+  comboChart(el, { ...TEXT_BOX, data: [{ m: 'a', v: 3 }], x: 'm', bars: 'v', text: true } as never);
+  expect(barTexts(el)).toEqual([]);
+  expect(el.textContent).not.toContain('3a');
+});
+
+test('bar labels add nothing to the data table, and the page text holds each label once', () => {
+  const data = [
+    { m: 'Jan', a: 10 },
+    { m: 'Feb', a: 20 },
+  ];
+  const tabled = (text?: (v: number) => string) => {
+    const el = host();
+    barChart(el, { ...A11Y_BOX, data, x: 'm', y: 'a', table: true, text });
+    viewData(el).click();
+    return el;
+  };
+  const labelled = tabled(v => `#${v}`);
+  expect(barTexts(labelled).map(l => l.text)).toEqual(['#10', '#20']);
+  expect(dataOf(labelled)).toEqual(dataOf(tabled()));
+  for (const t of ['#10', '#20']) expect(labelled.textContent!.split(t)).toHaveLength(2);
+});
+
+const LYING = { ...BOX, legend: false, colors: [RED, BLUE] } as const;
+const SIDED = [
+  { c: 'a', v: 2 },
+  { c: 'b', v: -1 },
+];
+const isColor = (p: number[], hex: string) => near(p, [...rgb(hex), 255]);
+/** The tick labels on the left, top to bottom. */
+const leftTicks = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')]
+    .filter(d => !d.children.length && d.style.transform.startsWith('translate(-100%'))
+    .sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top))
+    .map(d => d.textContent);
+
+test('barChart horizontal lays the categories down the left, the first at the top, and the values along the bottom', () => {
+  const el = host();
+  barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', horizontal: true, xAxis: { domain: [-2, 2] } });
+  expect(isColor(pixel(el, 90, 25), RED)).toBe(true);
+  expect(isColor(pixel(el, 40, 25), RED)).toBe(false);
+  expect(isColor(pixel(el, 30, 75), RED)).toBe(true);
+  expect(isColor(pixel(el, 60, 75), RED)).toBe(false);
+
+  const upright = host();
+  barChart(upright, { ...LYING, data: SIDED, x: 'c', y: 'v', yAxis: { domain: [-2, 2] } });
+  expect(isColor(pixel(upright, 25, 10), RED)).toBe(true);
+  expect(isColor(pixel(upright, 90, 25), RED)).toBe(false);
+
+  const named = host();
+  const long = 'a category with a long name';
+  barChart(named, {
+    ...KEPT,
+    data: [
+      { c: long, v: 3 },
+      { c: 'b', v: 1 },
+      { c: 'c', v: 2 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+  });
+  expect(leftTicks(named)).toEqual([long, 'b', 'c']);
+  expect(axisTextOf(named).xTicks).toContain('2');
+});
+
+test('with horizontal, xAxis styles the values and yAxis the categories', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  barChart(el, {
+    ...KEPT,
+    data: SIDED,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    onLayout,
+    text: true,
+    xAxis: { format: v => `${v}%`, label: 'Share', domain: [-4, 4], rotate: -45 },
+    yAxis: { label: 'Team' },
+  });
+  const turned = turnedTicks(el, -45).map(d => d.textContent);
+  expect(turned).toContain('4%');
+  expect(turned).not.toContain('a');
+  expect(axisTextOf(el).xTitle).toEqual(['Share']);
+  expect(axisTextOf(el).yTitle).toEqual(['Team']);
+  expect(leftTicks(el)).toEqual(['a', 'b']);
+  expect(onLayout.mock.lastCall![0].x!.domain).toEqual([-4, 4]);
+  expect(
+    barTexts(el)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['-1%', '2%']);
+  expect(() => barChart.spec({ data: SIDED, horizontal: true, yAxis: { domain: [0, 'nice'] } })).toThrow(
+    'barChart: yAxis.domain with one open end does not apply to categories',
+  );
+  expect(() =>
+    barChart.spec({ data: SIDED, horizontal: true, xAxis: { domain: [0, 'nice'] } }),
+  ).not.toThrow();
+});
+
+test('with horizontal, series dodge with the first on top in each category, and stack lays them end to end', () => {
+  const data = [
+    { c: 'a', s: 'p', v: 1 },
+    { c: 'a', s: 'q', v: 2 },
+  ];
+  const dodged = host();
+  barChart(dodged, {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+  });
+  expect(isColor(pixel(dodged, 10, 30), RED)).toBe(true);
+  expect(isColor(pixel(dodged, 10, 70), BLUE)).toBe(true);
+  expect(isColor(pixel(dodged, 40, 70), BLUE)).toBe(true);
+  expect(isColor(pixel(dodged, 40, 30), RED)).toBe(false);
+
+  const stacked = host();
+  barChart(stacked, {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    stack: true,
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+  });
+  expect(isColor(pixel(stacked, 10, 50), RED)).toBe(true);
+  expect(isColor(pixel(stacked, 40, 50), BLUE)).toBe(true);
+  expect(isColor(pixel(stacked, 60, 50), BLUE)).toBe(true);
+  expect(isColor(pixel(stacked, 80, 50), BLUE)).toBe(false);
+});
+
+/** Whether a pixel within two CSS pixels up or down of y at x is inked in this colour, if only in part. */
+const INK = '#123456';
+const around = (el: HTMLElement, x: number, y: number, hex: string) =>
+  [-2, -1, 0, 1, 2].some(d => {
+    const p = pixel(el, x, y + d);
+    return p[3]! > 0 && rgb(hex).every((v, i) => Math.abs(p[i]! - v) <= 3);
+  });
+
+test('with horizontal, errorBars lie across the value end of their own bar, dodged or alone', () => {
+  const data = [
+    { c: 'a', s: 'p', v: 2, lo: 1, hi: 3 },
+    { c: 'a', s: 'q', v: 0.4, lo: 0.3, hi: 0.5 },
+  ];
+  const props: BarChartProps<typeof data> = {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    errorBars: { low: 'lo', high: 'hi' },
+    xAxis: { domain: [0, 4] },
+    theme: { ...light, text: INK },
+  };
+  const both = host();
+  barChart(both, props);
+  expect(around(both, 62, 30, INK)).toBe(true);
+  expect(around(both, 62, 70, INK)).toBe(false);
+  expect(around(both, 11, 70, INK)).toBe(true);
+  const alone = host();
+  barChart(alone, { ...props, hidden: ['p'] });
+  expect(around(alone, 11, 50, INK)).toBe(true);
+  expect(around(alone, 62, 50, INK)).toBe(false);
+});
+
+test('with horizontal, text sits white inside a bar it fits and beside one it does not, in the theme colour', () => {
+  const el = host();
+  barChart(el, {
+    ...TEXT_BOX,
+    data: [
+      { c: 'a', v: 100 },
+      { c: 'b', v: 2 },
+      { c: 'c', v: -100 },
+      { c: 'd', v: -2 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    text: true,
+    margin: ZERO,
+    xAxis: { domain: [-200, 200] },
+  });
+  const divs = [...el.querySelectorAll('div')].filter(
+    d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute',
+  );
+  const at = (t: string) => {
+    const d = divs.find(d => d.textContent === t)!;
+    return {
+      left: parseFloat(d.style.left),
+      right: parseFloat(d.style.left) + parseFloat(d.style.width),
+      color: d.style.color,
+      top: parseFloat(d.style.top),
+    };
+  };
+  const [big, small, below, short] = [at('100'), at('2'), at('-100'), at('-2')];
+  expect(big.right).toBeLessThanOrEqual(300);
+  expect(big.left).toBeGreaterThan(200);
+  expect(big.color).toBe('rgb(255, 255, 255)');
+  expect(small.left).toBeGreaterThan(201);
+  expect(small.color).not.toBe('rgb(255, 255, 255)');
+  expect(below.left).toBeGreaterThanOrEqual(100);
+  expect(below.right).toBeLessThan(200);
+  expect(below.color).toBe('rgb(255, 255, 255)');
+  expect(short.right).toBeLessThan(199);
+  expect(short.color).not.toBe('rgb(255, 255, 255)');
+  expect(big.top).toBeLessThan(small.top);
+  expect(small.top).toBeLessThan(below.top);
+  expect(below.top).toBeLessThan(short.top);
+});
+
+test("with horizontal, the tooltip gives the category and the bar's own value, dodged, negative or stacked", () => {
+  const data = [
+    { c: 'a', s: 'p', v: -1 },
+    { c: 'a', s: 'q', v: 2 },
+  ];
+  const dodged = host();
+  barChart(dodged, {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    xAxis: { domain: [-2, 2] },
+  });
+  hover(dodged, 40, 30);
+  expect(tipRows(dodged)).toEqual(['a · p: -1']);
+  hover(dodged, 75, 70);
+  expect(tipRows(dodged)).toEqual(['a · q: 2']);
+
+  const stacked = host();
+  const up = data.map(d => ({ ...d, v: Math.abs(d.v) }));
+  barChart(stacked, {
+    ...LYING,
+    data: up,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    stack: true,
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+  });
+  hover(stacked, 50, 50);
+  expect(tipRows(stacked)).toEqual(['a · q: 2']);
+  hover(stacked, 10, 50);
+  expect(tipRows(stacked)).toEqual(['a · p: 1']);
+});
+
+const ruled = (el: HTMLElement, hex: string) =>
+  [...el.querySelectorAll('div')].filter(d =>
+    d.style.borderLeft.endsWith('rgb(' + rgb(hex).join(', ') + ')'),
+  );
+
+test('with horizontal, an x rule and an x zone are a value line and a value band across the categories', () => {
+  const el = host();
+  barChart(el, {
+    ...LYING,
+    data: [{ c: 'a', v: 1 }],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+    rules: [{ x: 3, color: BLUE }],
+    zones: [{ x: [1, 2], color: BLUE }],
+  });
+  const [line] = ruled(el, BLUE);
+  expect([parseFloat(line!.style.left), parseFloat(line!.style.height)]).toEqual([75, 100]);
+  expect(pixel(el, 37, 95)[3]).toBeGreaterThan(0);
+  expect(pixel(el, 60, 95)[3]).toBe(0);
+  expect(pixel(el, 20, 95)[3]).toBe(0);
+});
+
+test('with horizontal, a y rule or zone and a category as x throw, and update() checks them as the first render does', () => {
+  const base = { data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', horizontal: true } as const;
+  const wrong = [
+    [{ rules: [{ y: 1 }] }, 'barChart: rules[0] takes only x, in numbers, on a horizontal chart'],
+    [
+      { zones: [{ x: [0, 1] }, { y: [0, 1] }] },
+      'barChart: zones[1] takes only x, in numbers, on a horizontal chart',
+    ],
+    [{ rules: [{ x: 'a' }] }, 'barChart: rules[0] takes only x, in numbers, on a horizontal chart'],
+    [{ zones: [{ x: [0, 'a'] }] }, 'barChart: zones[0] takes only x, in numbers, on a horizontal chart'],
+  ] as const;
+  for (const [props, message] of wrong) {
+    expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(message);
+    const c = barChart(host(), { ...base, ...BOX });
+    expect(() => c.update(props as never)).toThrow(message);
+    expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).not.toThrow();
+  }
+  const wrongTypes = () => {
+    // @ts-expect-error a rule on y takes a number
+    lineChart.spec({ data: BOTH, rules: [{ y: 'a' }] });
+  };
+  expect(wrongTypes).toBeTypeOf('function');
+});
+
+test('with horizontal, zoom and brush act on y unless given axes, and a release reports the categories brushed', async () => {
+  const data = Array.from({ length: 10 }, (_, i) => ({ c: 'c' + i, v: i + 1 }));
+  const onViewChange = vi.fn();
+  const zoomed = host();
+  barChart(zoomed, { ...LYING, data, x: 'c', y: 'v', horizontal: true, zoom: true, onViewChange });
+  await zoomIn(zoomed);
+  const view = onViewChange.mock.lastCall![0];
+  expect(view.y[1] - view.y[0]).toBeLessThan(10);
+  expect(view.x).toEqual([0, 10]);
+
+  const onBrush = vi.fn();
+  const brushed = host();
+  barChart(brushed, { ...LYING, data, x: 'c', y: 'v', horizontal: true, brush: true, onBrush });
+  drag(brushed, [50, 10], [50, 50]);
+  const range = onBrush.mock.lastCall![0];
+  expect(range.x).toEqual([0, 10]);
+  expect(range.y[0]).toBeCloseTo(0.5, 1);
+  expect(range.y[1]).toBeCloseTo(4.5, 1);
+
+  const onHover = vi.fn();
+  const top = host();
+  barChart(top, { ...LYING, data, x: 'c', y: 'v', horizontal: true, view: { y: [0, 2] }, onHover });
+  expect(leftTicks(top)).toEqual(['c0', 'c1', 'c2']);
+  hover(top, 5, 10);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ y: 0, source: 0 });
+
+  onViewChange.mockClear();
+  const along = host();
+  barChart(along, { ...LYING, data, x: 'c', y: 'v', horizontal: true, zoom: { axes: 'x' }, onViewChange });
+  await zoomIn(along);
+  expect(onViewChange.mock.lastCall![0].y).toEqual([9.5, -0.5]);
+});
+
+test('a scatter zooms x and y unless given axes', async () => {
+  const data = Array.from({ length: 11 }, (_, i) => ({ x: i, y: i }));
+  const onViewChange = vi.fn();
+  const both = host();
+  scatterChart(both, { ...LYING, data, zoom: true, onViewChange });
+  await zoomIn(both);
+  const view = onViewChange.mock.lastCall![0];
+  narrower(view.x, [0, 10]);
+  narrower(view.y, [0, 10]);
+
+  onViewChange.mockClear();
+  const along = host();
+  scatterChart(along, { ...LYING, data, zoom: { axes: 'x' }, onViewChange });
+  await zoomIn(along);
+  expect(onViewChange.mock.lastCall![0].y).toEqual([0, 10]);
+});
+
+test('with horizontal, the bars grow into view from the left', async () => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const el = host();
+  barChart(el, {
+    ...SIZE,
+    legend: false,
+    colors: [RED],
+    data: [{ c: 'a', v: 4 }],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    xAxis: { domain: [0, 4] },
+    animate: { duration: 600 },
+  });
+  vi.advanceTimersByTime(100);
+  expect(isColor(pixel(el, 5, 40), RED)).toBe(true);
+  expect(pixel(el, 95, 40)[3]).toBe(0);
+  vi.advanceTimersByTime(600);
+  expect(isColor(pixel(el, 95, 40), RED)).toBe(true);
+});
+
+test('with horizontal, onHover and onClick hits carry the row of the data as source', () => {
+  const data = [
+    { c: 'p', s: 'a', v: 1 },
+    { c: 'q', s: 'b', v: 2 },
+    { c: null, s: 'a', v: 9 },
+    { c: 'q', s: 'a', v: 3 },
+  ];
+  const hits = hitsOf((el, on) =>
+    barChart(el, { ...BOX, data, x: 'c', y: 'v', series: 's', horizontal: true, ...on }),
+  );
+  for (const h of hits) expect(data[h.source!]).toMatchObject({ s: h.group, v: h.x });
+  expect(sourcesOf(hits)).toEqual([0, 1, 3]);
+});
+
+const helpOf = (el: HTMLElement) =>
+  document.getElementById(groupOf(el).getAttribute('aria-describedby')!)!.textContent;
+const LYING_ROWS = [
+  { c: 'a', s: 'p', v: 1 },
+  { c: 'a', s: 'q', v: 4 },
+  { c: 'b', s: 'p', v: 2 },
+  { c: 'b', s: 'q', v: 5 },
+  { c: 'c', s: 'p', v: 3 },
+  { c: 'c', s: 'q', v: 6 },
+];
+
+test('with horizontal, up and down step the categories, left and right change series, and the ring sits on the bar', async () => {
+  const el = host();
+  const onHover = vi.fn();
+  barChart(el, { ...A11Y_BOX, data: LYING_ROWS, x: 'c', y: 'v', series: 's', horizontal: true, onHover });
+  expect(helpOf(el)).toBe(
+    'Up and down arrows step through the rows. Page Up and Page Down jump, Home and End go to the ends, left and right arrows change series.',
+  );
+  const ring = groupOf(el).querySelector<HTMLElement>('div[style*="border-radius"]')!;
+  groupOf(el).focus();
+  const steps = [
+    ['{ArrowDown}', ['a · p: 1']],
+    ['{ArrowDown}', ['b · p: 2']],
+    ['{ArrowRight}', ['q', 'b · q: 5']],
+    ['{ArrowUp}', ['a · q: 4']],
+    ['{ArrowLeft}', ['p', 'a · p: 1']],
+    ['{End}', ['c · p: 3']],
+    ['{PageUp}', ['b · p: 2']],
+    ['{PageDown}', ['c · p: 3']],
+  ] as const;
+  let last = Infinity;
+  for (const [key, text] of steps) {
+    await keys(key);
+    expect(said(el)).toEqual(text);
+    const { hit } = onHover.mock.lastCall![0]!;
+    expect(parseFloat(ring.style.top)).toBeCloseTo(hit.py, 0);
+    expect(parseFloat(ring.style.left)).toBeLessThan(hit.px);
+    expect(hit.py).not.toBe(last);
+    last = hit.py;
+  }
+});
+
+test('with horizontal, the data table is the one the upright chart gives', () => {
+  const tabled = (horizontal: boolean) => {
+    const el = host();
+    barChart(el, { ...A11Y_BOX, data: LYING_ROWS, x: 'c', y: 'v', series: 's', table: true, horizontal });
+    viewData(el).click();
+    return dataOf(el);
+  };
+  const upright = tabled(false);
+  expect(upright!.body.length).toBe(3);
+  expect(upright!.caption).toBe('v by c: p, q');
+  expect(tabled(true)).toEqual(upright);
+});
+
+test('with horizontal, xAxis: false hides the values and yAxis: false the categories', () => {
+  const drawn = (props: object) => {
+    const el = host();
+    barChart(el, { ...KEPT, data: SIDED, x: 'c', y: 'v', horizontal: true, ...props });
+    return { left: leftTicks(el), bottom: axisTextOf(el).xTicks };
+  };
+  const shown = drawn({});
+  expect(shown.left).toEqual(['a', 'b']);
+  expect(shown.bottom.length).toBeGreaterThan(0);
+  expect(drawn({ xAxis: false })).toEqual({ left: ['a', 'b'], bottom: [] });
+  expect(drawn({ yAxis: false })).toEqual({ left: [], bottom: shown.bottom });
+});
+
+test('a window zoomed on both axes is dropped when update() lays the bars down or stands them up', async () => {
+  const el = host();
+  const onViewChange = vi.fn();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const props = {
+    ...LYING,
+    data: SIDED,
+    x: 'c',
+    y: 'v',
+    zoom: { axes: 'xy' },
+    onViewChange,
+    onLayout,
+  } as const;
+  const c = barChart(el, { ...props, horizontal: true });
+  const whole = () => {
+    const { x, y } = onLayout.mock.lastCall![0];
+    return { x: x!.domain, y: y!.domain };
+  };
+  const lying = whole();
+  await zoomIn(el);
+  expect(whole()).not.toEqual(lying);
+  c.update({ horizontal: false });
+  const upright = whole();
+  const fresh = host();
+  barChart(fresh, { ...props });
+  expect(upright).toEqual(whole());
+  c.update({ horizontal: true });
+  expect(whole()).toEqual(lying);
+});
+
+test('with horizontal, the grid lines stand at the value ticks, none lies across a category, and grid: false hides them', () => {
+  const drawn = (extra: object) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    barChart(el, {
+      ...KEPT,
+      data: SIDED,
+      x: 'c',
+      y: 'v',
+      horizontal: true,
+      xAxis: { domain: [-4, 4], step: 1 },
+      onLayout,
+      ...extra,
+    });
+    const { xPx } = onLayout.mock.lastCall![0];
+    const most = (v: number) => Math.max(...[-1, 0, 1].map(d => tall(columnOf(el, xPx!(v) + d), light.grid)));
+    return { atTick: most(2), between: most(3) };
+  };
+  const shown = drawn({});
+  expect(shown.atTick).toBeGreaterThan(100);
+  expect(shown.between).toBe(0);
+  expect(drawn({ grid: false })).toEqual({ atTick: 0, between: 0 });
+});
+
+test('with horizontal, the description names the values by the categories, as the upright chart does', () => {
+  const named = (horizontal: boolean) => {
+    const el = host();
+    barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', horizontal });
+    return el.querySelector('canvas')!.getAttribute('aria-label');
+  };
+  expect(named(true)).toBe('v by c: v');
+  expect(named(false)).toBe('v by c: v');
+});
+
+test('horizontal throws on a combo and with y2 or y2Axis, from update() too', () => {
+  const data = [{ c: 'a', v: 1, w: 2 }];
+  for (const horizontal of [true, false])
+    expect(() => comboChart.spec({ data, x: 'c', bars: 'v', horizontal } as never)).toThrow(
+      "comboChart: horizontal does not apply, as a combo's bars stand upright",
+    );
+  const message = 'barChart: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis';
+  expect(() => barChart.spec({ data, x: 'c', y: 'v', y2: 'w', horizontal: true })).toThrow(message);
+  for (const y2Axis of [{}, false] as const)
+    expect(() => barChart.spec({ data, x: 'c', y: 'v', y2Axis, horizontal: true })).toThrow(message);
+  const c = barChart(host(), { ...BOX, data, x: 'c', y: 'v', y2: 'w' });
+  expect(() => c.update({ horizontal: true })).toThrow(message);
+});
+
+test('update() lays the bars down and stands them up again, with the keys, zoom and help text following', async () => {
+  const el = host();
+  const onViewChange = vi.fn();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = barChart(el, { ...LYING, data: SIDED, x: 'c', y: 'v', zoom: true, onViewChange, onLayout });
+  const upright = helpOf(el);
+  const whole = () => {
+    const { x, y } = onLayout.mock.lastCall![0];
+    return { x: x!.domain, y: y!.domain };
+  };
+  const first = whole();
+  c.update({ horizontal: true });
+  expect(helpOf(el)).toContain('Up and down arrows step through the rows.');
+  await zoomIn(el);
+  expect(onViewChange.mock.lastCall![0].x).toEqual([-1, 2]);
+  c.update({ horizontal: false });
+  expect(whole()).toEqual(first);
+  expect(helpOf(el)).toBe(upright);
+  onViewChange.mockClear();
+  await zoomIn(el);
+  expect(onViewChange.mock.lastCall![0].y).toEqual([-1, 2]);
 });

@@ -1,4 +1,4 @@
-import { numberText, textWidth } from '../text.js';
+import { numberText } from '../text.js';
 import type { Feature } from '../types.js';
 
 const ROW = 20;
@@ -74,7 +74,9 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       });
       // By default entries and strips share one budget of rows; a strip left out goes behind "+N more",
       // which needs a row of entries to sit in.
-      const budget = Math.max(1, Math.floor((chart.size().height / 3 - 4) / ROW) || 1);
+      const { width: textWidth, size } = chart.font();
+      const high = (ROW * size) / 12;
+      const budget = Math.max(1, Math.floor((chart.size().height / 3 - 4) / high) || 1);
       const kept =
         cap === undefined
           ? Math.min(ramps.length, budget - (entries.length || ramps.length > budget ? 1 : 0))
@@ -120,7 +122,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       box.style.left = `${left}px`;
       box.style.top = '4px';
       box.style.width = `${width}px`;
-      const key = JSON.stringify([rows, unlisted, strips]);
+      const key = JSON.stringify([rows, unlisted, strips, high]);
       if (key !== built) {
         built = key;
         const tree = root.getRootNode() as Document | ShadowRoot;
@@ -130,7 +132,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
         box.replaceChildren(
           ...rows.map((row, r) => {
             const line = doc.createElement('div');
-            line.style.cssText = `display:flex;gap:${GAP}px;height:${ROW}px;align-items:center;white-space:nowrap;overflow:hidden`;
+            line.style.cssText = `display:flex;gap:${GAP}px;height:${high}px;align-items:center;white-space:nowrap;overflow:hidden`;
             const capped = r === rows.length - 1 && unlisted.length > 0;
             for (const e of row) {
               const item = line.appendChild(doc.createElement('span'));
@@ -158,7 +160,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
           }),
           ...strips.map(s => {
             const line = doc.createElement('div');
-            line.style.cssText = `display:flex;gap:6px;height:${ROW}px;align-items:center;white-space:nowrap;overflow:hidden`;
+            line.style.cssText = `display:flex;gap:6px;height:${high}px;align-items:center;white-space:nowrap;overflow:hidden`;
             const strip = doc.createElement('span');
             strip.style.cssText = 'display:inline-block;width:120px;height:10px;border-radius:2px';
             strip.style.backgroundImage = `linear-gradient(to right,${s.colors.join()})`;
@@ -173,7 +175,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
         if (toggles(e)) item.setAttribute('aria-pressed', String(!off(e)));
       }
       const lines = rows.length + strips.length;
-      return lines ? lines * ROW + 4 : 0;
+      return lines ? lines * high + 4 : 0;
     });
 
     // The mark is looked up when pointed at: after an update that kept the entries as they were,

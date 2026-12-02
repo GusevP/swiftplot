@@ -11,7 +11,7 @@ import {
 
 /** Zooms with the wheel (ctrl or cmd held, by default) or a pinch and pans with a drag, on x, y or both; a double-click on the plot shows the whole of each zoomed axis again. */
 export type ZoomOptions = {
-  /** 'x' when left out. */
+  /** Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'. */
   axes?: 'x' | 'y' | 'xy';
   /** 'ctrl' when left out: ctrl or cmd and the wheel zoom, and a plain wheel scrolls the page. */
   wheel?: 'ctrl' | 'plain' | false;

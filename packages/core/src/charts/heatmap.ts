@@ -2,7 +2,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { heatmap } from '../marks/heatmap.js';
 import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, sizeOf } from './build.js';
+import { defined, easyChart, featuresOf, given, install, sizeOf, type Shown } from './build.js';
 import type { Build } from './controller.js';
 import { formatNumber, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -14,7 +14,14 @@ type HeatmapInput = Base &
   HeatmapFields<never> &
   Pick<HeatmapProps<undefined>, 'color' | 'xAxis' | 'yAxis'> & { data?: unknown };
 type Side = { label: string; categories: string[] };
-type Picked = { x: Side; y: Side; label: string; values: Col; some: boolean };
+type Picked = {
+  x: Side;
+  y: Side;
+  label: string;
+  values: Col;
+  some: boolean;
+  rowOf: (cell: number) => number | undefined;
+};
 
 const NAME = 'heatmapChart';
 const MAX_CELLS = 10_000_000;
@@ -65,19 +72,29 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
       `a grid of ${formatNumber(columns.size)} columns by ${formatNumber(rows.size)} rows is over the limit of ${formatNumber(MAX_CELLS)} cells`,
       'x and y as fields with fewer distinct values',
     );
+  const cellOf = (i: number) => rows.get(ys.values[i]!)! * columns.size + columns.get(xs.values[i]!)!;
   const cells = new Float64Array(columns.size * rows.size).fill(Number.NaN);
-  for (const i of kept)
-    cells[rows.get(ys.values[i]!)! * columns.size + columns.get(xs.values[i]!)!] = values[i]!;
+  for (const i of kept) cells[cellOf(i)] = values[i]!;
+  // Made on the first hit rather than beside cells, which may be millions long.
+  let owners: Map<number, number> | undefined;
+  const rowOf = (cell: number) => {
+    if (!owners) {
+      owners = new Map();
+      for (const i of kept) owners.set(cellOf(i), i);
+    }
+    return owners.get(cell);
+  };
   return {
     x: across,
     y: up,
     label: typeof value === 'string' ? value : 'value',
     values: cells,
     some: cells.some(Number.isFinite),
+    rowOf,
   };
 }
 
-export const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
+export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo }) => {
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
     if (given(p, 'zoom')) throw new Error(`${NAME}: zoom does not apply to a grid of cells`);
@@ -139,6 +156,7 @@ export const build: Build<HeatmapInput> = (p, { source: s, theme, memo }) => {
     },
     features,
     text,
+    rowOf: (_, row) => picked?.rowOf(row),
     use: () => {
       ref.current = shown;
       return install(features, text);

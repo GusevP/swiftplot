@@ -14,7 +14,7 @@ import { log, type LogAxis } from '../scales/log.js';
 import { bands, cumulate } from '../transforms.js';
 import type { Theme } from '../theme.js';
 import type { Axis, Col, Mark } from '../types.js';
-import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf } from './build.js';
+import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf, type Shown } from './build.js';
 import type { Build } from './controller.js';
 import { bandTitle, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
@@ -25,6 +25,7 @@ import type {
   LineProps,
   Overlays,
   ScaledAxes,
+  BarProps,
   ErrorBarsOn,
   ScatterProps,
   SecondAxis,
@@ -47,12 +48,16 @@ type XyProps = Axes &
     alpha?: number;
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
+    text?: BarProps<undefined>['text'];
+    horizontal?: boolean;
     /** On a combo, which fields of y and then of y2 are bars. */
     barred?: readonly boolean[];
   };
 type Text = {
+  /** Bars lie down: a value is the row's own, and keys step categories up and down. */
+  lying: boolean;
   x: (x: number) => string;
-  /** The x axis's title, which heads x in a row's cells. */
+  /** The title of the axis the rows are placed along (y on lying bars), which heads that column in a row's cells. */
   xLabel: string;
   title: (x: number) => string;
   snap: (x: number) => number;
@@ -101,6 +106,7 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
     return {
       ...s,
       x: xs.get(s.x)!,
+      rows: Array.from(o, i => s.rows[i]!),
       ...columns(s, c => Float64Array.from(o, i => c[i]!)),
       ...(keep && { order: o }),
     };
@@ -117,7 +123,7 @@ function laid(ys: Series[], order: ArrayLike<number>, x: Col): Series[] {
       for (let i = 0; i < slots.length; i++) out[slots[i]!] = c[i]!;
       return out;
     };
-    return { ...s, x, ...columns(s, lay) };
+    return { ...s, x, rows: lay(s.rows), ...columns(s, lay) };
   });
 }
 
@@ -185,47 +191,60 @@ function overlays(
   y: Axis,
   xAt: (v: XValue) => number,
   onBand: boolean,
+  lying: boolean,
 ): { under: Mark[]; over: Mark[] } {
   const neither = (what: string): never => {
     throw new Error(`${name}: ${what} takes x or y`);
   };
+  const flat = (what: string): never => {
+    throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
+  };
+  const at = (v: XValue, what: string) => (!lying ? xAt(v) : typeof v === 'number' ? v : flat(what));
   const yAt = (v: number) => (y.to ? y.to(v, y) : v);
   const edge = (v: number) => (y.to && v <= 0 ? -Infinity : yAt(v));
   return {
     under: (p.zones ?? []).map((z, i) => {
       const o = { key: `zone:${i}`, text: z.text, color: z.color ?? theme.muted };
       if (z.x) {
-        const [a, b] = [xAt(z.x[0]), xAt(z.x[1])];
+        const [a, b] = [at(z.x[0], `zones[${i}]`), at(z.x[1], `zones[${i}]`)];
         const half = onBand ? 0.5 : 0;
         return zone(defined({ ...o, x1: Math.min(a, b) - half, x2: Math.max(a, b) + half }));
       }
-      if (z.y) return zone(defined({ ...o, y1: edge(z.y[0]), y2: edge(z.y[1]) }));
+      if (z.y)
+        return lying ? flat(`zones[${i}]`) : zone(defined({ ...o, y1: edge(z.y[0]), y2: edge(z.y[1]) }));
       return neither(`zones[${i}]`);
     }),
     over: (p.rules ?? []).map((r, i) => {
       const o = { key: `rule:${i}`, text: r.text, dashed: r.dashed, color: r.color ?? theme.text };
-      if (r.x !== undefined) return rule(defined({ ...o, x: xAt(r.x) }));
-      if (r.y !== undefined) return rule(defined({ ...o, y: yAt(r.y) }));
+      if (r.x !== undefined) return rule(defined({ ...o, x: at(r.x, `rules[${i}]`) }));
+      if (r.y !== undefined) return lying ? flat(`rules[${i}]`) : rule(defined({ ...o, y: yAt(r.y) }));
       return neither(`rules[${i}]`);
     }),
   };
 }
 
-type Upright = { key: string; group: string; x: Col; y1: Col; y2: Col; color: string };
+type Spread = { key: string; group: string; color: string } & (
+  | { x: Col; y1: Col; y2: Col }
+  | { y: Col; x1: Col; x2: Col }
+);
 
-/** Error bars that stand where bar() puts the dodged bars of the same series. */
-const dodged = (o: Upright): Mark => ({
-  ...errorBars(o),
-  arrange: {
-    key: 'errorBars:dodge',
-    lay: members =>
-      members.map(({ options }, slot) => {
-        const own = options as Upright;
-        const [from, to] = bands(own.x, { slot, of: members.length });
-        return errorBars({ ...own, x: from.map((v, i) => (v + to[i]!) / 2) });
-      }),
-  },
-});
+/** Error bars that stand where bar() puts the dodged bars of the same series; lying ones the first on top. */
+const dodged = (o: Spread): Mark => {
+  const lying = 'y' in o;
+  return {
+    ...errorBars(o),
+    arrange: {
+      key: lying ? 'errorBars:lying:dodge' : 'errorBars:dodge',
+      lay: members =>
+        members.map(({ options }, i) => {
+          const own = options as Spread;
+          const [from, to] = bands('y' in own ? own.y : own.x, { slot: i, of: members.length });
+          const mid = from.map((v, j) => (v + to[j]!) / 2);
+          return errorBars({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread);
+        }),
+    },
+  };
+};
 
 /** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
 function nearest(x: Col, v: number): number {
@@ -262,8 +281,8 @@ function sampled(m: Mark, { x, y }: { x: Col; y: Col }, row: (i: number) => numb
 export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
-): Build<XyProps> {
-  return (p, { source: s, theme, memo }) => {
+): Build<Shown<XyProps>> {
+  return (p, { source: s, theme, palette, memo }) => {
     const utc = kind === 'bar' || (p.xAxis?.utc ?? true);
     const scatter = kind === 'scatter';
     const rField = typeof p.r === 'number' ? undefined : p.r;
@@ -273,6 +292,11 @@ export function xy(
       ['ring', p.ring !== undefined],
     ] as const)
       if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
+    const lying = kind === 'bar' && !!p.horizontal;
+    if (lying && (list(p.y2).length || p.y2Axis !== undefined))
+      throw new Error(
+        `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
+      );
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
     const spread = kind === 'area' ? undefined : p.errorBars;
@@ -329,16 +353,20 @@ export function xy(
     const given = p.xAxis ?? {};
     const xa = room?.lone && !Array.isArray(given.domain) ? { ...given, domain: room.lone } : given;
     const ya = p.yAxis ?? {};
-    const label = xa.label ?? ax.label;
+    const valued = lying ? xa : ya;
+    const label = (lying ? ya : xa).label ?? ax.label;
     const categories = bars?.categories ?? ax.categories ?? [];
-    const banded = !!bars || ax.kind === 'text';
-    if (banded || ax.kind === 'time')
+    const banded = !lying && (!!bars || ax.kind === 'text');
+    if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
+    else if (banded || ax.kind === 'time')
       closed(xa.domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
-    const x: Axis = banded
-      ? band({ label, categories })
-      : ax.kind === 'time'
-        ? dates(xa, ax.label, utc)
-        : linear(xa, ax.label);
+    const x: Axis = lying
+      ? linear(xa, ay.label)
+      : banded
+        ? band({ label, categories })
+        : ax.kind === 'time'
+          ? dates(xa, ax.label, utc)
+          : linear(xa, ax.label);
     const scaled = (role: 'yAxis' | 'y2Axis', own: string): Axis & { col?: LogAxis['col'] } => {
       const a = p[role];
       if (a?.scale !== 'log') return linear(a, own);
@@ -360,9 +388,11 @@ export function xy(
     };
     const numeric = scaled('yAxis', ay.label);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
-    const y: typeof numeric = ay.categories
-      ? band({ label: ya.label ?? ay.label, categories: ay.categories })
-      : numeric;
+    const y: typeof numeric = lying
+      ? band({ label, categories, reverse: true })
+      : ay.categories
+        ? band({ label: ya.label ?? ay.label, categories: ay.categories })
+        : numeric;
     const align = p.y2Axis?.align;
     if (align === 'zero' && assigned.y2) {
       const off =
@@ -396,9 +426,12 @@ export function xy(
       const at = c.kind === 'text' ? Number.NaN : c.values[0]!;
       return bars ? bySlot(at, bars.slots) : at;
     };
-    const { under, over } = overlays(p, name, theme, y, xAt, banded);
+    const { under, over } = overlays(p, name, theme, y, xAt, banded, lying);
 
-    const colors = colorsFor(theme, p.colors, ys.length);
+    const number = numbersIn(p.locale);
+    const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
+    const labels = kind === 'bar' ? p.text : undefined;
+    const colors = colorsFor(theme, p.colors, ys.length, palette);
     const radius = typeof p.r === 'number' ? p.r : 4;
     const radii =
       scatter && !ticked
@@ -419,6 +452,9 @@ export function xy(
       width,
       bars && theme.text,
       room?.width,
+      labels,
+      lying,
+      ...(labels ? [valued.format, p.y2Axis?.format, p.locale] : []),
       ...colors,
       ...ys.map((_, i) => barred(i)),
     ];
@@ -463,12 +499,18 @@ export function xy(
             key: `series:${r.name}`,
             label: r.label ?? r.name,
             group: r.name,
-            x: own.x,
-            y: own.y,
+            ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
             color: colors[i]!,
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),
+            ...(labels && {
+              text: (row: number, v: number) => {
+                if (labels === true) return formatOn(r.yAxis)(v);
+                const src = r.rows[row]!;
+                return labels(v, stacked || !Number.isFinite(src) ? undefined : src);
+              },
+            }),
           });
           if (!combo) return drawn;
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
@@ -493,14 +535,15 @@ export function xy(
           width,
         });
         if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high })];
-        const o = { ...common, x: r.x, y1: r.low, y2: r.high };
+        const o: Spread = lying
+          ? { ...common, y: r.x, x1: r.low, x2: r.high }
+          : { ...common, x: r.x, y1: r.low, y2: r.high };
         return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
       });
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
       return bars ? [...drawn, ...errors] : [...errors, ...drawn];
     });
 
-    const number = numbersIn(p.locale);
     const titled =
       !bars && ax.kind === 'time'
         ? memo('timeTitle', [ys, utc], () => timeTitle([...new Set(ys.map(r => r.x))], utc))
@@ -515,15 +558,15 @@ export function xy(
           })
         : undefined;
     const text: Text = {
-      xLabel: x.label,
+      lying,
+      xLabel: label,
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
-      title: banded ? v => bandTitle(categories, v) : titled,
+      title: banded || lying ? v => bandTitle(categories, v) : titled,
       snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
-        const a = axis === 'y2' ? p.y2Axis : ya;
-        const format = a?.format ?? number;
-        if (a?.scale !== 'log') return format(v);
+        const format = formatOn(axis);
+        if ((axis === 'y2' ? p.y2Axis : ya)?.scale !== 'log') return format(v);
         const on = axis === 'y2' ? y2! : y;
         // A value back from its logarithm is off by a few ulps, so a row's own value is looked up.
         let best: number | undefined;
@@ -550,7 +593,7 @@ export function xy(
           const r = placed.find(r => r.name === id);
           const own = r?.y[row];
           if (own === undefined || !Number.isFinite(own)) return '';
-          const format = (r!.yAxis ? p.y2Axis : ya)?.format ?? number;
+          const format = formatOn(r!.yAxis);
           return ` (${own < 0 ? '' : '+'}${format(own)})`;
         },
       }),
@@ -564,9 +607,19 @@ export function xy(
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
 
-    const features = { ...featuresOf(p, ys.length), brush: on(p.brush) };
+    const axesOf = <T extends { axes?: 'x' | 'y' | 'xy' }>(f: T | false, own?: 'y' | 'xy') =>
+      f && own && !f.axes ? { ...f, axes: own } : f;
+    const shown = featuresOf(p, ys.length);
+    const features = {
+      ...shown,
+      zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
+      brush: axesOf(on(p.brush), lying ? 'y' : undefined),
+    };
     ref.current = text;
     let shownX = Number.NaN;
+    // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
+    const valueAt = (id: string, row: number | undefined, v: number) =>
+      ref.current!.lying ? (ref.current!.at(id, row)[0] ?? v) : v;
     const own = (id: string, v: number, row?: number) =>
       ref.current!.value(v, ref.current!.axis(id), () => ref.current!.at(id, row));
     const said: Grouped = scatter
@@ -583,12 +636,16 @@ export function xy(
         ? {
             mode: 'nearest',
             text: (label, _x, v, row, id) =>
-              `${ref.current!.title(row!)} · ${label}: ${own(id, v)}${ref.current!.added?.(id, row!) ?? ''}`,
+              `${ref.current!.title(row!)} · ${label}: ${own(id, valueAt(id, row, v))}${ref.current!.added?.(id, row!) ?? ''}`,
             cells: (label, _x, v, row, id) => [
               { header: ref.current!.xLabel, value: ref.current!.title(row!) },
-              { header: label, value: own(id, v) + (ref.current!.added?.(id, row!) ?? '') },
+              {
+                header: label,
+                value: own(id, valueAt(id, row, v)) + (ref.current!.added?.(id, row!) ?? ''),
+              },
             ],
             key: (_x, row) => row!,
+            lying: () => ref.current!.lying,
           }
         : {
             mode: 'x',
@@ -604,6 +661,7 @@ export function xy(
     return {
       options: {
         ...sizeOf(p),
+        ...(lying && { valueAxis: 'x' as const }),
         theme,
         x,
         y,
@@ -612,6 +670,11 @@ export function xy(
       },
       features,
       text: said,
+      rowOf: (m, row) => {
+        const i = ys.findIndex(r => m.key === `series:${r.name}`);
+        // A combo's bars already number their rows as the data does.
+        return i < 0 ? undefined : combo && barred(i) ? row : ys[i]!.rows[row];
+      },
       use: () => {
         ref.current = text;
         const drawn = install(features, said);

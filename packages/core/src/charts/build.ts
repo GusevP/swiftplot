@@ -100,6 +100,37 @@ const withEmpty =
     return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
   };
 
+type Visible<P, K extends string> = P extends { [k in K]?: infer A }
+  ? { [k in K]?: Exclude<A, false> }
+  : unknown;
+/** Props as a builder gets them: an axis given as `false` arrives as `{}` and is hidden once built. */
+export type Shown<P> = P extends unknown
+  ? Omit<P, 'xAxis' | 'yAxis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'>
+  : never;
+
+const SHOWN = Object.freeze({});
+const withAxes =
+  <P extends ControllerProps>(build: Build<Shown<P>>): Build<P> =>
+  (p, context) => {
+    const { xAxis, yAxis, grid } = p as Axes;
+    const b = build(
+      {
+        ...p,
+        ...(xAxis === false && { xAxis: SHOWN }),
+        ...(yAxis === false && { yAxis: SHOWN }),
+      } as Shown<P>,
+      context,
+    );
+    const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
+    const { y } = b.options;
+    const rotate = xAxis ? xAxis.rotate : undefined;
+    const x = b.options.x && rotate !== undefined ? { ...b.options.x, rotate } : b.options.x;
+    return {
+      ...b,
+      options: defined({ ...b.options, x: hide(x, xAxis === false), y: hide(y, yAxis === false), grid }),
+    };
+  };
+
 export const linear = (a: YAxisProps | undefined, label: string): Axis =>
   defined({
     domain: a?.domain ?? 'nice',
@@ -122,7 +153,7 @@ export const dates = (a: XAxisProps | undefined, label: string, utc: boolean): A
 export const given = (p: object, k: string) => (p as Record<string, unknown>)[k] !== undefined;
 
 export function noAxes(p: object, name: string) {
-  for (const k of ['xAxis', 'yAxis', 'zoom'])
+  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom'])
     if (given(p, k)) throw new Error(`${name}: ${k} does not apply, as there are no axes`);
 }
 
@@ -173,8 +204,8 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
     : Later<K>
   : EasyChart<Kinds<D>[K]>;
 
-export function easyChart<K extends keyof Kinds<never>>(drawn: Build<Supplied<K>>) {
-  const build = withEmpty(drawn);
+export function easyChart<K extends keyof Kinds<never>>(drawn: Build<Shown<Supplied<K>>>) {
+  const build = withEmpty(withAxes(drawn as never));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
       create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,

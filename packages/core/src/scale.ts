@@ -1,4 +1,4 @@
-import { textWidth, widest as widestOf } from './text.js';
+import { widest as widestOf, widthIn } from './text.js';
 import type { Axis, Col, Room, Span } from './types.js';
 
 /** The 1, 2 or 5 times a power of ten that cuts the span into at most `max` steps. */
@@ -21,9 +21,13 @@ export function extent(cols: Col[]): [number, number] {
   return lo > hi ? [0, 1] : [lo, hi];
 }
 
+/** The pixels a tick label takes along the axis. */
+export const slot = (widest: number, room: Room) =>
+  room.horizontal ? Math.min(widest + 16, room.slot ?? 1 / 0) : (22 * (room.font?.size ?? 12)) / 12;
+
 /** Whether this many labels, the widest so many CSS pixels wide, fit side by side (x) or stacked (y) along the axis. */
 export const fits = (count: number, widest: number, room: Room) =>
-  count * (room.horizontal ? widest + 16 : 22) <= Math.max(room.length, 1);
+  count * slot(widest, room) <= Math.max(room.length, 1);
 
 /** At most the ticks whose labels fit: when even two collide, only the first is kept. */
 export const thin = <T>(ticks: T[], widest: number, room?: Room) =>
@@ -65,14 +69,24 @@ export function scale(
   const held = (v: number) => Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, v));
   let lo = typeof first === 'number' ? first : of[0];
   let hi = typeof last === 'number' ? last : of[1];
+  if (typeof first !== typeof last) {
+    if (!isFinite(lo)) lo = of[0];
+    if (!isFinite(hi)) hi = of[1];
+  }
   if (typeof first === typeof last) {
-    if (lo === hi) {
+    if (typeof first === 'number') {
+      // An end that is not finite, as Math.max() of no values gives, takes the other end.
+      if (!isFinite(lo)) lo = isFinite(hi) ? hi : 0;
+      if (!isFinite(hi)) hi = lo;
+      if (lo === hi) hi = lo + 1;
+    } else if (lo === hi) {
       const pad = Math.abs(lo) / 2 || 0.5;
       lo -= pad;
       hi += pad;
     }
-  } else if (lo >= hi) {
-    // Data at or past the fixed end: the open end moves away from it, so the axis does not invert.
+  }
+  if (lo === hi || (typeof first !== typeof last && lo >= hi)) {
+    // Data at or past the fixed end, or a value too large to move by one: an end moves away, so the axis does not invert.
     if (typeof first === 'number') hi = held(lo + (Math.abs(lo) / 2 || 0.5));
     else lo = held(hi - (Math.abs(hi) / 2 || 0.5));
     // A fixed end at ±MAX_VALUE has no room past it, so it moves inward by half instead.
@@ -114,7 +128,7 @@ export function scale(
     }
     return ticks;
   };
-  const widest = () => widestOf(ticks.map(format), room?.horizontal ? textWidth : () => 0);
+  const widest = () => widestOf(ticks.map(format), room?.horizontal ? widthIn(room) : () => 0);
   let ticks = at(step);
   if (fixed)
     return {

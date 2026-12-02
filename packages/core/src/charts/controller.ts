@@ -11,6 +11,8 @@ export type ControllerProps = Base & Pick<Axes, 'view' | 'onViewChange'> & { dat
 export type Context = {
   source: Source<never>;
   theme: Theme;
+  /** The series colours when the props give none; the built-in palette of the theme when left out. */
+  palette?: readonly string[];
   /** make() runs again only when deps differ, element by element, from the last call under this name. */
   memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T;
 };
@@ -32,6 +34,8 @@ export type Built = {
   use(): Feature[];
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
+  /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
+  rowOf?(mark: Mark, row: number): number | undefined;
 };
 export type Build<P> = (props: P, context: Context) => Built;
 export type EasyChart<P> = {
@@ -40,11 +44,24 @@ export type EasyChart<P> = {
   readonly chart: Chart;
   /** The chart's own overlay, the same element with its children when the chart is made again. */
   readonly overlay: HTMLElement;
+  /**
+   * Reads the element's styles again, for a change the chart cannot see, such as a class toggled on an ancestor:
+   * `'auto'`, the font and the `--swiftplot-*` variables. Repaints only if something changed; nothing after destroy().
+   * One computed-style read of the element, plus one per distinct `var()` or `light-dark()` colour the chart draws.
+   */
+  refresh(): void;
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer'] as const;
-const CALLBACKS = ['onHiddenChange', 'onClick', 'onPointerChange'] as const;
-export const PASSED = new Set<string>([...STATE, ...CALLBACKS, 'onViewChange', 'onLayout', 'onHover']);
+const CALLBACKS = ['onHiddenChange', 'onPointerChange'] as const;
+export const PASSED = new Set<string>([
+  ...STATE,
+  ...CALLBACKS,
+  'onClick',
+  'onViewChange',
+  'onLayout',
+  'onHover',
+]);
 
 /** As the core keeps a mark: by key, type and options. */
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
@@ -119,10 +136,23 @@ export function create<P extends ControllerProps>(
   let applying = false;
   let pending: { layout?: Layout; hover?: Hover | null } = {};
   let hovered = false;
-  const tell = (hover: Hover | null) => {
-    hovered = !!hover;
-    props.onHover?.(hover);
+  let shown: Hover | null = null;
+  let told: number | undefined;
+  const sourced = <H extends { mark: Mark; row?: number }>(hit: H): H => {
+    const at = hit.row === undefined ? undefined : built.rowOf?.(hit.mark, hit.row);
+    return at !== undefined && Number.isInteger(at) && at >= 0 && at < read!.source.length
+      ? { ...hit, source: at }
+      : hit;
   };
+  const tell = (hover: Hover | null) => {
+    if (!props.onHover) return;
+    hovered = !!hover;
+    shown = hover;
+    const hit = hover?.hit && sourced(hover.hit);
+    told = hit?.source;
+    props.onHover?.(hit ? { ...hover, hit } : hover);
+  };
+  const onClick: NonNullable<Options['onClick']> = (hit, at) => props.onClick?.(hit && sourced(hit), at);
   const onLayout = (layout: Layout) => {
     if (applying) pending.layout = layout;
     else props.onLayout?.(layout);
@@ -150,6 +180,7 @@ export function create<P extends ControllerProps>(
       onViewChange,
       onLayout: p.onLayout && onLayout,
       onHover: p.onHover && onHover,
+      onClick: p.onClick && onClick,
     };
     for (const k of CALLBACKS) w[k] = p[k];
     for (const k of STATE) if (p[k] !== undefined) w[k] = p[k];
@@ -157,22 +188,26 @@ export function create<P extends ControllerProps>(
   };
 
   let theme: Theme;
-  const onTheme = (t: Theme) => {
+  let palette: readonly string[];
+  const onTheme = (t: Theme, p: readonly string[]) => {
     if (destroyed) return;
-    if (t !== theme) {
+    const fresh = t !== theme;
+    if (fresh || p !== palette) {
       theme = t;
-      return apply(props, read);
+      palette = p;
+      apply(props, read);
+      if (fresh) return;
     }
     // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.
     if (live) guarded(() => chart.update({ theme: { ...((sent.theme as Theme | undefined) ?? light) } }));
   };
   let themed = themeOf(el, props.theme, onTheme);
-  theme = themed.theme;
+  ({ theme, palette } = themed);
   let built: Built;
   let sent: Record<string, unknown>;
   let chart: Chart;
   try {
-    built = build(props, { source: (read = readSource(props)).source, theme, memo });
+    built = build(props, { source: (read = readSource(props)).source, theme, palette, memo });
     sent = wanted(props, built);
     chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
   } catch (e) {
@@ -203,11 +238,12 @@ export function create<P extends ControllerProps>(
     let b = built;
     let t = themed;
     let th = theme;
+    let pa = palette;
     let uses: Feature[] | undefined;
     if (r) {
-      if (next.theme !== props.theme) th = (t = themeOf(el, next.theme, onTheme)).theme;
+      if (next.theme !== props.theme) ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme));
       try {
-        b = build(next, { source: r.source, theme: th, memo });
+        b = build(next, { source: r.source, theme: th, palette: pa, memo });
         if (!equal(b.features, built.features)) uses = b.use();
       } catch (e) {
         if (t !== themed) t.dispose();
@@ -216,10 +252,16 @@ export function create<P extends ControllerProps>(
     }
     const want = wanted(next, b);
     const hidden = live ? internals!.hidden() : held;
-    const carried = (p: P) => ({
-      ...(p.view === undefined && Object.keys(windowed).length && { view: { ...windowed } }),
-      ...(p.hidden === undefined && hidden.length && { hidden: [...hidden] }),
-    });
+    // A window kept as bars lie down or stand up is in values the swapped axes do not have.
+    const stale =
+      b.options.valueAxis === built.options.valueAxis ? [] : (['x', 'y'] as const).filter(k => k in windowed);
+    const carried = (p: P, gone: readonly string[] = []) => {
+      const w = Object.fromEntries(Object.entries(windowed).filter(([k]) => !gone.includes(k)));
+      return {
+        ...(p.view === undefined && Object.keys(w).length && { view: w }),
+        ...(p.hidden === undefined && hidden.length && { hidden: [...hidden] }),
+      };
+    };
     const fail = (e: unknown): never => {
       if (t !== themed) t.dispose();
       pending = hovered ? { hover: null } : {};
@@ -241,17 +283,20 @@ export function create<P extends ControllerProps>(
       if (r) read = r;
       built = b;
       theme = th;
+      palette = pa;
       if (t !== themed) {
         themed.dispose();
         themed = t;
       }
       sent = s;
+      for (const k of stale) delete windowed[k];
+      if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
     };
     if (!live) uses ??= b.use();
     if (uses) {
       try {
         drop();
-        chart = plot(el, { ...want, ...carried(next), use: [...uses, keep] } as Options);
+        chart = plot(el, { ...want, ...carried(next, stale), use: [...uses, keep] } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -276,6 +321,7 @@ export function create<P extends ControllerProps>(
             : equal(was, now);
       if (!same) partial[k] = now;
     }
+    if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
     if (Object.keys(partial).length) {
       try {
         chart.update(partial);
@@ -288,6 +334,9 @@ export function create<P extends ControllerProps>(
     }
     commit(Object.assign(kept, partial));
     if (partial.view) remember(partial.view as { x?: Span; y?: Span });
+    // The core sees no new hover when the rows only moved within data; their source still changed.
+    if (r && shown?.hit && pending.hover === undefined && sourced(shown.hit).source !== told)
+      pending.hover = shown;
   }
 
   return {
@@ -305,6 +354,9 @@ export function create<P extends ControllerProps>(
       );
       const r = readSource(next);
       apply(next, changed || r !== read ? r : undefined);
+    },
+    refresh() {
+      if (!destroyed) themed.refresh();
     },
     destroy() {
       if (destroyed) return;

@@ -100,6 +100,8 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
       if (t.isStringLiteral() || t.isNumberLiteral()) return { const: t.value };
       if (f & ts.TypeFlags.BooleanLiteral) return { const: t === checker.getTrueType() };
       if (t.isUnion()) return union(t.types.map(m => json(m, where)));
+      // `false & YAxisProps`, from intersecting two `false | …` props, has no value of its own.
+      if (t.isIntersection() && t.types.some(m => m.flags & ts.TypeFlags.BooleanLiteral)) return NEVER;
       if (!(f & ts.TypeFlags.Object) && !t.isIntersection()) fail(`${where} is ${checker.typeToString(t)}`);
       if (t.getCallSignatures().length) return undefined;
       const symbol = t.getSymbol()?.name ?? '';

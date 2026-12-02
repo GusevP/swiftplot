@@ -36,7 +36,7 @@ const hidden = ref<string[]>([]);
 const tree = { name: 'all', children: [{ name: 'a', value: 1 }] };
 const pie = [arcs({ values: [1], colors: ['red'] })];
 const chart = ref<ChartRef | null>(null);
-const save = () => toBlob(chart.value);
+const save = () => (chart.value?.refresh(), toBlob(chart.value));
 // @ts-expect-error a plain object is not a ChartRef
 const plain = () => toBlob({});
 const props: [

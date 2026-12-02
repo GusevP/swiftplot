@@ -23,7 +23,7 @@ export function mount(el) {
   note.style.cssText = 'margin: 8px 0 0; min-height: 1.5em';
   note.textContent = 'Click a dot to pin it.';
 
-  /** @type {number[]} */
+  /** @type {{ row: number, source: number }[]} */
   let pinned = [];
   const chart = scatterChart(host, {
     data: cafes,
@@ -32,11 +32,14 @@ export function mount(el) {
     r: 6,
     onClick(hit) {
       const row = hit?.row;
-      if (row === undefined) return;
-      pinned = pinned.includes(row) ? pinned.filter(r => r !== row) : [...pinned, row];
-      chart.update({ selected: [{ id: 'rating', rows: pinned }] });
+      const source = hit?.source;
+      if (row === undefined || source === undefined) return;
+      pinned = pinned.some(p => p.row === row)
+        ? pinned.filter(p => p.row !== row)
+        : [...pinned, { row, source }];
+      chart.update({ selected: [{ id: 'rating', rows: pinned.map(p => p.row) }] });
       note.textContent = pinned.length
-        ? `Pinned: ${pinned.map(i => cafes[i]?.name).join(', ')}`
+        ? `Pinned: ${pinned.map(p => cafes[p.source]?.name).join(', ')}`
         : 'Click a dot to pin it.';
     },
   });

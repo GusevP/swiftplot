@@ -15,7 +15,7 @@ const cafes = [
 ];
 
 export function Chart() {
-  const [pinned, setPinned] = useState<number[]>([]);
+  const [pinned, setPinned] = useState<{ row: number; source: number }[]>([]);
   return (
     <>
       <ScatterChart
@@ -24,15 +24,20 @@ export function Chart() {
         y="rating"
         r={6}
         height={320}
-        selected={[{ id: 'rating', rows: pinned }]}
+        selected={[{ id: 'rating', rows: pinned.map(p => p.row) }]}
         onClick={hit => {
           const row = hit?.row;
-          if (row === undefined) return;
-          setPinned(was => (was.includes(row) ? was.filter(r => r !== row) : [...was, row]));
+          const source = hit?.source;
+          if (row === undefined || source === undefined) return;
+          setPinned(was =>
+            was.some(p => p.row === row) ? was.filter(p => p.row !== row) : [...was, { row, source }],
+          );
         }}
       />
       <p>
-        {pinned.length ? `Pinned: ${pinned.map(i => cafes[i]?.name).join(', ')}` : 'Click a dot to pin it.'}
+        {pinned.length
+          ? `Pinned: ${pinned.map(p => cafes[p.source]?.name).join(', ')}`
+          : 'Click a dot to pin it.'}
       </p>
     </>
   );

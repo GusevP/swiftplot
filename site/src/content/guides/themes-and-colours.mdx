@@ -1,10 +1,79 @@
 ---
 title: Themes and colours
-summary: The light and dark themes, CSS variables as colours, the series palettes, gradients and the other blends a mark can be painted with, and a heatmap's colour scale.
+summary: Colours and a font set once in CSS for every chart, the light and dark themes, CSS variables as colours, the series palettes, gradients and the other blends a mark can be painted with, and a heatmap's colour scale.
 order: 5
 ---
 
 import GuideExample from '../../components/GuideExample.astro';
+
+## Set it once in CSS
+
+The charts from data take their colours from CSS variables, and every chart, `plot()` included, its text size, read at
+the chart's element, so a rule on any element around the charts sets them for every chart under it:
+
+```css
+:root {
+  --swiftplot-text: #1e293b;
+  --swiftplot-muted: #64748b;
+  --swiftplot-grid: #e2e8f0;
+  --swiftplot-color-1: #0d9488;
+  --swiftplot-color-2: #f59e0b;
+  --swiftplot-font-size: 13px;
+  font-family: Inter, system-ui, sans-serif;
+}
+```
+
+| Variable                                    | Colours or sets                                                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `--swiftplot-text`                          | the theme's `text`: the axis text and the legend, among others                                                           |
+| `--swiftplot-muted`                         | the theme's `muted`: the tick marks, the crosshair, the brush and a donut centre's caption, among others                 |
+| `--swiftplot-grid`                          | the theme's `grid`: the grid lines                                                                                       |
+| `--swiftplot-surface`, `--swiftplot-border` | the theme's `surface` and `border`: the tooltip's box, among others; `surface` is also `toBlob`'s background             |
+| `--swiftplot-color-1` to `-8`               | the series colours in order, each slot on its own; a slot left unset keeps `palette`, or `paletteDark` on the dark theme |
+| `--swiftplot-font-size`                     | the size of the chart's text, `12px` when unset                                                                          |
+
+A value is any colour the browser takes, `light-dark()` and another variable included. One that names another variable,
+`--swiftplot-text: var(--kit-text)`, is resolved on the element the rule is on, so put the rule on the element that
+holds the kit's variables or one inside it.
+
+A prop wins over a variable, and a variable over the built-in default:
+
+- `theme` as an object is used as given, and the five theme variables are not read. `'auto'`, `'light'` and `'dark'`
+  pick the light or dark theme, and the variables replace the colours they set.
+- `colors`, given, is used as given. Left out, the colour slots are read whatever `theme` is.
+- A heatmap's colour scale is its `color`, which the variables do not change.
+
+`Plot` and `mount()` read the five theme variables too; their marks' colours are the app's. `plot()` reads none of the
+colour variables, only `--swiftplot-font-size`.
+
+### The font
+
+A chart's text is in the font family of its element, inherited from the page as any text is, `plot()` included: a
+page that sets no font gives its charts the browser's default, as it gives its own text. The size is
+`--swiftplot-font-size`, a length in `px`, and the page's own `font-size` does not change it. Any other value is
+`12px`, with one warning on the console. The size scales the widths the chart measures its labels by and the gaps and
+boxes around them, as well as the text. A web font still loading is measured as its fallback, and the chart measures
+again once it has loaded.
+
+### Read again
+
+The chart reads its element's style when it is made. It reads it again by itself when an attribute of `<html>` or
+`<body>` changes, at most once a frame, so a theme switch's class there is followed with no call from the app. A
+change it cannot see, such as a class toggled on an element around the chart, is read by `refresh()`:
+
+```js
+section.classList.add('brand');
+chart.refresh();
+```
+
+The text takes an ancestor's new family at once, as inherited text does; the colours, the size and the layout, the
+margins and which labels fit, follow `refresh()`. It repaints only if something changed. `refresh()` is on the
+handle of every chart from data, of `mount()` and of `<swift-plot>`, and on the ref of a React or Vue component.
+`plot()` reads none of the colour variables and has no `refresh()`: `chart.update({ theme: { ...theme } })` reads its
+font and `--swiftplot-font-size` again, and the CSS variables its colours name.
+
+[Colours and a font set once in CSS](/examples/css-defaults) themes two charts with one rule, and re-brands one of
+them with a class and `refresh()`.
 
 ## Themes
 
@@ -48,7 +117,7 @@ Every chart from data watches the attributes of `<html>` and `<body>`, whatever 
 `'auto'` out again and reads its CSS variables again, at most once a frame, and repaints only if a colour has changed. So
 a switch that sets a class or an attribute there is followed with no `update` from the app, and so is a `color-scheme`
 or a variable that a rule sets under one. `'light'`, `'dark'` or a theme object fixes the theme. Their `colors` default
-to `palette`, or `paletteDark` on the dark theme.
+to the `--swiftplot-color-` variables where set, else `palette`, or `paletteDark` on the dark theme.
 
 The React and Vue components of those charts do the same, and so do `Plot` and `mount()`: their `theme` takes the same
 values and defaults to `'auto'`. Their marks' colours are still the app's to pick. `plot()` itself stays light unless
@@ -74,8 +143,8 @@ holds bare channels, as shadcn's older themes write them (`--primary: 222.2 47.4
   `addColorStop` takes no variable or `light-dark()`.
 - A variable with no value and no fallback draws in the theme's `muted`, with a warning on the console. It does not throw.
 
-A value is read once and kept. After changing a variable, replace `theme` with another object, even one of the same
-colours, and the chart reads every variable again and, if one has changed, repaints:
+A value is read once and kept. After changing a variable, call the chart's `refresh()`, which `plot()` has not, or replace
+`theme` with another object, even one of the same colours, and the chart reads every variable again and, if one has changed, repaints:
 
 ```js
 document.documentElement.style.setProperty('--brand', '#22d3ee');
@@ -87,8 +156,8 @@ So in React keep the theme object outside the component or in `useMemo`: an inli
 
 The charts from data read the variables again by themselves when an attribute of `<html>` or `<body>` changes, the
 `style` that `setProperty` writes above included. A variable changed anywhere else, such as on an element nearer the
-chart, still needs a new theme object, not `'auto'` or `'dark'`, and a copy of `dark` needs `colors: paletteDark` or your
-own `colors`: only `dark` itself brings `paletteDark` by default.
+chart, needs `refresh()` or a new theme object. A copy of `dark` needs `colors: paletteDark` or your own `colors`:
+only `dark` itself brings `paletteDark` by default.
 
 ## Series colours
 

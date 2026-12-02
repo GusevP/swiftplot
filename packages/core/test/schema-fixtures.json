@@ -146,6 +146,26 @@
       "props": {
         "data": [
           {
+            "c": "a",
+            "v": 2
+          },
+          {
+            "c": "b",
+            "v": 3
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "xAxis": false,
+        "yAxis": false,
+        "grid": false
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
             "k": "a",
             "v": 1
           },
@@ -216,7 +236,12 @@
         "label": "page",
         "value": "visits",
         "inner": 0.6,
-        "center": { "value": "8", "caption": "visits" }
+        "center": {
+          "value": "8",
+          "caption": "visits",
+          "color": "#c03",
+          "font": "Georgia, serif"
+        }
       }
     },
     {
@@ -306,6 +331,29 @@
         "x": "day",
         "y": "hour",
         "value": "n",
+        "legend": false
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          {
+            "day": "mon",
+            "hour": "9",
+            "n": 3
+          },
+          {
+            "day": "tue",
+            "hour": "9",
+            "n": 5
+          }
+        ],
+        "x": "day",
+        "y": "hour",
+        "value": "n",
+        "xAxis": false,
+        "grid": false,
         "legend": false
       }
     },
@@ -561,6 +609,87 @@
         },
         "bars": ["w"]
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a long name",
+            "v": 2
+          },
+          {
+            "c": "another long name",
+            "v": 3
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "xAxis": {
+          "label": "Name",
+          "rotate": -45
+        }
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          {
+            "x": "a",
+            "y": "p",
+            "v": 1
+          }
+        ],
+        "x": "x",
+        "y": "y",
+        "value": "v",
+        "xAxis": {
+          "rotate": 90
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "v": 2
+          },
+          {
+            "c": "b",
+            "v": -1
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "text": true,
+        "yAxis": false
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "s": "p",
+            "v": 2
+          },
+          {
+            "c": "a",
+            "s": "q",
+            "v": -1
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "horizontal": true,
+        "text": true,
+        "rules": [{ "x": 1 }]
+      }
     }
   ],
   "invalid": {
@@ -604,6 +733,48 @@
         "y": {
           "field": "a"
         }
+      }
+    },
+    "grid on a chart without axes": {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "grid": false
+      }
+    },
+    "an axis given as true": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": true
+      }
+    },
+    "horizontal on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "m": "jan",
+            "sales": 3
+          }
+        ],
+        "x": "m",
+        "bars": "sales",
+        "horizontal": true
+      }
+    },
+    "text on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "m": "jan",
+            "sales": 3
+          }
+        ],
+        "x": "m",
+        "bars": "sales",
+        "text": true
       }
     }
   }

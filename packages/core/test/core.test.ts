@@ -1,4 +1,4 @@
-import { afterEach, expect, expectTypeOf, test, vi } from 'vitest';
+import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import {
@@ -47,16 +47,28 @@ import {
   zone,
   zoom,
 } from '../src/index.js';
-import type { Axis, ChartRef, Col, Hover, Internals, Layout, Mark, Options } from '../src/index.js';
-import type { GlLayer } from '../src/types.js';
+import type {
+  Axis,
+  BarOptions,
+  ChartRef,
+  Col,
+  Hover,
+  Internals,
+  Layout,
+  Mark,
+  Options,
+} from '../src/index.js';
+import type { GlLayer, Span } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
-import { textWidth } from '../src/text.js';
+import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
 import {
   host,
+  uiHost,
+  other as framed,
   pixel,
   hover,
   touch,
@@ -218,6 +230,20 @@ test.each([
     expect(typeof (domain as unknown[])[0] === 'number' ? lo : hi).toBe(0);
   },
 );
+
+test('a fixed end that is not finite beside an open one takes the end of the data', () => {
+  expect(scale([Infinity, 'nice'], [13, 47])).toMatchObject({ lo: 13, hi: 50 });
+  expect(scale([NaN, 'data'], [13, 47])).toMatchObject({ lo: 13, hi: 47 });
+  let internals!: Internals;
+  plot(host(), {
+    ...frame,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [Infinity, 'nice'], label: '' },
+    marks: [line({ x: [2, 7], y: [13, 47], color: RED })],
+    use: [c => ((internals = c), { destroy() {} })],
+  });
+  expect(internals.domain().y).toEqual([13, 50]);
+});
 
 test('the open end stays finite when padding past a fixed end would overflow', () => {
   const M = Number.MAX_VALUE;
@@ -609,6 +635,51 @@ test('a flat series gets a domain with room around it', () => {
     hi: 7.5,
     ticks: [2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5],
   });
+});
+
+test('a fixed domain that is empty spans one unit, and an end that is not finite takes the other end', () => {
+  expect(scale([0, 0], [0, 0])).toMatchObject({ lo: 0, hi: 1 });
+  expect(scale([5, 5], [5, 5])).toMatchObject({ lo: 5, hi: 6 });
+  expect(scale([0, -Infinity], [0, -Infinity])).toMatchObject({ lo: 0, hi: 1 });
+  expect(scale([3, 1], [3, 1])).toMatchObject({ lo: 3, hi: 1 });
+  const { lo, hi } = scale([NaN, 5], [NaN, 5]);
+  expect([Number.isFinite(lo), Number.isFinite(hi), hi - lo]).toEqual([true, true, 1]);
+  for (const domain of [
+    [1e300, 1e300],
+    [Number.MAX_VALUE, Number.MAX_VALUE],
+    [-Number.MAX_VALUE, NaN],
+    [-Infinity, -Number.MAX_VALUE],
+  ] as [number, number][]) {
+    const { lo, hi } = scale(domain, domain);
+    expect([Number.isFinite(lo), Number.isFinite(hi), lo !== hi], String(domain)).toEqual([true, true, true]);
+  }
+});
+
+test('a chart on an empty or all-zero fixed domain shows zero to one and draws a bar of 0 on the baseline', () => {
+  const rects = vi.spyOn(Path2D.prototype, 'rect');
+  const dpr = devicePixelRatio;
+  for (const y of [bare([0, 0]), { domain: [0, 0] as [number, number], label: '' }]) {
+    rects.mockClear();
+    const { internals } = windowed({ y, marks: [bar({ x1: [1], x2: [4], y: [0], color: RED })] });
+    expect(internals.domain().y).toEqual([0, 1]);
+    expect(internals.yPx(0)).toBe(100);
+    expect(rects.mock.calls).toEqual([[10 * dpr, 100 * dpr, 30 * dpr, 0]]);
+  }
+  for (const domain of [
+    [0, Math.max(...([] as number[]))],
+    [NaN, 5],
+  ] as [number, number][]) {
+    const { internals } = windowed({ y: { domain, label: '' }, marks: [flat(0.5)] });
+    expect(internals.domain().y.every(Number.isFinite), String(domain)).toBe(true);
+    expect(internals.domain().y[1] - internals.domain().y[0], String(domain)).toBe(1);
+  }
+});
+
+test('a domain from data keeps its padding, and log() takes a fixed empty domain', () => {
+  expect(windowed({ y: bare() }).internals.domain().y).toEqual([0, 1]);
+  expect(windowed({ y: bare(), marks: [flat(0.5)] }).internals.domain().y).toEqual([0.25, 0.75]);
+  expect(scale('data', [5, 5])).toMatchObject({ lo: 2.5, hi: 7.5 });
+  expect(() => windowed({ y: log({ label: '', domain: [10, 10] }), marks: [flat(0.5)] })).not.toThrow();
 });
 
 test('marks replaced while the chart is too small to draw appear when it grows back', () => {
@@ -2971,7 +3042,7 @@ test('the last x tick label ends inside the right edge on a linear, a time and a
       marks: [],
       use: [c => ((chart = c), { destroy() {} })],
     });
-    expect(chart.xPx(value) + last.length * 3.5).toBeLessThanOrEqual(400);
+    expect(chart.xPx(value) + measured(getComputedStyle(el).fontFamily, last) / 2).toBeLessThanOrEqual(400);
     const root = el.firstElementChild!.getBoundingClientRect();
     expect(root.width).toBe(400);
     expect(textOf(el, last).getBoundingClientRect().right).toBeLessThanOrEqual(root.left + 400);
@@ -3085,7 +3156,7 @@ test('an automatic margin survives an undefined side and makes room for a long f
     x: { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [{ value: 0, label: long }] }) },
     use: [c => ((chart = c), { destroy() {} })],
   });
-  expect(chart.margin().left).toBeGreaterThanOrEqual(long.length * 3.5);
+  expect(chart.margin().left).toBeGreaterThanOrEqual(measured(getComputedStyle(el).fontFamily, long) / 2);
   expect(chart.margin().right).toBe(16);
   expect((el.firstElementChild as HTMLElement).style.visibility).toBe('');
 });
@@ -3490,7 +3561,8 @@ test('the legend follows its entries when they move under a pointer at rest', ()
 test('a long label on a tick part-way along the axis is kept inside the chart, and no further', () => {
   let chart!: Internals;
   const long = 'x'.repeat(40);
-  plot(host(), {
+  const el = host();
+  plot(el, {
     ...frame,
     width: 300,
     margin: undefined,
@@ -3509,7 +3581,7 @@ test('a long label on a tick part-way along the axis is kept inside the chart, a
     },
     use: [c => ((chart = c), { destroy() {} })],
   });
-  const leftEdge = chart.xPx(0.2) - (long.length * 3.5 + 4);
+  const leftEdge = chart.xPx(0.2) - (measured(getComputedStyle(el).fontFamily, long) / 2 + 4);
   expect(leftEdge).toBeGreaterThanOrEqual(-0.01);
   expect(leftEdge).toBeLessThan(1);
   expect(chart.margin().right).toBe(16);
@@ -3518,8 +3590,8 @@ test('a long label on a tick part-way along the axis is kept inside the chart, a
 test('two long labels close together on the axis are both kept inside the chart', () => {
   let chart!: Internals;
   const long = 'x'.repeat(140);
-  const half = long.length * 3.5 + 4;
   const el = host();
+  const half = measured(getComputedStyle(el).fontFamily, long) / 2 + 4;
   plot(el, {
     ...frame,
     width: 1000,
@@ -4603,7 +4675,10 @@ const blank = {
   margin: { top: 0, right: 0, bottom: 0, left: 0 },
   frame: 'blank' as const,
 };
-const labelled = (labels: { x: number; y: number; text: string }[], extra: Partial<Mark> = {}): Mark => ({
+const labelled = (
+  labels: { x: number; y: number; text: string; scale?: number }[],
+  extra: Partial<Mark> = {},
+): Mark => ({
   type: 'labelled',
   color: RED,
   options: { labels },
@@ -4702,13 +4777,13 @@ test('a donut holds its own text or one of its total in the centre, and redraws 
 
 test('the centre text outranks a slice label it would cover, and is drawn over a pie with no hole', () => {
   const marks = (center?: string) => [arcs({ values: [1, 1], colors: [RED, BLUE], text: true, center })];
-  const plain = host();
+  const plain = uiHost();
   plot(plain, { ...pie, width: 300, height: 300, marks: marks() });
   expect(labelsOf(plain).map(d => d.textContent)).toEqual(['50%', '50%']);
-  const short = host();
+  const short = uiHost();
   plot(short, { ...pie, width: 300, height: 300, marks: marks('All') });
   expect(labelsOf(short).map(d => d.textContent)).toEqual(['All', '50%', '50%']);
-  const wide = host();
+  const wide = uiHost();
   plot(wide, { ...pie, width: 300, height: 300, marks: marks('wide enough to cover both') });
   expect(labelsOf(wide).map(d => d.textContent)).toEqual(['wide enough to cover both']);
 });
@@ -4793,6 +4868,293 @@ test('a donut centre with a caption drops a share either line covers, and is lef
   expect(texts({ value: '7', caption: 'users' }, 0)).toEqual(['50%', '50%']);
   expect(texts('7', 0.1)).toEqual(['7', '50%', '50%']);
   expect(texts({ value: '7' }, 0)).toEqual(['7', '50%', '50%']);
+});
+
+test("a donut centre's caption is in the theme's muted colour and its value in its own colour, following update", () => {
+  const el = host();
+  const ring = (center: Centre) => arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center });
+  const muted = { ...light, muted: '#123456' };
+  const chart = plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    theme: muted,
+    marks: [ring({ value: '7', caption: 'users' })],
+  });
+  const colours = () => labelsOf(el).map(d => [d.textContent, d.style.color]);
+  expect(colours()).toEqual([
+    ['7', ''],
+    ['users', 'rgb(18, 52, 86)'],
+  ]);
+  chart.update({
+    theme: { ...light, muted: '#654321' },
+    marks: [ring({ value: '7', caption: 'users', color: RED })],
+  });
+  expect(colours()).toEqual([
+    ['7', 'rgb(255, 0, 0)'],
+    ['users', 'rgb(101, 67, 33)'],
+  ]);
+  chart.update({ marks: [ring({ value: '7', color: BLUE })] });
+  expect(colours()).toEqual([['7', 'rgb(0, 0, 255)']]);
+});
+
+test("a donut centre's font sets the value's family, the caption keeping the chart's", () => {
+  const el = uiHost();
+  const ring = (center: Centre) => arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center });
+  const chart = plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [ring({ value: '7', caption: 'users', font: 'serif' })],
+  });
+  const families = () => labelsOf(el).map(d => [d.textContent, getComputedStyle(d).fontFamily]);
+  const own = getComputedStyle(el).fontFamily;
+  expect(families()).toEqual([
+    ['7', 'serif'],
+    ['users', own],
+  ]);
+  chart.update({ marks: [ring({ value: '7', font: 'serif' })] });
+  expect(families()).toEqual([['7', 'serif']]);
+  chart.update({ marks: [ring({ value: '7', caption: 'users' })] });
+  expect(families()).toEqual([
+    ['7', own],
+    ['users', own],
+  ]);
+});
+
+test("a donut centre's value is fitted in its own font, digits measured too, against the chart", ({
+  skip,
+}) => {
+  // The chart's font estimates digits at 7 px; a family whose digits measure a glyph away from that decides the fit.
+  const digits = '1234567890'.repeat(3);
+  const est = (digits.length * 7 * 18) / 12;
+  const family = ['monospace', 'serif', 'cursive'].find(f => Math.abs(measured(f, digits, 18) - est) >= 11);
+  if (!family) return skip('no generic family measures digits a glyph away from the estimate here');
+  const own = measured(family, digits, 18);
+  const width = Math.round((own + est) / 2);
+  const shown = (font?: string) => {
+    const el = uiHost();
+    plot(el, {
+      ...pie,
+      width,
+      height: 300,
+      marks: [
+        arcs({
+          values: [1, 1],
+          colors: [RED, BLUE],
+          inner: 0.6,
+          center: { value: digits, caption: 'users', font },
+        }),
+      ],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  const both = [digits, 'users'];
+  expect([shown(), shown(family)]).toEqual(own > est ? [both, []] : [[], both]);
+});
+
+test('a donut centre with a caption fits against the chart, past the plot, with the margin on either side', () => {
+  const ring = (value: string) =>
+    arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center: { value, caption: 'users' } });
+  const sized = (px: number) => {
+    let s = 'w';
+    while (textWidth(s) * 1.5 < px) s += 'w';
+    return s;
+  };
+  const texts = (value: string, margin: { left: number; right: number }) => {
+    const el = uiHost();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      margin: { top: 0, bottom: 0, ...margin },
+      marks: [ring(value)],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  // The plot is 220 wide and its centre 130 from one edge of the chart, 170 from the other.
+  const [fits, over] = [sized(240), sized(265)];
+  for (const margin of [
+    { left: 60, right: 20 },
+    { left: 20, right: 60 },
+  ]) {
+    expect(texts(fits, margin), JSON.stringify(margin)).toEqual([fits, 'users']);
+    expect(texts(over, margin), JSON.stringify(margin)).toEqual([]);
+  }
+  const even = sized(270);
+  expect(texts(even, { left: 30, right: 30 })).toEqual([even, 'users']);
+});
+
+test("a scaled label's box is as tall as its text, so a label under it is dropped", () => {
+  const texts = (scale: number) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [
+        labelled([
+          { x: 150, y: 100, text: 'big', scale },
+          { x: 150, y: 120, text: 'under' },
+        ]),
+      ],
+    });
+    return labelsOf(el).map(d => [d.textContent, parseFloat(d.style.top), parseFloat(d.style.lineHeight)]);
+  };
+  expect(texts(1)).toEqual([
+    ['big', 92, 16],
+    ['under', 112, 16],
+  ]);
+  expect(texts(3)).toEqual([['big', 76, 48]]);
+
+  // A share whose box sits in the band only the scaled value's box covers, 27 px above the centre.
+  const outer = 150;
+  const far = (0.2 * outer + outer) / 2;
+  const share = Math.acos(27 / far) / Math.PI;
+  const wide = (() => {
+    let s = 'w';
+    while (textWidth(s) * 1.5 < 2 * far * Math.sin(share * Math.PI) + 40) s += 'w';
+    return s;
+  })();
+  const donut = (value: string) => {
+    const el = uiHost();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [
+        arcs({
+          values: [share, 1 - share],
+          colors: [RED, BLUE],
+          inner: 0.2,
+          text: () => 'it',
+          center: { value, caption: 'users' },
+        }),
+      ],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  expect(donut('7')).toEqual(['7', 'users', 'it', 'it']);
+  expect(donut(wide)).toEqual([wide, 'users', 'it']);
+});
+
+/** A Figtree face twice as wide, added but not loaded, and a width between value at 18px in it and in monospace. */
+async function wideCentre(value: string) {
+  const name = `Centre${Math.random().toString(36).slice(2)}`;
+  const wide = { sizeAdjust: '200%' } as FontFaceDescriptors;
+  const face = new FontFace(name, `url(${FIGTREE})`, wide);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), wide);
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const [late, fallback] = [measured(`${name}Probe`, value, 18), measured('monospace', value, 18)];
+  expect(late).toBeGreaterThan(fallback + 10);
+  return { name, face, width: Math.round((late + fallback) / 2) };
+}
+
+test("once a web font set as the centre value's own has loaded, the centre is fitted again in it", async () => {
+  const value = 'eight chars';
+  const { name, face, width } = await wideCentre(value);
+
+  const el = uiHost();
+  plot(el, {
+    ...pie,
+    width,
+    height: 300,
+    marks: [
+      arcs({
+        values: [1, 1],
+        colors: [RED, BLUE],
+        inner: 0.6,
+        center: { value, caption: 'c', font: `${name}, monospace` },
+      }),
+    ],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
+});
+
+test('a web font the centre value first asks for in update() fits the centre again once it has loaded', async () => {
+  const value = 'eight chars';
+  const { name, face, width } = await wideCentre(value);
+
+  const donut = (font?: string) =>
+    arcs({
+      values: [1, 1],
+      colors: [RED, BLUE],
+      inner: 0.6,
+      center: { value, caption: 'c', ...(font && { font }) },
+    });
+  const el = uiHost();
+  const chart = plot(el, {
+    ...pie,
+    width: width,
+    height: 300,
+    marks: [donut('monospace')],
+  });
+  await document.fonts.ready;
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+
+  chart.update({ marks: [donut(`${name}, monospace`)] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
+});
+
+test('a value in another subset of the same family fits the centre again once that subset has loaded', async () => {
+  const name = `Subset${Math.random().toString(36).slice(2)}`;
+  const upper = new FontFace(name, `url(${FIGTREE})`, { unicodeRange: 'U+0000-0060' });
+  const lower = new FontFace(name, `url(${FIGTREE})`, {
+    unicodeRange: 'U+0061-007A',
+    sizeAdjust: '200%',
+  } as FontFaceDescriptors);
+  for (const face of [upper, lower]) {
+    document.fonts.add(face);
+    onTestFinished(() => void document.fonts.delete(face));
+  }
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), {
+    sizeAdjust: '200%',
+  } as FontFaceDescriptors);
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const value = 'eight chars';
+  const [late, fallback] = [measured(`${name}Probe`, value, 18), measured('monospace', value, 18)];
+  expect(late).toBeGreaterThan(fallback + 10);
+
+  const donut = (v: string) =>
+    arcs({
+      values: [1, 1],
+      colors: [RED, BLUE],
+      inner: 0.6,
+      center: { value: v, caption: 'c', font: `${name}, monospace` },
+    });
+  const el = uiHost();
+  const chart = plot(el, {
+    ...pie,
+    width: Math.round((late + fallback) / 2),
+    height: 300,
+    marks: [donut('EIGHT')],
+  });
+  await upper.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['EIGHT', 'c']);
+  expect(lower.status).toBe('unloaded');
+
+  chart.update({ marks: [donut(value)] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+  await lower.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
 });
 
 test('a funnel narrows stage by stage, names its stages and answers for the one under the pointer', () => {
@@ -5865,7 +6227,7 @@ test('bars are rounded at their value end and blended alike on the canvas and on
   expect(pixel(ringed, 60, 50)).toEqual(RED_PIXEL);
 });
 
-test('below the baseline a fade and a blend still run from the value end to the baseline', () => {
+test('below the baseline or on a reversed axis a fade and a blend still run from the value end to the baseline', () => {
   const el = host();
   plot(el, {
     ...frame,
@@ -5877,16 +6239,22 @@ test('below the baseline a fade and a blend still run from the value end to the 
   expect(pixel(el, 50, 97)[3]).toBeGreaterThan(235);
 
   const fill = gradient(RED, BLUE);
-  const [small, large] = [host(), host()];
-  const axes = { ...frame, x: bare([0, 10]), y: bare([-1, 0]) };
-  plot(small, { ...axes, marks: [bar({ x1: [2], x2: [8], y: [-1], color: RED, fill })] });
-  plot(large, { ...axes, marks: [bar({ x1: padded(2), x2: padded(8), y: padded(-1), color: RED, fill })] });
-  for (const [painted, nth] of [
-    [small, 0],
-    [large, 1],
+  for (const [domain, v, end] of [
+    [[-1, 0], -1, 97],
+    [[0, -1], -1, 3],
+    [[1, 0], 1, 97],
   ] as const) {
-    expect(pixel(painted, 50, 97, nth)[0]).toBeGreaterThan(235);
-    expect(pixel(painted, 50, 3, nth)[2]).toBeGreaterThan(235);
+    const [small, large] = [host(), host()];
+    const axes = { ...frame, x: bare([0, 10]), y: bare([...domain]) };
+    plot(small, { ...axes, marks: [bar({ x1: [2], x2: [8], y: [v], color: RED, fill })] });
+    plot(large, { ...axes, marks: [bar({ x1: padded(2), x2: padded(8), y: padded(v), color: RED, fill })] });
+    for (const [painted, nth] of [
+      [small, 0],
+      [large, 1],
+    ] as const) {
+      expect([domain, nth, pixel(painted, 50, end, nth)[0]! > 235]).toEqual([domain, nth, true]);
+      expect([domain, nth, pixel(painted, 50, 100 - end, nth)[2]! > 235]).toEqual([domain, nth, true]);
+    }
   }
 });
 
@@ -6130,6 +6498,72 @@ const themed = (theme?: Options['theme']) => {
   hover(el, 60, 60);
   return { drawn, read, views };
 };
+
+test('grid: false leaves out the grid lines and keeps the tick marks and labels; an update brings them back', () => {
+  const el = host();
+  let chart!: Internals;
+  const drawn = plot(el, {
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 20, left: 20 },
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ x: [0, 10], y: [0.2, 0.2], color: RED })],
+    grid: false,
+    use: [c => ((chart = c), { destroy() {} })],
+  });
+  const read = () => ({
+    grid: pixel(el, 60, Math.round(chart.yPx(0.5))),
+    tick: pixel(el, Math.round(chart.xPx(5)), 102),
+    labels: [...el.querySelectorAll('div')].map(d => d.textContent).filter(t => t === '5' || t === '0.5'),
+  });
+  const ticked = { tick: [...channels(light.muted), 255], labels: ['5', '0.5'] };
+  expect(read()).toEqual({ grid: [0, 0, 0, 0], ...ticked });
+  drawn.update({ grid: undefined });
+  expect(read()).toEqual({ grid: [...channels(light.grid), 255], ...ticked });
+  drawn.update({ grid: false });
+  expect(read().grid).toEqual([0, 0, 0, 0]);
+});
+
+test('an axis given hidden draws no ticks, tick text or grid lines and keeps the bounds it has shown', () => {
+  const el = host();
+  let chart!: Internals;
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const axes = (hidden?: boolean) => ({
+    x: { domain: 'nice' as const, label: '', hidden },
+    y: { domain: 'nice' as const, label: '', hidden },
+  });
+  const drawn = plot(el, {
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 20, left: 20 },
+    ...axes(),
+    marks: [line({ x: [0, 9.3], y: [0.2, 0.93], color: RED })],
+    onLayout,
+    use: [c => ((chart = c), { destroy() {} })],
+  });
+  const { x, y } = onLayout.mock.lastCall![0];
+  const [across, up] = [x!.ticks[1]!.value, y!.ticks[1]!.value];
+  const read = () => ({
+    grid: pixel(el, 100, Math.round(chart.yPx(up))),
+    tick: pixel(el, Math.round(chart.xPx(across)), 102),
+    text: [...el.querySelectorAll('div')].filter(d => d.textContent && !d.children.length).length,
+    domains: [onLayout.mock.lastCall![0].x!.domain, onLayout.mock.lastCall![0].y!.domain],
+  });
+  const shown = read();
+  expect(shown).toMatchObject({
+    grid: [...channels(light.grid), 255],
+    tick: [...channels(light.muted), 255],
+  });
+  expect(shown.text).toBeGreaterThan(4);
+  expect(shown.domains).toEqual([
+    [0, 10],
+    [0.2, 1],
+  ]);
+  drawn.update(axes(true));
+  expect(read()).toEqual({ grid: [0, 0, 0, 0], tick: [0, 0, 0, 0], text: 0, domains: shown.domains });
+  expect(onLayout.mock.lastCall![0].y!.ticks).toEqual([]);
+});
 
 test('a theme colours the grid, the tick marks, the axis and legend text and the tooltip', () => {
   const { read } = themed(dark);
@@ -8990,6 +9424,172 @@ function rejectsArrangedBounds() {
 }
 void rejectsArrangedBounds;
 
+test('the same columns dodged or stacked with horizontal draw the upright bars turned onto a band y, rounded at the value end', () => {
+  const [cats, a, b] = [
+    [0, 1],
+    [0.6, -0.4],
+    [0.3, 0.2],
+  ];
+  const band: Axis = { domain: [-0.5, 1.5], label: '' };
+  const value: Axis = { domain: [-1, 1], label: '' };
+  for (const way of [{ dodge: 'd' }, { stack: 's' }]) {
+    const drawn = (horizontal: boolean) => {
+      const el = host();
+      const series = (v: number[], color: string) =>
+        bar({
+          ...(horizontal ? { x: v, y: cats } : { x: cats, y: v }),
+          color,
+          radius: 6,
+          horizontal,
+          ...way,
+        } as BarOptions);
+      plot(el, {
+        ...frame,
+        x: horizontal ? value : band,
+        y: horizontal ? band : value,
+        marks: [series(a, RED), series(b, BLUE)],
+      });
+      return el;
+    };
+    const [upright, lying] = [drawn(false), drawn(true)];
+    expect([way, pixel(upright, 5, 19)[3], pixel(upright, 5, 20)[3], pixel(upright, 5, 49)]).toEqual([
+      way,
+      0,
+      0,
+      RED_PIXEL,
+    ]);
+    const points = [
+      [5, 19],
+      [5, 20],
+      [5, 49],
+    ];
+    for (let x = 2; x < 100; x += 5) for (let y = 2; y < 100; y += 5) points.push([x, y]);
+    for (const [x, y] of points) {
+      expect([way, x, y, pixel(lying, 99 - y!, 99 - x!)]).toEqual([way, x, y, pixel(upright, x!, y!)]);
+    }
+  }
+});
+
+test('a gap comes off the height of lying dodged bars, the far edge of each', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [-0.5, 0.5], label: '' },
+    marks: [RED, BLUE].map(color => bar({ x: [1], y: [0], dodge: 'd', gap: 2, horizontal: true, color })),
+  });
+  expect([47, 48, 49, 50, 87, 88].map(y => pixel(el, 50, y))).toEqual([
+    BLUE_PIXEL,
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    RED_PIXEL,
+    RED_PIXEL,
+    [0, 0, 0, 0],
+  ]);
+});
+
+test('an upright dodge named lying:d and a lying dodge named d are laid out apart, each on its own axis', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 0.5], label: '' },
+    y: { domain: [-0.5, 0.5], label: '' },
+    marks: [
+      bar({ x: [0], y: [0.5], dodge: 'lying:d', color: RED }),
+      bar({ x: [0.5], y: [0], dodge: 'd', horizontal: true, color: BLUE }),
+    ],
+  });
+  expect([pixel(el, 20, 25), pixel(el, 75, 75), pixel(el, 20, 75)]).toEqual([
+    RED_PIXEL,
+    BLUE_PIXEL,
+    [0, 0, 0, 0],
+  ]);
+});
+
+test('a lying dodged or stacked bar answers hit, row and select for the bar under the pointer', () => {
+  const cases = [
+    [{ dodge: 'd' }, [30, 15], { x: 0.6, y: 1.2 }, [15, 65]],
+    [{ stack: 's' }, [50, 25], { x: 0.8, y: 1, value: 0.6 }, [55, 75]],
+  ] as const;
+  for (const [way, [px, py], hit, dimmed] of cases) {
+    const onClick = vi.fn();
+    const series = (v: number[], color: string, label: string) =>
+      bar({ x: v, y: [0, 1], horizontal: true, color, label, ...way } as BarOptions);
+    const marks = [series([0.4, 0.2], RED, 'A'), series([0.3, 0.6], BLUE, 'B')];
+    const { el, internals } = windowed({
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [-0.5, 1.5], label: '' },
+      marks,
+      onClick,
+      dim: 0.3,
+      selected: [{ id: 'B', rows: [1] }],
+    });
+    expect([pixel(el, px, py), pixel(el, px, 5)]).toEqual([BLUE_PIXEL, INK]);
+    expect(pixel(el, dimmed[0], dimmed[1])).not.toEqual(BLUE_PIXEL);
+    expect(internals.row(internals.marks()[1]!, 1)).toMatchObject({ row: 1, px, py, ...hit });
+    click(el, px, py);
+    expect(onClick.mock.calls[0]![0]).toMatchObject({ mark: marks[1], row: 1, ...hit });
+  }
+});
+
+test('a bar given four bounds and horizontal reports its value end on x, as a lying bar', () => {
+  for (const [horizontal, hit] of [
+    [true, { x: 8, y: 0.5 }],
+    [false, { x: 5, y: 0.6 }],
+  ] as const) {
+    const onClick = vi.fn();
+    const { el } = windowed({
+      marks: [bar({ x1: [2], x2: [8], y1: [0.4], y2: [0.6], horizontal, color: RED })],
+      onClick,
+    });
+    click(el, 50, 50);
+    expect(onClick.mock.calls[0]![0]).toMatchObject({ row: 0, ...hit });
+  }
+});
+
+test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, with negative and missing values, on y either way', () => {
+  const anchors = {
+    dodge: [
+      [40, 55, RED_PIXEL],
+      [40, 45, [0, 0, 0, 0]],
+      [35, 17, BLUE_PIXEL],
+    ],
+    stack: [
+      [40, 45, RED_PIXEL],
+      [35, 30, BLUE_PIXEL],
+      [90, 30, [0, 0, 0, 0]],
+    ],
+  } as const;
+  for (const [way, y] of [
+    [{ dodge: 'd' }, [-1, 3]],
+    [{ stack: 's' }, [-1, 3]],
+    [{ dodge: 'd' }, [3, -1]],
+    [{ stack: 's' }, [3, -1]],
+  ] as const) {
+    const draw = (col: (...first: number[]) => Col) => {
+      const el = host();
+      const series = (v: number[], color: string) =>
+        bar({ x: col(...v), y: col(0, 1, 2), horizontal: true, gap: 2, color, ...way } as BarOptions);
+      plot(el, {
+        ...frame,
+        x: { domain: [-1, 1], label: '' },
+        y: { domain: [...y], label: '' },
+        marks: [series([0.6, -0.4, NaN], RED), series([0.3, NaN, -0.5], BLUE)],
+      });
+      return el;
+    };
+    const [small, large] = [draw((...v) => v), draw(padded)];
+    expect(large.querySelectorAll('canvas')[1]!.style.display).toBe('');
+    for (const [x, at, ink] of anchors['dodge' in way ? 'dodge' : 'stack']) {
+      const py = y[0] < y[1] ? at : 99 - at;
+      expect([way, x, py, pixel(small, x, py), pixel(large, x, py, 1)]).toEqual([way, x, py, ink, ink]);
+    }
+    for (let x = 2; x < 100; x += 5)
+      for (let py = 2; py < 100; py += 5)
+        expect([way, x, py, pixel(large, x, py, 1)]).toEqual([way, x, py, pixel(small, x, py)]);
+  }
+});
+
 test('update() with equal options keeps the laid-out marks, and hiding and showing frees what it lays out again', () => {
   const rows = 10_000;
   const [x, y] = [Float64Array.from({ length: rows }, (_, i) => i), new Float64Array(rows).fill(1)];
@@ -9382,7 +9982,7 @@ test('a rule draws its text wholly inside the plot or not at all, in either dire
     { mark: { x: 2 }, text: 'now', shown: true },
   ] as const;
   for (const c of cases) {
-    const el = host();
+    const el = uiHost();
     const [width, height] = ['width' in c ? c.width : 100, 'height' in c ? c.height : 100];
     const margin = 'margin' in c ? c.margin : ZONED.margin;
     plot(el, { ...RULED, width, height, margin, marks: [rule({ ...c.mark, color: BLUE, text: c.text })] });
@@ -9774,7 +10374,7 @@ test('a log x of base below 1 widens its right margin to fit the label at its ri
     use: [c => ((chart = c), { destroy() {} })],
   });
   const last = '1000.000000 kg';
-  expect(chart.xPx(-3) + last.length * 3.5).toBeLessThanOrEqual(400);
+  expect(chart.xPx(-3) + measured(getComputedStyle(el).fontFamily, last) / 2).toBeLessThanOrEqual(400);
   const root = el.firstElementChild!.getBoundingClientRect();
   expect(textOf(el, last).getBoundingClientRect().right).toBeLessThanOrEqual(root.left + 400);
 });
@@ -13226,6 +13826,8 @@ test('scale defaults to the window devicePixelRatio when toBlob is called', asyn
 
 test('a rotated y-axis title runs up the left edge, from bottom to top', async () => {
   const el = host();
+  // A serif default, as on Linux, inks the dots nearly as much as the letters.
+  el.style.fontFamily = 'sans-serif';
   const chart = plot(el, {
     width: 300,
     height: 240,
@@ -13580,3 +14182,1267 @@ test.each(['first', 'second'] as const)(
     expect((await decode(b)).at(50, 50)).toEqual(gone === 'first' ? RED_PIXEL : BLUE_PIXEL);
   },
 );
+
+/** Text at least `px` wide in the host's font, unique by its lead. */
+const wideLabel = (lead: string, px: number) => {
+  let s = lead;
+  while (textWidth(s) < px) s += ' wide';
+  return s;
+};
+const xTicksIn = (el: HTMLElement, names: readonly string[]) =>
+  [...el.querySelectorAll('div')].filter(d => !d.children.length && names.includes(d.textContent!));
+const rotatedBand = (rotate: number | undefined, extra: Partial<Options> = {}) => {
+  const el = host();
+  const categories = Array.from({ length: 12 }, (_, i) => wideLabel(`c${i}`, 60));
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const chart = plot(el, {
+    width: 600,
+    height: 400,
+    x: { ...band({ label: '', categories }), ...(rotate !== undefined && { rotate }) },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+    onLayout,
+    ...extra,
+  });
+  return { el, chart, categories, ticks: xTicksIn(el, categories), layout: () => onLayout.mock.lastCall![0] };
+};
+
+test('xAxis rotate turns every tick label and shows all the categories the unrotated axis thinned', () => {
+  const flat = rotatedBand(undefined);
+  expect(flat.ticks.length).toBeLessThan(12);
+  for (const deg of [-45, -90, 45]) {
+    const { ticks } = rotatedBand(deg);
+    expect(ticks).toHaveLength(12);
+    for (const t of ticks) expect(t.style.transform).toContain(`rotate(${deg}deg)`);
+  }
+});
+
+test('a rotate of 0 or none draws the axis text as before', () => {
+  const html = (rotate?: number) => rotatedBand(rotate).el.firstElementChild!.children[1]!.innerHTML;
+  expect(html(0)).toBe(html(undefined));
+  const { ticks } = rotatedBand(0);
+  expect(ticks.length).toBeGreaterThan(1);
+  for (const t of ticks) expect(t.style.transform).toBe('translate(-50%, 0px)');
+});
+
+test('rotated tick labels grow the bottom margin when it is not given, stay inside the chart, and a given one is exact', () => {
+  for (const deg of [-90, -45, 45]) {
+    const { el, ticks, layout } = rotatedBand(deg);
+    const { height, margin } = layout();
+    expect(margin.bottom).toBeGreaterThan(60);
+    for (const t of ticks) {
+      const r = boxIn(el, t);
+      expect(r.top).toBeGreaterThanOrEqual(height - margin.bottom);
+      expect(r.bottom).toBeLessThanOrEqual(height);
+      expect(r.left).toBeGreaterThanOrEqual(0);
+      expect(r.right).toBeLessThanOrEqual(600);
+    }
+  }
+  const given = { top: 10, right: 10, bottom: 30, left: 40 };
+  expect(rotatedBand(-45, { margin: given }).layout().margin).toEqual(given);
+});
+
+test('a short first category beside a long second one keeps every rotated label inside the chart', () => {
+  const long = wideLabel('long', 200);
+  const short = Array.from({ length: 10 }, (_, i) => `c${i}`);
+  for (const [rotate, categories] of [
+    [-45, ['A', long, ...short]],
+    [45, [...short, long, 'A']],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      width: 600,
+      height: 400,
+      x: { ...band({ label: '', categories }), rotate },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const ticks = xTicksIn(el, categories);
+    expect(ticks).toHaveLength(12);
+    for (const t of ticks) {
+      const r = boxIn(el, t);
+      expect(r.left, t.textContent!).toBeGreaterThanOrEqual(0);
+      expect(r.right, t.textContent!).toBeLessThanOrEqual(600);
+    }
+  }
+});
+
+test('a long rotated end label reaches inward from its own tick and leaves every slot standing', () => {
+  const long = wideLabel('long', 340);
+  const short = Array.from({ length: 11 }, (_, i) => `c${i}`);
+  for (const [rotate, categories] of [
+    [-45, [...short, long]],
+    [45, [long, ...short]],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      width: 600,
+      height: 400,
+      x: { ...band({ label: '', categories }), rotate },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const ticks = xTicksIn(el, categories);
+    expect(ticks.map(t => t.textContent)).toEqual(categories);
+    for (const t of ticks) {
+      const r = boxIn(el, t);
+      expect(r.left, t.textContent!).toBeGreaterThanOrEqual(0);
+      expect(r.right, t.textContent!).toBeLessThanOrEqual(600);
+    }
+  }
+});
+
+test('under a window a rotated edge label is dropped only when its turned text leaves the chart', () => {
+  const categories = Array.from({ length: 20 }, (_, i) => `${'W'.repeat(8)}${i}`);
+  for (const rotate of [-45, 45, -90]) {
+    let shown = 0;
+    let nearest = Infinity;
+    for (let s = 0; s < 1; s += 0.1) {
+      const el = host();
+      plot(el, {
+        width: 400,
+        height: 300,
+        margin: { top: 0, right: 0, bottom: 20, left: 0 },
+        x: { ...band({ label: '', categories }), rotate },
+        y: { domain: [0, 1], label: '' },
+        view: { x: [4.6 + s, 9.6 + s] },
+        marks: [],
+      });
+      const ticks = xTicksIn(el, categories);
+      shown += ticks.length;
+      for (const t of ticks) {
+        const r = boxIn(el, t);
+        nearest = Math.min(nearest, r.left);
+        expect(r.left, `${rotate} ${t.textContent}`).toBeGreaterThanOrEqual(0);
+        expect(r.right, `${rotate} ${t.textContent}`).toBeLessThanOrEqual(400);
+      }
+    }
+    expect(shown).toBeGreaterThan(0);
+    if (rotate === -90) expect(nearest).toBeLessThan(textWidth(categories[0]!) / 2 - 8);
+  }
+});
+
+test('a long rotated tick never reaches the axis title', () => {
+  for (const rotate of [-90, -45]) {
+    const el = host();
+    const long = wideLabel('long', 160);
+    plot(el, {
+      width: 400,
+      height: 400,
+      x: { ...band({ label: 'Region', categories: ['a', long] }), rotate },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const [tick] = xTicksIn(el, [long]);
+    const title = [...el.querySelectorAll('div')].find(d => d.textContent === 'Region')!;
+    const [a, b] = [tick!, title].map(e => e.getBoundingClientRect());
+    expect(a!.bottom).toBeLessThanOrEqual(b!.top);
+  }
+});
+
+test('a linear and a time axis rotate their tick labels too', () => {
+  for (const x of [
+    { domain: [0, 100] as [number, number], label: '' },
+    time({ label: '', domain: [Date.UTC(2024, 0, 1), Date.UTC(2024, 11, 1)] }),
+  ]) {
+    const el = host();
+    plot(el, {
+      width: 400,
+      height: 300,
+      x: { ...x, rotate: -45 },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+    });
+    const turned = [...el.querySelectorAll('div')].filter(d => d.style.transform.includes('rotate(-45deg)'));
+    expect(turned.length).toBeGreaterThan(1);
+  }
+});
+
+test('a rotate outside -90 to 90 throws, from plot() and from update(), which then changes nothing', () => {
+  const options = (rotate: number): Options => ({ ...frame, x: { ...frame.x, rotate }, marks: [] });
+  for (const rotate of [91, -91, NaN, Infinity])
+    expect(() => plot(host(), options(rotate))).toThrow('rotate takes -90 to 90');
+  const el = host();
+  const chart = plot(el, options(-90));
+  const before = el.innerHTML;
+  expect(() => chart.update({ x: { ...frame.x, rotate: 120 } })).toThrow('rotate takes -90 to 90');
+  expect(el.innerHTML).toBe(before);
+});
+
+test('toBlob draws a rotated tick label where the DOM shows it, turned the same way', async () => {
+  const el = host();
+  const long = wideLabel('far', 80);
+  const chart = plot(el, {
+    width: 400,
+    height: 300,
+    x: { ...band({ label: '', categories: ['a', long] }), rotate: -45 },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const r = boxIn(el, xTicksIn(el, [long])[0]!);
+  const [w, h] = [r.right - r.left, r.bottom - r.top];
+  const inkIn = (x0: number, y0: number, x1: number, y1: number) =>
+    inBox(png, {
+      left: r.left + w * x0,
+      top: r.top + h * y0,
+      right: r.left + w * x1,
+      bottom: r.top + h * y1,
+    }).filter(inky).length;
+  // Text rising to the right fills the box's bottom-left and top-right corners and leaves the other two empty.
+  expect(inkIn(0, 0.75, 0.25, 1)).toBeGreaterThan(0);
+  expect(inkIn(0.75, 0, 1, 0.25)).toBeGreaterThan(0);
+  expect(inkIn(0, 0, 0.25, 0.25)).toBe(0);
+  expect(inkIn(0.75, 0.75, 1, 1)).toBe(0);
+  expect(inkIn(0.4, 0.4, 0.6, 0.6)).toBeGreaterThan(0);
+});
+
+const barLabels = (el: HTMLElement) =>
+  labelsOf(el).map(d => {
+    const l = parseFloat(d.style.left);
+    return {
+      text: d.textContent,
+      mid: Math.round(l + parseFloat(d.style.width) / 2),
+      left: Math.round(l * 10) / 10,
+      top: parseFloat(d.style.top),
+      color: d.style.color,
+    };
+  });
+const WHITE_TEXT = 'rgb(255, 255, 255)';
+
+test('bar text labels each upright bar above its end, a negative one below and a zero one at the baseline', () => {
+  const el = host();
+  const seen: [number, number][] = [];
+  plot(el, {
+    ...frame,
+    y: { domain: [-2, 2], label: '' },
+    marks: [
+      bar({
+        x1: [1, 4, 7],
+        x2: [3, 6, 9],
+        y: [1, -1, 0],
+        color: RED,
+        text: (i, v) => (seen.push([i, v]), `${i}:${v}`),
+      }),
+    ],
+  });
+  expect(seen).toEqual([
+    [0, 1],
+    [1, -1],
+    [2, 0],
+  ]);
+  expect(barLabels(el).map(({ text, mid, top }) => [text, mid, top])).toEqual([
+    ['0:1', 20, 9],
+    ['2:0', 80, 34],
+    ['1:-1', 50, 75],
+  ]);
+
+  const none = host();
+  plot(none, { ...frame, marks: [bar({ x1: [1], x2: [3], y: [0.5], color: RED })] });
+  expect(labelsOf(none)).toHaveLength(0);
+});
+
+test('a label on the tallest bar under a tight domain and a given top margin is drawn inside its end in white', () => {
+  const el = uiHost();
+  plot(el, { ...frame, marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => 'top' })] });
+  expect(barLabels(el)).toEqual([
+    {
+      text: 'top',
+      mid: 50,
+      left: Math.round((50 - textWidth('top') / 2) * 10) / 10,
+      top: 0,
+      color: WHITE_TEXT,
+    },
+  ]);
+});
+
+const plotted = (el: HTMLElement, options: Options) => {
+  let chart!: Internals;
+  plot(el, { ...options, use: [(c: Internals) => ((chart = c), { destroy() {} })] });
+  return chart;
+};
+
+test('a label on the tallest bar under a default top margin sits above it, the margin grown by one label box', () => {
+  const sized = { width: 100, height: 100, x: frame.x, y: frame.y };
+  const plain = plotted(host(), { ...sized, marks: [bar({ x1: [4], x2: [6], y: [1], color: RED })] });
+  const el = host();
+  const chart = plotted(el, {
+    ...sized,
+    marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => 'top' })],
+  });
+  const top = chart.margin().top;
+  expect(top).toBe(plain.margin().top + 16);
+  const [label] = barLabels(el);
+  expect(label).toMatchObject({ text: 'top', top: top - 16, color: '' });
+  expect(pixel(el, label!.mid, top + 1)).toEqual([255, 0, 0, 255]);
+  expect(pixel(el, label!.mid, top - 1)).not.toEqual([255, 0, 0, 255]);
+});
+
+test('a label on a negative bar at the bottom of the domain is drawn inside its end, off the x tick text', () => {
+  const el = host();
+  const chart = plotted(el, {
+    width: 100,
+    height: 100,
+    x: frame.x,
+    y: { domain: [-2, 2], label: '' },
+    marks: [bar({ x1: [3], x2: [7], y: [-2], color: RED, text: () => 'low' })],
+  });
+  expect(barLabels(el)).toEqual([
+    expect.objectContaining({ text: 'low', top: 100 - chart.margin().bottom - 16, color: WHITE_TEXT }),
+  ]);
+});
+
+test('a label on a short negative bar at a tight bottom sits inside its end in the text colour', () => {
+  const el = host();
+  const chart = plotted(el, {
+    width: 100,
+    height: 100,
+    x: frame.x,
+    y: { domain: [-0.1, 10], label: '' },
+    marks: [bar({ x1: [4], x2: [6], y: [-0.1], color: RED, text: () => 'low' })],
+  });
+  expect(barLabels(el)).toEqual([
+    expect.objectContaining({ text: 'low', top: 100 - chart.margin().bottom - 16, color: '' }),
+  ]);
+});
+
+test('a narrow upright bar at a tight end of y, either sign, labels inside its end in the text colour', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    y: { domain: [-2, 2], label: '' },
+    marks: [
+      bar({ x1: [2.9, 6.9], x2: [3.1, 7.1], y: [2, -2], color: RED, text: i => (i ? '-10.5' : '10.5') }),
+    ],
+  });
+  expect(barLabels(el).map(l => [l.text, l.top, l.color])).toEqual([
+    ['10.5', 0, ''],
+    ['-10.5', 84, ''],
+  ]);
+});
+
+test('a lying bar at either end of x whose label has no room beside it in the plot labels inside its end in the text colour', () => {
+  const text = 'a long lying bar label';
+  const w = textWidth(text);
+  const el = uiHost();
+  const chart = plotted(el, {
+    width: 200,
+    height: 100,
+    x: { domain: [-5, 5], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [bar({ x: [5, -5], y1: [0.6, 0.1], y2: [0.9, 0.4], color: RED, text: () => text })],
+  });
+  const { left, right } = chart.margin();
+  expect(w + 8).toBeGreaterThan((200 - left - right) / 2);
+  const near = (v: number) => expect.closeTo(v, 0);
+  expect(barLabels(el).map(l => [l.text, l.left, l.color])).toEqual([
+    [text, near(200 - right - 4 - w), ''],
+    [text, near(left + 4), ''],
+  ]);
+});
+
+test('a stack whose shown members are all missing at a category gets no label there', () => {
+  const el = host();
+  const seen: [number, number][] = [];
+  const text = (i: number, v: number) => (seen.push([i, v]), `net ${v}`);
+  plot(el, {
+    ...frame,
+    y: { domain: [-10, 10], label: '' },
+    marks: [
+      bar({ x: [2, 5, 8], y: [NaN, 2, NaN], stack: 's', color: RED, label: 'a', text }),
+      bar({ x: [2, 5, 8], y: [NaN, 3, 4], stack: 's', color: BLUE, label: 'b', text }),
+    ],
+  });
+  expect(barLabels(el).map(l => l.text)).toEqual(['net 5', 'net 4']);
+});
+
+test('bar labels that collide keep the larger value', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [bar({ x1: [1, 3], x2: [3, 5], y: [0.5, 0.6], color: RED, text: (_, v) => `value ${v}` })],
+  });
+  expect(barLabels(el).map(l => l.text)).toEqual(['value 0.6']);
+});
+
+test('a stack gets one label, the net sum of its shown members, at the end its sign points to', () => {
+  const calls: number[] = [];
+  const stacked = (hidden: string[]) => {
+    const el = host();
+    const text = (i: number, v: number) => (calls.push(v), `net ${v}`);
+    plot(el, {
+      ...frame,
+      y: { domain: [-10, 10], label: '' },
+      hidden,
+      marks: [
+        bar({ x: [5], y: [5], stack: 's', color: RED, label: 'up', text }),
+        bar({ x: [5], y: [-3], stack: 's', color: BLUE, label: 'down', text }),
+        bar({ x: [5], y: [1], stack: 's', color: GREEN, label: 'more', text }),
+      ],
+    });
+    return barLabels(el).map(({ text, mid, top }) => [text, mid, top]);
+  };
+  expect(stacked([])).toEqual([['net 3', 50, 4]]);
+  expect(calls).toEqual([3]);
+  expect(stacked(['more'])).toEqual([['net 2', 50, 9]]);
+  expect(stacked(['up'])).toEqual([['net -2', 50, 65]]);
+  expect(stacked(['up', 'more'])).toEqual([['net -3', 50, 65]]);
+  expect(calls).toEqual([3, 2, -2, -3]);
+});
+
+test('a lying stack labels its net sum beside the end its sign points to, never inside its last member', () => {
+  const text = (_: number, v: number) => `net ${v}`;
+  const stacked = (hidden: string[]) => {
+    const el = uiHost();
+    plot(el, {
+      ...frame,
+      width: 400,
+      x: { domain: [-20, 20], label: '' },
+      y: { domain: [-0.5, 0.5], label: '' },
+      hidden,
+      marks: [
+        bar({ x: [12], y: [0], stack: 's', horizontal: true, color: RED, label: 'up', text }),
+        bar({ x: [-8], y: [0], stack: 's', horizontal: true, color: BLUE, label: 'down', text }),
+      ],
+    });
+    return barLabels(el).map(({ text, left, color }) => [text, left, color]);
+  };
+  const near = (v: number) => expect.closeTo(v, 0);
+  expect(stacked([])).toEqual([['net 4', 324, '']]);
+  expect(stacked(['down'])).toEqual([['net 12', 324, '']]);
+  expect(stacked(['up'])).toEqual([['net -8', near(116 - textWidth('net -8')), '']]);
+});
+
+test('a lying bar labels inside its far end in white when it fits with 8 px to spare, else beside it', () => {
+  const w = textWidth('label');
+  const [fits, tight] = [Math.ceil(w) + 10, Math.floor(w) + 6];
+  const el = uiHost();
+  plot(el, {
+    ...frame,
+    width: 200,
+    x: { domain: [-100, 100], label: '' },
+    marks: [
+      bar({
+        x: [fits, -fits, tight, -tight],
+        y1: [0.78, 0.53, 0.28, 0.03],
+        y2: [0.96, 0.71, 0.46, 0.21],
+        color: RED,
+        text: () => 'label',
+      }),
+    ],
+  });
+  const near = (v: number) => expect.closeTo(v, 0);
+  expect(barLabels(el).map(({ left, top, color }) => [left, top, color])).toEqual([
+    [near(100 + fits - 4 - w), 5, WHITE_TEXT],
+    [near(100 + tight + 4), 55, ''],
+    [near(100 - tight - 4 - w), 80, ''],
+    [near(100 - fits + 4), 30, WHITE_TEXT],
+  ]);
+});
+
+test('a bar label is white only when its text width by 16 px fits the drawn bar, upright or lying', () => {
+  const label = (o: BarOptions) => {
+    const el = host();
+    plot(el, { ...frame, marks: [bar({ ...o, text: () => 'ab' })] });
+    return barLabels(el).map(l => l.color);
+  };
+  const cases: [string, BarOptions, string][] = [
+    ['upright, fits', { x1: [4], x2: [6], y: [1], color: RED }, WHITE_TEXT],
+    ['upright, too short across', { x1: [4.95], x2: [5.05], y: [1], color: RED }, ''],
+    ['upright, too thin', { x1: [4], x2: [6], y1: [0.9], y2: [1], color: RED }, ''],
+    ['lying, fits', { x: [8], y1: [0.4], y2: [0.6], color: RED }, WHITE_TEXT],
+    ['lying, too short', { x: [0.5], y1: [0.4], y2: [0.6], color: RED }, ''],
+    ['lying, too thin', { x: [8], y1: [0.49], y2: [0.51], color: RED }, ''],
+  ];
+  for (const [name, o, color] of cases) expect([name, label(o)]).toEqual([name, [color]]);
+});
+
+test('on a reversed value axis a bar labels and rounds the end its value reaches on screen, upright or lying', () => {
+  const w = textWidth('ab');
+  expect(w + 8).toBeLessThanOrEqual(25);
+  const near = (v: number) => expect.closeTo(v, 0);
+  for (const lying of [false, true])
+    for (const reversed of [false, true])
+      for (const v of [5, -5]) {
+        const el = uiHost();
+        const values: Axis = { domain: reversed ? [10, -10] : [-10, 10], label: '' };
+        plot(el, {
+          ...frame,
+          ...(lying ? { x: values } : { y: values }),
+          marks: [
+            bar({
+              ...(lying ? { x: [v], y1: [0.4], y2: [0.6] } : { x1: [4], x2: [6], y: [v] }),
+              radius: 6,
+              color: RED,
+              text: () => 'ab',
+            }),
+          ],
+        });
+        const ahead = v > 0 !== reversed;
+        const end = lying ? (ahead ? 75 : 25) : ahead ? 25 : 75;
+        const [tip, root] = ahead === lying ? [end - 1, 50] : [end, 49];
+        const corners = lying
+          ? [pixel(el, tip, 40)[3], pixel(el, root, 40)]
+          : [pixel(el, 40, tip)[3], pixel(el, 40, root)];
+        const placed = barLabels(el).map(l => (lying ? [l.left, l.top, l.color] : [l.mid, l.top, l.color]));
+        const expected = lying
+          ? [near(ahead ? end - 4 - w : end + 4), 42, WHITE_TEXT]
+          : [50, ahead ? end - 16 : end, ''];
+        expect([lying, reversed, v, corners, placed]).toEqual([
+          lying,
+          reversed,
+          v,
+          [0, RED_PIXEL],
+          [expected],
+        ]);
+      }
+});
+
+test('a bar with a missing bound is not labelled, upright or lying', () => {
+  const seen: number[] = [];
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [
+      bar({
+        x1: [NaN, 2, 4],
+        x2: [2, 3, 5],
+        y1: [0, NaN, 0],
+        y2: [1, 1, 0.5],
+        color: RED,
+        text: i => (seen.push(i), 'up'),
+      }),
+      bar({ x: [5, 5], y1: [NaN, 0.1], y2: [0.9, 0.2], color: BLUE, text: i => (seen.push(10 + i), 'side') }),
+    ],
+  });
+  expect(seen).toEqual([2, 11]);
+  expect(
+    barLabels(el)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['side', 'up']);
+});
+
+test('a bar near the largest double keeps its label', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    y: { domain: [0, 1.5e308], label: '' },
+    marks: [bar({ x1: [4], x2: [6], y: [1e308], color: RED, text: () => 'huge' })],
+  });
+  expect(barLabels(el).map(l => l.text)).toEqual(['huge']);
+});
+
+test('bars drawn by WebGL carry their labels too', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [
+      bar({ x1: padded(2, 6), x2: padded(4, 8), y: padded(0.5, 1), color: BLUE, text: (_, v) => `${v}` }),
+    ],
+  });
+  expect(pixel(el, 30, 75, 1)).toEqual([0, 0, 255, 255]);
+  expect(barLabels(el).map(({ text, mid, top, color }) => [text, mid, top, color])).toEqual([
+    ['1', 70, 0, WHITE_TEXT],
+    ['0.5', 30, 34, ''],
+  ]);
+});
+
+const FIGTREE = new URL('../../../site/public/fonts/figtree-normal.woff2', import.meta.url).href;
+const UI = 'system-ui,sans-serif';
+const measured = (family: string, s: string, size = 12, doc = document) => {
+  const pen = doc.createElement('canvas').getContext('2d')!;
+  pen.font = `${size}px ${family}`;
+  return pen.measureText(s).width;
+};
+const widestIn = (family: string, labels: readonly string[], doc = document) =>
+  Math.max(...labels.map(s => measured(family, s, 12, doc)));
+/** A generic family whose width of these labels differs from system-ui's by at least one glyph; no named font is assumed. */
+const otherFamily = (labels: readonly string[]) =>
+  ['monospace', 'serif', 'cursive'].find(
+    f => Math.abs(widestIn(f, labels) - widestIn(UI, labels)) >= measured(UI, 'x'),
+  );
+const inFamily = (family: string, css = '') => {
+  const el = host();
+  el.style.cssText = css;
+  el.style.fontFamily = family;
+  return el;
+};
+const FRUIT = ['apple crumble', 'pears', 'quince jelly'];
+const fruity = (onLayout?: (l: Layout) => void): Options => ({
+  width: 300,
+  height: 200,
+  x: { domain: [0, 10], label: '' },
+  y: band({ label: '', categories: FRUIT }),
+  marks: [line({ x: [0, 10], y: [0, 2], color: RED, label: 'fruit' })],
+  onLayout,
+});
+const leftOf = (onLayout: ReturnType<typeof vi.fn>) => (onLayout.mock.lastCall![0] as Layout).margin.left;
+/** Every element with text of its own: a text node among its children. */
+const textLeaves = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('*')].filter(e =>
+    [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()),
+  );
+
+test("a chart's text is in its element's family: tick labels, legend, tooltip, labels and the table", ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const el = inFamily(family);
+  plot(el, {
+    ...fruity(),
+    marks: [...fruity().marks, labelled([{ x: 150, y: 100, text: 'note' }])],
+    use: [
+      legend(),
+      tooltip({ mode: 'x', title: String, value: String }),
+      table({ mode: 'x', title: String, value: String }),
+    ],
+  });
+  hover(el, 150, 100);
+  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  expect(tip.style.display).not.toBe('none');
+  const leaves = textLeaves(el);
+  for (const text of ['pears', 'fruit', 'note', 'View data'])
+    expect(leaves.map(e => e.textContent)).toContain(text);
+  expect(leaves.filter(e => tip.contains(e))).not.toEqual([]);
+  const want = getComputedStyle(el).fontFamily;
+  expect(want).not.toBe(getComputedStyle(uiHost()).fontFamily);
+  for (const e of leaves)
+    expect([e.textContent, getComputedStyle(e).fontFamily]).toEqual([e.textContent, want]);
+});
+
+test('margins, thinning and legend rows are measured in the family of the chart, and two charts with two fonts share no widths', ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const [a, b] = [vi.fn(), vi.fn()];
+  plot(inFamily(family), fruity(a));
+  plot(uiHost(), fruity(b));
+  expect(leftOf(a)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+  expect(leftOf(b)).toBe(14 + Math.ceil(widestIn(UI, FRUIT)));
+  expect(leftOf(a)).not.toBe(leftOf(b));
+
+  const names = Array.from({ length: 30 }, (_, i) => `name ${String.fromCharCode(97 + (i % 26))}${i}`);
+  const wide = otherFamily(names);
+  if (!wide) return skip('no generic family measures these names differently from system-ui here');
+  const count = (length: number, fam: string) =>
+    Math.ceil(
+      names.length / Math.ceil(names.length / Math.max(1, Math.floor(length / (widestIn(fam, names) + 16)))),
+    );
+  const thinned = (el: HTMLElement, width: number) => {
+    const onLayout = vi.fn();
+    plot(el, {
+      width,
+      height: 100,
+      x: band({ label: '', categories: names }),
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+      onLayout,
+    });
+    const { margin } = onLayout.mock.lastCall![0] as Layout;
+    return [
+      textLeaves(el).filter(e => names.includes(e.textContent!)).length,
+      width - margin.left - margin.right,
+    ] as const;
+  };
+  let width = 200;
+  for (; width <= 1000; width += 10) {
+    const [[shownOther, other], [shownUi, ui]] = [thinned(inFamily(wide), width), thinned(uiHost(), width)];
+    expect(shownOther).toBe(count(other, wide));
+    expect(shownUi).toBe(count(ui, UI));
+    if (shownOther !== shownUi) break;
+  }
+  expect(width, 'some width thins the two families differently').toBeLessThanOrEqual(1000);
+
+  const labels = ['alpha beta', 'gamma delta'];
+  const need = (fam: string) => 16 * 2 + 14 + labels.reduce((s, l) => s + measured(fam, l), 0);
+  const room = Math.round((need(family) + need(UI)) / 2) + 20;
+  const rows = (el: HTMLElement) => {
+    plot(el, {
+      width: room,
+      height: 200,
+      margin: { top: 10, right: 10, bottom: 10, left: 10 },
+      marks: labels.map(label => line({ x: [0, 1], y: [0, 1], color: RED, label })),
+      use: [legend()],
+    });
+    return new Set(entriesOf(el).map(e => e.getBoundingClientRect().top)).size;
+  };
+  expect(rows(inFamily(family))).toBe(need(family) <= room - 20 ? 1 : 2);
+  expect(rows(uiHost())).toBe(need(UI) <= room - 20 ? 1 : 2);
+});
+
+test('a chart in an iframe whose document alone has a font measures in that document', async () => {
+  const { view, doc, el } = await framed();
+  const face = new view.FontFace('OnlyThere', await (await fetch(FIGTREE)).arrayBuffer());
+  doc.fonts.add(face);
+  await face.load();
+  el.style.fontFamily = 'OnlyThere, monospace';
+  const onLayout = vi.fn();
+  plot(el, fruity(onLayout));
+  const there = widestIn('OnlyThere, monospace', FRUIT, doc);
+  expect(there).not.toBe(widestIn('OnlyThere, monospace', FRUIT));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(there));
+});
+
+test('--swiftplot-font-size sets the size of the text, the estimate and the label boxes; unset it is 12px as before', () => {
+  const sized = (css: string) => {
+    const el = inFamily(UI, css);
+    const onLayout = vi.fn();
+    plot(el, {
+      width: 300,
+      height: 200,
+      x: { domain: [0, 10], label: '' },
+      y: { domain: [0, 1000], label: '' },
+      marks: [labelled([{ x: 150, y: 100, text: 'note' }])],
+      onLayout,
+    });
+    const tick = textLeaves(el).find(e => e.textContent === '1000')!;
+    const note = textLeaves(el).find(e => e.textContent === 'note')!;
+    return {
+      left: leftOf(onLayout),
+      bottom: (onLayout.mock.lastCall![0] as Layout).margin.bottom,
+      size: getComputedStyle(tick).fontSize,
+      box: [parseFloat(note.style.top), parseFloat(note.style.lineHeight)],
+    };
+  };
+  expect(sized('--swiftplot-font-size: 14px')).toEqual({
+    left: expect.closeTo((14 * 14) / 12 + Math.ceil((4 * 7 * 14) / 12), 9),
+    bottom: expect.closeTo((10 * 14) / 12 + Math.ceil((16 * 14) / 12), 9),
+    size: '14px',
+    box: [expect.closeTo(100 - (8 * 14) / 12, 3), expect.closeTo((16 * 14) / 12, 3)],
+  });
+  const today = { left: 14 + 28, bottom: 26, size: '12px', box: [92, 16] };
+  expect(sized('')).toEqual(today);
+  expect(sized('font-size: 16px')).toEqual(today);
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect(sized('--swiftplot-font-size: 1.25em')).toEqual(today);
+  expect(sized('--swiftplot-font-size: 1.25em')).toEqual(today);
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn.mock.calls[0]![0]).toMatch(/--swiftplot-font-size "1.25em"/);
+  warn.mockRestore();
+
+  const onLayout = vi.fn();
+  plot(uiHost(), fruity(onLayout));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...FRUIT.map(textWidth))));
+});
+
+test("at a 16px --swiftplot-font-size the marks' labels keep their room: bar, donut centre, radar rim, treemap and funnel", () => {
+  const BIG = '--swiftplot-font-size: 16px';
+  const k = 16 / 12;
+  const tops = (el: HTMLElement) =>
+    Object.fromEntries(labelsOf(el).map(d => [d.textContent!, parseFloat(d.style.top)]));
+
+  const upright = inFamily(UI, BIG);
+  plot(upright, { ...frame, marks: [bar({ x1: [4], x2: [6], y: [0.5], color: RED, text: () => '10' })] });
+  expect(tops(upright)).toEqual({ 10: expect.closeTo(50 - 16 * k, 3) });
+
+  // '1000' is estimated at 7 px a digit: with its 8 px it fits the 40 px bar at 12px and not at 16px.
+  const lying = (css: string) => {
+    const el = inFamily(UI, css);
+    plot(el, { ...frame, marks: [bar({ x: [4], y1: [0.3], y2: [0.7], color: RED, text: () => '1000' })] });
+    return barLabels(el).map(l => [l.left, l.color]);
+  };
+  expect(lying('')).toEqual([[36 - 28, WHITE_TEXT]]);
+  expect(lying(BIG)).toEqual([[Math.round((40 + 4 * k) * 10) / 10, '']]);
+
+  const donut = inFamily(UI, BIG);
+  plot(donut, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [
+      arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center: { value: '1240', caption: 'users' } }),
+    ],
+  });
+  expect(tops(donut)).toEqual({
+    1240: expect.closeTo(150 - 21 * k, 3),
+    users: expect.closeTo(150 + 5 * k, 3),
+  });
+
+  const web = inFamily(UI, BIG);
+  plot(web, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: radar({ axes: ['A', 'B', 'C', 'D'], max: 1, series: [{ values: [1, 1, 1, 1], color: RED }] }),
+  });
+  const spokes = tops(web);
+  expect(spokes['1'], 'the rim value').toBeDefined();
+  expect(spokes['1']! - spokes.A!).toBeCloseTo(21 * k, 3);
+
+  const leaf = (css: string) => {
+    const el = inFamily(UI, css);
+    plot(el, {
+      ...blank,
+      height: 24,
+      marks: [treemap({ nodes: ['a'], parent: [-1], value: [1], colors: [RED] })],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  expect(leaf('')).toEqual(['a']);
+  expect(leaf(BIG)).toEqual([]);
+
+  // Five stages of 100 px are 19 px tall each: room for a 16 px line box and not for a 21.3 px one.
+  const stages = (css: string) => {
+    const el = inFamily(UI, css);
+    plot(el, { ...blank, marks: [funnel({ values: [1, 1, 1, 1, 1], colors: [RED], text: () => '1' })] });
+    return labelsOf(el).length;
+  };
+  expect(stages('')).toBe(5);
+  expect(stages(BIG)).toBe(0);
+});
+
+test("at a 16px --swiftplot-font-size every mark's labels keep their scaled gap from their own line or shape, inside the plot", () => {
+  const BIG = '--swiftplot-font-size: 16px';
+  const k = 16 / 12;
+  const boxes = (options: Options) => {
+    const el = inFamily(UI, BIG);
+    plot(el, options);
+    return Object.fromEntries(
+      labelsOf(el).map(d => {
+        const [l, t] = [parseFloat(d.style.left), parseFloat(d.style.top)];
+        const [r, b] = [l + parseFloat(d.style.width), t + parseFloat(d.style.lineHeight)];
+        return [d.textContent!, { l, t, r, b }];
+      }),
+    );
+  };
+
+  // RULED's plot is 10..90 both ways: x = 2 is at 26 px and y = 5 at 50 px.
+  const upright = boxes({ ...RULED, marks: [rule({ x: 2, color: BLUE, text: 'now' })] });
+  expect(upright.now).toMatchObject({ l: expect.closeTo(26 + 4 * k, 3), t: expect.closeTo(10 + 2 * k, 3) });
+  const across = boxes({ ...RULED, marks: [rule({ y: 5, color: BLUE, text: 'goal' })] });
+  expect(across.goal).toMatchObject({ r: expect.closeTo(90 - 4 * k, 3), b: expect.closeTo(50 - k, 3) });
+
+  const zoned = boxes({ ...RULED, marks: [zone({ y1: 8, y2: 10, color: BLUE, text: 'peak' })] });
+  expect(zoned.peak).toMatchObject({ l: expect.closeTo(10 + 4 * k, 3), t: expect.closeTo(10 + 2 * k, 3) });
+
+  const leaf = boxes({
+    ...blank,
+    marks: [treemap({ nodes: ['a'], parent: [-1], value: [1], colors: [RED] })],
+  });
+  expect(leaf.a).toMatchObject({ l: expect.closeTo(0.5 + 4 * k, 3), t: expect.closeTo(0.5 + 2 * k, 3) });
+
+  // The second stage is a fifth as wide, 60 px across on a 300 px plot: its text goes beside it.
+  const stages = boxes({
+    ...blank,
+    width: 300,
+    marks: [funnel({ values: [1, 0.2], colors: [RED], text: i => (i ? 'second stage' : '1') })],
+  });
+  expect(stages['second stage']).toMatchObject({ l: expect.closeTo(150 + 30 + 8 * k, 3) });
+
+  const rings = boxes({
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [radialBars({ values: [1, 2], colors: [RED, BLUE], labels: ['one', 'two'] })],
+  });
+  expect(rings.one).toMatchObject({ r: expect.closeTo(150 - 6 * k, 3) });
+  expect(rings.two).toMatchObject({ r: expect.closeTo(150 - 6 * k, 3) });
+
+  // Nodes are 12 px thick: the first column's text starts after it, the last column's ends before it.
+  const flows = boxes({
+    ...blank,
+    width: 300,
+    marks: [sankey({ nodes: ['from', 'to'], source: [0], target: [1], value: [1], colors: [RED] })],
+  });
+  expect(flows.from).toMatchObject({ l: expect.closeTo(12 + 6 * k, 3) });
+  expect(flows.to).toMatchObject({ r: expect.closeTo(300 - 12 - 6 * k, 3) });
+});
+
+test('at a 20px --swiftplot-font-size the y and y2 titles stay inside the chart, and the root resets variant and stretch', () => {
+  const el = inFamily(UI, '--swiftplot-font-size: 20px; font-variant: small-caps; font-stretch: condensed');
+  plot(el, {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: 'left title' },
+    y2: { domain: [0, 1], label: 'right title' },
+    marks: [],
+  });
+  const at = el.getBoundingClientRect();
+  const [left, right] = ['left title', 'right title'].map(t =>
+    textLeaves(el)
+      .find(e => e.textContent === t)!
+      .getBoundingClientRect(),
+  );
+  expect(left!.left).toBeGreaterThanOrEqual(at.left);
+  expect(right!.right).toBeLessThanOrEqual(at.right);
+  const tick = getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!);
+  expect([tick.fontVariantCaps, tick.fontStretch]).toEqual(['normal', '100%']);
+});
+
+test('at 6px and 36px the y and y2 tick labels and the axis titles sit inside the chart, their gaps to the axes and edges scaled', () => {
+  for (const size of [6, 36]) {
+    const s = size / 12;
+    const el = inFamily(UI, `--swiftplot-font-size: ${size}px`);
+    const onLayout = vi.fn();
+    plot(el, {
+      width: 600,
+      height: 600,
+      x: { domain: [0, 10], label: 'across' },
+      y: { domain: [0, 1000], label: '' },
+      y2: { domain: [0, 1000], label: '' },
+      marks: [],
+      onLayout,
+    });
+    const { margin } = onLayout.mock.lastCall![0] as Layout;
+    const at = el.firstElementChild!.getBoundingClientRect();
+    const boxes = textLeaves(el).map(e => [e.textContent!, e.getBoundingClientRect()] as const);
+    const ticks = boxes.filter(([t]) => t === '1000');
+    expect(ticks.length, `${size}px`).toBe(2);
+    const [[, l], [, r]] = ticks.sort((a, b) => a[1].left - b[1].left) as [
+      [string, DOMRect],
+      [string, DOMRect],
+    ];
+    expect(l.right - at.left).toBeCloseTo(margin.left - 8 * s, 0);
+    expect(r.left - at.left).toBeCloseTo(600 - margin.right + 8 * s, 0);
+    for (const [t, b] of boxes) {
+      const where = `${size}px ${t}`;
+      expect(b.left, where).toBeGreaterThanOrEqual(at.left - 0.5);
+      expect(b.right, where).toBeLessThanOrEqual(at.right + 0.5);
+      expect(b.top, where).toBeGreaterThanOrEqual(at.top - 0.5);
+      expect(b.bottom, where).toBeLessThanOrEqual(at.bottom + 0.5);
+    }
+  }
+});
+
+test('rotated x tick labels under given margins move when the font size changes and the chart lays out again', () => {
+  const el = inFamily(UI);
+  const chart = plot(el, {
+    width: 300,
+    height: 400,
+    margin: { top: 10, right: 10, bottom: 60, left: 30 },
+    x: { ...band({ label: '', categories: ['a', 'b'] }), rotate: 45 },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+  });
+  const tops = () =>
+    textLeaves(el).flatMap(e => (e.style.transform.includes('rotate') ? [parseFloat(e.style.top)] : []));
+  const cos = Math.SQRT1_2;
+  expect(tops()).toEqual([340 + 8 + 8 * cos, 340 + 8 + 8 * cos].map(v => expect.closeTo(v, 3)));
+  el.style.setProperty('--swiftplot-font-size', '14px');
+  chart.update({ theme: { ...light } });
+  const half = (16 * 14) / 12 / 2;
+  expect(tops()).toEqual(
+    [340 + 8 * (14 / 12) + half * cos, 340 + 8 * (14 / 12) + half * cos].map(v => expect.closeTo(v, 3)),
+  );
+});
+
+test('at 24px and 36px every x tick label stays inside the chart: wide and narrow end labels, upright and turned either way, under a window too', () => {
+  const ends = (wide: boolean) => (v: number) =>
+    v === 0 || v === 10 ? (wide ? 'WWWWWWWW' : 'iiiiiiii') : String(v);
+  const laid = (size: number, rotate: number, wide: boolean, view?: Span) => {
+    const el = inFamily(UI, `--swiftplot-font-size: ${size}px`);
+    const onLayout = vi.fn();
+    plot(el, {
+      width: 1000,
+      height: 600,
+      x: { domain: [0, 10], label: '', rotate, step: 10, format: ends(wide) },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+      onLayout,
+      ...(view && { view: { x: view } }),
+    });
+    const at = el.firstElementChild!.getBoundingClientRect();
+    const ticks = textLeaves(el).filter(e => /^(W+|i+)$/.test(e.textContent!));
+    return { at, ticks, margin: (onLayout.mock.lastCall![0] as Layout).margin };
+  };
+  for (const size of [24, 36])
+    for (const rotate of [0, 45, -45, 90, -90])
+      for (const view of [undefined, [2, 10] as Span, [0, 8] as Span]) {
+        const { at, ticks } = laid(size, rotate, true, view);
+        expect(
+          ticks.map(e => e.textContent),
+          `${size}px ${rotate}° ${String(view)}`,
+        ).toContain('WWWWWWWW');
+        for (const e of ticks) {
+          const r = e.getBoundingClientRect();
+          const where = `${size}px ${rotate}° ${String(view)} ${e.textContent}`;
+          expect(r.left, where).toBeGreaterThanOrEqual(at.left - 0.5);
+          expect(r.right, where).toBeLessThanOrEqual(at.right + 0.5);
+        }
+      }
+  const [wide, narrow] = [laid(24, 0, true), laid(24, 0, false)];
+  expect(narrow.margin.left).toBeLessThan(wide.margin.left);
+  expect(narrow.margin.right).toBeLessThan(wide.margin.right);
+});
+
+test('an upright bar label at 24px gets its whole box above the plot from the automatic top margin, and an explicit one is kept', () => {
+  const top = (margin: Partial<Options['margin']>) => {
+    const el = inFamily(UI, '--swiftplot-font-size: 24px');
+    const onLayout = vi.fn();
+    plot(el, {
+      ...frame,
+      width: 300,
+      height: 300,
+      margin: margin as Options['margin'],
+      marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => '10' })],
+      onLayout,
+    });
+    const [label] = labelsOf(el);
+    return {
+      top: (onLayout.mock.lastCall![0] as Layout).margin.top,
+      box: [parseFloat(label!.style.top), parseFloat(label!.style.top) + parseFloat(label!.style.lineHeight)],
+      color: label!.style.color,
+    };
+  };
+  expect(top({ right: 0, bottom: 0, left: 0 })).toEqual({ top: 24 + 32, box: [24, 56], color: '' });
+  expect(top({ top: 10, right: 0, bottom: 0, left: 0 })).toMatchObject({ top: 10, color: WHITE_TEXT });
+});
+
+test('an update that fails validation leaves the font as it was, and an equal theme then applies a size changed meanwhile', () => {
+  const opts: Options = {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+  };
+  const placed = (el: HTMLElement) => textLeaves(el).map(e => [e.textContent, e.style.top, e.style.left]);
+  const el = inFamily(UI);
+  const chart = plot(el, opts);
+  const root = el.firstElementChild as HTMLElement;
+  const at12 = placed(el);
+  el.style.setProperty('--swiftplot-font-size', '24px');
+  expect(() => chart.update({ theme: { ...light }, x: { domain: [0, 10], label: '', rotate: 120 } })).toThrow(
+    /rotate takes -90 to 90/,
+  );
+  expect(root.style.fontSize).toBe('12px');
+  expect(placed(el)).toEqual(at12);
+  chart.update({ theme: { ...light } });
+  expect(root.style.fontSize).toBe('24px');
+  const fresh = inFamily(UI, '--swiftplot-font-size: 24px');
+  plot(fresh, opts);
+  expect(placed(el)).toEqual(placed(fresh));
+  expect(placed(el)).not.toEqual(at12);
+});
+
+test('legend rows grow with --swiftplot-font-size, set at the start or later, so entries are not cut and the plot starts below them', () => {
+  const el = inFamily(UI);
+  let chart!: Internals;
+  const named = (label: string) => line({ x: [0, 10], y: [0.5, 0.5], color: RED, label });
+  const shown = plot(el, {
+    ...frame,
+    width: 300,
+    height: 300,
+    marks: [named('Ågjy'), named('Qpq')],
+    use: [legend(), c => ((chart = c), { destroy() {} })],
+  });
+  const fits = (rows: number) => {
+    const items = [...el.querySelectorAll('span')].filter(s => s.children.length);
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      const [box, row] = [item.getBoundingClientRect(), item.parentElement!.getBoundingClientRect()];
+      expect(box.top).toBeGreaterThanOrEqual(row.top);
+      expect(box.bottom).toBeLessThanOrEqual(row.bottom);
+      expect(row.height).toBe(rows - 4);
+      expect(chart.margin().top).toBeGreaterThanOrEqual(row.bottom - el.getBoundingClientRect().top);
+    }
+    expect(chart.margin().top).toBe(rows);
+  };
+  fits(24);
+  el.style.setProperty('--swiftplot-font-size', '24px');
+  shown.update({ theme: { ...light } });
+  fits(44);
+  const big = inFamily(UI, '--swiftplot-font-size: 32px');
+  plot(big, {
+    ...frame,
+    width: 300,
+    height: 300,
+    marks: [named('Ågjy')],
+    use: [legend(), c => ((chart = c), { destroy() {} })],
+  });
+  const item = [...big.querySelectorAll('span')].find(s => s.children.length)!;
+  const [box, row] = [item.getBoundingClientRect(), item.parentElement!.getBoundingClientRect()];
+  expect([box.top >= row.top, box.bottom <= row.bottom, row.height]).toEqual([
+    true,
+    true,
+    expect.closeTo((20 * 32) / 12, 1),
+  ]);
+  expect(chart.margin().top).toBe((20 * 32) / 12 + 4);
+});
+
+test('--swiftplot-font-size takes only a CSS px length, its unit in any case', () => {
+  const size = (token: string) =>
+    fontFrom({ getPropertyValue: () => token, fontFamily: UI } as unknown as CSSStyleDeclaration).size;
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect(['14PX', '14Px', '+14px', '.5px', '1.5e1px'].map(size)).toEqual([14, 14, 14, 0.5, 15]);
+  expect(warn).not.toHaveBeenCalled();
+  expect(['14 px', '0x10px', '14.px', '1e1 px', '-14px', 'px'].map(size)).toEqual([12, 12, 12, 12, 12, 12]);
+  expect(warn).toHaveBeenCalledTimes(6);
+  warn.mockRestore();
+});
+
+test('a page that sets no font gets its own default family in the chart, measured in it', () => {
+  const el = host();
+  const onLayout = vi.fn();
+  plot(el, fruity(onLayout));
+  const family = getComputedStyle(document.body).fontFamily;
+  expect(getComputedStyle(textLeaves(el).find(e => e.textContent === 'pears')!).fontFamily).toBe(family);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+});
+
+test('once a web font the chart asked for has loaded, the chart lays out once more, labels included, and not when no width changed', async () => {
+  const name = `Late${Math.random().toString(36).slice(2)}`;
+  const face = new FontFace(name, `url(${FIGTREE})`);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer());
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const text = 'fourteen chars';
+  const [late, fallback] = [measured(`${name}Probe`, text), measured('monospace', text)];
+  expect(late).toBeLessThan(fallback - 8);
+
+  const onLayout = vi.fn();
+  plot(inFamily(`${name}, monospace`), fruity(onLayout));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  const margin = { top: 10, right: 10, bottom: 10, left: 10 };
+  const ruled = inFamily(`${name}, monospace`);
+  plot(ruled, {
+    width: Math.round((late + fallback) / 2) + 20,
+    height: 100,
+    margin,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 10], label: '' },
+    marks: [rule({ y: 5, color: BLUE, text })],
+  });
+  expect(labelsOf(ruled).map(d => d.textContent)).toEqual([]);
+  const still = vi.fn();
+  plot(uiHost(), fruity(still));
+
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...FRUIT.map(s => measured(`${name}Probe`, s)))));
+  expect(labelsOf(ruled).map(d => d.textContent)).toEqual([text]);
+  expect(still).toHaveBeenCalledTimes(1);
+});
+
+test('once a wider web font loads, a windowed chart with fixed margins drops the edge label that no longer fits', async () => {
+  const name = `Wide${Math.random().toString(36).slice(2)}`;
+  // TypeScript's FontFaceDescriptors lacks sizeAdjust, which Chromium supports.
+  const wide = { sizeAdjust: '200%' } as FontFaceDescriptors;
+  const face = new FontFace(name, `url(${FIGTREE})`, wide);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), wide);
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const edge = 'mmmm end';
+  const [late, fallback] = [measured(`${name}Probe`, edge), measured('monospace', edge)];
+  expect(late).toBeGreaterThan(fallback + 8);
+  const right = Math.round((late + fallback) / 4);
+  const el = inFamily(`${name}, monospace`);
+  plot(el, {
+    width: 800,
+    height: 100,
+    margin: { top: 0, right, bottom: 20, left: 100 },
+    x: { domain: [0, 20], label: '', step: 10, format: v => (v === 10 ? edge : 'a') },
+    y: bare([0, 1]),
+    view: { x: [0, 10] },
+    marks: [],
+  });
+  const shown = () => texts(el).some(t => t.text === edge);
+  expect(shown()).toBe(true);
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(shown()).toBe(false);
+});
+
+test('a web font picked by update() after the first font settled lays the chart out again once it loads, and a chart destroyed meanwhile does not', async () => {
+  const name = `Later${Math.random().toString(36).slice(2)}`;
+  const face = new FontFace(name, `url(${FIGTREE})`);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const onLayout = vi.fn();
+  const el = uiHost();
+  const chart = plot(el, fruity(onLayout));
+  const gone = uiHost();
+  const goneLayout = vi.fn();
+  const ended = plot(gone, fruity(goneLayout));
+  await document.fonts.ready;
+  for (const e of [el, gone]) e.style.fontFamily = `${name}, monospace`;
+  chart.update({ theme: { ...light } });
+  ended.update({ theme: { ...light } });
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  const calls = [onLayout.mock.calls.length, goneLayout.mock.calls.length];
+  ended.destroy();
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(onLayout).toHaveBeenCalledTimes(calls[0]! + 1);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(`${name}, monospace`, FRUIT)));
+  expect(leftOf(onLayout)).not.toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  expect(goneLayout).toHaveBeenCalledTimes(calls[1]!);
+});
+
+test('toBlob draws the text in the family the chart inherits', async ({ skip }) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const el = inFamily(family);
+  const chart = plot(el, fruity());
+  const fonts: string[] = [];
+  const native = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font')!;
+  const spy = vi.spyOn(CanvasRenderingContext2D.prototype, 'font', 'set').mockImplementation(function (
+    this: CanvasRenderingContext2D,
+    v: string,
+  ) {
+    fonts.push(v);
+    native.set!.call(this, v);
+  });
+  await toBlob(chart);
+  spy.mockRestore();
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const f of fonts) expect(f).toContain(getComputedStyle(el).fontFamily);
+});
+
+test("a page rule for the host's child root leaves the labels and the layout in the host's family", ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const style = document.createElement('style');
+  style.textContent = `.child-family > div { font-family: ${UI} }`;
+  document.head.append(style);
+  const el = inFamily(family);
+  el.className = 'child-family';
+  const onLayout = vi.fn();
+  plot(el, fruity(onLayout));
+  const pears = textLeaves(el).find(e => e.textContent === 'pears')!;
+  const drawn = getComputedStyle(pears).fontFamily;
+  style.remove();
+  expect(drawn).toBe(getComputedStyle(el).fontFamily);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+});
+
+test('update() with a new theme object reads the font again and lays out in it; one that changes nothing lays out nothing', ({
+  skip,
+}) => {
+  const family = otherFamily(FRUIT);
+  if (!family) return skip('no generic family measures differently from system-ui here');
+  const el = inFamily(family);
+  const onLayout = vi.fn();
+  const read = vi.spyOn(window, 'getComputedStyle');
+  const chart = plot(el, fruity(onLayout));
+  expect(read).toHaveBeenCalledTimes(1);
+  chart.update({ theme: { ...light } });
+  expect(read).toHaveBeenCalledTimes(2);
+  read.mockRestore();
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  el.style.fontFamily = UI;
+  el.style.setProperty('--swiftplot-font-size', '14px');
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
+  chart.update({ theme: { ...light } });
+  expect(leftOf(onLayout)).toBeCloseTo(
+    (14 * 14) / 12 + Math.ceil(Math.max(...FRUIT.map(s => measured(UI, s, 14)))),
+    9,
+  );
+  expect(getComputedStyle(el.firstElementChild!).fontSize).toBe('14px');
+});

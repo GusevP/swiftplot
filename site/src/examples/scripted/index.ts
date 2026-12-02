@@ -23,8 +23,8 @@ export const scripted: readonly ScriptedExample[] = [
     title: 'Click to pin',
     summary: 'Ten made-up cafes by price and rating: click a dot to pin it, and again to let it go.',
     notes: [
-      'onClick gets what is within 20 px of the click, or null: its row is the row of the data.',
-      'selected names the rows to pick out, by the series they belong to: they are outlined and the rest fade.',
+      'onClick gets what is within 20 px of the click, or null: its source is the index of the row in data, which names the cafe.',
+      'selected names the rows to pick out by the series they belong to and their row in it, the hit’s row: they are outlined and the rest fade.',
       'The chart keeps nothing of this itself. The list of pinned rows is yours, and the chart draws what it is given.',
     ],
   },
@@ -88,6 +88,21 @@ export const scripted: readonly ScriptedExample[] = [
       'A colour given as var(--name) is read where the chart stands, so it can come from any element around it.',
       'A changed variable is seen once theme is replaced with another object, even one of the same colours.',
       'In React keep the theme objects outside the component: one made in each render has the variables read each time.',
+    ],
+  },
+  {
+    kind: 'scripted',
+    group: 'Bar',
+    tags: ['compare'],
+    id: 'css-defaults',
+    followsTheme: true,
+    title: 'Colours and a font set once in CSS',
+    summary:
+      'Made-up web and app visits by month in two charts that take their greys and series colours from one CSS rule, and a button that re-brands the right one with a class.',
+    notes: [
+      'Neither chart is given theme or colors: they take --swiftplot-text, -muted, -grid and --swiftplot-color-1 and -2 from the rule on the element around them.',
+      'The class sets other colours, a font family and --swiftplot-font-size: 14px on the right chart’s section. Its text takes the family at once, and the colours, the size and the layout follow refresh().',
+      'The greys are light-dark() pairs, so the charts follow the page’s light or dark colour-scheme.',
     ],
   },
   {

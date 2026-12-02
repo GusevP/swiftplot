@@ -1,7 +1,7 @@
 import { glLayer } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
-import type { Col, Hit, Mark, Prepared, View } from '../types.js';
+import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, stackKey } from './common.js';
 import type { Common } from './common.js';
 import { focused, gpuRows, type Blend, type Part } from './rects.js';
@@ -19,6 +19,10 @@ export type BarOptions = Common & {
   radius?: number;
   /** Takes so many CSS pixels off the side of each bar, to set touching bars apart; a bar keeps a pixel. */
   gap?: number;
+  /** Writes a label at the value end of each bar, from its row and value; a stack gets one, its shown members' net sum. An empty string writes none. */
+  text?: (i: number, value: number) => string;
+  /** Lays the bars down: x holds the values, and with `stack` or `dodge`, y holds the categories. @default false */
+  horizontal?: boolean;
 } & (
     | ((
         | {
@@ -45,11 +49,11 @@ export type BarOptions = Common & {
             }
         ) & { stack?: never; dodge?: never; width?: never })
     | ({
-        /** The place of each bar's category on a band axis. */
+        /** The place of each bar's category on a band axis; with `horizontal`, each bar's value. */
         x: Col;
-        /** Each bar's value. */
+        /** Each bar's value; with `horizontal`, the place of each bar's category on a band axis. */
         y: Col;
-        /** How much of x the bars of one place take together, in data units. @default 0.8 */
+        /** How much of the category axis the bars of one place take together, in data units. @default 0.8 */
         width?: number;
       } & (
         | {
@@ -65,14 +69,57 @@ export type BarOptions = Common & {
       ))
   );
 
-type Arranged = Common & { x: Col; y: Col; stack?: string; dodge?: string; width?: number };
+type Arranged = Common & {
+  x: Col;
+  y: Col;
+  stack?: string;
+  dodge?: string;
+  width?: number;
+  text?: BarOptions['text'];
+  horizontal?: boolean;
+};
+
+type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col };
 
 const arranged = (members: readonly Arranged[]) => {
-  const stacked = members[0]?.stack !== undefined && stack(members.map(m => m.y));
+  const lying = !!members[0]?.horizontal;
+  const values = members.map(m => (lying ? m.x : m.y));
+  const stacked = members[0]?.stack !== undefined && stack(values);
+  const text = stacked && members.find(m => m.text)?.text;
+  let said: Said | undefined;
+  if (text) {
+    const n = values[0]!.length;
+    const [at, value] = [new Float64Array(n), new Float64Array(n)];
+    for (let i = 0; i < n; i++) {
+      let up = 0;
+      let down = 0;
+      let shown = 0;
+      for (const m of values) {
+        const v = m[i]!;
+        if (!Number.isFinite(v)) continue;
+        shown++;
+        if (v < 0) down += v;
+        else up += v;
+      }
+      value[i] = shown ? up + down : NaN;
+      at[i] = value[i]! < 0 ? down : up;
+    }
+    said = { text, at, value };
+  }
   return members.map((m, i) => {
     const { x, y, stack: _, dodge: __, width, ...rest } = m;
-    const [x1, x2] = bands(x, stacked ? { width } : { slot: i, of: members.length, width });
-    return stacked ? make({ ...rest, x1, x2, ...stacked[i]! }, y) : make({ ...rest, x1, x2, y });
+    const [c1, c2] = bands(lying ? y : x, stacked ? { width } : { slot: i, of: members.length, width });
+    const value = values[i]!;
+    const layer = stacked && stacked[i]!;
+    const shape = lying
+      ? { y1: c1, y2: c2, ...(layer ? { x1: layer.y1, x2: layer.y2 } : { x: value }) }
+      : { x1: c1, x2: c2, ...(layer || { y: value }) };
+    if (!stacked) return make({ ...rest, horizontal: lying, ...shape } as BarOptions);
+    return make(
+      { ...rest, horizontal: lying, text: undefined, ...shape } as BarOptions,
+      value,
+      i === members.length - 1 ? said : undefined,
+    );
   });
 };
 
@@ -97,11 +144,12 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
     const xb = x2[i]!;
     const ya = y1 ? y1[i]! : 0;
     const yb = y2[i]!;
-    const l = (box[j] = Math.round(ox + Math.min(xa, xb) * kx));
-    const t = (box[j + 1] = Math.round(oy - Math.max(ya, yb) * ky));
+    const [pa, pb, qa, qb] = [ox + xa * kx, ox + xb * kx, oy - ya * ky, oy - yb * ky];
+    const l = (box[j] = Math.round(Math.min(pa, pb)));
+    const t = (box[j + 1] = Math.round(Math.min(qa, qb)));
     // A bar with a size keeps one pixel of it, so a narrow bin or a small value stays visible.
-    const r = Math.max(Math.round(ox + Math.max(xa, xb) * kx), l + +(xa !== xb));
-    const b = Math.max(Math.round(oy - Math.min(ya, yb) * ky), t + +(ya !== yb));
+    const r = Math.max(Math.round(Math.max(pa, pb)), l + +(xa !== xb));
+    const b = Math.max(Math.round(Math.max(qa, qb)), t + +(ya !== yb));
     box[j + 2] = r - Math.max(0, Math.min(gapX, r - l - 1));
     box[j + 3] = b - Math.max(0, Math.min(gapY, b - t - 1));
   }
@@ -123,13 +171,16 @@ export function bar(o: BarOptions): Mark {
     ...arranged([a])[0]!,
     options: o,
     arrange: {
-      key: a.stack !== undefined ? stackKey('bar', a) : `bar:dodge:${a.dodge}`,
+      key:
+        a.stack !== undefined
+          ? stackKey(a.horizontal ? 'bar:lying' : 'bar', a)
+          : `${a.horizontal ? 'bar:lying' : 'bar'}:dodge:${a.dodge}`,
       lay: members => arranged(members.map(k => k.options as Arranged)),
     },
   };
 }
 
-function make(o: BarOptions, value?: Col): Mark {
+function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const { color, alpha = 1 } = o;
   const own = bounds(o);
   const { x1, x2, y2 } = own;
@@ -137,38 +188,103 @@ function make(o: BarOptions, value?: Col): Mark {
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   // The gap comes off a bar's thickness: its width, or its height when it lies down.
-  const flat = 'x' in o && !('y' in o);
+  const flat = !!o.horizontal || ('x' in o && !('y' in o));
   const gaps = (dpr: number): [number, number] => {
     const g = Math.round((o.gap ?? 0) * dpr);
     return flat ? [0, g] : [g, 0];
   };
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
-  const trace = (path: CanvasPath, box: Float64Array, i: number, dpr: number) => {
+  const said: Said | undefined =
+    stacked ??
+    (o.text &&
+      (flat
+        ? { text: o.text, at: x2, value: x2, from: x1 }
+        : { text: o.text, at: y2, value: y2, from: own.y1 }));
+  // Upright: above the value end, or inside it where the chart or the plot's bottom has no room.
+  // Lying: inside the far end with 8 px to spare or where beside it leaves the plot. White only fits.
+  const labelled = (view: View, box: Float64Array) => {
+    const labels: Label[] = [];
+    const { dpr, left, top, width, height } = view;
+    const s = view.font.size / 12;
+    const half = 8 * s * dpr;
+    const fits = (w: number, j: number) =>
+      w * dpr <= box[j + 2]! - box[j]! && 2 * half <= box[j + 3]! - box[j + 1]!;
+    for (let i = 0, j = 0; said && i < n; i++, j += 4) {
+      const at = said.at[i]!;
+      const v = said.value[i]!;
+      const from = said.from ? said.from[i]! : 0;
+      const drawn =
+        Number.isFinite(at) &&
+        Number.isFinite(v) &&
+        Number.isFinite(box[j]!) &&
+        Number.isFinite(box[j + 1]!) &&
+        Number.isFinite(box[j + 2]!) &&
+        Number.isFinite(box[j + 3]!);
+      const text = drawn ? said.text(i, v) : '';
+      if (!text) continue;
+      const out = at >= from === (flat ? view.kx : view.ky) >= 0 ? 1 : -1;
+      if (flat) {
+        const end = Math.round(view.ox + at * view.kx);
+        const y = (box[j + 1]! + box[j + 3]!) / 2;
+        if (end < left || end > left + width || y < top || y > top + height) continue;
+        const w = view.font.width(text);
+        const beside = end + out * (w + 4 * s) * dpr;
+        const room = fits(w + 8 * s, j);
+        // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
+        const inner = (room && !stacked) || beside < left || beside > left + width;
+        const x = end + (inner ? -out : out) * 4 * s * dpr;
+        labels.push({
+          x,
+          y,
+          text,
+          align: inner === out > 0 ? 'end' : 'start',
+          color: inner && room ? '#fff' : undefined,
+          priority: v,
+        });
+      } else {
+        const end = Math.round(view.oy - at * view.ky);
+        const x = (box[j]! + box[j + 2]!) / 2;
+        if (end < top || end > top + height || x < left || x > left + width) continue;
+        const y = end - out * half;
+        const off = y - half < 0 || y + half > top + height;
+        const room = fits(view.font.width(text), j);
+        labels.push({
+          x,
+          y: off ? end + out * half : y,
+          text,
+          color: off && room ? '#fff' : undefined,
+          priority: v,
+        });
+      }
+    }
+    return labels;
+  };
+  const trace = (path: CanvasPath, box: Float64Array, i: number, { dpr, kx, ky }: View) => {
     const j = i * 4;
     const [l, t, w, h] = [box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!];
     const r = Math.min(corner * dpr, w / 2, h / 2);
     if (!(r >= 1)) return path.rect(l, t, w, h);
     // Top left, top right, bottom right, bottom left: the value end of a bar that starts at zero.
-    const up = y2[i]! >= 0 ? [r, r, 0, 0] : [0, 0, r, r];
-    const along = x2[i]! >= 0 ? [0, r, r, 0] : [r, 0, 0, r];
-    const grounded = (own.y1 ? own.y1[i] : 0) === 0;
-    path.roundRect(l, t, w, h, flat ? along : grounded ? up : r);
+    const up = y2[i]! >= 0 === ky >= 0 ? [r, r, 0, 0] : [0, 0, r, r];
+    const along = x2[i]! >= 0 === kx >= 0 ? [0, r, r, 0] : [r, 0, 0, r];
+    const grounded = ((flat ? x1 : own.y1)?.[i] ?? 0) === 0;
+    path.roundRect(l, t, w, h, grounded ? (flat ? along : up) : r);
   };
-  const shaped = (box: Float64Array, dpr: number) => {
+  const shaped = (box: Float64Array, view: View) => {
     if (!corner) return rects(box);
     const path = new Path();
-    for (let i = 0; i < n; i++) trace(path, box, i, dpr);
+    for (let i = 0; i < n; i++) trace(path, box, i, view);
     return path;
   };
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
   const upright = blended?.toward === 'down' || blended?.toward === 'up';
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
   // ponytail: linear scan per pointer move. The value end is y2, or x2 for a bar given as a
-  // single x; a horizontal bar given all four bounds still reports as a vertical one.
+  // single x or laid down with `horizontal`.
   const report = (i: number, distance: number): Hit => {
     const y1i = own.y1 ? own.y1[i]! : 0;
-    return 'x' in o
-      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i }
+    return o.horizontal || 'x' in o
+      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...(value && { value: value[i]! }) }
       : {
           x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2,
           y: y2[i]!,
@@ -177,7 +293,8 @@ function make(o: BarOptions, value?: Col): Mark {
           ...(value && { value: value[i]! }),
         };
   };
-  const answers = (view: View, boxed: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+  const answers = (view: View, boxed: () => Float64Array): Pick<Prepared, 'hit' | 'row' | 'labels'> => ({
+    labels: said && labelled(view, boxed()),
     hit(px, py, max) {
       const { dpr, left, top, width, height } = view;
       const box = boxed();
@@ -198,10 +315,11 @@ function make(o: BarOptions, value?: Col): Mark {
   });
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero]),
+    ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;
       const box = laid(own, view);
-      const full = shaped(box, view.dpr);
+      const full = shaped(box, view);
       const ink = painter(ctx, o.fill, color);
       let path = full;
       // What is drawn now, which during a move is not yet `box`; hit() keeps answering for `box`.
@@ -218,7 +336,7 @@ function make(o: BarOptions, value?: Col): Mark {
             ctx.globalAlpha = alpha * k * (row === undefined || row >= n || row === i ? 1 : rest);
             ctx.fillStyle = ink([...shown.subarray(j, j + 4)], 'y' in o ? view.oy : undefined);
             ctx.beginPath();
-            trace(ctx, shown, i, view.dpr);
+            trace(ctx, shown, i, view);
             ctx.fill();
           }
           if (blended) return;
@@ -226,7 +344,7 @@ function make(o: BarOptions, value?: Col): Mark {
           ctx.globalAlpha = alpha * k;
           if (row === undefined || row >= n) return ctx.fill(path);
           const one = new Path();
-          trace(one, shown, row, view.dpr);
+          trace(one, shown, row, view);
           ctx.fill(one);
           // The rest is drawn through a hole where that bar is, so it is not painted twice.
           const around = new Path(one);
@@ -240,7 +358,7 @@ function make(o: BarOptions, value?: Col): Mark {
         select(rows, outline) {
           for (const i of rows) {
             const one = new Path();
-            trace(one, shown, i, view.dpr);
+            trace(one, shown, i, view);
             ctx.globalAlpha = alpha;
             ctx.fillStyle = ink([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);
             ctx.fill(one);
@@ -260,7 +378,7 @@ function make(o: BarOptions, value?: Col): Mark {
             // In this view, not the one the previous bars were drawn in: the axes have already moved.
             const from = (start ??= laid(bounds(before), view));
             shown = box.map((v, i) => Math.round(from[i]! + (v - from[i]!) * t));
-            path = shaped(shown, view.dpr);
+            path = shaped(shown, view);
           }),
         ...answers(view, () => box),
       };

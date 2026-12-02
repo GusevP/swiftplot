@@ -1,3 +1,4 @@
+import { plot } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -143,6 +144,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   }),
   "does not apply to shape 'tick'": () => ({ shape: 'tick', ring: 1 }),
   'takes x or y': () => ({ rules: [{}] }),
+  'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
+  'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),
+  "horizontal does not apply, as a combo's bars stand upright": () => ({ horizontal: true }),
   'there is no field of numbers for value': () => ({ data: [{ t: 'a', s: 'b' }], value: undefined }),
   'there is no field of numbers for x': () => ({ data: [{ t: 'a' }], x: undefined }),
   'there is no field of numbers for y': () => ({ data: [{ t: 'a' }], y: undefined }),
@@ -224,7 +228,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
 };
+
+const drawn = new Set(['rotate takes -90 to 90']);
 
 const names: Record<string, string> = {
   'no value of "<name>" repeats, so every box would hold one row': 't',
@@ -285,9 +292,8 @@ describe('the errors of each chart', () => {
     const data = ['treemapChart', 'sunburstChart'].includes(chart) ? root : [row];
     const props = { data, ...fine[chart].props, ...faults[message]!(chart) };
     const { spec } = charts[chart] as unknown as { spec: (p: Given) => unknown };
-    expect(() => spec(props as Given)).toThrow(
-      message.replace('<name>', names[message] ?? 'value').replace('Row N', 'Row 1'),
-    );
+    const made = () => (drawn.has(message) ? plot({} as HTMLElement, spec(props) as never) : spec(props));
+    expect(made).toThrow(message.replace('<name>', names[message] ?? 'value').replace('Row N', 'Row 1'));
     expect(() => spec({ data, ...fine[chart].props })).not.toThrow();
   });
 });

@@ -2,6 +2,7 @@ data *
 xAxis line area bar scatter heatmap histogram boxPlot candlestick combo
 yAxis line area bar scatter heatmap histogram boxPlot candlestick combo
 zoom line area bar scatter histogram candlestick combo
+grid line area bar scatter heatmap histogram boxPlot candlestick combo
 y2Axis line area bar scatter combo
 colors *
 theme *
@@ -31,6 +32,7 @@ fill line funnel radar boxPlot
 errorBars line bar scatter
 stack area bar combo
 cumulative line area bar histogram combo
+horizontal bar
 shape scatter
 r scatter
 alpha scatter
@@ -38,7 +40,7 @@ ring scatter
 label pie funnel radialBar
 value pie funnel radialBar heatmap sankey
 inner pie radialBar
-text pie funnel sankey treemap sunburst
+text bar pie funnel sankey treemap sunburst
 sweep pie radialBar
 center pie
 max radialBar radar

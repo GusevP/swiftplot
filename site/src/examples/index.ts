@@ -4,7 +4,10 @@ import areaLongData from './area-long-data';
 import barEmpty from './bar-empty';
 import barErrorBars from './bar-error-bars';
 import barFromRows from './bar-from-rows';
+import barHorizontal from './bar-horizontal';
+import barLabels from './bar-labels';
 import barNegative from './bar-negative';
+import barRotated from './bar-rotated';
 import barTimeTarget from './bar-time-target';
 import candlesticksZoom from './candlesticks-zoom';
 import comboStacked from './combo-stacked';
@@ -80,6 +83,9 @@ export const examples = registry([
   barEmpty,
   barLocale,
   barErrorBars,
+  barLabels,
+  barHorizontal,
+  barRotated,
   comboStacked,
   scatterLarge,
   bubbles,

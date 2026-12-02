@@ -177,6 +177,7 @@ describe('extract()', () => {
     expect(names).toEqual([
       'xAxis',
       'xAxis.label',
+      'xAxis.rotate',
       'xAxis.step',
       'xAxis.format',
       'xAxis.fit',
@@ -244,6 +245,7 @@ describe('extractApi()', () => {
     expect(api.band!.entries.map(e => [e.name, e.lines[0]!.type])).toEqual([
       ['label', 'string'],
       ['categories', 'readonly string[]'],
+      ['reverse', 'boolean'],
     ]);
   });
 
@@ -448,8 +450,12 @@ describe('join()', () => {
         .get(id)!
         .find(u => `${u.page}.${u.entry.name}` === path)!
         .lines.map(l => l.description);
-    expect(described('test-two-axes', 'bar.x')).toEqual(["The place of each bar's category on a band axis."]);
-    expect(described('test-two-axes', 'bar.y')).toEqual(["Each bar's value."]);
+    expect(described('test-two-axes', 'bar.x')).toEqual([
+      "The place of each bar's category on a band axis; with `horizontal`, each bar's value.",
+    ]);
+    expect(described('test-two-axes', 'bar.y')).toEqual([
+      "Each bar's value; with `horizontal`, the place of each bar's category on a band axis.",
+    ]);
     expect(described('test-histogram', 'bar.x1')).toEqual(['One end of each bar along x, in data units.']);
     expect(described('test-candlesticks', 'tooltip.mode')).toEqual([
       'Shows what is nearest the pointer, within 20 CSS pixels.',

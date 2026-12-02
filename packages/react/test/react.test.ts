@@ -20,6 +20,7 @@ import {
   dark,
   dots,
   legend,
+  light,
   toBlob,
   zoom,
   type ChartRef,
@@ -45,7 +46,10 @@ import {
   other,
   pixel,
   render,
+  texts,
+  themeIn,
   twoFrames,
+  varied,
   wheel,
 } from './helpers.js';
 
@@ -206,6 +210,31 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
+  const inside = varied();
+  const r = mount(
+    h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false }),
+    inside(),
+  );
+  expect(texts(r.el)).toContain('rgb(16, 32, 48)');
+  const plotted = ref();
+  const plot = (container?: HTMLElement) =>
+    mount(
+      h(Plot, {
+        ref: plotted,
+        width: 100,
+        height: 100,
+        marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })],
+      }),
+      container,
+    );
+  const p = plot(inside());
+  expect(texts(p.el)).toContain('rgb(16, 32, 48)');
+  expect(themeIn(p.el)).toEqual({ ...light, text: '#102030', surface: '#fedcba', border: '#abcdef' });
+  expect((await decode(await toBlob(plotted.current, { scale: 1 }))).at(1, 1)).toEqual([254, 220, 186, 255]);
+  expect(themeIn(plot().el)).toBe(light);
+});
+
 test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', () => {
   const group = (el: HTMLElement) => el.querySelector('[role=group]');
   const line = (on?: boolean) =>
@@ -232,6 +261,41 @@ test('table reaches the chart as a LineChart prop', () => {
   expect(r.el.querySelector('button[aria-expanded]')).not.toBeNull();
   r.rerender(line());
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
+});
+
+test('horizontal reaches the chart as a BarChart prop, and false stands the bars up again', () => {
+  const data = [{ c: 'a', v: 3 }];
+  const help = 'Up and down arrows step through the rows.';
+  const bars = (horizontal?: boolean) =>
+    h(BarChart<typeof data>, { data, x: 'c', y: 'v', width: 300, height: 200, animate: false, horizontal });
+  const r = mount(bars(true));
+  expect(r.el.textContent).toContain(help);
+  r.rerender(bars(false));
+  expect(r.el.textContent).not.toContain(help);
+});
+
+test('text reaches the chart as a BarChart prop, true or a function', () => {
+  const data = [{ c: 'a', v: 3 }];
+  const bars = (text?: boolean | ((v: number) => string)) =>
+    h(BarChart<typeof data>, {
+      data,
+      x: 'c',
+      y: 'v',
+      width: 300,
+      height: 200,
+      animate: false,
+      legend: false,
+      xAxis: false,
+      yAxis: false,
+      text,
+    });
+  const r = mount(bars(v => `n=${v}`));
+  expect(r.el.textContent).toContain('n=3');
+  r.rerender(bars(true));
+  expect(r.el.textContent).toContain('3');
+  expect(r.el.textContent).not.toContain('n=3');
+  r.rerender(bars());
+  expect(r.el.textContent).not.toContain('3');
 });
 
 test('a LineChart follows the class dark on the root with no prop change', async () => {
@@ -270,6 +334,17 @@ test('bind(pieChart) draws its parts, redraws new data and follows a prop of its
   r.rerender(pie(next, 0.6));
   expect(red(pixel(r.el, 60, 40))).toBe(false);
   expect(red(pixel(r.el, 78, 22))).toBe(true);
+  r.rerender(
+    h(PieChart<ReturnType<typeof parts>>, {
+      ...props,
+      data: next,
+      text: false,
+      inner: 0.6,
+      center: { value: '4', caption: 'in all', color: '#0000ff', font: 'serif' },
+    }),
+  );
+  const value = [...r.el.querySelectorAll('div')].find(d => d.textContent === '4')!;
+  expect([value.style.color, value.style.fontFamily]).toEqual(['rgb(0, 0, 255)', 'serif']);
 });
 
 test('onClick reaches the chart only while given: the cursor over a point is a pointer with it, not without', () => {
@@ -1022,6 +1097,21 @@ test('a hovered dot shows the overlay tooltip at its anchor until the pointer le
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
 });
 
+test('a hit given to children names its row in data, counted with a row the chart drops', () => {
+  const data = [{ x: Number.NaN, a: 0.5 }, ...rows(() => 0.5)];
+  const r = mount(
+    h(ScatterChart<Row[]>, {
+      data,
+      width: 200,
+      height: 100,
+      ...look,
+      children: (_: Layout, hover: Hover | null) => h('s', null, String(hover?.hit?.source)),
+    }),
+  );
+  point(r.el, 103, 52);
+  expect(r.el.querySelector('s')!.textContent).toBe('6');
+});
+
 test('with children the app still gets its own onLayout and onHover, the latest ones', () => {
   const [first, second] = [0, 1].map(() => ({ onLayout: vi.fn(), onHover: vi.fn() }));
   const marks = dot();
@@ -1539,18 +1629,40 @@ test('a callback ref that exports the moment it gets the object exports the comm
   expect([R! < 120, G! < 120, B! > 200]).toEqual([true, true, true]);
 });
 
-test('the ref holds one symbol and no keys, and its function returns the host element, nothing with destroy', () => {
+test('the ref holds one symbol and refresh, and its function returns the host element, nothing with destroy', () => {
   const at = ref();
   const r = mount(
     h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a', width: 100, height: 100 }),
   );
   const object = at.current!;
-  expect(Object.keys(object)).toEqual([]);
+  expect(Object.keys(object)).toEqual(['refresh']);
   const symbols = Object.getOwnPropertySymbols(object);
   expect(symbols).toEqual([Symbol.for('swiftplot.chart')]);
   const found = (object as unknown as Record<symbol, () => unknown>)[symbols[0]!]!();
   expect(found).toBe(r.el);
   expect(found).not.toHaveProperty('destroy');
+});
+
+test("ref.refresh() on a LineChart and on a Plot reads an ancestor's variables again, and does nothing once unmounted", () => {
+  for (const [C, props] of [
+    [LineChart<Row[]>, { data: rows(() => 0.5), x: 'x', y: 'a' }],
+    [Plot, { marks: [] }],
+  ] as const) {
+    const outer = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => outer.remove());
+    const at = ref();
+    const r = mount(
+      h(C as typeof Plot, { ref: at, width: 100, height: 100, ...props } as never),
+      outer.appendChild(document.createElement('div')),
+    );
+    outer.style.setProperty('--swiftplot-surface', '#fedcba');
+    expect(themeIn(r.el)).toBe(light);
+    at.current!.refresh();
+    expect(themeIn(r.el)).toEqual({ ...light, surface: '#fedcba' });
+    const kept = at.current!;
+    r.unmount();
+    expect(() => kept.refresh()).not.toThrow();
+  }
 });
 
 test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {

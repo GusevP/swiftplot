@@ -1,5 +1,5 @@
-import { closed, fits, scale as linear, spaced } from '../scale.js';
-import { widest as widestOf } from '../text.js';
+import { closed, fits, scale as linear, slot, spaced } from '../scale.js';
+import { widest as widestOf, widthIn } from '../text.js';
 import type { Axis, Col, Resolved, Room, Span, Tick } from '../types.js';
 
 export type LogAxis = Axis & {
@@ -72,7 +72,11 @@ function resolve(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
       if (times === 1) powers.push(t);
     }
   }
-  const widest = (ts: Tick[]) => widestOf(ts.map(t => t.label));
+  const widest = (ts: Tick[]) =>
+    widestOf(
+      ts.map(t => t.label),
+      widthIn(room),
+    );
   const ordered = (ticks: Tick[]) => ({
     lo,
     hi,
@@ -95,7 +99,7 @@ function resolve(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
     ...real.ticks.flatMap(v => (v > 0 ? [{ value: lg(v, base), label: format(v) }] : [])),
   ];
   const gap = room
-    ? ((room.horizontal ? widest(offered) + 16 : 22) / Math.max(room.length, 1)) * (b - a)
+    ? (slot(room.horizontal ? widest(offered) : 0, room) / Math.max(room.length, 1)) * (b - a)
     : 1e-9;
   const kept: Tick[] = [];
   for (const t of offered) if (kept.every(k => Math.abs(k.value - t.value) >= gap)) kept.push(t);

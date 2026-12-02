@@ -93,13 +93,16 @@ See [Numbers in a locale](/examples/bar-locale).
 `zoom()` zooms x about the pointer on ctrl or cmd and the wheel, or a trackpad pinch, and pans on a drag. A double click
 or a double tap shows the whole domain again. On a touch screen two fingers pinch and pan, and one scrolls the page.
 
-- `axes: 'y'` or `'xy'` zooms other axes than x.
+- `axes: 'y'` or `'xy'` zooms other axes than x. A scatter chart zooms both unless told otherwise.
 - `wheel: 'plain'` zooms on a plain wheel, and `wheel: false` not on the wheel at all.
 - `drag: 'shift'` pans only with shift held.
 - `min` and `max` limit the x span a gesture reaches, in axis units (milliseconds on a time axis): `min` the narrowest
   the wheel, a pinch and `brush({ zoom: true })` show, `max` the widest the wheel and a pinch zoom out to. A view already
   past a limit, such as the whole domain at first or after a double click, stays until a gesture moves back inside it.
   [Candlesticks with zoom](/examples/candlesticks-zoom) zooms in to three days at most.
+
+On bars lying down, `horizontal: true` on `barChart`, zoom and brush act on y, the axis of the categories, where
+category `i` sits at `i` counting from the top.
 
 A mouse drag with `axes: 'xy'` pans x alone until it has moved 8 px up or down, so panning level keeps a y axis
 with `fit: 'window'` fitting. Panning up or down, or zooming y, gives both y axes a window of their own, which stops the
@@ -133,6 +136,12 @@ Drag across the chart to zoom into what you mark out, and double-click to see it
 click that ends a drag is not one. `selected: [{ id: 'API', rows: [3] }]` picks rows out: they stay at full strength
 and, while nothing is focused, the other rows are drawn at `dim`. Bars and dots outline the rows picked. A line or an
 area is one shape, so picking any of its rows draws the whole of it at full strength.
+
+`row` is the row's place in its mark, which `selected` takes; a chart from data may sort or split the rows, so it is not
+always the row's index in `data`. On a chart from data the hit given to `onClick` and `onHover` also has `source`, the
+index in `data` (for columns, into the columns) of the one row that was hit, to read that row by. It is `undefined`
+where what was hit stands for no single row, such as a histogram bin or a stack's total, and `plot()` and `mount()`
+leave it out. [Click to pin](/examples/click-pin) names each cafe by `source` and picks it out by `row`.
 
 `pointer: { x, y }` makes `tooltip()` show as if the user's pointer were there, and `onPointerChange` reports the
 user's, with `null` as it leaves. Two charts can follow each other that way:

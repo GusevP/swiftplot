@@ -124,6 +124,12 @@ test('types: PieChart checks its field names against the data; TreemapChart take
     <PieChart data={[1, 2]} />,
     <PieChart data={rows} value="api" inner={0.6} center="All" />,
     <PieChart data={rows} value="api" inner={0.6} center={total => `${total} in all`} />,
+    <PieChart
+      data={rows}
+      value="api"
+      inner={0.6}
+      center={{ value: '7', caption: 'in all', color: '#f00', font: 'serif' }}
+    />,
     // @ts-expect-error the centre is text
     <PieChart data={rows} value="api" center={1} />,
     // @ts-expect-error not a field of the rows
@@ -177,6 +183,7 @@ test('types: children is a function of the layout and the hover on Plot and on a
       {(layout, hover) => {
         expectTypeOf(layout).toEqualTypeOf<Layout>();
         expectTypeOf(hover).toEqualTypeOf<Hover | null>();
+        expectTypeOf(hover?.hit?.source).toEqualTypeOf<number | undefined>();
         expectTypeOf(layout.xPx).toEqualTypeOf<((x: number) => number) | undefined>();
         return <b style={{ left: layout.xPx?.(1) }}>{hover?.hit?.row}</b>;
       }}
@@ -209,11 +216,36 @@ test('types: an axis constant typed with the exported axis types keeps its open 
   expectTypeOf(elements).toBeArray();
 });
 
+test('types: the charts with axes take false for xAxis and yAxis and a grid; the others and y2Axis take neither', () => {
+  const off = { xAxis: false, yAxis: false, grid: false } as const;
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" {...off} />,
+    <AreaChart data={[] as Row[]} y="api" {...off} />,
+    <BarChart data={[] as Row[]} y="api" {...off} />,
+    <ScatterChart data={[] as Row[]} y="api" {...off} />,
+    <ComboChart data={[] as Row[]} lines="api" {...off} />,
+    <HistogramChart data={[1, 2]} {...off} />,
+    <BoxPlotChart data={[1, 2]} {...off} />,
+    <CandlestickChart data={[] as Row[]} {...off} />,
+    <HeatmapChart data={[] as Row[]} {...off} />,
+    <Plot marks={[]} grid={false} y={{ domain: 'nice', label: '', hidden: true }} />,
+    // @ts-expect-error -- a pie has no axes
+    <PieChart data={[] as Row[]} grid={false} />,
+    // @ts-expect-error -- the second axis is not hidden this way
+    <LineChart data={[] as Row[]} y="api" y2Axis={false} />,
+    // @ts-expect-error -- true is not an axis
+    <LineChart data={[] as Row[]} y="api" yAxis={true} />,
+  ];
+  expectTypeOf(elements).toBeArray();
+});
+
 test('types: every chart component takes a useRef<ChartRef>, whose current toBlob takes; a plain object is no ChartRef', () => {
   // Never called: a hook runs only in a render, and toBlob would reject.
   const App = () => {
     const ref = useRef<ChartRef>(null);
     expectTypeOf(ref.current).toEqualTypeOf<ChartRef | null>();
+    expectTypeOf<ChartRef['refresh']>().toEqualTypeOf<() => void>();
+    ref.current?.refresh();
     void toBlob(ref.current);
     // @ts-expect-error a plain object is not a ChartRef
     void toBlob({});
@@ -238,4 +270,31 @@ test('types: every chart component takes a useRef<ChartRef>, whose current toBlo
     ];
   };
   expectTypeOf(App).returns.toBeArray();
+});
+
+test('types: BarChart takes horizontal; a combo and a line take none', () => {
+  const elements = [
+    <BarChart data={[] as Row[]} y="api" horizontal />,
+    // @ts-expect-error -- a combo's bars stand upright
+    <ComboChart data={[] as Row[]} bars="api" horizontal />,
+    // @ts-expect-error -- a line has no bars
+    <LineChart data={[] as Row[]} y="api" horizontal />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf<BarChartProps<Row[]>['horizontal']>().toEqualTypeOf<boolean | undefined>();
+});
+
+test('types: BarChart takes text, true or a function of the value and the source; a combo and a line take none', () => {
+  const elements = [
+    <BarChart data={[] as Row[]} y="api" text />,
+    <BarChart data={[] as Row[]} y="api" text={(value, source) => `${value} ${source ?? 'all'}`} />,
+    // @ts-expect-error -- a combo's bars take no text
+    <ComboChart data={[] as Row[]} bars="api" text />,
+    // @ts-expect-error -- a line takes no text
+    <LineChart data={[] as Row[]} y="api" text />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf<BarChartProps<Row[]>['text']>().toEqualTypeOf<
+    boolean | ((value: number, source: number | undefined) => string) | undefined
+  >();
 });

@@ -1,5 +1,5 @@
-import { closed, niceStep, spaced, thin } from '../scale.js';
-import { estimated, textWidth, widest as widestOf } from '../text.js';
+import { closed, niceStep, slot, spaced, thin } from '../scale.js';
+import { estimated, widest as widestOf, widthIn } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -111,7 +111,7 @@ function resolve(axis: TimeAxis, extent: () => [number, number], room?: Room): R
   );
   const widest = widestOf(
     ticks.map(t => t.label),
-    axis.format ? textWidth : estimated,
+    axis.format ? widthIn(room) : s => estimated(s, room?.font?.size),
   );
   return {
     lo,
@@ -128,7 +128,7 @@ function stepped(
   if (lo === hi) [lo, hi] = [lo - S, hi + S];
   const span = hi - lo;
   // A time label is about seven characters, so one fits every 64 px along x.
-  const max = room ? Math.max(1, Math.min(10, Math.floor(room.length / (room.horizontal ? 64 : 22)))) : 10;
+  const max = room ? Math.max(1, Math.min(10, Math.floor(room.length / slot(48, room)))) : 10;
   const unit = UNITS.indexOf(axis.unit!);
   const n = Math.floor(axis.every ?? 1);
   const every = Number.isSafeInteger(n) && n >= 1 ? n : 1;

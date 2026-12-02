@@ -15,7 +15,7 @@ type LinkFields<R> = { source?: Field<R>; target?: Field<R>; value?: Field<R> };
 type SankeyInput = Base &
   LinkFields<never> &
   Pick<SankeyProps<undefined>, 'blend' | 'text'> & { data?: unknown };
-type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array };
+type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array; rows: number[] };
 type TreeInput = Base & Pick<TreemapProps, 'data' | 'shade' | 'text'>;
 type Tree = TreeColumns & { branches: number; totals: Float64Array };
 
@@ -84,10 +84,13 @@ function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
   const [source, target] = ends;
   const [sourceName, targetName] = [namer(source), namer(target)];
   const list: Parameters<typeof fromLinks>[0] = [];
+  const rows: number[] = [];
   for (let i = 0; i < s.length; i++) {
     const [a, b] = [source.values[i]!, target.values[i]!];
-    if (Number.isFinite(a) && Number.isFinite(b))
+    if (Number.isFinite(a) && Number.isFinite(b)) {
       list.push({ source: sourceName(a), target: targetName(b), value: values[i]! });
+      rows.push(i);
+    }
   }
   const flow = fromLinks(list);
   const [out, into] = [new Float64Array(flow.nodes.length), new Float64Array(flow.nodes.length)];
@@ -99,17 +102,18 @@ function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
     ...flow,
     label: typeof value === 'string' ? value : 'value',
     totals: out.map((v, i) => Math.max(v, into[i]!)),
+    rows,
   };
 }
 
-export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) => {
+export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, memo }) => {
   if (s.length) {
     for (const k of ['x', 'y', 'label', 'series'])
       if (given(p, k)) throw new Error(`${SANKEY}: use source, target and value, not ${k}`);
     noAxes(p, SANKEY);
   }
   const picked = memo('fields', [s, p.source, p.target, p.value], () => links(s, p));
-  const colors = colorsFor(theme, p.colors, picked?.nodes.length ?? 0);
+  const colors = colorsFor(theme, p.colors, picked?.nodes.length ?? 0, palette);
   const marks = memo('marks', [picked, p.blend, hidden(p.text), ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
@@ -158,6 +162,8 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, memo }) =
     options: { ...sizeOf(p), theme, frame: 'blank', marks },
     features,
     text,
+    // A link's row follows the nodes' rows; a node stands for no one row.
+    rowOf: (_, row) => picked?.rows[row - picked.nodes.length],
     use: () => {
       ref.current = shown;
       return install(features, text);
@@ -197,7 +203,7 @@ function trees(
   draw: (o: TreemapOptions) => Mark,
 ): Build<TreeInput> {
   const name = `${kind}Chart`;
-  return (p, { source: s, theme, memo }) => {
+  return (p, { source: s, theme, palette, memo }) => {
     // The source stands for the data: a new one is made when the data or its version changes.
     const tree = memo('tree', [s], () => grown(p.data, name));
     if (tree) {
@@ -206,7 +212,7 @@ function trees(
           throw new Error(`${name}: ${k} does not apply, as data is a tree of { name, value, children }`);
       noAxes(p, name);
     }
-    const colors = colorsFor(theme, p.colors, tree?.branches ?? 0);
+    const colors = colorsFor(theme, p.colors, tree?.branches ?? 0, palette);
     const marks = memo('marks', [tree, p.shade, hidden(p.text), ...colors], () => {
       if (!tree) return [];
       const { nodes, parent, value } = tree;

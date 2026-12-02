@@ -4,6 +4,9 @@ import { userEvent } from 'vitest/browser';
 import { barChart, fallback, lineChart, pieChart } from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
 import { toBlob } from '../src/index.js';
+import { captures } from '../src/chart.js';
+import { light } from '../src/theme.js';
+import type { Internals } from '../src/types.js';
 import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
@@ -102,6 +105,44 @@ test('a spec given as a property or as a JSON attribute draws what the chart fun
   const other = element();
   other.setAttribute('spec', JSON.stringify(line({ colors: ['#ff0000', '#0000ff'] })));
   expect(drawn(other)).toBe(reference(lineChart, line({ colors: ['#ff0000', '#0000ff'] }).props));
+});
+
+test('the chart in the element takes the family of the page and --swiftplot-font-size through the shadow root', () => {
+  const el = element();
+  el.style.fontFamily = 'monospace';
+  el.style.setProperty('--swiftplot-font-size', '14px');
+  el.spec = line();
+  const root = inner(el).firstElementChild!;
+  const own = [...root.querySelectorAll('*')].filter(e =>
+    [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE),
+  );
+  expect(own).not.toEqual([]);
+  for (const e of own) expect(getComputedStyle(e).fontFamily).toBe('monospace');
+  expect(getComputedStyle(root).fontSize).toBe('14px');
+});
+
+test('grid: false and a hidden axis in a spec draw what the chart function draws with them', () => {
+  const el = element();
+  for (const props of [{ grid: false }, { xAxis: false, yAxis: false }]) {
+    el.spec = line(props);
+    expect(drawn(el)).toBe(reference(lineChart, line(props).props));
+    expect(drawn(el)).not.toBe(reference(lineChart, line().props));
+  }
+  expect(inner(el).textContent).not.toMatch(/\d/);
+  el.spec = line();
+  expect(inner(el).textContent).toMatch(/\d/);
+});
+
+test('an x axis rotate in a spec turns the tick labels, as the chart function does', () => {
+  const el = element();
+  el.setAttribute('spec', JSON.stringify(line({ xAxis: { rotate: -45 } })));
+  const turned = () =>
+    [...inner(el).querySelectorAll('div')].filter(d =>
+      d.style.transform.includes('rotate(-45deg) translate'),
+    );
+  expect(turned().length).toBeGreaterThan(1);
+  el.spec = line();
+  expect(turned()).toEqual([]);
 });
 
 test('once defined, the later of the property and the attribute wins, in both orders', () => {
@@ -716,6 +757,47 @@ test("a click, a wheel and a drag that start on a child of <swift-plot> stay the
   expect(onClick).not.toHaveBeenCalled();
 });
 
+test('<swift-plot> takes the CSS variables set on an ancestor, through its shadow root', async () => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.cssText =
+    '--swiftplot-text: #102030; --swiftplot-surface: #fedcba; --swiftplot-border: #abcdef; --swiftplot-color-1: #ff00ff';
+  onTestFinished(() => outer.remove());
+  const el = element(false);
+  outer.append(el);
+  el.spec = line();
+  expect((captures.get(inner(el).firstElementChild!)!() as Internals).theme()).toEqual({
+    ...light,
+    text: '#102030',
+    surface: '#fedcba',
+    border: '#abcdef',
+  });
+  expect((await decode(await toBlob(el, { scale: 1 }))).at(1, 1)).toEqual([254, 220, 186, 255]);
+  expect(getComputedStyle(entriesOf(inner(el))[0]!.firstElementChild!).backgroundColor).toBe(
+    'rgb(255, 0, 255)',
+  );
+  const plain = element();
+  plain.spec = line();
+  expect((captures.get(inner(plain).firstElementChild!)!() as Internals).theme()).toBe(light);
+});
+
+test("<swift-plot>'s refresh() reads an ancestor's variables again, and does nothing before a spec or once removed", () => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => outer.remove());
+  define({ refreshed: lineChart });
+  const el = element(false);
+  expect(() => el.refresh()).not.toThrow();
+  outer.append(el);
+  expect(() => el.refresh()).not.toThrow();
+  el.spec = { chart: 'refreshed', props: base };
+  const theme = () => (captures.get(inner(el).firstElementChild!)!() as Internals).theme();
+  outer.style.setProperty('--swiftplot-surface', '#fedcba');
+  expect(theme()).toBe(light);
+  el.refresh();
+  expect(theme()).toEqual({ ...light, surface: '#fedcba' });
+  el.remove();
+  expect(() => el.refresh()).not.toThrow();
+});
+
 test("theme 'auto' follows .dark on <html> and reads again the page's CSS variables", async () => {
   styled(':root { --s: #00ff00 } :root.dark { --s: #0000ff }');
   const el = element();
@@ -769,4 +851,51 @@ test('onLayout and onHover given in spec.props are called, and a spec attribute 
   sendUnder(el, 'pointermove', 250, 140);
   expect(onLayout).not.toHaveBeenCalled();
   expect(onHover).not.toHaveBeenCalled();
+});
+
+test('<swift-plot> hands onClick the row of the data a bar draws as source', () => {
+  define({ bar: barChart });
+  const el = element();
+  const onClick = vi.fn();
+  el.spec = {
+    chart: 'bar',
+    props: {
+      data: { c: [null, 'p', 'q'], v: [9, 1, 2] },
+      x: 'c',
+      y: 'v',
+      animate: false,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      yAxis: { domain: [0, 2] },
+      onClick,
+    },
+  };
+  sendUnder(el, 'click', 300, 280);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1, source: 2 });
+});
+
+test('horizontal in a bar spec lays the bars down and gives the keys to step them', () => {
+  const el = element();
+  const props = { data: [{ c: 'a', v: 7 }], x: 'c', y: 'v', animate: false, legend: false };
+  const help = 'Up and down arrows step through the rows.';
+  el.spec = { chart: 'bar', props: { ...props, horizontal: true } };
+  expect(inner(el).textContent).toContain(help);
+  el.spec = { chart: 'bar', props };
+  expect(inner(el).textContent).not.toContain(help);
+});
+
+test('text in a bar spec writes the labels the chart function writes', () => {
+  const el = element();
+  const props = {
+    data: [{ c: 'a', v: 7 }],
+    x: 'c',
+    y: 'v',
+    animate: false,
+    legend: false,
+    xAxis: false,
+    yAxis: false,
+  };
+  el.spec = { chart: 'bar', props: { ...props, text: true } };
+  expect(inner(el).textContent).toContain('7');
+  el.spec = { chart: 'bar', props };
+  expect(inner(el).textContent).not.toContain('7');
 });

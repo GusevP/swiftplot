@@ -104,6 +104,41 @@ value, as `1,240 (+35)`. The total is added up once when the data changes, not a
 that count over all the values counted, from 0 to 1. See [Running total](/examples/running-total) and the Cumulative
 switch of [Histogram](/examples/histogram).
 
+## Labels on bars
+
+`text: true` on `barChart` writes each bar's value over it, in its axis's `format`, else in the `locale`. A stack gets
+one label, the net sum of its shown series. A function makes the text from the value and the row's index in `data`,
+`(value, source) => string`, `source` being `undefined` for a stack or a cumulative bar with no row, and an empty
+string writes none. Where two labels would overlap, the one of the smaller value is left out. In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis and
+the grid are hidden; its Stack switch shows one total a quarter:
+
+```js
+barChart(el, {
+  data: rows,
+  y: ['online', 'retail', 'wholesale'],
+  text: true,
+  yAxis: false,
+  grid: false,
+  xAxis: { rotate: -45 },
+});
+```
+
+## Bars lying down
+
+`horizontal: true` on `barChart` lays the bars down: the categories of `x` run down the left, the first at the top,
+and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories. Dodged and
+stacked series lie down as they stand; with `text`, a value is written inside its bar where it fits and beside it where
+not, and a stack's total beside it, either one inside where beside would leave the plot. Rules and zones take a number as `x`, and zoom and brush act on y, where category
+`i` sits at `i` counting from the top. It does not go with `y2`. In `plot()` the same is `band({ label, categories,
+reverse: true })` as `y`, `bar({ y1, y2, x })` with its bounds from `bands(n)`, and `horizontal: true` on `bar()` for
+stacked or dodged series, with `valueAxis: 'x'` so the grid lines stand at the value ticks and the chart's description
+names the values by the categories. See
+[Bars lying down](/examples/bar-horizontal):
+
+```js
+barChart(el, { data: rows, horizontal: true, text: true });
+```
+
 ## Axes
 
 `x`, `y` and `y2` are linear unless you say otherwise:
@@ -117,11 +152,30 @@ switch of [Histogram](/examples/histogram).
   below zero a gap.
 - `band({ label, categories })` puts category `i` at `x = i`, owning `i - 0.5` to `i + 0.5`. `bands(n)` gives the bar
   bounds for it.
-- `bare()` places the marks and draws no ticks, grid or label, for a chart inside a card.
+- `bare()` places the marks and draws no ticks, grid or label, for a chart inside a card. A fixed `domain` whose ends
+  are equal, or with an end that is not finite, such as `Math.max()` over no values, runs one unit up from its finite
+  end, or from 0 when neither is: `[0, 0]` and `[0, Math.max()]` give `[0, 1]`, so all zeros sit at the bottom, and
+  `[5, 5]` gives `[5, 6]`. An end that adding one does not change, such as `1e300`, is widened by half its size instead.
 
 On a linear axis `step` puts ticks on multiples of a value and `format` writes their labels. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
 [scales reference](/reference/scales) lists every option.
+
+`rotate` on `x`, on any scale, turns the tick text of the bottom axis by -90 to 90 degrees, each label ending at its
+tick; another value throws. The labels are turned before they are thinned, so names too wide to stand side by side can all
+show where the turned names fit the plot's width; where they do not, some are still dropped. The margins that `margin`
+does not set grow to fit them. A side axis does not turn. An easy chart takes it as `xAxis: { rotate }`.
+
+An easy chart hides an axis with `xAxis: false` or `yAxis: false`: no ticks, tick text or title, and the same domain
+as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the
+bottom for x, unless `margin` sets that side. Hiding the axis the grid
+lines belong to, y or on bars lying down x, takes them with it; `grid: false` leaves out only the grid lines and keeps
+the ticks and their text.
+[Long names on a turned axis](/examples/bar-rotated) turns ten department names:
+
+```js
+barChart(el, { data: rows, xAxis: { rotate: -45 } });
+```
 
 Here a line is drawn on a log axis; switch the scale to see the same column on a linear one.
 
@@ -153,8 +207,11 @@ plot(el, {
 ```
 
 `center` writes text in the middle: a string, `{ value, caption }` for the value in a larger font over a caption, or
-a function of the total of the values drawn that returns either. A slice's share it would cover is dropped. One line is
-drawn wherever it fits the chart; the two lines are left out together when the hole is under 40 pixels across or either
+a function of the total of the values drawn that returns either. The caption is in the theme's `muted` colour. `color`
+in the object colours the value, in the theme's `text` when left out, and `font` is a CSS font family for the value,
+which the value is measured in too: `{ value, caption, color: '#0891b2', font: 'Georgia, serif' }`. A slice's share it would cover is dropped. One line is
+drawn wherever it fits the chart; the two lines are left out together when the hole is under 42 pixels across at
+the default 12px text, a limit that grows with the font size, or either
 line is wider than the chart. `pieChart` takes the same `center`, as in [A total in the middle of a donut](/examples/pie-center).
 
 ## The marks

@@ -53,7 +53,7 @@ function parts<P>(
   share?: (values: Col) => (row: number) => number,
 ): Build<PartInput & P> {
   const name = `${kind}Chart`;
-  return (p, { source: s, theme, memo }) => {
+  return (p, { source: s, theme, palette, memo }) => {
     if (s.length) reject(p, name);
     const picked = memo('fields', [s, p.label, p.value], () => pick(s, p, name));
     const features = featuresOf({ ...p, zoom: false }, picked?.labels?.length ?? 0);
@@ -93,7 +93,7 @@ function parts<P>(
                   label: picked.label,
                   values: picked.values,
                   labels: picked.labels,
-                  colors: colorsFor(theme, p.colors, picked.values.length),
+                  colors: colorsFor(theme, p.colors, picked.values.length, palette),
                 }),
                 p,
               ),
@@ -102,6 +102,7 @@ function parts<P>(
       },
       features,
       text,
+      rowOf: (_, row) => row,
       use: () => {
         ref.current = shown;
         return install(features, text);

@@ -1,5 +1,5 @@
 import { painter, type Gradient } from '../paint.js';
-import { percent, textWidth } from '../text.js';
+import { percent } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
 import { Path } from '../blank.js';
 
@@ -59,7 +59,9 @@ export function funnel(o: FunnelOptions): Mark {
     channels: { x: [], y: [] },
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, locale }) {
+    prepare({ ctx, dpr, left, top, width, height, locale, font }) {
+      const k = (font.size / 12) * dpr;
+      const textHalf = 8 * k;
       const said =
         o.text === true
           ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${percent(locale)(s)}`.trim()
@@ -120,16 +122,16 @@ export function funnel(o: FunnelOptions): Mark {
       for (let i = 0; said && i < n && most; i++) {
         const [y0, y1] = span(i);
         const y = (y0 + y1) / 2;
-        if (y1 - y0 < 16 * dpr) continue;
+        if (y1 - y0 < 2 * textHalf) continue;
         const text = said(i, share(i));
         if (!text) continue;
         // The stage's half-width at the top and at the bottom of the text. Inside where even the
         // narrower leaves room; otherwise to the right of the wider, clear of the slanted side.
-        const [above, below] = [reach(i, y - 8 * dpr), reach(i, y + 8 * dpr)];
-        if (textWidth(text) * dpr <= 2 * Math.min(above, below) * 0.9) {
+        const [above, below] = [reach(i, y - textHalf), reach(i, y + textHalf)];
+        if (font.width(text) * dpr <= 2 * Math.min(above, below) * 0.9) {
           labels.push({ x: cx, y, text, color: '#fff', priority: n - i });
         } else {
-          labels.push({ x: cx + Math.max(above, below) + 8 * dpr, y, text, align: 'start', priority: n - i });
+          labels.push({ x: cx + Math.max(above, below) + 8 * k, y, text, align: 'start', priority: n - i });
         }
       }
       return {

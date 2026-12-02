@@ -4,6 +4,8 @@ import {
   dark,
   dots,
   legend,
+  light,
+  line,
   toBlob,
   zoom,
   type ChartRef,
@@ -31,7 +33,16 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import shipped from '../styles.css?raw';
 import { bind, type Declared } from '../src/bind.js';
-import { HistogramChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
+import {
+  BarChart,
+  BoxPlotChart,
+  HeatmapChart,
+  HistogramChart,
+  LineChart,
+  PieChart,
+  Plot,
+  ScatterChart,
+} from '../src/index.js';
 import {
   callsWith,
   click,
@@ -47,8 +58,11 @@ import {
   other,
   pixel,
   render,
+  texts,
+  themeIn,
   tipOf,
   twoFrames,
+  varied,
   wheel,
 } from './helpers.js';
 
@@ -279,6 +293,64 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
+  const inside = varied();
+  const r = mount(
+    LineChart,
+    () => ({ data: rows(() => 0.5), width: 100, height: 100, animate: false }),
+    inside(),
+  );
+  expect(texts(r.el)).toContain('rgb(16, 32, 48)');
+  const plotted = shallowRef<ChartRef | null>(null);
+  const plot = (container?: HTMLElement) =>
+    mount(
+      Plot,
+      () => ({
+        ref: plotted,
+        width: 100,
+        height: 100,
+        marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })],
+      }),
+      container,
+    );
+  const p = plot(inside());
+  await nextTick();
+  expect(texts(p.el)).toContain('rgb(16, 32, 48)');
+  expect(themeIn(p.el)).toEqual({ ...light, text: '#102030', surface: '#fedcba', border: '#abcdef' });
+  expect((await decode(await toBlob(plotted.value, { scale: 1 }))).at(1, 1)).toEqual([254, 220, 186, 255]);
+  expect(themeIn(plot().el)).toBe(light);
+});
+
+test('grid reaches the chart on every component with axes and Plot, and an absent grid still draws the lines', () => {
+  const sized = { width: 100, height: 100, margin: ZERO, animate: false, legend: false };
+  const charts: [Component, Record<string, unknown>][] = [
+    [LineChart, { data: rows(() => 0.9), yAxis: { domain: [0, 1] } }],
+    [HistogramChart, { data: [1, 9, 9, 9, 9, 9, 9, 9] }],
+    [BoxPlotChart, { data: [1, 2, 3, 4, 5].map(v => ({ g: 'a', v })), x: 'g', y: 'v' }],
+    [
+      HeatmapChart,
+      {
+        data: [
+          { x: 'a', y: 'p', v: 1 },
+          { x: 'b', y: 'p', v: 2 },
+          { x: 'b', y: 'q', v: 3 },
+        ],
+      },
+    ],
+    [
+      Plot,
+      { y: { domain: [0, 1], label: '' }, marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })] },
+    ],
+  ];
+  const lines = (el: HTMLElement) =>
+    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(p => String(p) === '229,229,229,255')
+      .length;
+  for (const [chart, props] of charts) {
+    expect(lines(mount(chart, () => ({ ...props, ...sized })).el)).toBeGreaterThan(0);
+    expect(lines(mount(chart, () => ({ ...props, ...sized, grid: false })).el)).toBe(0);
+  }
+});
+
 test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', async () => {
   const group = (el: HTMLElement) => el.querySelector('[role=group]');
   const on = ref<boolean | undefined>(false);
@@ -315,6 +387,47 @@ test('table reaches the chart as a LineChart prop', async () => {
   on.value = undefined;
   await nextTick();
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
+});
+
+test('horizontal reaches the chart as a BarChart prop, and false stands the bars up again', async () => {
+  const horizontal = ref<unknown>('');
+  const help = 'Up and down arrows step through the rows.';
+  const r = mount(BarChart, () => ({
+    data: [{ c: 'a', v: 3 }],
+    x: 'c',
+    y: 'v',
+    width: 300,
+    height: 200,
+    animate: false,
+    horizontal: horizontal.value,
+  }));
+  expect(r.el.textContent).toContain(help);
+  horizontal.value = false;
+  await nextTick();
+  expect(r.el.textContent).not.toContain(help);
+});
+
+test('text reaches the chart as a BarChart prop: a bare attribute is true, and a function arrives uncalled', async () => {
+  const text = ref<unknown>('');
+  const r = mount(BarChart, () => ({
+    data: [{ c: 'a', v: 3 }],
+    x: 'c',
+    y: 'v',
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false,
+    xAxis: false,
+    yAxis: false,
+    text: text.value,
+  }));
+  expect(r.el.textContent).toContain('3');
+  text.value = (v: number) => `n=${v}`;
+  await nextTick();
+  expect(r.el.textContent).toContain('n=3');
+  text.value = undefined;
+  await nextTick();
+  expect(r.el.textContent).not.toContain('3');
 });
 
 test('a LineChart follows the class dark on the root with no prop change', async () => {
@@ -861,7 +974,9 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   };
   const data = shallowRef(parts(1, 1));
   const inner = ref<number>();
-  const center = ref<string | ((total: number) => string)>();
+  const center = ref<
+    string | { value: string; caption: string; color: string; font: string } | ((total: number) => string)
+  >();
   const pie = mount(PieChart, () => ({
     ...props,
     data: data.value,
@@ -886,6 +1001,10 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   data.value = parts(2, 3);
   await nextTick();
   expect(pie.el.textContent).toContain('5 in all');
+  center.value = { value: '5', caption: 'in all', color: '#0000ff', font: 'serif' };
+  await nextTick();
+  const value = [...pie.el.querySelectorAll('div')].find(d => d.textContent === '5')!;
+  expect([value.style.color, value.style.fontFamily]).toEqual(['rgb(0, 0, 255)', 'serif']);
 
   const values = [0, 0.1, 0.2, 10];
   const bins = ref([0, 10]);
@@ -923,7 +1042,7 @@ test('@click gets the core payload; selected is a plain prop', () => {
   click(r.el, 50, 50);
   expect(onClick).toHaveBeenCalledOnce();
   const [hit, at] = onClick.mock.calls[0]!;
-  expect(hit).toMatchObject({ mark: expect.anything() });
+  expect(hit).toMatchObject({ mark: expect.anything(), row: 5, source: 5 });
   expect(at).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
 
   const { mount: chart, calls } = fake<Props & { selected?: unknown }>();
@@ -1456,6 +1575,18 @@ test('a hovered dot shows the slot tooltip at its anchor until the pointer leave
   );
   await point(line.el, 103, 52);
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
+});
+
+test('a hit given to the slot names its row in data, counted with a row the chart drops', async () => {
+  const data = [{ x: Number.NaN, a: 0.5 }, ...rows(() => 0.5)];
+  const r = slotted(
+    ScatterChart,
+    () => ({ data, ...size, ...look }),
+    () => ({ default: ({ hover: at }: Scope) => h('s', String(at?.hit?.source)) }),
+  );
+  await nextTick();
+  await point(r.el, 103, 52);
+  expect(r.el.querySelector('s')!.textContent).toBe('6');
 });
 
 test('@layout and @hover fire while bound, with a slot and without one', async () => {
@@ -2019,6 +2150,30 @@ test('a function ref that exports the moment it gets the object exports the comm
   await nextTick();
   const [R, G, B] = (await decode(await made!)).at(50, 50);
   expect([R! < 120, G! < 120, B! > 200]).toEqual([true, true, true]);
+});
+
+test("a template ref's refresh() on a LineChart and on a Plot reads an ancestor's variables again, and does nothing once unmounted", async () => {
+  for (const [C, props] of [
+    [LineChart, { data: rows(() => 0.5), x: 'x', y: 'a' }],
+    [Plot, { marks: [] }],
+  ] as const) {
+    const outer = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => outer.remove());
+    const at = shallowRef<ChartRef | null>(null);
+    const r = mount(
+      C,
+      () => ({ ref: at, width: 100, height: 100, ...props }),
+      outer.appendChild(document.createElement('div')),
+    );
+    await nextTick();
+    outer.style.setProperty('--swiftplot-surface', '#fedcba');
+    expect(themeIn(r.el)).toBe(light);
+    at.value!.refresh();
+    expect(themeIn(r.el)).toEqual({ ...light, surface: '#fedcba' });
+    const kept = at.value!;
+    r.unmount();
+    expect(() => kept.refresh()).not.toThrow();
+  }
 });
 
 test('a template ref still reads every declared prop, data among them', async () => {

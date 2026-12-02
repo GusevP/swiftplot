@@ -18,7 +18,8 @@ Packages: `swiftplot` (the core, with the entry `swiftplot/charts`), `@swiftplot
 | A radar, heatmap, histogram, box plot or candlesticks | `radarChart`, `heatmapChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` |
 | A sankey, treemap or sunburst | `sankeyChart`, `treemapChart`, `sunburstChart` |
 | A second y axis, reference lines, zones, a brush, a log y axis, error bars | props of the easy charts: `y2`, `rules`, `zones`, `brush`, `yAxis.scale`, `errorBars` |
-| Marks mixed in a way no easy chart does, bars lying down, a log x axis, your own mark | the explicit API: `plot()` from `swiftplot`, or `<Plot>` from a wrapper |
+| Bars lying down | `barChart` with `horizontal: true` |
+| Marks mixed in a way no easy chart does, a log x axis, your own mark | the explicit API: `plot()` from `swiftplot`, or `<Plot>` from a wrapper |
 | A million points already in typed arrays | the explicit API |
 
 The functions in the table other than `plot()` are the easy charts, all from `swiftplot/charts`. Start with one
@@ -75,8 +76,8 @@ Every chart takes:
 | Prop | Type | Notes |
 |---|---|---|
 | `data` | rows, columns, number array, or pairs; a tree for `treemapChart` and `sunburstChart` | see Data. `null` or missing draws an empty frame |
-| `colors` | `string[]` | series colours, in order, CSS variables (`var(--x)`) too; a pie, a tree or a sankey takes one per part. `heatmapChart` uses `color` instead |
-| `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update` |
+| `colors` | `string[]` | series colours, in order, CSS variables (`var(--x)`) too; a pie, a tree or a sankey takes one per part. Left out, `--swiftplot-color-1` to `-8` where set, else `palette` (`paletteDark` on the dark theme). `heatmapChart` uses `color` instead |
+| `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update`. Except with a `Theme` object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` replace those colours |
 | `tooltip` | `boolean` | default on |
 | `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
 | `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes. `false` draws at once |
@@ -91,7 +92,7 @@ Every chart takes:
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
 | `selected` | `{ id: string, rows: number[] }[] \| null` | rows picked out |
-| `onClick` | `(hit, at) => void` | |
+| `onClick` | `(hit, at) => void` | `hit` is `{ x, y, distance, value?, row?, source?, color?, mark }` or `null`; `row` is the row's place in its mark, which `selected` takes, and `source` the index in `data` (for columns, into the columns) of the one row that was hit, `undefined` where what was hit stands for no single row, such as a histogram bin or a stack's total |
 | `pointer`, `onPointerChange` | `{ x, y? } \| null` | show a tooltip from code; link two charts |
 | `onLayout` | `(layout) => void` | the chart's geometry, after the first paint and whenever it changes, for your own nodes over the chart: `{ width, height, margin, frame }`, and with axes `x`, `y`, `y2` as `{ domain, ticks }` and `xPx(x)`, `yPx(y, axis?)`, `xValue(px)`, `yValue(px, axis?)`. Values are real ones, pixels are CSS pixels relative to the chart, and the layout is frozen |
 | `onHover` | `(hover \| null) => void` | the user's pointer over the plot in CSS pixels and what is under it: `{ px, py, hit }`, where `hit` is the one `onClick` gets plus its anchor `px`, `py` (a dot's centre), or `null` with nothing within 20 px (a line answers no pointer). Again when a zoom, new data or a resize changes what is under a resting pointer; `null` once as it leaves the plot or a drag starts |
@@ -101,13 +102,14 @@ Every chart takes:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `{ label, domain, step, format, fit, utc, unit, every }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every` |
-| `yAxis` | `{ label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply |
+| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
+| `yAxis` | `false \| { label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text or title, no grid lines except on horizontal bars, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side |
+| `grid` | `boolean` | default `true`: the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
 | `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given |
 
-`boxPlotChart` takes `xAxis: { label }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label }` and
-`yAxis: { label }`, and neither zooms. The other charts have no axes.
+`boxPlotChart` takes `xAxis: { label, rotate }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label, rotate }` and
+`yAxis: { label }`, both take `false` for either axis and `grid`, and neither zooms. The other charts have no axes.
 
 `lineChart`, `areaChart`, `barChart` and `scatterChart`:
 
@@ -122,6 +124,8 @@ Every chart takes:
 | `join` | `boolean` | line and area only: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
+| `text` | `boolean \| (value, source) => string` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none |
+| `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
 | `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it |
 | `r` | `number` or a field | scatter only: radius in px (default 4) |
@@ -143,7 +147,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, `{ value, caption }` for two lines, or a function of the total that returns either) |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
@@ -186,16 +190,53 @@ chart.update({
   the wheel, drags, double clicks and pinches on it stay its own. While it is pressed no hover is reported, until the
   pointer leaves the chart or is cancelled, which reports `null`, or the hovered mark gets new data.
 
+### Colours and a font from CSS
+
+```css
+:root {
+  --swiftplot-text: #1e293b;       /* theme.text: axis text, legend, among others */
+  --swiftplot-muted: #64748b;      /* theme.muted: tick marks, crosshair, brush, a donut centre's caption, among others */
+  --swiftplot-grid: #e2e8f0;       /* theme.grid: grid lines */
+  --swiftplot-surface: #ffffff;    /* theme.surface and theme.border: the tooltip box, among others; surface is toBlob's background */
+  --swiftplot-border: #e2e8f0;
+  --swiftplot-color-1: #0d9488;    /* series colour slots 1 to 8, each on its own */
+  --swiftplot-font-size: 13px;     /* px only; unset or anything else is 12px (the latter warns) */
+  font-family: Inter, sans-serif;  /* the charts inherit the family like any text */
+}
+```
+
+- The easy charts, their React and Vue components and `<swift-plot>` read these at the chart's element, so a rule on
+  any element around it counts. `<Plot>` and `mount()` read the five theme variables; `plot()` reads none of the
+  colours.
+- A prop wins, then a variable, then the built-in default. A `Theme` object is used as given (the five theme variables
+  are not read); `'auto'`, `'light'` and `'dark'` start from the light or dark theme and the variables replace what
+  they set. `colors` given is used as given; left out, the slots are read whatever `theme` is, and an unset slot is
+  `palette` (`paletteDark` on the dark theme). A heatmap's `color` scale is not changed.
+- A value may be `light-dark()` or name another variable; `var(--kit-x)` is resolved on the element the rule is on,
+  so put the rule where the kit's variables are set.
+- The font family is the element's, inherited, `plot()` included; a page that sets no font gives the browser's
+  default. The size token scales the text and the label boxes and gaps by size / 12; the page's `font-size` does not.
+  A web font still loading is measured as its fallback, and the chart measures again once it has loaded.
+- Read when the chart is made, and again by itself when an attribute of `<html>` or `<body>` changes. For any other
+  change, such as a class toggled on a wrapper, call `chart.refresh()`: the text takes the new family at once, but the
+  colours, the size and the layout (margins, which labels fit) follow `refresh()`, which repaints only if something
+  changed. It is on the easy chart, `mount()` and `<swift-plot>`, and on the React and Vue refs. On `plot()`,
+  `chart.update({ theme: { ...theme } })` reads the font and the theme's `var()` colours again.
+
+```ts
+wrapper.classList.add('brand'); // a rule under .brand sets --swiftplot-color-1 and a font-family
+chart.refresh();
+```
+
 ### CSS variable colours
 
 A colour may be `var(--name)` or `var(--name, fallback)` in marks, gradient stops, `theme` and `colors`, and so may
 `oklch()` and `light-dark()`, bare or in a variable; `light-dark()` takes the side of the chart element's `color-scheme`.
 A variable of bare channels (shadcn's older `--primary: 222.2 47.4% 11.2%`) goes inside its function, `hsl(var(--primary))`
 or `rgb(var(--x) / 0.5)`: alone, `var(--primary)` is no colour and draws in `muted` with a warning. It is read at the
-chart's element and kept. After changing a variable, replace `theme` with another object, `chart.update({ theme: { ...theme } })`.
-An easy chart reads its variables again by itself when an attribute of `<html>` or `<body>` changes, such as a theme
-switch's class. For a variable changed elsewhere, its `theme` must be an object, not `'auto'` or `'dark'`, and only `dark`
-itself brings `paletteDark`: with a copy of it, give an easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
+chart's element and kept. After changing a variable, call `chart.refresh()` (not on `plot()`), or replace `theme` with another object,
+`chart.update({ theme: { ...theme } })`. An easy chart reads its variables again by itself when an attribute of `<html>`
+or `<body>` changes, such as a theme switch's class. Only `dark` itself brings `paletteDark`: with a copy of it, give an easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
 the console. `sequential()` takes hex stops only, and a custom mark's own `addColorStop` takes no variable or `light-dark()`.
 
 ### Data
@@ -269,18 +310,19 @@ lineChart(el, { data: rows, x: 'date', y: ['api', 'web'] });
 
 | x field | Axis | `xAxis` settings that apply |
 |---|---|---|
-| numbers, or the row index | linear | `label`, `domain`, `step`, `format`, `fit` |
-| dates | time | `label`, `utc`, `unit` with `every`, `format`, `fit`, `domain: [fromMs, toMs]` |
-| text, and every bar chart, box plot and heatmap | category | `label` only |
+| numbers, or the row index | linear | `label`, `domain`, `step`, `format`, `fit`, `rotate` |
+| dates | time | `label`, `utc`, `unit` with `every`, `format`, `fit`, `domain: [fromMs, toMs]`, `rotate` |
+| text, and every bar chart, box plot and heatmap | category | `label` and `rotate` |
 
 A bar chart always uses categories: one per row (or, with `series`, one per distinct x). A combo or
 candlestick chart uses them for text only; on dates and numbers a bar or candle takes 0.6 of the smallest gap
-between x values.
+between x values. With `horizontal` a bar chart's categories run down the left, so `yAxis` takes `label` only and
+`xAxis` is the linear axis of the values along the bottom.
 
 ### Errors and their fixes
 
-Errors are thrown from the chart function and from `update`, and start with the chart's name. An
-error about which field to use also lists the fields with their kinds and says which prop to pass.
+Errors are thrown from the chart function and from `update`, and all but `rotate takes -90 to 90` start with the
+chart's name. An error about which field to use also lists the fields with their kinds and says which prop to pass.
 
 | Message contains | Cause | Fix |
 |---|---|---|
@@ -315,6 +357,9 @@ error about which field to use also lists the fields with their kinds and says w
 | line, bar | `errorBars.axis applies to scatterChart only` | `errorBars.axis` given | leave out `axis` |
 | scatter | `does not apply to shape 'tick'` | `ring` or a field of `r` with ticks | leave the prop out |
 | line, area, bar, scatter, combo | `takes x or y` | a rule or a zone with neither | give it `x` or `y` |
+| bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y`, or a category as its `x` | give it a number as `x` |
+| bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
+| combo | `horizontal does not apply, as a combo's bars stand upright` | `horizontal` on a combo | leave out `horizontal`, or draw a `barChart` |
 | pie, funnel, radial bars, heatmap, sankey | `there is no field of numbers for value` | no number field; often numbers held as text | convert the values with `Number()`, or name `value` |
 | histogram | `there is no field of numbers for x` | no number field; often numbers held as text | convert the values with `Number()`, or name `x` |
 | pie, funnel, radial bars, heatmap, sankey | `are all fields of numbers, so value cannot be guessed` | several number fields and no `value` | pass `value` |
@@ -330,6 +375,7 @@ error about which field to use also lists the fields with their kinds and says w
 | treemap, sunburst | `<name> does not apply, as data is a tree` | a field prop | leave the prop out |
 | charts without axes | `<name> does not apply, as there are no axes` | `xAxis`, `yAxis` or `zoom` | leave the prop out |
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
+| line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |
 | heatmap | `a list of numbers or pairs has no cells` | data with no fields to name | pass rows or columns |
 | candlestick | `a list of numbers or pairs has no candles` | data with no fields to name | pass rows or columns |
@@ -406,8 +452,18 @@ if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, an
 
 ```ts
 lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden and the series' keys use 'dau'; colors go by position
-pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) });
+pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) }); // the caption in the theme's muted
+pieChart(el, { data: parts, inner: 0.6, center: { value: '1,000', caption: 'visits', color: '#0891b2', font: 'Georgia, serif' } }); // the value's colour and font, measured in it
 barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000
+```
+
+### Labels on bars
+
+```ts
+barChart(el, { data: rows, text: true, yAxis: false, grid: false }); // the values over the bars in place of an axis
+barChart(el, { data: rows, stack: true, text: true }); // one label a stack: the net sum of its shown series
+barChart(el, { data: rows, text: (value, source) => (source === undefined ? '' : `${value}%`) }); // '' writes none
+barChart(el, { data: rows, horizontal: true, text: true }); // inside a bar where it fits, else beside it
 ```
 
 ### Keyboard and screen readers
@@ -508,7 +564,8 @@ export function Requests({ rows }: { rows: Row[] }) {
   Give a server-rendered chart a `height`.
 - Keep a `theme` object outside render or in `useMemo`: a new one has CSS variables read again each time.
 - Control the chart through props. A ref (`useRef<ChartRef>(null)`, `ChartRef` from `swiftplot`) is for
-  `toBlob(ref.current)` alone: it holds no methods, and it exports the chart live at the call, after a rebuild too.
+  `toBlob(ref.current)`, which exports the chart live at the call, after a rebuild too, and for `ref.current.refresh()`,
+  its one method, which reads the chart's styles again after a class changes around it; call it from an effect, after the DOM has changed.
 
 ## 4. Vue
 
@@ -547,7 +604,8 @@ const failed = ref<unknown>();
 - The default slot, `v-slot="{ layout, hover }"`, is rendered over the chart with the layout it has taken. While an update
   fails, a slot whose hover or layout changed is hidden.
 - `class`, `style` and `id` go to the chart's `div`.
-- A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from.
+- A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from, and
+  `chart.value.refresh()` reads the chart's styles again; call it from a `watch` with `flush: 'post'`.
 
 ## 5. The explicit API
 
@@ -594,7 +652,9 @@ Rules of the explicit API:
   (funnel, sankey, treemap).
 - **The container must have a height**, or pass `width` and `height`. `plot()` draws in a browser; in jsdom and happy-dom it mounts and draws nothing (section 7).
 - **The theme of `plot()` is `light` unless given**: `theme: dark` and `paletteDark` for a dark page. `mount()` and
-  `<Plot>` default to `theme: 'auto'` and follow the page as the easy charts do; their marks' colours are still yours.
+  `<Plot>` default to `theme: 'auto'` and follow the page as the easy charts do, `--swiftplot-text` and the other theme
+  variables included; their marks' colours are still yours. `plot()` reads no `--swiftplot-` colour variable and has no
+  `refresh()`; `chart.update({ theme: { ...theme } })` reads its font again.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
   new array or a view of it (`x.subarray(0)`).
 - Define `format` functions and colour scales once, not inside the update.
@@ -629,7 +689,11 @@ mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align:
 Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2Bars` on `comboChart`.
 
 Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
-unit?, every?, format? })`, `band({ label, categories })`, `log({ label, base? })`, `bare()`.
+unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`. `rotate` on `x`, on any
+scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal or not finite
+runs one unit up from its finite end, or from 0 when neither is, on `bare()` as on a linear axis: `[0, 0]` and
+`[0, Math.max()]` give `[0, 1]` and `[5, 5]` gives `[5, 6]`; an end that adding one does not change, such as `1e300`,
+is widened by half its size instead.
 Helpers: `bin(values, count)` for histograms, `cumulate(values, out?)` for running totals, `stack(series)`, `bands(n, { slot, of })`,
 `fiveNumbers(groups)`, `fromTree(tree)`, `fromLinks(links)`, `gradient(from, to, direction)`,
 `sequential({ stops })`.
@@ -650,6 +714,11 @@ import { PieChart } from '@swiftplot/react';
 
 ### Bars lying down
 
+On an easy chart, `barChart(el, { data: rows, horizontal: true })` (`<BarChart horizontal />`) lays the bars down,
+stacked and dodged series too. With `plot()`, give a band y and bars with `y1`, `y2` and `x` (and `horizontal: true` on
+`bar()` for stacked or dodged series); `reverse: true` puts the first category at the top, and `valueAxis: 'x'` puts the
+grid lines at the value ticks:
+
 ```ts
 import { band, bands, bar, plot } from 'swiftplot';
 
@@ -657,7 +726,8 @@ const categories = ['Mon', 'Tue', 'Wed'];
 const [y1, y2] = bands(categories.length);
 plot(el, {
   x: { domain: 'nice', label: 'Orders' },
-  y: band({ label: 'Day', categories }),
+  y: band({ label: 'Day', categories, reverse: true }),
+  valueAxis: 'x',
   marks: [bar({ y1, y2, x: [12, 19, 7], color: '#2563eb', label: 'Orders' })],
 });
 ```

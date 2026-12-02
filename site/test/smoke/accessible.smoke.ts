@@ -36,11 +36,18 @@ test('/examples/line-labels names its series by label, and by field with the lab
   expect(errors).toEqual([]);
 });
 
-test('/examples/pie-center writes the total over its caption, or on one line', async ({ page }) => {
+test('/examples/pie-center writes the total in its own colour and font over a muted caption, or on one line', async ({
+  page,
+}) => {
   const errors = watch(page);
   await page.goto('/examples/pie-center');
-  await expect(page.locator(chart).getByText('1,000', { exact: true })).toBeVisible();
-  await expect(page.locator(chart).getByText('visits', { exact: true })).toBeVisible();
+  const value = page.locator(chart).getByText('1,000', { exact: true });
+  const caption = page.locator(chart).getByText('visits', { exact: true });
+  await expect(value).toBeVisible();
+  await expect(caption).toBeVisible();
+  await expect(value).toHaveCSS('color', 'rgb(8, 145, 178)');
+  await expect(value).toHaveCSS('font-family', 'Georgia, serif');
+  await expect(caption).toHaveCSS('color', 'rgb(136, 136, 136)');
   await page.getByLabel('Centre').selectOption('one line');
   await expect(page.locator(chart).getByText('1000 visits', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);

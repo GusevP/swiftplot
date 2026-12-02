@@ -28,7 +28,7 @@ import {
 export type Mount<P> = (
   el: HTMLElement,
   props: P,
-) => { update(partial: Partial<P>): void; destroy(): void; readonly overlay: HTMLElement };
+) => { update(partial: Partial<P>): void; destroy(): void; refresh(): void; readonly overlay: HTMLElement };
 /** Rendered over the chart, in its overlay, from its layout and what the pointer is over. */
 export type OverlaySlot = (props: Shown) => unknown;
 /** Every chart prop but the callbacks, which are listeners. */
@@ -230,6 +230,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           }
           return bound ? host.value! : null;
         },
+        refresh: () => bound?.refresh(),
       };
       for (const k of Object.keys(props))
         Object.defineProperty(exposed, k, { get: () => props[k], enumerable: true });

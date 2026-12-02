@@ -10,7 +10,7 @@ export type FieldProps<R> = {
   series?: Field<R>;
   r?: number | Field<R>;
   errorBars?: { low: Field<R>; high: Field<R>; axis?: 'x' | 'y' };
-  xAxis?: { utc?: boolean };
+  xAxis?: false | { utc?: boolean };
   /** The prop each field of y and then of y2 came from, where it is not those; nothing is then guessed for y. */
   roles?: readonly string[];
 };
@@ -25,6 +25,8 @@ export type Series = {
   low?: Col;
   high?: Col;
   yAxis?: 'y2';
+  /** The row of the data each row comes from; NaN where none does. */
+  rows: Col;
 };
 export type Assigned = {
   x: { label: string; kind: Kind | 'index'; categories?: string[] };
@@ -284,7 +286,7 @@ export function assign<R>(
     high: numeric(p.errorBars.high, 'errorBars.high').values,
   };
   const xColumn =
-    x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: p.xAxis?.utc ?? true });
+    x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: (p.xAxis || {}).utc ?? true });
   if (along === 'x' && xColumn?.kind !== 'number')
     fail('errorBars along x need an x of numbers', 'x as a field of numbers, or leave out errorBars');
   const xs = xColumn?.values ?? Float64Array.from({ length: s.length }, (_, i) => i);
@@ -297,6 +299,7 @@ export function assign<R>(
     name: id,
     ...(label !== undefined && { label }),
     x: at(xs, rows),
+    rows,
     y: at(y, rows),
     ...(rColumn && { r: at(rColumn, rows) }),
     ...(bounds && { low: at(bounds.low, rows), high: at(bounds.high, rows) }),

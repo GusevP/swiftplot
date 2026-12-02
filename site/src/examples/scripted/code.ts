@@ -2,6 +2,9 @@ import type { Framework } from '../../scripts/preferences';
 import variablesReact from './css-variables/Chart.tsx?raw';
 import variablesVue from './css-variables/Chart.vue?raw';
 import variablesJs from './css-variables/chart.js?raw';
+import defaultsReact from './css-defaults/Chart.tsx?raw';
+import defaultsVue from './css-defaults/Chart.vue?raw';
+import defaultsJs from './css-defaults/chart.js?raw';
 import overlayReact from './overlay-tooltip/Chart.tsx?raw';
 import overlayVue from './overlay-tooltip/Chart.vue?raw';
 import overlayJs from './overlay-tooltip/chart.js?raw';
@@ -36,6 +39,7 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'series-hidden': { js: hiddenJs, react: hiddenReact, vue: hiddenVue },
   'overlay-tooltip': { js: overlayJs, react: overlayReact, vue: overlayVue },
   'css-variables': { js: variablesJs, react: variablesReact, vue: variablesVue },
+  'css-defaults': { js: defaultsJs, react: defaultsReact, vue: defaultsVue },
   'download-png': { js: downloadJs, react: downloadReact, vue: downloadVue },
   'custom-element': { js: elementJs, react: elementReact, vue: elementVue },
 };

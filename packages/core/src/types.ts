@@ -1,3 +1,4 @@
+import type { Font } from './text.js';
 import type { Theme } from './theme.js';
 
 export type Col = ArrayLike<number>;
@@ -16,6 +17,10 @@ export type View = {
   ctx: CanvasRenderingContext2D;
   theme: Theme;
   locale?: Options['locale'];
+  /** The chart's font, which labels are measured in. */
+  font: Font;
+  /** The whole chart's width and height, which labels are kept within. */
+  size: readonly [number, number];
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -27,6 +32,11 @@ export type Hit = {
   value?: number;
   /** Which row of the mark was hit, when it draws one shape per row. */
   row?: number;
+  /**
+   * On an easy chart, the index in `data` (for columns, into the columns) of the one row that was hit;
+   * undefined where what was hit stands for no single row, such as a histogram bin or a stack's total.
+   */
+  source?: number;
   /** The colour of what was hit, where the rows of a mark differ in colour and are not its entries. */
   color?: string;
 };
@@ -42,6 +52,8 @@ export type Label = {
   text: string;
   /** The font size as a multiple of the chart's; 1 by default. */
   scale?: number;
+  /** A CSS font-family in place of the chart's, which the label is measured in too. */
+  font?: string;
   /** Which edge of the text sits at x; 'center' by default. */
   align?: 'start' | 'center' | 'end';
   color?: string;
@@ -152,6 +164,8 @@ export type Mark = {
    * width. Without it a point on the edge of the domain is cut in half.
    */
   overhang?: number;
+  /** CSS pixels the mark writes above the plot at a 12px font, which a top margin the chart sizes makes room for at its own size. */
+  above?: number;
   /** A reveal uncovers the chart downwards when a mark asks for it; otherwise from the left. */
   reveal?: 'down';
   /**
@@ -168,8 +182,8 @@ export type Mark = {
   arrange?: { key: string; lay(members: readonly Mark[]): Mark[] };
 };
 
-/** The rough length of an axis in CSS pixels, and whether its labels run along it (x) or across it (y). */
-export type Room = { length: number; horizontal: boolean };
+/** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), at most how many pixels along it one label takes, as a rotated one needs fewer, and the font its labels are measured in: 12px system-ui when left out. */
+export type Room = { length: number; horizontal: boolean; slot?: number; font?: Font };
 
 export type Tick = { value: number; label: string };
 export type Resolved = { lo: number; hi: number; ticks: Tick[] };
@@ -183,6 +197,10 @@ export type Axis = {
   domain: [number, number] | [number, 'nice' | 'data'] | ['nice' | 'data', number] | 'nice' | 'data';
   /** The axis title; an empty string shows none. */
   label: string;
+  /** Draws no ticks, tick text, title or grid lines for this axis, which places the marks as it would shown; the label still names it in the chart's description. @default false */
+  hidden?: boolean;
+  /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick; on x only. @default 0 */
+  rotate?: number;
   /**
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
@@ -270,6 +288,10 @@ export type Options = {
      */
     align?: 'zero';
   };
+  /** Draws the grid lines of `y`, or of `x` when `valueAxis` is 'x'; the tick marks of `x` stay either way. @default true */
+  grid?: boolean;
+  /** The axis the values run along: with 'x', as for lying bars, the grid lines stand at the x ticks and the description names x by y. @default 'y' */
+  valueAxis?: 'x' | 'y';
   /**
    * 'polar' and 'blank' have no axes: a mark is given the plot rectangle only, and reports a hit
    * as fractions of it, x from the left and y from the bottom. 'polar' is for marks drawn round
@@ -412,6 +434,8 @@ export type Internals = {
   size(): { width: number; height: number };
   margin(): Margin;
   theme(): Theme;
+  /** The font the chart's text is in, as read from where the chart stands. */
+  font(): Font;
   locale(): Options['locale'];
   /** A CSS colour with its variables resolved, as the canvas draws it. */
   color(css: string): string;
