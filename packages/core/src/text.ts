@@ -14,7 +14,13 @@ export const estimated = (s: string, size = 12) => (s.length * 7 * size) / 12;
  * measurement on a page costs about 3 ms (13 ms at 4x CPU slowdown, measured 2026-11-25), which a chart of numbers
  * alone should not pay.
  */
-export function fontOf(doc: Document | undefined, family: string, size = 12, exact = false) {
+export function fontOf(
+  doc: Document | undefined,
+  family: string,
+  size = 12,
+  exact = false,
+  added?: () => void,
+) {
   const css = `${size}px ${family}`;
   const widths = new Map<string, number>();
   const others = new Map<string, ReturnType<typeof fontOf>>();
@@ -42,7 +48,10 @@ export function fontOf(doc: Document | undefined, family: string, size = 12, exa
     /** Another family at this size, as a label in a font of its own; its numbers are measured too, as no estimate is in it. */
     in(f: string) {
       let other = others.get(f);
-      if (!other) others.set(f, (other = fontOf(doc, f, size, true)));
+      if (!other) {
+        others.set(f, (other = fontOf(doc, f, size, true)));
+        added?.();
+      }
       return other;
     },
     /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */

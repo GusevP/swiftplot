@@ -5059,6 +5059,45 @@ test("once a web font set as the centre value's own has loaded, the centre is fi
   expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
 });
 
+test('a web font the centre value first asks for in update() fits the centre again once it has loaded', async () => {
+  const name = `Centre${Math.random().toString(36).slice(2)}`;
+  const wide = { sizeAdjust: '200%' } as FontFaceDescriptors;
+  const face = new FontFace(name, `url(${FIGTREE})`, wide);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), wide);
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const value = 'eight chars';
+  const [late, fallback] = [measured(`${name}Probe`, value, 18), measured('monospace', value, 18)];
+  expect(late).toBeGreaterThan(fallback + 10);
+
+  const donut = (font?: string) =>
+    arcs({
+      values: [1, 1],
+      colors: [RED, BLUE],
+      inner: 0.6,
+      center: { value, caption: 'c', ...(font && { font }) },
+    });
+  const el = uiHost();
+  const chart = plot(el, {
+    ...pie,
+    width: Math.round((late + fallback) / 2),
+    height: 300,
+    marks: [donut('monospace')],
+  });
+  await document.fonts.ready;
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+
+  chart.update({ marks: [donut(`${name}, monospace`)] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
+});
+
 test('a funnel narrows stage by stage, names its stages and answers for the one under the pointer', () => {
   const el = host();
   let chart!: Internals;

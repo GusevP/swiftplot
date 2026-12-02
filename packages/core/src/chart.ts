@@ -162,12 +162,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const root = doc.createElement('div');
   root.style.cssText =
     'position:relative;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;line-height:normal;pointer-events:auto';
-  let font = fontOf(doc, '');
+  // A microtask, so that ready is taken after the new family's first width has asked for it.
+  const added = () => void Promise.resolve().then(reloaded);
+  let font = fontOf(doc, '', 12, false, added);
   // The family is inherited; only the size is the chart's, so a page's 16px body leaves the chart at 12.
   const refont = () => {
     const { family, size } = fontFrom(win.getComputedStyle(root));
     if (family === font.family && size === font.size) return false;
-    font = fontOf(doc, family, size);
+    font = fontOf(doc, family, size, false, added);
     root.style.fontSize = `${size}px`;
     return true;
   };
