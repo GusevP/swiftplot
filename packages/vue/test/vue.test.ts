@@ -1442,6 +1442,34 @@ test('going back to the last drawn props after a failed update sends an empty up
   expect(onError).toHaveBeenCalledTimes(2);
 });
 
+test('a resize whose update throws is tried once and goes to @error, after a failed prop update too', async () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind<Props>((el, props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  }, declared);
+  const onError = vi.fn();
+  const state = ref({ label: 'a', width: 100 });
+  mount(Chart, () => ({ ...state.value, onError }));
+  state.value = { label: 'b', width: 200 };
+  await nextTick();
+  state.value = { label: 'c', width: 200 };
+  await nextTick();
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}, { label: 'c' }]);
+  expect(onError.mock.calls).toStrictEqual([[sized]]);
+  state.value = { label: 'B', width: 300 };
+  await nextTick();
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}, { label: 'c' }, { label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['size', 'B', 'size']);
+});
+
 test('Plot draws a pie and its legend', () => {
   const r = mount(Plot, () => ({
     width: 100,

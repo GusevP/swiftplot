@@ -252,35 +252,43 @@ export function bind<P extends Sized>(chart: Mount<P>) {
         b.chart!.update(diff as Partial<P>);
         b.applied = { ...b.applied, ...diff };
       };
-      try {
-        if (!b.chart) {
-          b.chart = chart(el, props as P);
-        } else {
-          if (held) callbacks();
-          else {
-            const diff: Props = {};
-            for (const k of changed(b.applied!, props)) diff[k] = props[k];
-            if (failed || Object.keys(diff).length) b.chart.update(diff as Partial<P>);
-          }
-          if (resized) b.chart.update({});
-        }
-        b.inline = inline;
-        if (held) return;
-      } catch (e) {
-        if (b.chart) {
-          callbacks();
-          if (resized) b.chart.update({});
-          b.inline = inline;
-        }
+      const report = (e: unknown) => {
         if (!onError) throw e;
         const key = keyOf(e, props);
         if (equal(reported.current, key)) return;
         reported.current = key;
         onError(e);
-        return;
+      };
+      const created = !b.chart;
+      let thrown: { e: unknown } | undefined;
+      try {
+        if (created) b.chart = chart(el, props as P);
+        else if (held) callbacks();
+        else {
+          const diff: Props = {};
+          for (const k of changed(b.applied!, props)) diff[k] = props[k];
+          if (failed || Object.keys(diff).length) b.chart!.update(diff as Partial<P>);
+        }
+      } catch (e) {
+        thrown = { e };
+        if (b.chart) callbacks();
       }
-      b.applied = props;
-      reported.current = undefined;
+      let unmeasured: { e: unknown } | undefined;
+      if (b.chart) {
+        if (resized && !created)
+          try {
+            b.chart.update({});
+          } catch (e) {
+            unmeasured = { e };
+          }
+        b.inline = inline;
+      }
+      if (thrown) report(thrown.e);
+      else if (!held) {
+        b.applied = props;
+        reported.current = undefined;
+      }
+      if (unmeasured) report(unmeasured.e);
     });
     // After the effect above, so a callback ref that exports at once gets the chart with these props.
     useImperativeHandle(ref, () => handle, [handle]);

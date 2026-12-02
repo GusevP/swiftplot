@@ -922,6 +922,30 @@ test('bad B, good A, bad B reports both failures', () => {
   expect(onError).toHaveBeenCalledTimes(2);
 });
 
+test('a resize whose update throws is tried once and goes to onError, after a failed prop update too', () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind((el: HTMLElement, props: Props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  });
+  const onError = vi.fn();
+  const r = mount(h(Chart, { label: 'a', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'b', width: 200, onError }));
+  r.rerender(h(Chart, { label: 'b', width: 200, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}]);
+  expect(onError.mock.calls).toStrictEqual([[sized]]);
+  r.rerender(h(Chart, { label: 'B', width: 300, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}, { label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['size', 'B', 'size']);
+});
+
 test('under StrictMode a failing first mount calls onError once', () => {
   const onError = vi.fn();
   mount(h(StrictMode, null, h(LineChart<Row[]>, { data: unguessable(), onError })));

@@ -316,35 +316,44 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           bound!.update(diff as Partial<P>);
           applied.value = { ...applied.value, ...diff };
         };
-        try {
-          if (!bound) bound = chart(el, now as P);
-          else {
-            if (held) callbacks();
-            else {
-              const diff: Props = {};
-              for (const k of changed(applied.value!, now)) diff[k] = now[k];
-              if (failed || Object.keys(diff).length) bound.update(diff as Partial<P>);
-            }
-            if (resized) bound.update({});
-          }
-          inline = size;
-          if (held) return;
-        } catch (e) {
-          if (bound) {
-            callbacks();
-            if (resized) bound.update({});
-            inline = size;
-          }
+        const report = (e: unknown) => {
           if (!listens('error')) throw e;
           const key = keyOf(e, now);
           if (equal(reported, key)) return;
           reported = key;
           send('error', e);
-          return;
+        };
+        const created = !bound;
+        let thrown: { e: unknown } | undefined;
+        try {
+          if (created) bound = chart(el, now as P);
+          else if (held) callbacks();
+          else {
+            const diff: Props = {};
+            for (const k of changed(applied.value!, now)) diff[k] = now[k];
+            if (failed || Object.keys(diff).length) bound!.update(diff as Partial<P>);
+          }
+        } catch (e) {
+          thrown = { e };
+          if (bound) callbacks();
         }
-        applied.value = now;
-        if (slotted) overlay.value = bound.overlay;
-        reported = undefined;
+        let unmeasured: { e: unknown } | undefined;
+        if (bound) {
+          if (resized && !created)
+            try {
+              bound.update({});
+            } catch (e) {
+              unmeasured = { e };
+            }
+          inline = size;
+        }
+        if (thrown) report(thrown.e);
+        else if (!held) {
+          applied.value = now;
+          if (slotted) overlay.value = bound!.overlay;
+          reported = undefined;
+        }
+        if (unmeasured) report(unmeasured.e);
       };
 
       const settle = () => due && sync();
