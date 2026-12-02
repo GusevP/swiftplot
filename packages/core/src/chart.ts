@@ -1418,19 +1418,23 @@ export function plot(el: HTMLElement, options: Options): Chart {
       sync();
       reportHover();
     },
-    // Topmost first, the reverse of render(): a hit that is no nearer never replaces one above it.
+    // Topmost first. The nearest hit within max wins, ties to the higher; short of one, the topmost shape or dot under the
+    // pointer, but a dot gives way to a nearer-centred dot under the pointer below it unless such a shape lies between.
     hit(px, py, max) {
       const lit = drawnFocus();
       let best: (Hit & { mark: Mark }) | null = null;
+      let shut = false;
       for (const list of [onGl, flat]) {
         for (const top of [true, false]) {
           for (let i = list.length - 1; i >= 0; i--) {
             const [mark, p] = list[i]!;
             if (isLit(mark, lit) !== top) continue;
-            // A dot the pointer is inside may report more than max: what comes after it must still be within max.
             const reach: number = best ? Math.min(best.distance, max) : max;
             const h: Hit | null | undefined = p.hit?.(px, py, reach);
-            if (h && (!best || h.distance < reach)) best = { ...h, mark };
+            if (!h) continue;
+            const inside = h.distance > max;
+            if (!best || h.distance < (inside && !shut ? best.distance : reach)) best = { ...h, mark };
+            shut ||= !inside;
           }
         }
       }

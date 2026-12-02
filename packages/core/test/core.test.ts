@@ -13820,6 +13820,25 @@ test.each([20, 0])(
   },
 );
 
+test.each([20, 0])(
+  'with a limit of %i the nearer centre of two dots the pointer is inside wins in either mark order',
+  max => {
+    const block = bar({ x1: [0], x2: [10], y1: [0], y2: [1], color: GREEN, label: 'bar' });
+    const [far, near] = [bubble(1, 5, 40, 'far'), bubble(1, 5.25, 40, 'near', BLUE)];
+    for (const marks of [
+      [far, near],
+      [near, far],
+      [block, far, near],
+      [block, near, far],
+    ]) {
+      const { chart } = internalsOf({ marks });
+      expect(chart.hit(130, 100, max)).toMatchObject({ distance: 25, mark: { label: 'near' } });
+    }
+    const { chart } = internalsOf({ marks: [near, block, far] });
+    expect(chart.hit(130, 100, max)).toMatchObject({ distance: 30, mark: { label: 'far' } });
+  },
+);
+
 test('a dot answers inside its ring and its fractional radius, and one of radius 0 or below never inside it', () => {
   const { chart } = internalsOf({
     marks: [
