@@ -749,10 +749,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
     m = bare(o)
       ? { top: given.top ?? 8, right: given.right ?? 8, bottom: given.bottom ?? 8, left: given.left ?? 8 }
       : {
-          top: given.top ?? 12,
+          top: given.top ?? 12 * s,
           right: given.right ?? (ys2 ? 14 * s + Math.ceil(widest2) + (y2Label ? line + 4 * s : 0) : 16),
           bottom:
-            given.bottom ?? (xLabel ? 12 + line : 10) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
+            given.bottom ??
+            (xLabel ? 12 * s + line : 10 * s) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
           left: given.left ?? 14 * s + Math.ceil(widest) + (yLabel ? line + 4 * s : 0),
         };
     // x tick labels are centred on their ticks, so the first and the last may reach past the chart.
@@ -860,19 +861,19 @@ export function plot(el: HTMLElement, options: Options): Chart {
         text(
           t.label,
           x,
-          H - m.bottom + 8 + (deg && (line / 2) * cos),
+          H - m.bottom + 8 * s + (deg && (line / 2) * cos),
           deg
             ? `translate(-50%,-50%) rotate(${deg}deg) translate(${deg < 0 ? -50 : 50}%,0)`
             : 'translate(-50%,0)',
         );
       }
-      for (const t of ys.ticks) text(t.label, m.left - 8, yPx(t.value), 'translate(-100%,-50%)');
+      for (const t of ys.ticks) text(t.label, m.left - 8 * s, yPx(t.value), 'translate(-100%,-50%)');
       for (const t of ys2?.ticks ?? [])
-        text(t.label, W - m.right + 8, yPx(t.value, 'y2'), 'translate(0,-50%)');
-      text(xLabel, m.left + width / dpr / 2, H - 2, 'translate(-50%,-100%)');
-      text(yLabel, line / 2 + 2, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(-90deg)');
+        text(t.label, W - m.right + 8 * s, yPx(t.value, 'y2'), 'translate(0,-50%)');
+      text(xLabel, m.left + width / dpr / 2, H - 2 * s, 'translate(-50%,-100%)');
+      text(yLabel, line / 2 + 2 * s, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(-90deg)');
       if (y2Label)
-        text(y2Label, W - line / 2 - 2, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(90deg)');
+        text(y2Label, W - line / 2 - 2 * s, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(90deg)');
       axes.replaceChildren(labels);
     }
 

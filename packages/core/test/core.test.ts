@@ -14603,7 +14603,7 @@ test('--swiftplot-font-size sets the size of the text, the estimate and the labe
   };
   expect(sized('--swiftplot-font-size: 14px')).toEqual({
     left: expect.closeTo((14 * 14) / 12 + Math.ceil((4 * 7 * 14) / 12), 9),
-    bottom: 10 + Math.ceil((16 * 14) / 12),
+    bottom: expect.closeTo((10 * 14) / 12 + Math.ceil((16 * 14) / 12), 9),
     size: '14px',
     box: [expect.closeTo(100 - (8 * 14) / 12, 3), expect.closeTo((16 * 14) / 12, 3)],
   });
@@ -14767,6 +14767,41 @@ test('at a 20px --swiftplot-font-size the y and y2 titles stay inside the chart,
   expect([tick.fontVariantCaps, tick.fontStretch]).toEqual(['normal', '100%']);
 });
 
+test('at 6px and 36px the y and y2 tick labels and the axis titles sit inside the chart, their gaps to the axes and edges scaled', () => {
+  for (const size of [6, 36]) {
+    const s = size / 12;
+    const el = inFamily(UI, `--swiftplot-font-size: ${size}px`);
+    const onLayout = vi.fn();
+    plot(el, {
+      width: 600,
+      height: 600,
+      x: { domain: [0, 10], label: 'across' },
+      y: { domain: [0, 1000], label: '' },
+      y2: { domain: [0, 1000], label: '' },
+      marks: [],
+      onLayout,
+    });
+    const { margin } = onLayout.mock.lastCall![0] as Layout;
+    const at = el.firstElementChild!.getBoundingClientRect();
+    const boxes = textLeaves(el).map(e => [e.textContent!, e.getBoundingClientRect()] as const);
+    const ticks = boxes.filter(([t]) => t === '1000');
+    expect(ticks.length, `${size}px`).toBe(2);
+    const [[, l], [, r]] = ticks.sort((a, b) => a[1].left - b[1].left) as [
+      [string, DOMRect],
+      [string, DOMRect],
+    ];
+    expect(l.right - at.left).toBeCloseTo(margin.left - 8 * s, 0);
+    expect(r.left - at.left).toBeCloseTo(600 - margin.right + 8 * s, 0);
+    for (const [t, b] of boxes) {
+      const where = `${size}px ${t}`;
+      expect(b.left, where).toBeGreaterThanOrEqual(at.left - 0.5);
+      expect(b.right, where).toBeLessThanOrEqual(at.right + 0.5);
+      expect(b.top, where).toBeGreaterThanOrEqual(at.top - 0.5);
+      expect(b.bottom, where).toBeLessThanOrEqual(at.bottom + 0.5);
+    }
+  }
+});
+
 test('rotated x tick labels under given margins move when the font size changes and the chart lays out again', () => {
   const el = inFamily(UI);
   const chart = plot(el, {
@@ -14784,7 +14819,9 @@ test('rotated x tick labels under given margins move when the font size changes 
   el.style.setProperty('--swiftplot-font-size', '14px');
   chart.update({ theme: { ...light } });
   const half = (16 * 14) / 12 / 2;
-  expect(tops()).toEqual([340 + 8 + half * cos, 340 + 8 + half * cos].map(v => expect.closeTo(v, 3)));
+  expect(tops()).toEqual(
+    [340 + 8 * (14 / 12) + half * cos, 340 + 8 * (14 / 12) + half * cos].map(v => expect.closeTo(v, 3)),
+  );
 });
 
 test('at 24px and 36px every x tick label stays inside the chart: wide and narrow end labels, upright and turned either way, under a window too', () => {
@@ -14845,7 +14882,7 @@ test('an upright bar label at 24px gets its whole box above the plot from the au
       color: label!.style.color,
     };
   };
-  expect(top({ right: 0, bottom: 0, left: 0 })).toEqual({ top: 12 + 32, box: [12, 44], color: '' });
+  expect(top({ right: 0, bottom: 0, left: 0 })).toEqual({ top: 24 + 32, box: [24, 56], color: '' });
   expect(top({ top: 10, right: 0, bottom: 0, left: 0 })).toMatchObject({ top: 10, color: WHITE_TEXT });
 });
 
