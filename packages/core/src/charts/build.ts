@@ -1,3 +1,4 @@
+import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { legend } from '../features/legend.js';
@@ -127,7 +128,12 @@ const withAxes =
     const x = b.options.x && rotate !== undefined ? { ...b.options.x, rotate } : b.options.x;
     return {
       ...b,
-      options: defined({ ...b.options, x: hide(x, xAxis === false), y: hide(y, yAxis === false), grid }),
+      options: defined({
+        ...b.options,
+        x: hide(x, xAxis === false),
+        y: hide(y, yAxis === false),
+        grid: gridChecked(grid),
+      }),
     };
   };
 

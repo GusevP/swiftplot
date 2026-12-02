@@ -115,11 +115,15 @@ const linearOnly = (o: Options) => {
     if (o[k]?.scale && o[k].scale !== bareScale)
       throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
 };
+export const gridChecked = (grid: Options['grid']) => {
+  if (typeof grid === 'string' && !['x', 'y', 'both'].includes(grid))
+    throw new Error("grid takes true, false, 'x', 'y' or 'both'");
+  return grid;
+};
 const checked = (o: Options) => {
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
-  if (typeof o.grid === 'string' && !['x', 'y', 'both'].includes(o.grid))
-    throw new Error("grid takes true, false, 'x', 'y' or 'both'");
+  gridChecked(o.grid);
   linearOnly(o);
   if (bare(o)) return;
   for (const k of ['x', 'y', 'y2'] as const) {

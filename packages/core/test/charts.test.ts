@@ -9519,6 +9519,16 @@ test.each(withAxes)(
   },
 );
 
+test('spec() throws on another string as grid, as the chart does, and keeps the no-axes error where there are no axes', () => {
+  const message = "grid takes true, false, 'x', 'y' or 'both'";
+  for (const wrong of ['', 'X', 'z', 'both '])
+    expect(() => lineChart.spec({ data: [1, 2], grid: wrong as never })).toThrow(message);
+  expect(lineChart.spec({ data: [1, 2], grid: 'x' }).grid).toBe('x');
+  expect(() =>
+    pieChart.spec({ data: [{ name: 'a', n: 1 }], label: 'name', value: 'n', grid: 'z' } as never),
+  ).toThrow('grid does not apply, as there are no axes');
+});
+
 test("with horizontal, grid: 'y' draws the lines at the categories and 'x' those at the value ticks, as true does", () => {
   const lines = (grid: unknown) => {
     const el = host();
