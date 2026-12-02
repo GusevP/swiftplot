@@ -4,6 +4,9 @@ import { userEvent } from 'vitest/browser';
 import { barChart, fallback, lineChart, pieChart } from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
 import { toBlob } from '../src/index.js';
+import { captures } from '../src/chart.js';
+import { light } from '../src/theme.js';
+import type { Internals } from '../src/types.js';
 import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
@@ -752,6 +755,29 @@ test("a click, a wheel and a drag that start on a child of <swift-plot> stay the
   sendUnder(el, 'click', 200, 140);
   expect(own).toHaveBeenCalledTimes(1);
   expect(onClick).not.toHaveBeenCalled();
+});
+
+test('<swift-plot> takes the CSS variables set on an ancestor, through its shadow root', async () => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.cssText =
+    '--swiftplot-text: #102030; --swiftplot-surface: #fedcba; --swiftplot-border: #abcdef; --swiftplot-color-1: #ff00ff';
+  onTestFinished(() => outer.remove());
+  const el = element(false);
+  outer.append(el);
+  el.spec = line();
+  expect((captures.get(inner(el).firstElementChild!)!() as Internals).theme()).toEqual({
+    ...light,
+    text: '#102030',
+    surface: '#fedcba',
+    border: '#abcdef',
+  });
+  expect((await decode(await toBlob(el, { scale: 1 }))).at(1, 1)).toEqual([254, 220, 186, 255]);
+  expect(getComputedStyle(entriesOf(inner(el))[0]!.firstElementChild!).backgroundColor).toBe(
+    'rgb(255, 0, 255)',
+  );
+  const plain = element();
+  plain.spec = line();
+  expect((captures.get(inner(plain).firstElementChild!)!() as Internals).theme()).toBe(light);
 });
 
 test("theme 'auto' follows .dark on <html> and reads again the page's CSS variables", async () => {

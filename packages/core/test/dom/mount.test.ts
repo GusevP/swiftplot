@@ -96,6 +96,19 @@ test.each([
   expect(seen).toEqual([]);
 });
 
+test.each([
+  ...KINDS,
+  ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })] }],
+] as const)('%s writes its text in --swiftplot-text set on its element', (_, chart, given) => {
+  const seen = errors();
+  const el = host();
+  el.style.setProperty('--swiftplot-text', '#102030');
+  (chart as unknown as Loose)(el, { ...SIZE, ...given });
+  const colors = [...el.querySelectorAll('div')].map(d => d.style.color);
+  expect(colors.filter(c => c === 'rgb(16, 32, 48)' || c === '#102030')).not.toEqual([]);
+  expect(seen).toEqual([]);
+});
+
 test('plot() is made, updated and destroyed without a canvas', () => {
   const seen = errors();
   const el = host();

@@ -11,6 +11,8 @@ export type ControllerProps = Base & Pick<Axes, 'view' | 'onViewChange'> & { dat
 export type Context = {
   source: Source<never>;
   theme: Theme;
+  /** The series colours when the props give none; the built-in palette of the theme when left out. */
+  palette?: readonly string[];
   /** make() runs again only when deps differ, element by element, from the last call under this name. */
   memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T;
 };
@@ -174,22 +176,26 @@ export function create<P extends ControllerProps>(
   };
 
   let theme: Theme;
-  const onTheme = (t: Theme) => {
+  let palette: readonly string[];
+  const onTheme = (t: Theme, p: readonly string[]) => {
     if (destroyed) return;
-    if (t !== theme) {
+    const fresh = t !== theme;
+    if (fresh || p !== palette) {
       theme = t;
-      return apply(props, read);
+      palette = p;
+      apply(props, read);
+      if (fresh) return;
     }
     // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.
     if (live) guarded(() => chart.update({ theme: { ...((sent.theme as Theme | undefined) ?? light) } }));
   };
   let themed = themeOf(el, props.theme, onTheme);
-  theme = themed.theme;
+  ({ theme, palette } = themed);
   let built: Built;
   let sent: Record<string, unknown>;
   let chart: Chart;
   try {
-    built = build(props, { source: (read = readSource(props)).source, theme, memo });
+    built = build(props, { source: (read = readSource(props)).source, theme, palette, memo });
     sent = wanted(props, built);
     chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
   } catch (e) {
@@ -220,11 +226,12 @@ export function create<P extends ControllerProps>(
     let b = built;
     let t = themed;
     let th = theme;
+    let pa = palette;
     let uses: Feature[] | undefined;
     if (r) {
-      if (next.theme !== props.theme) th = (t = themeOf(el, next.theme, onTheme)).theme;
+      if (next.theme !== props.theme) ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme));
       try {
-        b = build(next, { source: r.source, theme: th, memo });
+        b = build(next, { source: r.source, theme: th, palette: pa, memo });
         if (!equal(b.features, built.features)) uses = b.use();
       } catch (e) {
         if (t !== themed) t.dispose();
@@ -264,6 +271,7 @@ export function create<P extends ControllerProps>(
       if (r) read = r;
       built = b;
       theme = th;
+      palette = pa;
       if (t !== themed) {
         themed.dispose();
         themed = t;

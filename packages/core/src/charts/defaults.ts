@@ -1,4 +1,5 @@
 import { windowOf } from '../color.js';
+import { equal } from '../equal.js';
 import { palette, paletteDark } from '../paint.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
@@ -126,25 +127,61 @@ const marked = (doc: Document): Theme | undefined => {
   return undefined;
 };
 
+const SLOTS = ['text', 'muted', 'grid', 'surface', 'border'] as const;
+
+/** A copy of base with the slots the variables set, or base itself when they set none; last when equal to it. */
+function overridden<T extends object>(base: T, set: [keyof T, string][], last: T | undefined): T {
+  if (!set.length) return base;
+  const next = Array.isArray(base) ? ([...base] as T) : { ...base };
+  for (const [k, v] of set) next[k] = v as T[keyof T];
+  return last && last !== base && equal(last, next) ? last : next;
+}
+
 /**
  * 'auto' reads the element's computed color-scheme, then a marker on the page's root, then the system
- * setting. onChange fires, at most once a frame, when the root's or the body's attributes change, whatever
- * the prop, and when the system setting flips.
+ * setting. One computed style of the element also gives the variables `--swiftplot-text`, `-muted`, `-grid`,
+ * `-surface`, `-border` and `--swiftplot-color-1..8`, which replace those slots of the theme and the palette;
+ * a Theme object is used as given. onChange fires, at most once a frame, when the root's or the body's attributes
+ * change, whatever the prop, and when the system setting flips.
  */
 export function themeOf(
   el: Element,
   prop: ThemeProp,
-  onChange: (theme: Theme) => void,
-): { theme: Theme; dispose(): void } {
+  onChange: (theme: Theme, palette: readonly string[]) => void,
+): { theme: Theme; palette: readonly string[]; dispose(): void } {
   const win = windowOf(el);
   const doc = el.ownerDocument;
   let mq: MediaQueryList | undefined;
-  const listen = () => onChange(resolve());
-  const resolve = (): Theme => {
+  let theme: Theme | undefined;
+  let colors: readonly string[] | undefined;
+  const listen = () => {
+    resolve();
+    onChange(theme!, colors!);
+  };
+  const resolve = () => {
+    const style = win.getComputedStyle(el);
+    const base = schemeOf(style);
+    const read = (name: string) => style.getPropertyValue(`--swiftplot-${name}`).trim();
+    theme =
+      typeof prop !== 'object'
+        ? overridden(
+            base,
+            SLOTS.map((k): [keyof Theme, string] => [k, read(k)]).filter(([, v]) => v),
+            theme,
+          )
+        : base;
+    const list = base === dark ? paletteDark : palette;
+    colors = overridden(
+      list,
+      list.map((_, i): [number, string] => [i, read(`color-${i + 1}`)]).filter(([, v]) => v),
+      colors,
+    );
+  };
+  const schemeOf = (style: CSSStyleDeclaration): Theme => {
     if (prop === 'light') return light;
     if (prop === 'dark') return dark;
     if (prop !== undefined && prop !== 'auto') return prop;
-    const words = win.getComputedStyle(el).colorScheme.split(/\s+/);
+    const words = style.colorScheme.split(/\s+/);
     const [d, l] = [words.includes('dark'), words.includes('light')];
     if (d !== l) return d ? dark : light;
     const found = marked(doc);
@@ -164,8 +201,10 @@ export function themeOf(
     });
   });
   for (const e of [doc.documentElement, doc.body]) if (e) watch.observe(e, { attributes: true });
+  resolve();
   return {
-    theme: resolve(),
+    theme: theme!,
+    palette: colors!,
     dispose: () => {
       watch.disconnect();
       win.cancelAnimationFrame?.(frame);
@@ -178,7 +217,8 @@ export function colorsFor(
   theme: Theme | undefined,
   colors: readonly string[] | undefined,
   n: number,
+  slots: readonly string[] = theme === dark ? paletteDark : palette,
 ): string[] {
-  const list = colors?.length ? colors : theme === dark ? paletteDark : palette;
+  const list = colors?.length ? colors : slots;
   return Array.from({ length: n }, (_, i) => list[i % list.length]!);
 }

@@ -422,14 +422,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -1437,14 +1437,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -2362,14 +2362,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -3358,14 +3358,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -4108,14 +4108,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -4375,14 +4375,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -4644,14 +4644,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -4890,14 +4890,14 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -5219,7 +5219,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -5590,7 +5590,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -5904,7 +5904,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -6489,7 +6489,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -7159,14 +7159,14 @@
           ]
         },
         "colors": {
-          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; `palette`, or `paletteDark` on the dark theme, by default.",
+          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -7726,7 +7726,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -7974,7 +7974,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]
@@ -8189,7 +8189,7 @@
           }
         },
         "theme": {
-          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
+          "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
           "anyOf": [
             {
               "enum": ["auto", "light", "dark"]

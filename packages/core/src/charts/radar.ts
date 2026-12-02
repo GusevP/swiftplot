@@ -40,14 +40,14 @@ function pick<R>(s: Source<R>, props: RadarFields<R>): Picked {
   };
 }
 
-export const build: Build<RadarInput> = (p, { source: s, theme, memo }) => {
+export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo }) => {
   if (s.length) {
     if (given(p, 'label') || given(p, 'value')) throw new Error(`${NAME}: use x and y, not label and value`);
     noAxes(p, NAME);
   }
   const picked = memo('fields', [s, p.x, ...keysOf(p.y ?? undefined)], () => pick(s, p));
   const { axes, shapes } = picked;
-  const colors = colorsFor(theme, p.colors, shapes.length);
+  const colors = colorsFor(theme, p.colors, shapes.length, palette);
   const marks = memo('marks', [picked, p.max, p.fill, ...colors], (): Mark[] => {
     if (!shapes.length) return [];
     const series = shapes.map(({ id, ...r }, i) => ({

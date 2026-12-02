@@ -99,13 +99,13 @@ function xAxis(
   return kind === 'number' ? linear(shown, label) : dates(shown, label, utc);
 }
 
-export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, memo }) => {
+export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length)
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
   const utc = p.xAxis?.utc ?? true;
   const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), utc], () => pick(s, p, utc));
-  const color = colorsFor(theme, p.colors, 1)[0]!;
+  const color = colorsFor(theme, p.colors, 1, palette)[0]!;
   const marks = memo('marks', [picked, color, p.up, p.down], () =>
     picked
       ? [

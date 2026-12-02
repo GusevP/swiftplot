@@ -52,7 +52,7 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
   return { label: typeof x === 'string' ? x : '', bins, digits: edgeDigits(bins) };
 }
 
-export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, theme, memo }) => {
+export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length)
     for (const k of ['y', 'label', 'value'])
       if (given(p, k)) throw new Error(`${HISTOGRAM}: use x for the values counted, not ${k}`);
@@ -124,7 +124,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
               label: 'count',
               ...picked.bins,
               ...(heights && { y2: heights }),
-              color: colorsFor(theme, p.colors, 1)[0]!,
+              color: colorsFor(theme, p.colors, 1, palette)[0]!,
               gap: 1,
             }),
           ]
@@ -210,7 +210,7 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>): Boxes | undefined {
   };
 }
 
-export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, memo }) => {
+export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length) {
     if (given(p, 'label') || given(p, 'value'))
       throw new Error(`${BOX_PLOT}: use x and y, not label and value`);
@@ -251,7 +251,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, memo
                 label: picked.label,
                 x: picked.at,
                 ...picked.five,
-                color: colorsFor(theme, p.colors, 1)[0]!,
+                color: colorsFor(theme, p.colors, 1, palette)[0]!,
                 fill: p.fill,
               }),
             ),

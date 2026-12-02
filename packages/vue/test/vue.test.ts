@@ -289,6 +289,30 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+const varied = () => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.setProperty('--swiftplot-text', '#102030');
+  onTestFinished(() => outer.remove());
+  return () => outer.appendChild(document.createElement('div'));
+};
+const texts = (el: HTMLElement) => [...el.querySelectorAll('div')].map(d => d.style.color);
+
+test('a CSS variable set on an ancestor reaches a LineChart and a Plot', () => {
+  const inside = varied();
+  const r = mount(
+    LineChart,
+    () => ({ data: rows(() => 0.5), width: 100, height: 100, animate: false }),
+    inside(),
+  );
+  expect(texts(r.el)).toContain('rgb(16, 32, 48)');
+  const p = mount(
+    Plot,
+    () => ({ width: 100, height: 100, marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })] }),
+    inside(),
+  );
+  expect(texts(p.el)).toContain('rgb(16, 32, 48)');
+});
+
 test('grid reaches the chart on every component with axes and Plot, and an absent grid still draws the lines', () => {
   const sized = { width: 100, height: 100, margin: ZERO, animate: false, legend: false };
   const charts: [Component, Record<string, unknown>][] = [

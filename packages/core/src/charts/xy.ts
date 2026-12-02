@@ -282,7 +282,7 @@ export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
-  return (p, { source: s, theme, memo }) => {
+  return (p, { source: s, theme, palette, memo }) => {
     const utc = kind === 'bar' || (p.xAxis?.utc ?? true);
     const scatter = kind === 'scatter';
     const rField = typeof p.r === 'number' ? undefined : p.r;
@@ -431,7 +431,7 @@ export function xy(
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const labels = kind === 'bar' ? p.text : undefined;
-    const colors = colorsFor(theme, p.colors, ys.length);
+    const colors = colorsFor(theme, p.colors, ys.length, palette);
     const radius = typeof p.r === 'number' ? p.r : 4;
     const radii =
       scatter && !ticked

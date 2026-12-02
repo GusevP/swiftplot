@@ -142,11 +142,12 @@ export type SecondAxis = {
 export type Base = {
   /** Bump after changing the data in place, so that it is converted again. */
   dataVersion?: number;
-  /** Series colours in order; `palette`, or `paletteDark` on the dark theme, by default. */
+  /** Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. */
   colors?: readonly string[];
   /**
    * 'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>`
    * (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light.
+   * Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours.
    * A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme. @default 'auto'
    */
   theme?: 'auto' | 'light' | 'dark' | Theme;
@@ -678,7 +679,7 @@ type ComboBase = Axes &
   ScaledAxes &
   Overlays &
   Base & {
-    /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; `palette`, or `paletteDark` on the dark theme, by default. */
+    /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. */
     colors?: readonly string[];
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */
     stack?: boolean;

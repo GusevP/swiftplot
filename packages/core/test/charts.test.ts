@@ -47,6 +47,7 @@ import { bandTitle, colorsFor, formatNumber, themeOf, timeTitle } from '../src/c
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';
+import { captures } from '../src/chart.js';
 import type {
   AreaProps,
   Axes,
@@ -1071,10 +1072,10 @@ let builds = 0;
 let grabbed!: Internals;
 let built!: Mark[];
 
-const testBuild: Build<TestProps> = (p, { source: s, theme, memo }) => {
+const testBuild: Build<TestProps> = (p, { source: s, theme, palette: slots, memo }) => {
   builds++;
   const a = memo('fields', [s, p.x, ...[p.y ?? []].flat(), p.series], () => assign(s, p, 'xy', 'testChart'));
-  const colors = colorsFor(theme, p.colors, a.ys.length);
+  const colors = colorsFor(theme, p.colors, a.ys.length, slots);
   const lines = a.ys.map((y, i) =>
     line({ key: y.name, label: y.name, x: y.x, y: y.y, color: colors[i]!, width: 4 }),
   );
@@ -7207,6 +7208,240 @@ test.each(LOCALE_KINDS)(
     expect(getComputedStyle(el.firstElementChild!).fontSize).toBe('14px');
   },
 );
+
+/** A host inside an element with this style, which goes when the test ends. */
+const under = (css: string) => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.cssText = css;
+  onTestFinished(() => outer.remove());
+  return outer.appendChild(document.createElement('div'));
+};
+const internalsOf = (c: { chart: object }) => captures.get(c.chart as never)!() as Internals;
+const BOXED = '--swiftplot-text: #102030; --swiftplot-surface: #fedcba; --swiftplot-border: #abcdef';
+const BOXED_THEME = { text: '#102030', surface: '#fedcba', border: '#abcdef' };
+/** A property on the page's root until the test ends. */
+const rooted = (name: string, value: string) => {
+  document.documentElement.style.setProperty(name, value);
+  onTestFinished(() => {
+    document.documentElement.style.removeProperty(name);
+  });
+};
+const tipBox = (el: HTMLElement) => [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+
+test.each(LOCALE_KINDS)(
+  '%s takes --swiftplot-text, -surface and -border from an ancestor into its theme and its export',
+  async (_, chart, props) => {
+    const c = (chart as unknown as Loose)(under(BOXED), {
+      width: 300,
+      height: 200,
+      animate: false,
+      ...props,
+    });
+    expect(internalsOf(c).theme()).toEqual({ ...light, ...BOXED_THEME });
+    expect((await decode(await toBlob(c, { scale: 1 }))).at(1, 1)).toEqual([...rgb('#fedcba'), 255]);
+  },
+);
+
+test.each(LOCALE_KINDS)(
+  '%s with no variable set has the light or the dark theme itself',
+  (_, chart, props) => {
+    for (const theme of [light, dark]) {
+      const c = (chart as unknown as Loose)(host(), {
+        width: 300,
+        height: 200,
+        animate: false,
+        ...props,
+        theme: theme === dark ? 'dark' : 'light',
+      });
+      expect(internalsOf(c).theme()).toBe(theme);
+      c.destroy();
+    }
+  },
+);
+
+test('--swiftplot-muted and -grid colour the tick marks and the grid lines; unset, neither colour is drawn', () => {
+  const css = '--swiftplot-muted: #ff00ff; --swiftplot-grid: #00ff00';
+  for (const [el, set] of [
+    [under(css), true],
+    [host(), false],
+  ] as const) {
+    lineChart(el, {
+      width: 300,
+      height: 200,
+      animate: false,
+      data: pair(),
+      y: ['a', 'b'],
+      colors: [RED, BLUE],
+    });
+    expect([shows(el, '#ff00ff'), shows(el, '#00ff00')]).toEqual([set, set]);
+  }
+});
+
+test("the tooltip's box takes --swiftplot-text, -surface and -border", () => {
+  const el = under(BOXED);
+  lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });
+  hover(el, 150, 100);
+  const s = getComputedStyle(tipBox(el));
+  expect([s.color, s.backgroundColor, s.borderTopColor]).toEqual([
+    'rgb(16, 32, 48)',
+    'rgb(254, 220, 186)',
+    'rgb(171, 205, 239)',
+  ]);
+});
+
+test('--swiftplot-color-2 alone colours the second series on the canvas, in the legend and in the tooltip', () => {
+  const el = under('--swiftplot-color-2: #ff00ff');
+  lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });
+  const want = [`rgb(${rgb(palette[0]!).join(', ')})`, 'rgb(255, 0, 255)'];
+  expect([shows(el, palette[0]!), shows(el, '#ff00ff')]).toEqual([true, true]);
+  expect(entriesOf(el).map(e => getComputedStyle(e.firstElementChild!).backgroundColor)).toEqual(want);
+  hover(el, 150, 100);
+  expect([...tipBox(el).children].slice(1).map(e => getComputedStyle(e).color)).toEqual(want);
+});
+
+test("a pie's slices take the palette's variables; a heatmap's colour scale and a chart given colors do not", () => {
+  const css = '--swiftplot-color-1: #ff00ff; --swiftplot-color-2: #00ffff';
+  const pie = under(css);
+  (pieChart as unknown as Loose)(pie, { width: 300, height: 200, animate: false, ...PARTS });
+  expect([shows(pie, '#ff00ff'), shows(pie, '#00ffff'), shows(pie, palette[0]!)]).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  const heat = under(css);
+  heatmapChart(heat, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [
+      { d: 'a', h: 'b', v: 1 },
+      { d: 'b', h: 'b', v: 2 },
+    ],
+    x: 'd',
+    y: 'h',
+    value: 'v',
+  });
+  expect([shows(heat, '#ff00ff'), shows(heat, '#00ffff')]).toEqual([false, false]);
+  const given = under(css);
+  lineChart(given, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: pair(),
+    y: ['a', 'b'],
+    colors: [RED, BLUE],
+  });
+  expect([shows(given, '#ff00ff'), shows(given, '#00ffff'), shows(given, RED)]).toEqual([false, false, true]);
+});
+
+test('mounting reads the computed style of the element once, and a re-read by the watcher with nothing changed builds and paints nothing', async () => {
+  const el = under('--swiftplot-text: #102030; --swiftplot-color-1: #ff00ff');
+  const spy = vi.spyOn(window, 'getComputedStyle');
+  const onEl = () => spy.mock.calls.filter(([e]) => e === el).length;
+  const { c } = easy({ data: pair(), y: ['a', 'b'] }, el);
+  expect(onEl()).toBe(1);
+  expect(built[0]!.color).toBe('#ff00ff');
+  const whys: string[] = [];
+  grabbed.onPaint((draw, why) => (whys.push(why), draw()));
+  const was = builds;
+  marker('data-unrelated', '1');
+  await twoFrames();
+  expect(onEl()).toBe(2);
+  expect(builds).toBe(was);
+  expect(whys).toEqual([]);
+  c.destroy();
+});
+
+test("a theme object and a colors array are used as given whatever the variables say; 'dark' and 'auto' resolving dark start from the dark theme", () => {
+  const css = `${BOXED}; --swiftplot-color-2: #ff00ff`;
+  const own = { ...light, text: '#010101' };
+  easy({ data: pair(), y: ['a', 'b'], theme: own }, under(css));
+  expect(grabbed.theme()).toBe(own);
+  expect(built.slice(0, 2).map(m => m.color)).toEqual([palette[0], '#ff00ff']);
+  easy({ data: pair(), y: ['a', 'b'], colors: [RED, BLUE] }, under(css));
+  expect(built.slice(0, 2).map(m => m.color)).toEqual([RED, BLUE]);
+  for (const [el, theme] of [
+    [under(css), 'dark'],
+    [under(`color-scheme: dark; ${css}`), 'auto'],
+  ] as const) {
+    easy({ data: pair(), y: ['a', 'b'], theme }, el);
+    expect(grabbed.theme()).toEqual({ ...dark, ...BOXED_THEME });
+    expect(built.slice(0, 2).map(m => m.color)).toEqual([paletteDark[0], '#ff00ff']);
+  }
+});
+
+test('a variable holding light-dark(), oklch() or another variable is drawn as that colour', () => {
+  const draw = (css: string, colors?: string[]) => {
+    const el = under(css);
+    lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: 'a', colors, legend: false });
+    return el;
+  };
+  const dual = '--swiftplot-color-1: light-dark(#ff0000, #0000ff)';
+  expect(shows(draw(`color-scheme: light; ${dual}`), '#ff0000')).toBe(true);
+  expect(shows(draw(`color-scheme: dark; ${dual}`), '#0000ff')).toBe(true);
+  expect(shows(draw('--brand: #ff00ff; --swiftplot-color-1: var(--brand)'), '#ff00ff')).toBe(true);
+  expect(drawn(draw('--swiftplot-color-1: oklch(0.6 0.2 30)'))).toBe(drawn(draw('', ['oklch(0.6 0.2 30)'])));
+});
+
+test('light-dark() in a variable follows a switch of the scheme on <html>', async () => {
+  rooted('color-scheme', 'light');
+  rooted('--swiftplot-color-1', 'light-dark(#ff0000, #0000ff)');
+  const el = host();
+  lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: 'a', legend: false });
+  expect(shows(el, '#ff0000')).toBe(true);
+  rooted('color-scheme', 'dark');
+  await twoFrames();
+  expect([shows(el, '#ff0000'), shows(el, '#0000ff')]).toEqual([false, true]);
+});
+
+test('a variable set on <html> after the chart is made is followed by the watch on the root', async () => {
+  const el = host();
+  const c = lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });
+  expect(shows(el, '#ff00ff')).toBe(false);
+  rooted('--swiftplot-text', '#102030');
+  rooted('--swiftplot-color-1', '#ff00ff');
+  await twoFrames();
+  expect(internalsOf(c).theme()).toEqual({ ...light, text: '#102030' });
+  expect(shows(el, '#ff00ff')).toBe(true);
+  expect(getComputedStyle(entriesOf(el)[0]!).color).toBe('rgb(16, 32, 48)');
+  c.destroy();
+});
+
+test('a switch that changes only the palette also reads again the variables of a theme given as an object', async () => {
+  switched();
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = ':root.dark { --swiftplot-color-1: #ff0000 }';
+  onTestFinished(() => style.remove());
+  const el = host();
+  lineChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: pair(),
+    y: 'a',
+    legend: false,
+    theme: { ...light, grid: 'var(--s)' },
+  });
+  expect([shows(el, '#00ff00'), shows(el, '#ff0000')]).toEqual([true, false]);
+  marker('dark');
+  await twoFrames();
+  expect([shows(el, '#00ff00'), shows(el, '#0000ff'), shows(el, '#ff0000')]).toEqual([false, true, true]);
+});
+
+test('.spec() and plot() ignore the variables', () => {
+  rooted('--swiftplot-text', '#102030');
+  rooted('--swiftplot-color-1', '#ff00ff');
+  const spec = lineChart.spec({ data: pair(), y: 'a' });
+  expect(spec.theme).toBeUndefined();
+  expect(spec.marks[0]!.color).toBe(palette[0]);
+  expect(lineChart.spec({ data: pair(), y: 'a', theme: 'dark' }).theme).toBe(dark);
+  const chart = plot(host(), {
+    width: 100,
+    height: 100,
+    marks: [line({ x: [0, 1], y: [0, 1], color: RED })],
+  });
+  expect(internalsOf({ chart }).theme()).toBe(light);
+});
 
 test('update({ locale }) writes the numbers again without new data, and as before once it goes', () => {
   for (const [name, chart, props] of LOCALE_KINDS.filter(([n]) => n === 'lineChart' || n === 'pieChart')) {
