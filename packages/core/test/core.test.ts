@@ -5098,6 +5098,55 @@ test('a web font the centre value first asks for in update() fits the centre aga
   expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
 });
 
+test('a value in another subset of the same family fits the centre again once that subset has loaded', async () => {
+  const name = `Subset${Math.random().toString(36).slice(2)}`;
+  const upper = new FontFace(name, `url(${FIGTREE})`, { unicodeRange: 'U+0000-0060' });
+  const lower = new FontFace(name, `url(${FIGTREE})`, {
+    unicodeRange: 'U+0061-007A',
+    sizeAdjust: '200%',
+  } as FontFaceDescriptors);
+  for (const face of [upper, lower]) {
+    document.fonts.add(face);
+    onTestFinished(() => void document.fonts.delete(face));
+  }
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), {
+    sizeAdjust: '200%',
+  } as FontFaceDescriptors);
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const value = 'eight chars';
+  const [late, fallback] = [measured(`${name}Probe`, value, 18), measured('monospace', value, 18)];
+  expect(late).toBeGreaterThan(fallback + 10);
+
+  const donut = (v: string) =>
+    arcs({
+      values: [1, 1],
+      colors: [RED, BLUE],
+      inner: 0.6,
+      center: { value: v, caption: 'c', font: `${name}, monospace` },
+    });
+  const el = uiHost();
+  const chart = plot(el, {
+    ...pie,
+    width: Math.round((late + fallback) / 2),
+    height: 300,
+    marks: [donut('EIGHT')],
+  });
+  await upper.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['EIGHT', 'c']);
+  expect(lower.status).toBe('unloaded');
+
+  chart.update({ marks: [donut(value)] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'c']);
+  await lower.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
+});
+
 test('a funnel narrows stage by stage, names its stages and answers for the one under the pointer', () => {
   const el = host();
   let chart!: Internals;

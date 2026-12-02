@@ -39,7 +39,9 @@ export function fontOf(
       if (!exact && PLAIN.test(s)) return estimated(s, size);
       let w = widths.get(s);
       if (w === undefined) {
-        w = measure(s) ?? estimated(s, size);
+        w = measure(s);
+        if (w === undefined) w = estimated(s, size);
+        else added?.();
         if (widths.size >= 4096) widths.clear();
         widths.set(s, w);
       }
@@ -48,10 +50,7 @@ export function fontOf(
     /** Another family at this size, as a label in a font of its own; its numbers are measured too, as no estimate is in it. */
     in(f: string) {
       let other = others.get(f);
-      if (!other) {
-        others.set(f, (other = fontOf(doc, f, size, true)));
-        added?.();
-      }
+      if (!other) others.set(f, (other = fontOf(doc, f, size, true, added)));
       return other;
     },
     /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */

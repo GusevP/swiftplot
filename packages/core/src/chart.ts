@@ -162,8 +162,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const root = doc.createElement('div');
   root.style.cssText =
     'position:relative;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;line-height:normal;pointer-events:auto';
-  // A microtask, so that ready is taken after the new family's first width has asked for it.
-  const added = () => void Promise.resolve().then(reloaded);
+  // A microtask, so that ready is taken after a new string's first width has asked for its face; once for a whole layout.
+  let asking = false;
+  const added = () => {
+    if (asking) return;
+    asking = true;
+    void Promise.resolve().then(() => {
+      asking = false;
+      if ((doc.fonts as FontFaceSet | undefined)?.status === 'loading') reloaded();
+    });
+  };
   let font = fontOf(doc, '', 12, false, added);
   // The family is inherited; only the size is the chart's, so a page's 16px body leaves the chart at 12.
   const refont = () => {
