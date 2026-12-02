@@ -5242,11 +5242,19 @@ test('a cumulative share reads the same with and without a locale where it round
   for (const [part, all, text] of [
     [23, 160, '14.37%'],
     [29, 800, '3.62%'],
+    [3, 4000, '0.08%'],
   ] as const) {
     const data = Array.from({ length: all }, (_, i) => +(i >= part));
     for (const locale of [undefined, 'en-US']) {
       const el = host();
-      histogramChart(el, { ...BOX, data, bins: 2, cumulative: 'share', locale, yAxis: { domain: [0, 1] } });
+      histogramChart(el, {
+        ...BOX,
+        data,
+        bins: 2,
+        cumulative: 'share',
+        locale,
+        yAxis: { domain: [0, part / all] },
+      });
       hover(el, 25, 99);
       expect(tipRows(el), `${part} of ${all} in ${locale}`).toEqual([`< 0.5 · count: ${part}, ${text}`]);
     }

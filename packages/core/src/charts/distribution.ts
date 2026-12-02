@@ -80,7 +80,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     y: p.yAxis?.format ?? number,
     number,
     percent: (v: number) =>
-      shares ? shares.format(+(v * 100).toFixed(2) / 100) : `${formatNumber(v * 100)}%`,
+      shares ? shares.format(+formatNumber(v * 100) / 100) : `${formatNumber(v * 100)}%`,
   };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   ref.current = text;
