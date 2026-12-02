@@ -9263,7 +9263,61 @@ test("an xy chart's axes are titled only by a label or a single series' own labe
         y2: { field: 'b', label: 'Bees' },
       }),
     ),
-  ).toEqual(['', undefined, '', undefined, 'Bees', undefined]);
+  ).toEqual(['', undefined, 'Apples', undefined, 'Bees', undefined]);
+  expect(
+    titles(
+      lineChart.spec({
+        data: [] as { a: number }[],
+        y: { field: 'a', label: 'Apples' },
+        yAxis: { label: false },
+      }),
+    ),
+  ).toEqual(['', undefined, 'Apples', false, undefined, undefined]);
+  expect(titles(lineChart.spec({ data: [] as { a: number; b: number }[], y: 'a', y2: 'b' }))).toEqual([
+    '',
+    undefined,
+    '',
+    undefined,
+    'b',
+    false,
+  ]);
+  expect(
+    titles(
+      lineChart.spec({ data: [] as { a: number; b: number }[], y: [{ field: 'a', label: 'Apples' }, 'b'] }),
+    ),
+  ).toEqual(['', undefined, '', undefined, undefined, undefined]);
+});
+
+test("update() keeps a single series' own label as the y title from no rows to rows and back, unless label is false", () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const rows = [] as { x: number; a: number }[];
+  const c = lineChart(el, { ...KEPT, data: rows, x: 'x', y: { field: 'a', label: 'Apples' }, onLayout });
+  const now = () => [axisTextOf(el).yTitle, onLayout.mock.lastCall![0].margin.left];
+  const empty = now();
+  expect(empty[0]).toEqual(['Apples']);
+  c.update({
+    data: [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+    ],
+  });
+  expect(now()).toEqual(empty);
+  c.update({ data: rows });
+  expect(now()).toEqual(empty);
+  c.update({ yAxis: { label: false } });
+  const off = now();
+  expect(off[0]).toEqual([]);
+  expect(off[1]).toBeLessThan(empty[1] as number);
+  c.update({
+    data: [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+    ],
+  });
+  expect(now()).toEqual(off);
+  c.update({ data: rows });
+  expect(now()).toEqual(off);
 });
 
 test("horizontal bars title the values by the series' own label or xAxis.label, and the categories by yAxis.label", () => {
@@ -9306,6 +9360,18 @@ test('an axis with no title still heads the tooltip and the table with its name'
   barChart(bars, { ...A11Y_BOX, data: TWO, x: 'c', y: 'v', xAxis: { label: false }, table: true });
   viewData(bars).click();
   expect(dataOf(bars)).toMatchObject({ head: ['c', 'v'] });
+  const tipWith = (draw: (at: HTMLElement) => unknown) => {
+    const at = host();
+    draw(at);
+    return textsOf(at)[1];
+  };
+  const off = { xAxis: { label: false }, yAxis: { label: false } } as const;
+  const dots = { ...A11Y_BOX, data: RISE, x: 'x' as const, y: 'y' as const };
+  expect(tipWith(at => scatterChart(at, dots))).toBe('y: 10, 100');
+  expect(tipWith(at => scatterChart(at, { ...dots, ...off }))).toBe('y: 10, 100');
+  const columns = { ...A11Y_BOX, data: TWO, x: 'c' as const, y: 'v' as const };
+  expect(tipWith(at => barChart(at, columns))).toBe('b · v: 100');
+  expect(tipWith(at => barChart(at, { ...columns, ...off }))).toBe('b · v: 100');
 });
 
 test("update() moves an axis' title and its room from a label to false, to none and back", () => {

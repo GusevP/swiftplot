@@ -208,7 +208,10 @@ export function assign<R>(
       : { label: own, titled: true as const };
   };
   const second = named2.length ? { y2: labelled(named2, labels2) } : {};
-  if (!s.length) return { x: { label: '', kind: 'index' }, y: { label: '' }, ...second, ys: [] };
+  if (!s.length) {
+    const own = labelled(named, labels);
+    return { x: { label: '', kind: 'index' }, y: own.titled ? own : { label: '' }, ...second, ys: [] };
+  }
   const r = family === 'scatter' && typeof p.r !== 'number' ? p.r : undefined;
   const roles: [string, Field<R> | undefined][] = [
     ['x', p.x],
