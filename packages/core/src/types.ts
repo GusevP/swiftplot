@@ -107,6 +107,8 @@ export type Sample = { y1: number; y2: number; band?: boolean; value?: number };
 export type Swatch = {
   /** An outline in this CSS colour, round the mark's colour or round nothing where that is `'none'`. */
   outline?: string;
+  /** A line dashed in this pattern, as `line({ dash })` takes it; dotted where every dash is 0. */
+  dash?: number[];
 };
 
 export type Mark = {

@@ -149,7 +149,11 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
               const swatch = item.appendChild(doc.createElement('span'));
               swatch.style.cssText =
                 'display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;box-sizing:border-box';
-              swatch.style.backgroundColor = e.color;
+              const dash = e.swatch?.dash;
+              if (dash) {
+                swatch.style.height = '6px';
+                swatch.style.borderBottom = `2px ${[...dash, ...dash].every((d, i) => i % 2 || !d) ? 'dotted' : 'dashed'} ${e.color}`;
+              } else swatch.style.backgroundColor = e.color;
               if (e.swatch?.outline) swatch.style.border = `1px solid ${e.swatch.outline}`;
               item.append(e.label);
               cut?.observe(item);

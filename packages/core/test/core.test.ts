@@ -1994,6 +1994,120 @@ test('a smooth line curves each run between gaps on its own', () => {
   expect(pixel(dense, 200, 38), 'curved after a run sharing a pixel').toEqual(RED_PIXEL);
 });
 
+const inked = (el: HTMLElement, from: number, to: number, y = 50) =>
+  Array.from({ length: to - from }, (_, i) => pixel(el, from + i, y)[3]! > 0);
+const dashed = (o: Partial<Parameters<typeof line>[0]>, more: Partial<Options> = {}) => {
+  const el = host();
+  plot(el, {
+    ...clear,
+    ...more,
+    marks: [line({ x: [0, 5, 10], y: [0.5, 0.5, 0.5], color: RED, width: 2, ...o })],
+  });
+  return el;
+};
+
+test('dash leaves gaps along a straight, a step and a smooth line, at dpr 1 and 2', () => {
+  const was = devicePixelRatio;
+  try {
+    for (const dpr of [1, 2]) {
+      Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+      for (const curve of CURVES) {
+        // [4, 4] at width 2: a dash inks 8k - 1 to 8k + 5 with its round caps, leaving 8k + 5 to 8k + 7.
+        const el = dashed({ curve, dash: [4, 4] });
+        const at = `${curve} at dpr ${dpr}`;
+        expect([pixel(el, 2, 50), pixel(el, 10, 50), pixel(el, 42, 50)], at).toEqual([
+          RED_PIXEL,
+          RED_PIXEL,
+          RED_PIXEL,
+        ]);
+        expect([pixel(el, 5, 50)[3], pixel(el, 13, 50)[3], pixel(el, 45, 50)[3]], at).toEqual([0, 0, 0]);
+      }
+    }
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test('dash [0, 6] at width 3 draws round dots', () => {
+  const el = dashed({ dash: [0, 6], width: 3 });
+  expect([6, 12, 48].map(x => pixel(el, x, 50)[3]! > 0)).toEqual([true, true, true]);
+  expect([3, 9, 45].map(x => pixel(el, x, 50)[3])).toEqual([0, 0, 0]);
+});
+
+test('without dash a line ends square at its last point, unbroken, beside a dashed one', () => {
+  const el = host();
+  plot(el, {
+    ...clear,
+    marks: [
+      line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, dash: [4, 4] }),
+      line({ x: [2, 8], y: [0.25, 0.25], color: RED, width: 4 }),
+    ],
+  });
+  expect(inked(el, 20, 80, 75).every(Boolean)).toBe(true);
+  expect([pixel(el, 19, 75)[3], pixel(el, 80, 75)[3]]).toEqual([0, 0]);
+});
+
+test('dashFrom draws solid before its x and dashed after it, in dash or else a default', () => {
+  for (const dash of [[4, 4], undefined]) {
+    const el = dashed({ dash, dashFrom: 5 });
+    expect(inked(el, 0, 50).every(Boolean), String(dash)).toBe(true);
+    expect(
+      inked(el, 50, 100).some(on => !on),
+      String(dash),
+    ).toBe(true);
+    expect(inked(el, 50, 100).some(Boolean), String(dash)).toBe(true);
+  }
+});
+
+test('dashFrom holds across a gap in the data and moves with a zoom', () => {
+  const el = host();
+  plot(el, {
+    ...clear,
+    marks: [line({ x: GAP_X, y: gapped(0.5), color: RED, width: 2, dash: [4, 4], dashFrom: 3 })],
+  });
+  expect(inked(el, 0, 30).every(Boolean)).toBe(true);
+  expect(inked(el, 30, 40).some(on => !on)).toBe(true);
+  expect(inked(el, 42, 59).some(Boolean)).toBe(false);
+  expect(inked(el, 60, 100).some(on => !on)).toBe(true);
+  expect(inked(el, 60, 100).some(Boolean)).toBe(true);
+
+  const zoomed = dashed({ dash: [4, 4], dashFrom: 7.5 }, { view: { x: [5, 10] } });
+  expect(inked(zoomed, 0, 50).every(Boolean)).toBe(true);
+  expect(inked(zoomed, 50, 100).some(on => !on)).toBe(true);
+});
+
+test.each([[], [-1, 4], [NaN, 4], [Infinity, 4], [0], [0, 0]].map(d => [`[${d.join(', ')}]`, d] as const))(
+  'line({ dash: %s }) throws',
+  (_, dash) => {
+    expect(() => line({ x: [0], y: [0], color: RED, dash })).toThrow(
+      'dash takes lengths of 0 or more, not all 0',
+    );
+  },
+);
+
+test.each([NaN, Infinity, -Infinity])('line({ dashFrom: %s }) throws', dashFrom => {
+  expect(() => line({ x: [0], y: [0], color: RED, dashFrom })).toThrow('dashFrom takes a finite x');
+});
+
+test('the legend swatch of a dashed line is a dashed line, dotted for dots, and solid with dashFrom', () => {
+  const swatch = (o: Partial<Parameters<typeof line>[0]>) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      marks: [line({ x: [0, 10], y: [0, 1], color: RED, label: 'a', ...o })],
+      use: [legend()],
+    });
+    const s = el.querySelector<HTMLElement>('span > span')!;
+    return [s.style.borderBottom, s.style.backgroundColor, getComputedStyle(s).width];
+  };
+  expect(swatch({ dash: [4, 4] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: [4] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: [0, 6] })).toEqual(['2px dotted rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: [0, 6, 0] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  for (const o of [{}, { dashFrom: 5 }, { dash: [4, 4], dashFrom: 5 }])
+    expect(swatch(o)).toEqual(['', 'rgb(255, 0, 0)', '10px']);
+});
+
 test('a value missing from an area, or from either of its bounds, leaves it empty there', () => {
   for (const curve of CURVES) {
     for (const o of [
@@ -14294,6 +14408,23 @@ test('toBlob draws the outlines of slices and an outlined legend swatch', async 
   const { top, bottom, right } = inside.margin();
   const [x, y] = [100 - right - 1, (top + 130 - bottom) / 2];
   expect([png.at(x, y), png.at(x - 20, y)]).toEqual([GREEN_PIXEL, WHITE]);
+});
+
+test('toBlob draws the dashed swatch of a dashed line', async () => {
+  const el = host();
+  const chart = plot(el, {
+    width: 300,
+    height: 200,
+    marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 2, dash: [4, 4], label: 'a' })],
+    use: [legend()],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const r = boxIn(el, el.querySelector<HTMLElement>('span > span')!);
+  const red = inBox(png, { ...r, top: r.bottom - 1 }).map(
+    ([red, green, blue]) => red! > 200 && green! < 100 && blue! < 100,
+  );
+  expect([red.some(Boolean), red.some(on => !on)]).toEqual([true, true]);
+  expect(png.at((r.left + r.right) / 2, r.top + 1)).toEqual(WHITE);
 });
 
 test('background fills what nothing draws on, the theme surface by default, and a dark theme exports dark', async () => {

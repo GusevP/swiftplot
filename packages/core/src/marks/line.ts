@@ -20,10 +20,23 @@ export type LineOptions = Common & {
   fill?: Paint | boolean;
   /** Draws the line straight across a value that is not finite, where it would leave a gap. */
   join?: boolean;
+  /**
+   * Dashes the line: lengths of dash and gap in CSS pixels, drawn with round caps, which reach half the line's width
+   * into each gap, so `[0, 6]` is dots. Throws when empty, negative or all 0.
+   */
+  dash?: number[];
+  /** Draws the line solid up to this x and dashed past it, in `dash` or else `[6, 6]`. */
+  dashFrom?: number;
 };
 
+const DASH = [6, 6];
+
 export function line(o: LineOptions): Mark {
-  const { color, curve = 'linear', width = 1.5, alpha = 1 } = o;
+  const { color, curve = 'linear', width = 1.5, alpha = 1, dashFrom } = o;
+  if (o.dash && !(o.dash.every(d => Number.isFinite(d) && d >= 0) && o.dash.some(d => d > 0)))
+    throw new RangeError('dash takes lengths of 0 or more, not all 0');
+  if (dashFrom !== undefined && !Number.isFinite(dashFrom)) throw new RangeError('dashFrom takes a finite x');
+  const dash = o.dash ?? (dashFrom === undefined ? undefined : DASH);
   const [[x, y], cuts] = o.join ? joined(o.x, o.y) : [[o.x, o.y]];
   const end = o.join && !Number.isFinite(o.y[o.y.length - 1]!) ? x[x.length - 1]! : Infinity;
   const step = curve === 'step';
@@ -32,6 +45,7 @@ export function line(o: LineOptions): Mark {
     ...base('line', o, [o.x], [o.y]),
     oneShape: true,
     overhang: width / 2,
+    ...(o.dash && dashFrom === undefined && { swatch: { dash: o.dash } }),
     prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height }) {
       const rows = span(x, ox, kx, left - width * dpr, left + wide + width * dpr, curve === 'smooth' ? 2 : 1);
       const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts);
@@ -76,6 +90,8 @@ export function line(o: LineOptions): Mark {
           color,
         )([left, high, left + wide, floor]);
       }
+      const seam = dashFrom === undefined ? undefined : Math.round(ox + dashFrom * kx);
+      const { width: w, height: h } = ctx.canvas;
       return {
         paint(a) {
           ctx.globalAlpha = alpha * a;
@@ -85,6 +101,20 @@ export function line(o: LineOptions): Mark {
           }
           ctx.lineWidth = width * dpr;
           ctx.strokeStyle = ink;
+          if (!dash) return ctx.stroke(path);
+          if (seam !== undefined) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, 0, seam, h);
+            ctx.clip();
+            ctx.stroke(path);
+            ctx.restore();
+            ctx.beginPath();
+            ctx.rect(seam, 0, w - seam, h);
+            ctx.clip();
+          }
+          ctx.lineCap = 'round';
+          ctx.setLineDash(dash.map(d => d * dpr));
           ctx.stroke(path);
         },
       };
