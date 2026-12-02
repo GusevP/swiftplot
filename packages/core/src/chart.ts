@@ -1112,8 +1112,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const picked = hovered() ? undefined : chosen();
     const pick = (k: Mark, p: Prepared, rows: number[]) => {
       if (p.select) p.select(rows, view.theme.text);
-      else if (k.oneShape) p.paint(1);
-      else for (const row of rows) p.paint(1, row, 0);
+      else if (k.oneShape) {
+        if (!isLit(k, lit)) p.paint(1);
+      } else for (const row of rows) p.paint(1, row, 0);
     };
     // Beside a focused row the other marks keep their strength, unless they are other series.
     const others = lit || (only && several) || picked ? dim : 1;

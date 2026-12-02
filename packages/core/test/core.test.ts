@@ -9771,23 +9771,57 @@ test('selecting several rows of an area draws it whole once, not once per row', 
 });
 
 test.each([
+  [
+    'canvas',
+    'an area',
+    () => area({ x: [0, 5, 10], y: [1, 1, 1], color: RED, alpha: 0.5, label: 'L' }),
+    0,
+    50,
+  ],
+  [
+    'WebGL',
+    'error bars',
+    () =>
+      errorBars({
+        x: padded(5),
+        y1: padded(0.2),
+        y2: padded(0.8),
+        color: RED,
+        alpha: 0.5,
+        width: 2,
+        label: 'L',
+      }),
+    1,
+    30,
+  ],
+])('on the %s %s both focused and selected is drawn once, as when only focused', (_, _what, mark, nth, y) => {
+  const shade = (selected?: Options['selected']) =>
+    pixel(windowed({ dim: 0.3, focused: 'L', marks: [mark()], selected }).el, 50, y, nth);
+  expect(shade()[3]).toBeGreaterThan(0);
+  expect(shade([{ id: 'L', rows: [0] }])).toEqual(shade());
+});
+
+test.each([
   ['canvas', 1, 0],
   ['WebGL', 20_000, 1],
-])('on the %s a selected row keeps its outline on top whether its series is focused or dimmed', (_, n, nth) => {
-  const series = (label: string, color: string, row: [number, number], rest: [number, number]) => {
-    const [x1, x2] = [new Float64Array(n).fill(rest[0]), new Float64Array(n).fill(rest[1])];
-    [x1[0], x2[0]] = row;
-    return bar({ x1, x2, y: new Float64Array(n).fill(0.5), color, label });
-  };
-  const marks = [series('a', RED, [4, 5], [0, 1]), series('b', BLUE, [3, 6], [8, 9])];
-  const { el, chart } = windowed({ dim: 0.3, focused: 'b', marks, selected: [{ id: 'a', rows: [0] }] });
-  expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
-  expect([pixel(el, 40, 75, nth), pixel(el, 45, 75, nth)]).toEqual([INK, RED_PIXEL]);
-  chart.update({ focused: 'a' });
-  expect([pixel(el, 40, 75, nth), pixel(el, 45, 75, nth)]).toEqual([INK, RED_PIXEL]);
-  chart.update({ selected: [{ id: 'b', rows: [0] }] });
-  expect([pixel(el, 30, 75, nth), pixel(el, 45, 75, nth)]).toEqual([INK, BLUE_PIXEL]);
-});
+])(
+  'on the %s a selected row keeps its outline on top whether its series is focused or dimmed',
+  (_, n, nth) => {
+    const series = (label: string, color: string, row: [number, number], rest: [number, number]) => {
+      const [x1, x2] = [new Float64Array(n).fill(rest[0]), new Float64Array(n).fill(rest[1])];
+      [x1[0], x2[0]] = row;
+      return bar({ x1, x2, y: new Float64Array(n).fill(0.5), color, label });
+    };
+    const marks = [series('a', RED, [4, 5], [0, 1]), series('b', BLUE, [3, 6], [8, 9])];
+    const { el, chart } = windowed({ dim: 0.3, focused: 'b', marks, selected: [{ id: 'a', rows: [0] }] });
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    expect([pixel(el, 40, 75, nth), pixel(el, 45, 75, nth)]).toEqual([INK, RED_PIXEL]);
+    chart.update({ focused: 'a' });
+    expect([pixel(el, 40, 75, nth), pixel(el, 45, 75, nth)]).toEqual([INK, RED_PIXEL]);
+    chart.update({ selected: [{ id: 'b', rows: [0] }] });
+    expect([pixel(el, 30, 75, nth), pixel(el, 45, 75, nth)]).toEqual([INK, BLUE_PIXEL]);
+  },
+);
 
 test('a translucent selected dot on WebGL keeps its colour inside the outline', () => {
   const n = 30_000;
