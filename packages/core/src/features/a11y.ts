@@ -1,5 +1,5 @@
 import type { Feature, Internals, Mark } from '../types.js';
-import { atX, nearest, reading, sampleOf, xsOf as xs } from './describe.js';
+import { atX, nearest, reading, readable, sampleOf, xsOf as xs } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -49,7 +49,7 @@ export function accessible(t: Grouped): Feature {
     let said = '';
     const rowed = t.mode === 'nearest';
     const steppable = () =>
-      chart.marks().filter(k => (rowed ? k.points : k.sampleAtX && k.label !== undefined));
+      chart.marks().filter(k => (rowed ? k.points : k.sampleAtX && k.label !== undefined && readable(k)));
     // The marks with a row drawn: update() follows every redraw and clears it, but not after say()'s own sync alone.
     let stepped: Mark[] | null = null;
     let redraws = 0;
@@ -130,7 +130,12 @@ export function accessible(t: Grouped): Feature {
       const label = k.label;
       const lines = heard(k, row);
       said = lines.join('\n');
-      if (named && label !== undefined) lines.unshift(label);
+      if (named && label !== undefined) {
+        const same = list.filter(m => m.label === label);
+        lines.unshift(
+          same.length > 1 && label ? `${label}, ${same.indexOf(k) + 1} of ${same.length}` : label,
+        );
+      }
       if (t.mode === 'x' && passed && passed[0] <= passed[1]) {
         const on = chart.yAxis(k);
         const format = (v: number) => t.value(v, on, label!, k.group ?? label!, -1);
@@ -227,7 +232,7 @@ export function accessible(t: Grouped): Feature {
         let j = s;
         let to = end(j);
         while (!at && !to && ++j < list.length) to = end(j);
-        if (to) say(list, j, to.row);
+        if (to) say(list, j, to.row, null, j !== s);
       } else if (
         down ? e.key === 'ArrowLeft' || e.key === 'ArrowRight' : e.key === 'ArrowUp' || e.key === 'ArrowDown'
       ) {

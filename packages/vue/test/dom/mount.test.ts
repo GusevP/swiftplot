@@ -1,8 +1,9 @@
 import { expect, test, vi } from 'vitest';
-import { h } from 'vue';
+import { line } from 'swiftplot';
+import { h, nextTick, ref } from 'vue';
 
 import { errors } from '../../../core/test/dom/errors.js';
-import { BarChart } from '../../src/index.js';
+import { BarChart, Plot } from '../../src/index.js';
 import { render } from '../helpers.js';
 
 type Fruit = { name: string; visits: number };
@@ -48,5 +49,24 @@ test('with CanvasRenderingContext2D but no context from getContext the chart sti
   r.unmount();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  expect(seen).toEqual([]);
+});
+
+const kept = fruit();
+test.each([
+  ['a BarChart', (size: object) => h(BarChart<Fruit[]>, { data: kept, x: 'name', y: 'visits', ...size })],
+  ['a Plot', (size: object) => h(Plot, { marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })], ...size })],
+] as const)('%s rerendered with only its width or its height changed takes the new size', async (_, make) => {
+  const seen = errors();
+  const onLayout = vi.fn();
+  const size = ref({ width: 300, height: 200 });
+  const r = render(() => make({ ...size.value, onLayout }));
+  size.value = { width: 400, height: 200 };
+  await nextTick();
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
+  size.value = { width: 400, height: 250 };
+  await nextTick();
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 250 });
+  r.unmount();
   expect(seen).toEqual([]);
 });

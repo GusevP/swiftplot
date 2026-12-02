@@ -150,7 +150,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
         return [[t.xLabel?.() ?? '', ...marks.map(k => k.label!)], body];
       }
       // Columns by header, a header met twice in one row taking a second column and a series' own value (its last
-      // cell under its label) one per series; each mark's first row sets them first.
+      // cell under its label) one per series where a key merges series into one row; each mark's first row sets them first.
       const keys: string[] = [];
       const heads: string[] = [];
       const place = (r: number, line: string[] = []) => {
@@ -162,7 +162,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
         for (const [i, c] of cells.entries()) {
           const n = seen.get(c.header) ?? 0;
           seen.set(c.header, n + 1);
-          const key = `${n}\0${c.header}${i === own ? `\0${series(k)}` : ''}`;
+          const key = `${n}\0${c.header}${i === own && t.key ? `\0${series(k)}` : ''}`;
           let col = keys.indexOf(key);
           if (col < 0) {
             col = keys.push(key) - 1;

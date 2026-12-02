@@ -243,6 +243,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       const attempted = shallowRef<Props>();
       let reported: Key | undefined;
       let sizing: unknown[] | undefined;
+      let inline: string[] | undefined;
       let drop: (() => void) | undefined;
       // emit calls a .once listener (onClickOnce, an attr) on its first emit only, for the life of the component.
       const fired = new Set<string>();
@@ -291,6 +292,10 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height === undefined)
           drop = fallback(el, install);
         sizing = next;
+        // Without layout the core sizes the chart by the host's inline size, read again only on an update.
+        const size = [el.style.width, el.style.height];
+        const resized = !equal(size, inline);
+        inline = size;
         // width and height size the host only: the core measures it on both axes, so its ResizeObserver
         // follows whatever else resizes the host (min-/max-, !important, a parent, a media query).
         const now = chartProps();
@@ -314,13 +319,15 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         };
         try {
           if (!bound) bound = chart(el, now as P);
-          else if (held) {
-            callbacks();
-            return;
-          } else {
-            const diff: Props = {};
-            for (const k of changed(applied.value!, now)) diff[k] = now[k];
-            if (failed || Object.keys(diff).length) bound.update(diff as Partial<P>);
+          else {
+            if (held) callbacks();
+            else {
+              const diff: Props = {};
+              for (const k of changed(applied.value!, now)) diff[k] = now[k];
+              if (failed || Object.keys(diff).length) bound.update(diff as Partial<P>);
+            }
+            if (resized) bound.update({});
+            if (held) return;
           }
         } catch (e) {
           if (bound) callbacks();

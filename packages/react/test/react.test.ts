@@ -143,6 +143,14 @@ test('className, style and id go to the host only; ref and key never reach the c
   r.rerender(h(Chart, { ...props, className: 'b' } as Props));
   expect(r.el.className).toBe('b');
   expect(calls.update).toEqual([]);
+  r.rerender(h(Chart, { ...props, className: 'b', width: 300 } as Props));
+  r.rerender(
+    h(Chart, { ...props, className: 'b', width: 300, style: { color: 'red', height: '50px' } } as Props),
+  );
+  r.rerender(
+    h(Chart, { ...props, className: 'b', width: 300, style: { color: 'blue', height: '50px' } } as Props),
+  );
+  expect(calls.update).toStrictEqual([{}, {}]);
 });
 
 test('under StrictMode the discarded mount is destroyed and one chart is left', () => {

@@ -150,11 +150,13 @@ test('class, style and id go to the host only, and changing them calls no update
   const { mount: chart, calls } = fake<Props>();
   const cls = ref('a');
   const data = [1];
+  const sized = ref<{ width?: number; style?: object }>({});
   const r = mount(bind(chart, declared), () => ({
     data,
     class: cls.value,
-    style: { color: 'red' },
     id: 'c',
+    width: sized.value.width,
+    style: { color: 'red', ...sized.value.style },
   }));
   expect([r.el.className, r.el.style.color, r.el.id]).toEqual(['a', 'red', 'c']);
   expect(calls.create[0]!.props).toStrictEqual({ data });
@@ -162,6 +164,15 @@ test('class, style and id go to the host only, and changing them calls no update
   await nextTick();
   expect(r.el.className).toBe('b');
   expect(calls.update).toEqual([]);
+  for (const s of [
+    { width: 300 },
+    { width: 300, style: { height: '50px' } },
+    { width: 300, style: { color: 'blue', height: '50px' } },
+  ]) {
+    sized.value = s;
+    await nextTick();
+  }
+  expect(calls.update).toStrictEqual([{}, {}]);
 });
 
 test("the chart gets the app's own array, not a proxy, and a re-render with the same ref sends nothing", async () => {

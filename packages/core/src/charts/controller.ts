@@ -354,6 +354,8 @@ export function create<P extends ControllerProps>(
       );
       const r = readSource(next);
       apply(next, changed || r !== read ? r : undefined);
+      // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
+      if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
     },
     refresh() {
       if (!destroyed) themed.refresh();

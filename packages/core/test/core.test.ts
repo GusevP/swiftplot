@@ -13279,6 +13279,8 @@ test('the keys start on the first series with a point in the x window, and up an
   });
   groupOf(el).focus();
   await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['a', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+  await keys('{Home}');
   expect(said(el)).toEqual(['x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
   await keys('{ArrowDown}');
   expect(said(el)).toEqual(['c', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
@@ -13286,6 +13288,50 @@ test('the keys start on the first series with a point in the x window, and up an
   expect(said(el)).toEqual(['a', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
   await keys('{ArrowUp}');
   expect(said(el)).toEqual(['a', 'x=1', 'out: –', 'a: 0.30', 'gaps: –', 'c: 0.50']);
+});
+
+test('a mark that reads at x but gives no rows is not stepped, so the keys over it alone scroll the page', async () => {
+  const el = host();
+  const x = [1, 2];
+  const y = [0.3, 0.4];
+  const unrowed = { ...line({ x, y, color: RED, label: 'u' }), channels: { x: [x], y: [y, y] } };
+  const chart = plot(el, { ...frame, marks: [unrowed], use: [a11y(xText)] });
+  groupOf(el).focus();
+  for (const k of ['{ArrowRight}', '{Home}', '{ArrowDown}']) expect(await keys(k)).toBe(false);
+  expect(said(el)).toEqual([]);
+  chart.update({ marks: [unrowed, line({ x, y: [0.5, 0.6], color: RED, label: 'a' })] });
+  expect(await keys('{ArrowRight}')).toBe(true);
+  expect(said(el)).toEqual(['x=1', 'u: 0.30', 'a: 0.50']);
+  expect(await keys('{ArrowUp}')).toBe(true);
+  expect(said(el)).toEqual(['x=1', 'u: 0.30', 'a: 0.50']);
+});
+
+test('series that share a label are named with their place among them as up and down move between them', async () => {
+  const el = host();
+  const of = (label: string, group: string, y: number) =>
+    line({ x: [0, 1], y: [y, y], color: RED, label, group });
+  const chart = plot(el, {
+    ...frame,
+    marks: [of('Total', 't1', 0.1), of('Total', 't2', 0.2), of('Total', 't3', 0.3), of('Other', 'o', 0.4)],
+    use: [a11y(xText)],
+  });
+  const lines = ['x=0', 'Total: 0.10', 'Total: 0.20', 'Total: 0.30', 'Other: 0.40'];
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowDown}');
+  expect(said(el)).toEqual(['Total, 2 of 3', ...lines]);
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['Total, 3 of 3', ...lines]);
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['Other', ...lines]);
+  chart.update({ hidden: ['t1'] });
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['Total, 2 of 2', 'x=0', 'Total: 0.20', 'Total: 0.30', 'Other: 0.40']);
+
+  const blank = host();
+  plot(blank, { ...frame, marks: [of('', 'b1', 0.1), of('', 'b2', 0.2)], use: [a11y(xText)] });
+  groupOf(blank).focus();
+  await keys('{ArrowRight}', '{ArrowDown}');
+  expect(said(blank)).toEqual(['', 'x=0', ': 0.10', ': 0.20']);
 });
 
 test('a band row with one edge missing is a gap the keys step over', async () => {
@@ -13774,6 +13820,28 @@ test("table() with an app's own text in mode nearest shows that text in one cell
   });
   viewData(el).click();
   expect(dataOf(el)).toMatchObject({ head: [''], body: [[' 2 0.5 row 0'], [' 8 0.25 row 1']] });
+});
+
+test('table() in mode nearest with no key gives an unlabelled and a blank-labelled series one blank column, and a key two', () => {
+  const marks = () => [
+    dots({ x: [2], y: [0.5], r: [3], color: RED }),
+    dots({ x: [8], y: [0.25], r: [3], color: RED, label: '' }),
+  ];
+  const text = (label: string, x: number) => `${label}x=${x}`;
+  const el = host();
+  plot(el, { ...frame, marks: marks(), use: [table({ mode: 'nearest', text })] });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({ head: [''], body: [['x=2'], ['x=8']] });
+  const keyed = host();
+  plot(keyed, { ...frame, marks: marks(), use: [tabled({ mode: 'nearest', text, key: x => x })] });
+  viewData(keyed).click();
+  expect(dataOf(keyed)).toMatchObject({
+    head: ['', ''],
+    body: [
+      ['x=2', ''],
+      ['', 'x=8'],
+    ],
+  });
 });
 
 test('table() formats nothing while closed, a page of rows when opened and one more page for next', () => {
