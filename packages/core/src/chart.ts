@@ -1591,6 +1591,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const was = font;
     void (doc.fonts as FontFaceSet | undefined)?.ready.then(() => {
       if (destroyed || font !== was || !font.remeasure()) return;
+      axesKey = '';
       letGo();
       if (refresh(false, 'size', true)) sync();
       report();

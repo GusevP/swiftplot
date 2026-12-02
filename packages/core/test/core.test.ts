@@ -14945,6 +14945,39 @@ test('once a web font the chart asked for has loaded, the chart lays out once mo
   expect(still).toHaveBeenCalledTimes(1);
 });
 
+test('once a wider web font loads, a windowed chart with fixed margins drops the edge label that no longer fits', async () => {
+  const name = `Wide${Math.random().toString(36).slice(2)}`;
+  // TypeScript's FontFaceDescriptors lacks sizeAdjust, which Chromium supports.
+  const wide = { sizeAdjust: '200%' } as FontFaceDescriptors;
+  const face = new FontFace(name, `url(${FIGTREE})`, wide);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const probe = new FontFace(`${name}Probe`, await (await fetch(FIGTREE)).arrayBuffer(), wide);
+  document.fonts.add(probe);
+  onTestFinished(() => void document.fonts.delete(probe));
+  await probe.load();
+  const edge = 'mmmm end';
+  const [late, fallback] = [measured(`${name}Probe`, edge), measured('monospace', edge)];
+  expect(late).toBeGreaterThan(fallback + 8);
+  const right = Math.round((late + fallback) / 4);
+  const el = inFamily(`${name}, monospace`);
+  plot(el, {
+    width: 800,
+    height: 100,
+    margin: { top: 0, right, bottom: 20, left: 100 },
+    x: { domain: [0, 20], label: '', step: 10, format: v => (v === 10 ? edge : 'a') },
+    y: bare([0, 1]),
+    view: { x: [0, 10] },
+    marks: [],
+  });
+  const shown = () => texts(el).some(t => t.text === edge);
+  expect(shown()).toBe(true);
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(shown()).toBe(false);
+});
+
 test('a web font picked by update() after the first font settled lays the chart out again once it loads, and a chart destroyed meanwhile does not', async () => {
   const name = `Later${Math.random().toString(36).slice(2)}`;
   const face = new FontFace(name, `url(${FIGTREE})`);
