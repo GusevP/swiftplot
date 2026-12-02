@@ -45,14 +45,15 @@ export function radar(o: RadarOptions): Mark[] {
     return [Math.cos(angle), Math.sin(angle)] as const;
   };
   // The rim is as far out as leaves every spoke's name inside the chart, 8 px beyond the rim
-  // sideways and 12 px up or down. It keeps half the room whatever the names; one that then
-  // does not fit is left out.
+  // sideways and 12 px up or down at a 12 px font, in proportion at others. It keeps half the
+  // room whatever the names; one that then does not fit is left out.
   const disc = ({ dpr, left, top, width, height, font }: View) => {
+    const k = (font.size / 12) * dpr;
     let r = Math.min(width, height) / 2;
     for (let i = 0; i < n; i++) {
       const [c, s] = [Math.abs(toward(i)[0]), Math.abs(toward(i)[1])];
-      if (c >= 0.01) r = Math.min(r, (width / 2 - (font.width(axes[i]!) + 4) * dpr) / c - 8 * dpr);
-      if (s >= 0.01) r = Math.min(r, (height / 2 - 10 * dpr) / s - 12 * dpr);
+      if (c >= 0.01) r = Math.min(r, (width / 2 - font.width(axes[i]!) * dpr - 4 * k) / c - 8 * k);
+      if (s >= 0.01) r = Math.min(r, (height / 2 - 10 * k) / s - 12 * k);
     }
     r = Math.max(r, Math.min(width, height) / 4, 0);
     return { cx: left + width / 2, cy: top + height / 2, r };
@@ -85,6 +86,7 @@ export function radar(o: RadarOptions): Mark[] {
     backdrop: true,
     prepare(view) {
       const { ctx, dpr } = view;
+      const k = (view.font.size / 12) * dpr;
       const { cx, cy, r } = disc(view);
       const { ticks } = scale([0, hi], [0, hi], { length: r / dpr, horizontal: false, font: view.font });
       // The rim is drawn and given its value even where it has been thinned out of the ticks.
@@ -99,11 +101,11 @@ export function radar(o: RadarOptions): Mark[] {
       const labels: Label[] = spokes.map(i => {
         const [[c, s], text] = [toward(i), axes[i]!];
         const side = Math.abs(c) < 0.01 ? 'center' : c > 0 ? 'start' : 'end';
-        return { x: cx + c * (r + 8 * dpr), y: cy + s * (r + 12 * dpr), text, align: side, priority: 1 };
+        return { x: cx + c * (r + 8 * k), y: cy + s * (r + 12 * k), text, align: side, priority: 1 };
       });
       // Under its ring, clear of the name at the top of the first spoke.
       for (const t of rings) {
-        const [x, y] = [cx + 4 * dpr, cy - (t / hi) * r + 9 * dpr];
+        const [x, y] = [cx + 4 * k, cy - (t / hi) * r + 9 * k];
         labels.push({
           x,
           y,

@@ -132,15 +132,16 @@ export function arcs(o: ArcsOptions): Mark {
         inRing([cx, cy, hole, outer, ends[i - 1] ?? 0, ends[i]!], x, y, w, h);
       const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
       const [middle, caption] = typeof given === 'object' ? [given.value, given.caption] : [given];
+      const step = ((10 * font.size) / 12) * dpr;
       const centre = !middle
         ? []
         : !caption
           ? [{ x: cx, y: cy, text: middle, priority: Infinity }]
-          : 2 * hole < 40 * dpr || Math.max(font.width(middle) * 1.5, font.width(caption)) * dpr > width
+          : 2 * hole < 4 * step || Math.max(font.width(middle) * 1.5, font.width(caption)) * dpr > width
             ? []
             : [
-                { x: cx, y: cy - 10 * dpr, text: middle, scale: 1.5, priority: Infinity },
-                { x: cx, y: cy + 10 * dpr, text: caption, priority: Infinity },
+                { x: cx, y: cy - step, text: middle, scale: 1.5, priority: Infinity },
+                { x: cx, y: cy + step, text: caption, priority: Infinity },
               ];
       const labels = [
         ...centre,

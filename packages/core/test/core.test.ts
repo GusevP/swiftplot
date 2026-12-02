@@ -14621,6 +14621,114 @@ test('--swiftplot-font-size sets the size of the text, the estimate and the labe
   expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...FRUIT.map(textWidth))));
 });
 
+test("at a 16px --swiftplot-font-size the marks' labels keep their room: bar, donut centre, radar rim, treemap and funnel", () => {
+  const BIG = '--swiftplot-font-size: 16px';
+  const k = 16 / 12;
+  const tops = (el: HTMLElement) =>
+    Object.fromEntries(labelsOf(el).map(d => [d.textContent!, parseFloat(d.style.top)]));
+
+  const upright = inFamily(UI, BIG);
+  plot(upright, { ...frame, marks: [bar({ x1: [4], x2: [6], y: [0.5], color: RED, text: () => '10' })] });
+  expect(tops(upright)).toEqual({ 10: expect.closeTo(50 - 16 * k, 3) });
+
+  // '1000' is estimated at 7 px a digit: with its 8 px it fits the 40 px bar at 12px and not at 16px.
+  const lying = (css: string) => {
+    const el = inFamily(UI, css);
+    plot(el, { ...frame, marks: [bar({ x: [4], y1: [0.3], y2: [0.7], color: RED, text: () => '1000' })] });
+    return barLabels(el).map(l => [l.left, l.color]);
+  };
+  expect(lying('')).toEqual([[36 - 28, WHITE_TEXT]]);
+  expect(lying(BIG)).toEqual([[44, '']]);
+
+  const donut = inFamily(UI, BIG);
+  plot(donut, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [
+      arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center: { value: '1240', caption: 'users' } }),
+    ],
+  });
+  expect(tops(donut)).toEqual({
+    1240: expect.closeTo(150 - 18 * k, 3),
+    users: expect.closeTo(150 + 2 * k, 3),
+  });
+
+  const web = inFamily(UI, BIG);
+  plot(web, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: radar({ axes: ['A', 'B', 'C', 'D'], max: 1, series: [{ values: [1, 1, 1, 1], color: RED }] }),
+  });
+  const spokes = tops(web);
+  expect(spokes['1'], 'the rim value').toBeDefined();
+  expect(spokes['1']! - spokes.A!).toBeCloseTo(21 * k, 3);
+
+  const leaf = (css: string) => {
+    const el = inFamily(UI, css);
+    plot(el, {
+      ...blank,
+      height: 24,
+      marks: [treemap({ nodes: ['a'], parent: [-1], value: [1], colors: [RED] })],
+    });
+    return labelsOf(el).map(d => d.textContent);
+  };
+  expect(leaf('')).toEqual(['a']);
+  expect(leaf(BIG)).toEqual([]);
+
+  // Five stages of 100 px are 19 px tall each: room for a 16 px line box and not for a 21.3 px one.
+  const stages = (css: string) => {
+    const el = inFamily(UI, css);
+    plot(el, { ...blank, marks: [funnel({ values: [1, 1, 1, 1, 1], colors: [RED], text: () => '1' })] });
+    return labelsOf(el).length;
+  };
+  expect(stages('')).toBe(5);
+  expect(stages(BIG)).toBe(0);
+});
+
+test('at a 20px --swiftplot-font-size the y and y2 titles stay inside the chart, and the root resets variant and stretch', () => {
+  const el = inFamily(UI, '--swiftplot-font-size: 20px; font-variant: small-caps; font-stretch: condensed');
+  plot(el, {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: 'left title' },
+    y2: { domain: [0, 1], label: 'right title' },
+    marks: [],
+  });
+  const at = el.getBoundingClientRect();
+  const [left, right] = ['left title', 'right title'].map(t =>
+    textLeaves(el)
+      .find(e => e.textContent === t)!
+      .getBoundingClientRect(),
+  );
+  expect(left!.left).toBeGreaterThanOrEqual(at.left);
+  expect(right!.right).toBeLessThanOrEqual(at.right);
+  const tick = getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!);
+  expect([tick.fontVariantCaps, tick.fontStretch]).toEqual(['normal', '100%']);
+});
+
+test('rotated x tick labels under given margins move when the font size changes and the chart lays out again', () => {
+  const el = inFamily(UI);
+  const chart = plot(el, {
+    width: 300,
+    height: 400,
+    margin: { top: 10, right: 10, bottom: 60, left: 30 },
+    x: { ...band({ label: '', categories: ['a', 'b'] }), rotate: 45 },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+  });
+  const tops = () =>
+    textLeaves(el).flatMap(e => (e.style.transform.includes('rotate') ? [parseFloat(e.style.top)] : []));
+  const cos = Math.SQRT1_2;
+  expect(tops()).toEqual([340 + 8 + 8 * cos, 340 + 8 + 8 * cos].map(v => expect.closeTo(v, 3)));
+  el.style.setProperty('--swiftplot-font-size', '14px');
+  chart.update({ theme: { ...light } });
+  const half = (16 * 14) / 12 / 2;
+  expect(tops()).toEqual([340 + 8 + half * cos, 340 + 8 + half * cos].map(v => expect.closeTo(v, 3)));
+});
+
 test('a page that sets no font gets its own default family in the chart, measured in it', () => {
   const el = host();
   const onLayout = vi.fn();

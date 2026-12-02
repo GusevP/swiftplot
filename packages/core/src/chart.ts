@@ -161,7 +161,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let dpr = win.devicePixelRatio;
   const root = doc.createElement('div');
   root.style.cssText =
-    'position:relative;font-style:normal;font-weight:400;line-height:normal;pointer-events:auto';
+    'position:relative;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;line-height:normal;pointer-events:auto';
   let font = fontOf(doc, '');
   // The family is inherited; only the size is the chart's, so a page's 16px body leaves the chart at 12.
   const refont = () => {
@@ -749,10 +749,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ? { top: given.top ?? 8, right: given.right ?? 8, bottom: given.bottom ?? 8, left: given.left ?? 8 }
       : {
           top: given.top ?? 12,
-          right: given.right ?? (ys2 ? 14 + Math.ceil(widest2) + (y2Label ? 20 : 0) : 16),
+          right: given.right ?? (ys2 ? 14 + Math.ceil(widest2) + (y2Label ? line + 4 : 0) : 16),
           bottom:
             given.bottom ?? (xLabel ? 12 + line : 10) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
-          left: given.left ?? 14 + Math.ceil(widest) + (yLabel ? 20 : 0),
+          left: given.left ?? 14 + Math.ceil(widest) + (yLabel ? line + 4 : 0),
         };
     // x tick labels are centred on their ticks, so the first and the last may reach past the chart.
     // A tick at fraction u of the axis sits at (1 - u) * left + u * (W - right). Each side is first
@@ -820,7 +820,21 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (notes) notes.style.color = theme().text;
     uncover();
 
-    const key = JSON.stringify([W, H, m, xs, ys, ys2, xLabel, yLabel, y2Label, xs !== wx, deg]);
+    const key = JSON.stringify([
+      W,
+      H,
+      m,
+      xs,
+      ys,
+      ys2,
+      xLabel,
+      yLabel,
+      y2Label,
+      xs !== wx,
+      deg,
+      font.family,
+      font.size,
+    ]);
     if (key !== axesKey) {
       axesKey = key;
       // Axis text is DOM, not fillText: the first text drawn on a canvas cost ~20 ms at 4x CPU slowdown.
@@ -851,8 +865,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
       for (const t of ys2?.ticks ?? [])
         text(t.label, W - m.right + 8, yPx(t.value, 'y2'), 'translate(0,-50%)');
       text(xLabel, m.left + width / dpr / 2, H - 2, 'translate(-50%,-100%)');
-      text(yLabel, 10, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(-90deg)');
-      if (y2Label) text(y2Label, W - 10, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(90deg)');
+      text(yLabel, line / 2 + 2, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(-90deg)');
+      if (y2Label)
+        text(y2Label, W - line / 2 - 2, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(90deg)');
       axes.replaceChildren(labels);
     }
 
