@@ -5,7 +5,7 @@ import { owns, position, presses, released, strayed } from './features/pointer.j
 import { upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { estimated, fontFrom, fontOf, numberText, widest as widestOf } from './text.js';
+import { fontFrom, fontOf, numberText, widest as widestOf } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
   Axis,
@@ -738,7 +738,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
           font.width,
         )
       : 0;
-    const line = (16 * font.size) / 12;
+    const s = font.size / 12;
+    const line = 16 * s;
     let widest = 0;
     if (given.left === undefined)
       for (const t of [...ys.ticks, ...wholes.y.ticks]) widest = Math.max(widest, font.width(t.label));
@@ -749,10 +750,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ? { top: given.top ?? 8, right: given.right ?? 8, bottom: given.bottom ?? 8, left: given.left ?? 8 }
       : {
           top: given.top ?? 12,
-          right: given.right ?? (ys2 ? 14 + Math.ceil(widest2) + (y2Label ? line + 4 : 0) : 16),
+          right: given.right ?? (ys2 ? 14 * s + Math.ceil(widest2) + (y2Label ? line + 4 * s : 0) : 16),
           bottom:
             given.bottom ?? (xLabel ? 12 + line : 10) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
-          left: given.left ?? 14 + Math.ceil(widest) + (yLabel ? line + 4 : 0),
+          left: given.left ?? 14 * s + Math.ceil(widest) + (yLabel ? line + 4 * s : 0),
         };
     // x tick labels are centred on their ticks, so the first and the last may reach past the chart.
     // A tick at fraction u of the axis sits at (1 - u) * left + u * (W - right). Each side is first
@@ -767,8 +768,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ts.map(t => ({
         u: (t.value - wx.lo) / span,
         half: deg
-          ? (deg * side > 0 ? font.width(t.label) * cos : 0) + 8
-          : estimated(t.label, font.size) / 2 + 4,
+          ? (deg * side > 0 ? font.width(t.label) * cos : 0) + line / 2
+          : font.width(t.label) / 2 + 4 * s,
       }));
     const leftOf = (c: Edge, right: number) => (c.u < 1 ? (c.half - c.u * (W - right)) / (1 - c.u) : 0);
     const rightOf = (c: Edge, left: number) => (c.u > 0 ? W - (W - c.half - (1 - c.u) * left) / c.u : 0);
@@ -791,7 +792,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         m.right = ((1 - a.u) * q - (1 - b.u) * p) / (a.u - b.u);
       }
     }
-    if (given.top === undefined) m.top += visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0);
+    if (given.top === undefined) m.top += visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0) * s;
     m.top += above?.(m.left, W - m.left - m.right) ?? 0;
     const left = m.left * dpr;
     const top = m.top * dpr;
@@ -849,7 +850,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
         const x = xPx(t.value);
         if (xs !== wx) {
           const w = font.width(t.label);
-          const [l, r] = deg ? (deg < 0 ? [w * cos + 8, 8] : [8, w * cos + 8]) : [w / 2, w / 2];
+          const [l, r] = deg
+            ? deg < 0
+              ? [w * cos + line / 2, line / 2]
+              : [line / 2, w * cos + line / 2]
+            : [w / 2, w / 2];
           if (x < l || x > W - r) continue;
         }
         text(
@@ -1580,6 +1585,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
     density = win.matchMedia?.(`(resolution: ${dpr}dppx)`);
     density?.addEventListener('change', redensify, { once: true });
   };
+  // A web font still loading is measured as its fallback until then; ready is taken after a layout in a new font asked for it.
+  const reloaded = () => {
+    const was = font;
+    void (doc.fonts as FontFaceSet | undefined)?.ready.then(() => {
+      if (destroyed || font !== was || !font.remeasure()) return;
+      letGo();
+      if (refresh(false, 'size', true)) sync();
+      report();
+    });
+  };
   const teardown = () => {
     destroyed = true;
     let failed: { e: unknown } | undefined;
@@ -1610,13 +1625,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     root.addEventListener('pointerdown', point);
     root.addEventListener('pointermove', point, true);
     if (refresh(true)) sync();
-    // A web font still loading is measured as its fallback until then; ready is taken after the first layout asked for it.
-    void (doc.fonts as FontFaceSet | undefined)?.ready.then(() => {
-      if (destroyed || !font.remeasure()) return;
-      letGo();
-      if (refresh(false, 'size', true)) sync();
-      report();
-    });
+    reloaded();
     observer =
       win.ResizeObserver &&
       new win.ResizeObserver(() => {
@@ -1726,6 +1735,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       )
         sync();
       else aim();
+      if (refonted) reloaded();
       report();
     },
     destroy: teardown,

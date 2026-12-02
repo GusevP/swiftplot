@@ -63,7 +63,7 @@ const warned = new Set<string>();
 /** The family a chart's element has, and the size `--swiftplot-font-size` gives it: 12px unless a length in px. */
 export function fontFrom(style: CSSStyleDeclaration) {
   const token = style.getPropertyValue('--swiftplot-font-size').trim();
-  const px = token.endsWith('px') ? Number(token.slice(0, -2)) : NaN;
+  const px = /^\+?(\d*\.)?\d+(e[+-]?\d+)?px$/i.test(token) ? parseFloat(token) : NaN;
   const ok = px > 0 && px < Infinity;
   if (token && !ok && !warned.has(token)) {
     warned.add(token);

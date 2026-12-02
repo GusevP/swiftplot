@@ -58,10 +58,10 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer } from '../src/types.js';
+import type { GlLayer, Span } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
-import { textWidth } from '../src/text.js';
+import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
@@ -3028,7 +3028,7 @@ test('the last x tick label ends inside the right edge on a linear, a time and a
       marks: [],
       use: [c => ((chart = c), { destroy() {} })],
     });
-    expect(chart.xPx(value) + last.length * 3.5).toBeLessThanOrEqual(400);
+    expect(chart.xPx(value) + measured(getComputedStyle(el).fontFamily, last) / 2).toBeLessThanOrEqual(400);
     const root = el.firstElementChild!.getBoundingClientRect();
     expect(root.width).toBe(400);
     expect(textOf(el, last).getBoundingClientRect().right).toBeLessThanOrEqual(root.left + 400);
@@ -3142,7 +3142,7 @@ test('an automatic margin survives an undefined side and makes room for a long f
     x: { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [{ value: 0, label: long }] }) },
     use: [c => ((chart = c), { destroy() {} })],
   });
-  expect(chart.margin().left).toBeGreaterThanOrEqual(long.length * 3.5);
+  expect(chart.margin().left).toBeGreaterThanOrEqual(measured(getComputedStyle(el).fontFamily, long) / 2);
   expect(chart.margin().right).toBe(16);
   expect((el.firstElementChild as HTMLElement).style.visibility).toBe('');
 });
@@ -3547,7 +3547,8 @@ test('the legend follows its entries when they move under a pointer at rest', ()
 test('a long label on a tick part-way along the axis is kept inside the chart, and no further', () => {
   let chart!: Internals;
   const long = 'x'.repeat(40);
-  plot(host(), {
+  const el = host();
+  plot(el, {
     ...frame,
     width: 300,
     margin: undefined,
@@ -3566,7 +3567,7 @@ test('a long label on a tick part-way along the axis is kept inside the chart, a
     },
     use: [c => ((chart = c), { destroy() {} })],
   });
-  const leftEdge = chart.xPx(0.2) - (long.length * 3.5 + 4);
+  const leftEdge = chart.xPx(0.2) - (measured(getComputedStyle(el).fontFamily, long) / 2 + 4);
   expect(leftEdge).toBeGreaterThanOrEqual(-0.01);
   expect(leftEdge).toBeLessThan(1);
   expect(chart.margin().right).toBe(16);
@@ -3575,8 +3576,8 @@ test('a long label on a tick part-way along the axis is kept inside the chart, a
 test('two long labels close together on the axis are both kept inside the chart', () => {
   let chart!: Internals;
   const long = 'x'.repeat(140);
-  const half = long.length * 3.5 + 4;
   const el = host();
+  const half = measured(getComputedStyle(el).fontFamily, long) / 2 + 4;
   plot(el, {
     ...frame,
     width: 1000,
@@ -10069,7 +10070,7 @@ test('a log x of base below 1 widens its right margin to fit the label at its ri
     use: [c => ((chart = c), { destroy() {} })],
   });
   const last = '1000.000000 kg';
-  expect(chart.xPx(-3) + last.length * 3.5).toBeLessThanOrEqual(400);
+  expect(chart.xPx(-3) + measured(getComputedStyle(el).fontFamily, last) / 2).toBeLessThanOrEqual(400);
   const root = el.firstElementChild!.getBoundingClientRect();
   expect(textOf(el, last).getBoundingClientRect().right).toBeLessThanOrEqual(root.left + 400);
 });
@@ -14601,7 +14602,7 @@ test('--swiftplot-font-size sets the size of the text, the estimate and the labe
     };
   };
   expect(sized('--swiftplot-font-size: 14px')).toEqual({
-    left: 14 + Math.ceil((4 * 7 * 14) / 12),
+    left: expect.closeTo((14 * 14) / 12 + Math.ceil((4 * 7 * 14) / 12), 9),
     bottom: 10 + Math.ceil((16 * 14) / 12),
     size: '14px',
     box: [expect.closeTo(100 - (8 * 14) / 12, 3), expect.closeTo((16 * 14) / 12, 3)],
@@ -14786,6 +14787,79 @@ test('rotated x tick labels under given margins move when the font size changes 
   expect(tops()).toEqual([340 + 8 + half * cos, 340 + 8 + half * cos].map(v => expect.closeTo(v, 3)));
 });
 
+test('at 24px and 36px every x tick label stays inside the chart: wide and narrow end labels, upright and turned either way, under a window too', () => {
+  const ends = (wide: boolean) => (v: number) =>
+    v === 0 || v === 10 ? (wide ? 'WWWWWWWW' : 'iiiiiiii') : String(v);
+  const laid = (size: number, rotate: number, wide: boolean, view?: Span) => {
+    const el = inFamily(UI, `--swiftplot-font-size: ${size}px`);
+    const onLayout = vi.fn();
+    plot(el, {
+      width: 1000,
+      height: 600,
+      x: { domain: [0, 10], label: '', rotate, step: 10, format: ends(wide) },
+      y: { domain: [0, 1], label: '' },
+      marks: [],
+      onLayout,
+      ...(view && { view: { x: view } }),
+    });
+    const at = el.firstElementChild!.getBoundingClientRect();
+    const ticks = textLeaves(el).filter(e => /^(W+|i+)$/.test(e.textContent!));
+    return { at, ticks, margin: (onLayout.mock.lastCall![0] as Layout).margin };
+  };
+  for (const size of [24, 36])
+    for (const rotate of [0, 45, -45, 90, -90])
+      for (const view of [undefined, [2, 10] as Span, [0, 8] as Span]) {
+        const { at, ticks } = laid(size, rotate, true, view);
+        expect(
+          ticks.map(e => e.textContent),
+          `${size}px ${rotate}° ${String(view)}`,
+        ).toContain('WWWWWWWW');
+        for (const e of ticks) {
+          const r = e.getBoundingClientRect();
+          const where = `${size}px ${rotate}° ${String(view)} ${e.textContent}`;
+          expect(r.left, where).toBeGreaterThanOrEqual(at.left - 0.5);
+          expect(r.right, where).toBeLessThanOrEqual(at.right + 0.5);
+        }
+      }
+  const [wide, narrow] = [laid(24, 0, true), laid(24, 0, false)];
+  expect(narrow.margin.left).toBeLessThan(wide.margin.left);
+  expect(narrow.margin.right).toBeLessThan(wide.margin.right);
+});
+
+test('an upright bar label at 24px gets its whole box above the plot from the automatic top margin, and an explicit one is kept', () => {
+  const top = (margin: Partial<Options['margin']>) => {
+    const el = inFamily(UI, '--swiftplot-font-size: 24px');
+    const onLayout = vi.fn();
+    plot(el, {
+      ...frame,
+      width: 300,
+      height: 300,
+      margin: margin as Options['margin'],
+      marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => '10' })],
+      onLayout,
+    });
+    const [label] = labelsOf(el);
+    return {
+      top: (onLayout.mock.lastCall![0] as Layout).margin.top,
+      box: [parseFloat(label!.style.top), parseFloat(label!.style.top) + parseFloat(label!.style.lineHeight)],
+      color: label!.style.color,
+    };
+  };
+  expect(top({ right: 0, bottom: 0, left: 0 })).toEqual({ top: 12 + 32, box: [12, 44], color: '' });
+  expect(top({ top: 10, right: 0, bottom: 0, left: 0 })).toMatchObject({ top: 10, color: WHITE_TEXT });
+});
+
+test('--swiftplot-font-size takes only a CSS px length, its unit in any case', () => {
+  const size = (token: string) =>
+    fontFrom({ getPropertyValue: () => token, fontFamily: UI } as unknown as CSSStyleDeclaration).size;
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect(['14PX', '14Px', '+14px', '.5px', '1.5e1px'].map(size)).toEqual([14, 14, 14, 0.5, 15]);
+  expect(warn).not.toHaveBeenCalled();
+  expect(['14 px', '0x10px', '14.px', '1e1 px', '-14px', 'px'].map(size)).toEqual([12, 12, 12, 12, 12, 12]);
+  expect(warn).toHaveBeenCalledTimes(6);
+  warn.mockRestore();
+});
+
 test('a page that sets no font gets its own default family in the chart, measured in it', () => {
   const el = host();
   const onLayout = vi.fn();
@@ -14834,6 +14908,33 @@ test('once a web font the chart asked for has loaded, the chart lays out once mo
   expect(still).toHaveBeenCalledTimes(1);
 });
 
+test('a web font picked by update() after the first font settled lays the chart out again once it loads, and a chart destroyed meanwhile does not', async () => {
+  const name = `Later${Math.random().toString(36).slice(2)}`;
+  const face = new FontFace(name, `url(${FIGTREE})`);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const onLayout = vi.fn();
+  const el = uiHost();
+  const chart = plot(el, fruity(onLayout));
+  const gone = uiHost();
+  const goneLayout = vi.fn();
+  const ended = plot(gone, fruity(goneLayout));
+  await document.fonts.ready;
+  for (const e of [el, gone]) e.style.fontFamily = `${name}, monospace`;
+  chart.update({ theme: { ...light } });
+  ended.update({ theme: { ...light } });
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  const calls = [onLayout.mock.calls.length, goneLayout.mock.calls.length];
+  ended.destroy();
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(onLayout).toHaveBeenCalledTimes(calls[0]! + 1);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(`${name}, monospace`, FRUIT)));
+  expect(leftOf(onLayout)).not.toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  expect(goneLayout).toHaveBeenCalledTimes(calls[1]!);
+});
+
 test('toBlob draws the text in the family the chart inherits', async ({ skip }) => {
   const family = otherFamily(FRUIT);
   if (!family) return skip('no generic family measures differently from system-ui here');
@@ -14868,6 +14969,9 @@ test('update() with a new theme object reads the font again and lays out in it; 
   el.style.setProperty('--swiftplot-font-size', '14px');
   expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(family, FRUIT)));
   chart.update({ theme: { ...light } });
-  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...FRUIT.map(s => measured(UI, s, 14)))));
+  expect(leftOf(onLayout)).toBeCloseTo(
+    (14 * 14) / 12 + Math.ceil(Math.max(...FRUIT.map(s => measured(UI, s, 14)))),
+    9,
+  );
   expect(getComputedStyle(el.firstElementChild!).fontSize).toBe('14px');
 });
