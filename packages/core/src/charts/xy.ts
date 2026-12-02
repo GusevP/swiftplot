@@ -27,7 +27,17 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { bandTitle, bySeries, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
+import {
+  bandTitle,
+  bySeries,
+  colorsFor,
+  DAY,
+  namesOf,
+  numbersIn,
+  perSeries,
+  spacing,
+  timeTitle,
+} from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
 import type {
@@ -455,11 +465,19 @@ export function xy(
     const ids = ys.map(r => r.name);
     const colors = colorsFor(theme, p.colors, ids, palette);
     const lined = kind === 'line' || combo;
-    const dashes = lined ? bySeries(p.dashes, ids, () => p.dash) : [];
-    const dashFrom = lined && p.dashFrom !== undefined ? xAt(p.dashFrom) : undefined;
+    const dashes = lined ? bySeries(perSeries(name, 'dashes', p.dashes), ids, () => p.dash) : [];
+    const from = p.dashFrom;
+    const dashFrom =
+      lined && from !== undefined
+        ? typeof from === 'number' || typeof from === 'string' || from instanceof Date
+          ? xAt(from)
+          : Number.NaN
+        : undefined;
     const shapes =
       scatter && !ticked
-        ? bySeries(p.shapes, ids, () => p.shape).map(s => (s === 'dot' ? undefined : s))
+        ? bySeries(perSeries(name, 'shapes', p.shapes), ids, () => p.shape).map(s =>
+            s === 'dot' ? undefined : s,
+          )
         : [];
     const radius = typeof p.r === 'number' ? p.r : 4;
     const radii =
@@ -478,7 +496,7 @@ export function xy(
       p.ring,
       p.shape,
       ...shapes,
-      ...dashes.map(d => d?.join()),
+      ...dashes.map(String),
       dashFrom,
       cap,
       width,

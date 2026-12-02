@@ -2111,6 +2111,12 @@ test.each([[], [-1, 4], [NaN, 4], [Infinity, 4], [0], [0, 0]].map(d => [`[${d.jo
   },
 );
 
+test.each([4, '4', 0, {}])('line({ dash: %j }), not a list, throws', dash => {
+  expect(() => line({ x: [0], y: [0], color: RED, dash: dash as never })).toThrow(
+    'dash takes lengths of 0 or more, not all 0',
+  );
+});
+
 test.each([NaN, Infinity, -Infinity])('line({ dashFrom: %s }) throws', dashFrom => {
   expect(() => line({ x: [0], y: [0], color: RED, dashFrom })).toThrow('dashFrom takes a finite x');
 });
@@ -2229,9 +2235,12 @@ test('ticks({ width }) draws each tick that wide and one on the edge of the plot
   expect([none(59)[3], none(60)[3], none(109)[3]]).toEqual([0, 0, 0]);
 });
 
-test.each([-1, NaN, Infinity, '1' as unknown as number])('ticks({ width: %s }) throws', width => {
-  expect(() => ticks({ x: [1], y: [1], size: 3, color: RED, width })).toThrow('width takes 0 or more');
-});
+test.each([-1, NaN, Infinity, '1' as unknown as number, null as unknown as number])(
+  'ticks({ width: %s }) throws',
+  width => {
+    expect(() => ticks({ x: [1], y: [1], size: 3, color: RED, width })).toThrow('width takes 0 or more');
+  },
+);
 
 const raised = { ...frame, x: bare([0, 10]), y: bare([-1, 1]) };
 const half = (p: number[]) => p[3]! > 100 && p[3]! < 160;
@@ -2333,7 +2342,7 @@ test('a stacked area strokes its top edge only: not the baseline, nor the edge i
   expect([pixel(el, 19, 40)[3], pixel(el, 80, 20)[3]]).toEqual([0, 0]);
 });
 
-test.each([-1, NaN, Infinity, '1' as unknown as number])(
+test.each([-1, NaN, Infinity, '1' as unknown as number, null as unknown as number])(
   'area({ strokeWidth: %s }) throws, stacked too',
   strokeWidth => {
     expect(() => area({ x: [1], y: [1], color: RED, strokeWidth })).toThrow('strokeWidth takes 0 or more');
@@ -4629,9 +4638,12 @@ test("a mark's own swatch outlines its legend entry, in a variable's colour", ()
   expect([swatch.style.border, getComputedStyle(swatch).width]).toEqual(['1px solid rgb(0, 255, 0)', '10px']);
 });
 
-test.each([-1, NaN, Infinity, '1' as unknown as number])('arcs({ strokeWidth: %s }) throws', strokeWidth => {
-  expect(() => arcs({ values: [1], colors: [RED], strokeWidth })).toThrow('strokeWidth takes 0 or more');
-});
+test.each([-1, NaN, Infinity, '1' as unknown as number, null as unknown as number])(
+  'arcs({ strokeWidth: %s }) throws',
+  strokeWidth => {
+    expect(() => arcs({ values: [1], colors: [RED], strokeWidth })).toThrow('strokeWidth takes 0 or more');
+  },
+);
 
 test("a slice coloured 'none' is not filled, sweep or not, still answers the pointer, and its legend swatch is an outline", () => {
   const slices = (o: Partial<ArcsOptions>) =>

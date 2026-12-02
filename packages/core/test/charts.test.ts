@@ -4355,6 +4355,9 @@ test('pieChart passes stroke and strokeWidth to its slices; a negative strokeWid
     strokeWidth: 2,
   });
   expect(() => pieChart.spec({ ...props, strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
+  expect(() => pieChart.spec({ ...props, strokeWidth: null as never })).toThrow(
+    'strokeWidth takes 0 or more',
+  );
   const c = pieChart(host(), { ...props, ...BOX });
   expect(() => c.update({ strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
   expect(() => pieChart.spec({ data: [], strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
@@ -10567,6 +10570,31 @@ test('lineChart: dash dashes every line, dashes go by place, repeated, or by ser
   expect(lineChart.spec({ data: wide }).marks[0]!.options).not.toHaveProperty('dashFrom');
   const dated = lineChart.spec({ data: days(3, i => ({ v: i })), dashFrom: '2024-01-02' });
   expect((dated.marks[0]!.options as Dashed).dashFrom).toBe(Date.UTC(2024, 0, 2));
+});
+
+test('dash, dashes, dashFrom and shapes given loose, as from JSON, throw their own errors', () => {
+  const wide = pair(3);
+  const lined = (p: object) => () => lineChart.spec({ data: wide, y: ['a', 'b'], ...p });
+  const combo = (p: object) => () => comboChart.spec({ data: wide, x: 'x', lines: 'a', bars: 'b', ...p });
+  const dashed = 'dash takes lengths of 0 or more, not all 0';
+  for (const p of [{ dashes: [4, 2] }, { dashes: { a: 4 } }, { dash: 4 }, { dash: '4' }]) {
+    expect(lined(p), JSON.stringify(p)).toThrow(dashed);
+    expect(combo(p), JSON.stringify(p)).toThrow(dashed);
+  }
+  for (const dashes of [4, 'x', true]) {
+    expect(lined({ dashes })).toThrow('lineChart: dashes takes a list, or an object by series id');
+    expect(combo({ dashes })).toThrow('comboChart: dashes takes a list, or an object by series id');
+  }
+  for (const shapes of ['star', 5])
+    expect(() =>
+      scatterChart.spec({ data: ARMS, x: 't', y: 'v', series: 'arm', shapes: shapes as never }),
+    ).toThrow('scatterChart: shapes takes a list, or an object by series id');
+  for (const dashFrom of [{}, [1], true, null])
+    expect(lined({ dashFrom })).toThrow('dashFrom takes a finite x');
+  expect(lined({ dash: null, dashes: null })).not.toThrow();
+  const c = lineChart(host(), { ...BOX, data: wide, y: ['a', 'b'] });
+  expect(() => c.update({ dashes: [4, 2] as never })).toThrow(dashed);
+  expect(() => c.update({ dashes: 4 as never })).toThrow('dashes takes a list, or an object by series id');
 });
 
 test("comboChart dashes its lines, by the series' place among all of them or by id, and never its bars", () => {

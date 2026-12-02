@@ -22,7 +22,7 @@ export type LineOptions = Common & {
   join?: boolean;
   /**
    * Dashes the line: lengths of dash and gap in CSS pixels, drawn with round caps, which reach half the line's width
-   * into each gap, so `[0, 6]` is dots. Throws when empty, negative or all 0.
+   * into each gap, so `[0, 6]` is dots. Throws when not a list, empty, negative or all 0.
    */
   dash?: number[];
   /**
@@ -36,7 +36,10 @@ const DASH = [6, 6];
 
 export function line(o: LineOptions): Mark {
   const { color, curve = 'linear', width = 1.5, alpha = 1, dashFrom } = o;
-  if (o.dash && !(o.dash.every(d => Number.isFinite(d) && d >= 0) && o.dash.some(d => d > 0)))
+  if (
+    o.dash != null &&
+    !(Array.isArray(o.dash) && o.dash.every(d => Number.isFinite(d) && d >= 0) && o.dash.some(d => d > 0))
+  )
     throw new RangeError('dash takes lengths of 0 or more, not all 0');
   if (dashFrom !== undefined && !Number.isFinite(dashFrom)) throw new RangeError('dashFrom takes a finite x');
   const dash = o.dash ?? (dashFrom === undefined ? undefined : DASH);

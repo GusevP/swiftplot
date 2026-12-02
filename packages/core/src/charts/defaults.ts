@@ -233,6 +233,17 @@ export function bySeries<T>(
   });
 }
 
+/** The per-series prop as given, after a check that it is a list or an object by id. */
+export function perSeries<T>(
+  name: string,
+  prop: string,
+  given: PerSeries<T> | undefined,
+): PerSeries<T> | undefined {
+  if (given != null && typeof given !== 'object')
+    throw new Error(`${name}: ${prop} takes a list, or an object by series id`);
+  return given;
+}
+
 const isList = <T>(v: PerSeries<T> | undefined): v is readonly T[] => Array.isArray(v);
 
 /** Series colours by id, or for `n` series by place; one left out keeps its slot of the palette. */

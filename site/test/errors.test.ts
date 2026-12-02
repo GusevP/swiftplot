@@ -146,6 +146,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
   'dash takes lengths of 0 or more, not all 0': () => ({ dash: [] }),
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
+  'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
   'takes x or y': () => ({ rules: [{}] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
