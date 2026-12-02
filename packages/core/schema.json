@@ -397,7 +397,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out, and 'xy' on scatterChart.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -1412,7 +1412,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out, and 'xy' on scatterChart.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -2337,7 +2337,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out, and 'xy' on scatterChart.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -3333,7 +3333,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out, and 'xy' on scatterChart.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -5566,7 +5566,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out, and 'xy' on scatterChart.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -6465,7 +6465,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out, and 'xy' on scatterChart.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
@@ -6909,7 +6909,7 @@
               "type": "object",
               "properties": {
                 "axes": {
-                  "description": "'x' when left out, and 'xy' on scatterChart.",
+                  "description": "Left out: 'xy' on scatterChart, 'y' on a horizontal barChart, else 'x'.",
                   "enum": ["x", "y", "xy"]
                 },
                 "wheel": {
