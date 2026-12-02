@@ -295,7 +295,6 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         // Without layout the core sizes the chart by the host's inline size, read again only on an update.
         const size = [el.style.width, el.style.height];
         const resized = !equal(size, inline);
-        inline = size;
         // width and height size the host only: the core measures it on both axes, so its ResizeObserver
         // follows whatever else resizes the host (min-/max-, !important, a parent, a media query).
         const now = chartProps();
@@ -327,10 +326,15 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
               if (failed || Object.keys(diff).length) bound.update(diff as Partial<P>);
             }
             if (resized) bound.update({});
-            if (held) return;
           }
+          inline = size;
+          if (held) return;
         } catch (e) {
-          if (bound) callbacks();
+          if (bound) {
+            callbacks();
+            if (resized) bound.update({});
+            inline = size;
+          }
           if (!listens('error')) throw e;
           const key = keyOf(e, now);
           if (equal(reported, key)) return;

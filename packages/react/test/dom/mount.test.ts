@@ -53,9 +53,10 @@ test('with CanvasRenderingContext2D but no context from getContext the chart sti
 });
 
 const kept = fruit();
+const marks = [line({ x: [0, 1], y: [0, 1], color: 'red' })];
 test.each([
   ['a BarChart', (size: object) => h(BarChart<Fruit[]>, { data: kept, x: 'name', y: 'visits', ...size })],
-  ['a Plot', (size: object) => h(Plot, { marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })], ...size })],
+  ['a Plot', (size: object) => h(Plot, { marks, ...size })],
 ] as const)('%s rerendered with only its width or its height changed takes the new size', (_, make) => {
   const seen = errors();
   const onLayout = vi.fn();
@@ -64,6 +65,24 @@ test.each([
   expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
   r.rerender(make({ width: 400, height: 250, onLayout }));
   expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 250 });
+  r.unmount();
+  expect(seen).toEqual([]);
+});
+
+test('a resize rendered with data that fails resizes the chart that stays, and a rerender keeps that size', () => {
+  const seen = errors();
+  const onLayout = vi.fn();
+  const onError = vi.fn();
+  const uneven = { name: ['apples', 'pears'], visits: [3] };
+  const make = (width: number, data: object) =>
+    h(BarChart, { data, x: 'name', y: 'visits', width, height: 200, onLayout, onError } as never);
+  const r = render(make(300, kept));
+  r.rerender(make(400, uneven));
+  expect(onError).toHaveBeenCalledOnce();
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
+  r.rerender(make(400, uneven));
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
+  expect(r.el.textContent).toContain('apples');
   r.unmount();
   expect(seen).toEqual([]);
 });

@@ -240,7 +240,6 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       // Without layout the core sizes the chart by the host's inline size, read again only on an update.
       const inline = [el.style.width, el.style.height];
       const resized = !equal(inline, b.inline);
-      b.inline = inline;
       const failed = b.attempted && b.attempted !== b.applied;
       // After a failure only a change to a prop other than a callback is tried again; callbacks reach the last good chart.
       const held = failed && onError && !changed(b.attempted!, props).some(k => !callback(k));
@@ -264,10 +263,15 @@ export function bind<P extends Sized>(chart: Mount<P>) {
             if (failed || Object.keys(diff).length) b.chart.update(diff as Partial<P>);
           }
           if (resized) b.chart.update({});
-          if (held) return;
         }
+        b.inline = inline;
+        if (held) return;
       } catch (e) {
-        if (b.chart) callbacks();
+        if (b.chart) {
+          callbacks();
+          if (resized) b.chart.update({});
+          b.inline = inline;
+        }
         if (!onError) throw e;
         const key = keyOf(e, props);
         if (equal(reported.current, key)) return;
