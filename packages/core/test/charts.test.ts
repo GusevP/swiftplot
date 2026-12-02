@@ -7442,6 +7442,47 @@ test('a class toggled on an ancestor changes the text family at once, and the co
   c.destroy();
 });
 
+test('a wider family set on an ancestor thins the category labels only on refresh()', ({ skip }) => {
+  const names = Array.from({ length: 30 }, (_, i) => `name ${String.fromCharCode(97 + (i % 26))}${i}`);
+  const shown = (el: HTMLElement) =>
+    [...el.querySelectorAll('div')].filter(d => names.includes(d.textContent!)).length;
+  const bars = (el: HTMLElement, width: number) =>
+    barChart(el, {
+      width,
+      height: 200,
+      animate: false,
+      data: names.map((n, i) => ({ n, v: i + 1 })),
+      x: 'n',
+      y: 'v',
+    });
+  const thinnedIn = (family: string, width: number) => {
+    const el = under(`font-family: ${family}`);
+    const c = bars(el, width);
+    const n = shown(el);
+    c.destroy();
+    el.parentElement!.remove();
+    return n;
+  };
+  let width = 200;
+  while (width <= 1000 && thinnedIn('monospace', width) === thinnedIn('system-ui, sans-serif', width))
+    width += 10;
+  if (width > 1000) return skip('monospace thins these names as system-ui does here');
+  const families = ['monospace', 'system-ui, sans-serif'].toSorted(
+    (a, b) => thinnedIn(b, width) - thinnedIn(a, width),
+  );
+  const [from, to] = [families[0]!, families[1]!];
+  const [before, after] = [thinnedIn(from, width), thinnedIn(to, width)];
+  expect(after).toBeLessThan(before);
+  const el = under(`font-family: ${from}`);
+  const c = bars(el, width);
+  expect(shown(el)).toBe(before);
+  el.parentElement!.style.fontFamily = to;
+  expect(shown(el)).toBe(before);
+  c.refresh();
+  expect(shown(el)).toBe(after);
+  c.destroy();
+});
+
 test('refresh() takes each late change alone: the family, the size token, a palette variable and a var() colour', ({
   skip,
 }) => {

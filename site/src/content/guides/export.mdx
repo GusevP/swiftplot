@@ -49,7 +49,7 @@ export function Chart({ rows }: { rows: { date: string; api: number }[] }) {
 }
 ```
 
-The ref holds nothing else: the chart is controlled through its props.
+The ref holds nothing else but `refresh()`, which reads the element's styles again: the chart is controlled through its props.
 
 </div>
 <div data-for="vue">
