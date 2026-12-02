@@ -15009,6 +15009,12 @@ test('dodged bars and a stack write inside each bar in the ink of the bar the la
   // The total ends in the last member on its side of zero, not in the last member, which lies on the other.
   expect(stacked([PALE, NAVY], [1, -0.4])).toEqual([DARK_INK]);
   expect(stacked([NAVY, PALE], [1, -0.4])).toEqual([WHITE_TEXT]);
+  // The label is fitted on the member it is inked on, not on a sliver of the last one.
+  for (const lying of [false, true]) {
+    expect([lying, stacked([NAVY, PALE], [1, -0.01], lying)]).toEqual([lying, [WHITE_TEXT]]);
+    expect([lying, stacked([PALE, NAVY], [1, -0.01], lying)]).toEqual([lying, [DARK_INK]]);
+    expect([lying, stacked([NAVY, PALE], [-1, 0.01], lying)]).toEqual([lying, [WHITE_TEXT]]);
+  }
 });
 
 test('a label inside a slice, a funnel stage, a treemap cell and a sunburst ring takes the ink of its own shade', () => {

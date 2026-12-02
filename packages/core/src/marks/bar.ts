@@ -79,8 +79,14 @@ type Arranged = Common & {
   horizontal?: boolean;
 };
 
-/** `on`: for a stack, the ground of the member each row's label ends in. */
-type Said = { text: NonNullable<BarOptions['text']>; at: Col; value: Col; from?: Col; on?: Ground[] };
+/** `on`: for a stack, the member each row's label ends in, by index into `members`. */
+type Said = {
+  text: NonNullable<BarOptions['text']>;
+  at: Col;
+  value: Col;
+  from?: Col;
+  on?: { k: Uint32Array; members: BarOptions[] };
+};
 
 /** What a label inside a bar is read against: its solid fill, else its colour, at the mark's opacity. */
 const ground = (o: BarOptions | Arranged): Ground => [
@@ -94,11 +100,21 @@ const arranged = (members: readonly Arranged[]) => {
   const values = members.map(m => (lying ? m.x : m.y));
   const stacked = members[0]?.stack !== undefined && stack(values);
   const text = stacked && members.find(m => m.text)?.text;
+  const shaped = members.map((m, i) => {
+    const { x, y, stack: _, dodge: __, width, ...rest } = m;
+    const [c1, c2] = bands(lying ? y : x, stacked ? { width } : { slot: i, of: members.length, width });
+    const value = values[i]!;
+    const layer = stacked && stacked[i]!;
+    const shape = lying
+      ? { y1: c1, y2: c2, ...(layer ? { x1: layer.y1, x2: layer.y2 } : { x: value }) }
+      : { x1: c1, x2: c2, ...(layer || { y: value }) };
+    return { ...rest, horizontal: lying, ...(stacked && { text: undefined }), ...shape } as BarOptions;
+  });
   let said: Said | undefined;
   if (text) {
     const n = values[0]!.length;
     const [at, value] = [new Float64Array(n), new Float64Array(n)];
-    const on: Ground[] = [];
+    const k = new Uint32Array(n);
     for (let i = 0; i < n; i++) {
       let up = 0;
       let down = 0;
@@ -114,25 +130,13 @@ const arranged = (members: readonly Arranged[]) => {
       }
       value[i] = shown ? up + down : NaN;
       at[i] = value[i]! < 0 ? down : up;
-      on.push(ground(members[value[i]! < 0 ? under : over]!));
+      k[i] = value[i]! < 0 ? under : over;
     }
-    said = { text, at, value, on };
+    said = { text, at, value, on: { k, members: shaped } };
   }
-  return members.map((m, i) => {
-    const { x, y, stack: _, dodge: __, width, ...rest } = m;
-    const [c1, c2] = bands(lying ? y : x, stacked ? { width } : { slot: i, of: members.length, width });
-    const value = values[i]!;
-    const layer = stacked && stacked[i]!;
-    const shape = lying
-      ? { y1: c1, y2: c2, ...(layer ? { x1: layer.y1, x2: layer.y2 } : { x: value }) }
-      : { x1: c1, x2: c2, ...(layer || { y: value }) };
-    if (!stacked) return make({ ...rest, horizontal: lying, ...shape } as BarOptions);
-    return make(
-      { ...rest, horizontal: lying, text: undefined, ...shape } as BarOptions,
-      value,
-      i === members.length - 1 ? said : undefined,
-    );
-  });
+  return shaped.map((o, i) =>
+    stacked ? make(o, values[i], i === members.length - 1 ? said : undefined) : make(o),
+  );
 };
 
 // A bound left out is zero throughout, which needs no column.
@@ -201,8 +205,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const corner = o.radius ?? 0;
   // The gap comes off a bar's thickness: its width, or its height when it lies down.
   const flat = !!o.horizontal || ('x' in o && !('y' in o));
-  const gaps = (dpr: number): [number, number] => {
-    const g = Math.round((o.gap ?? 0) * dpr);
+  const gaps = (dpr: number, gap = o.gap): [number, number] => {
+    const g = Math.round((gap ?? 0) * dpr);
     return flat ? [0, g] : [g, 0];
   };
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
@@ -223,30 +227,34 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const half = 8 * s * dpr;
     // A value at a domain end can land a float error past the plot's edge.
     const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v > from + size + 1e-6;
-    const fits = (w: number, j: number) =>
-      w * dpr <= box[j + 2]! - box[j]! && 2 * half <= box[j + 3]! - box[j + 1]!;
+    const theirs = said?.on?.members.map(m =>
+      m === o ? box : boxes(bounds(m), view, gaps(view.dpr, m.gap)),
+    );
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
+      const m = said.on ? said.on.members[said.on.k[i]!]! : o;
+      const b = theirs ? theirs[said.on!.k[i]!]! : box;
+      const fits = (w: number) => w * dpr <= b[j + 2]! - b[j]! && 2 * half <= b[j + 3]! - b[j + 1]!;
       const at = said.at[i]!;
       const v = said.value[i]!;
       const from = said.from ? said.from[i]! : 0;
       const drawn =
         Number.isFinite(at) &&
         Number.isFinite(v) &&
-        Number.isFinite(box[j]!) &&
-        Number.isFinite(box[j + 1]!) &&
-        Number.isFinite(box[j + 2]!) &&
-        Number.isFinite(box[j + 3]!);
+        Number.isFinite(b[j]!) &&
+        Number.isFinite(b[j + 1]!) &&
+        Number.isFinite(b[j + 2]!) &&
+        Number.isFinite(b[j + 3]!);
       const text = drawn ? said.text(i, v) : '';
       if (!text) continue;
       const out = at >= from === (flat ? view.kx : view.ky) >= 0 ? 1 : -1;
       if (flat) {
         const exact = view.ox + at * view.kx;
-        const y = (box[j + 1]! + box[j + 3]!) / 2;
+        const y = (b[j + 1]! + b[j + 3]!) / 2;
         if (beyond(exact, left, width) || y < top || y > top + height) continue;
         const end = Math.round(exact);
         const w = view.font.width(text);
         const beside = end + out * (w + 4 * s) * dpr;
-        const room = fits(w + 8 * s, j);
+        const room = fits(w + 8 * s);
         // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
         const inner = (room && !stacked) || beside < left || beside > left + width;
         const x = end + (inner ? -out : out) * 4 * s * dpr;
@@ -255,22 +263,22 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           y,
           text,
           align: inner === out > 0 ? 'end' : 'start',
-          color: inner && room ? inked(...(said.on?.[i] ?? ground(o))) : undefined,
+          color: inner && room ? inked(...ground(m)) : undefined,
           priority: v,
         });
       } else {
         const exact = view.oy - at * view.ky;
-        const x = (box[j]! + box[j + 2]!) / 2;
+        const x = (b[j]! + b[j + 2]!) / 2;
         if (beyond(exact, top, height) || x < left || x > left + width) continue;
         const end = Math.round(exact);
         const y = end - out * half;
         const off = y - half < 0 || y + half > top + height;
-        const room = fits(view.font.width(text), j);
+        const room = fits(view.font.width(text));
         labels.push({
           x,
           y: off ? end + out * half : y,
           text,
-          color: off && room ? inked(...(said.on?.[i] ?? ground(o))) : undefined,
+          color: off && room ? inked(...ground(m)) : undefined,
           priority: v,
         });
       }
