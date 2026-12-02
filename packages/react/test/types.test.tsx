@@ -247,6 +247,14 @@ test('types: the charts with axes take false for xAxis and yAxis and a grid; the
     <Plot marks={[]} grid={false} y={{ domain: 'nice', label: '', hidden: true }} />,
     // @ts-expect-error -- a pie has no axes
     <PieChart data={[] as Row[]} grid={false} />,
+    <LineChart data={[] as Row[]} y="api" grid="x" />,
+    <HeatmapChart data={[] as Row[]} grid="both" />,
+    <BoxPlotChart data={[1, 2]} grid="y" />,
+    <Plot marks={[]} grid="x" />,
+    // @ts-expect-error -- grid takes 'x', 'y' or 'both' as a string
+    <LineChart data={[] as Row[]} y="api" grid="z" />,
+    // @ts-expect-error -- grid takes 'x', 'y' or 'both' as a string
+    <Plot marks={[]} grid="xy" />,
     // @ts-expect-error -- the second axis is not hidden this way
     <LineChart data={[] as Row[]} y="api" y2Axis={false} />,
     // @ts-expect-error -- true is not an axis

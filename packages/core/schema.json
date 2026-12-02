@@ -218,11 +218,18 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -1265,11 +1272,18 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -2218,11 +2232,18 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -2318,7 +2339,7 @@
           ]
         },
         "yAxis": {
-          "description": "Settings for the y axis. `false` hides it: no tick text or title, no grid lines except on horizontal bars, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "description": "Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -3238,11 +3259,18 @@
           "additionalProperties": false
         },
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "xAxis": {
-          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -5492,11 +5520,18 @@
           }
         },
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "xAxis": {
-          "description": "The x axis, which names every column. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -5606,8 +5641,15 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "yAxis": {
           "description": "The y axis of the counts, named `count`, `cumulative count` or `cumulative share` in the description and table unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
@@ -5884,7 +5926,7 @@
           }
         },
         "xAxis": {
-          "description": "Settings for the x axis of the values counted. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6205,8 +6247,15 @@
           }
         },
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "fill": {
           "description": "What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out.",
@@ -6247,7 +6296,7 @@
           ]
         },
         "xAxis": {
-          "description": "The x axis, which names every box. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "The x axis, which names every box. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6444,11 +6493,18 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "xAxis": {
-          "description": "The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -6898,11 +6954,18 @@
       "type": "object",
       "properties": {
         "grid": {
-          "description": "Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text.",
-          "type": "boolean"
+          "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
+          "anyOf": [
+            {
+              "enum": ["x", "y", "both"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "xAxis": {
-          "description": "Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
+          "description": "Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false

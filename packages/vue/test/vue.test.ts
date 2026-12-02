@@ -362,6 +362,53 @@ test('grid reaches the chart on every component with axes and Plot, and an absen
   }
 });
 
+test("grid='x' reaches every component with axes and Plot as a string, and a bare grid is true", () => {
+  const sized = { width: 100, height: 100, margin: ZERO, animate: false, legend: false };
+  const charts: [Component, Record<string, unknown>][] = [
+    [LineChart, { data: rows(() => 0.9), yAxis: { domain: [0, 1] } }],
+    [HistogramChart, { data: [1, 9, 9, 9, 9, 9, 9, 9] }],
+    [
+      BoxPlotChart,
+      {
+        data: [1, 2, 3, 4, 5].flatMap(v => [
+          { g: 'a', v },
+          { g: 'b', v: v / 2 },
+        ]),
+        x: 'g',
+        y: 'v',
+      },
+    ],
+    [
+      HeatmapChart,
+      {
+        data: [
+          { x: 'a', y: 'p', v: 1 },
+          { x: 'b', y: 'p', v: 2 },
+          { x: 'b', y: 'q', v: 3 },
+        ],
+      },
+    ],
+    [
+      Plot,
+      { y: { domain: [0, 1], label: '' }, marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })] },
+    ],
+  ];
+  const isGrid = (p: number[]) => String(p) === '229,229,229,255';
+  const down = (el: HTMLElement) =>
+    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(isGrid).length;
+  const across = (el: HTMLElement) =>
+    Array.from({ length: 100 }, (_, x) => pixel(el, x, 1)).filter(isGrid).length;
+  const warnings = vi.spyOn(console, 'warn');
+  onTestFinished(() => warnings.mockRestore());
+  for (const [chart, props] of charts) {
+    const x = mount(chart, () => ({ ...props, ...sized, grid: 'x' })).el;
+    expect(across(x)).toBeGreaterThan(0);
+    const bare = mount(chart, () => ({ ...props, ...sized, grid: '' })).el;
+    expect([across(bare), down(bare) > 0]).toEqual([0, true]);
+  }
+  expect(warnings).not.toHaveBeenCalled();
+});
+
 test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', async () => {
   const group = (el: HTMLElement) => el.querySelector('[role=group]');
   const on = ref<boolean | undefined>(false);

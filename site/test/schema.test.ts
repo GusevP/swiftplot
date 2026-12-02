@@ -60,10 +60,20 @@ describe('schema.json', () => {
     );
   });
 
+  test('takes the axis of the grid lines from 0.9', () => {
+    for (const kind of ['line', 'bar', 'heatmap', 'boxPlot'])
+      expect(at(`$defs/${kind}/properties/grid/anyOf`)).toEqual([
+        { enum: ['x', 'y', 'both'] },
+        { type: 'boolean' },
+      ]);
+  });
+
   test('holds the props added in 0.8', () => {
     expect(at('$defs/line/properties/yAxis/anyOf/0')).toEqual({ const: false });
     expect(at('$defs/heatmap/properties/xAxis/anyOf/0')).toEqual({ const: false });
-    expect(at('$defs/heatmap/properties/grid')).toMatchObject({ type: 'boolean' });
+    expect(at('$defs/heatmap/properties/grid')).toMatchObject({
+      anyOf: expect.arrayContaining([{ type: 'boolean' }]),
+    });
     expect(at('$defs/pie/properties')).not.toHaveProperty('grid');
     expect(at('$defs/bar/properties/text')).toMatchObject({ type: 'boolean' });
     expect(at('$defs/combo/properties')).not.toHaveProperty('text');

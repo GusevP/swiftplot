@@ -9456,6 +9456,121 @@ test.each(withAxes)(
   },
 );
 
+/** Device pixels of the grid's colour in the row just under the plot's top edge, which only vertical lines cross. */
+const acrossAt = (el: HTMLElement, layout: Layout) => {
+  const c = el.querySelector('canvas')!;
+  const y = Math.round((layout.margin.top + 2) * devicePixelRatio);
+  const d = c.getContext('2d')!.getImageData(0, y, c.width, 1).data;
+  return Array.from({ length: c.width }, (_, i) => [...d.subarray(i * 4, i * 4 + 4)]).filter(p =>
+    near(p, [...rgb(light.grid), 255]),
+  ).length;
+};
+const gridOn = (el: HTMLElement, layout: Layout) => ({
+  x: acrossAt(el, layout) > 0,
+  y: gridAt(el, layout) > 0,
+});
+
+test.each(withAxes)(
+  "%s draws grid: 'x' at the x ticks, 'y' at the y ticks, 'both' both, true and none the y lines, through updates",
+  (_, draw, props) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    const c = draw(el, { ...props, ...KEPT, onLayout, grid: 'x' });
+    const lines = () => gridOn(el, onLayout.mock.lastCall![0]);
+    expect(lines()).toEqual({ x: true, y: false });
+    c.update({ grid: 'y' });
+    expect(lines()).toEqual({ x: false, y: true });
+    c.update({ grid: 'both' });
+    expect(lines()).toEqual({ x: true, y: true });
+    c.update({ grid: true });
+    expect(lines()).toEqual({ x: false, y: true });
+    c.update({ grid: undefined });
+    expect(lines()).toEqual({ x: false, y: true });
+    c.update({ grid: false });
+    expect(lines()).toEqual({ x: false, y: false });
+  },
+);
+
+test.each(withAxes)(
+  "%s with grid: 'both' loses the lines of the axis it hides and keeps the other's",
+  (_, draw, props) => {
+    const [noX, noY] = [{ xAxis: false }, { yAxis: false }].map(hide => {
+      const el = host();
+      const onLayout = vi.fn<(layout: Layout) => void>();
+      draw(el, { ...props, ...KEPT, onLayout, grid: 'both', ...hide });
+      return gridOn(el, onLayout.mock.lastCall![0]);
+    });
+    expect(noX).toEqual({ x: false, y: true });
+    expect(noY).toEqual({ x: true, y: false });
+  },
+);
+
+test.each(withAxes)(
+  '%s throws on another string as grid, built and updated, and keeps what it drew',
+  (_, draw, props) => {
+    const message = "grid takes true, false, 'x', 'y' or 'both'";
+    for (const wrong of ['', 'X', 'z', 'both '])
+      expect(() => draw(host(), { ...props, ...KEPT, grid: wrong })).toThrow(message);
+    const el = host();
+    const c = draw(el, { ...props, ...KEPT, grid: 'x' });
+    const before = el.querySelector('canvas')!.toDataURL();
+    expect(() => c.update({ grid: 'Y' })).toThrow(message);
+    expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
+  },
+);
+
+test("with horizontal, grid: 'y' draws the lines at the categories and 'x' those at the value ticks, as true does", () => {
+  const lines = (grid: unknown) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    barChart(el, {
+      ...KEPT,
+      data: SIDED,
+      x: 'c',
+      y: 'v',
+      horizontal: true,
+      xAxis: { domain: [-4, 4], step: 1 },
+      onLayout,
+      grid: grid as never,
+    });
+    return gridOn(el, onLayout.mock.lastCall![0]);
+  };
+  expect(lines(true)).toEqual({ x: true, y: false });
+  expect(lines(undefined)).toEqual({ x: true, y: false });
+  expect(lines('x')).toEqual({ x: true, y: false });
+  expect(lines('y')).toEqual({ x: false, y: true });
+  expect(lines('both')).toEqual({ x: true, y: true });
+});
+
+test("mount() takes grid: 'x', 'y' and 'both', and throws on another string, as plot() does", () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const marks = [line({ x: [0, 10], y: [0, 100], color: RED })];
+  const c = mount(el, { ...KEPT, marks, onLayout, grid: 'x' });
+  const lines = () => gridOn(el, onLayout.mock.lastCall![0]);
+  expect(lines()).toEqual({ x: true, y: false });
+  c.update({ grid: 'both' });
+  expect(lines()).toEqual({ x: true, y: true });
+  c.update({ grid: 'y' });
+  expect(lines()).toEqual({ x: false, y: true });
+  expect(() => c.update({ grid: 'z' as never })).toThrow("grid takes true, false, 'x', 'y' or 'both'");
+  expect(() => mount(host(), { ...KEPT, marks, grid: 'z' as never })).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+});
+
+test("grid: 'x', 'y' and 'both' throw on the charts without axes, as grid: false does", () => {
+  const rows = [{ name: 'a', n: 1 }];
+  for (const [name, chart] of [
+    ['pieChart', pieChart],
+    ['funnelChart', funnelChart],
+  ] as const)
+    for (const grid of ['x', 'y', 'both'] as const)
+      expect(() => chart.spec({ data: rows, label: 'name', value: 'n', grid } as never)).toThrow(
+        `${name}: grid does not apply, as there are no axes`,
+      );
+});
+
 test('grid, xAxis: false and yAxis: false follow an update, both ways', () => {
   const el = host();
   const onLayout = vi.fn<(layout: Layout) => void>();

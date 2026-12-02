@@ -48,11 +48,11 @@ export type XAxisProps = TurnedAxisProps & {
 };
 
 type Gridded = {
-  /** Draws the grid lines of the y axis, or of the x axis on horizontal bars; `false` leaves them out and keeps the ticks and their text. @default true */
-  grid?: boolean;
+  /** Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws. @default true */
+  grid?: boolean | 'x' | 'y' | 'both';
 };
 export type Axes = Gridded & {
-  /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+  /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
   xAxis?: false | XAxisProps;
   /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
   yAxis?: false | YAxisProps;
@@ -329,9 +329,9 @@ export type BarProps<D> = Props<D> &
     errorBars?: ErrorBars<SeriesField<D>>;
     /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`. @default false */
     horizontal?: boolean;
-    /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text or title, on horizontal bars no grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;
-    /** Settings for the y axis. `false` hides it: no tick text or title, no grid lines except on horizontal bars, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
+    /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | YAxisProps;
   };
 type NotNumbersOrText<D> = [D] extends [readonly (infer R)[]]
@@ -513,7 +513,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
     colors?: readonly string[];
     /** The strip of colours with the lowest and the highest value, or the legend's options. @default true */
     legend?: boolean | LegendOptions;
-    /** The x axis, which names every column. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    /** The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | TurnedAxisProps;
     /** The y axis, which names every row of the grid. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | AxisProps;
@@ -521,7 +521,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
 
 type HistogramBase = Omit<Axes, 'xAxis'> &
   Base & {
-    /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | Omit<XAxisProps, 'utc' | 'unit' | 'every'>;
   };
 export type HistogramRowProps<R> = HistogramBase & {
@@ -571,7 +571,7 @@ type BoxPlotBase = Base &
     fill?: Paint;
     /** The boxes' colour, as the first of a list. */
     colors?: readonly string[];
-    /** The x axis, which names every box. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    /** The x axis, which names every box. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | TurnedAxisProps;
     /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | YAxisProps;
@@ -625,7 +625,7 @@ type CandlestickBase = Axes &
     down?: string;
     /** The candles' colour where `up` or `down` is left out, as the first of a list. */
     colors?: readonly string[];
-    /** The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    /** The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;
   };
 export type CandlestickRowProps<R> = CandlestickBase & {
@@ -685,7 +685,7 @@ type ComboBase = Axes &
     stack?: boolean;
     /** Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
-    /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text or title, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
+    /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;
     /** Settings for the y axis; a log scale is for lines alone. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | ScaledYAxisProps;

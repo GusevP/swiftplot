@@ -229,9 +229,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
+  "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
 };
 
-const drawn = new Set(['rotate takes -90 to 90']);
+const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
 
 const names: Record<string, string> = {
   'no value of "<name>" repeats, so every box would hold one row': 't',

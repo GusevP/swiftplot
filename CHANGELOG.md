@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `grid` takes `'x'`, `'y'` or `'both'` besides `true` and `false`, on the charts with axes, `plot()`, `mount()`, `<Plot>` and `<swift-plot>`: `'x'` draws the vertical lines at the x ticks, `'y'` the horizontal ones at the y ticks. `true` and leaving it out draw the lines of the value axis as before; another string throws `grid takes true, false, 'x', 'y' or 'both'`. A hidden axis takes its lines with it.
 - A zero bar keeps its label where a fractional margin, as `--swiftplot-font-size: 11px` gives, put its rounded end a fraction of a pixel outside the plot.
 - A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is written in dark ink, the light theme's text `#444` on either theme, where that has more contrast than white, judged on the colour as painted over the theme's surface (its own alpha, the mark's `alpha`, a sunburst's fade by ring or `shade`, a treemap's `shade`, a donut's `sweep`): inside a light colour such as `#fde68a`, a light solid `fill` or a lone sunburst root's grey. Inside a shape with no fill (`'none'`, transparent) it takes the theme's text colour. The colours of both palettes keep white.
 - `Internals.row` answers `null` for a negative, fractional or past-the-end row, for every mark, where `box` read another row's geometry.

@@ -290,8 +290,11 @@ export type Options = {
      */
     align?: 'zero';
   };
-  /** Draws the grid lines of `y`, or of `x` when `valueAxis` is 'x'; the tick marks of `x` stay either way. @default true */
-  grid?: boolean;
+  /**
+   * Which grid lines to draw: 'x' at the x ticks, 'y' at the y ticks, 'both', `true` those of the value axis (`y`, or `x` when
+   * `valueAxis` is 'x'), `false` none; another string throws. A hidden axis draws none of its own. The tick marks of `x` stay either way. @default true
+   */
+  grid?: boolean | 'x' | 'y' | 'both';
   /** The axis the values run along: with 'x', as for lying bars, the grid lines stand at the x ticks and the description names x by y. @default 'y' */
   valueAxis?: 'x' | 'y';
   /**

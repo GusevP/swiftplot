@@ -118,6 +118,8 @@ const linearOnly = (o: Options) => {
 const checked = (o: Options) => {
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
+  if (typeof o.grid === 'string' && !['x', 'y', 'both'].includes(o.grid))
+    throw new Error("grid takes true, false, 'x', 'y' or 'both'");
   linearOnly(o);
   if (bare(o)) return;
   for (const k of ['x', 'y', 'y2'] as const) {
@@ -1028,17 +1030,20 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ctx.lineWidth = dpr;
     ctx.strokeStyle = view.theme.grid;
     ctx.beginPath();
-    const across = o.valueAxis === 'x';
-    for (const t of o.grid === false ? [] : across ? xs.ticks : ys.ticks) {
-      const at = Math.round(across ? ox + t.value * kx : oy - t.value * ky) + dpr / 2;
-      if (across) {
+    const g = o.grid ?? true;
+    const on = g === true ? (o.valueAxis ?? 'y') : g;
+    if (on === 'x' || on === 'both')
+      for (const t of xs.ticks) {
+        const at = Math.round(ox + t.value * kx) + dpr / 2;
         ctx.moveTo(at, top);
         ctx.lineTo(at, top + height);
-      } else {
+      }
+    if (on === 'y' || on === 'both')
+      for (const t of ys.ticks) {
+        const at = Math.round(oy - t.value * ky) + dpr / 2;
         ctx.moveTo(left, at);
         ctx.lineTo(left + width, at);
       }
-    }
     ctx.stroke();
     ctx.strokeStyle = view.theme.muted;
     ctx.beginPath();

@@ -133,6 +133,19 @@ test('grid: false and a hidden axis in a spec draw what the chart function draws
   expect(inner(el).textContent).toMatch(/\d/);
 });
 
+test("grid: 'x', 'y' and 'both' in a JSON spec draw what the chart function draws with them", () => {
+  const el = element();
+  const urls = new Set<string>();
+  for (const grid of ['x', 'y', 'both'] as const) {
+    el.setAttribute('spec', JSON.stringify(line({ grid })));
+    expect(drawn(el)).toBe(reference(lineChart, line({ grid }).props));
+    urls.add(drawn(el));
+  }
+  expect(urls.size).toBe(3);
+  const plain = reference(lineChart, line().props);
+  expect([...urls].map(u => u === plain)).toEqual([false, true, false]);
+});
+
 test("an axis label of false in a spec hides the title a series' label gives, as the chart function does", () => {
   const el = element();
   const titled = line({ y: { field: 'a', label: 'Apples' } });

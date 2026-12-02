@@ -721,6 +721,13 @@
           "label": "Team"
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 3, 2],
+        "grid": "both"
+      }
     }
   ],
   "invalid": {
@@ -815,6 +822,13 @@
         "yAxis": {
           "label": true
         }
+      }
+    },
+    "grid of another string": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "grid": "z"
       }
     }
   }

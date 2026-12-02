@@ -6579,6 +6579,59 @@ test('grid: false leaves out the grid lines and keeps the tick marks and labels;
   expect(read().grid).toEqual([0, 0, 0, 0]);
 });
 
+test("plot() draws grid: 'x', 'y' and 'both' by the screen's axes, true by valueAxis, and none for a hidden axis", () => {
+  const el = host();
+  let chart!: Internals;
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const axes = (hidden?: 'x' | 'y') => ({
+    x: { domain: [0, 10] as Span, label: '', hidden: hidden === 'x' },
+    y: { domain: [0, 1] as Span, label: '', hidden: hidden === 'y' },
+  });
+  const drawn = plot(el, {
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 20, left: 20 },
+    ...axes(),
+    marks: [line({ x: [0, 10], y: [0.05, 0.05], color: RED })],
+    grid: 'x',
+    onLayout,
+    use: [c => ((chart = c), { destroy() {} })],
+  });
+  const { x, y } = onLayout.mock.lastCall![0];
+  const [a, b] = [x!.ticks[1]!.value, x!.ticks[2]!.value].map(v => chart.xPx(v));
+  const [c, d] = [y!.ticks[1]!.value, y!.ticks[2]!.value].map(v => chart.yPx(v));
+  const ink = String([...channels(light.grid), 255]);
+  const at = (px: number, py: number) => String(pixel(el, Math.round(px), Math.round(py))) === ink;
+  const read = () => ({ x: at(a!, (c! + d!) / 2), y: at((a! + b!) / 2, c!) });
+  expect(read()).toEqual({ x: true, y: false });
+  drawn.update({ grid: 'y' });
+  expect(read()).toEqual({ x: false, y: true });
+  drawn.update({ grid: 'both' });
+  expect(read()).toEqual({ x: true, y: true });
+  drawn.update({ grid: true });
+  expect(read()).toEqual({ x: false, y: true });
+  drawn.update({ grid: undefined, valueAxis: 'x' });
+  expect(read()).toEqual({ x: true, y: false });
+  drawn.update({ grid: 'y' });
+  expect(read()).toEqual({ x: false, y: true });
+  drawn.update({ grid: 'both', valueAxis: undefined, ...axes('x') });
+  expect(read()).toEqual({ x: false, y: true });
+  drawn.update(axes('y'));
+  expect(read()).toEqual({ x: true, y: false });
+  drawn.update({ grid: false, ...axes() });
+  expect(read()).toEqual({ x: false, y: false });
+  drawn.update({ grid: 'x' });
+  for (const wrong of ['', 'X', 'Y', 'both ']) {
+    expect(() => drawn.update({ grid: wrong as never })).toThrow(
+      "grid takes true, false, 'x', 'y' or 'both'",
+    );
+    expect(read()).toEqual({ x: true, y: false });
+  }
+  expect(() => plot(host(), { marks: [], grid: 'z' as never })).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+});
+
 test('an axis given hidden draws no ticks, tick text or grid lines and keeps the bounds it has shown', () => {
   const el = host();
   let chart!: Internals;
