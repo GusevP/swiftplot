@@ -607,10 +607,14 @@ export function xy(
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
 
-    const yFirst = <T extends { axes?: 'x' | 'y' | 'xy' }>(f: T | false) =>
-      f && lying && !f.axes ? { ...f, axes: 'y' as const } : f;
+    const axesOf = <T extends { axes?: 'x' | 'y' | 'xy' }>(f: T | false, own?: 'y' | 'xy') =>
+      f && own && !f.axes ? { ...f, axes: own } : f;
     const shown = featuresOf(p, ys.length);
-    const features = { ...shown, zoom: yFirst(shown.zoom), brush: yFirst(on(p.brush)) };
+    const features = {
+      ...shown,
+      zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
+      brush: axesOf(on(p.brush), lying ? 'y' : undefined),
+    };
     ref.current = text;
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.

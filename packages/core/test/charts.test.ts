@@ -9715,6 +9715,23 @@ test('with horizontal, zoom and brush act on y unless given axes, and a release 
   expect(onViewChange.mock.lastCall![0].y).toEqual([9.5, -0.5]);
 });
 
+test('a scatter zooms x and y unless given axes', async () => {
+  const data = Array.from({ length: 11 }, (_, i) => ({ x: i, y: i }));
+  const onViewChange = vi.fn();
+  const both = host();
+  scatterChart(both, { ...LYING, data, zoom: true, onViewChange });
+  await zoomIn(both);
+  const view = onViewChange.mock.lastCall![0];
+  narrower(view.x, [0, 10]);
+  narrower(view.y, [0, 10]);
+
+  onViewChange.mockClear();
+  const along = host();
+  scatterChart(along, { ...LYING, data, zoom: { axes: 'x' }, onViewChange });
+  await zoomIn(along);
+  expect(onViewChange.mock.lastCall![0].y).toEqual([0, 10]);
+});
+
 test('with horizontal, the bars grow into view from the left', async () => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   onTestFinished(() => void vi.useRealTimers());
