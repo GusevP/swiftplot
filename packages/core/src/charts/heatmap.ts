@@ -2,7 +2,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { heatmap } from '../marks/heatmap.js';
 import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, sizeOf, type Shown } from './build.js';
+import { defined, easyChart, featuresOf, given, install, sizeOf, titleFrom, type Shown } from './build.js';
 import type { Build } from './controller.js';
 import { formatNumber, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -107,8 +107,8 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
     scale ? [...(scale.domain ?? []), ...scale.stops, ...scale.table] : [],
     () => scale,
   );
-  const axis = (side: Side | undefined, label: string | undefined) =>
-    band({ label: label ?? side?.label ?? '', categories: side?.categories ?? [] });
+  const axis = (side: Side | undefined, label: string | false | undefined) =>
+    band({ ...titleFrom(label, side?.label ?? ''), categories: side?.categories ?? [] });
   const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));

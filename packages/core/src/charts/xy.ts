@@ -14,7 +14,18 @@ import { log, type LogAxis } from '../scales/log.js';
 import { bands, cumulate } from '../transforms.js';
 import type { Theme } from '../theme.js';
 import type { Axis, Col, Mark } from '../types.js';
-import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf, type Shown } from './build.js';
+import {
+  dates,
+  defined,
+  easyChart,
+  featuresOf,
+  install,
+  linear,
+  on,
+  sizeOf,
+  titleFrom,
+  type Shown,
+} from './build.js';
 import type { Build } from './controller.js';
 import { bandTitle, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
@@ -354,22 +365,26 @@ export function xy(
     const xa = room?.lone && !Array.isArray(given.domain) ? { ...given, domain: room.lone } : given;
     const ya = p.yAxis ?? {};
     const valued = lying ? xa : ya;
-    const label = (lying ? ya : xa).label ?? ax.label;
+    const named = titleFrom((lying ? ya : xa).label, ax.label);
+    const { label } = named;
     const categories = bars?.categories ?? ax.categories ?? [];
     const banded = !lying && (!!bars || ax.kind === 'text');
     if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     else if (banded || ax.kind === 'time')
       closed(xa.domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
     const x: Axis = lying
-      ? linear(xa, ay.label)
+      ? linear(xa, ay.label, ay.titled)
       : banded
-        ? band({ label, categories })
+        ? band({ ...named, categories })
         : ax.kind === 'time'
           ? dates(xa, ax.label, utc)
           : linear(xa, ax.label);
-    const scaled = (role: 'yAxis' | 'y2Axis', own: string): Axis & { col?: LogAxis['col'] } => {
+    const scaled = (
+      role: 'yAxis' | 'y2Axis',
+      own: { label: string; titled?: true },
+    ): Axis & { col?: LogAxis['col'] } => {
       const a = p[role];
-      if (a?.scale !== 'log') return linear(a, own);
+      if (a?.scale !== 'log') return linear(a, own.label, own.titled);
       const owner = kind === 'area' ? 'area' : 'bar';
       const onY = list(p.y).length;
       const barsOn = role === 'yAxis' ? p.barred?.slice(0, onY) : p.barred?.slice(onY);
@@ -384,14 +399,15 @@ export function xy(
       closed(domain, `${name}: ${role}.domain`, 'a log scale');
       if (Array.isArray(domain) && !domain.every(v => v > 0 && v < Infinity))
         throw new Error(`${name}: ${role}.domain must be above zero and finite on a log scale`);
-      return log(defined({ label: a.label ?? own, domain, format: a.format, fit: a.fit }));
+      const t = titleFrom(a.label, own.label, own.titled);
+      return { ...log(defined({ label: t.label, domain, format: a.format, fit: a.fit })), ...t };
     };
-    const numeric = scaled('yAxis', ay.label);
+    const numeric = scaled('yAxis', ay);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const y: typeof numeric = lying
-      ? band({ label, categories, reverse: true })
+      ? band({ ...named, categories, reverse: true })
       : ay.categories
-        ? band({ label: ya.label ?? ay.label, categories: ay.categories })
+        ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories })
         : numeric;
     const align = p.y2Axis?.align;
     if (align === 'zero' && assigned.y2) {
@@ -405,7 +421,7 @@ export function xy(
               : undefined;
       if (off) throw new Error(`${name}: y2Axis.align 'zero' does not apply to ${off}`);
     }
-    const y2 = assigned.y2 && { ...scaled('y2Axis', assigned.y2.label), ...(align && { align }) };
+    const y2 = assigned.y2 && { ...scaled('y2Axis', assigned.y2), ...(align && { align }) };
     const totals = cumulative
       ? memo('cumulative', [placed], () => placed.map(r => ({ ...r, y: cumulate(r.y) })))
       : placed;

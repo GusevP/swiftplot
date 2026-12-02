@@ -1100,7 +1100,7 @@ const testBuild: Build<TestProps> = (p, { source: s, theme, palette: slots, memo
       height: 100,
       margin: ZERO,
       theme,
-      y: { domain: 'nice', label: '', ...p.yAxis },
+      y: { domain: 'nice', ...p.yAxis, label: (p.yAxis || {}).label || '' },
       marks: built,
     },
     features: { tooltip: p.tooltip, legend: p.legend, zoom: p.zoom },
@@ -2913,7 +2913,7 @@ test('y2 adds series on a right-hand axis with its own settings, and its fields 
     ]);
     expect(spec.marks.map(m => m.color)).toEqual([RED, BLUE]);
     expect(spec.y).toMatchObject({ label: 'sun', domain: 'nice' });
-    expect(spec.y2).toEqual({ label: 'rain', domain: 'nice', step: 10 });
+    expect(spec.y2).toEqual({ label: 'rain', title: false, domain: 'nice', step: 10 });
     expect(chart.spec({ data: BOTH, y: 'sun', y2Axis: { step: 10 } })).not.toHaveProperty('y2');
     expect(chart.spec({ data: BOTH, y: 'sun', y2: [] })).not.toHaveProperty('y2');
     expect(axesOf(chart.spec({ data: BOTH, y: 'sun', y2: ['rain', 'wind'] }))).toEqual([
@@ -6190,7 +6190,7 @@ test('comboChart draws the bars of rain on y2 under the line of temperature over
   });
   expect(spec.x).toMatchObject({ label: 'month', categories: ['Jan', 'Feb', 'Mar'] });
   expect([spec.y, spec.y2]).toEqual([
-    { label: 'temperature', domain: 'nice' },
+    { label: 'temperature', title: false, domain: 'nice' },
     { label: 'Rain (mm)', domain: 'nice' },
   ]);
   expect(spec.marks.map(m => [m.type, m.label, m.yAxis ?? 'y', m.color, numbers(barOptions(m).y)])).toEqual([
@@ -7108,27 +7108,27 @@ const LOCALE_KINDS = [
 ] as const;
 /** '_' for the no-break space ru-RU groups digits with. */
 const nb = (s: string) => s.replaceAll('_', '\u00a0');
-// The chart's text, then the tooltip's: recorded before locale existed, and in ru-RU.
+// The chart's text, then the tooltip's: recorded before locale existed, without the axis titles 0.9 dropped, and in ru-RU.
 const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
   lineChart: [
-    ['10001500200015002000xab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
-    ['1_0001_5002_0001_5002_000xab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+    ['10001500200015002000ab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
+    ['1_0001_5002_0001_5002_000ab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
   ],
   areaChart: [
-    ['100015002000010002000xab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
-    ['1_0001_5002_00001_0002_000xab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+    ['10001500200005001000150020002500ab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
+    ['1_0001_5002_00005001_0001_5002_0002_500ab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
   ],
   barChart: [
-    ['1000.252000.5010002000xab', '1000.25 · b: 2,345.75'],
-    ['1000.252000.501_0002_000xab', '1000.25 · b: 2_345,75'],
+    ['1000.252000.505001000150020002500ab', '1000.25 · b: 2,345.75'],
+    ['1000.252000.505001_0001_5002_0002_500ab', '1000.25 · b: 2_345,75'],
   ],
   scatterChart: [
-    ['10001500200015002000xa', 'a: 2,000.5, 2,345.75'],
-    ['1_0001_5002_0001_5002_000xa', 'a: 2_000,5, 2_345,75'],
+    ['1000150020001200140016001800200022002400', 'a: 2,000.5, 2,345.75'],
+    ['1_0001_5002_0001_2001_4001_6001_8002_0002_2002_400', 'a: 2_000,5, 2_345,75'],
   ],
   comboChart: [
-    ['10001500200005001000150020002500xa', '1,000.25 / a: 1,234.5'],
-    ['1_0001_5002_00005001_0001_5002_0002_500xa', '1_000,25 / a: 1_234,5'],
+    ['10001500200005001000150020002500', '1,000.25 / a: 1,234.5'],
+    ['1_0001_5002_00005001_0001_5002_0002_500', '1_000,25 / a: 1_234,5'],
   ],
   pieChart: [
     ['ab66%34%', 'b: 2,345.75'],
@@ -7147,23 +7147,20 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['abc2_5001_000', 'a · y: 1_234,5'],
   ],
   heatmapChart: [
-    ['abbdhv 1234.51234.8', 'a · b · v: 1,234.5'],
-    ['abbdhv 1_234,51_234,8', 'a · b · v: 1_234,5'],
+    ['abbv 1234.51234.8', 'a · b · v: 1,234.5'],
+    ['abbv 1_234,51_234,8', 'a · b · v: 1_234,5'],
   ],
   histogramChart: [
-    ['1000.5100100.20.40.60.81valuecount', '1,000.25 – 1,000.58 · count: 1'],
-    ['1_000,51_00100,20,40,60,81valuecount', '1_000,25 – 1_000,58 · count: 1'],
+    ['1000.5100100.20.40.60.81', '1,000.25 – 1,000.58 · count: 1'],
+    ['1_000,51_00100,20,40,60,81', '1_000,25 – 1_000,58 · count: 1'],
   ],
   boxPlotChart: [
-    ['100015002000value', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
-    ['1_0001_5002_000value', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
+    ['100015002000', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
+    ['1_0001_5002_000', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
   ],
   candlestickChart: [
-    ['10001000.51001100015002000t', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
-    [
-      '1_0001_000,51_0011_0001_5002_000t',
-      '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5',
-    ],
+    ['10001000.51001100015002000', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
+    ['1_0001_000,51_0011_0001_5002_000', '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5'],
   ],
   sankeyChart: [
     ['ab', 'a: 1,234.5'],
@@ -9050,6 +9047,309 @@ test.each(withAxes)(
     expect(hidden!.named).toBe(shownAndHidden(draw, props, {})[0]!.named);
   },
 );
+
+test.each(withAxes)(
+  '%s writes no axis title it was not given and keeps no room for one, and its description still names the axes',
+  (_, draw, props) => {
+    const spec = (draw as unknown as { spec(p: object): Options }).spec(props);
+    const names = { xAxis: { label: spec.x!.label }, yAxis: { label: spec.y!.label } };
+    const [none] = shownAndHidden(draw, props, {});
+    const [given] = shownAndHidden(draw, { ...props, ...names }, {});
+    const [empty] = shownAndHidden(draw, { ...props, xAxis: { label: '' }, yAxis: { label: '' } }, {});
+    const [, off] = shownAndHidden(
+      draw,
+      { ...props, ...names },
+      { xAxis: { label: false }, yAxis: { label: false } },
+    );
+    expect([none!.text.xTitle, none!.text.yTitle]).toEqual([[], []]);
+    expect([given!.text.xTitle, given!.text.yTitle]).toEqual(
+      [[spec.x!.label], [spec.y!.label]].map(t => t.filter(Boolean)),
+    );
+    for (const same of [empty!, off!]) {
+      expect(same.text).toEqual(none!.text);
+      expect(same.layout.margin).toEqual(none!.layout.margin);
+    }
+    expect(none!.layout.margin.bottom).toBe(26);
+    expect(given!.layout.margin.bottom).toBe(44);
+    expect(given!.layout.margin.left > none!.layout.margin.left).toBe(!!spec.y!.label);
+    expect(none!.named).toBe(given!.named);
+    expect(off!.named).toBe(given!.named);
+  },
+);
+
+test('a histogram, a box plot, a candlestick and a heatmap name their axes as before and title none of them', () => {
+  const named = (o: Options) => [o.x!.label, o.x!.title, o.y!.label, o.y!.title];
+  expect(named(histogramChart.spec({ data: [1, 2, 2] }))).toEqual(['value', false, 'count', false]);
+  expect(named(histogramChart.spec({ data: [1, 2, 2], cumulative: 'share' }))).toEqual([
+    'value',
+    false,
+    'cumulative share',
+    false,
+  ]);
+  expect(named(boxPlotChart.spec({ data: [1, 2, 3] }))).toEqual(['', undefined, 'value', false]);
+  expect(named(candlestickChart.spec({ data: candles(), x: 'date' }))).toEqual([
+    'date',
+    false,
+    '',
+    undefined,
+  ]);
+  const heat = [{ x: 'a', y: 'p', v: 1 }];
+  expect(named(heatmapChart.spec({ data: heat, x: 'x', y: 'y', value: 'v' }))).toEqual([
+    'x',
+    false,
+    'y',
+    false,
+  ]);
+  expect(named(heatmapChart.spec({ data: heat, x: 'x', y: 'y', value: 'v', xAxis: { label: 'X' } }))).toEqual(
+    ['X', undefined, 'y', false],
+  );
+});
+
+test("an xy chart's axes are titled only by a label or a single series' own label, on wide and long data", () => {
+  const titles = (o: Options) => [o.x!.label, o.x!.title, o.y!.label, o.y!.title, o.y2?.label, o.y2?.title];
+  const wide = [
+    { x: 1, a: 2, b: 3, c: 4 },
+    { x: 2, a: 3, b: 4, c: 5 },
+  ];
+  const long = [
+    { x: 1, s: 'p', v: 2 },
+    { x: 2, s: 'q', v: 3 },
+  ];
+  for (const chart of [lineChart, areaChart, barChart, scatterChart] as const) {
+    const one = chart.spec({ data: wide, x: 'x', y: 'a' });
+    expect(titles(one)).toEqual(['x', false, 'a', false, undefined, undefined]);
+    expect(titles(chart.spec({ data: wide, x: 'x', y: { field: 'a', label: 'Apples' } }))).toEqual([
+      'x',
+      false,
+      'Apples',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(
+      titles(chart.spec({ data: wide, x: 'x', y: { field: 'a', label: 'Apples' }, yAxis: { label: false } })),
+    ).toEqual(['x', false, 'Apples', false, undefined, undefined]);
+    expect(
+      titles(chart.spec({ data: wide, x: 'x', y: 'a', xAxis: { label: 'Day' }, yAxis: { label: 'Up' } })),
+    ).toEqual(['Day', undefined, 'Up', undefined, undefined, undefined]);
+    expect(titles(chart.spec({ data: wide, x: 'x', y: 'a', yAxis: { label: '' } }))).toEqual([
+      'x',
+      false,
+      '',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(titles(chart.spec({ data: wide, x: r => r.x, y: r => r.a }))).toEqual([
+      '',
+      undefined,
+      '',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(titles(chart.spec({ data: [3, 1, 2] }))).toEqual([
+      '',
+      undefined,
+      'value',
+      false,
+      undefined,
+      undefined,
+    ]);
+    expect(titles(chart.spec({ data: long, x: 'x', y: 'v', series: 's' }))).toEqual([
+      'x',
+      false,
+      'v',
+      false,
+      undefined,
+      undefined,
+    ]);
+    expect(
+      titles(chart.spec({ data: long, x: 'x', y: { field: 'v', label: 'Volume' }, series: 's' })),
+    ).toEqual(['x', false, 'Volume', undefined, undefined, undefined]);
+  }
+  for (const chart of [lineChart, areaChart, barChart] as const) {
+    expect(titles(chart.spec({ data: wide, x: 'x', y: ['a', { field: 'b', label: 'Bees' }] }))).toEqual([
+      'x',
+      false,
+      '',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(titles(chart.spec({ data: wide, x: 'x', y: 'a', y2: 'b' }))).toEqual([
+      'x',
+      false,
+      'a',
+      false,
+      'b',
+      false,
+    ]);
+    expect(titles(chart.spec({ data: wide, x: 'x', y: 'a', y2: { field: 'b', label: 'Bees' } }))).toEqual([
+      'x',
+      false,
+      'a',
+      false,
+      'Bees',
+      undefined,
+    ]);
+    expect(
+      titles(
+        chart.spec({
+          data: wide,
+          x: 'x',
+          y: 'a',
+          y2: { field: 'b', label: 'Bees' },
+          y2Axis: { label: false },
+        }),
+      ),
+    ).toEqual(['x', false, 'a', false, 'Bees', false]);
+    expect(
+      titles(chart.spec({ data: wide, x: 'x', y: 'a', y2: ['b', 'c'], y2Axis: { label: 'More' } })),
+    ).toEqual(['x', false, 'a', false, 'More', undefined]);
+  }
+  expect(titles(lineChart.spec({ data: wide, x: 'x', y: 'a', yAxis: { scale: 'log' } }))).toEqual([
+    'x',
+    false,
+    'a',
+    false,
+    undefined,
+    undefined,
+  ]);
+  expect(
+    titles(
+      lineChart.spec({ data: wide, x: 'x', y: { field: 'a', label: 'Apples' }, yAxis: { scale: 'log' } }),
+    ),
+  ).toEqual(['x', false, 'Apples', undefined, undefined, undefined]);
+  const days = [{ d: '2026-11-01', a: 1 }];
+  expect(titles(lineChart.spec({ data: days, x: 'd', y: 'a' }))).toEqual([
+    'd',
+    false,
+    'a',
+    false,
+    undefined,
+    undefined,
+  ]);
+  expect(titles(lineChart.spec({ data: days, x: 'd', y: 'a', xAxis: { label: 'Day' } }))).toEqual([
+    'Day',
+    undefined,
+    'a',
+    false,
+    undefined,
+    undefined,
+  ]);
+  const text = [{ x: 1, t: 'p' }];
+  expect(titles(scatterChart.spec({ data: text, x: 'x', y: 't' }))).toEqual([
+    'x',
+    false,
+    't',
+    false,
+    undefined,
+    undefined,
+  ]);
+  expect(titles(scatterChart.spec({ data: text, x: 'x', y: { field: 't', label: 'Kind' } }))).toEqual([
+    'x',
+    false,
+    'Kind',
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(
+    titles(
+      lineChart.spec({
+        data: [] as { a: number; b: number }[],
+        y: { field: 'a', label: 'Apples' },
+        y2: { field: 'b', label: 'Bees' },
+      }),
+    ),
+  ).toEqual(['', undefined, '', undefined, 'Bees', undefined]);
+});
+
+test("horizontal bars title the values by the series' own label or xAxis.label, and the categories by yAxis.label", () => {
+  const titles = (o: Options) => [o.x!.label, o.x!.title, o.y!.label, o.y!.title];
+  const bars = (p: object) => titles(barChart.spec({ data: TWO, x: 'c', horizontal: true, ...p }));
+  expect(bars({ y: 'v' })).toEqual(['v', false, 'c', false]);
+  expect(bars({ y: { field: 'v', label: 'Votes' } })).toEqual(['Votes', undefined, 'c', false]);
+  expect(bars({ y: { field: 'v', label: 'Votes' }, xAxis: { label: false } })).toEqual([
+    'Votes',
+    false,
+    'c',
+    false,
+  ]);
+  expect(bars({ y: 'v', xAxis: { label: 'Share' }, yAxis: { label: 'Team' } })).toEqual([
+    'Share',
+    undefined,
+    'Team',
+    undefined,
+  ]);
+  expect(bars({ y: 'v', xAxis: { label: false }, yAxis: { label: false } })).toEqual([
+    'v',
+    false,
+    'c',
+    false,
+  ]);
+  const el = host();
+  barChart(el, { ...KEPT, data: TWO, x: 'c', y: { field: 'v', label: 'Votes' }, horizontal: true });
+  expect([axisTextOf(el).xTitle, axisTextOf(el).yTitle]).toEqual([['Votes'], []]);
+  expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe('Votes by c: Votes');
+});
+
+test('an axis with no title still heads the tooltip and the table with its name', () => {
+  const el = host();
+  scatterChart(el, { ...A11Y_BOX, data: RISE, x: 'x', y: 'y', table: true });
+  expect(axisTextOf(el).xTitle).toEqual([]);
+  expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe('y by x: y');
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({ head: ['x', 'y'] });
+  const bars = host();
+  barChart(bars, { ...A11Y_BOX, data: TWO, x: 'c', y: 'v', xAxis: { label: false }, table: true });
+  viewData(bars).click();
+  expect(dataOf(bars)).toMatchObject({ head: ['c', 'v'] });
+});
+
+test("update() moves an axis' title and its room from a label to false, to none and back", () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, { ...KEPT, data: RISE, x: 'x', y: 'y', xAxis: { label: 'x' }, onLayout });
+  const now = () => [axisTextOf(el).xTitle, onLayout.mock.lastCall![0].margin.bottom];
+  expect(now()).toEqual([['x'], 44]);
+  c.update({ xAxis: { label: false } });
+  expect(now()).toEqual([[], 26]);
+  c.update({ xAxis: {} });
+  expect(now()).toEqual([[], 26]);
+  c.update({ xAxis: { label: 'x' } });
+  expect(now()).toEqual([['x'], 44]);
+});
+
+test('plot() and mount() draw no title for an axis with title: false, which its label still names', () => {
+  const drawn = (draw: typeof plot, title?: false) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    draw(el, {
+      width: 300,
+      height: 200,
+      x: { domain: 'nice', label: 'Across', ...(title === false && { title }) },
+      y: { domain: 'nice', label: 'Up', ...(title === false && { title }) },
+      marks: [line({ x: [0, 1], y: [0, 1], label: 'a', color: RED })],
+      onLayout,
+    });
+    return {
+      text: axisTextOf(el),
+      margin: onLayout.mock.lastCall![0].margin,
+      named: el.querySelector('canvas')!.getAttribute('aria-label'),
+    };
+  };
+  for (const draw of [plot, mount as unknown as typeof plot]) {
+    const [shown, off] = [drawn(draw), drawn(draw, false)];
+    expect([shown.text.xTitle, shown.text.yTitle]).toEqual([['Across'], ['Up']]);
+    expect([off.text.xTitle, off.text.yTitle]).toEqual([[], []]);
+    expect(off.margin.bottom).toBe(26);
+    expect(off.margin.left).toBeLessThan(shown.margin.left);
+    expect(off.named).toBe('Up by Across: a');
+    expect(shown.named).toBe(off.named);
+  }
+});
 
 test.each(withAxes)(
   '%s places its marks on the bounds of the axis shown when either axis is hidden',

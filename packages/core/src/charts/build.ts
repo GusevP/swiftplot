@@ -131,24 +131,42 @@ const withAxes =
     };
   };
 
-export const linear = (a: YAxisProps | undefined, label: string): Axis =>
+/**
+ * An axis' name and title from the app's `label`: a string is both, `false` hides the title, and left out the axis
+ * is named `name` with no title, unless `own` says the name is a series' own label, which titles it.
+ */
+export const titleFrom = (
+  given: string | false | undefined,
+  name: string,
+  own = false,
+): Pick<Axis, 'label' | 'title'> =>
+  typeof given === 'string'
+    ? { label: given }
+    : { label: name, ...((given === false || !own) && !!name && { title: false as const }) };
+
+export const linear = (a: YAxisProps | undefined, name: string, own = false): Axis =>
   defined({
     domain: a?.domain ?? 'nice',
-    label: a?.label ?? label,
+    ...titleFrom(a?.label, name, own),
     step: a?.step,
     format: a?.format,
     fit: a?.fit,
   });
 
-export const dates = (a: XAxisProps | undefined, label: string, utc: boolean): Axis =>
-  time({
-    label: a?.label ?? label,
-    utc,
-    format: a?.format,
-    fit: a?.fit,
-    ...(Array.isArray(a?.domain) && { domain: a.domain }),
-    ...(a?.unit && { unit: a.unit, every: a.every }),
-  } as TimeOptions);
+export const dates = (a: XAxisProps | undefined, name: string, utc: boolean): Axis => {
+  const t = titleFrom(a?.label, name);
+  return {
+    ...time({
+      label: t.label,
+      utc,
+      format: a?.format,
+      fit: a?.fit,
+      ...(Array.isArray(a?.domain) && { domain: a.domain }),
+      ...(a?.unit && { unit: a.unit, every: a.every }),
+    } as TimeOptions),
+    ...t,
+  };
+};
 
 export const given = (p: object, k: string) => (p as Record<string, unknown>)[k] !== undefined;
 

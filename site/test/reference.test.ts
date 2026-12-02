@@ -43,7 +43,7 @@ describe('extract()', () => {
         },
       ],
     });
-    expect(entry('lineChart', 'xAxis.label')!.lines[0]!.type).toBe('string');
+    expect(entry('lineChart', 'xAxis.label')!.lines[0]!.type).toBe('string | false');
     expect(entry('lineChart', 'xAxis.utc')!.default).toBe('true');
     expect(entry('lineChart', 'tooltip')!.lines[0]!.description).toMatch(/tooltip/);
     expect(entry('lineChart', 'width')!.default).toBeUndefined();

@@ -133,6 +133,18 @@ test('grid: false and a hidden axis in a spec draw what the chart function draws
   expect(inner(el).textContent).toMatch(/\d/);
 });
 
+test("an axis label of false in a spec hides the title a series' label gives, as the chart function does", () => {
+  const el = element();
+  const titled = line({ y: { field: 'a', label: 'Apples' } });
+  el.setAttribute('spec', JSON.stringify(titled));
+  expect(inner(el).textContent).toContain('Apples');
+  const off = line({ y: { field: 'a', label: 'Apples' }, yAxis: { label: false } });
+  el.setAttribute('spec', JSON.stringify(off));
+  expect(inner(el).textContent).not.toContain('Apples');
+  expect(canvasOf(el)!.getAttribute('aria-label')).toBe('Apples by x: Apples');
+  expect(drawn(el)).toBe(reference(lineChart, off.props));
+});
+
 test('an x axis rotate in a spec turns the tick labels, as the chart function does', () => {
   const el = element();
   el.setAttribute('spec', JSON.stringify(line({ xAxis: { rotate: -45 } })));

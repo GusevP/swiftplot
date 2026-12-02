@@ -441,6 +441,29 @@ test('text reaches the chart as a BarChart prop: a bare attribute is true, and a
   expect(r.el.textContent).not.toContain('3');
 });
 
+test("an axis label reaches the chart, and false hides the title a series' label gives", async () => {
+  const yAxis = ref<{ label: string | false } | undefined>(undefined);
+  const r = mount(LineChart, () => ({
+    data: [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+    ],
+    x: 'x',
+    y: { field: 'a', label: 'Apples' },
+    width: 300,
+    height: 200,
+    animate: false,
+    yAxis: yAxis.value,
+  }));
+  expect(r.el.textContent).toContain('Apples');
+  yAxis.value = { label: false };
+  await nextTick();
+  expect(r.el.textContent).not.toContain('Apples');
+  yAxis.value = { label: 'Up' };
+  await nextTick();
+  expect(r.el.textContent).toContain('Up');
+});
+
 test('a LineChart follows the class dark on the root with no prop change', async () => {
   const r = mount(LineChart, () => ({ data: rows(() => 0.5), width: 100, height: 100 }));
   const ink = () => [...r.el.querySelectorAll('div')].find(d => d.ariaHidden === 'true')!.style.color;

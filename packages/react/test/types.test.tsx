@@ -216,6 +216,22 @@ test('types: an axis constant typed with the exported axis types keeps its open 
   expectTypeOf(elements).toBeArray();
 });
 
+test('types: an axis label is a string or false', () => {
+  const elements = [
+    <LineChart
+      data={[] as Row[]}
+      y="api"
+      xAxis={{ label: false }}
+      yAxis={{ label: 'up' }}
+      y2Axis={{ label: false }}
+    />,
+    <Plot marks={[]} x={{ domain: 'nice', label: 'across', title: false }} />,
+    // @ts-expect-error -- true is no label
+    <LineChart data={[] as Row[]} y="api" yAxis={{ label: true }} />,
+  ];
+  expectTypeOf(elements).toBeArray();
+});
+
 test('types: the charts with axes take false for xAxis and yAxis and a grid; the others and y2Axis take neither', () => {
   const off = { xAxis: false, yAxis: false, grid: false } as const;
   const elements = [

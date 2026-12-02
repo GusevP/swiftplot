@@ -231,8 +231,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -320,8 +327,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -807,8 +821,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -1013,8 +1034,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -1250,8 +1278,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -1339,8 +1374,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -1788,8 +1830,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -1966,8 +2015,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -2175,8 +2231,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -2264,8 +2327,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -2713,8 +2783,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -2915,8 +2992,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -3167,8 +3251,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -3256,8 +3347,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -3690,8 +3788,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -3888,8 +3993,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -5393,8 +5505,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -5415,8 +5534,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false
@@ -5484,7 +5610,7 @@
           "type": "boolean"
         },
         "yAxis": {
-          "description": "The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
+          "description": "The y axis of the counts, named `count`, `cumulative count` or `cumulative share` in the description and table unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side.",
           "anyOf": [
             {
               "const": false
@@ -5493,8 +5619,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -5815,8 +5948,15 @@
                   "type": "number"
                 },
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -6116,8 +6256,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -6138,8 +6285,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -6303,8 +6457,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -6392,8 +6553,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -6743,8 +6911,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -6832,8 +7007,15 @@
               "type": "object",
               "properties": {
                 "label": {
-                  "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-                  "type": "string"
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
@@ -6938,8 +7120,15 @@
           "type": "object",
           "properties": {
             "label": {
-              "description": "The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields.",
-              "type": "string"
+              "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+              "anyOf": [
+                {
+                  "const": false
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "step": {
               "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",

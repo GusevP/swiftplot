@@ -4,7 +4,17 @@ import { box } from '../marks/box.js';
 import { band } from '../scales/band.js';
 import { numberText } from '../text.js';
 import { bin, cumulate, fiveNumbers } from '../transforms.js';
-import { defined, easyChart, featuresOf, given, install, linear, sizeOf, type Shown } from './build.js';
+import {
+  defined,
+  easyChart,
+  featuresOf,
+  given,
+  install,
+  linear,
+  sizeOf,
+  titleFrom,
+  type Shown,
+} from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, formatNumber, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -242,7 +252,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     options: {
       ...sizeOf(p),
       theme,
-      x: band({ label: p.xAxis?.label ?? picked?.x ?? '', categories: picked?.categories ?? [] }),
+      x: band({ ...titleFrom(p.xAxis?.label, picked?.x ?? ''), categories: picked?.categories ?? [] }),
       y: linear(p.yAxis, picked?.y ?? ''),
       marks: picked
         ? [

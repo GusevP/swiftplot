@@ -195,8 +195,10 @@ export type Axis = {
    * fixes that end and fits the other, as `[0, 'nice']`, on a linear axis only.
    */
   domain: [number, number] | [number, 'nice' | 'data'] | ['nice' | 'data', number] | 'nice' | 'data';
-  /** The axis title; an empty string shows none. */
+  /** The axis' name, in the chart's description, tooltip and table, and its title; an empty string names none. */
   label: string;
+  /** `false` draws no title and keeps no room for one, while `label` still names the axis. */
+  title?: false;
   /** Draws no ticks, tick text, title or grid lines for this axis, which places the marks as it would shown; the label still names it in the chart's description. @default false */
   hidden?: boolean;
   /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick; on x only. @default 0 */

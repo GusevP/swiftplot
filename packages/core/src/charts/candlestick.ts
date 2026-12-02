@@ -12,6 +12,7 @@ import {
   install,
   linear,
   sizeOf,
+  titleFrom,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
@@ -94,7 +95,7 @@ function xAxis(
 ): Axis {
   if (categories || kind !== 'number')
     closed(a?.domain, `${NAME}: xAxis.domain`, categories ? 'categories' : 'dates');
-  if (categories) return band({ label: a?.label ?? label, categories });
+  if (categories) return band({ ...titleFrom(a?.label, label), categories });
   const shown = lone && !Array.isArray(a?.domain) ? { ...a, domain: lone } : a;
   return kind === 'number' ? linear(shown, label) : dates(shown, label, utc);
 }

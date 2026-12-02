@@ -688,7 +688,38 @@
         "series": "s",
         "horizontal": true,
         "text": true,
-        "rules": [{ "x": 1 }]
+        "rules": [
+          {
+            "x": 1
+          }
+        ]
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "v": 2
+          },
+          {
+            "c": "b",
+            "v": 3
+          }
+        ],
+        "x": "c",
+        "y": {
+          "field": "v",
+          "label": "Votes"
+        },
+        "horizontal": true,
+        "xAxis": {
+          "label": false
+        },
+        "yAxis": {
+          "label": "Team"
+        }
       }
     }
   ],
@@ -775,6 +806,15 @@
         "x": "m",
         "bars": "sales",
         "text": true
+      }
+    },
+    "an axis label given as true": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "label": true
+        }
       }
     }
   }

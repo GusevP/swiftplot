@@ -67,7 +67,7 @@ type Window = { x?: Span; y?: Span; y2?: Span };
 const axisOf = (o: Options, which: Key) => (bare(o) ? NONE : (o[which] ?? AUTO));
 const titleOf = (o: Options, which: Key) => {
   const a = axisOf(o, which);
-  return a.hidden ? '' : a.label;
+  return a.hidden || a.title === false ? '' : a.label;
 };
 const sameAxis = (a: Axis, b: Axis) =>
   same({ ...a, domain: String(a.domain) }, { ...b, domain: String(b.domain) });

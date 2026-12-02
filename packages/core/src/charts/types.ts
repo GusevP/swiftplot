@@ -13,8 +13,8 @@ import type { Axis, Col, Options } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
 type AxisProps = {
-  /** The axis title; the field's label or name by default, none for the row index, an unlabelled accessor or several y fields. */
-  label?: string;
+  /** The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name. */
+  label?: string | false;
 };
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it. */
@@ -561,7 +561,7 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
     cumulative?: boolean | 'share';
     /** The bars' colour, as the first of a list. */
     colors?: readonly string[];
-    /** The y axis of the counts, titled `count`, `cumulative count` or `cumulative share` unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
+    /** The y axis of the counts, named `count`, `cumulative count` or `cumulative share` in the description and table unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | YAxisProps;
   };
 

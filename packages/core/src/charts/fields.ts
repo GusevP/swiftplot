@@ -30,8 +30,9 @@ export type Series = {
 };
 export type Assigned = {
   x: { label: string; kind: Kind | 'index'; categories?: string[] };
-  y: { label: string; categories?: string[] };
-  y2?: { label: string };
+  /** titled: the name is the single series' own label, which titles its axis. */
+  y: { label: string; titled?: true; categories?: string[] };
+  y2?: { label: string; titled?: true };
   ys: Series[];
   /** The error bars run along x: low and high are values on the x axis. */
   lying?: true;
@@ -200,9 +201,12 @@ export function assign<R>(
   const role = (i: number, otherwise: string) => p.roles?.[i] ?? otherwise;
   const { fields: named, labels } = unlabel(list(p.y), i => role(i, 'y'));
   const { fields: named2, labels: labels2 } = unlabel(list(p.y2), i => role(named.length + i, 'y2'));
-  const labelled = (fs: readonly Field<R>[], ls: readonly (string | undefined)[]) => ({
-    label: fs.length === 1 ? (ls[0] ?? (typeof fs[0] === 'string' ? fs[0] : '')) : '',
-  });
+  const labelled = (fs: readonly Field<R>[], ls: readonly (string | undefined)[]) => {
+    const own = fs.length === 1 ? ls[0] : undefined;
+    return own === undefined
+      ? { label: fs.length === 1 && typeof fs[0] === 'string' ? fs[0] : '' }
+      : { label: own, titled: true as const };
+  };
   const second = named2.length ? { y2: labelled(named2, labels2) } : {};
   if (!s.length) return { x: { label: '', kind: 'index' }, y: { label: '' }, ...second, ys: [] };
   const r = family === 'scatter' && typeof p.r !== 'number' ? p.r : undefined;
