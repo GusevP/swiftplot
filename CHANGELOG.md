@@ -9,6 +9,7 @@
 - A histogram's cumulative share with a `locale` rounds as it does without one: 23 of 160 reads 14.37% either way.
 - An unsized chart in a browser takes its size from the host's inline style only under jsdom and happy-dom, told apart by their user agent: a hidden host in a zero-width iframe, or any host in a document whose root is `display: none`, no longer reports that size to `onLayout`.
 - Keyboard stepping in mode `'x'` passes over a mark that reads at an x but gives no `rows` and has more than one x or y column, so a key with nowhere to go scrolls the page; the first key names the series it lands on when that is not the first; and Up and Down name series that share a label with their place among them, "Total, 2 of 3".
+- A `table` in mode `'x'` leaves out a labelled mark that reads at an x but gives no `rows` and has more than one x or y column, where it gave it a column of blank cells.
 - A `table` in mode `'nearest'` with no `key` gives an unlabelled series and one labelled `''` one blank-headed column, where it gave each its own.
 - A React or Vue chart rerendered with only `width` or `height` changed takes the new size in jsdom and happy-dom, where it kept its first; an empty `update({})` on an easy chart or `mount()` measures the host again, as it does on `plot()`.
 
