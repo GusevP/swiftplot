@@ -13916,6 +13916,26 @@ test('table() gives an x a series reads twice two rows, each reading on its own 
   ]);
 });
 
+test('table() in mode x gives a mark that reads at x but gives no rows no column', () => {
+  const el = host();
+  const x = [1, 2];
+  const y = [0.3, 0.4];
+  const unrowed = { ...line({ x, y, color: RED, label: 'u' }), channels: { x: [x], y: [y, y] } };
+  plot(el, {
+    ...frame,
+    marks: [unrowed, line({ x, y: [0.5, 0.6], color: RED, label: 'a' })],
+    use: [table(xText)],
+  });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['', 'a'],
+    body: [
+      ['x=1', '0.50'],
+      ['x=2', '0.60'],
+    ],
+  });
+});
+
 const WHITE = [255, 255, 255, 255];
 const flatIn = (y: number, color: string) => line({ x: [0, 10], y: [y, y], curve: 'step', color, width: 4 });
 const sameImage = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>

@@ -1,5 +1,5 @@
 import type { Feature, Mark } from '../types.js';
-import { lineOf, nearest, reading, sampleOf, xsOf } from './describe.js';
+import { lineOf, nearest, readable, reading, sampleOf, xsOf } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -63,7 +63,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
     const collect = () => {
       const marks = chart
         .marks()
-        .filter(k => (t.mode === 'x' ? k.sampleAtX && k.label !== undefined : k.points));
+        .filter(k => (t.mode === 'x' ? k.sampleAtX && k.label !== undefined && readable(k) : k.points));
       const xs: number[] = [];
       const at: number[] = [];
       if (t.mode === 'nearest') {
