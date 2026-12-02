@@ -145,6 +145,7 @@ export function create<P extends ControllerProps>(
       : hit;
   };
   const tell = (hover: Hover | null) => {
+    if (!props.onHover) return;
     hovered = !!hover;
     shown = hover;
     const hit = hover?.hit && sourced(hover.hit);

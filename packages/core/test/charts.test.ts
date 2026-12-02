@@ -8841,6 +8841,37 @@ test('onHover turned off, the pointer leaving and onHover back on with new data 
   expect(second.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 2 });
 });
 
+test('onHover turned off from onLayout while a hover is queued gives no stale hit when it is back on', () => {
+  const before = [
+    { x: 0, y: 0 },
+    { x: 10, y: 10 },
+  ];
+  const el = host();
+  const first = vi.fn();
+  const onLayout = vi.fn();
+  const c = scatterChart(el, {
+    data: before,
+    x: 'x',
+    y: 'y',
+    ...BOX,
+    ...DOMAINS,
+    legend: false,
+    onHover: first,
+    onLayout,
+  });
+  hover(el, 99, 1);
+  expect(first.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 1 });
+  const calls = first.mock.calls.length;
+  onLayout.mockImplementationOnce(() => c.update({ onHover: undefined }));
+  c.update({ data: [{ x: Number.NaN, y: 5 }, ...before], height: 120 });
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  expect(first).toHaveBeenCalledTimes(calls);
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  const second = vi.fn();
+  c.update({ onHover: second, data: [{ x: Number.NaN, y: 5 }, { x: Number.NaN, y: 5 }, ...before] });
+  expect(second).not.toHaveBeenCalled();
+});
+
 test('a row the data does not have gives no source, and spec() passes onClick and onHover as given', () => {
   let answer: number | undefined;
   const build: Build<ControllerProps & { data: number[] }> = (_, { theme }) => ({
