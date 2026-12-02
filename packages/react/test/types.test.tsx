@@ -112,6 +112,25 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} y={{ field: 'note', label: 'Note' }} />,
     // @ts-expect-error r takes a field, not a labelled one
     <ScatterChart data={rows} r={{ field: 'api', label: 'API' }} />,
+    <LineChart
+      data={rows}
+      dash={[4, 2]}
+      dashes={{ api: [0, 6] }}
+      dashFrom="2026-01-01"
+      colors={{ api: '#f00' }}
+    />,
+    <ComboChart data={rows} x="date" lines="api" dashes={[[4, 2]]} dashFrom={3} colors={{ api: '#f00' }} />,
+    // @ts-expect-error an area draws no line to dash
+    <AreaChart data={rows} dash={[4, 2]} />,
+    // @ts-expect-error an area draws no line to dash
+    <AreaChart data={rows} dashes={[[4, 2]]} />,
+    <ScatterChart data={rows} shape="star" shapes={{ api: 'square' }} />,
+    <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
+    // @ts-expect-error a tick is chart-wide, not a glyph of one series
+    <ScatterChart data={rows} shapes={['tick']} />,
+    <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
+    // @ts-expect-error a histogram has one colour
+    <HistogramChart data={[1, 2]} colors={{ a: '#f00' }} />,
   ];
   expectTypeOf(elements).toBeArray();
 });

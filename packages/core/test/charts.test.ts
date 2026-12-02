@@ -10514,3 +10514,260 @@ test('update() lays the bars down and stands them up again, with the keys, zoom 
   await zoomIn(el);
   expect(onViewChange.mock.lastCall![0].y).toEqual([-1, 2]);
 });
+
+type Dashed = { color: string; dash?: number[]; dashFrom?: number; shape?: string };
+const byGroup = (o: Options): Record<string, Dashed> =>
+  Object.fromEntries(o.marks.map(m => [m.group!, m.options as Dashed]));
+const ARMS = [
+  { t: 0, arm: 'control', v: 1 },
+  { t: 0, arm: 'treated', v: 2 },
+  { t: 1, arm: 'control', v: 2 },
+  { t: 1, arm: 'treated', v: 3 },
+  { t: 1, arm: 'placebo', v: 1 },
+];
+
+test('lineChart: dash dashes every line, dashes go by place, repeated, or by series id, and dashFrom reaches each', () => {
+  const wide = pair(3);
+  const dashOf = (p: LineChartProps<typeof wide>) =>
+    Object.values(byGroup(lineChart.spec({ data: wide, y: ['a', 'b', 'x'], ...p }))).map(o => o.dash);
+  expect(dashOf({})).toEqual([undefined, undefined, undefined]);
+  expect(dashOf({ dash: [4, 2] })).toEqual([
+    [4, 2],
+    [4, 2],
+    [4, 2],
+  ]);
+  expect(
+    dashOf({
+      dashes: [
+        [1, 1],
+        [0, 6],
+      ],
+    }),
+  ).toEqual([
+    [1, 1],
+    [0, 6],
+    [1, 1],
+  ]);
+  expect(dashOf({ dash: [4, 2], dashes: { b: [0, 6], gone: [9, 9] } })).toEqual([
+    [4, 2],
+    [0, 6],
+    [4, 2],
+  ]);
+  expect(dashOf({ dashes: [] })).toEqual([undefined, undefined, undefined]);
+  for (const data of [ARMS, [...ARMS].reverse()]) {
+    const lines = byGroup(
+      lineChart.spec({ data, x: 't', y: 'v', series: 'arm', dashes: { treated: [2, 2] } }),
+    );
+    expect(Object.keys(lines).sort()).toEqual(['control', 'placebo', 'treated']);
+    expect(lines.treated!.dash).toEqual([2, 2]);
+    expect([lines.control!.dash, lines.placebo!.dash]).toEqual([undefined, undefined]);
+  }
+  const from = byGroup(lineChart.spec({ data: wide, y: ['a', 'b'], dashFrom: 1 }));
+  expect([from.a!.dashFrom, from.b!.dashFrom]).toEqual([1, 1]);
+  expect(lineChart.spec({ data: wide }).marks[0]!.options).not.toHaveProperty('dashFrom');
+  const dated = lineChart.spec({ data: days(3, i => ({ v: i })), dashFrom: '2024-01-02' });
+  expect((dated.marks[0]!.options as Dashed).dashFrom).toBe(Date.UTC(2024, 0, 2));
+});
+
+test("comboChart dashes its lines, by the series' place among all of them or by id, and never its bars", () => {
+  const data = pair(3);
+  const spec = (p: Partial<ComboProps<typeof data>>) =>
+    byGroup(comboChart.spec({ data, x: 'x', lines: 'a', bars: 'b', y2Lines: 'x', ...p }));
+  const placed = spec({
+    dashes: [
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ],
+    dashFrom: 1,
+  });
+  expect([placed.a!.dash, placed.b!.dash, placed.x!.dash]).toEqual([[1, 1], undefined, [3, 3]]);
+  expect([placed.a!.dashFrom, placed.b!.dashFrom, placed.x!.dashFrom]).toEqual([1, undefined, 1]);
+  const named = spec({ dash: [5, 5], dashes: { x: [0, 6] } });
+  expect([named.a!.dash, named.b!.dash, named.x!.dash]).toEqual([[5, 5], undefined, [0, 6]]);
+});
+
+test('dash, dashes and dashFrom: an equal copy sends nothing and a change redraws', () => {
+  const data = pair(3);
+  const props = (): LineChartProps<typeof data> => ({
+    data,
+    y: ['a', 'b'],
+    dash: [4, 2],
+    dashes: { b: [0, 6] },
+    dashFrom: 1,
+  });
+  const c = lineChart(host(), { ...BOX, ...props() });
+  const update = vi.spyOn(c.chart, 'update');
+  c.update(props());
+  expect(update).not.toHaveBeenCalled();
+  for (const change of [
+    { dash: [4, 3] },
+    { dashes: { a: [0, 6] } },
+    { dashFrom: 2 },
+    { dashes: undefined },
+  ]) {
+    c.update(change);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(Object.keys(update.mock.calls[0]![0])).toEqual(['marks']);
+    update.mockClear();
+  }
+});
+
+test("scatterChart: shape draws every dot's glyph, 'dot' a circle, and shapes go by place or by series id", () => {
+  const glyphs = (p: Partial<ScatterProps<typeof ARMS>>) =>
+    Object.values(byGroup(scatterChart.spec({ data: ARMS, x: 't', y: 'v', series: 'arm', ...p }))).map(
+      o => o.shape,
+    );
+  expect(glyphs({ shape: 'square' })).toEqual(['square', 'square', 'square']);
+  expect(glyphs({})).toEqual([undefined, undefined, undefined]);
+  expect(glyphs({ shape: 'dot' })).toEqual([undefined, undefined, undefined]);
+  expect(glyphs({ shapes: ['star', 'triangle'] })).toEqual(['star', 'triangle', 'star']);
+  expect(glyphs({ shape: 'square', shapes: { treated: 'star', gone: 'triangle' } })).toEqual([
+    'square',
+    'star',
+    'square',
+  ]);
+  expect(glyphs({ shape: 'circle' })).toEqual(['circle', 'circle', 'circle']);
+  expect(() => scatterChart.spec({ data: ARMS, x: 't', y: 'v', shape: 'hexagon' as never })).toThrow(
+    "shape takes 'circle', 'square', 'triangle' or 'star'",
+  );
+});
+
+test("scatterChart: shape 'tick' takes no shapes, and keeps its other checks", () => {
+  const data = pair(3);
+  expect(() => scatterChart.spec({ data, x: 'x', y: 'a', shape: 'tick', shapes: ['star'] })).toThrow(
+    "scatterChart: shapes does not apply to shape 'tick'",
+  );
+  expect(() => scatterChart.spec({ data, x: 'x', y: 'a', shape: 'tick', ring: 1 })).toThrow(
+    "scatterChart: ring does not apply to shape 'tick'",
+  );
+  expect(scatterChart.spec({ data, x: 'x', y: 'a', shape: 'tick' }).marks[0]!.type).toBe('ticks');
+});
+
+test('a series per cohort and arm takes its glyph from shapes and its colour from colors, both by id', () => {
+  const data = ['a-control', 'a-treated', 'b-control', 'b-treated'].map((g, i) => ({ g, x: i, y: i }));
+  const marks = byGroup(
+    scatterChart.spec({
+      data,
+      x: 'x',
+      y: 'y',
+      series: 'g',
+      shapes: { 'a-control': 'square', 'a-treated': 'square', 'b-control': 'star', 'b-treated': 'star' },
+      colors: { 'a-control': RED, 'b-control': RED, 'a-treated': BLUE, 'b-treated': BLUE },
+    }),
+  );
+  expect(Object.entries(marks).map(([g, o]) => [g, o.shape, o.color])).toEqual([
+    ['a-control', 'square', RED],
+    ['a-treated', 'square', BLUE],
+    ['b-control', 'star', RED],
+    ['b-treated', 'star', BLUE],
+  ]);
+});
+
+test('colors by id: a listed series takes its colour, the rest their slot, an unknown id nothing, on every series chart', () => {
+  const slots = (n: number) => palette.slice(0, n);
+  const data = pair(3);
+  const colorsOf = (o: Options) => o.marks.filter(m => m.group !== undefined).map(m => m.color);
+  const theme = 'light' as const;
+  for (const chart of [lineChart, areaChart, barChart] as const)
+    expect(
+      colorsOf(chart.spec({ data, x: 'x', y: ['a', 'b'], theme, colors: { b: RED, gone: BLUE } })),
+    ).toEqual([slots(1)[0], RED]);
+  expect(
+    colorsOf(
+      scatterChart.spec({ data: ARMS, x: 't', y: 'v', series: 'arm', theme, colors: { placebo: RED } }),
+    ),
+  ).toEqual([...slots(2), RED]);
+  expect(
+    colorsOf(comboChart.spec({ data, x: 'x', lines: 'a', bars: 'b', theme, colors: { a: RED } })).sort(
+      (a, b) => a!.localeCompare(b!),
+    ),
+  ).toEqual([RED, palette[1]!].sort((a, b) => a.localeCompare(b)));
+  const radar = radarChart.spec({ data: ratings(), x: 'feature', y: ['a', 'b'], theme, colors: { b: RED } });
+  expect(radar.marks.slice(1).map(m => m.color)).toEqual([palette[0], RED]);
+  const pie = pieChart.spec({
+    data: visits(),
+    label: 'source',
+    value: 'visits',
+    theme,
+    colors: { direct: RED },
+  });
+  expect(partOf(pie).colors).toEqual([palette[0], RED]);
+  const funnel = funnelChart.spec({
+    data: visits(),
+    label: 'source',
+    value: 'visits',
+    theme,
+    colors: { search: RED },
+  });
+  expect(partOf(funnel).colors).toEqual([RED, palette[1]]);
+  expect(partOf(pieChart.spec({ data: [1, 2], theme, colors: { a: RED } })).colors).toEqual(slots(2));
+});
+
+test('colors by id leave an unlisted series on --swiftplot-color-N, in the legend too', () => {
+  const el = under('--swiftplot-color-2: #ff00ff');
+  lineChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: pair(),
+    y: ['a', 'b', 'x'],
+    colors: { x: RED },
+  });
+  expect(entriesOf(el).map(e => getComputedStyle(e.firstElementChild!).backgroundColor)).toEqual([
+    `rgb(${rgb(palette[0]!).join(', ')})`,
+    'rgb(255, 0, 255)',
+    'rgb(255, 0, 0)',
+  ]);
+});
+
+test('candlestick, histogram, box plot and heatmap take colors as a list only', () => {
+  const day = { day: '2026-11-02', open: 1, high: 2, low: 0, close: 1, t: 'a', s: 'b', v: 1 };
+  const colors = { a: RED };
+  for (const [made, why] of [
+    [() => candlestickChart.spec({ data: [day], x: 'day', colors } as never), 'there is one series'],
+    [() => histogramChart.spec({ data: [1, 2], colors } as never), 'there is one series'],
+    [() => boxPlotChart.spec({ data: [1, 2], colors } as never), 'there is one series'],
+    [
+      () => heatmapChart.spec({ data: [day], x: 't', y: 's', value: 'v', colors } as never),
+      'the cells take their colours from color',
+    ],
+  ] as const)
+    expect(made).toThrow(`colors by id does not apply, as ${why}; pass a list`);
+  for (const chart of [candlestickChart, histogramChart, boxPlotChart, heatmapChart])
+    expect(() => chart.spec({ data: [], colors } as never)).toThrow('colors by id does not apply');
+  expect(() => histogramChart.spec({ data: [1, 2], colors: [RED] })).not.toThrow();
+  expect(() => heatmapChart.spec({ data: [day], x: 't', y: 's', value: 'v', colors: [RED] })).not.toThrow();
+});
+
+test('a sankey takes colors by node name whatever order the links name the nodes in, the rest on their slots', () => {
+  const links = [
+    { from: 'Visit', to: 'Paid', amount: 2 },
+    { from: 'Visit', to: 'Failed', amount: 1 },
+    { from: 'Visit', to: 'Left', amount: 1 },
+  ];
+  for (const data of [links, [...links].reverse()]) {
+    const { links: l, colors } = linksOf(
+      sankeyChart.spec({ data, theme: 'light', colors: { Paid: RED, Failed: BLUE } }),
+    );
+    const byNode = Object.fromEntries(l.nodes.map((n, i) => [n, colors[i]]));
+    expect([byNode.Paid, byNode.Failed]).toEqual([RED, BLUE]);
+    expect(byNode.Visit).toBe(palette[l.nodes.indexOf('Visit')]);
+    expect(byNode.Left).toBe(palette[l.nodes.indexOf('Left')]);
+  }
+});
+
+test('a treemap and a sunburst take colors by the name of the top branch', () => {
+  const roots = [
+    { name: 'x', value: 1 },
+    { name: 'y', value: 2, children: [{ name: 'z', value: 2 }] },
+  ];
+  const lone = { name: 'all', children: roots };
+  for (const chart of [treemapChart, sunburstChart])
+    for (const data of [roots, lone]) {
+      const m = chart.spec({ data, theme: 'light', colors: { y: RED, z: BLUE, all: BLUE } }).marks[0]!;
+      expect((m.options as { colors: string[] }).colors).toEqual([palette[0], RED]);
+    }
+  const one = treemapChart.spec({ data: { name: 'all', value: 1 }, theme: 'light', colors: { all: RED } });
+  expect((one.marks[0]!.options as { colors: string[] }).colors).toEqual([RED]);
+});

@@ -737,6 +737,50 @@
         "stroke": "#1e293b",
         "strokeWidth": 2
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          { "t": 0, "arm": "control", "v": 1 },
+          { "t": 1, "arm": "control", "v": 2 }
+        ],
+        "x": "t",
+        "y": "v",
+        "series": "arm",
+        "colors": { "control": "#2563eb" },
+        "dash": [4, 2],
+        "dashes": { "control": [0, 6] },
+        "dashFrom": 0.5
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          { "x": 0, "a": 1, "b": 2 },
+          { "x": 1, "a": 2, "b": 1 }
+        ],
+        "lines": "a",
+        "bars": "b",
+        "dashes": [[4, 2]],
+        "dashFrom": 0
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "shape": "star",
+        "shapes": { "y": "square" }
+      }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [{ "source": "Visit", "target": "Paid", "value": 1 }],
+        "colors": { "Paid": "#16a34a" }
+      }
     }
   ],
   "invalid": {
@@ -838,6 +882,27 @@
       "props": {
         "data": [1, 2],
         "grid": "z"
+      }
+    },
+    "colors by id on a heatmap": {
+      "chart": "heatmap",
+      "props": {
+        "data": [],
+        "colors": { "a": "#f00" }
+      }
+    },
+    "a tick among shapes": {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "shapes": ["tick"]
+      }
+    },
+    "dashes on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "dashes": [[4, 2]]
       }
     },
     "a stroke that is not a colour": {

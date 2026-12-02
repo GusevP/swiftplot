@@ -36,6 +36,7 @@ import { bind, type Declared } from '../src/bind.js';
 import {
   BarChart,
   BoxPlotChart,
+  ComboChart,
   HeatmapChart,
   HistogramChart,
   LineChart,
@@ -1059,6 +1060,37 @@ test('PieChart takes stroke and strokeWidth as props, and outlines its slices wi
   await nextTick();
   expect(red(pixel(pie.el, 89, 50))).toBe(true);
   expect(pie.el.querySelector('[stroke], [stroke-width], [strokewidth]')).toBeNull();
+});
+
+test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes, and redraw with them', async () => {
+  const data = rows(x => x / 10);
+  const lined = ref<Record<string, unknown>>({});
+  const shaped = ref<Record<string, unknown>>({});
+  const box = { data, width: 100, height: 100, legend: false, ...look };
+  const charts = [
+    mount(LineChart, () => ({ ...box, x: 'x', y: 'a', ...lined.value })),
+    mount(ComboChart, () => ({ ...box, x: 'x', lines: 'a', ...lined.value })),
+  ];
+  const dots = mount(ScatterChart, () => ({ ...box, x: 'x', y: 'a', r: 4, ...shaped.value }));
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  const plain = urls();
+  lined.value = { dash: [2, 6] };
+  await nextTick();
+  const dashed = urls();
+  expect(dashed.map((u, i) => u !== plain[i])).toEqual([true, true]);
+  lined.value = { dashes: { a: [2, 6] } };
+  await nextTick();
+  expect(urls()).toEqual(dashed);
+  lined.value = { dashFrom: 5 };
+  await nextTick();
+  expect(urls().map((u, i) => u !== plain[i] && u !== dashed[i])).toEqual([true, true]);
+  const round = canvasOf(dots.el).toDataURL();
+  shaped.value = { shapes: { a: 'square' } };
+  await nextTick();
+  expect(canvasOf(dots.el).toDataURL()).not.toBe(round);
+  charts.push(dots);
+  for (const c of charts)
+    expect(c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes]')).toBeNull();
 });
 
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {

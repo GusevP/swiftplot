@@ -1,7 +1,7 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { barChart, fallback, lineChart, pieChart } from '../src/charts/index.js';
+import { barChart, fallback, lineChart, pieChart, scatterChart } from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
 import { toBlob } from '../src/index.js';
 import { captures } from '../src/chart.js';
@@ -156,6 +156,22 @@ test("an axis label of false in a spec hides the title a series' label gives, as
   expect(inner(el).textContent).not.toContain('Apples');
   expect(canvasOf(el)!.getAttribute('aria-label')).toBe('Apples by x: Apples');
   expect(drawn(el)).toBe(reference(lineChart, off.props));
+});
+
+test('colors, dashes and shapes by id in a JSON spec draw what the chart function draws with them', () => {
+  const el = element();
+  const props = { colors: { b: '#ff0000' }, dash: [4, 2], dashes: { b: [0, 6] }, dashFrom: 1 };
+  el.setAttribute('spec', JSON.stringify(line(props)));
+  expect(drawn(el)).toBe(reference(lineChart, line(props).props));
+  expect(drawn(el)).not.toBe(reference(lineChart, line().props));
+  define({ scatter: scatterChart });
+  const dots = {
+    chart: 'scatter',
+    props: { data: rows, x: 'x', y: 'a', animate: false, shapes: { a: 'star' } },
+  };
+  el.setAttribute('spec', JSON.stringify(dots));
+  expect(drawn(el)).toBe(reference(scatterChart as never, dots.props));
+  expect(drawn(el)).not.toBe(reference(scatterChart as never, { ...dots.props, shapes: undefined }));
 });
 
 test('an x axis rotate in a spec turns the tick labels, as the chart function does', () => {

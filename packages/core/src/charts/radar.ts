@@ -47,7 +47,12 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
   }
   const picked = memo('fields', [s, p.x, ...keysOf(p.y ?? undefined)], () => pick(s, p));
   const { axes, shapes } = picked;
-  const colors = colorsFor(theme, p.colors, shapes.length, palette);
+  const colors = colorsFor(
+    theme,
+    p.colors,
+    shapes.map(r => r.id),
+    palette,
+  );
   const marks = memo('marks', [picked, p.max, p.fill, ...colors], (): Mark[] => {
     if (!shapes.length) return [];
     const series = shapes.map(({ id, ...r }, i) => ({

@@ -74,6 +74,22 @@ describe('schema.json', () => {
     expect(at('$defs/funnel/properties')).not.toHaveProperty('stroke');
   });
 
+  test('takes colours, dashes and glyphs per series from 0.9', () => {
+    const byId = { type: 'object', additionalProperties: { type: 'string' } };
+    for (const kind of ['line', 'combo', 'scatter', 'pie', 'radar', 'sankey', 'treemap'])
+      expect(at(`$defs/${kind}/properties/colors/anyOf/1`)).toMatchObject(byId);
+    for (const kind of ['heatmap', 'histogram', 'boxPlot', 'candlestick'])
+      expect(at(`$defs/${kind}/properties/colors`)).toMatchObject({ type: 'array' });
+    for (const kind of ['line', 'combo'])
+      expect(Object.keys(at(`$defs/${kind}/properties`))).toEqual(
+        expect.arrayContaining(['dash', 'dashes', 'dashFrom']),
+      );
+    expect(at('$defs/area/properties')).not.toHaveProperty('dash');
+    expect(at('$defs/scatter/properties/shapes/anyOf/0/items')).toEqual({
+      enum: ['circle', 'square', 'triangle', 'star'],
+    });
+  });
+
   test('holds the props added in 0.8', () => {
     expect(at('$defs/line/properties/yAxis/anyOf/0')).toEqual({ const: false });
     expect(at('$defs/heatmap/properties/xAxis/anyOf/0')).toEqual({ const: false });

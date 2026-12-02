@@ -13,7 +13,7 @@ import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
 import { bands, cumulate } from '../transforms.js';
 import type { Theme } from '../theme.js';
-import type { Axis, Col, Mark } from '../types.js';
+import type { Axis, Col, DotShape, Mark } from '../types.js';
 import {
   dates,
   defined,
@@ -27,7 +27,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { bandTitle, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
+import { bandTitle, bySeries, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
 import type {
@@ -52,6 +52,9 @@ type XyProps = Axes &
     data?: unknown;
     curve?: LineProps<undefined>['curve'];
     join?: boolean;
+    dash?: LineProps<undefined>['dash'];
+    dashes?: LineProps<undefined>['dashes'];
+    dashFrom?: LineProps<undefined>['dashFrom'];
     fill?: LineProps<undefined>['fill'];
     stack?: boolean;
     cumulative?: boolean;
@@ -59,6 +62,7 @@ type XyProps = Axes &
     alpha?: number;
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
+    shapes?: ScatterProps<undefined>['shapes'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -301,6 +305,7 @@ export function xy(
     for (const [prop, on] of [
       ['a field of r', rField !== undefined],
       ['ring', p.ring !== undefined],
+      ['shapes', p.shapes !== undefined],
     ] as const)
       if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
     const lying = kind === 'bar' && !!p.horizontal;
@@ -447,7 +452,15 @@ export function xy(
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const labels = kind === 'bar' ? p.text : undefined;
-    const colors = colorsFor(theme, p.colors, ys.length, palette);
+    const ids = ys.map(r => r.name);
+    const colors = colorsFor(theme, p.colors, ids, palette);
+    const lined = kind === 'line' || combo;
+    const dashes = lined ? bySeries(p.dashes, ids, () => p.dash) : [];
+    const dashFrom = lined && p.dashFrom !== undefined ? xAt(p.dashFrom) : undefined;
+    const shapes =
+      scatter && !ticked
+        ? bySeries(p.shapes, ids, () => p.shape).map(s => (s === 'dot' ? undefined : s))
+        : [];
     const radius = typeof p.r === 'number' ? p.r : 4;
     const radii =
       scatter && !ticked
@@ -464,6 +477,9 @@ export function xy(
       p.alpha,
       p.ring,
       p.shape,
+      ...shapes,
+      ...dashes.map(d => d?.join()),
+      dashFrom,
       cap,
       width,
       bars && theme.text,
@@ -489,7 +505,7 @@ export function xy(
           };
           return ticked
             ? ticks(defined({ ...at, size: radius }))
-            : dots(defined({ ...at, r: radii![i]!, ring: p.ring }));
+            : dots(defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }));
         }
         const o = {
           key: `series:${r.name}`,
@@ -532,7 +548,7 @@ export function xy(
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
-        if (combo || kind === 'line') return line(defined({ ...o, fill: p.fill }));
+        if (lined) return line(defined({ ...o, fill: p.fill, dash: dashes[i], dashFrom }));
         return area(
           defined({
             ...o,

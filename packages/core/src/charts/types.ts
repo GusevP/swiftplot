@@ -9,7 +9,7 @@ import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
 import type { TimeOptions } from '../scales/time.js';
 import type { Theme } from '../theme.js';
-import type { Axis, Col, Options } from '../types.js';
+import type { Axis, Col, DotShape, Options } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
 type AxisProps = {
@@ -139,11 +139,17 @@ export type SecondAxis = {
   y2Axis?: Y2AxisProps;
 };
 
+/** One value per series: a list in order, repeated when shorter, or an object by series id, where an id no series has does nothing. */
+export type PerSeries<T> = readonly T[] | Readonly<Record<string, T>>;
+
 export type Base = {
   /** Bump after changing the data in place, so that it is converted again. */
   dataVersion?: number;
-  /** Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. */
-  colors?: readonly string[];
+  /**
+   * Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
+   * where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
+   */
+  colors?: PerSeries<string>;
   /**
    * 'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>`
    * (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light.
@@ -196,6 +202,9 @@ export type Base = {
   /** Called as the user's pointer moves over the plot, in CSS pixels with what is within 20 px of it, and with null as it leaves. */
   onHover?: Options['onHover'];
 };
+
+/** The props of a chart that draws one colour, or none, which take `colors` as a list only. */
+type Uncoloured = Omit<Base, 'colors'>;
 
 type Name<T> = keyof T & string;
 type OneOrMore<T> = T | readonly T[];
@@ -282,6 +291,14 @@ type Curve = {
   /** Draws straight across a missing value instead of leaving a gap. @default false */
   join?: boolean;
 };
+type Dashed = {
+  /** Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
+  dash?: number[];
+  /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. */
+  dashes?: PerSeries<number[]>;
+  /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
+  dashFrom?: number | string | Date;
+};
 export type ErrorBars<F> = {
   /** The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar. */
   low: F;
@@ -301,7 +318,8 @@ type SeriesField<D> = NonNullable<Exclude<Props<D>['y'], readonly unknown[] | { 
 export type LineProps<D> = Props<D> &
   ScaledAxes &
   Overlays &
-  Curve & {
+  Curve &
+  Dashed & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
@@ -347,8 +365,10 @@ export type ScatterProps<D> = {
   Overlays & {
     /** The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`. */
     y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
-    /** A tick is an upright line that answers no tooltip, click or selection, and takes no `ring` and no field of `r`. @default 'dot' */
-    shape?: 'dot' | 'tick';
+    /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers no tooltip, click or selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
+    shape?: 'dot' | 'tick' | DotShape;
+    /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. */
+    shapes?: PerSeries<DotShape>;
     /** The dot radius in CSS pixels, or a field of radii, where a row with a missing r is dropped; how far a tick reaches above and below its point. @default 4 */
     r?: number | SeriesField<D>;
     /** The dots' opacity, from 0 to 1. @default 1 */
@@ -479,7 +499,7 @@ export type RadarProps<D> = { data?: D | null } & (0 extends 1 & D
     fill?: number;
   };
 
-export type HeatmapRowProps<R> = Base & {
+export type HeatmapRowProps<R> = Uncoloured & {
   /** Row objects, one cell each, a later row for the same cell winning; a grid over 10,000,000 cells throws; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
   /** The field whose distinct values are the columns, text in order of first appearance, numbers and dates ascending, by name or as an accessor `(row, index) => value`; the first field of text or dates left when left out. */
@@ -489,7 +509,7 @@ export type HeatmapRowProps<R> = Base & {
   /** The field of numbers the cells are coloured by, by name or accessor; the only number field left when left out. */
   value?: YField<R>;
 };
-export type HeatmapColumnProps<C> = Base & {
+export type HeatmapColumnProps<C> = Uncoloured & {
   /** An object of columns, arrays or typed arrays of one length, a cell per index, a later one for the same cell winning; a grid over 10,000,000 cells throws; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column whose distinct values are the columns of the grid, text in order of first appearance, numbers and dates ascending; the first column of text or dates left when left out. */
@@ -499,7 +519,12 @@ export type HeatmapColumnProps<C> = Base & {
   /** The column of numbers the cells are coloured by; the only number column left when left out. */
   value?: NumberColumn<C>;
 };
-type LooseHeatmapProps = Base & { data?: readonly never[] | null; x?: string; y?: string; value?: string };
+type LooseHeatmapProps = Uncoloured & {
+  data?: readonly never[] | null;
+  x?: string;
+  y?: string;
+  value?: string;
+};
 
 export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
   ? LooseHeatmapProps
@@ -524,7 +549,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
   };
 
 type HistogramBase = Omit<Axes, 'xAxis'> &
-  Base & {
+  Uncoloured & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | Omit<XAxisProps, 'utc' | 'unit' | 'every'>;
   };
@@ -569,7 +594,7 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
     yAxis?: false | YAxisProps;
   };
 
-type BoxPlotBase = Base &
+type BoxPlotBase = Uncoloured &
   Gridded & {
     /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
     fill?: Paint;
@@ -622,7 +647,7 @@ export type BoxPlotProps<D> = { data?: D | null } & (0 extends 1 & D
           : LooseBoxPlotProps);
 
 type CandlestickBase = Axes &
-  Base & {
+  Uncoloured & {
     /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
     up?: string;
     /** The colour of a candle whose close is below its open; the first of `colors` when left out. */
@@ -682,9 +707,10 @@ export type CandlestickProps<D> = { data?: D | null } & (0 extends 1 & D
 type ComboBase = Axes &
   ScaledAxes &
   Overlays &
-  Base & {
-    /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. */
-    colors?: readonly string[];
+  Base &
+  Dashed & {
+    /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
+    colors?: PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */
     stack?: boolean;
     /** Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value. @default false */
@@ -744,8 +770,8 @@ export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D
         : LooseComboProps);
 
 type SankeyBase = Base & {
-  /** The nodes' colours in the order the links first name them, repeated when there are fewer. */
-  colors?: readonly string[];
+  /** The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
+  colors?: PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
   blend?: boolean;
   /** Writes the node names beside the nodes. @default true */
@@ -793,8 +819,8 @@ export type SankeyProps<D> = { data?: D | null } & (0 extends 1 & D
 type TreeProps = Base & {
   /** A root `{ name, value, children }`, or a list of roots, where only a node without children counts by its value; missing, null or empty draws an empty frame. */
   data?: Nested | readonly Nested[] | null;
-  /** A colour for each root, or for each child of a single root, repeated when there are fewer. */
-  colors?: readonly string[];
+  /** A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */
+  colors?: PerSeries<string>;
   /** Writes each node's name on it, where there is room. @default true */
   text?: boolean;
   /** Not used: the nodes are named on the chart. */

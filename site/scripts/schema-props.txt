@@ -28,12 +28,16 @@ zones line area bar scatter combo
 brush line area bar scatter combo
 curve line area
 join line area
+dash line combo
+dashes line combo
+dashFrom line combo
 fill line funnel radar boxPlot
 errorBars line bar scatter
 stack area bar combo
 cumulative line area bar histogram combo
 horizontal bar
 shape scatter
+shapes scatter
 r scatter
 alpha scatter
 ring scatter

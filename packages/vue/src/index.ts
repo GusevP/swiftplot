@@ -122,6 +122,9 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
   errorBars: null,
   join: bool,
   cumulative: bool,
+  dash: null,
+  dashes: null,
+  dashFrom: null,
 })) as unknown as <D = undefined>(props: LineChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
@@ -144,6 +147,7 @@ export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProp
   alpha: null,
   ring: null,
   shape: null,
+  shapes: null,
   errorBars: null,
 })) as unknown as <D = undefined>(props: ScatterChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>, () => ({
@@ -231,6 +235,9 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   y2Bars: null,
   stack: bool,
   cumulative: bool,
+  dash: null,
+  dashes: null,
+  dashFrom: null,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<unknown>>, () => ({
   ...base,

@@ -443,11 +443,22 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -768,6 +779,48 @@
         "join": {
           "description": "Draws straight across a missing value instead of leaving a gap.",
           "type": "boolean"
+        },
+        "dash": {
+          "description": "Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "dashes": {
+          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          ]
+        },
+        "dashFrom": {
+          "description": "Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
         },
         "fill": {
           "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient.",
@@ -1493,11 +1546,22 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -2453,11 +2517,22 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -3484,11 +3559,22 @@
           ]
         },
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -3784,8 +3870,26 @@
           ]
         },
         "shape": {
-          "description": "A tick is an upright line that answers no tooltip, click or selection, and takes no `ring` and no field of `r`.",
-          "enum": ["dot", "tick"]
+          "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers no tooltip, click or selection, and takes no `ring`, no `shapes` and no field of `r`.",
+          "enum": ["dot", "tick", "circle", "square", "triangle", "star"]
+        },
+        "shapes": {
+          "description": "A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "enum": ["circle", "square", "triangle", "star"]
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "enum": ["circle", "square", "triangle", "star"]
+              }
+            }
+          ]
         },
         "alpha": {
           "description": "The dots' opacity, from 0 to 1.",
@@ -4248,11 +4352,22 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -4531,11 +4646,22 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -4800,11 +4926,22 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -5046,11 +5183,22 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "Series colours in order; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -5367,12 +5515,24 @@
     "heatmap": {
       "type": "object",
       "properties": {
-        "colors": {
-          "description": "Not used: the cells take their colours from `color`.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -5479,25 +5639,6 @@
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
         },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
-        },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
@@ -5537,6 +5678,13 @@
               "type": "boolean"
             }
           ]
+        },
+        "colors": {
+          "description": "Not used: the cells take their colours from `color`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "xAxis": {
           "description": "The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
@@ -5773,12 +5921,24 @@
             }
           ]
         },
-        "colors": {
-          "description": "The bars' colour, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -5884,25 +6044,6 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
-        },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -6041,6 +6182,13 @@
               "type": "boolean"
             }
           ]
+        },
+        "colors": {
+          "description": "The bars' colour, as the first of a list.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "anyOf": [
@@ -6094,12 +6242,24 @@
     "boxPlot": {
       "type": "object",
       "properties": {
-        "colors": {
-          "description": "The boxes' colour, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -6206,25 +6366,6 @@
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
         },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
-        },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
@@ -6302,6 +6443,13 @@
               "additionalProperties": false
             }
           ]
+        },
+        "colors": {
+          "description": "The boxes' colour, as the first of a list.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "xAxis": {
           "description": "The x axis, which names every box. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
@@ -6721,12 +6869,24 @@
             }
           ]
         },
-        "colors": {
-          "description": "The candles' colour where `up` or `down` is left out, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -6833,25 +6993,6 @@
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
         },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
-        },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
@@ -6888,6 +7029,13 @@
         "down": {
           "description": "The colour of a candle whose close is below its open; the first of `colors` when left out.",
           "type": "string"
+        },
+        "colors": {
+          "description": "The candles' colour where `up` or `down` is left out, as the first of a list.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "anyOf": [
@@ -7427,11 +7575,22 @@
           ]
         },
         "colors": {
-          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -7585,6 +7744,48 @@
           "items": {
             "type": "string"
           }
+        },
+        "dash": {
+          "description": "Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "dashes": {
+          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          ]
+        },
+        "dashFrom": {
+          "description": "Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
         },
         "stack": {
           "description": "Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side.",
@@ -7987,11 +8188,22 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "The nodes' colours in the order the links first name them, repeated when there are fewer.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -8235,11 +8447,22 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -8450,11 +8673,22 @@
       "type": "object",
       "properties": {
         "colors": {
-          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",

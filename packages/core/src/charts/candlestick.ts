@@ -16,7 +16,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, DAY, namesOf, numbersIn, spacing } from './defaults.js';
+import { DAY, namesOf, numbersIn, oneColor, spacing } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
 import type { Axes, Base, CandlestickProps } from './types.js';
@@ -106,7 +106,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
   const utc = p.xAxis?.utc ?? true;
   const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), utc], () => pick(s, p, utc));
-  const color = colorsFor(theme, p.colors, 1, palette)[0]!;
+  const color = oneColor(NAME, theme, p.colors, palette);
   const marks = memo('marks', [picked, color, p.up, p.down], () =>
     picked
       ? [

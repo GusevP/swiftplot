@@ -16,7 +16,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, formatNumber, namesOf, numbersIn } from './defaults.js';
+import { formatNumber, namesOf, numbersIn, oneColor } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
@@ -66,6 +66,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
   if (s.length)
     for (const k of ['y', 'label', 'value'])
       if (given(p, k)) throw new Error(`${HISTOGRAM}: use x for the values counted, not ${k}`);
+  const color = oneColor(HISTOGRAM, theme, p.colors, palette);
   const { bins: by } = p;
   const picked = memo(
     'fields',
@@ -135,7 +136,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
               label: 'count',
               ...picked.bins,
               ...(heights && { y2: heights }),
-              color: colorsFor(theme, p.colors, 1, palette)[0]!,
+              color,
               gap: 1,
             }),
           ]
@@ -227,6 +228,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
       throw new Error(`${BOX_PLOT}: use x and y, not label and value`);
     if (given(p, 'zoom')) throw new Error(`${BOX_PLOT}: zoom does not apply to boxes`);
   }
+  const color = oneColor(BOX_PLOT, theme, p.colors, palette);
   const picked = memo('fields', [s, p.x, p.y], () => boxes(s, p));
   const features = featuresOf({ ...p, zoom: false }, 1);
   const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
@@ -262,7 +264,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
                 label: picked.label,
                 x: picked.at,
                 ...picked.five,
-                color: colorsFor(theme, p.colors, 1, palette)[0]!,
+                color,
                 fill: p.fill,
               }),
             ),

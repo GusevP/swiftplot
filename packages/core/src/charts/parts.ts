@@ -94,7 +94,7 @@ function parts<P>(
                   label: picked.label,
                   values: picked.values,
                   labels: picked.labels,
-                  colors: colorsFor(theme, p.colors, picked.values.length, palette),
+                  colors: colorsFor(theme, p.colors, picked.labels ?? picked.values.length, palette),
                 }),
                 p,
               ),

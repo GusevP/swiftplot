@@ -17,7 +17,8 @@ type SankeyInput = Base &
   Pick<SankeyProps<undefined>, 'blend' | 'text'> & { data?: unknown };
 type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array; rows: number[] };
 type TreeInput = Base & Pick<TreemapProps, 'data' | 'shade' | 'text'>;
-type Tree = TreeColumns & { branches: number; totals: Float64Array };
+/** tops names the branches that take a colour each: the roots, or the children of a lone root. */
+type Tree = TreeColumns & { tops: string[]; totals: Float64Array };
 
 const SANKEY = 'sankeyChart';
 
@@ -113,7 +114,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     noAxes(p, SANKEY);
   }
   const picked = memo('fields', [s, p.source, p.target, p.value], () => links(s, p));
-  const colors = colorsFor(theme, p.colors, picked?.nodes.length ?? 0, palette);
+  const colors = colorsFor(theme, p.colors, picked?.nodes ?? 0, palette);
   const marks = memo('marks', [picked, p.blend, hidden(p.text), ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
@@ -192,9 +193,9 @@ function grown(data: TreeInput['data'], name: string): Tree | undefined {
     if (leaf[i]) totals[i] = worth(value[i]!);
     if (parent[i]! >= 0) totals[parent[i]!]! += totals[i]!;
   }
-  const below = (at: number) => parent.filter(up => up === at).length;
+  const below = (at: number) => nodes.filter((_, i) => parent[i] === at);
   const roots = below(-1);
-  return { ...tree, totals, branches: roots > 1 ? roots : below(0) || 1 };
+  return { ...tree, totals, tops: roots.length > 1 ? roots : below(0).length ? below(0) : roots };
 }
 
 function trees(
@@ -212,7 +213,7 @@ function trees(
           throw new Error(`${name}: ${k} does not apply, as data is a tree of { name, value, children }`);
       noAxes(p, name);
     }
-    const colors = colorsFor(theme, p.colors, tree?.branches ?? 0, palette);
+    const colors = colorsFor(theme, p.colors, tree?.tops ?? 0, palette);
     const marks = memo('marks', [tree, p.shade, hidden(p.text), ...colors], () => {
       if (!tree) return [];
       const { nodes, parent, value } = tree;

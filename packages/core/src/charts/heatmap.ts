@@ -4,7 +4,7 @@ import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, sizeOf, titleFrom, type Shown } from './build.js';
 import type { Build } from './controller.js';
-import { formatNumber, namesOf, numbersIn } from './defaults.js';
+import { formatNumber, listOnly, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, HeatmapProps } from './types.js';
@@ -95,6 +95,7 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
 }
 
 export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo }) => {
+  listOnly(NAME, p.colors, 'the cells take their colours from color');
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
     if (given(p, 'zoom')) throw new Error(`${NAME}: zoom does not apply to a grid of cells`);

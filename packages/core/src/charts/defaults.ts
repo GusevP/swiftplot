@@ -5,7 +5,7 @@ import { styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
 import type { Kind } from './source.js';
-import type { Base } from './types.js';
+import type { Base, PerSeries } from './types.js';
 
 export const DAY = 864e5;
 
@@ -215,12 +215,49 @@ export function themeOf(
   };
 }
 
+/** Each series' value: the object's own entry for its id, else the list's entry at its place, repeated, else `or`. */
+export function bySeries<T>(
+  given: PerSeries<T> | undefined,
+  ids: number | readonly string[],
+  or: (i: number) => T,
+): T[] {
+  const n = typeof ids === 'number' ? ids : ids.length;
+  return Array.from({ length: n }, (_, i) => {
+    const id = typeof ids === 'number' ? undefined : ids[i]!;
+    const own = isList(given)
+      ? given[i % given.length]
+      : given && id !== undefined && Object.hasOwn(given, id)
+        ? given[id]
+        : undefined;
+    return own ?? or(i);
+  });
+}
+
+const isList = <T>(v: PerSeries<T> | undefined): v is readonly T[] => Array.isArray(v);
+
+/** Series colours by id, or for `n` series by place; one left out keeps its slot of the palette. */
 export function colorsFor(
   theme: Theme | undefined,
-  colors: readonly string[] | undefined,
-  n: number,
+  colors: PerSeries<string> | undefined,
+  ids: number | readonly string[],
   slots: readonly string[] = theme === dark ? paletteDark : palette,
 ): string[] {
-  const list = colors?.length ? colors : slots;
-  return Array.from({ length: n }, (_, i) => list[i % list.length]!);
+  return bySeries(colors, ids, i => slots[i % slots.length]!);
+}
+
+/** Throws on `colors` by id where the chart has no series to key them by. */
+export function listOnly(name: string, colors: PerSeries<string> | undefined, why: string): void {
+  if (colors && !isList(colors))
+    throw new Error(`${name}: colors by id does not apply, as ${why}; pass a list`);
+}
+
+/** The colour of a chart of one series. */
+export function oneColor(
+  name: string,
+  theme: Theme | undefined,
+  colors: PerSeries<string> | undefined,
+  slots: readonly string[] | undefined,
+): string {
+  listOnly(name, colors, 'there is one series');
+  return colorsFor(theme, colors, 1, slots)[0]!;
 }
