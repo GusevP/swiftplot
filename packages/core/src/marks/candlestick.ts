@@ -66,7 +66,11 @@ export function candlestick(o: CandlestickOptions): Mark {
     row,
     color: inks[+falls(row)]!,
   });
-  const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+  const answers = (
+    view: View,
+    bounded: () => Float64Array,
+    wickAt: (i: number, l: number, r: number, wick: number) => number,
+  ): Pick<Prepared, 'hit' | 'row'> => ({
     hit(px, py, reach) {
       const { dpr, left, top, width: plotWidth, height } = view;
       const [hx, hy] = [px * dpr, py * dpr];
@@ -87,7 +91,7 @@ export function candlestick(o: CandlestickOptions): Mark {
       const j = i * EDGES;
       const [l, r, high, low] = [edges[j]!, edges[j + 1]!, edges[j + 2]!, edges[j + 3]!];
       const wick = Math.max(1, Math.round(view.dpr));
-      const c = Math.round((l + r - wick) / 2);
+      const c = wickAt(i, l, r, wick);
       const at =
         inside(view, l, edges[j + 4]!, r, edges[j + 5]!) ??
         inside(view, c, high, c + wick, Math.max(low, high + 1));
@@ -134,7 +138,11 @@ export function candlestick(o: CandlestickOptions): Mark {
           draw(split.others, a * rest);
           draw(split.one, a);
         },
-        ...answers(view, () => edges),
+        ...answers(
+          view,
+          () => edges,
+          (_, l, r, wick) => Math.round((l + r - wick) / 2),
+        ),
       };
     },
     gl: {
@@ -166,7 +174,11 @@ export function candlestick(o: CandlestickOptions): Mark {
               });
             }
           },
-          ...answers(view, () => (edges ??= bounds(view))),
+          ...answers(
+            view,
+            () => (edges ??= bounds(view)),
+            (i, _, __, wick) => Math.round(view.ox + x[i]! * view.kx) - Math.floor(wick / 2),
+          ),
         };
       },
     },

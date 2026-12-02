@@ -13012,21 +13012,36 @@ test.each(ROW_MARKS)(
   },
 );
 
-test("a candlestick's row lookup at dpr 1 lands inside its wick when its edges add up to an odd pixel", () => {
-  const was = devicePixelRatio;
-  try {
-    Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
-    const { el, chart } = internalsOf({
-      marks: [
-        candlestick({ x: [5], open: [8], high: [10], low: [0.5], close: [9], width: 0.65, color: RED }),
-      ],
-    });
-    const { px, py } = chart.row(lastMark(chart), 0)!;
-    expect(pixel(el, Math.floor(px), Math.floor(py))).toEqual(RED_PIXEL);
-  } finally {
-    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
-  }
-});
+test.each([
+  ['the canvas', (v: number) => [v], 0],
+  ['WebGL', (v: number) => padded(v), 1],
+] as const)(
+  "a candlestick's row lookup at dpr 1 lands inside its wick on %s when its edges add up to an odd pixel",
+  (_, rows, layer) => {
+    const was = devicePixelRatio;
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
+      // The middle at 100.6 px and the body from 97 to 104: half of 97 + 104 and the middle round apart.
+      const { el, chart } = internalsOf({
+        marks: [
+          candlestick({
+            x: rows(5.03),
+            open: rows(8),
+            high: rows(10),
+            low: rows(0.5),
+            close: rows(9),
+            width: 0.34,
+            color: RED,
+          }),
+        ],
+      });
+      const { px, py } = chart.row(lastMark(chart), 0)!;
+      expect(pixel(el, Math.floor(px), Math.floor(py), layer)).toEqual(RED_PIXEL);
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+    }
+  },
+);
 
 test.each([2, 20_000])('two of %i dots on one pixel are each reached by their row', n => {
   const { el, chart } = internalsOf({ marks: [pile(n)] });

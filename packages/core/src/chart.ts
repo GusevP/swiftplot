@@ -323,9 +323,13 @@ export function plot(el: HTMLElement, options: Options): Chart {
     root.style.width = o.width === undefined ? '100%' : `${o.width}px`;
     root.style.height = o.height === undefined ? '100%' : `${o.height}px`;
     // With no layout at all (jsdom, happy-dom), the host's own size in pixels, as the framework wrappers set it from
-    // width and height; a browser host measuring zero is hidden and stays so.
+    // width and height; a browser host measuring zero, even in a zero-width iframe, is hidden and stays so.
     const px = (s: string) =>
-      ctx === blank && !el.ownerDocument.documentElement.clientWidth && s.endsWith('px') ? parseFloat(s) : 0;
+      !el.ownerDocument.documentElement.clientWidth &&
+      !el.ownerDocument.documentElement.clientHeight &&
+      s.endsWith('px')
+        ? parseFloat(s)
+        : 0;
     const w = o.width ?? (root.clientWidth || px(el.style.width));
     const h = o.height ?? (root.clientHeight || px(el.style.height));
     if (w === W && h === H) return false;
