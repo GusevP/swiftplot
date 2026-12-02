@@ -100,19 +100,18 @@ const luminance = (rgb: number[]) =>
     return sum + k * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   }, 0);
 
-const ink = luminance(
-  light.text
-    .slice(1)
-    .split('')
-    .map(h => parseInt(h + h, 16) / 255),
-);
-
 /**
  * What a label inside a shape is written in, by the shape's colour painted at `opacity` over `surface`: white,
  * or the light theme's text where that has the higher contrast; undefined, the theme's text, for a shape with
  * no fill. Known per call.
  */
 export function inkOn(ctx: CanvasRenderingContext2D, surface: string) {
+  const ink = luminance(
+    light.text
+      .slice(1)
+      .split('')
+      .map(h => parseInt(h + h, 16) / 255),
+  );
   const known = new Map<string, string | undefined>();
   const judge = (color: string, opacity: number) => {
     // A colour the canvas cannot read, such as 'none', leaves the fill before it in place.
