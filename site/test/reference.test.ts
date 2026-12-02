@@ -458,7 +458,7 @@ describe('join()', () => {
     ]);
     expect(described('test-histogram', 'bar.x1')).toEqual(['One end of each bar along x, in data units.']);
     expect(described('test-candlesticks', 'tooltip.mode')).toEqual([
-      'Shows what is nearest the pointer, within 20 CSS pixels.',
+      'Shows what is nearest the pointer, within 20 CSS pixels, or a dot the pointer is inside.',
     ]);
   });
 });

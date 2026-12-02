@@ -13836,6 +13836,15 @@ test('a dot answers inside its ring and its fractional radius, and one of radius
   expect(chart.hit(160, 100, 20)).toMatchObject({ mark: { label: 'thin' }, row: 1, distance: 0 });
 });
 
+test('a ringed star answers on its painted ring tip, which reaches past its radius plus half the ring', () => {
+  const { chart } = internalsOf({
+    marks: [dots({ x: [5], y: [0.5], r: [30], ring: 8, shape: 'star', color: RED, label: 'star' })],
+  });
+  expect(chart.hit(100, 63, 20)).toMatchObject({ row: 0, distance: 37 });
+  expect(chart.hit(100, 61.5, 0)).toMatchObject({ row: 0, distance: 38.5 });
+  expect(chart.hit(100, 60, 20)).toBeNull();
+});
+
 test('under a window a dot centred just outside the plot answers on its painted part only', () => {
   const view = { x: [6, 10] as Span };
   const { el, chart } = internalsOf({

@@ -69,8 +69,8 @@ export function dots(o: DotsOptions): Mark {
   const buffers = new WeakMap<WebGL2RenderingContext, WebGLBuffer>();
   let reach = 0;
   for (let i = 0; i < n; i++) reach = Math.max(reach, r[i]!);
-  const rim = (o.ring ?? 0) / 2;
-  const overhang = reach + rim / near;
+  const rim = (o.ring ?? 0) / 2 / near;
+  const overhang = reach + rim;
 
   // ponytail: linear scan per pointer move, fine at 100k points; a grid index when it shows in a profile.
   const answers = ({
