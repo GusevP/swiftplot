@@ -171,6 +171,7 @@ export function fake<P>() {
     return {
       overlay: document.createElement('div'),
       update: (partial: Partial<P>) => void calls.update.push(partial),
+      refresh() {},
       destroy() {
         calls.destroy++;
         mark.remove();
@@ -196,6 +197,7 @@ export function failingOnB<P extends { label?: string }>() {
         c.update(partial);
         if (partial.label === 'B') throw new Error('B');
       },
+      refresh: () => c.refresh(),
       destroy: () => c.destroy(),
     };
   };

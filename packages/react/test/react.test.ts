@@ -1639,18 +1639,40 @@ test('a callback ref that exports the moment it gets the object exports the comm
   expect([R! < 120, G! < 120, B! > 200]).toEqual([true, true, true]);
 });
 
-test('the ref holds one symbol and no keys, and its function returns the host element, nothing with destroy', () => {
+test('the ref holds one symbol and refresh, and its function returns the host element, nothing with destroy', () => {
   const at = ref();
   const r = mount(
     h(LineChart<Row[]>, { ref: at, data: rows(() => 0.5), x: 'x', y: 'a', width: 100, height: 100 }),
   );
   const object = at.current!;
-  expect(Object.keys(object)).toEqual([]);
+  expect(Object.keys(object)).toEqual(['refresh']);
   const symbols = Object.getOwnPropertySymbols(object);
   expect(symbols).toEqual([Symbol.for('swiftplot.chart')]);
   const found = (object as unknown as Record<symbol, () => unknown>)[symbols[0]!]!();
   expect(found).toBe(r.el);
   expect(found).not.toHaveProperty('destroy');
+});
+
+test("ref.refresh() on a LineChart and on a Plot reads an ancestor's variables again, and does nothing once unmounted", () => {
+  for (const [C, props] of [
+    [LineChart<Row[]>, { data: rows(() => 0.5), x: 'x', y: 'a' }],
+    [Plot, { marks: [] }],
+  ] as const) {
+    const outer = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => outer.remove());
+    const at = ref();
+    const r = mount(
+      h(C as typeof Plot, { ref: at, width: 100, height: 100, ...props } as never),
+      outer.appendChild(document.createElement('div')),
+    );
+    outer.style.setProperty('--swiftplot-surface', '#fedcba');
+    expect(themeIn(r.el)).toBe(light);
+    at.current!.refresh();
+    expect(themeIn(r.el)).toEqual({ ...light, surface: '#fedcba' });
+    const kept = at.current!;
+    r.unmount();
+    expect(() => kept.refresh()).not.toThrow();
+  }
 });
 
 test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {

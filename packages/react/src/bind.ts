@@ -21,7 +21,7 @@ import { equal, fallback, plain } from 'swiftplot/charts';
 export type Mount<P> = (
   el: HTMLElement,
   props: P,
-) => { update(partial: Partial<P>): void; destroy(): void; readonly overlay: HTMLElement };
+) => { update(partial: Partial<P>): void; destroy(): void; refresh(): void; readonly overlay: HTMLElement };
 type Children = (layout: Layout, hover: Hover | null) => ReactNode;
 export type HostProps = {
   className?: string;
@@ -204,7 +204,11 @@ export function bind<P extends Sized>(chart: Mount<P>) {
     const [store] = useState(storeOf);
     const [overlay, setOverlay] = useState<HTMLElement>();
     const [handle] = useState(
-      () => ({ [KEY]: () => (bound.current.chart ? host.current : null) }) as unknown as ChartRef,
+      () =>
+        ({
+          [KEY]: () => (bound.current.chart ? host.current : null),
+          refresh: () => bound.current.chart?.refresh(),
+        }) as unknown as ChartRef,
     );
     const layoutTo = useCallback(
       (layout: Layout) => {

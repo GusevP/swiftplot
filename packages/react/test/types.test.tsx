@@ -244,6 +244,8 @@ test('types: every chart component takes a useRef<ChartRef>, whose current toBlo
   const App = () => {
     const ref = useRef<ChartRef>(null);
     expectTypeOf(ref.current).toEqualTypeOf<ChartRef | null>();
+    expectTypeOf<ChartRef['refresh']>().toEqualTypeOf<() => void>();
+    ref.current?.refresh();
     void toBlob(ref.current);
     // @ts-expect-error a plain object is not a ChartRef
     void toBlob({});

@@ -44,6 +44,11 @@ export type EasyChart<P> = {
   readonly chart: Chart;
   /** The chart's own overlay, the same element with its children when the chart is made again. */
   readonly overlay: HTMLElement;
+  /**
+   * Reads the element's styles again, for a change the chart cannot see, such as a class toggled on an ancestor:
+   * `'auto'`, the font and the `--swiftplot-*` variables. Repaints only if something changed; nothing after destroy().
+   */
+  refresh(): void;
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer'] as const;
@@ -338,6 +343,9 @@ export function create<P extends ControllerProps>(
       );
       const r = readSource(next);
       apply(next, changed || r !== read ? r : undefined);
+    },
+    refresh() {
+      if (!destroyed) themed.refresh();
     },
     destroy() {
       if (destroyed) return;

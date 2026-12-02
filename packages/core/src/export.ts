@@ -21,7 +21,11 @@ const KEY: unique symbol = Symbol.for('swiftplot.chart');
  * What the ref of a React or Vue chart component holds: hand it to `toBlob`.
  * The same object for the component's life, so it exports the chart live at the call, after any rebuild.
  */
-export type ChartRef = { readonly [KEY]: () => HTMLElement | null };
+export type ChartRef = {
+  readonly [KEY]: () => HTMLElement | null;
+  /** The mounted chart's `refresh()`: reads its element's styles again. Nothing while no chart is mounted. */
+  refresh(): void;
+};
 
 const MOST = 16384;
 const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;

@@ -96,6 +96,10 @@ const make = () =>
       return this.#easy ? this.#host! : null;
     }
 
+    refresh() {
+      this.#easy?.refresh();
+    }
+
     attributeChangedCallback(_name: string, _old: string | null, value: string | null) {
       // Before upgrade, a property and an attribute cannot be ordered: the property wins over the call upgrade queues.
       if (this.#upgrading) return void (this.#upgrading = false);

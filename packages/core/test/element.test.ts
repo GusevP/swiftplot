@@ -780,6 +780,24 @@ test('<swift-plot> takes the CSS variables set on an ancestor, through its shado
   expect((captures.get(inner(plain).firstElementChild!)!() as Internals).theme()).toBe(light);
 });
 
+test("<swift-plot>'s refresh() reads an ancestor's variables again, and does nothing before a spec or once removed", () => {
+  const outer = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => outer.remove());
+  define({ refreshed: lineChart });
+  const el = element(false);
+  expect(() => el.refresh()).not.toThrow();
+  outer.append(el);
+  expect(() => el.refresh()).not.toThrow();
+  el.spec = { chart: 'refreshed', props: base };
+  const theme = () => (captures.get(inner(el).firstElementChild!)!() as Internals).theme();
+  outer.style.setProperty('--swiftplot-surface', '#fedcba');
+  expect(theme()).toBe(light);
+  el.refresh();
+  expect(theme()).toEqual({ ...light, surface: '#fedcba' });
+  el.remove();
+  expect(() => el.refresh()).not.toThrow();
+});
+
 test("theme 'auto' follows .dark on <html> and reads again the page's CSS variables", async () => {
   styled(':root { --s: #00ff00 } :root.dark { --s: #0000ff }');
   const el = element();

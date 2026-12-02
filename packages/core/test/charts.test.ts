@@ -7381,6 +7381,130 @@ test('mounting reads the computed style of the element once, and a re-read by th
   c.destroy();
 });
 
+/** A rule of the page until the test ends. */
+const sheeted = (css: string) => {
+  const sheet = document.head.appendChild(document.createElement('style'));
+  sheet.textContent = css;
+  onTestFinished(() => sheet.remove());
+};
+const FRUIT = ['apple crumble', 'pears', 'quince jelly'];
+const widestOf = (family: string) => {
+  const pen = document.createElement('canvas').getContext('2d')!;
+  pen.font = `12px ${family}`;
+  return Math.max(...FRUIT.map(s => pen.measureText(s).width));
+};
+/** Lying bars with the fruit down the left, so the left margin is the widest fruit in the chart's font. */
+const fruitBars = (el: HTMLElement, props: object = {}) => {
+  const onLayout = vi.fn();
+  const c = barChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    horizontal: true,
+    data: FRUIT.map((f, i) => ({ f, v: i + 1, w: 3 - i })),
+    x: 'f',
+    y: ['v', 'w'],
+    onLayout,
+    ...props,
+  });
+  return { c, left: () => (onLayout.mock.lastCall![0] as Layout).margin.left };
+};
+const fruitText = (el: HTMLElement) => [...el.querySelectorAll('div')].find(d => d.textContent === 'pears')!;
+
+test('a class toggled on an ancestor changes the text family at once, and the colours, scheme, canvas and layout on refresh()', ({
+  skip,
+}) => {
+  if (Math.abs(widestOf('monospace') - widestOf('system-ui, sans-serif')) < 2)
+    return skip('monospace measures as system-ui here');
+  sheeted(
+    '.re-base { font-family: system-ui, sans-serif; color-scheme: light } .re-base.re-on { --swiftplot-text: #102030; color-scheme: dark; font-family: monospace }',
+  );
+  const el = under('');
+  el.parentElement!.className = 're-base';
+  const { c, left } = fruitBars(el);
+  const before = {
+    left: left(),
+    picture: drawn(el),
+    theme: internalsOf(c).theme(),
+    color: getComputedStyle(fruitText(el)).color,
+  };
+  expect(before.theme).toBe(light);
+  expect(shows(el, palette[1]!)).toBe(true);
+  el.parentElement!.classList.add('re-on');
+  expect(getComputedStyle(fruitText(el)).fontFamily).toBe('monospace');
+  expect(getComputedStyle(fruitText(el)).color).toBe(before.color);
+  expect([left(), drawn(el), internalsOf(c).theme()]).toEqual([before.left, before.picture, light]);
+  c.refresh();
+  expect(internalsOf(c).theme()).toEqual({ ...dark, text: '#102030' });
+  expect(getComputedStyle(fruitText(el)).color).toBe('rgb(16, 32, 48)');
+  expect([shows(el, paletteDark[1]!), shows(el, palette[1]!)]).toEqual([true, false]);
+  expect(left() - before.left).toBeCloseTo(widestOf('monospace') - widestOf('system-ui, sans-serif'), 0);
+  c.destroy();
+});
+
+test('refresh() takes each late change alone: the family, the size token, a palette variable and a var() colour', ({
+  skip,
+}) => {
+  if (Math.abs(widestOf('monospace') - widestOf('system-ui, sans-serif')) < 2)
+    return skip('monospace measures as system-ui here');
+  const grown = widestOf('monospace') - widestOf('system-ui, sans-serif');
+  const cases: [
+    prop: string,
+    value: string,
+    props: object,
+    changed: (el: HTMLElement, moved: number) => boolean,
+  ][] = [
+    ['font-family', 'monospace', {}, (_, moved) => Math.abs(moved - grown) <= 1],
+    ['--swiftplot-font-size', '14px', {}, el => getComputedStyle(el.firstElementChild!).fontSize === '14px'],
+    ['--swiftplot-color-1', '#ff00ff', {}, el => shows(el, '#ff00ff')],
+    ['--brand', '#ff00ff', { colors: ['var(--brand)'] }, el => shows(el, '#ff00ff')],
+  ];
+  for (const [prop, value, props, changed] of cases) {
+    const el = under('font-family: system-ui, sans-serif; --brand: #00ff00');
+    const { c, left } = fruitBars(el, props);
+    const was = [left(), drawn(el)];
+    el.parentElement!.style.setProperty(prop, value);
+    expect([prop, left(), drawn(el)]).toEqual([prop, ...was]);
+    c.refresh();
+    expect([
+      prop,
+      changed(el, left() - (was[0] as number)),
+      drawn(el) !== was[1] || left() !== was[0],
+    ]).toEqual([prop, true, true]);
+    c.destroy();
+  }
+});
+
+test('refresh() with nothing changed reads the computed style of the element once and builds and paints nothing', () => {
+  const el = under('--swiftplot-text: #102030; --swiftplot-color-1: #ff00ff');
+  const { c } = easy({ data: pair(), y: ['a', 'b'] }, el);
+  const spy = vi.spyOn(window, 'getComputedStyle');
+  const whys: string[] = [];
+  grabbed.onPaint((draw, why) => (whys.push(why), draw()));
+  const was = builds;
+  c.refresh();
+  expect(spy.mock.calls.filter(([e]) => e === el)).toHaveLength(1);
+  expect(builds).toBe(was);
+  expect(whys).toEqual([]);
+  c.destroy();
+  c.refresh();
+  expect(spy.mock.calls.filter(([e]) => e === el)).toHaveLength(1);
+});
+
+test.each(LOCALE_KINDS)(
+  '%s refreshes its theme from a variable set on an ancestor after mount',
+  (_, chart, props) => {
+    const el = under('');
+    const c = (chart as unknown as Loose)(el, { width: 300, height: 200, animate: false, ...props });
+    el.parentElement!.style.setProperty('--swiftplot-surface', '#fedcba');
+    expect(internalsOf(c).theme()).toBe(light);
+    c.refresh();
+    expect(internalsOf(c).theme()).toEqual({ ...light, surface: '#fedcba' });
+    c.destroy();
+    expect(() => c.refresh()).not.toThrow();
+  },
+);
+
 test("a theme object and a colors array are used as given whatever the variables say; 'dark' and 'auto' resolving dark start from the dark theme", () => {
   const css = `${BOXED}; --swiftplot-color-2: #ff00ff`;
   const own = { ...light, text: '#010101' };

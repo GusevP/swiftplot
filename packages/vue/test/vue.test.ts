@@ -2162,6 +2162,30 @@ test('a function ref that exports the moment it gets the object exports the comm
   expect([R! < 120, G! < 120, B! > 200]).toEqual([true, true, true]);
 });
 
+test("a template ref's refresh() on a LineChart and on a Plot reads an ancestor's variables again, and does nothing once unmounted", async () => {
+  for (const [C, props] of [
+    [LineChart, { data: rows(() => 0.5), x: 'x', y: 'a' }],
+    [Plot, { marks: [] }],
+  ] as const) {
+    const outer = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => outer.remove());
+    const at = shallowRef<ChartRef | null>(null);
+    const r = mount(
+      C,
+      () => ({ ref: at, width: 100, height: 100, ...props }),
+      outer.appendChild(document.createElement('div')),
+    );
+    await nextTick();
+    outer.style.setProperty('--swiftplot-surface', '#fedcba');
+    expect(themeIn(r.el)).toBe(light);
+    at.value!.refresh();
+    expect(themeIn(r.el)).toEqual({ ...light, surface: '#fedcba' });
+    const kept = at.value!;
+    r.unmount();
+    expect(() => kept.refresh()).not.toThrow();
+  }
+});
+
 test('a template ref still reads every declared prop, data among them', async () => {
   const at = shallowRef<Record<string, unknown> | null>(null);
   const data = rows(() => 0.5);

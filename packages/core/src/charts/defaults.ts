@@ -142,13 +142,13 @@ function overridden<T extends object>(base: T, set: [keyof T, string][], last: T
  * setting. One computed style of the element also gives the variables `--swiftplot-text`, `-muted`, `-grid`,
  * `-surface`, `-border` and `--swiftplot-color-1..8`, which replace those slots of the theme and the palette;
  * a Theme object is used as given. onChange fires, at most once a frame, when the root's or the body's attributes
- * change, whatever the prop, and when the system setting flips.
+ * change, whatever the prop, when the system setting flips, and at once on refresh().
  */
 export function themeOf(
   el: Element,
   prop: ThemeProp,
   onChange: (theme: Theme, palette: readonly string[]) => void,
-): { theme: Theme; palette: readonly string[]; dispose(): void } {
+): { theme: Theme; palette: readonly string[]; refresh(): void; dispose(): void } {
   const win = windowOf(el);
   const doc = el.ownerDocument;
   let mq: MediaQueryList | undefined;
@@ -205,6 +205,7 @@ export function themeOf(
   return {
     theme: theme!,
     palette: colors!,
+    refresh: listen,
     dispose: () => {
       watch.disconnect();
       win.cancelAnimationFrame?.(frame);
