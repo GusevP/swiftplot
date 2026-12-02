@@ -139,6 +139,18 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <BoxPlotChart data={[1, 2]} focused="a" />,
     // @ts-expect-error a chart of a single mark takes no focused
     <CandlestickChart data={rows} x="date" open="api" high="api" low="api" close="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <PieChart data={rows} value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <FunnelChart data={rows} value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <RadialBarChart data={rows} value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <SankeyChart data={[]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <TreemapChart data={[{ name: 'a', value: 1 }]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <SunburstChart data={[{ name: 'a', value: 1 }]} focused="a" />,
     <BarChart data={rows} x="date" y="api" color="note" />,
     <BarChart
       data={rows}

@@ -153,7 +153,7 @@ export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProp
   errorBars: null,
 })) as unknown as <D = undefined>(props: ScatterChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   label: null,
   value: null,
   inner: null,
@@ -164,14 +164,14 @@ export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>,
   strokeWidth: null,
 })) as unknown as <D = undefined>(props: PieChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const FunnelChart = /*#__PURE__*/ bind(funnelChart as Mount<FunnelProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   label: null,
   value: null,
   text: bool,
   fill: null,
 })) as unknown as <D = undefined>(props: FunnelChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const RadialBarChart = /*#__PURE__*/ bind(radialBarChart as Mount<RadialBarProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   label: null,
   value: null,
   max: null,
@@ -242,7 +242,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   dashFrom: null,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   source: null,
   target: null,
   value: null,
@@ -250,12 +250,12 @@ export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<u
   text: bool,
 })) as unknown as <D = undefined>(props: SankeyChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const TreemapChart = /*#__PURE__*/ bind(treemapChart as Mount<TreemapProps>, () => ({
-  ...base,
+  ...oneMark,
   text: bool,
   shade: null,
 })) as unknown as (props: TreemapChartProps & HostProps, ctx?: Context) => VNode;
 export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstProps>, () => ({
-  ...base,
+  ...oneMark,
   text: bool,
   shade: null,
 })) as unknown as (props: SunburstChartProps & HostProps, ctx?: Context) => VNode;

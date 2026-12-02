@@ -209,8 +209,10 @@ export type Base = {
   onHover?: Options['onHover'];
 };
 
+/** The props of a chart of a single mark, which takes no `focused`. */
+type Unfocused = Omit<Base, 'focused'>;
 /** The props of a chart that draws one colour, or none, which take `colors` as a list only and no `focused`. */
-type Uncoloured = Omit<Base, 'colors' | 'focused'>;
+type Uncoloured = Omit<Unfocused, 'colors'>;
 
 type Name<T> = keyof T & string;
 type OneOrMore<T> = T | readonly T[];
@@ -399,7 +401,7 @@ export type ScatterProps<D> = {
     errorBars?: ErrorBarsOn<SeriesField<D>>;
   };
 
-export type PartRowProps<R> = Base & {
+export type PartRowProps<R> = Unfocused & {
   /** Row objects, one part each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
   /** The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out. */
@@ -407,7 +409,7 @@ export type PartRowProps<R> = Base & {
   /** The field of numbers the parts stand for, by name or accessor; the only number field when left out. */
   value?: YField<R>;
 };
-export type PartColumnProps<C> = Base & {
+export type PartColumnProps<C> = Unfocused & {
   /** An object of columns, arrays or typed arrays of one length, a part per index; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column that names each part; the first text column when left out. */
@@ -416,17 +418,17 @@ export type PartColumnProps<C> = Base & {
   value?: NumberColumn<C>;
 };
 type PositionalPart = { label?: never; value?: never };
-export type PartNumberProps = Base &
+export type PartNumberProps = Unfocused &
   PositionalPart & {
     /** Numbers, one unnamed part each; missing, null or empty draws an empty frame. */
     data?: ArrayLike<number | null | undefined> | null;
   };
-export type PartPairProps = Base &
+export type PartPairProps = Unfocused &
   PositionalPart & {
     /** `[label, value]` pairs, one part each; a row of any other length throws. */
     data?: readonly (readonly unknown[])[] | null;
   };
-type LoosePartProps = Base & { data?: null; label?: string; value?: string };
+type LoosePartProps = Unfocused & { data?: null; label?: string; value?: string };
 
 export type PartProps<D> = { data?: D | null } & (0 extends 1 & D
   ? LoosePartProps
@@ -789,7 +791,7 @@ export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D
         ? ComboColumnProps<D>
         : LooseComboProps);
 
-type SankeyBase = Base & {
+type SankeyBase = Unfocused & {
   /** The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
   colors?: PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
@@ -836,7 +838,7 @@ export type SankeyProps<D> = { data?: D | null } & (0 extends 1 & D
         ? SankeyColumnProps<D>
         : LooseSankeyProps);
 
-type TreeProps = Base & {
+type TreeProps = Unfocused & {
   /** A root `{ name, value, children }`, or a list of roots, where only a node without children counts by its value; missing, null or empty draws an empty frame. */
   data?: Nested | readonly Nested[] | null;
   /** A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */
