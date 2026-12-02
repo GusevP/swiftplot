@@ -1681,17 +1681,17 @@ export function plot(el: HTMLElement, options: Options): Chart {
 
   const handle: Chart = {
     update(partial) {
+      const next = { ...o, ...partial };
+      checked(next);
       const given = partial.theme ?? light;
       const fresh = 'theme' in partial && given !== (o.theme ?? light);
       const refonted = fresh && refont();
       const restyled = fresh && (refonted || !same(given, taken) || reread());
       const keys = Object.keys(partial).filter(k => k !== 'theme' || restyled);
       if (!keys.length && 'theme' in partial) {
-        o = { ...o, ...partial };
+        o = next;
         return;
       }
-      const next = { ...o, ...partial };
-      checked(next);
       if (!keys.length || !keys.every(k => LIGHT.has(k))) letGo();
       const prev = o;
       o = next;

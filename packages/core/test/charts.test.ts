@@ -8760,6 +8760,59 @@ test('a histogram bin, a box plot group, a treemap and a sunburst node give no s
   }
 });
 
+test('onHover gives the new source when new data moves the row under a pointer at rest and leaves its dot as drawn', () => {
+  type Row = { s?: string; x: number; y: number };
+  const cases: { props: { series?: 's' }; before: Row[]; after: Row[] }[] = [
+    {
+      props: {},
+      before: [
+        { x: 0, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      after: [
+        { x: Number.NaN, y: 5 },
+        { x: 0, y: 0 },
+        { x: 10, y: 10 },
+      ],
+    },
+    {
+      props: { series: 's' },
+      before: [
+        { s: 'a', x: 0, y: 0 },
+        { s: 'a', x: 10, y: 10 },
+        { s: 'b', x: 5, y: 5 },
+      ],
+      after: [
+        { s: 'a', x: 0, y: 0 },
+        { s: 'b', x: 5, y: 5 },
+        { s: 'a', x: 10, y: 10 },
+      ],
+    },
+  ];
+  for (const { props, before, after } of cases) {
+    const el = host();
+    const onHover = vi.fn();
+    const c = scatterChart(el, {
+      data: before,
+      x: 'x',
+      y: 'y',
+      ...props,
+      ...BOX,
+      ...DOMAINS,
+      colors: [RED, BLUE],
+      legend: false,
+      onHover,
+    });
+    hover(el, 99, 1);
+    expect(onHover.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 1 });
+    const calls = onHover.mock.calls.length;
+    c.update({ data: after });
+    expect(onHover.mock.calls.length).toBe(calls + 1);
+    expect(onHover.mock.lastCall![0].hit).toMatchObject({ x: 10, y: 10, source: 2 });
+    expect(after[onHover.mock.lastCall![0].hit.source]).toMatchObject({ x: 10, y: 10 });
+  }
+});
+
 test('a row the data does not have gives no source, and spec() passes onClick and onHover as given', () => {
   let answer: number | undefined;
   const build: Build<ControllerProps & { data: number[] }> = (_, { theme }) => ({

@@ -136,6 +136,8 @@ export function create<P extends ControllerProps>(
   let applying = false;
   let pending: { layout?: Layout; hover?: Hover | null } = {};
   let hovered = false;
+  let shown: Hover | null = null;
+  let told: number | undefined;
   const sourced = <H extends { mark: Mark; row?: number }>(hit: H): H => {
     const at = hit.row === undefined ? undefined : built.rowOf?.(hit.mark, hit.row);
     return at !== undefined && Number.isInteger(at) && at >= 0 && at < read!.source.length
@@ -144,7 +146,10 @@ export function create<P extends ControllerProps>(
   };
   const tell = (hover: Hover | null) => {
     hovered = !!hover;
-    props.onHover?.(hover?.hit ? { ...hover, hit: sourced(hover.hit) } : hover);
+    shown = hover;
+    const hit = hover?.hit && sourced(hover.hit);
+    told = hit?.source;
+    props.onHover?.(hit ? { ...hover, hit } : hover);
   };
   const onClick: NonNullable<Options['onClick']> = (hit, at) => props.onClick?.(hit && sourced(hit), at);
   const onLayout = (layout: Layout) => {
@@ -327,6 +332,9 @@ export function create<P extends ControllerProps>(
     }
     commit(Object.assign(kept, partial));
     if (partial.view) remember(partial.view as { x?: Span; y?: Span });
+    // The core sees no new hover when the rows only moved within data; their source still changed.
+    if (r && shown?.hit && pending.hover === undefined && sourced(shown.hit).source !== told)
+      pending.hover = shown;
   }
 
   return {

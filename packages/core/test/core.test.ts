@@ -15176,6 +15176,78 @@ test('an upright bar label at 24px gets its whole box above the plot from the au
   expect(top({ top: 10, right: 0, bottom: 0, left: 0 })).toMatchObject({ top: 10, color: WHITE_TEXT });
 });
 
+test('an update that fails validation leaves the font as it was, and an equal theme then applies a size changed meanwhile', () => {
+  const opts: Options = {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [],
+  };
+  const placed = (el: HTMLElement) => textLeaves(el).map(e => [e.textContent, e.style.top, e.style.left]);
+  const el = inFamily(UI);
+  const chart = plot(el, opts);
+  const root = el.firstElementChild as HTMLElement;
+  const at12 = placed(el);
+  el.style.setProperty('--swiftplot-font-size', '24px');
+  expect(() => chart.update({ theme: { ...light }, x: { domain: [0, 10], label: '', rotate: 120 } })).toThrow(
+    /rotate takes -90 to 90/,
+  );
+  expect(root.style.fontSize).toBe('12px');
+  expect(placed(el)).toEqual(at12);
+  chart.update({ theme: { ...light } });
+  expect(root.style.fontSize).toBe('24px');
+  const fresh = inFamily(UI, '--swiftplot-font-size: 24px');
+  plot(fresh, opts);
+  expect(placed(el)).toEqual(placed(fresh));
+  expect(placed(el)).not.toEqual(at12);
+});
+
+test('legend rows grow with --swiftplot-font-size, set at the start or later, so entries are not cut and the plot starts below them', () => {
+  const el = inFamily(UI);
+  let chart!: Internals;
+  const named = (label: string) => line({ x: [0, 10], y: [0.5, 0.5], color: RED, label });
+  const shown = plot(el, {
+    ...frame,
+    width: 300,
+    height: 300,
+    marks: [named('Ågjy'), named('Qpq')],
+    use: [legend(), c => ((chart = c), { destroy() {} })],
+  });
+  const fits = (rows: number) => {
+    const items = [...el.querySelectorAll('span')].filter(s => s.children.length);
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      const [box, row] = [item.getBoundingClientRect(), item.parentElement!.getBoundingClientRect()];
+      expect(box.top).toBeGreaterThanOrEqual(row.top);
+      expect(box.bottom).toBeLessThanOrEqual(row.bottom);
+      expect(row.height).toBe(rows - 4);
+      expect(chart.margin().top).toBeGreaterThanOrEqual(row.bottom - el.getBoundingClientRect().top);
+    }
+    expect(chart.margin().top).toBe(rows);
+  };
+  fits(24);
+  el.style.setProperty('--swiftplot-font-size', '24px');
+  shown.update({ theme: { ...light } });
+  fits(44);
+  const big = inFamily(UI, '--swiftplot-font-size: 32px');
+  plot(big, {
+    ...frame,
+    width: 300,
+    height: 300,
+    marks: [named('Ågjy')],
+    use: [legend(), c => ((chart = c), { destroy() {} })],
+  });
+  const item = [...big.querySelectorAll('span')].find(s => s.children.length)!;
+  const [box, row] = [item.getBoundingClientRect(), item.parentElement!.getBoundingClientRect()];
+  expect([box.top >= row.top, box.bottom <= row.bottom, row.height]).toEqual([
+    true,
+    true,
+    expect.closeTo((20 * 32) / 12, 1),
+  ]);
+  expect(chart.margin().top).toBe((20 * 32) / 12 + 4);
+});
+
 test('--swiftplot-font-size takes only a CSS px length, its unit in any case', () => {
   const size = (token: string) =>
     fontFrom({ getPropertyValue: () => token, fontFamily: UI } as unknown as CSSStyleDeclaration).size;
