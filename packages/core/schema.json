@@ -3070,6 +3070,10 @@
               },
               "required": ["low", "high"],
               "additionalProperties": false
+            },
+            "color": {
+              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend.",
+              "type": "string"
             }
           }
         },
@@ -3279,6 +3283,10 @@
               },
               "required": ["low", "high"],
               "additionalProperties": false
+            },
+            "color": {
+              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend.",
+              "type": "string"
             }
           }
         },

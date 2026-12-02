@@ -345,6 +345,8 @@ export type BarProps<D> = Props<D> &
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. */
     errorBars?: ErrorBars<SeriesField<D>>;
+    /** Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend. */
+    color?: ColorField<D>;
     /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`. @default false */
     horizontal?: boolean;
     /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
@@ -352,6 +354,18 @@ export type BarProps<D> = Props<D> &
     /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | YAxisProps;
   };
+/** A field of CSS colours, or an accessor given the row and its index in `data` that returns one. */
+type ColorField<D> = 0 extends 1 & D
+  ? string
+  : [D] extends [ArrayLike<number | null | undefined>]
+    ? never
+    : [D] extends [readonly (readonly unknown[])[]]
+      ? never
+      : [D] extends [readonly (infer R)[]]
+        ? NumberKey<R, string> | ((row: R, index: number) => string | null | undefined)
+        : [D] extends [Record<string, ArrayLike<unknown>>]
+          ? NumberColumn<D, string>
+          : string;
 type NotNumbersOrText<D> = [D] extends [readonly (infer R)[]]
   ? Exclude<Name<R>, NumberKey<R, number | string>>
   : [D] extends [Record<string, ArrayLike<unknown>>]

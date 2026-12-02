@@ -10,6 +10,8 @@ export type FieldProps<R> = {
   series?: Field<R>;
   r?: number | Field<R>;
   errorBars?: { low: Field<R>; high: Field<R>; axis?: 'x' | 'y' };
+  /** A bar's colour per row: a field of CSS colours, or an accessor that returns one. */
+  color?: Field<R>;
   xAxis?: false | { utc?: boolean };
   /** The prop each field of y and then of y2 came from, where it is not those; nothing is then guessed for y. */
   roles?: readonly string[];
@@ -24,6 +26,8 @@ export type Series = {
   r?: Col;
   low?: Col;
   high?: Col;
+  /** Each row's own colour, where it has one. */
+  colors?: (string | undefined)[];
   yAxis?: 'y2';
   /** The row of the data each row comes from; NaN where none does. */
   rows: Col;
@@ -221,6 +225,7 @@ export function assign<R>(
     ['r', r],
     ['errorBars.low', p.errorBars?.low],
     ['errorBars.high', p.errorBars?.high],
+    ['color', p.color],
   ];
   const pool = check(roles, [
     ...(family === 'scatter' ? [] : ['y']),
@@ -292,6 +297,12 @@ export function assign<R>(
     low: numeric(p.errorBars.low, 'errorBars.low').values,
     high: numeric(p.errorBars.high, 'errorBars.high').values,
   };
+  const paint = p.color === undefined ? undefined : read(p.color, 'the accessor color', 'color');
+  if (paint && paint.kind !== 'text' && Array.from(paint.values).some(v => Number.isFinite(v)))
+    fail(
+      `${typeof p.color === 'string' ? `color ${quote(p.color)}` : 'the accessor color'} is ${paint.kind}, not CSS colours as text`,
+      'color as a field of CSS colours',
+    );
   const xColumn =
     x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: (p.xAxis || {}).utc ?? true });
   if (along === 'x' && xColumn?.kind !== 'number')
@@ -310,6 +321,7 @@ export function assign<R>(
     y: at(y, rows),
     ...(rColumn && { r: at(rColumn, rows) }),
     ...(bounds && { low: at(bounds.low, rows), high: at(bounds.high, rows) }),
+    ...(paint && { colors: rows.map(i => paint.categories?.[paint.values[i]!]) }),
   });
 
   let out: Series[];

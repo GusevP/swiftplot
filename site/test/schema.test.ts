@@ -90,6 +90,22 @@ describe('schema.json', () => {
     });
   });
 
+  test('takes a colour per bar as a field name on bar only', () => {
+    const colorOf = (kind: string) =>
+      (at(`$defs/${kind}/anyOf`) as { properties: Record<string, unknown> }[]).map(s => s.properties.color);
+    // Rows and columns name a field; numbers and pairs have none.
+    expect(colorOf('bar')).toEqual([
+      expect.objectContaining({ type: 'string' }),
+      expect.objectContaining({ type: 'string' }),
+      undefined,
+      undefined,
+    ]);
+    for (const kind of ['line', 'area', 'scatter', 'combo']) {
+      expect(at(`$defs/${kind}/properties`)).not.toHaveProperty('color');
+      expect(colorOf(kind).filter(Boolean)).toEqual([]);
+    }
+  });
+
   test('holds the props added in 0.8', () => {
     expect(at('$defs/line/properties/yAxis/anyOf/0')).toEqual({ const: false });
     expect(at('$defs/heatmap/properties/xAxis/anyOf/0')).toEqual({ const: false });

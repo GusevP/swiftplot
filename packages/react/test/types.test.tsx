@@ -131,6 +131,23 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
     // @ts-expect-error a histogram has one colour
     <HistogramChart data={[1, 2]} colors={{ a: '#f00' }} />,
+    <BarChart data={rows} x="date" y="api" color="note" />,
+    <BarChart
+      data={rows}
+      x="date"
+      y="api"
+      color={(d, i) => {
+        expectTypeOf(d).toEqualTypeOf<Row>();
+        return i ? d.note : undefined;
+      }}
+    />,
+    <BarChart data={{ c: ['a'], v: [1], ink: ['#f00'] }} x="c" y="v" color="ink" />,
+    // @ts-expect-error a colour is text, not numbers
+    <BarChart data={rows} x="date" y="api" color="api" />,
+    // @ts-expect-error a number array has no field of colours
+    <BarChart data={[1, 2]} color="value" />,
+    // @ts-expect-error a colour per bar is the bar chart's
+    <LineChart data={rows} color="note" />,
   ];
   expectTypeOf(elements).toBeArray();
 });

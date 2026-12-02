@@ -125,6 +125,7 @@ Every chart takes:
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
 | `text` | `boolean \| (value, source) => string` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none |
+| `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. With one `y`, no `y2`, `series` or `stack`; adds nothing to the legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
 | `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it |
@@ -386,6 +387,8 @@ the fields with their kinds and says which prop to pass.
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `grid takes true, false, 'x', 'y' or 'both'` | another string as `grid`, on a chart or on `plot()` | pass one of those |
+| bar | `color takes one y, without series or stack` | `color` with several `y`, `y2`, `series` or `stack` | leave out `color`, or colour the series with `colors` |
+| bar | `not CSS colours as text` | a `color` field or accessor of numbers or dates | name a field of CSS colours |
 | histogram, box plot, candlestick, heatmap | `colors by id does not apply` | `colors` as an object on a chart of one colour, or on a heatmap, whose colours come from `color` | pass a list |
 | pie | `strokeWidth takes 0 or more` | a negative or infinite `strokeWidth`, or one that is not a number | pass 0 or more |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |

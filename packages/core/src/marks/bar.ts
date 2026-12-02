@@ -23,6 +23,8 @@ export type BarOptions = Common & {
   text?: (i: number, value: number) => string;
   /** Lays the bars down: x holds the values, and with `stack` or `dodge`, y holds the categories. @default false */
   horizontal?: boolean;
+  /** A CSS colour per row, in place of `color`; a list of another length throws. A `fill` colour still wins over it. */
+  colors?: readonly string[];
 } & (
     | ((
         | {
@@ -77,6 +79,7 @@ type Arranged = Common & {
   width?: number;
   text?: BarOptions['text'];
   horizontal?: boolean;
+  colors?: BarOptions['colors'];
 };
 
 /** `on`: for a stack, the member each row's label ends in, by index into `members`. */
@@ -88,9 +91,9 @@ type Said = {
   on?: { k: Uint32Array; members: BarOptions[] };
 };
 
-/** What a label inside a bar is read against: its solid fill, else its colour, at the mark's opacity. */
-const ground = (o: BarOptions | Arranged): Ground => [
-  'fill' in o && typeof o.fill === 'string' ? o.fill : o.color,
+/** What a label inside a bar is read against: its solid fill, else its row's colour, at the mark's opacity. */
+const ground = (o: BarOptions | Arranged, i: number): Ground => [
+  'fill' in o && typeof o.fill === 'string' ? o.fill : (o.colors?.[i] ?? o.color),
   o.alpha ?? 1,
 ];
 type Ground = [color: string, opacity: number];
@@ -172,9 +175,10 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
   return box;
 }
 
-function rects(box: Float64Array) {
+function rects(box: Float64Array, rows: readonly number[] | undefined) {
   const path = new Path();
-  for (let j = 0; j < box.length; j += 4) {
+  for (let k = 0, n = rows ? rows.length : box.length / 4; k < n; k++) {
+    const j = (rows ? rows[k]! : k) * 4;
     path.rect(box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!);
   }
   return path;
@@ -197,10 +201,26 @@ export function bar(o: BarOptions): Mark {
 }
 
 function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
-  const { color, alpha = 1 } = o;
+  const { color, colors, alpha = 1 } = o;
   const own = bounds(o);
   const { x1, x2, y2 } = own;
   const n = x2.length;
+  if (colors && colors.length !== n)
+    throw new RangeError(`colors takes one colour per bar: ${colors.length} for ${n} bars`);
+  const shade = (i: number) => (colors ? colors[i]! : color);
+  // The rows of each colour, in order of first appearance; every row in one without `colors`.
+  const groups = new Map<string, number[] | undefined>(colors ? [] : [[color, undefined]]);
+  // ponytail: WebGL draws a run of rows of one colour at a time, so alternating colours are a draw per bar; a colour attribute would make it one.
+  const runs: [from: number, count: number, color: string][] = colors ? [] : [[0, n, color]];
+  for (let i = 0; colors && i < n; i++) {
+    const c = colors[i]!;
+    const rows = groups.get(c);
+    if (rows) rows.push(i);
+    else groups.set(c, [i]);
+    const last = runs.at(-1);
+    if (last?.[2] === c) last[1]++;
+    else runs.push([i, 1, c]);
+  }
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   // The gap comes off a bar's thickness: its width, or its height when it lies down.
@@ -263,7 +283,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           y,
           text,
           align: inner === out > 0 ? 'end' : 'start',
-          color: inner && room ? inked(...ground(m)) : undefined,
+          color: inner && room ? inked(...ground(m, i)) : undefined,
           priority: v,
         });
       } else {
@@ -278,7 +298,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           x,
           y: off ? end + out * half : y,
           text,
-          color: off && room ? inked(...ground(m)) : undefined,
+          color: off && room ? inked(...ground(m, i)) : undefined,
           priority: v,
         });
       }
@@ -296,12 +316,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const grounded = ((flat ? x1 : own.y1)?.[i] ?? 0) === 0;
     path.roundRect(l, t, w, h, grounded ? (flat ? along : up) : r);
   };
-  const shaped = (box: Float64Array, view: View) => {
-    if (!corner) return rects(box);
-    const path = new Path();
-    for (let i = 0; i < n; i++) trace(path, box, i, view);
-    return path;
-  };
+  const shaped = (box: Float64Array, view: View): [string, Path2D][] =>
+    [...groups].map(([c, rows]) => {
+      if (!corner) return [c, rects(box, rows)];
+      const path = new Path();
+      for (let k = 0, m = rows ? rows.length : n; k < m; k++) trace(path, box, rows ? rows[k]! : k, view);
+      return [c, path];
+    });
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
   const upright = blended?.toward === 'down' || blended?.toward === 'up';
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
@@ -309,15 +330,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   // single x or laid down with `horizontal`.
   const report = (i: number, distance: number): Hit => {
     const y1i = own.y1 ? own.y1[i]! : 0;
+    const extra = { ...(value && { value: value[i]! }), ...(colors && { color: colors[i]! }) };
     return o.horizontal || 'x' in o
-      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...(value && { value: value[i]! }) }
-      : {
-          x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2,
-          y: y2[i]!,
-          distance,
-          row: i,
-          ...(value && { value: value[i]! }),
-        };
+      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...extra }
+      : { x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2, y: y2[i]!, distance, row: i, ...extra };
   };
   const answers = (view: View, boxed: () => Float64Array): Pick<Prepared, 'hit' | 'row' | 'labels'> => ({
     labels: said && labelled(view, boxed()),
@@ -346,7 +362,14 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const { ctx } = view;
       const box = laid(own, view);
       const full = shaped(box, view);
-      const ink = painter(ctx, o.fill, color);
+      const inks = new Map([...groups.keys()].map(c => [c, painter(ctx, o.fill, c)]));
+      const ink = (i: number) => inks.get(shade(i))!;
+      const fill = (made: [string, Path2D][]) => {
+        for (const [c, path] of made) {
+          ctx.fillStyle = inks.get(c)!([]);
+          ctx.fill(path);
+        }
+      };
       let path = full;
       // What is drawn now, which during a move is not yet `box`; hit() keeps answering for `box`.
       let shown = box;
@@ -360,17 +383,17 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         paint(k, row, rest = 1) {
           for (let i = 0, j = 0; blended && i < n; i++, j += 4) {
             ctx.globalAlpha = alpha * k * (row === undefined || row >= n || row === i ? 1 : rest);
-            ctx.fillStyle = ink([...shown.subarray(j, j + 4)], 'y' in o ? view.oy : undefined);
+            ctx.fillStyle = ink(i)([...shown.subarray(j, j + 4)], 'y' in o ? view.oy : undefined);
             ctx.beginPath();
             trace(ctx, shown, i, view);
             ctx.fill();
           }
           if (blended) return;
-          ctx.fillStyle = ink([]);
           ctx.globalAlpha = alpha * k;
-          if (row === undefined || row >= n) return ctx.fill(path);
+          if (row === undefined || row >= n) return fill(path);
           const one = new Path();
           trace(one, shown, row, view);
+          ctx.fillStyle = ink(row)([]);
           ctx.fill(one);
           // The rest is drawn through a hole where that bar is, so it is not painted twice.
           const around = new Path(one);
@@ -378,7 +401,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           ctx.save();
           ctx.clip(around, 'evenodd');
           ctx.globalAlpha = alpha * k * rest;
-          ctx.fill(path);
+          fill(path);
           ctx.restore();
         },
         select(rows, outline) {
@@ -386,7 +409,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             const one = new Path();
             trace(one, shown, i, view);
             ctx.globalAlpha = alpha;
-            ctx.fillStyle = ink([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);
+            ctx.fillStyle = ink(i)([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);
             ctx.fill(one);
             ctx.save();
             ctx.clip(one);
@@ -414,12 +437,23 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       under: true,
       prepare(view, { gl }) {
         const based = upright && 'y' in o;
-        const blend: Blend | undefined = blended && {
-          stops: stops(view.ctx, blended, color, based),
-          upright,
-          based,
+        const pens = new Map(
+          [...groups.keys()].map(c => {
+            const blend: Blend | undefined = blended && {
+              stops: stops(view.ctx, blended, c, based),
+              upright,
+              based,
+            };
+            return [c, rows.on(view, gl, typeof o.fill === 'string' ? o.fill : c, 0, blend)];
+          }),
+        );
+        const { once } = pens.values().next().value ?? rows.on(view, gl, color);
+        const draw = (part: Part, strength: number, from: number, count: number) => {
+          for (const [at, length, c] of runs) {
+            const [a, b] = [Math.max(from, at), Math.min(from + count, at + length)];
+            if (a < b) pens.get(c)!.draw(part, strength, a, b - a);
+          }
         };
-        const { draw, once } = rows.on(view, gl, typeof o.fill === 'string' ? o.fill : color, 0, blend);
         let box: Float64Array | undefined;
         // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.
         const [gx, gy] = gaps(view.dpr);

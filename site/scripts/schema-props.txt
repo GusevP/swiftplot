@@ -36,6 +36,7 @@ errorBars line bar scatter
 stack area bar combo
 cumulative line area bar histogram combo
 horizontal bar
+color bar
 shape scatter
 shapes scatter
 r scatter

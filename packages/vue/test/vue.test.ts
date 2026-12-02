@@ -1062,6 +1062,32 @@ test('PieChart takes stroke and strokeWidth as props, and outlines its slices wi
   expect(pie.el.querySelector('[stroke], [stroke-width], [strokewidth]')).toBeNull();
 });
 
+test("BarChart takes color as a prop and redraws each bar in its row's colour", async () => {
+  const inked = ref(false);
+  const data = [
+    { c: 'a', v: 1, ink: '#0000ff' },
+    { c: 'b', v: 1, ink: '#00ff00' },
+  ];
+  const bars = mount(BarChart, () => ({
+    data: inked.value ? data : data.map(({ c, v }) => ({ c, v })),
+    x: 'c',
+    y: 'v',
+    width: 100,
+    height: 100,
+    legend: false,
+    ...look,
+    ...(inked.value && { color: 'ink' }),
+  }));
+  expect(red(pixel(bars.el, 25, 95))).toBe(true);
+  inked.value = true;
+  await nextTick();
+  expect([pixel(bars.el, 25, 95), pixel(bars.el, 75, 95)]).toEqual([
+    [0, 0, 255, 255],
+    [0, 255, 0, 255],
+  ]);
+  expect(bars.el.querySelector('[color]')).toBeNull();
+});
+
 test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes, and redraw with them', async () => {
   const data = rows(x => x / 10);
   const lined = ref<Record<string, unknown>>({});

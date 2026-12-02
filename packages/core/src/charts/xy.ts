@@ -326,6 +326,7 @@ export function xy(
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
     const spread = kind === 'area' ? undefined : p.errorBars;
+    const color = kind === 'bar' ? p.color : undefined;
     const assigned = memo(
       'fields',
       [
@@ -338,12 +339,13 @@ export function xy(
         spread?.low,
         spread?.high,
         spread?.axis,
+        color,
         ...keysOf(p.y2),
       ],
       () =>
         assign(
           s,
-          { ...p, errorBars: spread, xAxis: { utc } },
+          { ...p, errorBars: spread, color, xAxis: { utc } },
           scatter ? 'scatter' : 'xy',
           name,
           kind === 'bar',
@@ -357,6 +359,15 @@ export function xy(
       );
     if (spread && stacked && assigned.ys.length > 1)
       throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
+    if (
+      color !== undefined &&
+      (p.series !== undefined ||
+        stacked ||
+        Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1)
+    )
+      throw new Error(
+        `${name}: color takes one y, without series or stack. Leave out color, or pass colors for the series.`,
+      );
     if (stacked && new Set(assigned.ys.filter((_, i) => barred(i)).map(r => r.yAxis)).size > 1)
       throw new Error(
         `${name}: stack does not apply to bars on both y and y2. Leave out stack or ${kind === 'bar' ? 'y2' : 'y2Bars'}.`,
@@ -554,6 +565,7 @@ export function xy(
             group: r.name,
             ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
             color: colors[i]!,
+            ...(r.colors && { colors: r.colors.map(c => c ?? colors[i]!) }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),

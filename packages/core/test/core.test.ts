@@ -16707,3 +16707,173 @@ test('update() with a new theme object reads the font again and lays out in it; 
   );
   expect(getComputedStyle(el.firstElementChild!).fontSize).toBe('14px');
 });
+
+const hueOf = ([r, g, b, a]: number[]) => {
+  const [top, rest] = [Math.max(r!, g!, b!), r! + g! + b! - Math.max(r!, g!, b!)];
+  if (a! < 100 || top - rest / 2 < 150) return String([r, g, b, a]);
+  return top === r ? 'red' : top === g ? 'green' : 'blue';
+};
+
+test.each([
+  ['canvas', false],
+  ['WebGL', true],
+])(
+  "bar colors fill each bar in its row's colour on the %s, upright and lying, square, rounded and blended",
+  (_, gl) => {
+    const nth = +gl;
+    const n = gl ? 10_000 : 3;
+    // Above the WebGL threshold the colours alternate, a run of one row each.
+    const colors = Array.from({ length: n }, (_, i) => (i === 2 ? 'var(--c)' : i % 2 ? BLUE : RED));
+    const column = (...first: number[]) => (gl ? padded(...first) : first);
+    for (const look of [{}, { radius: 4 }, { fill: gradient(1, 0.6) }] as Partial<BarOptions>[])
+      for (const lying of [false, true]) {
+        const el = varHost({ '--c': GREEN });
+        const at = lying
+          ? {
+              x: column(10, 10, 10),
+              y1: column(0.05, 0.4, 0.7),
+              y2: column(0.25, 0.6, 0.95),
+              horizontal: true,
+            }
+          : { x1: column(1, 4, 7), x2: column(3, 6, 9), y: column(1, 1, 1) };
+        plot(el, { ...frame, marks: [bar({ ...at, ...look, color: RED, colors } as BarOptions)] });
+        expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+        const spots = lying
+          ? [
+              [50, 85],
+              [50, 50],
+              [50, 17],
+            ]
+          : [
+              [20, 50],
+              [50, 50],
+              [80, 50],
+            ];
+        expect([look, lying, spots.map(([x, y]) => hueOf(pixel(el, x!, y!, nth)))]).toEqual([
+          look,
+          lying,
+          ['red', 'blue', 'green'],
+        ]);
+      }
+  },
+);
+
+test.each([
+  ['canvas', 3, 0],
+  ['WebGL', 10_000, 1],
+])(
+  'hovering a bar of many colours on the %s dims the rest; the hit and the tooltip carry its colour',
+  (_, n, nth) => {
+    const el = varHost({ '--c': GREEN });
+    const colors = Array.from({ length: n }, (_, i) => (i === 2 ? 'var(--c)' : i % 2 ? BLUE : RED));
+    const column = (...first: number[]) => (n > 3 ? padded(...first) : first);
+    let chart!: Internals;
+    plot(el, {
+      ...frame,
+      dim: 0.2,
+      marks: [bar({ x1: column(1, 4, 7), x2: column(3, 6, 9), y: column(1, 1, 1), color: RED, colors })],
+      use: [
+        tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` }),
+        c => ((chart = c), { destroy() {} }),
+      ],
+    });
+    expect(chart.hit(50, 50, 0)).toMatchObject({ row: 1, color: BLUE });
+    expect(chart.hit(80, 50, 0)).toMatchObject({ row: 2, color: 'var(--c)' });
+    hover(el, 80, 50);
+    const row = [...el.querySelectorAll('div')].find(d => d.textContent === 'row 2' && !d.children.length)!;
+    expect(row.style.color).toBe('rgb(0, 255, 0)');
+    expect(hueOf(pixel(el, 80, 50, nth))).toBe('green');
+    // Read below the pointer, where the tooltip does not cover the bars.
+    expect(pixel(el, 20, 90, nth)[3]).toBeLessThan(100);
+    expect(pixel(el, 50, 90, nth)[3]).toBeLessThan(100);
+    hover(el, 50, 50);
+    expect(pixel(el, 50, 90, nth)).toEqual([0, 0, 255, 255]);
+    expect(pixel(el, 80, 90, nth)[3]).toBeLessThan(100);
+  },
+);
+
+test('a bar without colors reports no colour, a list of another length throws, and an update repaints new colours', () => {
+  const el = host();
+  let chart!: Internals;
+  const marks = (colors?: string[]) => [
+    bar({ x1: [1, 4], x2: [3, 6], y: [1, 1], color: RED, ...(colors && { colors }) }),
+  ];
+  const made = plot(el, { ...frame, marks: marks(), use: [c => ((chart = c), { destroy() {} })] });
+  expect(chart.hit(50, 50, 0)).not.toHaveProperty('color');
+  made.update({ marks: marks([BLUE, RED]) });
+  expect([hueOf(pixel(el, 20, 50)), hueOf(pixel(el, 50, 50))]).toEqual(['blue', 'red']);
+  expect(() => bar({ x1: [1, 4], x2: [3, 6], y: [1, 1], color: RED, colors: [RED] })).toThrow(
+    'colors takes one colour per bar: 1 for 2 bars',
+  );
+  expect(() => bar({ x: [1, 4], y: [1, 1], stack: 's', color: RED, colors: [RED, RED, RED] })).toThrow(
+    'colors takes one colour per bar: 3 for 2 bars',
+  );
+  expect(() =>
+    plot(host(), { ...frame, marks: [bar({ x: [], y: [], color: RED, colors: [] })] }),
+  ).not.toThrow();
+});
+
+test("a label inside a bar takes the ink of its own row's colour, a light and a dark bar in one series, and in a stack", () => {
+  const inks = (marks: Mark[]) => {
+    const el = host();
+    plot(el, { ...frame, marks });
+    return barLabels(el).map(l => [l.text, l.color]);
+  };
+  const text = (i: number) => `n${i}`;
+  const both = [
+    ['n0', DARK_INK],
+    ['n1', WHITE_TEXT],
+  ];
+  expect(inks([bar({ x1: [1, 6], x2: [4, 9], y: [1, 1], color: RED, colors: [PALE, NAVY], text })])).toEqual(
+    both,
+  );
+  expect(
+    inks([
+      bar({
+        x: [8, 8],
+        y1: [0.1, 0.6],
+        y2: [0.4, 0.9],
+        horizontal: true,
+        color: RED,
+        colors: [NAVY, PALE],
+        text,
+      }),
+    ]),
+  ).toEqual([
+    ['n0', WHITE_TEXT],
+    ['n1', DARK_INK],
+  ]);
+  // The total is inked on the member it ends in, in that member's colour for the row.
+  const member = (colors: string[]) =>
+    bar({ x: [2, 7], y: [0.5, 0.5], stack: 's', width: 3, color: RED, colors, text });
+  expect(inks([member([NAVY, NAVY]), member([PALE, NAVY])])).toEqual(both);
+});
+
+test.each([
+  ['canvas', 3, 0],
+  ['WebGL', 10_000, 1],
+])(
+  'a selected bar of many colours on the %s is filled in its own colour inside the outline, and the rest dim as one colour',
+  (_, n, nth) => {
+    const column = (...first: number[]) => (n > 3 ? padded(...first) : first);
+    const chosen = (colors?: string[]) =>
+      windowed({
+        dim: 0.3,
+        marks: [
+          bar({
+            x1: column(1, 4, 7),
+            x2: column(3, 6, 9),
+            y: column(1, 1, 1),
+            color: RED,
+            colors,
+            label: 'a',
+          }),
+        ],
+        selected: [{ id: 'a', rows: [1] }],
+      }).el;
+    const el = chosen(Array.from({ length: n }, (_, i) => (i % 2 ? BLUE : RED)));
+    expect(pixel(el, 50, 50, nth)).toEqual([0, 0, 255, 255]);
+    expect(pixel(el, 20, 50, nth)).not.toEqual(RED_PIXEL);
+    expect(pixel(el, 20, 50, nth)).toEqual(pixel(chosen(), 20, 50, nth));
+  },
+);

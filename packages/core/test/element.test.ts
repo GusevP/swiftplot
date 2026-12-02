@@ -174,6 +174,25 @@ test('colors, dashes and shapes by id in a JSON spec draw what the chart functio
   expect(drawn(el)).not.toBe(reference(scatterChart as never, { ...dots.props, shapes: undefined }));
 });
 
+test('a colour per bar in a JSON spec draws what barChart draws with it', () => {
+  const el = element();
+  define({ bar: barChart });
+  const categories = rows.map((r, i) => ({ ...r, c: `c${i}` }));
+  const props = {
+    data: categories.map((r, i) => ({ ...r, ink: i % 2 ? '#ff0000' : '#0000ff' })),
+    x: 'c',
+    y: 'a',
+  };
+  el.setAttribute(
+    'spec',
+    JSON.stringify({ chart: 'bar', props: { ...props, color: 'ink', animate: false } }),
+  );
+  expect(drawn(el)).toBe(reference(barChart as never, { ...props, color: 'ink', animate: false }));
+  expect(drawn(el)).not.toBe(
+    reference(barChart as never, { data: categories, x: 'c', y: 'a', animate: false }),
+  );
+});
+
 test('an x axis rotate in a spec turns the tick labels, as the chart function does', () => {
   const el = element();
   el.setAttribute('spec', JSON.stringify(line({ xAxis: { rotate: -45 } })));

@@ -148,6 +148,8 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
   'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
+  'color takes one y, without series or stack': () => ({ color: 't' }),
+  'not CSS colours as text': () => ({ data: [{ t: 'a', v: 1 }], series: undefined, color: 'v' }),
   'takes x or y': () => ({ rules: [{}] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
   'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),

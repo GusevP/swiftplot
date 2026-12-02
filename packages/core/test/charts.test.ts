@@ -77,6 +77,7 @@ import {
   zoom,
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
+import type { BarOptions } from '../src/marks/bar.js';
 import type { ColorScale } from '../src/scales/color.js';
 import type { Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark } from '../src/paint.js';
@@ -10802,4 +10803,112 @@ test('a treemap and a sunburst take colors by the name of the top branch', () =>
     }
   const one = treemapChart.spec({ data: { name: 'all', value: 1 }, theme: 'light', colors: { all: RED } });
   expect((one.marks[0]!.options as { colors: string[] }).colors).toEqual([RED]);
+});
+
+test("barChart color gives each bar its row's colour by field or by accessor, in the order of the data, lying, labelled and cumulative", () => {
+  const rows = [
+    { ink: '#00ff00', c: 'b', v: 2 },
+    { ink: '#123456', c: null, v: 9 },
+    { ink: '#0000ff', c: 'a', v: 1 },
+    { c: 'z', v: 3 },
+    { ink: '', c: 'd', v: 4 },
+  ];
+  const drawn = (p: Partial<BarChartProps<typeof rows>>) => {
+    const spec = barChart.spec({ data: rows, y: 'v', colors: [RED], ...p });
+    const bars = spec.marks.find(m => m.type === 'bar')!;
+    return { categories: (spec.x as BandAxis).categories, colors: (bars.options as BarOptions).colors };
+  };
+  // The colour field is no x candidate, and leaves no text to read as long data.
+  expect(drawn({ color: 'ink' })).toEqual({
+    categories: ['b', 'a', 'z', 'd'],
+    colors: ['#00ff00', '#0000ff', RED, RED],
+  });
+  for (const more of [{ horizontal: true }, { text: true }, { cumulative: true }])
+    expect([more, drawn({ x: 'c', color: 'ink', ...more }).colors]).toEqual([
+      more,
+      ['#00ff00', '#0000ff', RED, RED],
+    ]);
+  // Without the field named as color, a text field left over still reads as long data, as on 0.8.0.
+  const bare = rows.map(({ c, v }) => ({ c, v }));
+  const seen: number[] = [];
+  const read = (p: Partial<BarChartProps<typeof bare>>) => {
+    const bars = barChart.spec({ data: bare, x: 'c', y: 'v', colors: [RED], ...p }).marks[0]!;
+    return (bars.options as BarOptions).colors;
+  };
+  expect(read({ color: (r, i) => (seen.push(i), i % 2 ? BLUE : r.c === 'b' ? '#00ff00' : null) })).toEqual([
+    '#00ff00',
+    RED,
+    BLUE,
+    RED,
+  ]);
+  expect(seen).toEqual([0, 1, 2, 3, 4]);
+  expect(read({})).toBeUndefined();
+  // A column with no colour at all reads as no values, not as numbers.
+  expect(read({ color: () => '' })).toEqual([RED, RED, RED, RED]);
+  expect(
+    barChart.spec({ data: { c: ['a', 'b'], v: [1, 2], ink: [RED, BLUE] }, color: 'ink' }).marks[0]!.options,
+  ).toMatchObject({ colors: [RED, BLUE] });
+  expect(() => barChart.spec({ data: [], color: 'ink' } as never)).not.toThrow();
+});
+
+test('barChart color takes one y and no series or stack, and a field of CSS colours, on build and on update', () => {
+  const rows = [{ c: 'a', v: 1, w: 2, ink: RED }];
+  const spec = (p: Record<string, unknown>) => () =>
+    barChart.spec({ data: rows, x: 'c', y: 'v', color: 'ink', ...p } as never);
+  const one = /^barChart: color takes one y, without series or stack/;
+  expect(spec({ y: ['v', 'w'] })).toThrow(one);
+  expect(spec({ y2: 'w' })).toThrow(one);
+  expect(spec({ data: [{ ...rows[0], s: 'p' }], series: 's' })).toThrow(one);
+  expect(spec({ stack: true })).toThrow(one);
+  expect(spec({ data: [], y: ['v', 'w'] })).toThrow(one);
+  expect(spec({ data: [{ c: 'a', v: 1 }], color: 'v' })).toThrow(
+    /color "v" is number, not CSS colours as text\..*Pass color as a field of CSS colours\.$/,
+  );
+  expect(spec({ data: [{ c: 'a', v: 1 }], color: () => 1 })).toThrow(
+    /the accessor color is number, not CSS colours as text/,
+  );
+  expect(spec({ color: 'nope' })).toThrow(/there is no field "nope"/);
+  expect(spec({})).not.toThrow();
+
+  const el = host();
+  const chart = barChart(el, { data: rows, x: 'c', y: 'v', color: 'ink', ...BOX });
+  onTestFinished(() => chart.destroy());
+  expect(() => chart.update({ color: 'ink', stack: true } as never)).toThrow(one);
+  expect(() => chart.update({ data: [{ c: 'a', v: 1, w: 2 }], color: 'w' } as never)).toThrow(
+    /color "w" is number, not CSS colours as text/,
+  );
+});
+
+test('barChart color paints each bar in its colour, a variable resolved, answers the tooltip in it, and toBlob draws it', async () => {
+  const el = host();
+  el.style.setProperty('--ink', '#00ff00');
+  const data = [
+    { c: 'a', v: 1, ink: RED },
+    { c: 'b', v: 1, ink: BLUE },
+    { c: 'c', v: 1, ink: 'var(--ink)' },
+  ];
+  const chart = barChart(el, {
+    data,
+    color: 'ink',
+    ...BOX,
+    xAxis: false,
+    yAxis: false,
+    grid: false,
+  });
+  onTestFinished(() => chart.destroy());
+  const at = [17, 50, 83];
+  expect(at.map(x => pixel(el, x, 95))).toEqual([
+    [...rgb(RED), 255],
+    [...rgb(BLUE), 255],
+    [0, 255, 0, 255],
+  ]);
+  const image = await decode(await toBlob(chart, { scale: 1 }));
+  expect(at.map(x => image.at(x, 95))).toEqual([
+    [...rgb(RED), 255],
+    [...rgb(BLUE), 255],
+    [0, 255, 0, 255],
+  ]);
+  hover(el, 83, 95);
+  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  expect([...tip.querySelectorAll('div')].map(d => d.style.color)).toContain('rgb(0, 255, 0)');
 });

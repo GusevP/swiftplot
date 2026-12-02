@@ -742,15 +742,27 @@
       "chart": "line",
       "props": {
         "data": [
-          { "t": 0, "arm": "control", "v": 1 },
-          { "t": 1, "arm": "control", "v": 2 }
+          {
+            "t": 0,
+            "arm": "control",
+            "v": 1
+          },
+          {
+            "t": 1,
+            "arm": "control",
+            "v": 2
+          }
         ],
         "x": "t",
         "y": "v",
         "series": "arm",
-        "colors": { "control": "#2563eb" },
+        "colors": {
+          "control": "#2563eb"
+        },
         "dash": [4, 2],
-        "dashes": { "control": [0, 6] },
+        "dashes": {
+          "control": [0, 6]
+        },
         "dashFrom": 0.5
       }
     },
@@ -758,8 +770,16 @@
       "chart": "combo",
       "props": {
         "data": [
-          { "x": 0, "a": 1, "b": 2 },
-          { "x": 1, "a": 2, "b": 1 }
+          {
+            "x": 0,
+            "a": 1,
+            "b": 2
+          },
+          {
+            "x": 1,
+            "a": 2,
+            "b": 1
+          }
         ],
         "lines": "a",
         "bars": "b",
@@ -772,14 +792,45 @@
       "props": {
         "data": [[0, 1]],
         "shape": "star",
-        "shapes": { "y": "square" }
+        "shapes": {
+          "y": "square"
+        }
       }
     },
     {
       "chart": "sankey",
       "props": {
-        "data": [{ "source": "Visit", "target": "Paid", "value": 1 }],
-        "colors": { "Paid": "#16a34a" }
+        "data": [
+          {
+            "source": "Visit",
+            "target": "Paid",
+            "value": 1
+          }
+        ],
+        "colors": {
+          "Paid": "#16a34a"
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "v": 1,
+            "ink": "#2563eb"
+          },
+          {
+            "c": "b",
+            "v": 2,
+            "ink": "#16a34a"
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "color": "ink",
+        "horizontal": true
       }
     }
   ],
@@ -888,7 +939,9 @@
       "chart": "heatmap",
       "props": {
         "data": [],
-        "colors": { "a": "#f00" }
+        "colors": {
+          "a": "#f00"
+        }
       }
     },
     "a tick among shapes": {
@@ -910,6 +963,20 @@
       "props": {
         "data": [1, 2],
         "stroke": 1
+      }
+    },
+    "a colour per bar on a line chart": {
+      "chart": "line",
+      "props": {
+        "data": [],
+        "color": "ink"
+      }
+    },
+    "a colour per bar that is not a field name": {
+      "chart": "bar",
+      "props": {
+        "data": [],
+        "color": ["#f00"]
       }
     }
   }
