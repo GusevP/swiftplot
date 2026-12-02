@@ -201,7 +201,8 @@ plot(el, {
 a function of the total of the values drawn that returns either. The caption is in the theme's `muted` colour. `color`
 in the object colours the value, in the theme's `text` when left out, and `font` is a CSS font family for the value,
 which the value is measured in too: `{ value, caption, color: '#0891b2', font: 'Georgia, serif' }`. A slice's share it would cover is dropped. One line is
-drawn wherever it fits the chart; the two lines are left out together when the hole is under 40 pixels across or either
+drawn wherever it fits the chart; the two lines are left out together when the hole is under 42 pixels across at
+the default 12px text, a limit that grows with the font size, or either
 line is wider than the chart. `pieChart` takes the same `center`, as in [A total in the middle of a donut](/examples/pie-center).
 
 ## The marks

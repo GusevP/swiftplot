@@ -8,8 +8,8 @@ import GuideExample from '../../components/GuideExample.astro';
 
 ## Set it once in CSS
 
-The charts from data take their colours and their text size from CSS variables, read at the chart's element, so a
-rule on any element around the charts sets them for every chart under it:
+The charts from data take their colours from CSS variables, and every chart, `plot()` included, its text size, read at
+the chart's element, so a rule on any element around the charts sets them for every chart under it:
 
 ```css
 :root {
@@ -25,10 +25,10 @@ rule on any element around the charts sets them for every chart under it:
 
 | Variable                                    | Colours or sets                                                                                                          |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `--swiftplot-text`                          | the theme's `text`: the axis text and the legend                                                                         |
-| `--swiftplot-muted`                         | the theme's `muted`: the tick marks and a donut centre's caption                                                         |
+| `--swiftplot-text`                          | the theme's `text`: the axis text and the legend, among others                                                           |
+| `--swiftplot-muted`                         | the theme's `muted`: the tick marks, the crosshair, the brush and a donut centre's caption, among others                 |
 | `--swiftplot-grid`                          | the theme's `grid`: the grid lines                                                                                       |
-| `--swiftplot-surface`, `--swiftplot-border` | the theme's `surface` and `border`: the tooltip's box, and `toBlob`'s background                                         |
+| `--swiftplot-surface`, `--swiftplot-border` | the theme's `surface` and `border`: the tooltip's box, among others; `surface` is also `toBlob`'s background             |
 | `--swiftplot-color-1` to `-8`               | the series colours in order, each slot on its own; a slot left unset keeps `palette`, or `paletteDark` on the dark theme |
 | `--swiftplot-font-size`                     | the size of the chart's text, `12px` when unset                                                                          |
 
@@ -43,7 +43,8 @@ A prop wins over a variable, and a variable over the built-in default:
 - `colors`, given, is used as given. Left out, the colour slots are read whatever `theme` is.
 - A heatmap's colour scale is its `color`, which the variables do not change.
 
-`Plot` and `mount()` read the five theme variables too; their marks' colours are the app's. `plot()` reads none of them.
+`Plot` and `mount()` read the five theme variables too; their marks' colours are the app's. `plot()` reads none of the
+colour variables, only `--swiftplot-font-size`.
 
 ### The font
 
@@ -68,8 +69,8 @@ chart.refresh();
 The text takes an ancestor's new family at once, as inherited text does; the colours, the size and the layout, the
 margins and which labels fit, follow `refresh()`. It repaints only if something changed. `refresh()` is on the
 handle of every chart from data, of `mount()` and of `<swift-plot>`, and on the ref of a React or Vue component.
-`plot()` has neither the variables nor `refresh()`: `chart.update({ theme: { ...theme } })` reads its font again, and the
-CSS variables its colours name.
+`plot()` reads none of the colour variables and has no `refresh()`: `chart.update({ theme: { ...theme } })` reads its
+font and `--swiftplot-font-size` again, and the CSS variables its colours name.
 
 [Colours and a font set once in CSS](/examples/css-defaults) themes two charts with one rule, and re-brands one of
 them with a class and `refresh()`.
@@ -142,8 +143,8 @@ holds bare channels, as shadcn's older themes write them (`--primary: 222.2 47.4
   `addColorStop` takes no variable or `light-dark()`.
 - A variable with no value and no fallback draws in the theme's `muted`, with a warning on the console. It does not throw.
 
-A value is read once and kept. After changing a variable, call the chart's `refresh()`, or replace `theme` with another
-object, even one of the same colours, and the chart reads every variable again and, if one has changed, repaints:
+A value is read once and kept. After changing a variable, call the chart's `refresh()`, which `plot()` has not, or replace
+`theme` with another object, even one of the same colours, and the chart reads every variable again and, if one has changed, repaints:
 
 ```js
 document.documentElement.style.setProperty('--brand', '#22d3ee');

@@ -36,6 +36,6 @@ export default example({
   notes: [
     'center takes a string, { value, caption }, or a function of the total of the positive values that returns either.',
     'The value is drawn larger, over the caption at the size of the other labels. The caption is in the theme’s muted colour; color and font set the value’s, which is measured in that font.',
-    'A share the centre would cover is dropped. A centre with a caption is left out whole when the hole is under 40 pixels across or either line is wider than the chart; one line is drawn wherever it fits the chart.',
+    'A share the centre would cover is dropped. A centre with a caption is left out whole when the hole is under 42 pixels across at the default 12px text, a limit that grows with the font size, or either line is wider than the chart; one line is drawn wherever it fits the chart.',
   ],
 });

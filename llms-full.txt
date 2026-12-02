@@ -194,10 +194,10 @@ chart.update({
 
 ```css
 :root {
-  --swiftplot-text: #1e293b;       /* theme.text: axis text, legend */
-  --swiftplot-muted: #64748b;      /* theme.muted: tick marks, a donut centre's caption */
+  --swiftplot-text: #1e293b;       /* theme.text: axis text, legend, among others */
+  --swiftplot-muted: #64748b;      /* theme.muted: tick marks, crosshair, brush, a donut centre's caption, among others */
   --swiftplot-grid: #e2e8f0;       /* theme.grid: grid lines */
-  --swiftplot-surface: #ffffff;    /* theme.surface and theme.border: the tooltip box; surface is toBlob's background */
+  --swiftplot-surface: #ffffff;    /* theme.surface and theme.border: the tooltip box, among others; surface is toBlob's background */
   --swiftplot-border: #e2e8f0;
   --swiftplot-color-1: #0d9488;    /* series colour slots 1 to 8, each on its own */
   --swiftplot-font-size: 13px;     /* px only; unset or anything else is 12px (the latter warns) */
@@ -234,7 +234,7 @@ A colour may be `var(--name)` or `var(--name, fallback)` in marks, gradient stop
 `oklch()` and `light-dark()`, bare or in a variable; `light-dark()` takes the side of the chart element's `color-scheme`.
 A variable of bare channels (shadcn's older `--primary: 222.2 47.4% 11.2%`) goes inside its function, `hsl(var(--primary))`
 or `rgb(var(--x) / 0.5)`: alone, `var(--primary)` is no colour and draws in `muted` with a warning. It is read at the
-chart's element and kept. After changing a variable, call `chart.refresh()`, or replace `theme` with another object,
+chart's element and kept. After changing a variable, call `chart.refresh()` (not on `plot()`), or replace `theme` with another object,
 `chart.update({ theme: { ...theme } })`. An easy chart reads its variables again by itself when an attribute of `<html>`
 or `<body>` changes, such as a theme switch's class. Only `dark` itself brings `paletteDark`: with a copy of it, give an easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
 the console. `sequential()` takes hex stops only, and a custom mark's own `addColorStop` takes no variable or `light-dark()`.
