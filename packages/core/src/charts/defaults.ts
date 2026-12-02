@@ -129,12 +129,12 @@ const marked = (doc: Document): Theme | undefined => {
 
 const SLOTS = ['text', 'muted', 'grid', 'surface', 'border'] as const;
 
-/** A copy of base with the slots the variables set, or base itself when they set none; last when equal to it. */
+/** A copy of base with the slots the variables set, base itself when they change none of them; last when equal to it. */
 function overridden<T extends object>(base: T, set: [keyof T, string][], last: T | undefined): T {
   if (!set.length) return base;
   const next = Array.isArray(base) ? ([...base] as T) : { ...base };
   for (const [k, v] of set) next[k] = v as T[keyof T];
-  return last && last !== base && equal(last, next) ? last : next;
+  return equal(base, next) ? base : last && equal(last, next) ? last : next;
 }
 
 /**

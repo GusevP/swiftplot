@@ -7407,6 +7407,16 @@ test('a variable set on <html> after the chart is made is followed by the watch 
   c.destroy();
 });
 
+test('a variable equal to the slot it sets leaves the built-in theme itself, and so does its removal', async () => {
+  rooted('--swiftplot-text', light.text);
+  const c = lineChart(host(), { width: 300, height: 200, animate: false, data: pair(), y: 'a' });
+  expect(internalsOf(c).theme()).toBe(light);
+  document.documentElement.style.removeProperty('--swiftplot-text');
+  await twoFrames();
+  expect(internalsOf(c).theme()).toBe(light);
+  c.destroy();
+});
+
 test('a switch that changes only the palette also reads again the variables of a theme given as an object', async () => {
   switched();
   const style = document.head.appendChild(document.createElement('style'));

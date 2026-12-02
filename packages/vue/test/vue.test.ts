@@ -4,6 +4,7 @@ import {
   dark,
   dots,
   legend,
+  light,
   line,
   toBlob,
   zoom,
@@ -30,6 +31,8 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
+import { captures } from '../../core/src/chart.js';
+import type { Internals } from '../../core/src/types.js';
 import shipped from '../styles.css?raw';
 import { bind, type Declared } from '../src/bind.js';
 import {
@@ -291,13 +294,16 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
 
 const varied = () => {
   const outer = document.body.appendChild(document.createElement('div'));
-  outer.style.setProperty('--swiftplot-text', '#102030');
+  outer.style.cssText =
+    '--swiftplot-text: #102030; --swiftplot-surface: #fedcba; --swiftplot-border: #abcdef';
   onTestFinished(() => outer.remove());
   return () => outer.appendChild(document.createElement('div'));
 };
 const texts = (el: HTMLElement) => [...el.querySelectorAll('div')].map(d => d.style.color);
+const themeIn = (el: HTMLElement) =>
+  ([...el.querySelectorAll('div')].map(d => captures.get(d)).find(Boolean)!() as Internals).theme();
 
-test('a CSS variable set on an ancestor reaches a LineChart and a Plot', () => {
+test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(
     LineChart,
@@ -305,12 +311,24 @@ test('a CSS variable set on an ancestor reaches a LineChart and a Plot', () => {
     inside(),
   );
   expect(texts(r.el)).toContain('rgb(16, 32, 48)');
-  const p = mount(
-    Plot,
-    () => ({ width: 100, height: 100, marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })] }),
-    inside(),
-  );
+  const plotted = shallowRef<ChartRef | null>(null);
+  const plot = (container?: HTMLElement) =>
+    mount(
+      Plot,
+      () => ({
+        ref: plotted,
+        width: 100,
+        height: 100,
+        marks: [dots({ x: [1], y: [1], r: [4], color: '#ff0000' })],
+      }),
+      container,
+    );
+  const p = plot(inside());
+  await nextTick();
   expect(texts(p.el)).toContain('rgb(16, 32, 48)');
+  expect(themeIn(p.el)).toEqual({ ...light, text: '#102030', surface: '#fedcba', border: '#abcdef' });
+  expect((await decode(await toBlob(plotted.value, { scale: 1 }))).at(1, 1)).toEqual([254, 220, 186, 255]);
+  expect(themeIn(plot().el)).toBe(light);
 });
 
 test('grid reaches the chart on every component with axes and Plot, and an absent grid still draws the lines', () => {
