@@ -9219,6 +9219,53 @@ test('barChart labels follow update() of the data, the text, the format and the 
   expect(texts()).toEqual(['2000 kg']);
 });
 
+test("ctsim's two bar shapes are one barChart each: labelled with no y axis or grid and turned names, and lying with labels", () => {
+  const ages = [
+    { group: '18 to 24 years', share: 12 },
+    { group: '25 to 34 years', share: 31 },
+    { group: '35 to 44 years', share: 27 },
+    { group: '45 years or more', share: 30 },
+  ];
+  const upright = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  barChart(upright, {
+    ...TEXT_BOX,
+    onLayout,
+    data: ages,
+    x: 'group',
+    y: 'share',
+    text: v => `${v}%`,
+    yAxis: false,
+    grid: false,
+    xAxis: { rotate: -45 },
+  });
+  const labels = barTexts(upright);
+  expect(labels.map(l => l.text)).toEqual(['12%', '31%', '27%', '30%']);
+  for (const l of labels) expect(l.top).toBeGreaterThanOrEqual(0);
+  expect(axisTextOf(upright).yTicks).toEqual([]);
+  expect(gridAt(upright, onLayout.mock.lastCall![0])).toBe(0);
+  expect(turnedTicks(upright, -45).map(d => d.textContent)).toEqual(ages.map(a => a.group));
+
+  const lying = host();
+  barChart(lying, {
+    ...TEXT_BOX,
+    data: [
+      { answer: 'Yes', count: 1250 },
+      { answer: 'No', count: 40 },
+    ],
+    x: 'answer',
+    y: 'count',
+    horizontal: true,
+    text: true,
+  });
+  expect(
+    barTexts(lying)
+      .map(l => l.text)
+      .sort(),
+  ).toEqual(['1,250', '40']);
+  expect(axisTextOf(lying).yTicks).toEqual(['Yes', 'No']);
+});
+
 test('comboChart takes no text: its bars stay unlabelled', () => {
   const el = host();
   comboChart(el, { ...TEXT_BOX, data: [{ m: 'a', v: 3 }], x: 'm', bars: 'v', text: true } as never);
