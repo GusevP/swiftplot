@@ -1136,7 +1136,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
     for (const [k, p] of onGl) {
       if (k === only?.mark) p.paint(1, only.row, dim);
       else if (isLit(k, lit)) p.paint(1);
-      else if (picked?.has(k)) pick(k, p, picked.get(k)!);
+    }
+    for (const [k, p] of onGl) {
+      const rows = picked?.get(k);
+      if (rows) pick(k, p, rows);
     }
   };
 
