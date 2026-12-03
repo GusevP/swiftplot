@@ -60,8 +60,13 @@ export type Axes = Gridded & {
   zoom?: boolean | ZoomOptions;
   /** The part of each axis shown, in its values; kept by the chart unless given. */
   view?: Options['view'];
-  /** Called with the window shown once zoom or pan has moved it; never for update(). */
+  /** Called with the window shown once zoom, pan or `follow` has moved it; never for update(). */
   onViewChange?: Options['onViewChange'];
+};
+
+export type Following = {
+  /** Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x shown whole grows with the data as without it. An x of text throws. @default false */
+  follow?: boolean;
 };
 
 type Aligned = {
@@ -324,6 +329,7 @@ export type ErrorBarsOn<F> = ErrorBars<F> & {
 /** One field of numbers as `y` takes it, without a label. */
 type SeriesField<D> = NonNullable<Exclude<Props<D>['y'], readonly unknown[] | { label: string }>>;
 export type LineProps<D> = Props<D> &
+  Following &
   ScaledAxes &
   Overlays &
   Curve &
@@ -336,6 +342,7 @@ export type LineProps<D> = Props<D> &
     errorBars?: ErrorBars<SeriesField<D>>;
   };
 export type AreaProps<D> = Props<D> &
+  Following &
   Overlays &
   Curve & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
@@ -383,6 +390,7 @@ export type ScatterProps<D> = {
   /** Row objects, an object of columns, numbers or pairs; missing, null or empty draws an empty frame. */
   data?: D | null;
 } & Omit<Props<D>, 'y'> &
+  Following &
   ScaledAxes &
   Overlays & {
     /** The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`. */
@@ -669,6 +677,7 @@ export type BoxPlotProps<D> = { data?: D | null } & (0 extends 1 & D
           : LooseBoxPlotProps);
 
 type CandlestickBase = Axes &
+  Following &
   Uncoloured & {
     /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
     up?: string;
@@ -727,6 +736,7 @@ export type CandlestickProps<D> = { data?: D | null } & (0 extends 1 & D
         : LooseCandlestickProps);
 
 type ComboBase = Axes &
+  Following &
   ScaledAxes &
   Overlays &
   Base &

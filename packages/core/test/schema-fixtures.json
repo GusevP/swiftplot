@@ -29,6 +29,7 @@
           "min": 3600000,
           "max": 864000000
         },
+        "follow": true,
         "rules": [
           {
             "y": 2,
@@ -434,7 +435,8 @@
         ],
         "x": "day",
         "up": "#059669",
-        "down": "#e15759"
+        "down": "#e15759",
+        "follow": false
       }
     },
     {
@@ -842,6 +844,20 @@
       "props": {
         "data": [1, 2],
         "colour": "red"
+      }
+    },
+    "follow on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "follow": true
+      }
+    },
+    "follow that is not a boolean": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "follow": "yes"
       }
     },
     "an unknown kind": {

@@ -43,6 +43,7 @@ import { source } from './source.js';
 import type {
   Axes,
   Base,
+  Following,
   LineProps,
   Overlays,
   ScaledAxes,
@@ -54,6 +55,7 @@ import type {
 } from './types.js';
 
 type XyProps = Axes &
+  Following &
   SecondAxis &
   ScaledAxes &
   Overlays &
@@ -319,6 +321,7 @@ export function xy(
     ] as const)
       if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
     const lying = kind === 'bar' && !!p.horizontal;
+    if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
         `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
@@ -395,6 +398,7 @@ export function xy(
     const { label } = named;
     const categories = bars?.categories ?? ax.categories ?? [];
     const banded = !lying && (!!bars || ax.kind === 'text');
+    if (banded && p.follow !== undefined) throw new Error(`${name}: follow does not apply to a text x`);
     if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     else if (banded || ax.kind === 'time')
       closed(xa.domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');

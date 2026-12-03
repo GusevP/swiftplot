@@ -447,6 +447,39 @@ test('without requestAnimationFrame a wheel zooms the view', () => {
   expect(seen).toEqual([]);
 });
 
+test('without requestAnimationFrame follow moves the window a task after the data update, and an app echoing the view keeps the new data', async () => {
+  const { dom, el } = still();
+  const seen = errors(dom);
+  const upTo = (last: number) => Array.from({ length: last + 1 }, (_, x) => ({ x, a: x % 2 }));
+  const onViewChange = vi.fn((view: { x: [number, number] }) => c.update({ view }));
+  const c = lineChart(el, {
+    ...SIZE,
+    data: upTo(10),
+    zoom: true,
+    follow: true,
+    view: { x: [5, 10] },
+    onViewChange,
+  });
+  const task = () => new Promise(r => setTimeout(r));
+  c.update({ data: upTo(12) });
+  expect(onViewChange).not.toHaveBeenCalled();
+  await task();
+  c.update({ data: upTo(14) });
+  await task();
+  expect(onViewChange.mock.calls.map(([v]) => v.x)).toEqual([
+    [7, 12],
+    [9, 14],
+  ]);
+  expect(text(el)).toContain('14');
+  c.update({ follow: false });
+  c.update({ data: upTo(16) });
+  await task();
+  expect(onViewChange).toHaveBeenCalledTimes(2);
+  expect(text(el)).toMatch(/^91011121314/);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('with no canvas and no document.fonts the chart mounts and lays its labels out by the estimate', () => {
   expect('fonts' in document).toBe(false);
   const onLayout = vi.fn();

@@ -67,6 +67,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
   if (s.length)
     for (const k of ['y', 'label', 'value'])
       if (given(p, k)) throw new Error(`${HISTOGRAM}: use x for the values counted, not ${k}`);
+  if (given(p, 'follow')) throw new Error(`${HISTOGRAM}: follow does not apply to bins`);
   const color = oneColor(HISTOGRAM, theme, p.colors, palette);
   const { bins: by } = p;
   const picked = memo(
@@ -228,7 +229,8 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   if (s.length) {
     if (given(p, 'label') || given(p, 'value'))
       throw new Error(`${BOX_PLOT}: use x and y, not label and value`);
-    if (given(p, 'zoom')) throw new Error(`${BOX_PLOT}: zoom does not apply to boxes`);
+    for (const k of ['zoom', 'follow'])
+      if (given(p, k)) throw new Error(`${BOX_PLOT}: ${k} does not apply to boxes`);
   }
   const color = oneColor(BOX_PLOT, theme, p.colors, palette);
   const picked = memo('fields', [s, p.x, p.y], () => boxes(s, p));

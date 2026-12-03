@@ -221,6 +221,25 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('follow reaches a LineChart: as data arrives a view held at the end moves to the new end', async () => {
+  const onViewChange = vi.fn();
+  const chart = (last: number) =>
+    h(LineChart<Row[]>, {
+      data: Array.from({ length: last + 1 }, (_, x) => ({ x, a: 0.5 })),
+      width: 100,
+      height: 100,
+      ...look,
+      zoom: true,
+      follow: true,
+      view: { x: [5, 10] },
+      onViewChange,
+    });
+  const r = mount(chart(10));
+  r.rerender(chart(12));
+  await nextFrame();
+  expect(onViewChange.mock.calls.map(([v]) => v.x)).toEqual([[7, 12]]);
+});
+
 test('focused reaches the chart as a LineChart prop and a Plot option, and null clears it', () => {
   const data = Array.from({ length: 11 }, (_, x) => ({ x, a: x / 10, b: 1 - x / 10 }));
   const chart = (focused?: string | null) =>

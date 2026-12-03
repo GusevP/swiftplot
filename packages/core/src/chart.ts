@@ -648,7 +648,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   ) => {
     wholes[which] = whole;
     limits[which] = [whole.lo, whole.hi];
-    const w = bare(o) ? undefined : clamp(into(which, o.view?.[which]), limits[which]);
+    const w = bare(o) ? undefined : windowAt(which);
     const f = which === 'x' ? undefined : fits[which];
     if (f) {
       f.fitted = false;
@@ -758,6 +758,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // A decreasing transform, such as a log base below 1, turns the window round; either order means the same window.
     return (s[0] - s[1]) * (r[0] - r[1]) < 0 ? sorted(r) : r;
   };
+  const windowAt = (k: Key) => clamp(into(k, o.view?.[k]), limits[k]);
   const out = (k: Key, s: Span): Span => {
     const r: Span = [real(k, s[0]), real(k, s[1])];
     exact.set(r, { axis: axisOf(o, k), span: s });
@@ -1288,7 +1289,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const next = { ...want };
     const now = internals.view();
     for (const k of keys()) {
-      if (next[k] === undefined || clamp(into(k, o.view?.[k]), limits[k])) continue;
+      if (next[k] === undefined || windowAt(k)) continue;
       const [w, shown] = [clamp(next[k], limits[k]), now[k]!];
       // Clamped at an edge, a span comes back a float step off the one shown.
       const slack = Math.abs(shown[1] - shown[0]) * 1e-9;
@@ -1350,6 +1351,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return (s.oy - px * dpr) / s.ky;
     },
     yAxis: onAxis,
+    windowed: k => !!windowAt(k),
     view: () => ({ x: [xs.lo, xs.hi], y: [ys.lo, ys.hi], ...(ys2 && { y2: [ys2.lo, ys2.hi] }) }),
     domain: () => ({ x: limits.x, y: limits.y, ...(ys2 && { y2: limits.y2 }) }),
     fit(asked) {

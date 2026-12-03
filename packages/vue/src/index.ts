@@ -118,6 +118,7 @@ const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: 
 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>, () => ({
   ...xy,
+  follow: bool,
   curve: null,
   fill: flag,
   errorBars: null,
@@ -129,6 +130,7 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
 })) as unknown as <D = undefined>(props: LineChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
+  follow: bool,
   curve: null,
   join: bool,
   stack: bool,
@@ -145,6 +147,7 @@ export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>,
 })) as unknown as <D = undefined>(props: BarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
   ...xy,
+  follow: bool,
   r: null,
   alpha: null,
   ring: null,
@@ -216,6 +219,7 @@ export const CandlestickChart = /*#__PURE__*/ bind(
   () => ({
     ...oneMark,
     ...axes,
+    follow: bool,
     x: null,
     open: null,
     high: null,
@@ -229,6 +233,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   ...base,
   ...axes,
   ...overlays,
+  follow: bool,
   y2Axis: null,
   x: null,
   lines: null,

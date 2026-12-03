@@ -108,7 +108,8 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
   listOnly(NAME, p.colors, 'the cells take their colours from color');
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
-    if (given(p, 'zoom')) throw new Error(`${NAME}: zoom does not apply to a grid of cells`);
+    for (const k of ['zoom', 'follow'])
+      if (given(p, k)) throw new Error(`${NAME}: ${k} does not apply to a grid of cells`);
   }
   const picked = memo('fields', [s, p.x, p.y, p.value], () => pick(s, p));
   const { color: scale } = p;

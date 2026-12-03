@@ -307,6 +307,24 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('follow reaches a LineChart: as data arrives v-model:view moves to the new end', async () => {
+  const view = ref<{ x: number[] }>({ x: [5, 10] });
+  const last = ref(10);
+  mount(LineChart, () => ({
+    data: Array.from({ length: last.value + 1 }, (_, x) => ({ x, a: 0.5 })),
+    width: 100,
+    height: 100,
+    ...look,
+    zoom: true,
+    follow: true,
+    view: view.value,
+    'onUpdate:view': (v: { x: number[] }) => (view.value = v),
+  }));
+  last.value = 12;
+  await settle();
+  expect(view.value.x).toEqual([7, 12]);
+});
+
 test('focused reaches the chart as a LineChart prop and a Plot option, and null clears it', async () => {
   const data = Array.from({ length: 11 }, (_, x) => ({ x, a: x / 10, b: 1 - x / 10 }));
   const focused = ref<string | null | undefined>();

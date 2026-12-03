@@ -177,6 +177,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'focused does not apply, as its ids are the parts of one mark': () => ({ focused: 'a' }),
   'zoom does not apply to a grid of cells': () => ({ zoom: true }),
   'zoom does not apply to boxes': () => ({ zoom: true }),
+  'follow does not apply to': () => ({ follow: true }),
+  'follow does not apply to a text x': c =>
+    c === 'candlestickChart' ? { x: 't', follow: true } : { follow: true },
   'a list of numbers or pairs has no cells': () => ({ data: [1, 2] }),
   'a list of numbers or pairs has no candles': () => ({ data: [1, 2] }),
   'a list of numbers or pairs has no links': () => ({ data: [1, 2] }),

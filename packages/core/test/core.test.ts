@@ -21,6 +21,7 @@ import {
   dots,
   errorBars,
   fiveNumbers,
+  follow,
   fromLinks,
   fromTree,
   funnel,
@@ -8485,6 +8486,176 @@ const spanOf = (onSelect: ReturnType<typeof vi.fn>) => {
   const { x, y } = onSelect.mock.calls.at(-1)![0] as { x: number[]; y: number[] };
   return { x, y };
 };
+
+/** A line through x = 0 to end, step 1, on an x fitted exactly to it, with zoom() and follow(). */
+const upTo = (end: number, at = (i: number) => i) =>
+  line({
+    key: 'l',
+    x: Array.from({ length: end + 1 }, (_, i) => at(i)),
+    y: Array(end + 1).fill(0.5),
+    color: RED,
+  });
+function following(options: Partial<Options> = {}) {
+  const onViewChange = vi.fn();
+  const w = windowed({
+    x: { domain: 'data', label: '' },
+    marks: [upTo(10)],
+    onViewChange,
+    ...options,
+    use: [zoom(), follow()],
+  });
+  const to = (end: number, at?: (i: number) => number) => w.chart.update({ marks: [upTo(end, at)] });
+  const moves = () => onViewChange.mock.calls.map(([v]) => v.x);
+  return { ...w, onViewChange, to, moves };
+}
+
+test('follow() moves a window held at the newest x to the new end at its width, and leaves an automatic x growing', async () => {
+  const held = following({ view: { x: [0, 10] } });
+  const auto = following();
+  held.to(12);
+  auto.to(12);
+  await nextFrame();
+  expect(held.internals.view().x).toEqual([2, 12]);
+  expect(held.moves()).toEqual([[2, 12]]);
+  expect(auto.internals.view().x).toEqual([0, 12]);
+  expect(auto.onViewChange).not.toHaveBeenCalled();
+});
+
+test('follow() moves nothing while a pointer is pressed, and the release catches up unless the window was panned away', async () => {
+  const still = following({ view: { x: [5, 10] } });
+  press(still.el, 'pointerdown', 50, 50);
+  still.to(11);
+  await nextFrame();
+  still.to(12);
+  await nextFrame();
+  expect(still.internals.view().x).toEqual([5, 10]);
+  expect(still.onViewChange).not.toHaveBeenCalled();
+  release(still.el, 50, 50);
+  await nextFrame();
+  expect(still.internals.view().x).toEqual([7, 12]);
+  expect(still.moves()).toEqual([[7, 12]]);
+
+  const cancelled = following({ view: { x: [5, 10] } });
+  const finger = { pointerType: 'touch', pointerId: 2 };
+  press(cancelled.el, 'pointerdown', 50, 50, finger);
+  cancelled.to(12);
+  await nextFrame();
+  expect(cancelled.onViewChange).not.toHaveBeenCalled();
+  press(cancelled.el, 'pointercancel', 50, 50, finger);
+  await nextFrame();
+  expect(cancelled.moves()).toEqual([[7, 12]]);
+
+  const panned = following({ view: { x: [5, 10] } });
+  press(panned.el, 'pointerdown', 50, 50);
+  panned.to(11);
+  press(panned.el, 'pointermove', 60, 50);
+  press(panned.el, 'pointermove', 70, 50);
+  panned.to(12);
+  release(panned.el, 70, 50);
+  await nextFrame();
+  await nextFrame();
+  near(panned.internals.view().x, [4, 9]);
+  expect(panned.moves()).toHaveLength(1);
+  near(panned.moves()[0]!, [4, 9]);
+});
+
+test('follow() leaves a window panned back, follows again once panned to the end, and never moves backward', async () => {
+  const back = following({ view: { x: [3, 8] } });
+  back.to(12);
+  await nextFrame();
+  expect(back.internals.view().x).toEqual([3, 8]);
+  drag(back.el, [10, 50], [-1000, 50]);
+  await nextFrame();
+  near(back.internals.view().x, [7, 12]);
+  back.onViewChange.mockClear();
+  back.to(14);
+  await nextFrame();
+  near(back.internals.view().x, [9, 14]);
+  expect(back.onViewChange).toHaveBeenCalledTimes(1);
+
+  const past = following({ x: { domain: [0, 20], label: '' }, view: { x: [8, 16] } });
+  past.to(12);
+  await nextFrame();
+  expect(past.internals.view().x).toEqual([8, 16]);
+  past.to(18);
+  await nextFrame();
+  expect(past.internals.view().x).toEqual([10, 18]);
+  past.to(15);
+  await nextFrame();
+  expect(past.internals.view().x).toEqual([10, 18]);
+  expect(past.moves()).toEqual([[10, 18]]);
+});
+
+test("follow() goes to the newest x on a 'nice' axis, keeps its width over sparse data, and follows time and a reversed x", async () => {
+  const nice = following({ x: { domain: 'nice', label: '' }, view: { x: [5, 10] } });
+  nice.to(12, i => (i === 12 ? 12.5 : i));
+  await nextFrame();
+  expect(nice.internals.domain().x[1]).toBeGreaterThan(12.5);
+  expect(nice.internals.view().x).toEqual([7.5, 12.5]);
+
+  const sparse = following({ view: { x: [5, 10] } });
+  sparse.to(11, i => (i === 11 ? 100 : i));
+  await nextFrame();
+  expect(sparse.internals.view().x).toEqual([95, 100]);
+
+  const day = 86_400_000;
+  const dated = following({
+    x: time({ label: '' }),
+    view: { x: [5 * day, 10 * day] },
+    marks: [upTo(10, i => i * day)],
+  });
+  dated.to(12, i => i * day);
+  await nextFrame();
+  expect(dated.internals.view().x).toEqual([7 * day, 12 * day]);
+
+  const reversed = following({ x: { domain: [20, 0], label: '' }, view: { x: [10, 5] } });
+  reversed.to(12);
+  await nextFrame();
+  expect(reversed.internals.view().x).toEqual([12, 7]);
+});
+
+test('follow() takes a window within half a pixel of the newest x as at its end, also on a plot of no width', async () => {
+  // 100 pixels across a width of 5: half a pixel is 0.025.
+  const within = following({ view: { x: [4.98, 9.98] } });
+  const short = following({ view: { x: [4.97, 9.97] } });
+  const flat = following({ view: { x: [5, 10] } });
+  const flatBack = following({ view: { x: [3, 8] } });
+  for (const c of [within, short, flat, flatBack]) c.to(12);
+  for (const c of [flat, flatBack]) c.chart.update({ width: 0 });
+  await nextFrame();
+  near(within.internals.view().x, [7, 12]);
+  expect(short.internals.view().x).toEqual([4.97, 9.97]);
+  expect(short.onViewChange).not.toHaveBeenCalled();
+  expect(flat.moves()).toEqual([[7, 12]]);
+  expect(flatBack.onViewChange).not.toHaveBeenCalled();
+});
+
+test('follow() on a chart of no width waits until it has room, and then catches up', async () => {
+  const hidden = following({ width: 0, view: { x: [5, 10] } });
+  hidden.to(12);
+  await nextFrame();
+  expect(hidden.onViewChange).not.toHaveBeenCalled();
+  hidden.chart.update({ width: 100 });
+  await nextFrame();
+  expect(hidden.moves()).toEqual([[7, 12]]);
+});
+
+test('follow() takes no step for the first data of an empty chart, only for the next, and none once destroyed', async () => {
+  const empty = following({ view: { x: [5, 10] }, x: { domain: [0, 20], label: '' }, marks: [] });
+  empty.to(10);
+  await nextFrame();
+  expect(empty.internals.view().x).toEqual([5, 10]);
+  expect(empty.onViewChange).not.toHaveBeenCalled();
+  empty.to(12);
+  await nextFrame();
+  expect(empty.moves()).toEqual([[7, 12]]);
+
+  const gone = following({ view: { x: [5, 10] } });
+  gone.to(12);
+  gone.chart.destroy();
+  await nextFrame();
+  expect(gone.onViewChange).not.toHaveBeenCalled();
+});
 
 test("an x brush spans the plot's height and reports the span dragged once, on release, cut to the plot", () => {
   const { el, onSelect, shade } = brushed({}, 'x');

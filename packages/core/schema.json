@@ -624,6 +624,10 @@
             }
           ]
         },
+        "follow": {
+          "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x shown whole grows with the data as without it. An x of text throws.",
+          "type": "boolean"
+        },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
@@ -1737,6 +1741,10 @@
               "type": "string"
             }
           ]
+        },
+        "follow": {
+          "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x shown whole grows with the data as without it. An x of text throws.",
+          "type": "boolean"
         },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
@@ -3762,6 +3770,10 @@
             }
           ]
         },
+        "follow": {
+          "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x shown whole grows with the data as without it. An x of text throws.",
+          "type": "boolean"
+        },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
@@ -4403,6 +4415,25 @@
     "pie": {
       "type": "object",
       "properties": {
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
@@ -4525,25 +4556,6 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
-        },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -4697,6 +4709,25 @@
     "funnel": {
       "type": "object",
       "properties": {
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
@@ -4819,25 +4850,6 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
-        },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -4977,6 +4989,25 @@
     "radialBar": {
       "type": "object",
       "properties": {
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
@@ -5099,25 +5130,6 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
-        },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -6932,6 +6944,10 @@
             }
           ]
         },
+        "follow": {
+          "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x shown whole grows with the data as without it. An x of text throws.",
+          "type": "boolean"
+        },
         "margin": {
           "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
           "type": "object",
@@ -7396,6 +7412,10 @@
               "additionalProperties": false
             }
           ]
+        },
+        "follow": {
+          "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x shown whole grows with the data as without it. An x of text throws.",
+          "type": "boolean"
         },
         "y2Axis": {
           "description": "Settings for the right-hand axis of `y2Lines` and `y2Bars`, drawn only with one of them; a log scale is for lines alone.",
@@ -8261,6 +8281,25 @@
     "sankey": {
       "type": "object",
       "properties": {
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "colors": {
           "description": "The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot.",
           "anyOf": [
@@ -8384,25 +8423,6 @@
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
         },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
-        },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
@@ -8520,6 +8540,25 @@
       },
       "type": "object",
       "properties": {
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "colors": {
           "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
           "anyOf": [
@@ -8642,25 +8681,6 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
-        },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -8746,6 +8766,25 @@
       },
       "type": "object",
       "properties": {
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "colors": {
           "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
           "anyOf": [
@@ -8868,25 +8907,6 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
-        },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",

@@ -383,9 +383,11 @@ the fields with their kinds and says which prop to pass.
 | sankey | `use source, target and value, not <name>` | a prop of another chart | use the props named in the message |
 | combo | `use lines, bars, y2Lines and y2Bars, not <name>` | a prop of another chart | use the props named in the message |
 | treemap, sunburst | `<name> does not apply, as data is a tree` | a field prop | leave the prop out |
-| charts without axes | `<name> does not apply, as there are no axes` | `xAxis`, `yAxis` or `zoom` | leave the prop out |
+| charts without axes | `<name> does not apply, as there are no axes` | `xAxis`, `yAxis`, `zoom` or `follow` | leave the prop out |
 | pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick | `focused does not apply, as its ids are the parts of one mark` | `focused` on a chart of a single mark: pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot or candlestick | leave `focused` out |
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
+| line, area, combo, candlestick | `follow does not apply to a text x` | `follow` with an x of text, whose categories have no newest value to keep in view | pass dates or numbers as `x`, or leave `follow` out |
+| bar, histogram, box plot, heatmap | `follow does not apply to` | `follow` on bars, bins, boxes or a grid of cells, which have no newest x to keep in view | leave `follow` out |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `grid takes true, false, 'x', 'y' or 'both'` | another string as `grid`, on a chart or on `plot()` | pass one of those |
 | bar | `color takes one y, without series or stack` | `color` with several `y`, `y2`, `series` or `stack` | leave out `color`, or colour the series with `colors` |

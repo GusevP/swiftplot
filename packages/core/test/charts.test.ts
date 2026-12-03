@@ -11342,3 +11342,136 @@ test('barChart color paints each bar in its colour, a variable resolved, answers
   const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
   expect([...tip.querySelectorAll('div')].map(d => d.style.color)).toContain('rgb(0, 255, 0)');
 });
+
+const followed = [
+  ['lineChart', lineChart, {}],
+  ['areaChart', areaChart, {}],
+  ['scatterChart', scatterChart, { y: 'a' }],
+  ['comboChart', comboChart, { lines: 'a' }],
+  ['candlestickChart', candlestickChart, { open: 'a', high: 'a', low: 'a', close: 'a' }],
+] as const;
+type Followed = { chart: object; update(p: object): void; destroy(): void };
+const upToRows = (end: number) => Array.from({ length: end + 1 }, (_, x) => ({ x, a: 1 + (x % 3) }));
+const insideOf = (c: Followed) => captures.get(c.chart as never)!(true) as Internals;
+
+test.each(followed)(
+  '%s with follow: true follows new data, uncontrolled and with the view echoed',
+  async (_, chart, fields) => {
+    for (const controlled of [false, true]) {
+      const el = host();
+      el.style.cssText = 'width:300px;height:200px';
+      const onViewChange = vi.fn();
+      const draw = chart as unknown as (el: HTMLElement, p: object) => Followed;
+      const props = { ...fields, x: 'x', follow: true, zoom: true, animate: false, onViewChange };
+      const c = draw(el, { data: upToRows(10), ...props });
+      const end = insideOf(c).domain().x[1];
+      if (controlled) {
+        onViewChange.mockImplementation(view => c.update({ view }));
+        c.update({ view: { x: [end - 5, end] } });
+      } else insideOf(c).propose({ x: [end - 5, end] });
+      onViewChange.mockClear();
+      for (const last of [12, 14]) {
+        c.update({ data: upToRows(last) });
+        await nextFrame();
+        const [lo, hi] = insideOf(c).view().x;
+        expect([controlled, hi >= last]).toEqual([controlled, true]);
+        expect(hi - lo).toBeCloseTo(5, 9);
+      }
+      expect(onViewChange).toHaveBeenCalledTimes(2);
+      c.destroy();
+      el.remove();
+    }
+  },
+);
+
+test('follow moves the window once while the new data animates in, and the animation leaves it there', async () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const onViewChange = vi.fn();
+  const c = lineChart(el, {
+    data: upToRows(10),
+    follow: true,
+    zoom: true,
+    view: { x: [5, 10] },
+    onViewChange,
+  });
+  await twoFrames();
+  c.update({ data: upToRows(12) });
+  await nextFrame();
+  expect(insideOf(c).view().x).toEqual([7, 12]);
+  await new Promise(r => setTimeout(r, 400));
+  await nextFrame();
+  expect(insideOf(c).view().x).toEqual([7, 12]);
+  expect(onViewChange.mock.calls.map(([v]) => v.x)).toEqual([[7, 12]]);
+  c.destroy();
+});
+
+test('follow: false given by update() stops following, and true starts again', async () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const c = lineChart(el, {
+    data: upToRows(10),
+    follow: true,
+    zoom: true,
+    animate: false,
+    view: { x: [5, 10] },
+  });
+  c.update({ follow: false, data: upToRows(12) });
+  await nextFrame();
+  expect(insideOf(c).view().x).toEqual([5, 10]);
+  c.update({ follow: true, view: { x: [7, 12] } });
+  c.update({ data: upToRows(13) });
+  await nextFrame();
+  expect(insideOf(c).view().x).toEqual([8, 13]);
+  c.destroy();
+});
+
+test('follow throws on charts with no newest x along their axis and on those without axes, at build and at update', () => {
+  const rows = [
+    { t: 'a', s: 'b', v: 1 },
+    { t: 'a', s: 'd', v: 2 },
+  ];
+  const root = { name: 'all', children: [{ name: 'a', value: 1 }] };
+  for (const [chart, props, says] of [
+    [barChart, {}, 'barChart: follow does not apply to bars'],
+    [histogramChart, { x: 'v' }, 'histogramChart: follow does not apply to bins'],
+    [boxPlotChart, { x: 't', y: 'v' }, 'boxPlotChart: follow does not apply to boxes'],
+    [heatmapChart, { x: 't', y: 's', value: 'v' }, 'heatmapChart: follow does not apply to a grid of cells'],
+    [pieChart, { label: 't', value: 'v' }, 'pieChart: follow does not apply, as there are no axes'],
+    [funnelChart, { label: 't', value: 'v' }, 'funnelChart: follow does not apply, as there are no axes'],
+    [
+      radialBarChart,
+      { label: 't', value: 'v' },
+      'radialBarChart: follow does not apply, as there are no axes',
+    ],
+    [radarChart, { x: 't', y: 'v' }, 'radarChart: follow does not apply, as there are no axes'],
+    [
+      sankeyChart,
+      { source: 't', target: 's', value: 'v' },
+      'sankeyChart: follow does not apply, as there are no axes',
+    ],
+    [treemapChart, { data: root }, 'treemapChart: follow does not apply, as there are no axes'],
+    [sunburstChart, { data: root }, 'sunburstChart: follow does not apply, as there are no axes'],
+  ] as const) {
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    expect(() => spec({ data: rows, ...props, follow: true }), says).toThrow(says);
+    expect(() => spec({ data: rows, ...props, follow: false }), says).toThrow(says);
+  }
+  const named = rows.map(({ t, v }) => ({ t, v, open: v, high: v, low: v, close: v }));
+  for (const [chart, props, name] of [
+    [lineChart, {}, 'lineChart'],
+    [areaChart, {}, 'areaChart'],
+    [comboChart, { lines: 'v' }, 'comboChart'],
+    [candlestickChart, { x: 't' }, 'candlestickChart'],
+  ] as const) {
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    expect(() => spec({ data: named, ...props, follow: true })).toThrow(
+      `${name}: follow does not apply to a text x`,
+    );
+  }
+  expectTypeOf<LineChartProps<{ x: number }[]>>().toHaveProperty('follow');
+  expectTypeOf<BarChartProps<{ x: number }[]>>().not.toHaveProperty('follow');
+  const c = barChart(host(), { data: rows.map(({ t, v }) => ({ t, v })) });
+  expect(() => c.update({ follow: true } as never)).toThrow('barChart: follow does not apply to bars');
+  c.destroy();
+});

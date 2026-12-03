@@ -1,6 +1,7 @@
 import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
+import { follow } from '../features/follow.js';
 import { legend } from '../features/legend.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
@@ -26,6 +27,7 @@ import type {
   BoxPlotProps,
   CandlestickProps,
   ComboProps,
+  Following,
   FunnelProps,
   HeatmapProps,
   HistogramProps,
@@ -58,12 +60,13 @@ export const sizeOf = (p: Base) =>
     dim: p.dim === false ? 1 : (p.dim ?? 0.3),
   });
 
-export const featuresOf = (p: Base & Pick<Axes, 'zoom'>, listed: number) => ({
+export const featuresOf = (p: Base & Pick<Axes, 'zoom'> & Following, listed: number) => ({
   tooltip: p.tooltip !== false,
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
   zoom: on(p.zoom),
+  follow: p.follow === true,
   animate: on(p.animate ?? true),
 });
 
@@ -74,6 +77,7 @@ export const install = (f: ReturnType<typeof featuresOf>, tip: Grouped): Feature
     f.table && tabled(tip),
     f.legend && legend(f.legend),
     f.zoom && zoom(f.zoom),
+    f.follow && follow(),
     f.animate && animate(f.animate),
   ].filter((x): x is Feature => !!x);
 
@@ -181,7 +185,7 @@ export const unfocused = (name: string) =>
   `${name}: focused does not apply, as its ids are the parts of one mark`;
 
 export function noAxes(p: object, name: string) {
-  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom'])
+  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'follow'])
     if (given(p, k)) throw new Error(`${name}: ${k} does not apply, as there are no axes`);
 }
 

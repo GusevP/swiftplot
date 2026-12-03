@@ -20,7 +20,7 @@ import type { Build } from './controller.js';
 import { DAY, namesOf, numbersIn, oneColor, spacing } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
-import type { Axes, Base, CandlestickProps } from './types.js';
+import type { Axes, Base, CandlestickProps, Following } from './types.js';
 
 const NAME = 'candlestickChart';
 const PRICES = ['open', 'high', 'low', 'close'] as const;
@@ -29,6 +29,7 @@ const LISTED = 'open, high, low and close';
 type Price = (typeof PRICES)[number];
 type CandlestickFields<R> = { x?: Field<R> } & { [K in Price]?: Field<R> };
 type CandlestickInput = Axes &
+  Following &
   Base &
   CandlestickFields<never> &
   Pick<CandlestickProps<undefined>, 'up' | 'down'> & { data?: unknown };
@@ -107,6 +108,8 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
   const utc = p.xAxis?.utc ?? true;
   const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), utc], () => pick(s, p, utc));
+  if (picked?.categories && p.follow !== undefined)
+    throw new Error(`${NAME}: follow does not apply to a text x`);
   const color = oneColor(NAME, theme, p.colors, palette);
   const marks = memo('marks', [picked, color, p.up, p.down], () =>
     picked

@@ -483,6 +483,8 @@ export type Internals = {
   yAxis(mark: Mark): 'y' | 'y2';
   /** The window shown on each axis, in the marks' space; y2 only when there is a second axis. */
   view(): { x: Span; y: Span; y2?: Span };
+  /** Whether the app's view or a gesture holds a window on this axis, which stays put as the domain grows, even one as wide as the domain. */
+  windowed(axis: 'x' | 'y' | 'y2'): boolean;
   /** The whole domain on each axis: the widest window propose() shows. */
   domain(): { x: Span; y: Span; y2?: Span };
   /**
