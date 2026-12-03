@@ -105,6 +105,15 @@ test('llms-full.txt has a section for colours and a font from CSS, with every va
   expect(full).not.toContain('it holds no methods');
 });
 
+test('llms-full.txt says where the installed copy is, has the props of 0.9 in the props tables and a dashboard section', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  expect(full.split('\n## ')[0]).toContain('`node_modules/swiftplot/llms-full.txt`');
+  expect(full).toContain('\n### A dashboard in Next.js\n');
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0];
+  for (const name of ['focused', 'follow', 'color', 'shapes', 'dash', 'dashes', 'dashFrom'])
+    expect(props).toContain(`| \`${name}\` |`);
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(

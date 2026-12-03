@@ -104,6 +104,7 @@ const guides = [
   'testing',
   'export',
   'custom-element',
+  'dashboard',
 ];
 const chartless = new Set([
   'mantine',
@@ -114,6 +115,7 @@ const chartless = new Set([
   'testing',
   'export',
   'custom-element',
+  'dashboard',
 ]);
 
 for (const id of guides.slice(1).filter(id => !chartless.has(id)))

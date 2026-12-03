@@ -1,0 +1,135 @@
+---
+title: A dashboard in Next.js
+summary: Revenue against the previous period, paid orders per day and a sankey of order status, in a Next.js App Router client component with its colours from CSS variables.
+order: 17
+---
+
+import Install from '../../components/Install.astro';
+
+Three charts of a shop's admin page: revenue per day against the previous period, paid orders per day, and where the
+orders went, from their payment to their status. They sit in one client component of the
+[App Router](https://nextjs.org/docs/app), take their colours from the app's CSS variables and their size from its
+classes, and write numbers and dates in the page's locale.
+
+## Install
+
+<Install packages="swiftplot @swiftplot/react" />
+
+## The client component
+
+`@swiftplot/react` is marked `'use client'`, and so is the component that holds the charts, since they draw in the
+browser:
+
+```tsx
+'use client';
+
+import { BarChart, LineChart, SankeyChart } from '@swiftplot/react';
+
+export type Day = { date: string; revenue: number; previous: number; orders: number };
+export type Flow = { from: string; to: string; orders: number };
+
+const money = { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 } as const;
+const lines = { revenue: 'var(--brand)', previous: 'var(--muted-line)' };
+const statuses = { Paid: 'var(--ok)', Delivered: 'var(--brand)', Cancelled: 'var(--danger)' };
+
+export function Dashboard({ days, flows, locale }: { days: Day[]; flows: Flow[]; locale: string }) {
+  return (
+    <div className="dashboard">
+      <LineChart
+        className="dashboard-chart"
+        data={days}
+        x="date"
+        y={[
+          { field: 'revenue', label: 'This period' },
+          { field: 'previous', label: 'Previous period' },
+        ]}
+        colors={lines}
+        dashes={{ previous: [6, 4] }}
+        yAxis={{ label: 'Revenue', format: money }}
+        locale={locale}
+      />
+      <BarChart
+        className="dashboard-chart"
+        data={days}
+        x="date"
+        y={{ field: 'orders', label: 'Paid orders' }}
+        colors={['var(--brand)']}
+        text
+        yAxis={false}
+        grid={false}
+        locale={locale}
+      />
+      <SankeyChart
+        className="dashboard-chart"
+        data={flows}
+        source="from"
+        target="to"
+        value="orders"
+        colors={statuses}
+        locale={locale}
+      />
+    </div>
+  );
+}
+```
+
+- **The previous period is a second series** of the same rows: each day carries this period's revenue and the
+  revenue of the same day of the period before, so both lines share the x axis. `dashes` by series id dashes the
+  older one, and `colors` by id keeps each colour on its series whatever order the fields come in.
+- **Bars per day** take the same rows. Their x holds ISO dates, so each bar's category is a date, written in the
+  `locale` on the axis and in the tooltip. `text` writes the counts on the bars in place of the y axis.
+- **The sankey** colours its nodes by name, and a node left out keeps its slot of the palette. A list would colour
+  the nodes in the order the links first name them.
+- **The numbers and dates** follow `locale`, and `format` takes `Intl.NumberFormatOptions` for the currency: no
+  formatter function to hoist out of render. An axis has a title only where `label` gives one.
+
+## The page
+
+The page is a server component that loads the rows and hands them to the client one:
+
+```tsx
+import { Dashboard } from './dashboard';
+import { loadDays, loadFlows } from './data';
+
+export default async function Page() {
+  const [days, flows] = await Promise.all([loadDays(), loadFlows()]);
+  return <Dashboard days={days} flows={flows} locale="de-DE" />;
+}
+```
+
+On the server each chart renders one empty `div` with its `className`, so the class gives it its height before it
+draws, and nothing moves on hydration.
+
+## The styles
+
+```css
+:root {
+  --brand: #2563eb;
+  --muted-line: #94a3b8;
+  --ok: #16a34a;
+  --danger: #dc2626;
+  --swiftplot-text: #1e293b;
+  --swiftplot-grid: #e2e8f0;
+}
+
+.dark {
+  --brand: #60a5fa;
+  --muted-line: #64748b;
+  --swiftplot-text: #e2e8f0;
+  --swiftplot-grid: #334155;
+}
+
+.dashboard {
+  display: grid;
+  gap: 24px;
+}
+
+.dashboard-chart {
+  height: 280px;
+}
+```
+
+A colour given as `var(--brand)` is read at the chart's element, so the app's design tokens go in as they are. A
+switch of the `dark` class on `<html>` or `<body>` is followed with no update: the charts read their variables again
+and repaint. [Themes and colours](/guides/themes-and-colours) has every variable, and
+[React and Vue](/guides/react-and-vue#server-rendering) the rest of server rendering.

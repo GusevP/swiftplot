@@ -21,6 +21,7 @@ const WRAPPERS = PACKAGES.slice(1);
 const REQUIRED = ['package.json', 'README.md', 'LICENSE', 'dist/index.js', 'dist/index.d.ts'];
 const STYLES = 'styles.css';
 const SCHEMA = 'dist/schema.json';
+const LLMS = 'llms-full.txt';
 export const SUMS = 'SHA256SUMS';
 
 const workspaceRanges = (value, path = []) =>
@@ -61,7 +62,7 @@ export function entries(gzipped) {
   return files;
 }
 
-function inspect(path) {
+function inspect(path, llms) {
   const problems = [];
   const files = new Map();
   for (const [name, body] of entries(readFileSync(path))) {
@@ -69,21 +70,27 @@ function inspect(path) {
     const allowed =
       inner !== null &&
       !inner.split('/').includes('..') &&
-      (['package.json', 'README.md', 'LICENSE', STYLES].includes(inner) || inner.startsWith('dist/'));
+      (['package.json', 'README.md', 'LICENSE', STYLES, LLMS].includes(inner) || inner.startsWith('dist/'));
     if (allowed) files.set(inner, body);
     else
-      problems.push(`it holds ${name}, which is not package.json, README.md, LICENSE, ${STYLES} or dist/**`);
+      problems.push(
+        `it holds ${name}, which is not package.json, README.md, LICENSE, ${STYLES}, ${LLMS} or dist/**`,
+      );
   }
   const manifest = files.has('package.json') ? JSON.parse(files.get('package.json').toString('utf8')) : {};
   const wrapper = WRAPPERS.includes(manifest.name);
-  for (const name of [...REQUIRED, wrapper ? STYLES : SCHEMA])
+  for (const name of [...REQUIRED, ...(wrapper ? [STYLES] : [SCHEMA, LLMS])])
     if (!files.has(name)) problems.push(`it has no ${name}`);
   if (!wrapper && files.has(STYLES)) problems.push(`it holds ${STYLES}, which only a wrapper ships`);
+  if (wrapper && files.has(LLMS)) problems.push(`it holds ${LLMS}, which only the core ships`);
+  if (!wrapper && llms !== undefined && files.has(LLMS) && files.get(LLMS).toString('utf8') !== llms)
+    problems.push(`its ${LLMS} differs from the root ${LLMS}`);
   problems.push(...workspaceRanges(manifest));
   return { manifest, problems };
 }
 
-export function check(dir) {
+/** `llms`, the root llms-full.txt, is what the core's copy must hold; left out, the copy is not compared. */
+export function check(dir, { llms } = {}) {
   const problems = [];
   const found = new Map();
   for (const file of readdirSync(dir).sort()) {
@@ -92,7 +99,7 @@ export function check(dir) {
       problems.push(`${file} is not a tarball`);
       continue;
     }
-    const { manifest, problems: own } = inspect(join(dir, file));
+    const { manifest, problems: own } = inspect(join(dir, file), llms);
     problems.push(...own.map(problem => `${file}: ${problem}`));
     if (!PACKAGES.includes(manifest.name))
       problems.push(`${file}: ${manifest.name} is not one of ${PACKAGES.join(', ')}`);
@@ -167,7 +174,7 @@ export function lockedVersion(lockfile, importer, name) {
 }
 
 export function smoke({ dir, source, run }) {
-  const { version, files } = check(dir);
+  const { version, files } = check(dir, { llms: readFileSync(join(source, LLMS), 'utf8') });
   const lockfile = readFileSync(join(source, 'pnpm-lock.yaml'), 'utf8');
   const peers = [
     ['packages/react', 'react'],

@@ -21,7 +21,8 @@ json-render still changes, so check its release notes when you move to a newer v
 Each entry takes a small set of props, described for the model: the rows, the fields to draw, and a few options. They
 are a subset of what the charts take, under the same names, so every chart a model makes from them is also a valid
 `{ chart, props }` spec of [`swiftplot/schema.json`](/guides/marks-and-plot). Add a prop from the chart's
-[reference](/reference/line-chart) to an entry when you want the model to use it.
+[reference](/reference/line-chart) to an entry when you want the model to use it: `yAxis` with a `format` of
+`Intl.NumberFormatOptions`, such as `{ "style": "currency", "currency": "EUR" }`, lets it write money, as JSON can.
 
 ```tsx
 import { defineCatalog } from '@json-render/core';

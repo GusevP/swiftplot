@@ -29,6 +29,9 @@ import downloadJs from './download-png/chart.js?raw';
 import elementReact from './custom-element/Chart.tsx?raw';
 import elementVue from './custom-element/Chart.vue?raw';
 import elementJs from './custom-element/chart.js?raw';
+import dashedReact from './line-dashed/Chart.tsx?raw';
+import dashedVue from './line-dashed/Chart.vue?raw';
+import dashedJs from './line-dashed/chart.js?raw';
 
 /** The files of each hand-written example, as the page shows them. */
 export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, string>>>> = {
@@ -42,4 +45,5 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'css-defaults': { js: defaultsJs, react: defaultsReact, vue: defaultsVue },
   'download-png': { js: downloadJs, react: downloadReact, vue: downloadVue },
   'custom-element': { js: elementJs, react: elementReact, vue: elementVue },
+  'line-dashed': { js: dashedJs, react: dashedReact, vue: dashedVue },
 };

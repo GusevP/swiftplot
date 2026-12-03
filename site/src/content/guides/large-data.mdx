@@ -10,7 +10,7 @@ import GuideExample from '../../components/GuideExample.astro';
 
 A chart draws on a Canvas 2D, and moves its marks to WebGL2 once they hold enough:
 
-- a scatter, `dots`, from 20,000 points;
+- a scatter, `dots`, from 20,000 points, its glyphs (`shape`: squares, triangles and stars) as well as circles;
 - bars, error bars, box plots and candlesticks, `bar`, `errorBars`, `box` and `candlestick`, from 10,000 bars, error
   bars, boxes or candles;
 - a sankey from 1,000 nodes and links together.
@@ -37,6 +37,9 @@ half each, so together they move to WebGL.
 
 When the browser takes a WebGL context away, as it does with many WebGL charts on one page, that chart falls back to
 Canvas 2D. Destroy a chart, or unmount its component, once it is no longer shown, to give its context back.
+
+A live feed zoomed to its newest stretch keeps to it with `follow` ([Zoom and pan](/guides/interaction#zoom-and-pan)):
+the window moves at the same width as rows arrive, and a zoomed line reads only the rows that window shows.
 
 The paths and the WebGL buffers are kept between frames, so a hover repaint never reads the data again. Marks drawn with
 WebGL take part in `animate()`'s first paint, but change at once on an update.

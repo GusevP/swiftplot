@@ -23,7 +23,8 @@ charts and `#/$defs/<chart>` holds its props. The schema the model sees leaves `
 small; the whole schema is about 160 KB. The AI SDK checks an input only through the `validate` function given to
 `jsonSchema`, so the recipe checks it there, against the whole schema, with [ajv](https://ajv.js.org). A spec that is
 not a chart, such as one with a prop the chart does not have, becomes a tool error that names it, and the model can
-correct the call.
+correct the call. The schema takes a `format` of number options, such as `{ "style": "currency", "currency": "USD" }`
+on `yAxis`, so a model can ask for money on the axis; a format function stays out of JSON.
 
 The tool runs on the server, so keep it in a module of its own, `show-chart.ts`, that only the server imports:
 

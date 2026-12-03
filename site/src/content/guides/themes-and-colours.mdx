@@ -164,6 +164,22 @@ only `dark` itself brings `paletteDark` by default.
 `palette` is eight colours for eight series, to be given out in order. The order keeps neighbours apart for
 colour-blind readers, and each colour has a contrast of 3:1 on white.
 
+`colors` on a chart from data takes a list, given out in order and repeated when there are more series, or an object by
+series id, keyed as `hidden` is: a series, a radar's shape, a pie's slice or a funnel's stage by its name, a sankey's
+node by its name and a treemap's or a sunburst's colour by the name of its top branch. An object keeps each colour on
+its series whatever order the data comes in, and a series it leaves out keeps its slot: `--swiftplot-color-N` where
+that is set, else `palette`, or `paletteDark` on the dark theme. An id that nothing has does nothing. A histogram, a
+box plot and candlesticks take a list only.
+
+```js
+scatterChart(el, { data: plants, series: 'kind', colors: { palm: '#16a34a' } }); // fern and ivy keep slots 1 and 2
+sankeyChart(el, { data: budget, colors: { Savings: '#16a34a' } });
+```
+
+A sankey given a list colours its nodes in the order the links first name them. [Sankey](/examples/sankey) colours
+Savings green with Savings in green, and [Scatter by group](/examples/scatter-groups) gives each kind of plant its
+colour by name.
+
 A treemap or a sunburst gives each root a colour from `colors`, or each child of a single root. The `sunburstChart`
 below has four roots and leaves `colors` out, so it takes `palette`, or `paletteDark` on the dark theme; Colours gives
 it this site's three colours and an amber instead. The rings under a root are lighter steps of its colour, and Shade

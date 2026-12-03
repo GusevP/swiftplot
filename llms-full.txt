@@ -8,6 +8,9 @@ object, no child components such as `<Line />`, and no d3 scales.
 Packages: `swiftplot` (the core, with the entry `swiftplot/charts`), `@swiftplot/react` (React 18.3 or
 19), `@swiftplot/vue` (Vue 3.4+). Install the core beside a wrapper: `npm i swiftplot @swiftplot/react`.
 
+This file ships inside the `swiftplot` package: in a project that has it installed, read
+`node_modules/swiftplot/llms-full.txt`, the guide for the version installed, with no network.
+
 ## 1. Pick the API
 
 | The user wants | Use |
@@ -67,7 +70,8 @@ const rows = shallowRef([{ date: '2026-11-01', api: 120, web: 80 }]);
 ```
 
 With no other props the chart guesses the fields (here x is `date`, the series are `api` and `web`),
-picks a time axis, labels it, colours the series, and adds a tooltip and a legend.
+picks a time axis, colours the series, and adds a tooltip and a legend. An axis has a title only where you give a
+`label`: `xAxis: { label: 'Day' }`.
 
 ### Every prop (there are no others)
 
@@ -91,10 +95,11 @@ Every chart takes:
 | `empty` | `string` | text in the middle of the frame while there is no data to draw |
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
+| `focused` | `string \| null` | the series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; `null` for none. Line, area, bar, scatter, combo and radar only; the charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick) throw |
 | `selected` | `{ id: string, rows: number[] }[] \| null` | rows picked out |
 | `onClick` | `(hit, at) => void` | `hit` is `{ x, y, distance, value?, row?, source?, color?, mark }` or `null`; `row` is the row's place in its mark, which `selected` takes, and `source` the index in `data` (for columns, into the columns) of the one row that was hit, `undefined` where what was hit stands for no single row, such as a histogram bin or a stack's total |
 | `pointer`, `onPointerChange` | `{ x, y? } \| null` | show a tooltip from code; link two charts |
-| `onLayout` | `(layout) => void` | the chart's geometry, after the first paint and whenever it changes, for your own nodes over the chart: `{ width, height, margin, frame }`, and with axes `x`, `y`, `y2` as `{ domain, ticks }` and `xPx(x)`, `yPx(y, axis?)`, `xValue(px)`, `yValue(px, axis?)`. Values are real ones, pixels are CSS pixels relative to the chart, and the layout is frozen |
+| `onLayout` | `(layout) => void` | the chart's geometry, after the first paint and whenever it changes, for your own nodes over the chart: `{ width, height, margin, frame }`, and with axes `x`, `y`, `y2` as `{ domain, ticks }` and `xPx(x)`, `yPx(y, axis?)`, `xValue(px)`, `yValue(px, axis?)`. Values are real ones, pixels are CSS pixels relative to the chart, and the layout is frozen. On a pie, radial bars or a sunburst, `cx`, `cy` and `r` are the centre and radius of the circle they fill (a radar draws inside it, smaller by its spoke names) |
 | `onHover` | `(hover \| null) => void` | the user's pointer over the plot in CSS pixels and what is under it: `{ px, py, hit }`, where `hit` is the one `onClick` gets plus its anchor `px`, `py` (a dot's centre), or `null` with nothing within 20 px and no dot the pointer is inside (a line answers no pointer). Again when a zoom, new data or a resize changes what is under a resting pointer; `null` once as it leaves the plot or a drag starts |
 
 `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart` and
@@ -102,11 +107,12 @@ Every chart takes:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. On numbers `format` takes options as on `yAxis`; on dates or categories options throw. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
+| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. `label` is the axis title; left out there is none and the axis is named by its field in the description, tooltip and table, and `label: false` hides the title and keeps that name. The same holds for `yAxis` and `y2Axis`. A histogram's takes no `utc`, `unit` or `every`. On numbers `format` takes options as on `yAxis`; on dates or categories options throw. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
 | `yAxis` | `false \| { label, domain, step, format, fit }` | `format` is a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }`, written in the `locale`, else in en-US, for the ticks, tooltip, live region and table; options on categories throw. `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side |
 | `grid` | `boolean \| 'x' \| 'y' \| 'both'` | default `true`: the grid lines of the value axis, y or on horizontal bars x; `'x'` draws the vertical lines at the x ticks, `'y'` the horizontal ones at the y ticks, `'both'` both, and another string throws; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
-| `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given |
+| `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given. `onViewChange` is called once zoom, pan or `follow` has moved it, never for `update()` |
+| `follow` | `boolean` | default `false`: keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data. Line, area, scatter, candlestick and combo; an x of text throws |
 
 `boxPlotChart` takes `xAxis: { label, rotate }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label, rotate }` and
 `yAxis: { label }`, both take `false` for either axis and `grid`, and neither zooms. The other charts have no axes.
@@ -116,7 +122,7 @@ Every chart takes:
 | Prop | Type | Notes |
 |---|---|---|
 | `x` | field name or `(row, i) => value` | which field is x. Not an axis config |
-| `y` | field name, accessor, `{ field, label }`, or a list of them | which fields are series; `label` names the series in the legend, the tooltip and the axis title. A scatter chart takes one, of numbers, or of text for a band per category (from `yAxis` only `label` then applies) |
+| `y` | field name, accessor, `{ field, label }`, or a list of them | which fields are series; `label` names the series in the legend and the tooltip, and a single series' `label` titles the y axis. A scatter chart takes one, of numbers, or of text for a band per category (from `yAxis` only `label` then applies) |
 | `y2` | field name, accessor, `{ field, label }`, or a list of them | more series, drawn against an axis on the right. Never guessed; not with `series` or `errorBars` |
 | `y2Axis` | as `yAxis`, plus `align` | settings of the right-hand axis, drawn only with `y2`. `align: 'zero'` puts zero at the same height on both axes |
 | `series` | field name or accessor | for long data: one series per distinct value |
@@ -161,7 +167,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
 | `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `cumulative` (running totals), `dash`, `dashes` and `dashFrom` (the lines, as on a line chart; `dashes` by place in the order of `colors`) |
-| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true) |
+| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true); `colors` as a list colours the nodes in the order the links first name them, as an object by node name |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
 ### Your own DOM over the chart
@@ -471,10 +477,13 @@ if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, an
 ### Series labels, a donut centre, a number locale
 
 ```ts
-lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden and the series' keys use 'dau'; colors go by position
+lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden, focused and the series' keys use 'dau'; colors go by position
+lineChart(el, { data: rows, colors: { mau: '#16a34a' }, dashes: { mau: [6, 4] } }); // by series id: dau keeps its slot
 pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) }); // the caption in the theme's muted
 pieChart(el, { data: parts, inner: 0.6, center: { value: '1,000', caption: 'visits', color: '#0891b2', font: 'Georgia, serif' } }); // the value's colour and font, measured in it
-barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000
+barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000; date categories as de-DE writes dates
+barChart(el, { data: rows, locale: 'de-DE', yAxis: { format: { style: 'currency', currency: 'EUR' } } }); // 10.000,00 €
+lineChart(el, { data: rows, locale: 'fr-FR' }); // time ticks and tooltip titles in French
 ```
 
 ### Labels on bars
@@ -484,6 +493,14 @@ barChart(el, { data: rows, text: true, yAxis: false, grid: false }); // the valu
 barChart(el, { data: rows, stack: true, text: true }); // one label a stack: the net sum of its shown series
 barChart(el, { data: rows, text: (value, source) => (source === undefined ? '' : `${value}%`) }); // '' writes none
 barChart(el, { data: rows, horizontal: true, text: true }); // inside a bar where it fits, else beside it
+barChart(el, { data: rows, text: { maximumFractionDigits: 0 } }); // options: written in the locale, else en-US
+barChart(el, { data: rows, y: 'sales', color: 'colour' }); // a colour per bar: a field of CSS colours, or (row, i) => string
+```
+
+A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is white, or the light theme's text `#444`
+where that reads better, judged on the shape's colour as painted, so it reads inside a light colour too.
+
+```ts
 ```
 
 ### Keyboard and screen readers
@@ -494,11 +511,13 @@ focus: left and right step along x (to the next row at least a pixel away; Shift
 tenth, Home and End go to the ends, up and down change series, Escape lets go. Charts drawn a shape per row (bars, slices,
 cells) step through the shapes. A polite `[aria-live]` region reads what the tooltip shows there, a line per child:
 the title, then `label: value` per series. The tooltip, crosshair, dimming and `onHover` follow the keyboard point until
-the pointer moves. On `plot()`, `mount()` and `<Plot>`: `use: [tooltip(tip), a11y(tip)]`, with the same `tip`.
+the pointer moves. On `plot()`: `use: [tooltip(tip), a11y(tip)]`, with the same `tip`. `mount()` and `<Plot>` take
+that too, or the prop `a11y: tip`, where a new tip of the same mode keeps the chart; give it in one place, not both.
 
 ### A data table
 
-`table: true` (or `use: [table(tip, { label?, x? })]`) adds a "View data" button, visually hidden until it has focus,
+`table: true` (or `use: [table(tip, { label?, x? })]`, or on `mount()` and `<Plot>` the prop `table: tip` or
+`{ tip, label?, x? }`) adds a "View data" button, visually hidden until it has focus,
 that toggles a `<table>` over the plot: a column for x and one per series, a row per x of the window shown (on charts
 drawn a shape per row, a row per shape, but series sharing a bar's category, a radar's spoke or a scatter's x share a
 row, a column each), 100 rows a page with Previous and Next. Escape closes it.
@@ -584,7 +603,7 @@ export function Requests({ rows }: { rows: Row[] }) {
   the app's styles and in each shadow root with a chart. The same holds in Vue. The core needs no `'unsafe-inline'`
   and no `'unsafe-eval'`.
 - **Build `data`, accessors and `format` functions outside render or with `useMemo`.** Inline plain
-  objects and arrays (`y={['api', 'web']}`, `xAxis={{ label: 'Day' }}`) are fine.
+  objects and arrays (`y={['api', 'web']}`, `xAxis={{ label: 'Day' }}`, a `format` of number options) are fine.
 - Without `onError`, a chart error goes to the nearest error boundary. With it, the last good chart
   stays on screen.
 - The package is marked `'use client'`; it renders one `div` on the server and draws after hydration.
@@ -593,6 +612,33 @@ export function Requests({ rows }: { rows: Row[] }) {
 - Control the chart through props. A ref (`useRef<ChartRef>(null)`, `ChartRef` from `swiftplot`) is for
   `toBlob(ref.current)`, which exports the chart live at the call, after a rebuild too, and for `ref.current.refresh()`,
   its one method, which reads the chart's styles again after a class changes around it; call it from an effect, after the DOM has changed.
+
+### A dashboard in Next.js
+
+A client component (the App Router's server page loads the rows and passes them in); each chart renders an empty `div`
+on the server, sized by its `className`, and colours come from the app's CSS variables:
+
+```tsx
+'use client';
+import { BarChart, LineChart, SankeyChart } from '@swiftplot/react';
+
+type Day = { date: string; revenue: number; previous: number; orders: number };
+type Flow = { from: string; to: string; orders: number };
+const money = { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 } as const;
+
+export function Dashboard({ days, flows }: { days: Day[]; flows: Flow[] }) {
+  return (
+    <>
+      {/* the previous period is a second series of the same rows */}
+      <LineChart className="chart" data={days} x="date" y={['revenue', 'previous']} dashes={{ previous: [6, 4] }}
+        colors={{ revenue: 'var(--brand)', previous: 'var(--muted-line)' }} yAxis={{ format: money }} locale="de-DE" />
+      <BarChart className="chart" data={days} x="date" y="orders" colors={['var(--brand)']} locale="de-DE" />
+      <SankeyChart className="chart" data={flows} source="from" target="to" value="orders"
+        colors={{ Paid: 'var(--ok)', Cancelled: 'var(--danger)' }} />
+    </>
+  );
+}
+```
 
 ## 4. Vue
 
@@ -665,8 +711,10 @@ Rules of the explicit API:
   categories are indices on a `band({ label, categories })` axis; dates are milliseconds on `time()`.
 - **`line`, `area`, `bar`, `dots` and the other series marks need a `color`**; marks made of parts
   (`arcs`, `funnel`, `treemap`…) take `colors`; `label` names a mark in the legend and tooltip. Use `palette` (eight colours) to give them out in order.
-- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`. `use`
-  is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text.
+- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`. `use`
+  is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text;
+  `mount()` and `<Plot>` also take them as the props `a11y` and `table`, which a new tip updates without a new chart.
+  `focused`, `hidden` and `selected` are options.
 - **The tooltip has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
   labelled series at the pointer's x, with a crosshair; for lines and areas; `snap: x => other` reads them
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
@@ -684,14 +732,15 @@ Rules of the explicit API:
   `refresh()`; `chart.update({ theme: { ...theme } })` reads its font again.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
   new array or a view of it (`x.subarray(0)`).
-- Define `format` functions and colour scales once, not inside the update.
+- Define `format` functions and colour scales once, not inside the update. An easy chart's `format` or `text` of
+  `Intl.NumberFormatOptions` is compared by value, so it may be written inline.
 
 Marks, each with its smallest call:
 
 ```ts
 line({ x, y, color })                                  // curve: 'step' | 'smooth', join, fill; dash: [4, 4], dashFrom: x
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
-bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id', and width (in x, default 0.8)
+bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id', and width (in x, default 0.8); colors: a colour per row
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
 errorBars({ x, y1, y2, color })
 box({ x, ...fiveNumbers(groups), color })
@@ -795,10 +844,13 @@ update rules: it sends the chart only what changed.
 - A chart in an element with no height (plain JavaScript and `plot()`).
 - Changing data in place without a new array or a `dataVersion` bump.
 - Creating `data`, accessors, `format` functions, marks or colour scales inside a React render
-  without `useMemo`.
+  without `useMemo`. A `format` of `Intl.NumberFormatOptions` needs none.
 - Passing `tooltip`, `legend` or `zoom` props to `<Plot>` or `plot()`: there they are functions
   listed in `use`. Only the easy charts take them as props.
-- Expecting `use` to change after the chart is created: on `<Plot>` change the component's `key`.
+- Expecting `use` to change after the chart is created: on `<Plot>` change the component's `key`, or pass
+  `a11y` and `table` as props.
+- Expecting an axis title from a field name: there is none unless `xAxis.label`, `yAxis.label` or a single
+  `{ field, label }` series gives one.
 - Moving the element of a live chart to another window (a popup, Picture-in-Picture, an iframe). A chart
   works in the window its element is in, read once when it is made: destroy it, move the element and
   make it again. A React or Vue component rendered there through a portal or a teleport needs
@@ -820,4 +872,5 @@ update rules: it sends the chart only what changed.
   `[aria-live]` children hold the title and `label: value` lines; with `table: true`, click `button[aria-expanded]` and
   read `tbody tr`.
 - `lineChart.spec(props)` (each easy chart has `.spec`) returns the explicit options in Node, with no DOM.
-- Pixels, colours, WebGL and `toBlob` need a real browser (Vitest browser mode, Playwright).
+- Pixels, colours, WebGL and `toBlob` need a real browser (Vitest browser mode, Playwright). `await whenSettled(chart)`
+  before reading pixels or a screenshot, or pass `animate: false`.

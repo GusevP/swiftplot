@@ -97,6 +97,20 @@ test('/examples/linked-crosshairs shows the day pointed at in both charts', asyn
   expect(errors).toEqual([]);
 });
 
+test('/examples/line-dashed picks out the series of the button pointed at, and lets it go', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  const canvas = await open(page, 'line-dashed');
+  const drawn = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const before = await drawn();
+  await demo(page).locator('button', { hasText: /^web$/ }).hover();
+  await expect.poll(drawn).not.toBe(before);
+  await page.mouse.move(0, 0);
+  await expect.poll(drawn).toBe(before);
+  expect(errors).toEqual([]);
+});
+
 test('/examples/series-hidden keeps its checkboxes and the legend in step', async ({ page }) => {
   const errors = watch(page);
   await open(page, 'series-hidden');

@@ -38,7 +38,9 @@ import { config } from 'zod/v4';
 config({ jitless: true });
 ```
 
-The result reaches the page by `postMessage`, which cannot carry a function, so a spec from the host is data only. The
+The result reaches the page by `postMessage`, which cannot carry a function, so a spec from the host is data only.
+Number formats are data, though: `"format": { "style": "currency", "currency": "EUR" }` on an axis, with the spec's
+`locale`, writes its values as money. The
 element checks that it is `{ chart, props }` and fires `swift-plot-error` when it is not, keeping the last chart;
 the view prints that message. Vite bundles the page with its script inline, since the host's default policy lets the
 page load nothing from elsewhere.

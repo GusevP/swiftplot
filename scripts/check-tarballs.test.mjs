@@ -32,7 +32,9 @@ function tarball(name, version = '0.1.0', { manifest = {}, files = {}, drop = []
     'package/LICENSE': 'MIT',
     'package/dist/index.js': 'export {};',
     'package/dist/index.d.ts': 'export {};',
-    ...(name === 'swiftplot' ? { 'package/dist/schema.json': '{}' } : { 'package/styles.css': '' }),
+    ...(name === 'swiftplot'
+      ? { 'package/dist/schema.json': '{}', 'package/llms-full.txt': 'guide' }
+      : { 'package/styles.css': '' }),
     ...files,
   };
   for (const file of drop) delete all[file];
@@ -87,7 +89,7 @@ for (const [what, make, problem] of [
     /disagree on the version: .*@swiftplot\/vue 0\.2\.0/,
   ],
   [
-    'a file outside package.json, README.md, LICENSE and dist',
+    'a file outside package.json, README.md, LICENSE, llms-full.txt and dist',
     t => tarballs(t, { swiftplot: tarball('swiftplot', '0.1.0', { files: { 'package/src/index.ts': '' } }) }),
     /swiftplot\.tgz: it holds package\/src\/index\.ts/,
   ],
@@ -119,6 +121,21 @@ for (const [what, make, problem] of [
     'a core with no dist/schema.json',
     t => tarballs(t, { swiftplot: tarball('swiftplot', '0.1.0', { drop: ['package/dist/schema.json'] }) }),
     /swiftplot\.tgz: it has no dist\/schema\.json/,
+  ],
+  [
+    'a core with no llms-full.txt',
+    t => tarballs(t, { swiftplot: tarball('swiftplot', '0.1.0', { drop: ['package/llms-full.txt'] }) }),
+    /swiftplot\.tgz: it has no llms-full\.txt/,
+  ],
+  [
+    'an llms-full.txt in a wrapper',
+    t =>
+      tarballs(t, {
+        '@swiftplot/react': tarball('@swiftplot/react', '0.1.0', {
+          files: { 'package/llms-full.txt': 'guide' },
+        }),
+      }),
+    /swiftplot-react\.tgz: it holds llms-full\.txt, which only the core ships/,
   ],
   [
     'a styles.css in the core',
@@ -160,6 +177,15 @@ for (const [what, make, problem] of [
     assert.throws(() => check(make(t)), problem);
   });
 }
+
+test("check compares the core's llms-full.txt with the root file when given it", t => {
+  const dir = tarballs(t);
+  assert.equal(check(dir, { llms: 'guide' }).version, '0.1.0');
+  assert.throws(
+    () => check(dir, { llms: 'the root guide' }),
+    /swiftplot\.tgz: its llms-full\.txt differs from the root llms-full\.txt/,
+  );
+});
 
 test('SHA256SUMS lists every tarball, and verify catches a changed byte, a missing file and an unlisted tarball', t => {
   const dir = tarballs(t);

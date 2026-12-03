@@ -376,7 +376,7 @@ describe('join()', () => {
     const options = join([...examples.values(), ...unlisted, ...definitions], pages, api);
     expect(options.get('line-zoom')!.map(u => u.entry.name)).toEqual(['zoom', 'legend', 'tooltip', 'curve']);
     for (const [id, page, names] of [
-      ['pie-donut', 'pieChart', ['inner', 'text', 'center']],
+      ['pie-donut', 'pieChart', ['inner', 'text', 'stroke', 'colors', 'center']],
       ['funnel', 'funnelChart', ['legend', 'fill']],
       ['radial-bars', 'radialBarChart', ['max', 'legend', 'sweep']],
       ['radar', 'radarChart', ['max', 'legend', 'fill']],
@@ -384,7 +384,7 @@ describe('join()', () => {
       ['histogram', 'histogramChart', ['xAxis.label', 'colors', 'bins', 'cumulative']],
       ['box-plot', 'boxPlotChart', ['xAxis.label', 'yAxis.label', 'colors', 'fill']],
       ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down']],
-      ['sankey', 'sankeyChart', ['blend']],
+      ['sankey', 'sankeyChart', ['blend', 'colors']],
       ['treemap', 'treemapChart', ['shade', 'colors']],
       ['sunburst', 'sunburstChart', ['shade', 'colors']],
       ['error-bars', 'scatterChart', ['x', 'errorBars', 'xAxis.label', 'yAxis.label', 'colors', 'y']],
@@ -422,7 +422,7 @@ describe('join()', () => {
       [
         'line-live',
         'lineChart',
-        ['xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'colors', 'animate'],
+        ['xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'colors', 'zoom', 'animate', 'follow'],
       ],
       [
         'strip-plot',

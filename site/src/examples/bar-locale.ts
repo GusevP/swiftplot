@@ -4,14 +4,14 @@ import { omit } from './tree';
 
 export default example({
   id: 'bar-locale',
-  title: 'Numbers in a locale',
+  title: 'Numbers and dates in a locale',
   summary:
-    'A made-up harvest in tonnes, with the ticks and the tooltip written the way a reader of each locale writes numbers.',
+    'A made-up harvest in tonnes by month, with the ticks, the months, the values on the bars and the tooltip written the way a reader of each locale writes them.',
   group: 'Bar',
-  tags: ['compare'],
+  tags: ['compare', 'time'],
   chart: 'barChart',
   data: { file: 'harvest.json', rows: harvest },
-  props: {},
+  props: { text: { maximumFractionDigits: 0 } },
   switches: [
     {
       prop: 'locale',
@@ -23,8 +23,9 @@ export default example({
     },
   ],
   notes: [
-    'locale is a language tag, or a list of them, given to Intl.NumberFormat: it sets the separators, not the precision.',
-    'Ticks, tooltip values, bin edges, shares and the ends of a colour strip follow it. Dates, and a format you pass, do not.',
-    'Left out, ticks are written as String writes them and other numbers as in en-US.',
+    'locale is a language tag, or a list of them, given to Intl: it sets the separators and the names of months, not the precision.',
+    'Ticks, tooltip values, bin edges, shares, the ends of a colour strip and dates follow it: here each month is a category, written as that locale writes a date. A format function you pass does not.',
+    'text takes Intl.NumberFormatOptions, as an axis’s format does: here whole tonnes, written in the locale, else in en-US.',
+    'Left out, ticks are written as String writes them, other numbers as in en-US and dates as 2026-06-01.',
   ],
 });

@@ -23,6 +23,19 @@ export default example({
     },
     { prop: 'text', label: 'Share text', kind: 'boolean', value: true },
     {
+      id: 'outline',
+      label: 'Outline',
+      kind: 'boolean',
+      value: false,
+      sets: {
+        on: [
+          { prop: 'stroke', value: '#94a3b8' },
+          { prop: 'colors', value: { Other: 'none' } },
+        ],
+        off: [],
+      },
+    },
+    {
       prop: 'center',
       label: 'Centre',
       kind: 'choice',
@@ -35,6 +48,7 @@ export default example({
     "The text column names the slices and the number column sizes them. Slices start at twelve o'clock and run clockwise, each as wide as its share of the total.",
     "Hole sets inner, the hole's share of the radius: any number above 0 turns the pie into a donut.",
     'Each slice shows its share where there is room for it, unless text is false.',
+    "Outline sets stroke, a line round each slice, and colours Other 'none' through colors by name, so that slice is an outline alone, in the legend too; the other slices keep the palette.",
     'Centre sets center, the text in the middle; a function of the total, such as total => `${total} visits`, is given the sum of the values. A share it would cover is dropped, and with no hole it is drawn over the slices.',
   ],
 });

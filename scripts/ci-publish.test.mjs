@@ -42,7 +42,9 @@ function setup(t, version = '0.1.0') {
       'package/LICENSE': 'MIT\n',
       'package/dist/index.js': `export const name = '${name}';\n`,
       'package/dist/index.d.ts': 'export declare const name: string;\n',
-      ...(name === 'swiftplot' ? { 'package/dist/schema.json': '{}\n' } : { 'package/styles.css': '\n' }),
+      ...(name === 'swiftplot'
+        ? { 'package/dist/schema.json': '{}\n', 'package/llms-full.txt': 'guide\n' }
+        : { 'package/styles.css': '\n' }),
     });
     sri[name] = integrity(bytes);
     writeFileSync(join(files, file(name)), bytes);
