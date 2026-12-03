@@ -500,9 +500,6 @@ barChart(el, { data: rows, y: 'sales', color: 'colour' }); // a colour per bar: 
 A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is white, or the light theme's text `#444`
 where that reads better, judged on the shape's colour as painted, so it reads inside a light colour too.
 
-```ts
-```
-
 ### Keyboard and screen readers
 
 `a11y` is on in every easy chart. The plot is a focusable `role="group"` with `aria-roledescription="chart"`, labelled by
