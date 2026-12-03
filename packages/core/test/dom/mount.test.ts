@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { band, dots, legend, light, line, plot, toBlob, whenSettled } from '../../src/index.js';
+import { band, dots, legend, light, line, plot, time, toBlob, whenSettled } from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -21,6 +21,7 @@ import {
   sunburstChart,
   treemapChart,
 } from '../../src/charts/index.js';
+import { timeTitle } from '../../src/charts/defaults.js';
 import { errors } from './errors.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -493,4 +494,45 @@ test('with no canvas and no document.fonts the chart mounts and lays its labels 
   });
   expect(onLayout.mock.lastCall![0].margin.left).toBe(14 + 12 * 7);
   expect(errored).toEqual([]);
+});
+
+test('a local-time chart with a locale writes its ticks and titles in the zone it is made in, after one made in another zone', () => {
+  const was = process.env.TZ;
+  const t = Date.UTC(2026, 0, 2, 0, 0);
+  const inZone = <T>(zone: string, f: () => T) => {
+    process.env.TZ = zone;
+    return f();
+  };
+  const axis = time({ label: '', utc: false });
+  const ticks = () =>
+    axis.scale!(axis, () => [t, t + 9e6], undefined, undefined, 'en-US').ticks.map(k => k.label);
+  const title = () => timeTitle([[t]], false, false, 'en-US')(t);
+  const table = () => {
+    const el = host();
+    lineChart(el, {
+      ...SIZE,
+      data: [
+        { x: new Date(t), y: 1 },
+        { x: new Date(t + 9e6), y: 2 },
+      ],
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      locale: 'en-US',
+      table: true,
+    });
+    el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    return el.querySelector('tbody tr')!.children[0]!.textContent;
+  };
+  try {
+    expect(inZone('UTC', ticks)).toEqual(expect.arrayContaining(['Jan 2', '1:00 AM']));
+    expect(inZone('America/Los_Angeles', ticks)).toEqual(expect.arrayContaining(['4:00 PM', '5:00 PM']));
+    expect(inZone('UTC', title)).toBe('Jan 2, 2026');
+    expect(inZone('America/Los_Angeles', title)).toBe('Jan 1, 2026, 04:00 PM');
+    expect(inZone('UTC', table)).toBe('Jan 2, 2026, 12:00 AM');
+    expect(inZone('America/Los_Angeles', table)).toBe('Jan 1, 2026, 04:00 PM');
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
 });

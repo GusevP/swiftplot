@@ -114,6 +114,11 @@ export const numberText = (locale: Locale): ((v: number) => string) =>
     : String;
 
 const dated = new Map<string, Intl.DateTimeFormat>();
+let zone: string | undefined;
+/** Reads the browser's zone again for the dateText calls after it; once per chart build, since Intl keeps the zone it was made in. */
+export const rezone = () => {
+  zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+};
 /** A timestamp as these fields in the locale, in UTC or the browser's zone; one formatter per locale, zone and fields. */
 export function dateText(
   locale: Locale,
@@ -126,7 +131,7 @@ export function dateText(
     if (!f) dated.set(key, (f = new Intl.DateTimeFormat(locale as string[], options)));
     return f;
   };
-  const options = { ...fields, timeZone: utc ? 'UTC' : undefined };
+  const options = { ...fields, timeZone: utc ? 'UTC' : zone };
   const f = formatter(options);
   return t => {
     const d = new Date(t);

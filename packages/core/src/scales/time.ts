@@ -1,5 +1,5 @@
 import { closed, niceStep, slot, spaced, thin } from '../scale.js';
-import { dateText, estimated, widest as widestOf, widthIn, type Locale } from '../text.js';
+import { dateText, estimated, rezone, widest as widestOf, widthIn, type Locale } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -160,6 +160,7 @@ function stepped(
     ? [unit, every]
     : (STEPS.find(s => span / s[2] <= max) ?? [0, Math.max(1, niceStep(span / Y, max))]);
   const { utc } = axis;
+  if (locale !== undefined && !utc) rezone();
   const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field, t, utc, locale);
 
   const ticks = [];

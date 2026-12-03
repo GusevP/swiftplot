@@ -2,7 +2,7 @@ import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
-import { dateText, styleOf } from '../text.js';
+import { dateText, rezone, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
 import type { Context } from './controller.js';
@@ -110,7 +110,8 @@ export function timeTitle(
       zoned ||= (walls.get(wall) ?? offset) !== offset;
       walls.set(wall, offset);
     }
-  if (locale !== undefined)
+  if (locale !== undefined) {
+    if (!utc) rezone();
     return dateText(locale, utc, {
       year: 'numeric',
       month: 'short',
@@ -120,6 +121,7 @@ export function timeTitle(
       ...(!dateOnly && width > 8 && { fractionalSecondDigits: 3 }),
       ...(zoned && { timeZoneName: 'shortOffset' }),
     });
+  }
   const zone = (t: number) => {
     if (!zoned) return '';
     const offset = -new Date(t).getTimezoneOffset();
