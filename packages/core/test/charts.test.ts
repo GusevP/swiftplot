@@ -8566,6 +8566,37 @@ test("an easy chart's open table shows a new y format at once", () => {
   expect(dataOf(el)!.body[0]![1]).toBe('1 lb');
 });
 
+test('an update whose formatter throws for an open table row throws and keeps the last working text, on mount() as on an easy chart', () => {
+  const failing = () => {
+    throw new Error('no text');
+  };
+  const [plain, easy] = [host(), host()];
+  const m = mount(plain, { ...explicit(), table: tipFrom('p') });
+  const c = lineChart(easy, {
+    ...A11Y_BOX,
+    data: [
+      { x: 0, y: 1 },
+      { x: 1, y: 2 },
+    ],
+    x: 'x',
+    y: 'y',
+    table: true,
+    yAxis: { format: v => `${v} kg` },
+  });
+  viewData(plain).click();
+  viewData(easy).click();
+  expect(() => m.update({ table: { ...tipFrom('p'), value: failing } })).toThrow('no text');
+  expect(() => c.update({ yAxis: { format: failing } })).toThrow('no text');
+  for (const el of [plain, easy]) {
+    expect(viewData(el).getAttribute('aria-expanded')).toBe('false');
+    viewData(el).click();
+  }
+  expect(dataOf(plain)!.body[0]![0]).toBe('p0');
+  expect(dataOf(easy)!.body[0]![1]).toBe('1 kg');
+  m.update({ table: tipFrom('q') });
+  expect(dataOf(plain)!.body[0]![0]).toBe('q0');
+});
+
 test('mount() given a11y or table both as a prop and in use installs both', () => {
   const el = host();
   mount(el, {

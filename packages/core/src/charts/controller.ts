@@ -335,9 +335,10 @@ export function create<P extends ControllerProps>(
     }
     if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
     const reread = !equal(b.texts, built.texts);
-    if (Object.keys(partial).length) {
+    if (Object.keys(partial).length || reread) {
       try {
-        chart.update(partial);
+        if (Object.keys(partial).length) chart.update(partial);
+        if (reread) internals!.sync();
       } catch (e) {
         try {
           drop();
@@ -347,7 +348,6 @@ export function create<P extends ControllerProps>(
     }
     commit(Object.assign(kept, partial));
     if (partial.view) remember(partial.view as { x?: Span; y?: Span });
-    if (reread) internals!.sync();
     // The core sees no new hover when the rows only moved within data; their source still changed.
     if (r && shown?.hit && pending.hover === undefined && sourced(shown.hit).source !== told)
       pending.hover = shown;
