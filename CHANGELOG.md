@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.1 - 2026-12-03
+
 ### Added
 
 - `whenSettled` takes any element besides what `toBlob` takes, such as the card an exporter captures: it waits for every chart under it that this copy of swiftplot made, a `<swift-plot>` and one inside an open shadow root too, passes over one with no room to draw, and resolves at once when there is none. A chart, a `<swift-plot>` or a ref is waited on and rejects as before.
