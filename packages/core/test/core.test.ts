@@ -8694,12 +8694,11 @@ test('follow() takes no step for the first data of an empty chart, only for the 
 });
 
 const missingKinds = [
-  ['line', 0, (x: number[]) => line({ key: 'm', x, y: x.map(() => 0.5), color: RED })],
-  ['area', 0, (x: number[]) => area({ key: 'm', x, y: x.map(() => 0.5), color: RED })],
-  ['dots', 0, (x: number[]) => dots({ key: 'm', x, y: x.map(() => 0.5), r: x.map(() => 2), color: RED })],
+  ['line', (x: number[]) => line({ key: 'm', x, y: x.map(() => 0.5), color: RED })],
+  ['area', (x: number[]) => area({ key: 'm', x, y: x.map(() => 0.5), color: RED })],
+  ['dots', (x: number[]) => dots({ key: 'm', x, y: x.map(() => 0.5), r: x.map(() => 2), color: RED })],
   [
     'candlestick',
-    0.3,
     (x: number[]) => {
       const at = x.map(() => 0.5);
       return candlestick({ key: 'm', x, open: at, high: at, low: at, close: at, color: RED });
@@ -8709,7 +8708,7 @@ const missingKinds = [
 
 test.each(missingKinds)(
   'follow() takes an x of %s with only missing values as no data, as it takes an empty chart',
-  async (_, pad, mark) => {
+  async (_, mark) => {
     const c = following({
       view: { x: [5, 10] },
       x: { domain: [0, 20], label: '' },
@@ -8721,13 +8720,101 @@ test.each(missingKinds)(
     await nextFrame();
     expect(c.internals.view().x).toEqual([5, 10]);
     expect(c.onViewChange).not.toHaveBeenCalled();
-    c.internals.propose({ x: [7 + pad, 12 + pad] });
+    c.internals.propose({ x: [7, 12] });
     c.onViewChange.mockClear();
     to(14);
     await nextFrame();
     const [moved] = c.moves() as [number, number][];
     expect(c.moves()).toHaveLength(1);
-    near(moved!, [9 + pad, 14 + pad]);
+    near(moved!, [9, 14]);
+  },
+);
+
+const widened = [
+  [
+    'candlestick',
+    0.6,
+    (x: number[], width: number) => {
+      const at = x.map(() => 0.5);
+      return candlestick({ key: 'm', x, open: at, high: at, low: at, close: at, width, color: RED });
+    },
+  ],
+  [
+    'candlestick',
+    2,
+    (x: number[], width: number) => {
+      const at = x.map(() => 0.5);
+      return candlestick({ key: 'm', x, open: at, high: at, low: at, close: at, width, color: RED });
+    },
+  ],
+  [
+    'box',
+    0.6,
+    (x: number[], width: number) => {
+      const at = x.map(() => 0.5);
+      return box({ key: 'm', x, min: at, q1: at, median: at, q3: at, max: at, width, color: RED });
+    },
+  ],
+  [
+    'box',
+    2,
+    (x: number[], width: number) => {
+      const at = x.map(() => 0.5);
+      return box({ key: 'm', x, min: at, q1: at, median: at, q3: at, max: at, width, color: RED });
+    },
+  ],
+  [
+    'dodged bar',
+    0.8,
+    (x: number[], width: number) => bar({ key: 'm', x, y: x.map(() => 0.5), dodge: 'd', width, color: RED }),
+  ],
+  [
+    'dodged bar',
+    2,
+    (x: number[], width: number) => bar({ key: 'm', x, y: x.map(() => 0.5), dodge: 'd', width, color: RED }),
+  ],
+  [
+    'stacked bar',
+    2,
+    (x: number[], width: number) => bar({ key: 'm', x, y: x.map(() => 0.5), stack: 's', width, color: RED }),
+  ],
+  [
+    'heatmap',
+    1,
+    (x: number[]) =>
+      heatmap({
+        key: 'm',
+        values: x.map(() => 0.5),
+        columns: x.length,
+        color: sequential({ stops: ['#ff0000', '#0000ff'] }),
+      }),
+  ],
+] as const;
+
+test.each(widened)(
+  'follow() takes the x a %s of width %s stands at as the newest, not its edge',
+  async (_, width, mark) => {
+    const c = following({
+      view: { x: [5, 10] },
+      x: { domain: [-5, 20], label: '' },
+      marks: [
+        mark(
+          Array.from({ length: 11 }, (_, i) => i),
+          width,
+        ),
+      ],
+    });
+    c.chart.update({
+      marks: [
+        mark(
+          Array.from({ length: 12 }, (_, i) => i),
+          width,
+        ),
+      ],
+    });
+    await nextFrame();
+    expect(c.moves()).toHaveLength(1);
+    near(c.moves()[0] as [number, number], [6, 11]);
   },
 );
 

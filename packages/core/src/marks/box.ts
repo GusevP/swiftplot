@@ -85,6 +85,7 @@ export function box(o: BoxOptions): Mark {
   });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max]),
+    places: [x],
     overhang: 0.75,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;

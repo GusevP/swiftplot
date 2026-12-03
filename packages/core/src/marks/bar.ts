@@ -137,9 +137,10 @@ const arranged = (members: readonly Arranged[]) => {
     }
     said = { text, at, value, on: { k, members: shaped } };
   }
-  return shaped.map((o, i) =>
-    stacked ? make(o, values[i], i === members.length - 1 ? said : undefined) : make(o),
-  );
+  return shaped.map((o, i) => ({
+    ...(stacked ? make(o, values[i], i === members.length - 1 ? said : undefined) : make(o)),
+    ...(!lying && { places: [members[i]!.x] }),
+  }));
 };
 
 // A bound left out is zero throughout, which needs no column.

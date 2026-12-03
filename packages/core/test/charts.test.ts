@@ -11348,6 +11348,7 @@ const followed = [
   ['areaChart', areaChart, {}],
   ['scatterChart', scatterChart, { y: 'a' }],
   ['comboChart', comboChart, { lines: 'a' }],
+  ['comboChart with bars', comboChart, { bars: 'a' }],
   ['candlestickChart', candlestickChart, { open: 'a', high: 'a', low: 'a', close: 'a' }],
 ] as const;
 type Followed = { chart: object; update(p: object): void; destroy(): void };
@@ -11364,7 +11365,7 @@ test.each(followed)(
       const draw = chart as unknown as (el: HTMLElement, p: object) => Followed;
       const props = { ...fields, x: 'x', follow: true, zoom: true, animate: false, onViewChange };
       const c = draw(el, { data: upToRows(10), ...props });
-      const end = insideOf(c).domain().x[1];
+      const end = 10;
       if (controlled) {
         onViewChange.mockImplementation(view => c.update({ view }));
         c.update({ view: { x: [end - 5, end] } });
@@ -11374,7 +11375,7 @@ test.each(followed)(
         c.update({ data: upToRows(last) });
         await nextFrame();
         const [lo, hi] = insideOf(c).view().x;
-        expect([controlled, hi >= last]).toEqual([controlled, true]);
+        expect([controlled, hi]).toEqual([controlled, last]);
         expect(hi - lo).toBeCloseTo(5, 9);
       }
       expect(onViewChange).toHaveBeenCalledTimes(2);
