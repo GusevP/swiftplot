@@ -8869,6 +8869,25 @@ test('follow() takes the x an upright error bar stands at, and no x from the end
   expect(alone.onViewChange).not.toHaveBeenCalled();
 });
 
+test('follow() reads the x of a custom mark that gives no places, which still compiles as a Mark', async () => {
+  const custom = (end: number): Mark => {
+    const x = Array.from({ length: end + 1 }, (_, i) => i);
+    return {
+      type: 'custom',
+      key: 'c',
+      color: RED,
+      options: { end },
+      points: x.length,
+      channels: { x: [x], y: [x.map(() => 0.5)] },
+      prepare: () => ({ paint() {} }),
+    };
+  };
+  const c = following({ view: { x: [5, 10] }, marks: [custom(10)] });
+  c.chart.update({ marks: [custom(12)] });
+  await nextFrame();
+  expect(c.moves()).toEqual([[7, 12]]);
+});
+
 test("an x brush spans the plot's height and reports the span dragged once, on release, cut to the plot", () => {
   const { el, onSelect, shade } = brushed({}, 'x');
   press(el, 'pointerdown', 30, 40);

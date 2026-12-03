@@ -1,7 +1,7 @@
 import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
 import type { Label, Mark } from '../types.js';
-import { circleIn, inRing, TURN, turnAt } from './common.js';
+import { circleIn, inRing, TURN, turnAt, type Built } from './common.js';
 import { first, grow, type TreeColumns } from './tree.js';
 import { Path } from '../blank.js';
 
@@ -219,5 +219,5 @@ export function sunburst(o: SunburstOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

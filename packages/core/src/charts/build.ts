@@ -8,7 +8,7 @@ import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { time, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
-import type { Axis, Feature, Mark, Options } from '../types.js';
+import type { Axis, Feature, Options } from '../types.js';
 import {
   create,
   PASSED,
@@ -18,6 +18,7 @@ import {
   type ControllerProps,
   type EasyChart,
 } from './controller.js';
+import type { Built } from '../marks/common.js';
 import { source, type Data, type Source } from './source.js';
 import type {
   AreaProps,
@@ -81,7 +82,7 @@ export const install = (f: ReturnType<typeof featuresOf>, tip: Grouped): Feature
     f.animate && animate(f.animate),
   ].filter((x): x is Feature => !!x);
 
-const blank = (text: string, backdrop: boolean): Mark => ({
+const blank = (text: string, backdrop: boolean): Built => ({
   type: 'empty',
   ...(backdrop && { backdrop }),
   key: 'empty',

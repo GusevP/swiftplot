@@ -1,7 +1,7 @@
 import { scale } from '../scale.js';
 import { rgba } from '../gl.js';
 import type { Label, Col, Mark } from '../types.js';
-import { circleIn, TURN, turnAt } from './common.js';
+import { circleIn, TURN, turnAt, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -149,5 +149,5 @@ export function radialBars(o: RadialBarsOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

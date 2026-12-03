@@ -1,4 +1,5 @@
 import type { Label, Mark } from '../types.js';
+import type { Built } from './common.js';
 import { gradient, inkOn, painter } from '../paint.js';
 import { first, grow, type TreeColumns } from './tree.js';
 import { Path } from '../blank.js';
@@ -206,5 +207,5 @@ export function treemap(o: TreemapOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

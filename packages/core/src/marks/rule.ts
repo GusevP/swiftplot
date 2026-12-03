@@ -1,4 +1,5 @@
 import type { Col, Label, Mark, Prepared } from '../types.js';
+import type { Built } from './common.js';
 
 /** A line across the whole plot at each x or each y value, over the data and never a series. */
 export type RuleOptions = {
@@ -76,7 +77,7 @@ export function rule(o: RuleOptions): Mark {
       }
       return { labels, rules, paint() {} };
     },
-  };
+  } satisfies Built;
 }
 
 /** A band across the whole plot between two x or two y values, under the data and never a series. */
@@ -141,5 +142,5 @@ export function zone(o: ZoneOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

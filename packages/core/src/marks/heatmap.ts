@@ -2,7 +2,7 @@ import { extent } from '../scale.js';
 import { sequential } from '../scales/color.js';
 import type { ColorScale } from '../scales/color.js';
 import type { Col, Mark } from '../types.js';
-import type { Common } from './common.js';
+import type { Built, Common } from './common.js';
 import { inside } from './common.js';
 import { blank, Path } from '../blank.js';
 
@@ -168,5 +168,5 @@ export function heatmap(o: HeatmapOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

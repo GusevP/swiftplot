@@ -2,7 +2,7 @@ import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Mark } from '../types.js';
-import { circleIn, inRing, TURN, turnAt, widthOf } from './common.js';
+import { circleIn, inRing, TURN, turnAt, widthOf, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /** A donut's centre on two lines: the value, in a larger font, over its caption in the theme's muted colour. */
@@ -232,5 +232,5 @@ export function arcs(o: ArcsOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

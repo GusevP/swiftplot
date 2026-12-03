@@ -1,6 +1,7 @@
 import { inkOn, painter, type Gradient } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
+import type { Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -161,5 +162,5 @@ export function funnel(o: FunnelOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

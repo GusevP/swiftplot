@@ -18,6 +18,8 @@ export type Common = {
   yAxis?: 'y' | 'y2';
 };
 
+export type Built = Mark & { places: Col[] };
+
 export const base = (type: string, o: Common, x: Col[], y: Col[], places: Col[]) =>
   ({
     type,
@@ -30,7 +32,7 @@ export const base = (type: string, o: Common, x: Col[], y: Col[], places: Col[])
     points: x[0]?.length ?? 0,
     channels: { x, y },
     places,
-  }) satisfies Partial<Mark>;
+  }) satisfies Partial<Built>;
 
 /** The middle of the device-pixel box l, t, r, b where it is inside the plot, in CSS pixels; null where none of it is. */
 export const inside = (

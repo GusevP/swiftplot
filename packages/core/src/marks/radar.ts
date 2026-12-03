@@ -1,7 +1,7 @@
 import { scale } from '../scale.js';
 import { numberText } from '../text.js';
 import type { Col, Label, Mark, View } from '../types.js';
-import { TURN } from './common.js';
+import { TURN, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -77,7 +77,7 @@ export function radar(o: RadarOptions): Mark[] {
     return path;
   };
 
-  const grid: Mark = {
+  const grid: Built = {
     type: 'radar-grid',
     color: '#888',
     options: { axes, hi },
@@ -130,7 +130,7 @@ export function radar(o: RadarOptions): Mark[] {
 
   return [
     grid,
-    ...series.map((s): Mark => ({
+    ...series.map((s): Built => ({
       type: 'radar',
       key: s.key,
       label: s.label,

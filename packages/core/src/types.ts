@@ -139,8 +139,9 @@ export type Mark = {
   /**
    * Where the rows stand along x, the only columns follow() reads: `channels.x` can reach past them, as a candle's
    * half width or an error bar's ends do. A mark that stands at no x, as a level error bar or a rule does, gives none.
+   * `channels.x` when left out.
    */
-  places: Col[];
+  places?: Col[];
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.
