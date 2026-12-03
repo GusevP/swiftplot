@@ -15730,6 +15730,7 @@ test.each([
   async (_, throws, drawn) => {
     fakeClock();
     const boom = new Error('morph failed');
+    const last = new Error('last frame failed');
     const state = { failing: false, moving: false };
     const square = (name: string, failing = false): Mark => ({
       type: 'square',
@@ -15747,7 +15748,7 @@ test.each([
             ctx.fillRect(25 * dpr, 41 * dpr, 10 * dpr, 8 * dpr);
           },
           morph: v => {
-            if (failing && state.failing && state.moving && v > 0 && throws(v)) throw boom;
+            if (failing && state.failing && state.moving && v > 0 && throws(v)) throw v < 1 ? boom : last;
             state.moving = v === 0;
             t = v;
           },

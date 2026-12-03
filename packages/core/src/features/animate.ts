@@ -77,7 +77,9 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
             try {
               show(1);
             } catch {}
-          stop();
+          try {
+            stop();
+          } catch {}
           throw e;
         }
         if (t < 1) frame = win.requestAnimationFrame(tick);
