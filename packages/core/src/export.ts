@@ -55,25 +55,58 @@ const chartOf = (capture: ReturnType<typeof captureOf>, name: string, quiet?: bo
   return chart || fail('the chart has no room to draw', name);
 };
 
+const held = (target: object) => {
+  const chart = (target as { chart?: Partial<Chart> | null }).chart;
+  // `in` leaves the lazy overlay unmade; another library's chart has update and destroy too.
+  return typeof chart?.update === 'function' && typeof chart.destroy === 'function' && 'overlay' in chart;
+};
+
+const under = (el: Element) => {
+  const found: Internals[] = [];
+  // Not by `children`, which a form's control of that name shadows.
+  const walk = (root: Element | ShadowRoot) => {
+    for (const node of root.querySelectorAll('*')) {
+      const chart = captures.get(node)?.(true);
+      if (chart) found.push(chart);
+      if (node.shadowRoot) walk(node.shadowRoot);
+    }
+  };
+  walk(el);
+  if (el.shadowRoot) walk(el.shadowRoot);
+  return found;
+};
+
 /**
  * Resolves once the chart shows its final picture: at once when nothing animates, else when the animation under way
  * ends. A chart made again meanwhile, as an easy chart is when a feature is toggled, is waited on in its turn. A repaint
  * put off to the next frame, of a theme switched on the page or of a wheel zoom, is made at once; it paints nothing
  * else, so an animation's frame on screen stays as it is; a tab hidden meanwhile ends the animation on its last frame.
- * @param target What `toBlob` takes. It rejects as `toBlob` does, by its own name: no chart mounted, a chart
- * destroyed (also meanwhile) or one with no room to draw.
+ * @param target What `toBlob` takes, or any other element, such as the card an exporter captures: every chart under
+ * it that this copy made, through open shadow roots, is waited on, one with no room to draw is passed over, and with none it resolves at once. For what `toBlob`
+ * takes it rejects as `toBlob` does, by its own name: no chart mounted, a chart destroyed (also meanwhile) or one
+ * with no room to draw.
  */
 export async function whenSettled(
-  target: Chart | { readonly chart: Chart } | ChartRef | null,
+  target: Chart | { readonly chart: Chart } | ChartRef | Element | null,
 ): Promise<void> {
-  const current = () => chartOf(captureOf(target, 'whenSettled'), 'whenSettled', true);
+  const one =
+    target == null ||
+    !('querySelectorAll' in target) ||
+    KEY in target ||
+    captures.has(target) ||
+    held(target);
+  const current = () =>
+    one
+      ? [chartOf(captureOf(target as Exclude<typeof target, Element>, 'whenSettled'), 'whenSettled', true)]
+      : under(target);
   for (;;) {
     // A page's theme switch queues its repaint from a MutationObserver, which runs only after this microtask.
     await Promise.resolve();
-    flushFrames(current().win);
-    const rest = settles.get(current())?.();
-    if (!rest) return;
-    await rest;
+    for (const chart of current()) flushFrames(chart.win);
+    const rest = current().flatMap(chart => settles.get(chart)?.() ?? []);
+    if (!rest.length) return;
+    // A chart under an element that is destroyed meanwhile is no longer under it.
+    await (one ? rest[0] : Promise.allSettled(rest));
   }
 }
 

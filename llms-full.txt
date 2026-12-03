@@ -167,7 +167,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
 | `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `cumulative` (running totals), `dash`, `dashes` and `dashFrom` (the lines, as on a line chart; `dashes` by place in the order of `colors`) |
-| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true); `colors` as a list colours the nodes in the order the links first name them, as an object by node name |
+| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true); `colors` as a list colours the nodes in the order the links first name them, as an object by node name. Pointing at a node or a link keeps all that flows into it and out of it, however many nodes away, and dims the rest at `dim`. A link of 0, a negative one or one not a number draws no ribbon, answers no pointer and carries no path |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
 ### Your own DOM over the chart
@@ -535,12 +535,14 @@ text, rules and legend, not the tooltip, the table or overlay nodes. It rejects 
 by another copy: import `toBlob` from the copy that made the chart). For a fixed size, mount a second chart off screen
 with `width`, `height` and `animate: false`, export it, and destroy it.
 
-`await whenSettled(target)` (from `swiftplot`, same targets) resolves once the picture on screen is final: at once
+`await whenSettled(target)` (from `swiftplot`, same targets, or any element with charts under it) resolves once the picture on screen is final: at once
 when nothing animates, else when the entrance, move or cross-fade ends, waiting on a chart rebuilt meanwhile. A repaint
 put off to the next frame (a theme switched on the page, a wheel zoom) is made at once; it paints nothing else, and a
 tab hidden meanwhile ends the animation on its last frame. Await it before capturing the page with another
 tool. It rejects as `toBlob` does, by its own name (`whenSettled: no chart is mounted`, `... not registered ...`,
-`whenSettled: the chart has no room to draw`).
+`whenSettled: the chart has no room to draw`). Given another element, such as the card an exporter captures
+(`await whenSettled(cardElement)`), it waits for every chart under it that this copy of swiftplot made, in open shadow roots too, passes over one with no room to draw and
+resolves at once when there is none, so one button can serve cards with and without charts.
 
 ### The custom element
 

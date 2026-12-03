@@ -530,6 +530,20 @@ test('whenSettled of the element waits on the entrance of the chart it shows, an
   await expect(whenSettled(element())).rejects.toThrow(/^whenSettled: no chart is mounted$/);
 });
 
+test('whenSettled of a card waits on a swift-plot under it, inside another shadow root too', async () => {
+  const card = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => card.remove());
+  const shadow = card.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  const el = shadow.appendChild(element());
+  el.spec = line({ animate: true });
+  const entering = drawn(el);
+  await whenSettled(card);
+  const settled = drawn(el);
+  expect(settled).not.toBe(entering);
+  await new Promise(r => setTimeout(r, 400));
+  expect(drawn(el)).toBe(settled);
+});
+
 test("a chart made by one copy exports through that copy's toBlob and rejects through another's", async () => {
   const el = element();
   el.spec = line();
