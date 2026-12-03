@@ -208,12 +208,7 @@ export function create<P extends ControllerProps>(
       const was = [theme, palette] as const;
       theme = t;
       palette = p;
-      try {
-        apply(props, read);
-      } catch (e) {
-        [theme, palette] = was;
-        throw e;
-      }
+      apply(props, read, () => ([theme, palette] = was));
       if (fresh) return;
     }
     // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.
@@ -238,13 +233,15 @@ export function create<P extends ControllerProps>(
   let live = true;
   let held: readonly string[] = [];
 
-  function apply(next: P, r?: Read) {
+  /** undo runs only when change() throws, as a throw from the callbacks flushed after it leaves the update applied. */
+  function apply(next: P, r?: Read, undo?: () => void) {
     guarded(() => {
       try {
         change(next, r);
       } catch (e) {
         // A build's use() points the live text at it before its features can throw.
         built.adopt?.();
+        undo?.();
         throw e;
       }
     });

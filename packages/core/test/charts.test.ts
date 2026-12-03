@@ -7716,6 +7716,22 @@ test('a theme change whose update throws once is taken by the next refresh()', (
   c.destroy();
 });
 
+test('an onHover that throws in a refresh() keeps its new theme and palette, and the next refresh() can go back', () => {
+  const { el, c, onHover } = scattered();
+  el.style.setProperty('--swiftplot-surface', '#fedcba');
+  el.style.setProperty('--swiftplot-color-1', '#ff00ff');
+  onHover.mockImplementationOnce(boom);
+  expect(() => c.refresh()).toThrow('boom');
+  expect(internalsOf(c).theme()).toEqual({ ...light, surface: '#fedcba' });
+  expect(shows(el, '#ff00ff')).toBe(true);
+  el.style.removeProperty('--swiftplot-surface');
+  el.style.removeProperty('--swiftplot-color-1');
+  c.refresh();
+  expect(internalsOf(c).theme()).toBe(light);
+  expect(shows(el, '#ff00ff')).toBe(false);
+  expect(onHover.mock.lastCall![0]!.hit!.color).not.toBe('#ff00ff');
+});
+
 test("a theme object and a colors array are used as given whatever the variables say; 'dark' and 'auto' resolving dark start from the dark theme", () => {
   const css = `${BOXED}; --swiftplot-color-2: #ff00ff`;
   const own = { ...light, text: '#010101' };
