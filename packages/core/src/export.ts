@@ -1,7 +1,7 @@
 import { context } from './blank.js';
 import { captures } from './chart.js';
-import { replays, unprinted } from './features/unprinted.js';
-import type { Chart } from './types.js';
+import { replays, settles, unprinted } from './features/unprinted.js';
+import type { Chart, Internals } from './types.js';
 
 export type ToBlobOptions = {
   /**
@@ -31,9 +31,46 @@ const MOST = 16384;
 const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 const TURNS: Record<string, number> = { 'to top': 0, 'to right': 90, 'to bottom': 180, 'to left': 270 };
 
-const fail = (why: string): never => {
-  throw new Error(`toBlob: ${why}`);
+const fail = (why: string, name = 'toBlob'): never => {
+  throw new Error(`${name}: ${why}`);
 };
+
+const captureOf = (target: Parameters<typeof toBlob>[0], name: string) => {
+  const none = 'no chart is mounted';
+  if (target == null) fail(none, name);
+  const el = KEY in target! ? target[KEY]() : undefined;
+  if (el === null) fail(none, name);
+  return el
+    ? [...el.children].map(c => captures.get(c)).find(Boolean)
+    : (captures.get(target as Chart) ?? ('chart' in target! ? captures.get(target.chart) : undefined));
+};
+
+const chartOf = (capture: ReturnType<typeof captureOf>, name: string, quiet?: boolean): Internals => {
+  const chart = capture?.(quiet);
+  if (chart === undefined)
+    fail(
+      `this chart is not registered with this copy of swiftplot; check that it is still mounted and that ${name} is imported from the copy that made it`,
+      name,
+    );
+  return chart || fail('the chart has no room to draw', name);
+};
+
+/**
+ * Resolves once the chart shows its final picture: at once when nothing animates, else when the animation under way
+ * ends. A chart made again meanwhile, as an easy chart is when a feature is toggled, is waited on in its turn. It
+ * paints nothing, so the frame on screen stays as it is; a tab hidden meanwhile ends the animation on its last frame.
+ * @param target What `toBlob` takes. It rejects as `toBlob` does, by its own name: no chart mounted, a chart
+ * destroyed (also meanwhile) or one with no room to draw.
+ */
+export async function whenSettled(
+  target: Chart | { readonly chart: Chart } | ChartRef | null,
+): Promise<void> {
+  for (;;) {
+    const rest = settles.get(chartOf(captureOf(target, 'whenSettled'), 'whenSettled', true))?.();
+    if (!rest) return;
+    await rest;
+  }
+}
 
 /**
  * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules and
@@ -45,22 +82,11 @@ export async function toBlob(
   target: Chart | { readonly chart: Chart } | ChartRef | null,
   options: ToBlobOptions = {},
 ): Promise<Blob> {
-  const none = 'no chart is mounted';
-  if (target == null) fail(none);
-  const el = KEY in target! ? target[KEY]() : undefined;
-  if (el === null) fail(none);
-  const capture = el
-    ? [...el.children].map(c => captures.get(c)).find(Boolean)
-    : (captures.get(target as Chart) ?? ('chart' in target! ? captures.get(target.chart) : undefined));
+  const capture = captureOf(target, 'toBlob');
   const { scale, background } = options;
   if (scale !== undefined && !(Number.isFinite(scale) && scale > 0))
     fail(`scale must be a finite number above 0, not ${scale}`);
-  const chart = capture?.();
-  if (chart === undefined)
-    fail(
-      'this chart is not registered with this copy of swiftplot; check that it is still mounted and that toBlob is imported from the copy that made it',
-    );
-  if (!chart) return fail('the chart has no room to draw');
+  const chart = chartOf(capture, 'toBlob');
   replays.get(chart)?.();
   const { root, win } = chart;
   const { width: W, height: H } = chart.size();

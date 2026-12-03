@@ -23,6 +23,7 @@ import {
   light,
   line,
   toBlob,
+  whenSettled,
   zoom,
   type ChartRef,
   type Feature,
@@ -1889,6 +1890,38 @@ test("ref.refresh() on a LineChart and on a Plot reads an ancestor's variables a
     r.unmount();
     expect(() => kept.refresh()).not.toThrow();
   }
+});
+
+test("whenSettled of an easy chart's ref waits on the chart a legend toggle rebuilds meanwhile, and rejects with none mounted", async () => {
+  const at = ref();
+  await expect(whenSettled(at.current)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+  const view = (legend: boolean) =>
+    h(LineChart<typeof two>, {
+      ref: at,
+      data: two,
+      x: 'x',
+      y: ['a', 'b'],
+      width: 300,
+      height: 200,
+      colors: ['#ff0000', '#0000ff'],
+      legend,
+    });
+  const r = mount(view(false));
+  const picture = () => {
+    const canvas = r.el.querySelector('canvas')!;
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.join();
+  };
+  const waiting = whenSettled(at.current);
+  r.rerender(view(true));
+  const entering = picture();
+  await waiting;
+  const settled = picture();
+  expect(settled).not.toBe(entering);
+  await new Promise(done => setTimeout(done, 400));
+  expect(picture()).toBe(settled);
+  const kept = at.current;
+  r.unmount();
+  await expect(whenSettled(kept)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
 });
 
 test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {

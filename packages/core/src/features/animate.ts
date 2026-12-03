@@ -1,6 +1,6 @@
 import { context } from '../blank.js';
 import type { Feature } from '../types.js';
-import { replays } from './unprinted.js';
+import { replays, settles } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
 const REPAINT_BUDGET = 6;
@@ -21,7 +21,7 @@ export type AnimateOptions = {
  * The entrance and the cross-fade blend two pictures of the chart, so a frame costs the same
  * whatever the data size; a move repaints the chart each frame.
  * Nothing animates for a resize or a focus change, with reduced motion, in a hidden tab, or
- * while updates arrive less than `duration` ms apart.
+ * while updates arrive less than `duration` ms apart; a tab hidden meanwhile ends the animation on its last frame.
  * ponytail: marks on WebGL take part in the entrance, but swap at once when the data changes.
  */
 export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {}): Feature {
@@ -38,6 +38,9 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     let entered = false;
     let entering = false;
     let shown: (() => void) | undefined;
+    let jump = () => {};
+    let ended: Promise<void> | undefined;
+    let end: (() => void) | undefined;
 
     const keep = (picture: OffscreenCanvas) => {
       picture.width = canvas.width;
@@ -51,6 +54,8 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       shown = undefined;
       from.width = to.width = 0;
       chart.morph(1);
+      end?.();
+      ended = end = undefined;
     };
     const run = (step: (t: number) => void, drawn = false) => {
       const start = win.performance.now();
@@ -65,6 +70,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
         else stop();
       };
       if (!drawn) show(0);
+      jump = () => tick(Infinity);
       frame = win.requestAnimationFrame(tick);
     };
     // 'copy' replaces the canvas with what is drawn, so the pictures need no clearing first.
@@ -93,6 +99,12 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     });
 
     replays.set(chart, () => shown?.());
+    settles.set(chart, () => (frame ? (ended ??= new Promise(r => (end = r))) : undefined));
+    // A hidden tab runs no frames, so what waits on the end would wait until the tab is shown.
+    const hide = () => {
+      if (chart.doc.hidden && frame) jump();
+    };
+    chart.doc.addEventListener('visibilitychange', hide);
     chart.onPaint((draw, why) => {
       // A focus change lands while the entrance runs: it goes into both pictures, which may have a new layout.
       if (why === 'focus' && entering && shown) {
@@ -125,6 +137,11 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       run(enter === 'fade' ? t => (chart.reveal(1, t), fade(t)) : t => (chart.reveal(t), reveal(t)));
     });
 
-    return { destroy: stop };
+    return {
+      destroy() {
+        stop();
+        chart.doc.removeEventListener('visibilitychange', hide);
+      },
+    };
   };
 }

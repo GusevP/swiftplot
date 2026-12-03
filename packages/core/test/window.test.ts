@@ -247,7 +247,7 @@ test("destroy() removes every listener it added to another window's document and
   const chart = plot(el, {
     ...frame,
     marks: [flat('#ff0000', 'A')],
-    use: [tooltip({ mode: 'x', title: String, value: String }), legend(), zoom(), brush()],
+    use: [tooltip({ mode: 'x', title: String, value: String }), legend(), zoom(), brush(), animate()],
   });
   const root = el.firstElementChild!;
   fire(view, root, el, 'pointerdown', 20, 50, { button: 0 });

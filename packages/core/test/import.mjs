@@ -50,6 +50,7 @@ deepStrictEqual(
     'toBlob',
     'tooltip',
     'treemap',
+    'whenSettled',
     'zone',
     'zoom',
   ].sort(),

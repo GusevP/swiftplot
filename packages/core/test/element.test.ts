@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 
 import { barChart, fallback, lineChart, pieChart, scatterChart } from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
-import { toBlob } from '../src/index.js';
+import { toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals } from '../src/types.js';
@@ -505,6 +505,20 @@ test('after a legend click and a wheel zoom, twice over, a spec with no hidden a
     el.spec = line({ zoom: true });
     expect(drawn(el)).toBe(whole);
   }
+});
+
+test('whenSettled of the element waits on the entrance of the chart it shows, and rejects with no chart', async () => {
+  const el = element();
+  el.spec = line({ animate: true });
+  const entering = drawn(el);
+  await whenSettled(el);
+  const settled = drawn(el);
+  expect(settled).not.toBe(entering);
+  await new Promise(r => setTimeout(r, 400));
+  expect(drawn(el)).toBe(settled);
+  el.remove();
+  await expect(whenSettled(el)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+  await expect(whenSettled(element())).rejects.toThrow(/^whenSettled: no chart is mounted$/);
 });
 
 test("a chart made by one copy exports through that copy's toBlob and rejects through another's", async () => {

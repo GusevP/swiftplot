@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { band, dots, legend, light, line, plot, toBlob } from '../../src/index.js';
+import { band, dots, legend, light, line, plot, toBlob, whenSettled } from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -215,6 +215,41 @@ test('mount() given a11y and table props writes the live region and the table', 
 test('toBlob rejects by name, without waiting for an encoder that never answers', async () => {
   const chart = lineChart(host(), { ...SIZE, data: ramp(3) });
   await expect(toBlob(chart)).rejects.toThrow('toBlob: this window has no 2D canvas to draw on');
+});
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'no context from getContext',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    },
+  ],
+] as const)(
+  'with %s whenSettled resolves at once for an animated chart and rejects one with no room',
+  async (_, given) => {
+    given();
+    await expect(whenSettled(lineChart(host(), { ...SIZE, data: ramp(3) }))).resolves.toBeUndefined();
+    await expect(whenSettled(lineChart(host(), { data: ramp(3) }))).rejects.toThrow(
+      /^whenSettled: the chart has no room to draw$/,
+    );
+  },
+);
+
+test('with a 2D context from a canvas mock whenSettled resolves at once for a chart drawn without animate', async () => {
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
+  const mock: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+    apply: () => mock,
+    construct: () => mock,
+    set: () => true,
+  });
+  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+  await expect(
+    whenSettled(lineChart(host(), { ...SIZE, data: ramp(3), animate: false })),
+  ).resolves.toBeUndefined();
 });
 
 test('onLayout is called with the given size', () => {

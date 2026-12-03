@@ -45,6 +45,7 @@ import {
   toBlob,
   tooltip,
   treemap,
+  whenSettled,
   zone,
   zoom,
 } from '../src/index.js';
@@ -15509,6 +15510,182 @@ test('toBlob partway through an entrance shows the WebGL layer as uncovered or f
   expect(dot[1]).toBeGreaterThan(0);
   expect(dot[1]).toBeLessThan(255);
   expect(faded.querySelectorAll('canvas')[1]!.style.opacity).toBe(opacity);
+});
+
+const imageOf = (el: HTMLElement) => {
+  const c = el.querySelector('canvas')!;
+  return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+};
+const stillOf = (y: number) => {
+  const el = host();
+  plot(el, { ...frame, marks: [flat(y)] });
+  return imageOf(el);
+};
+const animated = (el = host()) =>
+  plot(el, { ...frame, marks: [flat(0.55)], use: [animate({ duration: 600 })] });
+const settling = (target: Parameters<typeof whenSettled>[0]) => {
+  const state = { settled: false, picture: undefined as Uint8ClampedArray | undefined };
+  const done = whenSettled(target).then(() => {
+    state.settled = true;
+  });
+  return Object.assign(state, { done });
+};
+
+test('whenSettled resolves on the last frame of the entrance and not before, on the picture drawn without animate', async () => {
+  fakeClock();
+  const el = host();
+  const chart = animated(el);
+  const final = stillOf(0.55);
+  let shown: Uint8ClampedArray | undefined;
+  const wait = settling(chart);
+  void wait.done.then(() => (shown = imageOf(el)));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(wait.settled).toBe(false);
+  expect(sameImage(imageOf(el), final)).toBe(false);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(wait.settled).toBe(true);
+  expect(sameImage(shown!, final)).toBe(true);
+});
+
+test.each([
+  [
+    'once its entrance has ended',
+    () => {
+      const chart = animated();
+      vi.advanceTimersByTime(700);
+      return chart;
+    },
+  ],
+  ['without animate', () => plot(host(), { ...frame, marks: [flat(0.55)] })],
+  [
+    'with a duration of 0',
+    () => plot(host(), { ...frame, marks: [flat(0.55)], use: [animate({ duration: 0 })] }),
+  ],
+  [
+    'under reduced motion',
+    () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        q => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }) as never,
+      );
+      return animated();
+    },
+  ],
+  [
+    'in a hidden document',
+    () => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      onTestFinished(() => void delete (document as { hidden?: boolean }).hidden);
+      return animated();
+    },
+  ],
+] as const)('whenSettled resolves at once %s', async (_, make) => {
+  fakeClock();
+  const wait = settling(make());
+  await vi.advanceTimersByTimeAsync(1);
+  expect(wait.settled).toBe(true);
+});
+
+test('a data update while whenSettled waits on the entrance resolves it on the new data, drawn whole', async () => {
+  fakeClock();
+  const el = host();
+  const chart = animated(el);
+  await vi.advanceTimersByTimeAsync(100);
+  const wait = settling(chart);
+  chart.update({ marks: [flat(0.25)] });
+  await wait.done;
+  expect(sameImage(imageOf(el), stillOf(0.25))).toBe(true);
+});
+
+test.each([
+  ['the entrance', () => [flat(0.55)], undefined, {}],
+  ['a faded entrance', () => [flat(0.55)], undefined, { enter: 'fade' }],
+  ['the entrance of a WebGL layer', () => [pile(30_000)], undefined, {}],
+  ['a cross-fade', () => [flat(0.55)], () => [flat(0.25)], {}],
+  ['a bar move', () => [column(0.2)], () => [column(0.8)], {}],
+] as const)(
+  'a document hidden during %s ends it on its last frame, and whenSettled resolves',
+  async (_, first, then, options) => {
+    fakeClock();
+    const el = host();
+    const chart = plot(el, { ...frame, marks: first(), use: [animate({ duration: 600, ...options })] });
+    if (then) {
+      await vi.advanceTimersByTimeAsync(700);
+      chart.update({ marks: then() });
+    }
+    await vi.advanceTimersByTimeAsync(100);
+    const still = host();
+    plot(still, { ...frame, marks: (then ?? first)() });
+    const shown = (e: HTMLElement) => {
+      const layer = e.querySelectorAll('canvas')[1]?.style;
+      return [imageOf(e).join(), layer?.clipPath, layer?.opacity];
+    };
+    expect(shown(el)).not.toEqual(shown(still));
+    const wait = settling(chart);
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    onTestFinished(() => void delete (document as { hidden?: boolean }).hidden);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wait.settled).toBe(true);
+    expect(shown(el)).toEqual(shown(still));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(shown(el)).toEqual(shown(still));
+  },
+);
+
+test('a chart destroyed while whenSettled waits rejects it by name', async () => {
+  fakeClock();
+  const chart = animated();
+  const waiting = whenSettled(chart);
+  chart.destroy();
+  await expect(waiting).rejects.toThrow(
+    /^whenSettled: this chart is not registered with this copy of swiftplot; check that it is still mounted and that whenSettled is imported from the copy that made it$/,
+  );
+});
+
+test.each<[string, () => Parameters<typeof whenSettled>[0]]>([
+  ['null', () => null],
+  ['a ref whose function returns null', () => refTo(() => null)],
+  ['an element with no chart', () => refTo(() => host())],
+  ['a chart with no room', () => plot(host(), { ...frame, width: 0, marks: [flat(0.5)] })],
+])('whenSettled of %s rejects as toBlob does, by its own name', async (_, target) => {
+  const reason = (p: Promise<unknown>) =>
+    p.then(
+      () => 'resolved',
+      (e: Error) => e.message,
+    );
+  const [settled, exported] = await Promise.all([reason(whenSettled(target())), reason(toBlob(target()))]);
+  expect(settled).toMatch(/^whenSettled: /);
+  expect(settled.replaceAll('whenSettled', 'toBlob')).toBe(exported);
+});
+
+test('whenSettled of a ref whose chart is made again while it waits resolves at the end of the new chart', async () => {
+  fakeClock();
+  const el = host();
+  const first = animated(el);
+  await vi.advanceTimersByTimeAsync(100);
+  const wait = settling(refTo(() => el));
+  first.destroy();
+  animated(el);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(wait.settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(wait.settled).toBe(true);
+  expect(sameImage(imageOf(el), stillOf(0.55))).toBe(true);
+});
+
+test('whenSettled partway through an entrance leaves the frame on screen, on the canvas and on WebGL', async () => {
+  fakeClock();
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.55), pile(30_000)], use: [animate({ duration: 600 })] });
+  await vi.advanceTimersByTimeAsync(100);
+  const before = imageOf(el);
+  const layer = el.querySelectorAll('canvas')[1]!.style;
+  const clip = layer.clipPath;
+  const wait = settling(chart);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(wait.settled).toBe(false);
+  expect(sameImage(imageOf(el), before)).toBe(true);
+  expect(layer.clipPath).toBe(clip);
 });
 
 test.each(['first', 'second'] as const)(

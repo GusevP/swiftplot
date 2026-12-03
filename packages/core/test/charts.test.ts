@@ -74,6 +74,7 @@ import {
   toBlob,
   tooltip,
   type Nested,
+  whenSettled,
   zoom,
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
@@ -8794,6 +8795,54 @@ test("toBlob takes an easy chart's handle, and exports the chart a feature toggl
   const [o, r] = [el.firstElementChild!.getBoundingClientRect(), swatch.getBoundingClientRect()];
   expect(png.at(r.left - o.left + r.width / 2, r.top - o.top + r.height / 2)).toEqual([255, 0, 0, 255]);
   await expect(toBlob(before)).rejects.toThrow(/not registered with this copy/);
+});
+
+test('whenSettled of an easy chart with animate: false resolves at once, and of one that animates waits', async () => {
+  const data = [
+    { x: 0, a: 1 },
+    { x: 10, a: 3 },
+  ];
+  const charts = [
+    lineChart(host(), { width: 300, height: 200, data, y: 'a', animate: false }),
+    lineChart(host(), { width: 300, height: 200, data, y: 'a' }),
+  ];
+  const settled = charts.map(c => {
+    const state = { done: false };
+    void whenSettled(c).then(() => (state.done = true));
+    return state;
+  });
+  await new Promise(r => setTimeout(r));
+  expect(settled.map(s => s.done)).toEqual([true, false]);
+});
+
+test("whenSettled takes an easy chart's handle and waits on the chart a feature toggle put in its place", async () => {
+  const el = host();
+  const c = lineChart(el, {
+    width: 300,
+    height: 200,
+    data: [
+      { x: 0, a: 1, b: 2 },
+      { x: 10, a: 3, b: 4 },
+    ],
+    y: ['a', 'b'],
+    colors: [RED, BLUE],
+    legend: false,
+  });
+  const picture = () => {
+    const canvas = el.querySelector('canvas')!;
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.join();
+  };
+  const before = c.chart;
+  const waiting = whenSettled(c);
+  c.update({ legend: true });
+  expect(c.chart).not.toBe(before);
+  const entering = picture();
+  await waiting;
+  const settled = picture();
+  expect(settled).not.toBe(entering);
+  await new Promise(r => setTimeout(r, 400));
+  expect(picture()).toBe(settled);
+  await expect(whenSettled(before)).rejects.toThrow(/^whenSettled: this chart is not registered/);
 });
 
 type Got = {

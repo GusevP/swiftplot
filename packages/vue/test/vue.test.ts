@@ -7,6 +7,7 @@ import {
   light,
   line,
   toBlob,
+  whenSettled,
   zoom,
   type ChartRef,
   type Feature,
@@ -2608,6 +2609,39 @@ test("an easy chart's template ref stays one object across a data update and a l
   const el = (first as unknown as Record<symbol, () => HTMLElement>)[KEY]!();
   expect(swatchAt(el, await decode(await toBlob(at.value, { scale: 1 })))).toEqual([255, 0, 0, 255]);
   expect(swatchAt(el, await decode(await before))).not.toEqual([255, 0, 0, 255]);
+});
+
+test('whenSettled of a template ref waits on the chart a legend toggle rebuilds meanwhile, and rejects with none mounted', async () => {
+  const at = shallowRef<ChartRef | null>(null);
+  await expect(whenSettled(at.value)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+  const legend = ref(false);
+  const r = mount(LineChart, () => ({
+    ref: at,
+    data: two,
+    x: 'x',
+    y: ['a', 'b'],
+    width: 300,
+    height: 200,
+    colors: ['#ff0000', '#0000ff'],
+    legend: legend.value,
+  }));
+  await nextTick();
+  const picture = () => {
+    const canvas = r.el.querySelector('canvas')!;
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.join();
+  };
+  const waiting = whenSettled(at.value);
+  legend.value = true;
+  await nextTick();
+  const entering = picture();
+  await waiting;
+  const settled = picture();
+  expect(settled).not.toBe(entering);
+  await new Promise(done => setTimeout(done, 400));
+  expect(picture()).toBe(settled);
+  const kept = at.value;
+  r.unmount();
+  await expect(whenSettled(kept)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
 });
 
 test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {
