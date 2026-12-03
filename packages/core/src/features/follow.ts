@@ -13,12 +13,14 @@ import { nextFrame } from './unprinted.js';
 export function follow(): Feature {
   return chart => {
     const { root, doc, win } = chart;
-    let listed: readonly Mark[] | undefined;
+    let taken: readonly Mark[] | undefined;
     let last = Number.NaN;
     const newest = () => {
-      const now = chart.listed();
-      if (now !== listed) {
-        listed = now;
+      // As the x domain is: from the marks shown, or from every mark while only backdrops are shown.
+      const shown = chart.marks();
+      const now = shown.some(k => !k.backdrop) ? shown : chart.listed();
+      if (now !== taken) {
+        taken = now;
         last = extent(
           now.flatMap(k => k.places ?? k.channels.x),
           [Number.NaN, Number.NaN],

@@ -283,6 +283,15 @@ export function bySeries<T>(
   });
 }
 
+/** Runs a step of the core under the chart's name, which takes the place of a name its error starts with. */
+export function asChart<T>(name: string, step: () => T): T {
+  try {
+    return step();
+  } catch (e) {
+    throw new Error(`${name}: ${(e as Error).message.replace(/^\w+: /, '')}`, { cause: e });
+  }
+}
+
 /** The per-series prop as given, after a check that it is a list or an object by id. */
 export function perSeries<T>(
   name: string,

@@ -205,9 +205,15 @@ export function create<P extends ControllerProps>(
     if (destroyed) return;
     const fresh = t !== theme;
     if (fresh || p !== palette) {
+      const was = [theme, palette] as const;
       theme = t;
       palette = p;
-      apply(props, read);
+      try {
+        apply(props, read);
+      } catch (e) {
+        [theme, palette] = was;
+        throw e;
+      }
       if (fresh) return;
     }
     // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.

@@ -1,5 +1,5 @@
 import { glLayer } from '../gl.js';
-import { inkOn, painter, stops, type Paint } from '../paint.js';
+import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, stackKey } from './common.js';
@@ -91,9 +91,21 @@ type Said = {
   on?: { k: Uint32Array; members: BarOptions[] };
 };
 
-/** What a label inside a bar is read against: its solid fill, else its row's colour, at the mark's opacity. */
-const ground = (o: BarOptions | Arranged, i: number): Ground => [
-  'fill' in o && typeof o.fill === 'string' ? o.fill : (o.colors?.[i] ?? o.color),
+/** What a label inside a bar is read against: the bar's paint where the label's middle is, at the mark's opacity. */
+const ground = (
+  o: BarOptions | Arranged,
+  i: number,
+  view: View,
+  box: number[],
+  x: number,
+  y: number,
+): Ground => [
+  paintedAt(view.ctx, 'fill' in o ? o.fill : undefined, o.colors?.[i] ?? o.color)(
+    box,
+    x,
+    y,
+    'y' in o ? view.oy : undefined,
+  ),
   o.alpha ?? 1,
 ];
 type Ground = [color: string, opacity: number];
@@ -280,7 +292,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           y,
           text,
           align: inner === out > 0 ? 'end' : 'start',
-          color: inner && room ? inked(...ground(m, i)) : undefined,
+          color:
+            inner && room
+              ? inked(...ground(m, i, view, [...b.subarray(j, j + 4)], x - (out * w * dpr) / 2, y))
+              : undefined,
           priority: v,
         });
       } else {
@@ -291,11 +306,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const y = end - out * half;
         const off = y - half < 0 || y + half > top + height;
         const room = fits(view.font.width(text));
+        const level = off ? end + out * half : y;
         labels.push({
           x,
-          y: off ? end + out * half : y,
+          y: level,
           text,
-          color: off && room ? inked(...ground(m, i)) : undefined,
+          color: off && room ? inked(...ground(m, i, view, [...b.subarray(j, j + 4)], x, level)) : undefined,
           priority: v,
         });
       }

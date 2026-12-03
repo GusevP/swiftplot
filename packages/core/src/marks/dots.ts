@@ -71,6 +71,16 @@ export function dots(o: DotsOptions): Mark {
   for (let i = 0; i < n; i++) reach = Math.max(reach, r[i]!);
   const rim = (o.ring ?? 0) / 2 / near;
   const overhang = reach + rim;
+  // Even-odd over the corners, as a star is not convex; (u, v) is from the middle in units of the grown radius.
+  const inGlyph = (u: number, v: number) => {
+    if (!unit) return true;
+    let inside = false;
+    for (let i = 0, j = unit.length - 1; i < unit.length; j = i++) {
+      const [[xi, yi], [xj, yj]] = [unit[i]!, unit[j]!];
+      if (yi > v !== yj > v && u < xi + ((xj - xi) * (v - yi)) / (yj - yi)) inside = !inside;
+    }
+    return inside;
+  };
 
   // ponytail: linear scan per pointer move, fine at 100k points; a grid index when it shows in a profile.
   const answers = ({
@@ -95,7 +105,9 @@ export function dots(o: DotsOptions): Mark {
         const d = (cx / dpr - px) ** 2 + (cy / dpr - py) ** 2;
         if (!(d < best)) continue;
         const shown = cx >= left && cx <= left + width && cy >= top && cy <= top + height;
-        const within = on && r[i]! > 0 && d < (r[i]! + rim) ** 2;
+        const grown = r[i]! + rim;
+        const within =
+          on && r[i]! > 0 && d < grown ** 2 && inGlyph((px - cx / dpr) / grown, (py - cy / dpr) / grown);
         if ((shown && d < max ** 2) || within) [best, at, inside] = [d, i, within];
       }
       return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at, inside };

@@ -64,6 +64,33 @@ export function stops(ctx: CanvasRenderingContext2D, g: Gradient, color: string,
   return !based && (g.toward === 'up' || g.toward === 'left') ? both.reverse() : both;
 }
 
+const css = ([red, green, blue, a]: number[]) =>
+  `rgba(${Math.round(red! * 255)},${Math.round(green! * 255)},${Math.round(blue! * 255)},${a})`;
+
+/**
+ * A blend over a box of device pixels: whether it runs down the screen, the two ends it runs
+ * between, and its stops along them at offsets from 0 to 1.
+ */
+function ramp(ctx: CanvasRenderingContext2D, paint: Gradient, color: string) {
+  const upright = paint.toward === 'down' || paint.toward === 'up';
+  const [plain, based] = [false, true].map(given => stops(ctx, paint, color, given));
+  return ([l, t, r, b]: number[], turn?: number): [boolean, number, number, [number, number[]][]] => [
+    upright,
+    upright ? t! : l!,
+    upright ? b! : r!,
+    upright && turn !== undefined
+      ? [
+          [0, based![0]!],
+          [Math.min(1, Math.max(0, (turn - t!) / (b! - t! || 1))), based![1]!],
+          [1, based![0]!],
+        ]
+      : [
+          [0, plain![0]!],
+          [1, plain![1]!],
+        ],
+  ];
+}
+
 /**
  * What to fill or stroke with on the canvas, given a box of device pixels: left, top, right and
  * bottom. With `turn`, the level of a baseline, an upright blend starts at the box's far end, or
@@ -71,26 +98,31 @@ export function stops(ctx: CanvasRenderingContext2D, g: Gradient, color: string,
  */
 export function painter(ctx: CanvasRenderingContext2D, paint: Paint | undefined, color: string) {
   if (paint === undefined || typeof paint === 'string') return () => paint ?? color;
-  const upright = paint.toward === 'down' || paint.toward === 'up';
-  const [plain, based] = [false, true].map(given =>
-    stops(ctx, paint, color, given).map(
-      ([red, green, blue, a]) =>
-        `rgba(${Math.round(red! * 255)},${Math.round(green! * 255)},${Math.round(blue! * 255)},${a})`,
-    ),
-  );
-  return ([l, t, r, b]: number[], turn?: number) => {
+  const blend = ramp(ctx, paint, color);
+  return (box: number[], turn?: number) => {
+    const [upright, from, to, list] = blend(box, turn);
     // A box that is not a number, such as a bar at zero on a log axis, draws nothing, and a gradient for it would throw.
-    if (!Number.isFinite(upright ? t! + b! : l! + r!)) return plain![0]!;
-    const made = upright ? ctx.createLinearGradient(0, t!, 0, b!) : ctx.createLinearGradient(l!, 0, r!, 0);
-    if (upright && turn !== undefined) {
-      made.addColorStop(0, based![0]!);
-      made.addColorStop(Math.min(1, Math.max(0, (turn - t!) / (b! - t! || 1))), based![1]!);
-      made.addColorStop(1, based![0]!);
-    } else {
-      made.addColorStop(0, plain![0]!);
-      made.addColorStop(1, plain![1]!);
-    }
+    if (!Number.isFinite(from + to)) return css(list[0]![1]);
+    const made = upright
+      ? ctx.createLinearGradient(0, from, 0, to)
+      : ctx.createLinearGradient(from, 0, to, 0);
+    for (const [at, c] of list) made.addColorStop(at, css(c));
     return made;
+  };
+}
+
+/** The colour painter() gives the point (x, y) of the box, for a label written there. */
+export function paintedAt(ctx: CanvasRenderingContext2D, paint: Paint | undefined, color: string) {
+  if (paint === undefined || typeof paint === 'string') return () => paint ?? color;
+  const blend = ramp(ctx, paint, color);
+  return (box: number[], x: number, y: number, turn?: number) => {
+    const [upright, from, to, list] = blend(box, turn);
+    const u = Math.min(1, Math.max(0, ((upright ? y : x) - from) / (to - from || 1)));
+    let i = 0;
+    while (i < list.length - 2 && list[i + 1]![0] <= u) i++;
+    const [[a, one], [b, two]] = [list[i]!, list[i + 1]!];
+    const f = b > a ? (u - a) / (b - a) : 1;
+    return css(one.map((c, k) => c + (two[k]! - c) * f));
   };
 }
 

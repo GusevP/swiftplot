@@ -8669,6 +8669,21 @@ test("follow() goes to the newest x on a 'nice' axis, keeps its width over spars
   expect(reversed.internals.view().x).toEqual([12, 7]);
 });
 
+test('follow() takes the newest x from the shown series only, so a hidden one ahead does not hold the window', async () => {
+  const ahead = (end: number) => line({ key: 'b', label: 'B', x: [0, end], y: [0.5, 0.5], color: RED });
+  const c = following({ view: { x: [5, 10] }, marks: [upTo(10), ahead(13)], hidden: ['B'] });
+  c.chart.update({ marks: [upTo(12), ahead(15)] });
+  await nextFrame();
+  expect(c.internals.hidden()).toEqual(['B']);
+  expect(c.moves()).toEqual([[7, 12]]);
+  // With every series hidden the x is fitted to all of them, and so is the newest x.
+  const all = following({ view: { x: [5, 10] }, hidden: ['l'] });
+  all.to(12);
+  await nextFrame();
+  expect(all.internals.hidden()).toEqual(['l']);
+  expect(all.moves()).toEqual([[7, 12]]);
+});
+
 test('follow() takes a window within half a pixel of the newest x as at its end, also on a plot of no width', async () => {
   // 100 pixels across a width of 5: half a pixel is 0.025.
   const within = following({ view: { x: [4.98, 9.98] } });
@@ -14369,6 +14384,27 @@ test('a dot answers inside its ring and its fractional radius, and one of radius
   expect(chart.hit(160, 100, 20)).toMatchObject({ mark: { label: 'thin' }, row: 1, distance: 0 });
 });
 
+test('a glyph bigger than the reach answers inside where it is drawn, not across the circle through its corners', () => {
+  // 40 px below the middle is inside a circle of radius 50, but past the triangle's side and the star's inner
+  // corner, 25 px down, and the square's side, 35.4 px away.
+  const hits = (shape: 'circle' | 'square' | 'triangle' | 'star') => {
+    const { chart } = internalsOf({
+      marks: [dots({ x: [5], y: [0.5], r: [50], shape, color: RED, label: shape })],
+    });
+    return [
+      [100, 140],
+      [140, 100],
+      [100, 120],
+      [100, 55],
+      [130, 130],
+    ].map(([x, y]) => chart.hit(x!, y!, 0)?.row ?? null);
+  };
+  expect(hits('circle')).toEqual([0, 0, 0, 0, 0]);
+  expect(hits('square')).toEqual([null, null, 0, null, 0]);
+  expect(hits('triangle')).toEqual([null, null, 0, 0, null]);
+  expect(hits('star')).toEqual([null, null, 0, 0, null]);
+});
+
 test('a ringed star answers on its painted ring tip, which reaches past its radius plus half the ring', () => {
   const { chart } = internalsOf({
     marks: [dots({ x: [5], y: [0.5], r: [30], ring: 8, shape: 'star', color: RED, label: 'star' })],
@@ -16848,7 +16884,8 @@ test('a label inside a bar is dark on a light fill and white on a dark one, upri
     ['a light fill over a dark colour', { color: NAVY, fill: PALE }, DARK_INK],
     ['a dark fill over a light colour', { color: PALE, fill: NAVY }, WHITE_TEXT],
     ['a blend of a light colour', { color: PALE, fill: gradient(0.4, 1) }, DARK_INK],
-    ['a blend of a dark colour over light stops', { color: NAVY, fill: gradient(PALE, PALE) }, WHITE_TEXT],
+    ['a blend of light stops over a dark colour', { color: NAVY, fill: gradient(PALE, PALE) }, DARK_INK],
+    ['a blend of dark stops over white', { color: '#fff', fill: gradient('#444', '#444') }, WHITE_TEXT],
     ['transparent', { color: 'transparent' }, ''],
     ['none', { color: 'none' }, ''],
   ];
@@ -16872,6 +16909,17 @@ test('a label beside or above a light bar keeps the theme text colour', () => {
   const lying = host();
   plot(lying, { ...frame, marks: [bar({ x: [0.5], y1: [0.4], y2: [0.6], color: PALE, text: () => 'ab' })] });
   expect(barLabels(lying).map(l => l.color)).toEqual(['']);
+});
+
+test('a label inside a blended bar takes the ink of the blend at its value end, upright or lying', () => {
+  for (const lying of [false, true]) {
+    const toward = lying ? 'right' : 'down';
+    const ends = (from: string, to: string) =>
+      insideBar({ color: RED, fill: gradient(from, to, toward) }, { lying }).colors();
+    expect([lying, ends(PALE, NAVY), ends(NAVY, PALE)]).toEqual(
+      lying ? [lying, [WHITE_TEXT], [DARK_INK]] : [lying, [DARK_INK], [WHITE_TEXT]],
+    );
+  }
 });
 
 test("with theme 'dark' a label inside a light bar is the dark ink, and one inside a bar with no fill the theme's text", () => {
@@ -16971,6 +17019,17 @@ test('a label inside a slice, a funnel stage, a treemap cell and a sunburst ring
   expect(inks({ frame: 'blank', marks: [funnel({ ...two, fill: gradient(1, 0.6) })] })).toEqual([
     ['n0', DARK_INK],
     ['n1', DARK_INK],
+  ]);
+  // Each label is inked for the blend where it stands, not for the colour the blend leaves unused.
+  expect(
+    inks({ frame: 'blank', marks: [funnel({ ...two, colors: ['#fff'], fill: gradient('#444', '#444') })] }),
+  ).toEqual([
+    ['n0', WHITE_TEXT],
+    ['n1', WHITE_TEXT],
+  ]);
+  expect(inks({ frame: 'blank', marks: [funnel({ ...two, fill: gradient(PALE, NAVY) })] })).toEqual([
+    ['n0', DARK_INK],
+    ['n1', WHITE_TEXT],
   ]);
   for (const [frame, mark] of [
     ['blank', treemap],

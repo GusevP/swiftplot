@@ -28,6 +28,7 @@ import {
 } from './build.js';
 import type { Build } from './controller.js';
 import {
+  asChart,
   bandTitle,
   bySeries,
   colorsFor,
@@ -548,7 +549,11 @@ export function xy(
           };
           return ticked
             ? ticks(defined({ ...at, size: radius }))
-            : dots(defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }));
+            : asChart(name, () =>
+                dots(
+                  defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }),
+                ),
+              );
         }
         const o = {
           key: `series:${r.name}`,
@@ -592,7 +597,8 @@ export function xy(
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
-        if (lined) return line(defined({ ...o, fill: p.fill, dash: dashes[i], dashFrom }));
+        if (lined)
+          return asChart(name, () => line(defined({ ...o, fill: p.fill, dash: dashes[i], dashFrom })));
         return area(
           defined({
             ...o,

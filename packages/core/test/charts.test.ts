@@ -7689,6 +7689,33 @@ test.each(LOCALE_KINDS)(
   },
 );
 
+test('a theme change whose update throws once is taken by the next refresh()', () => {
+  const el = under('');
+  let fail = false;
+  const format = (v: number) => {
+    if (fail) {
+      fail = false;
+      throw new Error('format failed');
+    }
+    return String(v);
+  };
+  const c = lineChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: pair(),
+    y: 'a',
+    yAxis: { format },
+  });
+  el.parentElement!.style.setProperty('--swiftplot-surface', '#fedcba');
+  fail = true;
+  expect(() => c.refresh()).toThrow('format failed');
+  expect(internalsOf(c).theme()).toBe(light);
+  c.refresh();
+  expect(internalsOf(c).theme()).toEqual({ ...light, surface: '#fedcba' });
+  c.destroy();
+});
+
 test("a theme object and a colors array are used as given whatever the variables say; 'dark' and 'auto' resolving dark start from the dark theme", () => {
   const css = `${BOXED}; --swiftplot-color-2: #ff00ff`;
   const own = { ...light, text: '#010101' };
@@ -11536,8 +11563,8 @@ test('dash, dashes, dashFrom and shapes given loose, as from JSON, throw their o
   const combo = (p: object) => () => comboChart.spec({ data: wide, x: 'x', lines: 'a', bars: 'b', ...p });
   const dashed = 'dash takes lengths of 0 or more, not all 0';
   for (const p of [{ dashes: [4, 2] }, { dashes: { a: 4 } }, { dash: 4 }, { dash: '4' }]) {
-    expect(lined(p), JSON.stringify(p)).toThrow(dashed);
-    expect(combo(p), JSON.stringify(p)).toThrow(dashed);
+    expect(lined(p), JSON.stringify(p)).toThrow(`lineChart: ${dashed}`);
+    expect(combo(p), JSON.stringify(p)).toThrow(`comboChart: ${dashed}`);
   }
   for (const dashes of [4, 'x', true]) {
     expect(lined({ dashes })).toThrow('lineChart: dashes takes a list, or an object by series id');
@@ -11548,10 +11575,11 @@ test('dash, dashes, dashFrom and shapes given loose, as from JSON, throw their o
       scatterChart.spec({ data: ARMS, x: 't', y: 'v', series: 'arm', shapes: shapes as never }),
     ).toThrow('scatterChart: shapes takes a list, or an object by series id');
   for (const dashFrom of [{}, [1], true, null])
-    expect(lined({ dashFrom })).toThrow('dashFrom takes a finite x');
+    expect(lined({ dashFrom })).toThrow('lineChart: dashFrom takes a finite x');
+  expect(combo({ dashFrom: 'nowhere' })).toThrow('comboChart: dashFrom takes a finite x');
   expect(lined({ dash: null, dashes: null })).not.toThrow();
   const c = lineChart(host(), { ...BOX, data: wide, y: ['a', 'b'] });
-  expect(() => c.update({ dashes: [4, 2] as never })).toThrow(dashed);
+  expect(() => c.update({ dashes: [4, 2] as never })).toThrow(`lineChart: ${dashed}`);
   expect(() => c.update({ dashes: 4 as never })).toThrow('dashes takes a list, or an object by series id');
   for (const loose of ['4,2', ['4', '2'], [new Number(4), 2]]) {
     const one = lineChart(host(), { ...BOX, data: wide, y: 'a', dashes: [[4, 2]] });
@@ -11619,7 +11647,7 @@ test("scatterChart: shape draws every dot's glyph, 'dot' a circle, and shapes go
   ]);
   expect(glyphs({ shape: 'circle' })).toEqual(['circle', 'circle', 'circle']);
   expect(() => scatterChart.spec({ data: ARMS, x: 't', y: 'v', shape: 'hexagon' as never })).toThrow(
-    "shape takes 'circle', 'square', 'triangle' or 'star'",
+    "scatterChart: shape takes 'circle', 'square', 'triangle' or 'star'",
   );
 });
 

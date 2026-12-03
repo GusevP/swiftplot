@@ -6,7 +6,7 @@ import { treemap, type TreemapOptions } from '../marks/treemap.js';
 import type { Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, namesOf, numbersIn } from './defaults.js';
+import { asChart, colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, SankeyProps, TreemapProps } from './types.js';
@@ -35,15 +35,6 @@ const formatTotal = (
   return `over ${most}`;
 };
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
-
-/** Runs a step of the core, whose errors start with its own name, under the chart's. */
-function under<T>(name: string, step: () => T): T {
-  try {
-    return step();
-  } catch (e) {
-    throw new Error(`${name}: ${(e as Error).message.replace(/^\w+: /, '')}`, { cause: e });
-  }
-}
 
 function links<R>(s: Source<R>, p: LinkFields<R>, locale: SankeyInput['locale']): Links | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, SANKEY);
@@ -121,7 +112,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   const marks = memo('marks', [picked, p.blend, hidden(p.text), ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
-    return under(SANKEY, () => [
+    return asChart(SANKEY, () => [
       sankey(
         defined({
           key: 'sankey',
@@ -179,7 +170,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
 
 function grown(data: TreeInput['data'], name: string): Tree | undefined {
   if (!data || !Object.keys(data).length) return undefined;
-  const tree = under(name, () => {
+  const tree = asChart(name, () => {
     const bad = (cause?: unknown) =>
       new Error('data must be a root { name, value, children } or a list of roots', { cause });
     try {
