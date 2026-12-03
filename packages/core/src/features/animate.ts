@@ -53,9 +53,13 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       entering = false;
       shown = undefined;
       from.width = to.width = 0;
-      chart.morph(1);
-      end?.();
+      const settle = end;
       ended = end = undefined;
+      try {
+        chart.morph(1);
+      } finally {
+        settle?.();
+      }
     };
     const run = (step: (t: number) => void, drawn = false) => {
       const start = win.performance.now();
@@ -65,7 +69,17 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       };
       const tick = (now: number) => {
         const t = motion.matches ? 1 : Math.min(1, Math.max(0, (now - start) / duration));
-        show(1 - (1 - t) ** 3);
+        try {
+          show(1 - (1 - t) ** 3);
+        } catch (e) {
+          // The frame's own error is the one reported; the last frame is put up only if it draws.
+          if (t < 1)
+            try {
+              show(1);
+            } catch {}
+          stop();
+          throw e;
+        }
         if (t < 1) frame = win.requestAnimationFrame(tick);
         else stop();
       };

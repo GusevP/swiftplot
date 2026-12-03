@@ -15722,6 +15722,57 @@ test("whenSettled reports a queued repaint's throw to the window, its own chart'
   expect(errors).toHaveLength(2);
 });
 
+test.each([
+  ['between its ends', (v: number) => v < 1, true],
+  ['on its last frame too', () => true, false],
+])(
+  'a move whose morph throws %s ends at once: the error reaches the frame, whenSettled resolves, and the last frame is shown if it draws',
+  async (_, throws, drawn) => {
+    fakeClock();
+    const boom = new Error('morph failed');
+    const state = { failing: false, moving: false };
+    const square = (name: string, failing = false): Mark => ({
+      type: 'square',
+      key: 's',
+      color: RED,
+      options: { name },
+      points: 0,
+      channels: { x: [], y: [] },
+      prepare({ ctx, dpr }) {
+        let t = 1;
+        return {
+          paint() {
+            if (t < 1) return;
+            ctx.fillStyle = RED;
+            ctx.fillRect(25 * dpr, 41 * dpr, 10 * dpr, 8 * dpr);
+          },
+          morph: v => {
+            if (failing && state.failing && state.moving && v > 0 && throws(v)) throw boom;
+            state.moving = v === 0;
+            t = v;
+          },
+        };
+      },
+    });
+    const el = host();
+    const chart = plot(el, { ...frame, marks: [square('a')], use: [animate({ duration: 600 })] });
+    vi.advanceTimersByTime(700);
+    state.failing = true;
+    chart.update({ marks: [square('b', true)] });
+    expect(pixel(el, 30, 45)[3]).toBe(0);
+    const wait = settling(chart);
+    expect(() => vi.advanceTimersByTime(20)).toThrow(boom);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wait.settled).toBe(true);
+    expect(pixel(el, 30, 45)).toEqual(drawn ? RED_PIXEL : [0, 0, 0, 0]);
+    const later = settling(chart);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(later.settled).toBe(true);
+    expect(() => vi.advanceTimersByTime(700)).not.toThrow();
+    state.failing = false;
+  },
+);
+
 test('whenSettled partway through an entrance leaves the frame on screen, on the canvas and on WebGL', async () => {
   fakeClock();
   const el = host();
