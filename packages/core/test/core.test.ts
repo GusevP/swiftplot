@@ -15407,7 +15407,8 @@ test('toBlob draws the dashed swatch of a dashed line', async () => {
   });
   const png = await decode(await toBlob(chart, { scale: 1 }));
   const r = boxIn(el, el.querySelector<HTMLElement>('span > span')!);
-  const red = inBox(png, { ...r, top: r.bottom - 1 }).map(
+  const row = Math.floor(r.bottom - 1);
+  const red = inBox(png, { ...r, top: row, bottom: row + 1 }).map(
     ([red, green, blue]) => red! > 200 && green! < 100 && blue! < 100,
   );
   expect([red.some(Boolean), red.some(on => !on)]).toEqual([true, true]);

@@ -8011,7 +8011,7 @@ test('yAxis.format as Intl options writes the ticks, the tooltip, the live regio
   const rub = (v: number) => ru.format(v);
   const priced = (n: string) => `v: ${rub(PRICED.find(r => String(r.n) === n)!.v)}`;
   const el = host();
-  lineChart(el, {
+  const chart = lineChart(el, {
     ...A11Y_BOX,
     data: PRICED,
     x: 'n',
@@ -8020,10 +8020,10 @@ test('yAxis.format as Intl options writes the ticks, the tooltip, the live regio
     table: true,
     yAxis: { format: RUB },
   });
-  const [text, tip] = textsOf(el);
+  const [text] = textsOf(el);
   expect(text).toContain(rub(2000));
-  const [x, value] = tip!.split(' / ');
-  expect(value).toBe(priced(x!));
+  hover(el, internalsOf(chart).xPx(2), 100);
+  expect(tipRows(el)).toEqual(['2', priced('2')]);
   groupOf(el).focus();
   await keys('{ArrowRight}');
   const [at, read] = said(el);
