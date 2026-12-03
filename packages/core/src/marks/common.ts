@@ -18,7 +18,7 @@ export type Common = {
   yAxis?: 'y' | 'y2';
 };
 
-export const base = (type: string, o: Common, x: Col[], y: Col[]) =>
+export const base = (type: string, o: Common, x: Col[], y: Col[], places: Col[]) =>
   ({
     type,
     key: o.key,
@@ -29,6 +29,7 @@ export const base = (type: string, o: Common, x: Col[], y: Col[]) =>
     yAxis: o.yAxis,
     points: x[0]?.length ?? 0,
     channels: { x, y },
+    places,
   }) satisfies Partial<Mark>;
 
 /** The middle of the device-pixel box l, t, r, b where it is inside the plot, in CSS pixels; null where none of it is. */

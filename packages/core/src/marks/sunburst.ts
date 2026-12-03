@@ -76,6 +76,7 @@ export function sunburst(o: SunburstOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
+    places: [],
     prepare({ ctx, dpr, left, top, width, height, font, theme }) {
       const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const thick = outer / (rings || 1);

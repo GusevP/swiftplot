@@ -176,7 +176,7 @@ export function dots(o: DotsOptions): Mark {
   };
 
   return {
-    ...base('dots', o, [x], [y]),
+    ...base('dots', o, [x], [y], [x]),
     ...(unit && { swatch: { shape } }),
     overhang,
     prepare(view) {

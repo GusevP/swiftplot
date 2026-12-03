@@ -92,6 +92,7 @@ export function arcs(o: ArcsOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
+    places: [],
     ...(outlined && { overhang: strokeWidth / 2 }),
     entries: o.labels?.slice(0, n).map((label, i) => ({
       label,

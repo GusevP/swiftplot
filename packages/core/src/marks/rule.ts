@@ -35,6 +35,7 @@ export function rule(o: RuleOptions): Mark {
     options: o,
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     // It paints nothing on a canvas: as a backdrop it holds no mark off the WebGL layer and fits no domain.
     backdrop: true,
     prepare({ dpr, ox, kx, oy, ky, left, top, width: w, height: h, font }) {
@@ -115,6 +116,7 @@ export function zone(o: ZoneOptions): Mark {
     options: o,
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     backdrop: true,
     prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width, height, font }) {
       const edges = (a: number, b: number, lo: number, hi: number) => {

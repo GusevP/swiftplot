@@ -58,6 +58,7 @@ export function radialBars(o: RadialBarsOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
+    places: [],
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
     prepare({ ctx, dpr, left, top, width, height, theme, font }) {
       const { cx, cy, r: outer } = circleIn(left, top, width, height);

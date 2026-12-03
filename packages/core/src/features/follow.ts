@@ -20,7 +20,7 @@ export function follow(): Feature {
       if (now !== listed) {
         listed = now;
         last = extent(
-          now.flatMap(k => k.places ?? k.channels.x),
+          now.flatMap(k => k.places),
           [Number.NaN, Number.NaN],
         )[1];
       }

@@ -83,6 +83,7 @@ export function radar(o: RadarOptions): Mark[] {
     options: { axes, hi },
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     backdrop: true,
     prepare(view) {
       const { ctx, dpr } = view;
@@ -139,6 +140,7 @@ export function radar(o: RadarOptions): Mark[] {
       options: { ...s, hi, axes, fill },
       points: n,
       channels: { x: [], y: [] },
+      places: [],
       oneShape: true,
       prepare(view) {
         const { ctx, dpr, left, top, width, height } = view;

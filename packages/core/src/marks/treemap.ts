@@ -48,6 +48,7 @@ export function treemap(o: TreemapOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
+    places: [],
     prepare({ ctx, dpr, left, top, width, height, font, theme }) {
       // Each node's room as x, y, width and height; a node of no size has none.
       const room = new Float64Array(n * 4);

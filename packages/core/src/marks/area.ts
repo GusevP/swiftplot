@@ -81,7 +81,7 @@ function shape(o: AreaOptions, lower: boolean): Mark {
   const outlines = y1 ? [y2, y1] : [y2];
   const ys = o.fill ? extent(outlines) : undefined;
   return {
-    ...base('area', o, [o.x], [given[1] ?? (o.x.length ? [0] : []), given[0]]),
+    ...base('area', o, [o.x], [given[1] ?? (o.x.length ? [0] : []), given[0]], [o.x]),
     oneShape: true,
     rows: { x: o.x, at: i => ({ y1: given[1]?.[i] ?? 0, y2: given[0][i]!, band: !!given[1] }) },
     sampleAtX(v, straight) {

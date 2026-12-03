@@ -547,6 +547,7 @@ test('update prepares a mark again only when its options or the view change', ()
     options,
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => (prepares++, { paint() {} }),
   });
   const chart = plot(host(), { ...frame, marks: [mark('red')] });
@@ -736,6 +737,7 @@ test('every mark a chart has held is released once, also those replaced while it
     options: { name },
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint() {} }),
     release: () => released.push(name),
   });
@@ -1050,6 +1052,7 @@ test('a lost WebGL context releases only the marks that were on it, each once', 
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint() {} }),
     release: () => released.push('kept'),
   };
@@ -1107,6 +1110,7 @@ test('a destroyed chart does not repaint when destroy() loses its WebGL context'
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint: () => paints++ }),
   };
   const el = host();
@@ -1310,6 +1314,7 @@ test('a mark with another WebGL layer than the chart uses stays on canvas', () =
     options: {},
     points: 30_000,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => (calls.push('canvas'), { paint() {} }),
     gl: { layer: () => null, prepare: () => (calls.push('gl'), { paint() {} }) },
   };
@@ -1369,6 +1374,7 @@ test('a mark listed twice is released once', () => {
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint() {} }),
     release: () => released++,
   };
@@ -1386,6 +1392,7 @@ test('a chart too small to draw paints nothing when a feature changes the focus'
     options: { name },
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint: () => paints++ }),
   });
   const chart = plot(host(), {
@@ -1863,6 +1870,7 @@ test('an update with a new axis of the same step and format, or a new equal time
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => (prepares++, { paint: () => paints++ }),
   };
   const format = (v: number) => v + '%';
@@ -1901,6 +1909,7 @@ test('update with an equal axis keeps the geometry and a changed one redraws', (
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => (prepares++, { paint() {} }),
   };
   const categories = ['a', 'b'];
@@ -2848,6 +2857,7 @@ test('a chart too slow to move its bars cross-fades from the picture it had', ()
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint: () => vi.advanceTimersByTime(10) }),
   };
   const chart = plot(el, { ...frame, marks: [slow, column(0.2)], use: [animate({ duration: 600 })] });
@@ -2869,6 +2879,7 @@ test('a mark that can always morph is still cross-faded when it replaces an unre
     options: { key },
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare({ ctx, dpr }) {
       let t = 1;
       return {
@@ -2898,6 +2909,7 @@ test('a mark removed while moving is finished before it is released', () => {
     options: { name },
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint() {}, morph: t => void (t === 1 && order.push(`${name} settled`)) }),
     release: () => order.push(`${name} released`),
   });
@@ -4233,6 +4245,7 @@ test('columns are scanned for an extent only when an axis needs one', () => {
     options: {},
     points: 2,
     channels: { x: [counted], y: [counted] },
+    places: [],
     prepare: () => ({ paint() {} }),
   };
   const chart = plot(host(), { ...frame, marks: [mark] });
@@ -5179,6 +5192,7 @@ test("a mark's labels are placed in CSS pixels whatever the density, dropped whe
     options: { labels },
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: ({ dpr }) => ({ paint() {}, labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })) }),
   });
   const el = host();
@@ -5232,6 +5246,7 @@ test('a label appears when the reveal has uncovered all of it, as the pixel unde
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: ({ ctx, dpr }) => ({
       paint() {
         ctx.fillStyle = RED;
@@ -5268,6 +5283,7 @@ const labelled = (
   options: { labels },
   points: 0,
   channels: { x: [], y: [] },
+  places: [],
   prepare: ({ ctx, dpr }) => ({
     paint() {
       ctx.fillStyle = RED;
@@ -7043,6 +7059,7 @@ const themed = (theme?: Options['theme']) => {
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: view => (views.push(view), { paint() {} }),
   };
   const one = (value: number, label: string): Axis => ({
@@ -7529,6 +7546,7 @@ test('an update with an axis equal to the current one prepares and paints nothin
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => (prepares++, { paint() {} }),
   };
   const { chart, whys } = windowed({ x: { domain: [0, 10], label: 'X' }, marks: [mark] });
@@ -8818,6 +8836,39 @@ test.each(widened)(
   },
 );
 
+test('follow() takes the x an upright error bar stands at, and no x from the ends of a level one', async () => {
+  const xs = (end: number) => Array.from({ length: end + 1 }, (_, i) => i);
+  const upright = (end: number) => {
+    const x = xs(end);
+    return errorBars({ key: 'm', x, y1: x.map(() => 0.2), y2: x.map(() => 0.8), color: RED });
+  };
+  const level = (end: number) => {
+    const x = xs(end);
+    return errorBars({
+      key: 'e',
+      y: x.map(() => 0.5),
+      x1: x.map(v => v - 1),
+      x2: x.map(v => v + 1),
+      color: RED,
+    });
+  };
+  const beside = (end: number) => [
+    level(end),
+    dots({ key: 'd', x: xs(end), y: xs(end).map(() => 0.5), r: xs(end).map(() => 3), color: RED }),
+  ];
+  for (const marks of [(end: number) => [upright(end)], beside]) {
+    const c = following({ view: { x: [5, 10] }, x: { domain: [-5, 20], label: '' }, marks: marks(10) });
+    c.chart.update({ marks: marks(12) });
+    await nextFrame();
+    expect(c.moves()).toHaveLength(1);
+    near(c.moves()[0] as [number, number], [7, 12]);
+  }
+  const alone = following({ view: { x: [5, 10] }, x: { domain: [-5, 20], label: '' }, marks: [level(10)] });
+  alone.chart.update({ marks: [level(12)] });
+  await nextFrame();
+  expect(alone.onViewChange).not.toHaveBeenCalled();
+});
+
 test("an x brush spans the plot's height and reports the span dragged once, on release, cut to the plot", () => {
   const { el, onSelect, shade } = brushed({}, 'x');
   press(el, 'pointerdown', 30, 40);
@@ -9093,6 +9144,7 @@ test('a series hidden from the start is not drawn, sampled, hit or labelled, and
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: view => ({ paint() {}, labels: [{ x: 50 * view.dpr, y: 50 * view.dpr, text: 'note' }] }),
   };
   const marks = [
@@ -11210,6 +11262,7 @@ test('an update with an equal log axis prepares and paints nothing', () => {
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => (prepares++, { paint() {} }),
   };
   const { chart, whys } = windowed({ y: log({ label: 'Y' }), marks: [mark] });
@@ -11276,6 +11329,7 @@ test("a custom mark's sample on a linear axis shows its own value", () => {
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint() {} }),
     sampleAtX: () => ({ value: 2, y1: 10, y2: 12 }),
   };
@@ -12289,6 +12343,7 @@ test("a custom mark's fill and stroke, and the theme's own colours, may be CSS v
     options: {},
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     prepare: ({ ctx, dpr }) => ({
       paint() {
         ctx.fillStyle = 'var(--c)';
@@ -12370,6 +12425,7 @@ test.each(['var(--missing)', 'var(--word)', 'var(--channels)', 'var('])(
       options: {},
       points: 0,
       channels: { x: [], y: [] },
+      places: [],
       prepare: ({ dpr }) => ({
         labels: [{ x: 100 * dpr, y: 60 * dpr, text: 'limit', color }],
         paint() {},
@@ -13131,6 +13187,7 @@ const anyhow = (options: object): Mark => ({
   color: RED,
   points: 1,
   channels: { x: [], y: [] },
+  places: [],
   options,
   prepare: () => ({ paint() {}, hit: () => ({ x: 5, y: 0.5, distance: 0, row: 1500 }) }),
 });
@@ -13314,6 +13371,7 @@ test('onHover works beside a tooltip and onClick, and costs no hit test over wha
     options: {},
     points: 1,
     channels: { x: [], y: [] },
+    places: [],
     prepare: () => ({ paint() {}, hit }),
   };
   const perMove = (options: Partial<Options>) => {
@@ -16071,6 +16129,7 @@ test.each([
       options: { name },
       points: 0,
       channels: { x: [], y: [] },
+      places: [],
       prepare({ ctx, dpr }) {
         let t = 1;
         return {

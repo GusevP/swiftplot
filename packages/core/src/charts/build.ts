@@ -89,6 +89,7 @@ const blank = (text: string, backdrop: boolean): Mark => ({
   options: { text, backdrop },
   points: 0,
   channels: { x: [], y: [] },
+  places: [],
   prepare: ({ left, top, width, height }) => ({
     labels: [{ x: left + width / 2, y: top + height / 2, text, priority: Infinity }],
     paint() {},

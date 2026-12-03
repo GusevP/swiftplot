@@ -99,8 +99,7 @@ export function candlestick(o: CandlestickOptions): Mark {
     },
   });
   return {
-    ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high]),
-    places: [x],
+    ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high], [x]),
     prepare(view) {
       const { ctx, dpr } = view;
       const edges = bounds(view);

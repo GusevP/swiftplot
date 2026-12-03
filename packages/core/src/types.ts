@@ -136,8 +136,11 @@ export type Mark = {
   points: number;
   /** Columns the 'nice' domains are computed from. */
   channels: { x: Col[]; y: Col[] };
-  /** Where the rows stand along x, for a mark whose `channels.x` reaches past them, as a candle's half width does: follow() reads these, else `channels.x`. */
-  places?: Col[];
+  /**
+   * Where the rows stand along x, the only columns follow() reads: `channels.x` can reach past them, as a candle's
+   * half width or an error bar's ends do. A mark that stands at no x, as a level error bar or a rule does, gives none.
+   */
+  places: Col[];
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.

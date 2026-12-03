@@ -57,6 +57,7 @@ export function funnel(o: FunnelOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
+    places: [],
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
     prepare({ ctx, dpr, left, top, width, height, locale, font, theme }) {

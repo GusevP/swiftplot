@@ -19,7 +19,7 @@ export function ticks(o: TicksOptions): Mark {
   const { x, y, color, size, alpha = 1 } = o;
   const width = widthOf('width', o.width);
   return {
-    ...base('ticks', o, [x], [y]),
+    ...base('ticks', o, [x], [y], [x]),
     oneShape: true,
     // Only for a given width: a default tick on the plot's edge stays cut in half, as on 0.8.
     ...(o.width !== undefined && { overhang: width / 2 }),

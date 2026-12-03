@@ -353,7 +353,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     },
   });
   return {
-    ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero]),
+    ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;

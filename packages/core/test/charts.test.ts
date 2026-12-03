@@ -1091,6 +1091,7 @@ const testBuild: Build<TestProps> = (p, { source: s, theme, palette: slots, memo
           options: { x: first.x, y: first.y },
           points: 0,
           channels: { x: [], y: [] },
+          places: [],
           prepare: () => (prepares++, { paint: () => paints++ }),
         },
       ]
@@ -3801,6 +3802,7 @@ const throwing: Mark = {
   options: {},
   points: 0,
   channels: { x: [], y: [] },
+  places: [],
   prepare: () => {
     throw new Error('boom');
   },
@@ -11384,6 +11386,26 @@ test.each(followed)(
     }
   },
 );
+
+test('scatterChart with lying error bars follows the dots, not the high end of their intervals', async () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const rows = (end: number) => upToRows(end).map(r => ({ ...r, low: r.x - 1, high: r.x + 1 }));
+  const c = scatterChart(el, {
+    data: rows(10),
+    x: 'x',
+    y: 'a',
+    errorBars: { low: 'low', high: 'high', axis: 'x' },
+    follow: true,
+    zoom: true,
+    animate: false,
+  });
+  onTestFinished(() => c.destroy());
+  insideOf(c).propose({ x: [5, 10] });
+  c.update({ data: rows(12) });
+  await nextFrame();
+  expect(insideOf(c).view().x).toEqual([7, 12]);
+});
 
 test('follow moves the window once while the new data animates in, and the animation leaves it there', async () => {
   const el = host();

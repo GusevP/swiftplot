@@ -48,7 +48,7 @@ export function line(o: LineOptions): Mark {
   const step = curve === 'step';
   const ys = o.fill ? extent([y]) : undefined;
   return {
-    ...base('line', o, [o.x], [o.y]),
+    ...base('line', o, [o.x], [o.y], [o.x]),
     oneShape: true,
     overhang: width / 2,
     ...(o.dash && dashFrom === undefined && { swatch: { dash: o.dash } }),

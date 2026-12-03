@@ -394,6 +394,7 @@ export function sankey(o: SankeyOptions): Mark {
     options: o,
     points: n + links,
     channels: { x: [], y: [] },
+    places: [],
     prepare(view) {
       const { ctx } = view;
       const { x, y, thick, labels, tall, trace, hit, row } = lay(view);
