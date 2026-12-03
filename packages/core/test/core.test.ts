@@ -13855,6 +13855,14 @@ test.each([0, 20])(
 );
 
 test('a dot answers inside its ring and its fractional radius, and one of radius 0 or below never inside it', () => {
+  for (const shape of ['circle', 'square', 'triangle', 'star'] as const) {
+    const { chart } = internalsOf({
+      marks: [dots({ x: [9, 9], y: [0.5, 0.2], r: [0, -2], ring: 6, shape, color: RED, label: 'ringed' })],
+    });
+    expect(chart.hit(181, 100, 0), shape).toBeNull();
+    expect(chart.hit(181, 160, 0), shape).toBeNull();
+    expect(chart.hit(180, 160, 20), shape).toMatchObject({ row: 1, distance: 0 });
+  }
   const { chart } = internalsOf({
     marks: [
       dots({ x: [2], y: [0.5], r: [10], ring: 6, color: RED, label: 'ring' }),
@@ -15025,6 +15033,7 @@ test.each([
       r: number,
       shape: 'circle' | 'square' | 'triangle' | 'star',
       selected: boolean,
+      ring?: number,
     ) => {
       const el = host();
       plot(el, {
@@ -15037,19 +15046,23 @@ test.each([
             r: new Float64Array(n).fill(r),
             color: RED,
             shape,
+            ring,
             label: 'A',
           }),
         ],
       });
       return block(el);
     };
-    for (const shape of ['circle', 'square', 'triangle', 'star'] as const)
-      for (const selected of [false, true]) {
-        const blank = picture(100, 0, shape, selected);
-        for (const r of [0, -2])
-          expect(picture(mid / 10, r, shape, selected), `${shape} ${r} ${selected}`).toEqual(blank);
-        expect(picture(mid / 10, 3, shape, selected)).not.toEqual(blank);
-      }
+    for (const ring of n > 1 ? [undefined] : [undefined, 6])
+      for (const shape of ['circle', 'square', 'triangle', 'star'] as const)
+        for (const selected of [false, true]) {
+          const blank = picture(100, 0, shape, selected, ring);
+          for (const r of [0, -2])
+            expect(picture(mid / 10, r, shape, selected, ring), `${shape} ${r} ${selected} ${ring}`).toEqual(
+              blank,
+            );
+          expect(picture(mid / 10, 3, shape, selected, ring)).not.toEqual(blank);
+        }
   },
 );
 

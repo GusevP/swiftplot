@@ -95,7 +95,7 @@ export function dots(o: DotsOptions): Mark {
         const d = (cx / dpr - px) ** 2 + (cy / dpr - py) ** 2;
         if (!(d < best)) continue;
         const shown = cx >= left && cx <= left + width && cy >= top && cy <= top + height;
-        const within = on && d < (Math.max(0, r[i]!) + rim) ** 2;
+        const within = on && r[i]! > 0 && d < (r[i]! + rim) ** 2;
         if ((shown && d < max ** 2) || within) [best, at, inside] = [d, i, within];
       }
       return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at, inside };
@@ -186,7 +186,14 @@ export function dots(o: DotsOptions): Mark {
       const trace = (path: Path2D, i: number, grow = 0) => {
         const px = ox + x[i]! * kx;
         const py = oy - y[i]! * ky;
-        if (px < left - out || px > left + width + out || py < top - out || py > top + height + out) return;
+        if (
+          !(r[i]! > 0) ||
+          px < left - out ||
+          px > left + width + out ||
+          py < top - out ||
+          py > top + height + out
+        )
+          return;
         const radius = Math.max(0, r[i]! * dpr + grow / near);
         if (!unit) {
           path.moveTo(px + radius, py);
