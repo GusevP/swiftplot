@@ -335,16 +335,14 @@ export function create<P extends ControllerProps>(
     }
     if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
     const reread = !equal(b.texts, built.texts);
-    if (Object.keys(partial).length || reread) {
+    try {
+      if (Object.keys(partial).length) chart.update(partial);
+      if (reread) internals!.sync();
+    } catch (e) {
       try {
-        if (Object.keys(partial).length) chart.update(partial);
-        if (reread) internals!.sync();
-      } catch (e) {
-        try {
-          drop();
-        } catch {}
-        fail(e);
-      }
+        drop();
+      } catch {}
+      fail(e);
     }
     commit(Object.assign(kept, partial));
     if (partial.view) remember(partial.view as { x?: Span; y?: Span });

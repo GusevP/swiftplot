@@ -38,12 +38,12 @@ const current = (ref: Ref): TooltipOptions => {
 /** plot() behind the easy charts' controller: an update sends the core only the options that changed. */
 export const mount: Mount<PlotOptions> = (el, options) => {
   const use = options.use ?? [];
-  return create<PlotOptions>(el, options, (props, { theme, memo }) => {
+  const said: Ref = {};
+  const shown: Ref = {};
+  return create<PlotOptions>(el, options, (props, { theme }) => {
     const { use: _, a11y: spoken, table: given, ...rest } = props;
     for (const k of PASSED) delete rest[k as keyof typeof rest];
     const listed = given && ('tip' in given ? given : { tip: given });
-    const said = memo<Ref>('a11y', [], () => ({}));
-    const shown = memo<Ref>('table', [], () => ({}));
     const keep = () => {
       said.current = spoken || undefined;
       shown.current = listed ? listed.tip : undefined;

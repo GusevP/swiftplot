@@ -199,7 +199,8 @@ function grown(data: TreeInput['data'], name: string): Tree | undefined {
   }
   const below = (at: number) => nodes.filter((_, i) => parent[i] === at);
   const roots = below(-1);
-  return { ...tree, totals, tops: roots.length > 1 ? roots : below(0).length ? below(0) : roots };
+  const children = roots.length === 1 ? below(0) : [];
+  return { ...tree, totals, tops: children.length ? children : roots };
 }
 
 function trees(

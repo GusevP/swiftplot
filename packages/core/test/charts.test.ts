@@ -8102,6 +8102,18 @@ test('format options Intl reads through the prototype or a non-enumerable key co
   }
 });
 
+test('format options with an unrelated throwing getter still write the label', () => {
+  const el = host();
+  const text = {
+    style: 'percent',
+    get other() {
+      throw new Error('read');
+    },
+  } as Intl.NumberFormatOptions;
+  barChart(el, { ...TEXT_BOX, data: [{ c: 'a', p: 0.5 }], x: 'c', y: 'p', text });
+  expect(barTexts(el).map(l => l.text)).toEqual(['50%']);
+});
+
 test('format options make one Intl.NumberFormat per new locale and options, and none for an equal copy', () => {
   const kept = new Map<string, unknown>();
   const memo = <T>(name: string, _deps: readonly unknown[], make: () => T): T =>

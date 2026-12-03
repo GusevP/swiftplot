@@ -114,15 +114,12 @@ export const numberText = (locale: Locale): ((v: number) => string) =>
     : String;
 
 const dated = new Map<string, Intl.DateTimeFormat>();
-let zone: string | undefined;
-/** Reads the browser's zone again for the dateText calls after it; once per chart build, since Intl keeps the zone it was made in. */
-export const rezone = () => {
-  zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-};
-/** A timestamp as these fields in the locale, in UTC or the browser's zone; one formatter per locale, zone and fields. */
+/** UTC, or the browser's zone read now: once per chart build, since Intl keeps the zone it was made in. */
+export const zoneOf = (utc: boolean) => (utc ? 'UTC' : new Intl.DateTimeFormat().resolvedOptions().timeZone);
+/** A timestamp as these fields in the locale and zoneOf's zone; one formatter per locale, zone and fields. */
 export function dateText(
   locale: Locale,
-  utc: boolean,
+  zone: string,
   fields: Intl.DateTimeFormatOptions,
 ): (t: number) => string {
   const formatter = (options: Intl.DateTimeFormatOptions) => {
@@ -131,14 +128,14 @@ export function dateText(
     if (!f) dated.set(key, (f = new Intl.DateTimeFormat(locale as string[], options)));
     return f;
   };
-  const options = { ...fields, timeZone: utc ? 'UTC' : zone };
+  const options = { ...fields, timeZone: zone };
   const f = formatter(options);
   return t => {
     const d = new Date(t);
     // Intl throws on a time Date cannot hold, which the English text writes as NaN.
     if (Number.isNaN(d.getTime())) return '';
     // Without an era Intl writes 1 BC (year 0) and 1 AD alike, where the English text writes the sign.
-    const bc = fields.year && (utc ? d.getUTCFullYear() : d.getFullYear()) < 1;
+    const bc = fields.year && (zone === 'UTC' ? d.getUTCFullYear() : d.getFullYear()) < 1;
     return (bc ? formatter({ ...options, era: 'short' }) : f).format(t);
   };
 }

@@ -132,13 +132,15 @@ export function arcs(o: ArcsOptions): Mark {
       // ponytail: past a few dozen slices a sweep in each cannot be seen and its stops slow every fill, so they stay solid.
       const round =
         o.sweep !== undefined && slices.length <= 64 && ctx.createConicGradient?.(-TURN / 4, cx, cy);
-      for (const { lead, span } of round ? slices.filter(s => filled(s.lead)) : []) {
-        const [red, green, blue, a = 1] = rgba(ctx, shade(lead)).map((v, at) =>
-          at < 3 ? Math.round(v * 255) : v,
-        );
-        (round as CanvasGradient).addColorStop(span[0], `rgba(${red},${green},${blue},${a * o.sweep!})`);
-        (round as CanvasGradient).addColorStop(span[1], `rgba(${red},${green},${blue},${a})`);
-      }
+      if (round)
+        for (const { lead, span } of slices) {
+          if (!filled(lead)) continue;
+          const [red, green, blue, a = 1] = rgba(ctx, shade(lead)).map((v, at) =>
+            at < 3 ? Math.round(v * 255) : v,
+          );
+          round.addColorStop(span[0], `rgba(${red},${green},${blue},${a * o.sweep!})`);
+          round.addColorStop(span[1], `rgba(${red},${green},${blue},${a})`);
+        }
       const at = (row: number, distance: number) => {
         const [x, y] = anchor(row);
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };

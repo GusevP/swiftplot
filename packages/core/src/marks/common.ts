@@ -88,8 +88,7 @@ export function smooth(path: Path2D, xs: ArrayLike<number>, ys: ArrayLike<number
   }
 }
 
-export function widthOf(name: string, given: number | undefined) {
-  const width = given === undefined ? 1 : given;
+export function widthOf(name: string, width = 1) {
   if (!(Number.isFinite(width) && width >= 0)) throw new RangeError(`${name} takes 0 or more`);
   return width;
 }

@@ -2,7 +2,7 @@ import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
-import { dateText, rezone, styleOf } from '../text.js';
+import { dateText, styleOf, zoneOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
 import type { Context } from './controller.js';
@@ -31,13 +31,12 @@ export function formatter(
   memo: Context['memo'],
 ): (v: number) => string {
   const kept = memo<{ given?: unknown; made?: (v: number) => string }>(where, [], () => ({}));
-  // Intl reads options by lookup, so inherited and non-enumerable ones count where a spread misses them.
-  const read: Record<string, unknown> = {};
-  for (let o: object | null = options; o && o !== Object.prototype; o = Object.getPrototypeOf(o))
-    for (const k of Object.getOwnPropertyNames(o))
-      if (!(k in read)) read[k] = (options as Record<string, unknown>)[k];
-  const given = [Array.isArray(locale) ? [...locale] : locale, read];
-  if (kept.made && equal(kept.given, given)) return kept.made;
+  // Intl reads options by lookup, so inherited, non-enumerable or getter-backed ones are read afresh, not compared.
+  const plain =
+    Object.getPrototypeOf(options) === Object.prototype &&
+    Object.values(Object.getOwnPropertyDescriptors(options)).every(d => d.enumerable && 'value' in d);
+  const given = plain && [Array.isArray(locale) ? [...locale] : locale, { ...options }];
+  if (given && kept.made && equal(kept.given, given)) return kept.made;
   let f: Intl.NumberFormat;
   try {
     f = new Intl.NumberFormat((locale as string[] | undefined) || 'en-US', options);
@@ -111,8 +110,7 @@ export function timeTitle(
       walls.set(wall, offset);
     }
   if (locale !== undefined) {
-    if (!utc) rezone();
-    return dateText(locale, utc, {
+    return dateText(locale, zoneOf(utc), {
       year: 'numeric',
       month: 'short',
       day: 'numeric',

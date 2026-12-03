@@ -1,5 +1,5 @@
 import { closed, niceStep, slot, spaced, thin } from '../scale.js';
-import { dateText, estimated, rezone, widest as widestOf, widthIn, type Locale } from '../text.js';
+import { dateText, estimated, widest as widestOf, widthIn, zoneOf, type Locale } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -104,10 +104,10 @@ const FIELDS: Intl.DateTimeFormatOptions[] = [
 ];
 
 // English month names and a 24-hour clock unless the axis has a format or the chart a locale.
-function label(p: number[], field: number, t: number, utc: boolean, locale: Locale) {
+function label(p: number[], field: number, t: number, zone: string, locale: Locale) {
   const [y, mo, d, h, mi, s] = p;
   if (locale !== undefined)
-    return dateText(locale, utc, field === 3 || field === 4 ? (h || mi ? CLOCK : DAY) : FIELDS[field]!)(t);
+    return dateText(locale, zone, field === 3 || field === 4 ? (h || mi ? CLOCK : DAY) : FIELDS[field]!)(t);
   const day = `${MONTHS[mo!]} ${d}`;
   if (field === 0) return String(y);
   if (field === 1) return mo ? MONTHS[mo]! : String(y);
@@ -160,8 +160,8 @@ function stepped(
     ? [unit, every]
     : (STEPS.find(s => span / s[2] <= max) ?? [0, Math.max(1, niceStep(span / Y, max))]);
   const { utc } = axis;
-  if (locale !== undefined && !utc) rezone();
-  const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field, t, utc, locale);
+  const zone = locale === undefined ? '' : zoneOf(utc);
+  const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field, t, zone, locale);
 
   const ticks = [];
   const from = field === 2 ? 1 : 0;
