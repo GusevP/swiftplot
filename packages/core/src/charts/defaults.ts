@@ -1,11 +1,13 @@
 import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
+import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
-import { styleOf } from '../text.js';
+import { dateText, styleOf, zoneOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
+import type { Context } from './controller.js';
 import type { Kind } from './source.js';
-import type { Base } from './types.js';
+import type { Base, PerSeries } from './types.js';
 
 export const DAY = 864e5;
 
@@ -18,9 +20,46 @@ export function numbersIn(locale: Base['locale']) {
   return (v: number) => f.format(v);
 }
 
+export const numberOptions = (format: unknown): format is Intl.NumberFormatOptions =>
+  typeof format === 'object' && format !== null;
+
+/** Format options as a function, made again only when the locale or the options change in value. */
+export function formatter(
+  where: string,
+  options: Intl.NumberFormatOptions,
+  locale: Base['locale'],
+  memo: Context['memo'],
+): (v: number) => string {
+  const kept = memo<{ given?: unknown; made?: (v: number) => string }>(where, [], () => ({}));
+  // Intl reads options by lookup, so inherited, non-enumerable or getter-backed ones are read afresh, not compared.
+  const plain =
+    Object.getPrototypeOf(options) === Object.prototype &&
+    Object.values(Object.getOwnPropertyDescriptors(options)).every(d => d.enumerable && 'value' in d);
+  const given = plain && [Array.isArray(locale) ? [...locale] : locale, { ...options }];
+  if (given && kept.made && equal(kept.given, given)) return kept.made;
+  let f: Intl.NumberFormat;
+  try {
+    f = new Intl.NumberFormat((locale as string[] | undefined) || 'en-US', options);
+  } catch (e) {
+    try {
+      new Intl.NumberFormat('en-US', options);
+    } catch (bad) {
+      throw new Error(`${where} takes options Intl.NumberFormat accepts: ${(bad as Error).message}`);
+    }
+    throw e;
+  }
+  kept.given = given;
+  return (kept.made = (v: number) => f.format(v));
+}
+
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
-export function timeTitle(columns: readonly Col[], utc: boolean, distinct = false): (t: number) => string {
+export function timeTitle(
+  columns: readonly Col[],
+  utc: boolean,
+  distinct = false,
+  locale?: Base['locale'],
+): (t: number) => string {
   const parts = (t: number) => {
     const d = new Date(t);
     return utc
@@ -70,6 +109,17 @@ export function timeTitle(columns: readonly Col[], utc: boolean, distinct = fals
       zoned ||= (walls.get(wall) ?? offset) !== offset;
       walls.set(wall, offset);
     }
+  if (locale !== undefined) {
+    return dateText(locale, zoneOf(utc), {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      ...(!dateOnly && { hour: '2-digit', minute: '2-digit' }),
+      ...(!dateOnly && width > 5 && { second: '2-digit' }),
+      ...(!dateOnly && width > 8 && { fractionalSecondDigits: 3 }),
+      ...(zoned && { timeZoneName: 'shortOffset' }),
+    });
+  }
   const zone = (t: number) => {
     if (!zoned) return '';
     const offset = -new Date(t).getTimezoneOffset();
@@ -89,8 +139,9 @@ export const namesOf = (
   categories: readonly string[] | undefined,
   columns: readonly Col[],
   utc: boolean,
+  locale: Base['locale'],
 ): ((v: number) => string) =>
-  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, utc, true) : String;
+  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, utc, true, locale) : String;
 
 export const bandTitle = (categories: readonly string[], x: number) =>
   categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;
@@ -193,11 +244,10 @@ export function themeOf(
     }
     return mq?.matches ? dark : light;
   };
-  let frame = 0;
+  let cancel: (() => void) | undefined;
   const watch = new win.MutationObserver(() => {
-    if (!win.requestAnimationFrame) return listen();
-    frame ||= win.requestAnimationFrame(() => {
-      frame = 0;
+    cancel ??= nextFrame(win, () => {
+      cancel = undefined;
       listen();
     });
   });
@@ -209,18 +259,75 @@ export function themeOf(
     refresh: listen,
     dispose: () => {
       watch.disconnect();
-      win.cancelAnimationFrame?.(frame);
+      cancel?.();
       mq?.removeEventListener('change', listen);
     },
   };
 }
 
+/** Each series' value: the object's own entry for its id, else the list's entry at its place, repeated, else `or`. */
+export function bySeries<T>(
+  given: PerSeries<T> | undefined,
+  ids: number | readonly string[],
+  or: (i: number) => T,
+): T[] {
+  const n = typeof ids === 'number' ? ids : ids.length;
+  return Array.from({ length: n }, (_, i) => {
+    const id = typeof ids === 'number' ? undefined : ids[i]!;
+    const own = isList(given)
+      ? given[i % given.length]
+      : given && id !== undefined && Object.hasOwn(given, id)
+        ? given[id]
+        : undefined;
+    return own ?? or(i);
+  });
+}
+
+/** Runs a step of the core under the chart's name, which takes the place of a name its error starts with. */
+export function asChart<T>(name: string, step: () => T): T {
+  try {
+    return step();
+  } catch (e) {
+    throw new Error(`${name}: ${(e as Error).message.replace(/^\w+: /, '')}`, { cause: e });
+  }
+}
+
+/** The per-series prop as given, after a check that it is a list or an object by id. */
+export function perSeries<T>(
+  name: string,
+  prop: string,
+  given: PerSeries<T> | undefined,
+): PerSeries<T> | undefined {
+  if (given != null && typeof given !== 'object')
+    throw new Error(`${name}: ${prop} takes a list, or an object by series id`);
+  return given;
+}
+
+const isList = <T>(v: PerSeries<T> | undefined): v is readonly T[] => Array.isArray(v);
+
+/** Series colours by id, or for `n` series by place; one left out keeps its slot of the palette. */
 export function colorsFor(
   theme: Theme | undefined,
-  colors: readonly string[] | undefined,
-  n: number,
+  colors: PerSeries<string> | undefined,
+  ids: number | readonly string[],
   slots: readonly string[] = theme === dark ? paletteDark : palette,
 ): string[] {
-  const list = colors?.length ? colors : slots;
-  return Array.from({ length: n }, (_, i) => list[i % list.length]!);
+  return bySeries(colors, ids, i => slots[i % slots.length]!);
+}
+
+/** Throws on `colors` by id where the chart has no series to key them by. */
+export function listOnly(name: string, colors: PerSeries<string> | undefined, why: string): void {
+  if (colors && !isList(colors))
+    throw new Error(`${name}: colors by id does not apply, as ${why}; pass a list`);
+}
+
+/** The colour of a chart of one series. */
+export function oneColor(
+  name: string,
+  theme: Theme | undefined,
+  colors: PerSeries<string> | undefined,
+  slots: readonly string[] | undefined,
+): string {
+  listOnly(name, colors, 'there is one series');
+  return colorsFor(theme, colors, 1, slots)[0]!;
 }

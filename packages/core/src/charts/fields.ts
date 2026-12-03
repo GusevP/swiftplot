@@ -10,6 +10,8 @@ export type FieldProps<R> = {
   series?: Field<R>;
   r?: number | Field<R>;
   errorBars?: { low: Field<R>; high: Field<R>; axis?: 'x' | 'y' };
+  /** A bar's colour per row: a field of CSS colours, or an accessor that returns one. */
+  color?: Field<R>;
   xAxis?: false | { utc?: boolean };
   /** The prop each field of y and then of y2 came from, where it is not those; nothing is then guessed for y. */
   roles?: readonly string[];
@@ -24,14 +26,17 @@ export type Series = {
   r?: Col;
   low?: Col;
   high?: Col;
+  /** Each row's own colour, where it has one. */
+  colors?: (string | undefined)[];
   yAxis?: 'y2';
   /** The row of the data each row comes from; NaN where none does. */
   rows: Col;
 };
 export type Assigned = {
   x: { label: string; kind: Kind | 'index'; categories?: string[] };
-  y: { label: string; categories?: string[] };
-  y2?: { label: string };
+  /** titled: the name is the single series' own label, which titles its axis. */
+  y: { label: string; titled?: true; categories?: string[] };
+  y2?: { label: string; titled?: true };
   ys: Series[];
   /** The error bars run along x: low and high are values on the x axis. */
   lying?: true;
@@ -200,11 +205,17 @@ export function assign<R>(
   const role = (i: number, otherwise: string) => p.roles?.[i] ?? otherwise;
   const { fields: named, labels } = unlabel(list(p.y), i => role(i, 'y'));
   const { fields: named2, labels: labels2 } = unlabel(list(p.y2), i => role(named.length + i, 'y2'));
-  const labelled = (fs: readonly Field<R>[], ls: readonly (string | undefined)[]) => ({
-    label: fs.length === 1 ? (ls[0] ?? (typeof fs[0] === 'string' ? fs[0] : '')) : '',
-  });
+  const labelled = (fs: readonly Field<R>[], ls: readonly (string | undefined)[]) => {
+    const own = fs.length === 1 ? ls[0] : undefined;
+    return own === undefined
+      ? { label: fs.length === 1 && typeof fs[0] === 'string' ? fs[0] : '' }
+      : { label: own, titled: true as const };
+  };
   const second = named2.length ? { y2: labelled(named2, labels2) } : {};
-  if (!s.length) return { x: { label: '', kind: 'index' }, y: { label: '' }, ...second, ys: [] };
+  if (!s.length) {
+    const own = labelled(named, labels);
+    return { x: { label: '', kind: 'index' }, y: own.titled ? own : { label: '' }, ...second, ys: [] };
+  }
   const r = family === 'scatter' && typeof p.r !== 'number' ? p.r : undefined;
   const roles: [string, Field<R> | undefined][] = [
     ['x', p.x],
@@ -214,6 +225,7 @@ export function assign<R>(
     ['r', r],
     ['errorBars.low', p.errorBars?.low],
     ['errorBars.high', p.errorBars?.high],
+    ['color', p.color],
   ];
   const pool = check(roles, [
     ...(family === 'scatter' ? [] : ['y']),
@@ -285,6 +297,12 @@ export function assign<R>(
     low: numeric(p.errorBars.low, 'errorBars.low').values,
     high: numeric(p.errorBars.high, 'errorBars.high').values,
   };
+  const paint = p.color === undefined ? undefined : read(p.color, 'the accessor color', 'color');
+  if (paint && paint.kind !== 'text' && Array.from(paint.values).some(v => Number.isFinite(v)))
+    fail(
+      `${typeof p.color === 'string' ? `color ${quote(p.color)}` : 'the accessor color'} is ${paint.kind}, not CSS colours as text`,
+      'color as a field of CSS colours',
+    );
   const xColumn =
     x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: (p.xAxis || {}).utc ?? true });
   if (along === 'x' && xColumn?.kind !== 'number')
@@ -303,6 +321,7 @@ export function assign<R>(
     y: at(y, rows),
     ...(rColumn && { r: at(rColumn, rows) }),
     ...(bounds && { low: at(bounds.low, rows), high: at(bounds.high, rows) }),
+    ...(paint && { colors: rows.map(i => paint.categories?.[paint.values[i]!]) }),
   });
 
   let out: Series[];

@@ -43,6 +43,8 @@ options in `<script setup>`, typed `PlotProps` from `@swiftplot/vue`, and binds 
 
 `use` is read when the chart mounts, as in `plot()`, so to change the features, change the component's `key`. The code
 for the radar below gives `Plot` a key that differs with Legend, so turning the legend off or on mounts a new chart.
+Keyboard access and the data table are props as well, `a11y={tip}` and `table={{ tip, x: 'Date' }}`, given the
+tooltip's options: a new tip of the same mode keeps the chart ([Accessibility](/guides/accessibility#in-plot)).
 
 <GuideExample id="guide-plot" />
 
@@ -85,7 +87,9 @@ const view = ref<Options['view']>();
 </template>
 ```
 
-`selected` is a plain prop in both: the app sets it, from a click for example.
+`selected` is a plain prop in both: the app sets it, from a click for example. So is `focused`, the series drawn on
+top while the pointer and the legend focus none, set from a list of your own as in
+[Dashed forecasts](/examples/line-dashed): `focused={name}` in React, `:focused="name"` in Vue, `null` for none.
 
 ## Your own nodes over the chart
 
@@ -132,7 +136,31 @@ import rows from './points.json';
 </template>
 ```
 
-- `layout.xPx` and `layout.yPx` are there only on a chart with axes.
+- `layout.xPx` and `layout.yPx` are there only on a chart with axes. On a pie, radial bars or a sunburst, `layout.cx`,
+  `layout.cy` and `layout.r` give the centre of the circle they fill and its radius, in CSS pixels; a radar draws
+  inside that circle, smaller by its spoke names. A node of your own in a donut's hole:
+
+```tsx
+<PieChart data={rows} inner={0.6}>
+  {layout =>
+    layout.cx !== undefined && (
+      <div style={{ position: 'absolute', left: layout.cx, top: layout.cy, translate: '-50% -50%' }}>…</div>
+    )
+  }
+</PieChart>
+```
+
+```vue
+<PieChart :data="rows" :inner="0.6" v-slot="{ layout }">
+  <div
+    v-if="layout.cx !== undefined"
+    :style="{ position: 'absolute', left: `${layout.cx}px`, top: `${layout.cy}px`, translate: '-50% -50%' }"
+  >
+    …
+  </div>
+</PieChart>
+```
+
 - The nodes are drawn with the data and the layout the chart has taken. While an update fails, React keeps the last
   children function and calls it as the layout and the hover change. Vue leaves the slot as it was drawn, and hides it once
   the hover it was drawn with or the layout changes.

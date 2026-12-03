@@ -21,7 +21,9 @@ import {
   dots,
   legend,
   light,
+  line,
   toBlob,
+  whenSettled,
   zoom,
   type ChartRef,
   type Feature,
@@ -32,6 +34,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
+import { said } from '../../core/test/keyboard.js';
 import { bind } from '../src/bind.js';
 import { BarChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
 import {
@@ -143,6 +146,14 @@ test('className, style and id go to the host only; ref and key never reach the c
   r.rerender(h(Chart, { ...props, className: 'b' } as Props));
   expect(r.el.className).toBe('b');
   expect(calls.update).toEqual([]);
+  r.rerender(h(Chart, { ...props, className: 'b', width: 300 } as Props));
+  r.rerender(
+    h(Chart, { ...props, className: 'b', width: 300, style: { color: 'red', height: '50px' } } as Props),
+  );
+  r.rerender(
+    h(Chart, { ...props, className: 'b', width: 300, style: { color: 'blue', height: '50px' } } as Props),
+  );
+  expect(calls.update).toStrictEqual([{}, {}]);
 });
 
 test('under StrictMode the discarded mount is destroyed and one chart is left', () => {
@@ -210,6 +221,43 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('follow reaches a LineChart: as data arrives a view held at the end moves to the new end', async () => {
+  const onViewChange = vi.fn();
+  const chart = (last: number) =>
+    h(LineChart<Row[]>, {
+      data: Array.from({ length: last + 1 }, (_, x) => ({ x, a: 0.5 })),
+      width: 100,
+      height: 100,
+      ...look,
+      zoom: true,
+      follow: true,
+      view: { x: [5, 10] },
+      onViewChange,
+    });
+  const r = mount(chart(10));
+  r.rerender(chart(12));
+  await nextFrame();
+  expect(onViewChange.mock.calls.map(([v]) => v.x)).toEqual([[7, 12]]);
+});
+
+test('focused reaches the chart as a LineChart prop and a Plot option, and null clears it', () => {
+  const data = Array.from({ length: 11 }, (_, x) => ({ x, a: x / 10, b: 1 - x / 10 }));
+  const chart = (focused?: string | null) =>
+    h(LineChart<typeof data>, { data, y: ['a', 'b'], width: 300, height: 200, animate: false, focused });
+  const shot = (el: HTMLElement) => canvasOf(el).toDataURL();
+  const plain = shot(mount(chart()).el);
+  const r = mount(chart('a'));
+  expect(shot(r.el)).not.toBe(plain);
+  r.rerender(chart(null));
+  expect(shot(r.el)).toBe(plain);
+  const marks = [
+    dots({ x: [0.4, 0.5], y: [0.5, 0.5], r: [4, 4], color: '#ff0000', label: 'a' }),
+    dots({ x: [0.6, 0.5], y: [0.5, 0.5], r: [4, 4], color: '#0000ff', label: 'b' }),
+  ];
+  const plot = (focused?: string) => h(Plot, { width: 100, height: 100, dim: 0.3, marks, focused });
+  expect(shot(mount(plot('a')).el)).not.toBe(shot(mount(plot()).el));
+});
+
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(
@@ -254,6 +302,40 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   expect(group(p.el)).not.toBeNull();
 });
 
+test('a Plot rerendered with new inline a11y and table tips keeps its chart and zoom, and reads the new text', async () => {
+  let made = 0;
+  const count: Feature = () => (made++, { destroy() {} });
+  const onViewChange = vi.fn();
+  const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
+  const view = (p: string) => {
+    const tip = { mode: 'x', title: (x: number) => `${p}${x}`, value: (y: number) => `${p}${y}` } as const;
+    return h(Plot, {
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      marks,
+      use: [zoom(), count],
+      onViewChange,
+      a11y: tip,
+      table: { tip, label: 'Rows' },
+    });
+  };
+  const r = mount(view('p'));
+  wheel(r.el, 50, 50, -300, { ctrlKey: true });
+  await twoFrames();
+  const zoomed = onViewChange.mock.calls.length;
+  expect(zoomed).toBeGreaterThan(0);
+  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  r.rerender(view('q'));
+  await twoFrames();
+  expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
+  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
+  r.el
+    .querySelector('[role=group]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
+});
+
 test('table reaches the chart as a LineChart prop', () => {
   const line = (on?: boolean) =>
     h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false, table: on });
@@ -296,6 +378,29 @@ test('text reaches the chart as a BarChart prop, true or a function', () => {
   expect(r.el.textContent).not.toContain('n=3');
   r.rerender(bars());
   expect(r.el.textContent).not.toContain('3');
+});
+
+test("an axis label reaches the chart, and false hides the title a series' label gives", () => {
+  const data = [
+    { x: 0, a: 1 },
+    { x: 1, a: 2 },
+  ];
+  const chart = (yAxis?: { label: string | false }) =>
+    h(LineChart<typeof data>, {
+      data,
+      x: 'x',
+      y: { field: 'a', label: 'Apples' },
+      width: 300,
+      height: 200,
+      animate: false,
+      yAxis,
+    });
+  const r = mount(chart());
+  expect(r.el.textContent).toContain('Apples');
+  r.rerender(chart({ label: false }));
+  expect(r.el.textContent).not.toContain('Apples');
+  r.rerender(chart({ label: 'Up' }));
+  expect(r.el.textContent).toContain('Up');
 });
 
 test('a LineChart follows the class dark on the root with no prop change', async () => {
@@ -892,15 +997,132 @@ test('a callback replaced in an update that fails reaches the last good chart', 
   expect(calls.update).toStrictEqual([{ label: 'B', onClick }, { onClick }]);
 });
 
-test('going back to the last drawn props after a failed update sends an empty update so the chart is restored', () => {
+test('going back to the last drawn props after a failed update sends one empty update so the chart is restored, resized or not', () => {
   const { chart, calls } = failingOnB<Props>();
   const Chart = bind(chart);
   const onError = vi.fn();
-  const r = mount(h(Chart, { label: 'A', onError }));
-  r.rerender(h(Chart, { label: 'B', onError }));
-  r.rerender(h(Chart, { label: 'A', onError }));
-  expect(calls.update).toEqual([{ label: 'B' }, {}]);
+  const r = mount(h(Chart, { label: 'A', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'B', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'A', width: 200, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}]);
   expect(onError).toHaveBeenCalledOnce();
+});
+
+const clicked = () => {};
+test.each([
+  ['a first mount', [{ label: 'A', width: 100 }], []],
+  [
+    'an unchanged rerender',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [],
+  ],
+  [
+    'a resize alone',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200 },
+    ],
+    [{}],
+  ],
+  [
+    'a height resize alone',
+    [
+      { label: 'A', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{}],
+  ],
+  [
+    'a prop update',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 100 },
+    ],
+    [{ label: 'C' }],
+  ],
+  [
+    'a prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 200 },
+    ],
+    [{ label: 'C' }, {}],
+  ],
+  [
+    'a failing prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 200 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a callback alone with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200, onClick: clicked },
+    ],
+    [{ onClick: clicked }, {}],
+  ],
+  [
+    'a held render with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'B', width: 200, onClick: clicked },
+    ],
+    [{ label: 'B' }, { onClick: clicked }, {}],
+  ],
+  [
+    'a return to the last good props',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a return to the last good props with a resize',
+    [
+      { label: 'A', height: 100 },
+      { label: 'B', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+] as const)('%s sends an empty update at most once', (_, renders, updates) => {
+  const { chart, calls } = failingOnB<Props>();
+  const Chart = bind(chart);
+  const onError = vi.fn();
+  const r = mount(h(Chart, { ...renders[0], onError }));
+  for (const props of renders.slice(1)) r.rerender(h(Chart, { ...props, onError }));
+  expect(calls.update).toStrictEqual(updates);
+});
+
+test('a return to the last good props with a resize whose empty update throws is tried once and goes to onError', () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind((el: HTMLElement, props: Props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  });
+  const onError = vi.fn();
+  const r = mount(h(Chart, { label: 'A', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'B', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'A', width: 200, onError }));
+  r.rerender(h(Chart, { label: 'A', width: 200, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['B', 'size']);
 });
 
 test('bad B, good A, bad B reports both failures', () => {
@@ -912,6 +1134,30 @@ test('bad B, good A, bad B reports both failures', () => {
   r.rerender(h(Chart, { label: 'A', onError }));
   r.rerender(h(Chart, { label: 'B', onError }));
   expect(onError).toHaveBeenCalledTimes(2);
+});
+
+test('a resize whose update throws is tried once and goes to onError, after a failed prop update too', () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind((el: HTMLElement, props: Props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  });
+  const onError = vi.fn();
+  const r = mount(h(Chart, { label: 'a', width: 100, onError }));
+  r.rerender(h(Chart, { label: 'b', width: 200, onError }));
+  r.rerender(h(Chart, { label: 'b', width: 200, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}]);
+  expect(onError.mock.calls).toStrictEqual([[sized]]);
+  r.rerender(h(Chart, { label: 'B', width: 300, onError }));
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}, { label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['size', 'B', 'size']);
 });
 
 test('under StrictMode a failing first mount calls onError once', () => {
@@ -1665,6 +1911,38 @@ test("ref.refresh() on a LineChart and on a Plot reads an ancestor's variables a
   }
 });
 
+test("whenSettled of an easy chart's ref waits on the chart a legend toggle rebuilds meanwhile, and rejects with none mounted", async () => {
+  const at = ref();
+  await expect(whenSettled(at.current)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+  const view = (legend: boolean) =>
+    h(LineChart<typeof two>, {
+      ref: at,
+      data: two,
+      x: 'x',
+      y: ['a', 'b'],
+      width: 300,
+      height: 200,
+      colors: ['#ff0000', '#0000ff'],
+      legend,
+    });
+  const r = mount(view(false));
+  const picture = () => {
+    const canvas = r.el.querySelector('canvas')!;
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.join();
+  };
+  const waiting = whenSettled(at.current);
+  r.rerender(view(true));
+  const entering = picture();
+  await waiting;
+  const settled = picture();
+  expect(settled).not.toBe(entering);
+  await new Promise(done => setTimeout(done, 400));
+  expect(picture()).toBe(settled);
+  const kept = at.current;
+  r.unmount();
+  await expect(whenSettled(kept)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+});
+
 test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {
   const at = ref();
   await expect(toBlob(at.current)).rejects.toThrow(/^toBlob: no chart is mounted$/);
@@ -1702,4 +1980,15 @@ test('a first mount that fails into onError leaves a ref that rejects as not mou
   r.rerender(view('a'));
   expect(at.current).toBe(first);
   expect(red((await decode(await toBlob(first, { scale: 1 }))).at(50, 50))).toBe(true);
+});
+
+test('children of a pie receive the centre and radius of its circle, and a Plot with axes none', () => {
+  const circle = (l: Layout) => h('i', null, [l.cx, l.cy, l.r].join(' '));
+  const size = { width: 200, height: 101, legend: false, animate: false } as const;
+  const pie = mount(h(PieChart<number[]>, { ...size, data: [1, 2], children: circle }));
+  expect(pie.el.querySelector('i')!.textContent).toBe('100 50.5 42.5');
+  pie.rerender(h(PieChart<number[]>, { ...size, data: [1, 2], margin: { left: 30 }, children: circle }));
+  expect(pie.el.querySelector('i')!.textContent).toBe('111 50.5 42.5');
+  const flat = mount(h(Plot, { ...plotted, marks: dot(), children: circle }));
+  expect(flat.el.querySelector('i')!.textContent).toBe('  ');
 });

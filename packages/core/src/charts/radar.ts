@@ -14,7 +14,7 @@ type Picked = { axes: string[]; shapes: { id: string; label: string; values: Col
 
 const NAME = 'radarChart';
 
-function pick<R>(s: Source<R>, props: RadarFields<R>): Picked {
+function pick<R>(s: Source<R>, props: RadarFields<R>, locale: RadarInput['locale']): Picked {
   const { kinds, check, noNumbers, read, numeric, unlabel } = reader(s, NAME);
   if (!s.length) return { axes: [], shapes: [] };
   const p: RadarFields<R> =
@@ -25,7 +25,7 @@ function pick<R>(s: Source<R>, props: RadarFields<R>): Picked {
   const ys = named.length ? named : pool.filter(f => kinds.get(f) === 'number');
   if (!ys.length) noNumbers('y');
   const spokes = x === undefined ? undefined : read(x, 'the accessor x', 'x');
-  const nameOf = spokes && namesOf(spokes.kind, spokes.categories, [spokes.values], true);
+  const nameOf = spokes && namesOf(spokes.kind, spokes.categories, [spokes.values], true, locale);
   const given = named.length ? labels : [];
   const ids = idsOf(ys, given, i => `y${i + 1}`);
   return {
@@ -45,9 +45,16 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
     if (given(p, 'label') || given(p, 'value')) throw new Error(`${NAME}: use x and y, not label and value`);
     noAxes(p, NAME);
   }
-  const picked = memo('fields', [s, p.x, ...keysOf(p.y ?? undefined)], () => pick(s, p));
+  const picked = memo('fields', [s, p.x, ...keysOf(p.y ?? undefined), String(p.locale)], () =>
+    pick(s, p, p.locale),
+  );
   const { axes, shapes } = picked;
-  const colors = colorsFor(theme, p.colors, shapes.length, palette);
+  const colors = colorsFor(
+    theme,
+    p.colors,
+    shapes.map(r => r.id),
+    palette,
+  );
   const marks = memo('marks', [picked, p.max, p.fill, ...colors], (): Mark[] => {
     if (!shapes.length) return [];
     const series = shapes.map(({ id, ...r }, i) => ({
@@ -62,7 +69,7 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
   const features = featuresOf({ ...p, zoom: false }, shapes.length);
   const shown = { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-  ref.current = shown;
+  const adopt = () => void (ref.current = shown);
   const valued = (v: number) => (Number.isFinite(v) ? ref.current!.number(v) : '–');
   const text: Grouped = {
     mode: 'nearest',
@@ -81,11 +88,12 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
     features,
     text,
     rowOf: (_, row) => row,
+    adopt,
     use: () => {
-      ref.current = shown;
+      adopt();
       return install(features, text);
     },
   };
 };
 
-export const radarChart = easyChart<'radar'>(build);
+export const radarChart = easyChart('radar', build);

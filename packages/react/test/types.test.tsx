@@ -1,4 +1,13 @@
-import { arcs, legend, toBlob, type ChartRef, type Hover, type Layout, type Options } from 'swiftplot';
+import {
+  arcs,
+  legend,
+  toBlob,
+  type ChartRef,
+  type Hover,
+  type Layout,
+  type Options,
+  type TooltipOptions,
+} from 'swiftplot';
 import type {
   LineChartProps as CoreLineChartProps,
   PieChartProps as CorePieChartProps,
@@ -112,6 +121,62 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} y={{ field: 'note', label: 'Note' }} />,
     // @ts-expect-error r takes a field, not a labelled one
     <ScatterChart data={rows} r={{ field: 'api', label: 'API' }} />,
+    <LineChart
+      data={rows}
+      dash={[4, 2]}
+      dashes={{ api: [0, 6] }}
+      dashFrom="2026-01-01"
+      colors={{ api: '#f00' }}
+    />,
+    <ComboChart data={rows} x="date" lines="api" dashes={[[4, 2]]} dashFrom={3} colors={{ api: '#f00' }} />,
+    // @ts-expect-error an area draws no line to dash
+    <AreaChart data={rows} dash={[4, 2]} />,
+    // @ts-expect-error an area draws no line to dash
+    <AreaChart data={rows} dashes={[[4, 2]]} />,
+    <ScatterChart data={rows} shape="star" shapes={{ api: 'square' }} />,
+    <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
+    // @ts-expect-error a tick is chart-wide, not a glyph of one series
+    <ScatterChart data={rows} shapes={['tick']} />,
+    <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
+    // @ts-expect-error a histogram has one colour
+    <HistogramChart data={[1, 2]} colors={{ a: '#f00' }} />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <HeatmapChart data={rows} x="date" y="note" value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <HistogramChart data={[1, 2]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <BoxPlotChart data={[1, 2]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <CandlestickChart data={rows} x="date" open="api" high="api" low="api" close="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <PieChart data={rows} value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <FunnelChart data={rows} value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <RadialBarChart data={rows} value="api" focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <SankeyChart data={[]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <TreemapChart data={[{ name: 'a', value: 1 }]} focused="a" />,
+    // @ts-expect-error a chart of a single mark takes no focused
+    <SunburstChart data={[{ name: 'a', value: 1 }]} focused="a" />,
+    <BarChart data={rows} x="date" y="api" color="note" />,
+    <BarChart
+      data={rows}
+      x="date"
+      y="api"
+      color={(d, i) => {
+        expectTypeOf(d).toEqualTypeOf<Row>();
+        return i ? d.note : undefined;
+      }}
+    />,
+    <BarChart data={{ c: ['a'], v: [1], ink: ['#f00'] }} x="c" y="v" color="ink" />,
+    // @ts-expect-error a colour is text, not numbers
+    <BarChart data={rows} x="date" y="api" color="api" />,
+    // @ts-expect-error a number array has no field of colours
+    <BarChart data={[1, 2]} color="value" />,
+    // @ts-expect-error a colour per bar is the bar chart's
+    <LineChart data={rows} color="note" />,
   ];
   expectTypeOf(elements).toBeArray();
 });
@@ -130,6 +195,9 @@ test('types: PieChart checks its field names against the data; TreemapChart take
       inner={0.6}
       center={{ value: '7', caption: 'in all', color: '#f00', font: 'serif' }}
     />,
+    <PieChart data={rows} value="api" colors={['none', '#f00']} stroke="#333" strokeWidth={2} />,
+    // @ts-expect-error the outline is a CSS colour
+    <PieChart data={rows} value="api" stroke={1} />,
     // @ts-expect-error the centre is text
     <PieChart data={rows} value="api" center={1} />,
     // @ts-expect-error not a field of the rows
@@ -150,7 +218,7 @@ test('types: PieChart checks its field names against the data; TreemapChart take
   expectTypeOf<TreemapChartProps>().toEqualTypeOf<CoreTreemapChartProps & HostProps>();
 });
 
-test('types: Plot takes the core options plus the host props and needs marks; the props types are exported', () => {
+test('types: Plot takes the core options, a11y and table plus the host props and needs marks; the props types are exported', () => {
   const elements = [
     <Plot
       frame="polar"
@@ -166,10 +234,21 @@ test('types: Plot takes the core options plus the host props and needs marks; th
     <Plot frame="polar" />,
     // @ts-expect-error not an option
     <Plot marks={[]} nope />,
+    <Plot
+      marks={[]}
+      a11y={{ mode: 'x', title: String, value: String }}
+      table={{ tip: { mode: 'nearest', text: label => label }, label: 'Rows', x: 'day' }}
+    />,
+    <Plot marks={[]} table={{ mode: 'nearest', text: label => label }} />,
+    // @ts-expect-error a11y takes a tooltip's text, not a boolean
+    <Plot marks={[]} a11y />,
+    // @ts-expect-error table takes a tooltip's text, not a boolean
+    <Plot marks={[]} table />,
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<PlotProps>().toEqualTypeOf<PlotOptions & HostProps>();
-  expectTypeOf<Omit<PlotOptions, 'theme'>>().toEqualTypeOf<Omit<Options, 'theme'>>();
+  expectTypeOf<Omit<PlotOptions, 'theme' | 'a11y' | 'table'>>().toEqualTypeOf<Omit<Options, 'theme'>>();
+  expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
@@ -185,6 +264,7 @@ test('types: children is a function of the layout and the hover on Plot and on a
         expectTypeOf(hover).toEqualTypeOf<Hover | null>();
         expectTypeOf(hover?.hit?.source).toEqualTypeOf<number | undefined>();
         expectTypeOf(layout.xPx).toEqualTypeOf<((x: number) => number) | undefined>();
+        expectTypeOf(layout.cx).toEqualTypeOf<number | undefined>();
         return <b style={{ left: layout.xPx?.(1) }}>{hover?.hit?.row}</b>;
       }}
     </Plot>,
@@ -216,6 +296,22 @@ test('types: an axis constant typed with the exported axis types keeps its open 
   expectTypeOf(elements).toBeArray();
 });
 
+test('types: an axis label is a string or false', () => {
+  const elements = [
+    <LineChart
+      data={[] as Row[]}
+      y="api"
+      xAxis={{ label: false }}
+      yAxis={{ label: 'up' }}
+      y2Axis={{ label: false }}
+    />,
+    <Plot marks={[]} x={{ domain: 'nice', label: 'across', title: false }} />,
+    // @ts-expect-error -- true is no label
+    <LineChart data={[] as Row[]} y="api" yAxis={{ label: true }} />,
+  ];
+  expectTypeOf(elements).toBeArray();
+});
+
 test('types: the charts with axes take false for xAxis and yAxis and a grid; the others and y2Axis take neither', () => {
   const off = { xAxis: false, yAxis: false, grid: false } as const;
   const elements = [
@@ -231,6 +327,14 @@ test('types: the charts with axes take false for xAxis and yAxis and a grid; the
     <Plot marks={[]} grid={false} y={{ domain: 'nice', label: '', hidden: true }} />,
     // @ts-expect-error -- a pie has no axes
     <PieChart data={[] as Row[]} grid={false} />,
+    <LineChart data={[] as Row[]} y="api" grid="x" />,
+    <HeatmapChart data={[] as Row[]} grid="both" />,
+    <BoxPlotChart data={[1, 2]} grid="y" />,
+    <Plot marks={[]} grid="x" />,
+    // @ts-expect-error -- grid takes 'x', 'y' or 'both' as a string
+    <LineChart data={[] as Row[]} y="api" grid="z" />,
+    // @ts-expect-error -- grid takes 'x', 'y' or 'both' as a string
+    <Plot marks={[]} grid="xy" />,
     // @ts-expect-error -- the second axis is not hidden this way
     <LineChart data={[] as Row[]} y="api" y2Axis={false} />,
     // @ts-expect-error -- true is not an axis
@@ -284,10 +388,11 @@ test('types: BarChart takes horizontal; a combo and a line take none', () => {
   expectTypeOf<BarChartProps<Row[]>['horizontal']>().toEqualTypeOf<boolean | undefined>();
 });
 
-test('types: BarChart takes text, true or a function of the value and the source; a combo and a line take none', () => {
+test('types: BarChart takes text, true, a function of the value and the source or number format options; a combo and a line take none', () => {
   const elements = [
     <BarChart data={[] as Row[]} y="api" text />,
     <BarChart data={[] as Row[]} y="api" text={(value, source) => `${value} ${source ?? 'all'}`} />,
+    <BarChart data={[] as Row[]} y="api" text={{ style: 'percent' }} />,
     // @ts-expect-error -- a combo's bars take no text
     <ComboChart data={[] as Row[]} bars="api" text />,
     // @ts-expect-error -- a line takes no text
@@ -295,6 +400,6 @@ test('types: BarChart takes text, true or a function of the value and the source
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<BarChartProps<Row[]>['text']>().toEqualTypeOf<
-    boolean | ((value: number, source: number | undefined) => string) | undefined
+    boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions | undefined
   >();
 });

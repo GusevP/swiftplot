@@ -13,15 +13,40 @@ import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
 import { bands, cumulate } from '../transforms.js';
 import type { Theme } from '../theme.js';
-import type { Axis, Col, Mark } from '../types.js';
-import { dates, defined, easyChart, featuresOf, install, linear, on, sizeOf, type Shown } from './build.js';
+import type { Axis, Col, DotShape, Mark } from '../types.js';
+import {
+  dates,
+  defined,
+  easyChart,
+  featuresOf,
+  install,
+  linear,
+  on,
+  sizeOf,
+  titleFrom,
+  type Shown,
+} from './build.js';
 import type { Build } from './controller.js';
-import { bandTitle, colorsFor, DAY, namesOf, numbersIn, spacing, timeTitle } from './defaults.js';
+import {
+  asChart,
+  bandTitle,
+  bySeries,
+  colorsFor,
+  DAY,
+  formatter,
+  namesOf,
+  numberOptions,
+  numbersIn,
+  perSeries,
+  spacing,
+  timeTitle,
+} from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
 import type {
   Axes,
   Base,
+  Following,
   LineProps,
   Overlays,
   ScaledAxes,
@@ -33,6 +58,7 @@ import type {
 } from './types.js';
 
 type XyProps = Axes &
+  Following &
   SecondAxis &
   ScaledAxes &
   Overlays &
@@ -41,6 +67,9 @@ type XyProps = Axes &
     data?: unknown;
     curve?: LineProps<undefined>['curve'];
     join?: boolean;
+    dash?: LineProps<undefined>['dash'];
+    dashes?: LineProps<undefined>['dashes'];
+    dashFrom?: LineProps<undefined>['dashFrom'];
     fill?: LineProps<undefined>['fill'];
     stack?: boolean;
     cumulative?: boolean;
@@ -48,6 +77,7 @@ type XyProps = Axes &
     alpha?: number;
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
+    shapes?: ScatterProps<undefined>['shapes'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -138,12 +168,14 @@ function categorical(
   { x: ax, ys, order: seen }: Assigned,
   utc: boolean,
   long: boolean,
+  locale: Base['locale'],
 ): { categories: string[]; ys: Series[]; slots: ArrayLike<number> } {
   const name = namesOf(
     ax.kind,
     ax.categories,
     ys.map(s => s.x),
     utc,
+    locale,
   );
   if (!long) {
     const xs = ys[0]?.x ?? [];
@@ -290,9 +322,11 @@ export function xy(
     for (const [prop, on] of [
       ['a field of r', rField !== undefined],
       ['ring', p.ring !== undefined],
+      ['shapes', p.shapes !== undefined],
     ] as const)
       if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
     const lying = kind === 'bar' && !!p.horizontal;
+    if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
         `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
@@ -300,6 +334,7 @@ export function xy(
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
     const spread = kind === 'area' ? undefined : p.errorBars;
+    const color = kind === 'bar' ? p.color : undefined;
     const assigned = memo(
       'fields',
       [
@@ -312,12 +347,13 @@ export function xy(
         spread?.low,
         spread?.high,
         spread?.axis,
+        color,
         ...keysOf(p.y2),
       ],
       () =>
         assign(
           s,
-          { ...p, errorBars: spread, xAxis: { utc } },
+          { ...p, errorBars: spread, color, xAxis: { utc } },
           scatter ? 'scatter' : 'xy',
           name,
           kind === 'bar',
@@ -331,13 +367,24 @@ export function xy(
       );
     if (spread && stacked && assigned.ys.length > 1)
       throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
+    if (
+      color !== undefined &&
+      (p.series !== undefined ||
+        stacked ||
+        Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1)
+    )
+      throw new Error(
+        `${name}: color takes one y, without series or stack. Leave out color, or pass colors for the series.`,
+      );
     if (stacked && new Set(assigned.ys.filter((_, i) => barred(i)).map(r => r.yAxis)).size > 1)
       throw new Error(
         `${name}: stack does not apply to bars on both y and y2. Leave out stack or ${kind === 'bar' ? 'y2' : 'y2Bars'}.`,
       );
     const bars =
       kind === 'bar' || (combo && assigned.x.kind === 'text')
-        ? memo('bars', [assigned], () => categorical(assigned, utc, p.series !== undefined))
+        ? memo('bars', [assigned, String(p.locale)], () =>
+            categorical(assigned, utc, p.series !== undefined, p.locale),
+          )
         : undefined;
     const placed: Placed[] =
       bars?.ys ??
@@ -354,22 +401,27 @@ export function xy(
     const xa = room?.lone && !Array.isArray(given.domain) ? { ...given, domain: room.lone } : given;
     const ya = p.yAxis ?? {};
     const valued = lying ? xa : ya;
-    const label = (lying ? ya : xa).label ?? ax.label;
+    const named = titleFrom((lying ? ya : xa).label, ax.label);
+    const { label } = named;
     const categories = bars?.categories ?? ax.categories ?? [];
     const banded = !lying && (!!bars || ax.kind === 'text');
+    if (banded && p.follow !== undefined) throw new Error(`${name}: follow does not apply to a text x`);
     if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     else if (banded || ax.kind === 'time')
       closed(xa.domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
     const x: Axis = lying
-      ? linear(xa, ay.label)
+      ? linear(xa, ay.label, ay.titled)
       : banded
-        ? band({ label, categories })
+        ? band({ ...named, categories })
         : ax.kind === 'time'
           ? dates(xa, ax.label, utc)
           : linear(xa, ax.label);
-    const scaled = (role: 'yAxis' | 'y2Axis', own: string): Axis & { col?: LogAxis['col'] } => {
+    const scaled = (
+      role: 'yAxis' | 'y2Axis',
+      own: { label: string; titled?: true },
+    ): Axis & { col?: LogAxis['col'] } => {
       const a = p[role];
-      if (a?.scale !== 'log') return linear(a, own);
+      if (a?.scale !== 'log') return linear(a, own.label, own.titled);
       const owner = kind === 'area' ? 'area' : 'bar';
       const onY = list(p.y).length;
       const barsOn = role === 'yAxis' ? p.barred?.slice(0, onY) : p.barred?.slice(onY);
@@ -384,14 +436,15 @@ export function xy(
       closed(domain, `${name}: ${role}.domain`, 'a log scale');
       if (Array.isArray(domain) && !domain.every(v => v > 0 && v < Infinity))
         throw new Error(`${name}: ${role}.domain must be above zero and finite on a log scale`);
-      return log(defined({ label: a.label ?? own, domain, format: a.format, fit: a.fit }));
+      const t = titleFrom(a.label, own.label, own.titled);
+      return { ...log(defined({ label: t.label, domain, format: a.format, fit: a.fit })), ...t };
     };
-    const numeric = scaled('yAxis', ay.label);
+    const numeric = scaled('yAxis', ay);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const y: typeof numeric = lying
-      ? band({ label, categories, reverse: true })
+      ? band({ ...named, categories, reverse: true })
       : ay.categories
-        ? band({ label: ya.label ?? ay.label, categories: ay.categories })
+        ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories })
         : numeric;
     const align = p.y2Axis?.align;
     if (align === 'zero' && assigned.y2) {
@@ -405,7 +458,7 @@ export function xy(
               : undefined;
       if (off) throw new Error(`${name}: y2Axis.align 'zero' does not apply to ${off}`);
     }
-    const y2 = assigned.y2 && { ...scaled('y2Axis', assigned.y2.label), ...(align && { align }) };
+    const y2 = assigned.y2 && { ...scaled('y2Axis', assigned.y2), ...(align && { align }) };
     const totals = cumulative
       ? memo('cumulative', [placed], () => placed.map(r => ({ ...r, y: cumulate(r.y) })))
       : placed;
@@ -430,8 +483,25 @@ export function xy(
 
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
-    const labels = kind === 'bar' ? p.text : undefined;
-    const colors = colorsFor(theme, p.colors, ys.length, palette);
+    const written = kind === 'bar' ? p.text : undefined;
+    const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
+    const ids = ys.map(r => r.name);
+    const colors = colorsFor(theme, p.colors, ids, palette);
+    const lined = kind === 'line' || combo;
+    const dashes = lined ? bySeries(perSeries(name, 'dashes', p.dashes), ids, () => p.dash) : [];
+    const from = p.dashFrom;
+    const dashFrom =
+      lined && from !== undefined
+        ? typeof from === 'number' || typeof from === 'string' || from instanceof Date
+          ? xAt(from)
+          : Number.NaN
+        : undefined;
+    const shapes =
+      scatter && !ticked
+        ? bySeries(perSeries(name, 'shapes', p.shapes), ids, () => p.shape).map(s =>
+            s === 'dot' ? undefined : s,
+          )
+        : [];
     const radius = typeof p.r === 'number' ? p.r : 4;
     const radii =
       scatter && !ticked
@@ -448,6 +518,12 @@ export function xy(
       p.alpha,
       p.ring,
       p.shape,
+      ...shapes,
+      // An equal copy of a list of numbers keeps the marks; anything else is keyed as itself, so line() still rejects it.
+      ...dashes.flatMap((d): unknown[] =>
+        Array.isArray(d) && d.every(n => typeof n === 'number') ? [true, String(d)] : [false, d],
+      ),
+      dashFrom,
       cap,
       width,
       bars && theme.text,
@@ -473,7 +549,11 @@ export function xy(
           };
           return ticked
             ? ticks(defined({ ...at, size: radius }))
-            : dots(defined({ ...at, r: radii![i]!, ring: p.ring }));
+            : asChart(name, () =>
+                dots(
+                  defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }),
+                ),
+              );
         }
         const o = {
           key: `series:${r.name}`,
@@ -501,6 +581,7 @@ export function xy(
             group: r.name,
             ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
             color: colors[i]!,
+            ...(r.colors && { colors: r.colors.map(c => c ?? colors[i]!) }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),
@@ -516,7 +597,8 @@ export function xy(
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
-        if (combo || kind === 'line') return line(defined({ ...o, fill: p.fill }));
+        if (lined)
+          return asChart(name, () => line(defined({ ...o, fill: p.fill, dash: dashes[i], dashFrom })));
         return area(
           defined({
             ...o,
@@ -546,7 +628,9 @@ export function xy(
 
     const titled =
       !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, utc], () => timeTitle([...new Set(ys.map(r => r.x))], utc))
+        ? memo('timeTitle', [ys, utc, String(p.locale)], () =>
+            timeTitle([...new Set(ys.map(r => r.x))], utc, false, p.locale),
+          )
         : number;
     const snapped =
       kind !== 'bar' && (combo || cumulative)
@@ -615,7 +699,7 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
-    ref.current = text;
+    const adopt = () => void (ref.current = text);
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
     const valueAt = (id: string, row: number | undefined, v: number) =>
@@ -675,8 +759,9 @@ export function xy(
         // A combo's bars already number their rows as the data does.
         return i < 0 ? undefined : combo && barred(i) ? row : ys[i]!.rows[row];
       },
+      adopt,
       use: () => {
-        ref.current = text;
+        adopt();
         const drawn = install(features, said);
         if (features.brush)
           drawn.push(
@@ -692,7 +777,7 @@ export function xy(
   };
 }
 
-export const lineChart = easyChart<'line'>(xy('lineChart'));
-export const areaChart = easyChart<'area'>(xy('areaChart', 'area'));
-export const barChart = easyChart<'bar'>(xy('barChart', 'bar'));
-export const scatterChart = easyChart<'scatter'>(xy('scatterChart', 'scatter'));
+export const lineChart = easyChart('line', xy('lineChart'));
+export const areaChart = easyChart('area', xy('areaChart', 'area'));
+export const barChart = easyChart('bar', xy('barChart', 'bar'));
+export const scatterChart = easyChart('scatter', xy('scatterChart', 'scatter'));

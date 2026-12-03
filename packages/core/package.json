@@ -1,6 +1,6 @@
 {
   "name": "swiftplot",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Small, fast charts on Canvas 2D and WebGL2",
   "keywords": [
     "chart",
@@ -47,10 +47,11 @@
     "./schema.json": "./dist/schema.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "llms-full.txt"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node -e \"const fs = process.getBuiltinModule('fs'); fs.writeFileSync('dist/schema.json', JSON.stringify(JSON.parse(fs.readFileSync('schema.json', 'utf8'))))\"",
+    "build": "tsc -p tsconfig.build.json && node -e \"const fs = process.getBuiltinModule('fs'); fs.writeFileSync('dist/schema.json', JSON.stringify(JSON.parse(fs.readFileSync('schema.json', 'utf8')))); fs.copyFileSync('../../llms-full.txt', 'llms-full.txt')\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run && vitest run -c vitest.dom.config.ts",
     "test:import": "node test/import.mjs"

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -366,9 +367,10 @@ export function workspaceRepo(t, { version = '0.1.0', changelog, isPrivate } = {
       'package.json': `${JSON.stringify({ name: 'workspace', private: true, repository: { url: `git+${URL_OF_REPO}` } })}\n`,
       'pnpm-lock.yaml':
         "lockfileVersion: '9.0'\n\nimporters:\n\n  packages/react:\n    devDependencies:\n      react:\n        specifier: ^19.0.0\n        version: 19.0.0\n      react-dom:\n        specifier: ^19.0.0\n        version: 19.0.0(react@19.0.0)\n\n  packages/vue:\n    devDependencies:\n      vue:\n        specifier: ^3.5.0\n        version: 3.5.0\n\npackages:\n\n  react@19.0.0:\n    resolution: {}\n\n  react-dom@19.0.0:\n    resolution: {}\n\n  vue@3.5.0:\n    resolution: {}\n",
-      '.gitignore': 'dist\n.release/\n',
+      '.gitignore': 'dist\n.release/\npackages/core/llms-full.txt\n',
       'README.md': 'readme\n',
       LICENSE: 'MIT\n',
+      'llms-full.txt': 'guide\n',
       'CHANGELOG.md':
         changelog ?? `# Changelog\n\n## Unreleased\n\n## ${version} - 2026-12-01\n\n- an entry\n`,
     };
@@ -393,6 +395,7 @@ export function fakePnpm(args, cwd) {
       writeFileSync(join(cwd, 'packages', folder, 'dist/index.d.ts'), 'export declare const name: string;\n');
     }
     writeFileSync(join(cwd, 'packages/core/dist/schema.json'), '{}\n');
+    copyFileSync(join(cwd, 'llms-full.txt'), join(cwd, 'packages/core/llms-full.txt'));
     return '';
   }
   assert.equal(args[0], 'pack');
@@ -400,8 +403,8 @@ export function fakePnpm(args, cwd) {
   const core = JSON.parse(readFileSync(join(cwd, '..', 'core', 'package.json'), 'utf8')).version;
   if (manifest.peerDependencies) manifest.peerDependencies.swiftplot = `^${core}`;
   const files = { 'package/package.json': JSON.stringify(manifest) };
-  const styles = existsSync(join(cwd, 'styles.css')) ? ['styles.css'] : [];
-  for (const path of ['README.md', 'LICENSE', ...styles, ...walk(join(cwd, 'dist')).map(p => `dist/${p}`)])
+  const own = ['styles.css', 'llms-full.txt'].filter(name => existsSync(join(cwd, name)));
+  for (const path of ['README.md', 'LICENSE', ...own, ...walk(join(cwd, 'dist')).map(p => `dist/${p}`)])
     files[`package/${path}`] = readFileSync(join(cwd, path));
   writeFileSync(join(args[2], tarballName(manifest.name, manifest.version)), tar(files));
   return '';

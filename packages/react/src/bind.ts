@@ -45,6 +45,7 @@ type Bound<P> = {
   applied?: Props;
   attempted?: Props;
   sizing?: unknown[];
+  inline?: string[];
   children?: Children;
   drop?: () => void;
 };
@@ -236,6 +237,9 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       if ((!b.chart || !equal(sizing, b.sizing)) && style?.height === undefined && height === undefined)
         b.drop = fallback(el, install);
       b.sizing = sizing;
+      // Without layout the core sizes the chart by the host's inline size, read again only on an update.
+      const inline = [el.style.width, el.style.height];
+      const resized = !equal(inline, b.inline);
       const failed = b.attempted && b.attempted !== b.applied;
       // After a failure only a change to a prop other than a callback is tried again; callbacks reach the last good chart.
       const held = failed && onError && !changed(b.attempted!, props).some(k => !callback(k));
@@ -248,28 +252,46 @@ export function bind<P extends Sized>(chart: Mount<P>) {
         b.chart!.update(diff as Partial<P>);
         b.applied = { ...b.applied, ...diff };
       };
-      try {
-        if (!b.chart) {
-          b.chart = chart(el, props as P);
-        } else if (held) {
-          callbacks();
-          return;
-        } else {
-          const diff: Props = {};
-          for (const k of changed(b.applied!, props)) diff[k] = props[k];
-          if (failed || Object.keys(diff).length) b.chart.update(diff as Partial<P>);
-        }
-      } catch (e) {
-        if (b.chart) callbacks();
+      const report = (e: unknown) => {
         if (!onError) throw e;
         const key = keyOf(e, props);
         if (equal(reported.current, key)) return;
         reported.current = key;
         onError(e);
-        return;
+      };
+      const created = !b.chart;
+      let thrown: { e: unknown } | undefined;
+      let restore = false;
+      try {
+        if (created) b.chart = chart(el, props as P);
+        else if (held) callbacks();
+        else {
+          const diff: Props = {};
+          for (const k of changed(b.applied!, props)) diff[k] = props[k];
+          if (Object.keys(diff).length) b.chart!.update(diff as Partial<P>);
+          else restore = !!failed;
+        }
+      } catch (e) {
+        thrown = { e };
+        if (b.chart) callbacks();
       }
-      b.applied = props;
-      reported.current = undefined;
+      let unmeasured: { e: unknown } | undefined;
+      if (b.chart) {
+        if (restore || (resized && !created))
+          try {
+            b.chart.update({});
+          } catch (e) {
+            if (restore) thrown = { e };
+            else unmeasured = { e };
+          }
+        b.inline = inline;
+      }
+      if (thrown) report(thrown.e);
+      else if (!held) {
+        b.applied = props;
+        reported.current = undefined;
+      }
+      if (unmeasured) report(unmeasured.e);
     });
     // After the effect above, so a callback ref that exports at once gets the chart with these props.
     useImperativeHandle(ref, () => handle, [handle]);

@@ -1,9 +1,9 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { barChart, fallback, lineChart, pieChart } from '../src/charts/index.js';
+import { barChart, fallback, lineChart, pieChart, scatterChart } from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
-import { toBlob } from '../src/index.js';
+import { toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals } from '../src/types.js';
@@ -133,6 +133,75 @@ test('grid: false and a hidden axis in a spec draw what the chart function draws
   expect(inner(el).textContent).toMatch(/\d/);
 });
 
+test("grid: 'x', 'y' and 'both' in a JSON spec draw what the chart function draws with them", () => {
+  const el = element();
+  const urls = new Set<string>();
+  for (const grid of ['x', 'y', 'both'] as const) {
+    el.setAttribute('spec', JSON.stringify(line({ grid })));
+    expect(drawn(el)).toBe(reference(lineChart, line({ grid }).props));
+    urls.add(drawn(el));
+  }
+  expect(urls.size).toBe(3);
+  const plain = reference(lineChart, line().props);
+  expect([...urls].map(u => u === plain)).toEqual([false, true, false]);
+});
+
+test("an axis label of false in a spec hides the title a series' label gives, as the chart function does", () => {
+  const el = element();
+  const titled = line({ y: { field: 'a', label: 'Apples' } });
+  el.setAttribute('spec', JSON.stringify(titled));
+  expect(inner(el).textContent).toContain('Apples');
+  const off = line({ y: { field: 'a', label: 'Apples' }, yAxis: { label: false } });
+  el.setAttribute('spec', JSON.stringify(off));
+  expect(inner(el).textContent).not.toContain('Apples');
+  expect(canvasOf(el)!.getAttribute('aria-label')).toBe('Apples by x: Apples');
+  expect(drawn(el)).toBe(reference(lineChart, off.props));
+});
+
+test('colors, dashes and shapes by id in a JSON spec draw what the chart function draws with them', () => {
+  const el = element();
+  const props = { colors: { b: '#ff0000' }, dash: [4, 2], dashes: { b: [0, 6] }, dashFrom: 1 };
+  el.setAttribute('spec', JSON.stringify(line(props)));
+  expect(drawn(el)).toBe(reference(lineChart, line(props).props));
+  expect(drawn(el)).not.toBe(reference(lineChart, line().props));
+  define({ scatter: scatterChart });
+  const dots = {
+    chart: 'scatter',
+    props: { data: rows, x: 'x', y: 'a', animate: false, shapes: { a: 'star' } },
+  };
+  el.setAttribute('spec', JSON.stringify(dots));
+  expect(drawn(el)).toBe(reference(scatterChart as never, dots.props));
+  expect(drawn(el)).not.toBe(reference(scatterChart as never, { ...dots.props, shapes: undefined }));
+});
+
+test('a colour per bar in a JSON spec draws what barChart draws with it', () => {
+  const el = element();
+  define({ bar: barChart });
+  const categories = rows.map((r, i) => ({ ...r, c: `c${i}` }));
+  const props = {
+    data: categories.map((r, i) => ({ ...r, ink: i % 2 ? '#ff0000' : '#0000ff' })),
+    x: 'c',
+    y: 'a',
+  };
+  el.setAttribute(
+    'spec',
+    JSON.stringify({ chart: 'bar', props: { ...props, color: 'ink', animate: false } }),
+  );
+  expect(drawn(el)).toBe(reference(barChart as never, { ...props, color: 'ink', animate: false }));
+  expect(drawn(el)).not.toBe(
+    reference(barChart as never, { data: categories, x: 'c', y: 'a', animate: false }),
+  );
+});
+
+test('format as Intl options in a JSON spec draws a currency axis, as the chart function does', () => {
+  const el = element();
+  const props = { yAxis: { format: { style: 'currency', currency: 'EUR' } } };
+  el.setAttribute('spec', JSON.stringify(line(props)));
+  expect(inner(el).textContent).toContain('€3.00');
+  expect(drawn(el)).toBe(reference(lineChart, line(props).props));
+  expect(drawn(el)).not.toBe(reference(lineChart, line().props));
+});
+
 test('an x axis rotate in a spec turns the tick labels, as the chart function does', () => {
   const el = element();
   el.setAttribute('spec', JSON.stringify(line({ xAxis: { rotate: -45 } })));
@@ -255,6 +324,23 @@ test('after a spec that set selected and pointer, one without shows no selection
   expect(shown()).toBe(false);
   expect(canvasOf(el)).toBe(canvas);
   expect(drawn(el)).toBe(reference(lineChart, base));
+});
+
+test('focused in a JSON spec draws what the chart function draws with it, one without clears it, and a pie draws', () => {
+  define({ pie: pieChart });
+  const el = element();
+  el.setAttribute('spec', JSON.stringify(line({ focused: 'a' })));
+  const focused = drawn(el);
+  expect(focused).toBe(reference(lineChart, line({ focused: 'a' }).props));
+  expect(focused).not.toBe(reference(lineChart, base));
+  const canvas = canvasOf(el);
+  el.spec = line();
+  expect(canvasOf(el)).toBe(canvas);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+  const errors = errorsOf(el);
+  el.spec = { chart: 'pie', props: { data: [1, 2], animate: false } };
+  expect(errors).toEqual([]);
+  expect(drawn(el)).toBe(reference(pieChart as never, { data: [1, 2], animate: false }));
 });
 
 test('bad JSON, a spec that is not { chart, props } and props the chart throws on keep the last good chart and fire swift-plot-error', () => {
@@ -428,6 +514,20 @@ test('after a legend click and a wheel zoom, twice over, a spec with no hidden a
     el.spec = line({ zoom: true });
     expect(drawn(el)).toBe(whole);
   }
+});
+
+test('whenSettled of the element waits on the entrance of the chart it shows, and rejects with no chart', async () => {
+  const el = element();
+  el.spec = line({ animate: true });
+  const entering = drawn(el);
+  await whenSettled(el);
+  const settled = drawn(el);
+  expect(settled).not.toBe(entering);
+  await new Promise(r => setTimeout(r, 400));
+  expect(drawn(el)).toBe(settled);
+  el.remove();
+  await expect(whenSettled(el)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+  await expect(whenSettled(element())).rejects.toThrow(/^whenSettled: no chart is mounted$/);
 });
 
 test("a chart made by one copy exports through that copy's toBlob and rejects through another's", async () => {

@@ -1,6 +1,7 @@
-import { painter, type Gradient } from '../paint.js';
+import { inkOn, painter, paintedAt, type Gradient } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
+import type { Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -57,9 +58,10 @@ export function funnel(o: FunnelOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
+    places: [],
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, locale, font }) {
+    prepare({ ctx, dpr, left, top, width, height, locale, font, theme }) {
       const k = (font.size / 12) * dpr;
       const textHalf = 8 * k;
       const said =
@@ -117,8 +119,11 @@ export function funnel(o: FunnelOptions): Mark {
         path.bezierCurveTo(cx - into, b, cx - out, a, cx - half(i), y0);
         path.closePath();
       }
-      const ink = o.fill && painter(ctx, o.fill, shade(0))([left, top, left + width, top + height]);
+      const whole = [left, top, left + width, top + height];
+      const ink = o.fill && painter(ctx, o.fill, shade(0))(whole);
+      const under = paintedAt(ctx, o.fill, shade(0));
       const labels: Label[] = [];
+      const inked = inkOn(ctx, theme.surface);
       for (let i = 0; said && i < n && most; i++) {
         const [y0, y1] = span(i);
         const y = (y0 + y1) / 2;
@@ -129,7 +134,13 @@ export function funnel(o: FunnelOptions): Mark {
         // narrower leaves room; otherwise to the right of the wider, clear of the slanted side.
         const [above, below] = [reach(i, y - textHalf), reach(i, y + textHalf)];
         if (font.width(text) * dpr <= 2 * Math.min(above, below) * 0.9) {
-          labels.push({ x: cx, y, text, color: '#fff', priority: n - i });
+          labels.push({
+            x: cx,
+            y,
+            text,
+            color: inked(o.fill ? under(whole, cx, y) : shade(i), alpha),
+            priority: n - i,
+          });
         } else {
           labels.push({ x: cx + Math.max(above, below) + 8 * k, y, text, align: 'start', priority: n - i });
         }
@@ -159,5 +170,5 @@ export function funnel(o: FunnelOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

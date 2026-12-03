@@ -48,7 +48,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
     return (read = { places: [places], ends: [low, high] });
   };
   return {
-    ...base('errorBars', o, upright ? [at] : [from, to], upright ? [from, to] : [at]),
+    ...base('errorBars', o, upright ? [at] : [from, to], upright ? [from, to] : [at], []),
     channels: {
       get x() {
         return upright ? wholeRows().places : wholeRows().ends;
@@ -56,6 +56,9 @@ export function errorBars(o: ErrorBarsOptions): Mark {
       get y() {
         return upright ? wholeRows().ends : wholeRows().places;
       },
+    },
+    get places() {
+      return upright ? wholeRows().places : [];
     },
     oneShape: true,
     overhang: Math.max(cap, width / 2),

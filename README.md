@@ -14,7 +14,8 @@ project stands, what it lacks and what 1.0 needs: [swiftplot.dev/status](https:/
 [Discussions](https://github.com/GusevP/swiftplot/discussions).
 
 **For AI coding assistants:** [`llms-full.txt`](https://swiftplot.dev/llms-full.txt) is a guide to writing code with
-swiftplot, and [`llms.txt`](https://swiftplot.dev/llms.txt) its index. `swiftplot/schema.json` is a JSON Schema of the
+swiftplot, and [`llms.txt`](https://swiftplot.dev/llms.txt) its index. The guide for the version installed ships in the
+package, at `node_modules/swiftplot/llms-full.txt`. `swiftplot/schema.json` is a JSON Schema of the
 easy charts' props, for a model that answers with a chart as JSON; the recipes
 [Charts for json-render](https://swiftplot.dev/guides/json-render) and [Vercel AI SDK](https://swiftplot.dev/guides/ai-sdk)
 put it to work in those libraries.
@@ -100,14 +101,14 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 
 | entry              | imports                                                 |   KB |
 | ------------------ | ------------------------------------------------------- | ---: |
-| plot-line          | `plot` and `line` from `swiftplot`                      | 16.9 |
-| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 22.8 |
-| line-chart         | `lineChart` from `swiftplot/charts`                     | 48.3 |
-| all-charts         | every chart of `swiftplot/charts`                       | 67.6 |
-| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 50.3 |
-| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 51.0 |
-| element-line       | `define` from `swiftplot/element` with `lineChart`      | 50.0 |
-| element-all        | `swiftplot/element/all`, every chart as `<swift-plot>`  | 69.4 |
+| plot-line          | `plot` and `line` from `swiftplot`                      | 17.5 |
+| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 23.8 |
+| line-chart         | `lineChart` from `swiftplot/charts`                     | 53.2 |
+| all-charts         | every chart of `swiftplot/charts`                       | 73.5 |
+| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 55.3 |
+| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 56.0 |
+| element-line       | `define` from `swiftplot/element` with `lineChart`      | 54.9 |
+| element-all        | `swiftplot/element/all`, every chart as `<swift-plot>`  | 75.2 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.5.0 adds 19.3 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

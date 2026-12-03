@@ -2,7 +2,7 @@ import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
 import { copied, keep, sameData } from './equal.js';
 import { owns, position, presses, released, strayed } from './features/pointer.js';
-import { upTo } from './marks/common.js';
+import { circleIn, upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
 import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
@@ -28,8 +28,8 @@ import type {
 } from './types.js';
 
 export const NEAREST_PX = 20;
-/** By handle and by root element, repaints a chart now and gives its internals: false while it has no room to draw, undefined once destroyed. */
-export const captures = new WeakMap<Chart | Element, () => Internals | false | undefined>();
+/** By handle and by root element, gives a chart's internals, repainted now unless quiet: false while it has no room to draw, undefined once destroyed. */
+export const captures = new WeakMap<Chart | Element, (quiet?: boolean) => Internals | false | undefined>();
 const RELEASES = ['pointermove', 'pointerup', 'pointercancel'] as const;
 
 // What an update of these alone leaves alone: a tip held by a tap stays.
@@ -41,6 +41,7 @@ const LIGHT = new Set([
   'onHiddenChange',
   'onLayout',
   'onHover',
+  'focused',
 ]);
 
 // ponytail: measured crossover is somewhere between 10k and 100k points; tune per device if it matters.
@@ -60,6 +61,9 @@ const same = (a: object, b: object) => {
 
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
+type Lit = readonly [id: string | null, of: (k: Mark) => string | undefined];
+const groupOf = (k: Mark) => k.group;
+const isLit = (k: Mark, lit: Lit | null) => !!lit && !k.backdrop && lit[1](k) === lit[0];
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
 type YKey = 'y' | 'y2';
 type Key = 'x' | YKey;
@@ -67,7 +71,7 @@ type Window = { x?: Span; y?: Span; y2?: Span };
 const axisOf = (o: Options, which: Key) => (bare(o) ? NONE : (o[which] ?? AUTO));
 const titleOf = (o: Options, which: Key) => {
   const a = axisOf(o, which);
-  return a.hidden ? '' : a.label;
+  return a.hidden || a.title === false ? '' : a.label;
 };
 const sameAxis = (a: Axis, b: Axis) =>
   same({ ...a, domain: String(a.domain) }, { ...b, domain: String(b.domain) });
@@ -115,9 +119,15 @@ const linearOnly = (o: Options) => {
     if (o[k]?.scale && o[k].scale !== bareScale)
       throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
 };
+export const gridChecked = (grid: Options['grid']) => {
+  if (typeof grid === 'string' && !['x', 'y', 'both'].includes(grid))
+    throw new Error("grid takes true, false, 'x', 'y' or 'both'");
+  return grid;
+};
 const checked = (o: Options) => {
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
+  gridChecked(o.grid);
   linearOnly(o);
   if (bare(o)) return;
   for (const k of ['x', 'y', 'y2'] as const) {
@@ -144,7 +154,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const number = numberText(o.locale);
     const format = a.format ?? number;
     let s: Resolved;
-    if (a.scale) s = a.scale(a, of, room, number);
+    if (a.scale) s = a.scale(a, of, room, number, o.locale);
     else {
       const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
       s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
@@ -322,10 +332,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const measure = () => {
     root.style.width = o.width === undefined ? '100%' : `${o.width}px`;
     root.style.height = o.height === undefined ? '100%' : `${o.height}px`;
-    // With no layout at all (jsdom, happy-dom), the host's own size in pixels, as the framework wrappers set it from
-    // width and height; a browser host measuring zero is hidden and stays so.
-    const px = (s: string) =>
-      !el.ownerDocument.documentElement.clientWidth && s.endsWith('px') ? parseFloat(s) : 0;
+    // jsdom and happy-dom lay nothing out and name themselves in the user agent: there the host's own size in pixels,
+    // as the framework wrappers set it from width and height. A browser host measuring zero is hidden and stays so.
+    const emulated = /jsdom\/|HappyDOM\//.test(el.ownerDocument.defaultView?.navigator.userAgent ?? '');
+    const px = (s: string) => (emulated && s.endsWith('px') ? parseFloat(s) : 0);
     const w = o.width ?? (root.clientWidth || px(el.style.width));
     const h = o.height ?? (root.clientHeight || px(el.style.height));
     if (w === W && h === H) return false;
@@ -638,7 +648,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   ) => {
     wholes[which] = whole;
     limits[which] = [whole.lo, whole.hi];
-    const w = bare(o) ? undefined : clamp(into(which, o.view?.[which]), limits[which]);
+    const w = bare(o) ? undefined : windowAt(which);
     const f = which === 'x' ? undefined : fits[which];
     if (f) {
       f.fitted = false;
@@ -748,6 +758,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // A decreasing transform, such as a log base below 1, turns the window round; either order means the same window.
     return (s[0] - s[1]) * (r[0] - r[1]) < 0 ? sorted(r) : r;
   };
+  const windowAt = (k: Key) => clamp(into(k, o.view?.[k]), limits[k]);
   const out = (k: Key, s: Span): Span => {
     const r: Span = [real(k, s[0]), real(k, s[1])];
     exact.set(r, { axis: axisOf(o, k), span: s });
@@ -1028,17 +1039,20 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ctx.lineWidth = dpr;
     ctx.strokeStyle = view.theme.grid;
     ctx.beginPath();
-    const across = o.valueAxis === 'x';
-    for (const t of o.grid === false ? [] : across ? xs.ticks : ys.ticks) {
-      const at = Math.round(across ? ox + t.value * kx : oy - t.value * ky) + dpr / 2;
-      if (across) {
+    const g = o.grid ?? true;
+    const on = g === true ? (o.valueAxis ?? 'y') : g;
+    if (on === 'x' || on === 'both')
+      for (const t of xs.ticks) {
+        const at = Math.round(ox + t.value * kx) + dpr / 2;
         ctx.moveTo(at, top);
         ctx.lineTo(at, top + height);
-      } else {
+      }
+    if (on === 'y' || on === 'both')
+      for (const t of ys.ticks) {
+        const at = Math.round(oy - t.value * ky) + dpr / 2;
         ctx.moveTo(left, at);
         ctx.lineTo(left + width, at);
       }
-    }
     ctx.stroke();
     ctx.strokeStyle = view.theme.muted;
     ctx.beginPath();
@@ -1069,8 +1083,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
     }
     return rows.size ? rows : undefined;
   };
-  const drawnFocus = () => ((o.dim ?? 1) === 1 || drawnRow() ? null : focused);
   const hovered = () => focused !== null || focusedRow !== undefined;
+  // Hover lights a group alone, so a mark with only a label hovers as on 0.8.0; the app's id may be either.
+  const drawnFocus = (): Lit | null => {
+    if ((o.dim ?? 1) === 1 || drawnRow()) return null;
+    if (focused !== null) return [focused, groupOf];
+    const lit: Lit = [o.focused ?? null, idOf];
+    return visible.some(k => isLit(k, lit)) ? lit : null;
+  };
 
   const render = (reveal = 1) => {
     const dim = o.dim ?? 1;
@@ -1093,18 +1113,19 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const picked = hovered() ? undefined : chosen();
     const pick = (k: Mark, p: Prepared, rows: number[]) => {
       if (p.select) p.select(rows, view.theme.text);
-      else if (k.oneShape) p.paint(1);
-      else for (const row of rows) p.paint(1, row, 0);
+      else if (k.oneShape) {
+        if (!isLit(k, lit)) p.paint(1);
+      } else for (const row of rows) p.paint(1, row, 0);
     };
     // Beside a focused row the other marks keep their strength, unless they are other series.
-    const others = lit !== null || (only && several) || picked ? dim : 1;
+    const others = lit || (only && several) || picked ? dim : 1;
     const [under, over] = [flat.filter(([k]) => k.backdrop), flat.filter(([k]) => !k.backdrop)];
     for (const [k, p] of under) cut(k, () => p.paint(1));
     for (const [k, p] of over) {
       if (k === only?.mark) cut(k, () => p.paint(1, only.row, dim));
-      else if (k.group !== lit) cut(k, () => p.paint(others));
+      else if (!isLit(k, lit)) cut(k, () => p.paint(others));
     }
-    for (const [k, p] of over) if (k.group === lit) cut(k, () => p.paint(1));
+    for (const [k, p] of over) if (isLit(k, lit)) cut(k, () => p.paint(1));
     for (const [k, p] of over) {
       const rows = picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
@@ -1112,12 +1133,15 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (!onGl.length) return;
     gl!.clear();
     // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
-    for (const [k, p] of onGl) if (k !== only?.mark && k.group !== lit) p.paint(1);
+    for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1);
     if (others !== 1) gl!.fade(dim);
     for (const [k, p] of onGl) {
       if (k === only?.mark) p.paint(1, only.row, dim);
-      else if (lit !== null && k.group === lit) p.paint(1);
-      else if (picked?.has(k)) pick(k, p, picked.get(k)!);
+      else if (isLit(k, lit)) p.paint(1);
+    }
+    for (const [k, p] of onGl) {
+      const rows = picked?.get(k);
+      if (rows) pick(k, p, rows);
     }
   };
 
@@ -1128,6 +1152,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const snapshot = (): Layout => {
     const frame = o.frame ?? 'axes';
     const size = { width: W, height: H, margin: Object.freeze({ ...m }), frame };
+    if (frame === 'polar')
+      return Object.freeze({
+        ...size,
+        ...circleIn(m.left, m.top, W - m.left - m.right, H - m.top - m.bottom),
+      });
     if (bare(o)) return Object.freeze(size);
     const side = (k: Key, { lo, hi, ticks }: Resolved, at: number, by: number) => {
       const a = axisOf(o, k);
@@ -1221,7 +1250,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
     focusedRow = row && { mark: row.mark, row: row.row };
     // Only what is drawn counts: a new row inside a focused series changes nothing on screen.
     const now = drawnRow();
-    const same = drawnFocus() === was && now?.mark === wasRow?.mark && now?.row === wasRow?.row;
+    const lit = drawnFocus();
+    const same =
+      lit?.[0] === was?.[0] &&
+      lit?.[1] === was?.[1] &&
+      now?.mark === wasRow?.mark &&
+      now?.row === wasRow?.row;
     if (same && (hovered() === wasHovered || !chosen())) return;
     if (drawable) paint('focus');
   };
@@ -1255,7 +1289,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const next = { ...want };
     const now = internals.view();
     for (const k of keys()) {
-      if (next[k] === undefined || clamp(into(k, o.view?.[k]), limits[k])) continue;
+      if (next[k] === undefined || windowAt(k)) continue;
       const [w, shown] = [clamp(next[k], limits[k]), now[k]!];
       // Clamped at an edge, a span comes back a float step off the one shown.
       const slack = Math.abs(shown[1] - shown[0]) * 1e-9;
@@ -1317,6 +1351,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return (s.oy - px * dpr) / s.ky;
     },
     yAxis: onAxis,
+    windowed: k => !!windowAt(k),
     view: () => ({ x: [xs.lo, xs.hi], y: [ys.lo, ys.hi], ...(ys2 && { y2: [ys2.lo, ys2.hi] }) }),
     domain: () => ({ x: limits.x, y: limits.y, ...(ys2 && { y2: limits.y2 }) }),
     fit(asked) {
@@ -1385,23 +1420,30 @@ export function plot(el: HTMLElement, options: Options): Chart {
       sync();
       reportHover();
     },
-    // Topmost first, the reverse of render(): a hit that is no nearer never replaces one above it.
+    // Topmost first. The nearest hit within max wins, ties to the higher; short of one, the topmost shape or dot the pointer
+    // is inside, but a dot gives way to a nearer-centred dot the pointer is inside below it unless a shape lies between.
     hit(px, py, max) {
       const lit = drawnFocus();
       let best: (Hit & { mark: Mark }) | null = null;
+      let shut = false;
       for (const list of [onGl, flat]) {
         for (const top of [true, false]) {
           for (let i = list.length - 1; i >= 0; i--) {
             const [mark, p] = list[i]!;
-            if ((mark.group === lit && !mark.backdrop) !== top) continue;
-            const h: Hit | null | undefined = p.hit?.(px, py, best ? best.distance : max);
-            if (h && (!best || h.distance < best.distance)) best = { ...h, mark };
+            if (isLit(mark, lit) !== top) continue;
+            const reach: number = best ? Math.min(best.distance, max) : max;
+            const h = p.hit?.(px, py, reach);
+            if (!h) continue;
+            const { inside, ...hit } = h;
+            if (!best || h.distance < (inside && !shut ? best.distance : reach)) best = { ...hit, mark };
+            shut ||= !inside;
           }
         }
       }
       return best;
     },
-    row: (k, i) => cache.get(k)?.p.row?.(i) ?? null,
+    row: (k, i) =>
+      Number.isInteger(i) && i >= 0 && i < k.points ? (cache.get(k)?.p.row?.(i) ?? null) : null,
     pointer() {
       const p = o.pointer;
       if (!p || bare(o) || !drawable) return null;
@@ -1762,7 +1804,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
           data,
           resized || restyled || (hid && !relaid) || o.grid !== prev.grid || o.valueAxis !== prev.valueAxis
             ? 'size'
-            : lost || o.dim !== prev.dim || o.selected !== prev.selected
+            : lost ||
+                o.dim !== prev.dim ||
+                o.selected !== prev.selected ||
+                (o.focused ?? null) !== (prev.focused ?? null)
               ? 'focus'
               : undefined,
           restyled,
@@ -1780,7 +1825,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return overlay;
     },
   };
-  const capture = () => (destroyed ? undefined : drawable && (render(), internals));
+  const capture = (quiet?: boolean) => (destroyed ? undefined : drawable && (quiet || render(), internals));
   captures.set(handle, capture).set(root, capture);
   return handle;
 }

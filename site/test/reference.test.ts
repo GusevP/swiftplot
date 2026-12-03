@@ -43,7 +43,7 @@ describe('extract()', () => {
         },
       ],
     });
-    expect(entry('lineChart', 'xAxis.label')!.lines[0]!.type).toBe('string');
+    expect(entry('lineChart', 'xAxis.label')!.lines[0]!.type).toBe('string | false');
     expect(entry('lineChart', 'xAxis.utc')!.default).toBe('true');
     expect(entry('lineChart', 'tooltip')!.lines[0]!.description).toMatch(/tooltip/);
     expect(entry('lineChart', 'width')!.default).toBeUndefined();
@@ -376,7 +376,7 @@ describe('join()', () => {
     const options = join([...examples.values(), ...unlisted, ...definitions], pages, api);
     expect(options.get('line-zoom')!.map(u => u.entry.name)).toEqual(['zoom', 'legend', 'tooltip', 'curve']);
     for (const [id, page, names] of [
-      ['pie-donut', 'pieChart', ['inner', 'text', 'center']],
+      ['pie-donut', 'pieChart', ['inner', 'text', 'stroke', 'colors', 'center']],
       ['funnel', 'funnelChart', ['legend', 'fill']],
       ['radial-bars', 'radialBarChart', ['max', 'legend', 'sweep']],
       ['radar', 'radarChart', ['max', 'legend', 'fill']],
@@ -384,7 +384,7 @@ describe('join()', () => {
       ['histogram', 'histogramChart', ['xAxis.label', 'colors', 'bins', 'cumulative']],
       ['box-plot', 'boxPlotChart', ['xAxis.label', 'yAxis.label', 'colors', 'fill']],
       ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down']],
-      ['sankey', 'sankeyChart', ['blend']],
+      ['sankey', 'sankeyChart', ['blend', 'colors']],
       ['treemap', 'treemapChart', ['shade', 'colors']],
       ['sunburst', 'sunburstChart', ['shade', 'colors']],
       ['error-bars', 'scatterChart', ['x', 'errorBars', 'xAxis.label', 'yAxis.label', 'colors', 'y']],
@@ -422,7 +422,7 @@ describe('join()', () => {
       [
         'line-live',
         'lineChart',
-        ['xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'colors', 'animate'],
+        ['xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'colors', 'zoom', 'animate', 'follow'],
       ],
       [
         'strip-plot',
@@ -458,7 +458,7 @@ describe('join()', () => {
     ]);
     expect(described('test-histogram', 'bar.x1')).toEqual(['One end of each bar along x, in data units.']);
     expect(described('test-candlesticks', 'tooltip.mode')).toEqual([
-      'Shows what is nearest the pointer, within 20 CSS pixels.',
+      'Shows what is nearest the pointer, within 20 CSS pixels, or a dot the pointer is inside.',
     ]);
   });
 });

@@ -1,6 +1,7 @@
 import { rgba } from '../gl.js';
+import { inkOn } from '../paint.js';
 import type { Label, Mark } from '../types.js';
-import { inRing, TURN, turnAt } from './common.js';
+import { circleIn, inRing, TURN, turnAt, type Built } from './common.js';
 import { first, grow, type TreeColumns } from './tree.js';
 import { Path } from '../blank.js';
 
@@ -75,9 +76,9 @@ export function sunburst(o: SunburstOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
-    prepare({ ctx, dpr, left, top, width, height, font }) {
-      const [cx, cy] = [left + width / 2, top + height / 2];
-      const outer = Math.max(0, Math.min(width, height) / 2);
+    places: [],
+    prepare({ ctx, dpr, left, top, width, height, font, theme }) {
+      const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const thick = outer / (rings || 1);
       // A ring starts a pixel out from the one inside it; the innermost starts at the centre.
       const reach = (i: number) => {
@@ -141,6 +142,7 @@ export function sunburst(o: SunburstOptions): Mark {
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row, color: shade(row) };
       };
       const labels: Label[] = [];
+      const inked = inkOn(ctx, theme.surface);
       for (const i of o.text === false || !outer ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
         const [x, y] = anchor(i);
@@ -155,7 +157,15 @@ export function sunburst(o: SunburstOptions): Mark {
           )
         )
           continue;
-        labels.push({ x, y, text, color: '#fff', priority: size[i]! / 2 ** depth[i]! });
+        const faint =
+          o.shade === undefined ? faded(depth[i]!) : 1 + ((o.shade - 1) * Math.hypot(x - cx, y - cy)) / outer;
+        labels.push({
+          x,
+          y,
+          text,
+          color: inked(shade(i), alpha * faint),
+          priority: size[i]! / 2 ** depth[i]!,
+        });
       }
       return {
         labels,
@@ -209,5 +219,5 @@ export function sunburst(o: SunburstOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

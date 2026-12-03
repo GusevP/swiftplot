@@ -17,6 +17,8 @@ export function reading(chart: Internals, k: Mark, s: number | Sample | undefine
 }
 
 const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
+/** Whether a mark's rows can be read: it gives `rows`, or has one x and one y. */
+export const readable = (k: Mark) => !!k.rows || one(k);
 /** The x of each of a mark's rows: its `rows`, else its one x column when it has one x and one y. */
 export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
 /** What row i of a mark shows, read as a sample is. */

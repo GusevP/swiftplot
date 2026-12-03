@@ -243,6 +243,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       const attempted = shallowRef<Props>();
       let reported: Key | undefined;
       let sizing: unknown[] | undefined;
+      let inline: string[] | undefined;
       let drop: (() => void) | undefined;
       // emit calls a .once listener (onClickOnce, an attr) on its first emit only, for the life of the component.
       const fired = new Set<string>();
@@ -291,6 +292,9 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height === undefined)
           drop = fallback(el, install);
         sizing = next;
+        // Without layout the core sizes the chart by the host's inline size, read again only on an update.
+        const size = [el.style.width, el.style.height];
+        const resized = !equal(size, inline);
         // width and height size the host only: the core measures it on both axes, so its ResizeObserver
         // follows whatever else resizes the host (min-/max-, !important, a parent, a media query).
         const now = chartProps();
@@ -312,28 +316,47 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           bound!.update(diff as Partial<P>);
           applied.value = { ...applied.value, ...diff };
         };
-        try {
-          if (!bound) bound = chart(el, now as P);
-          else if (held) {
-            callbacks();
-            return;
-          } else {
-            const diff: Props = {};
-            for (const k of changed(applied.value!, now)) diff[k] = now[k];
-            if (failed || Object.keys(diff).length) bound.update(diff as Partial<P>);
-          }
-        } catch (e) {
-          if (bound) callbacks();
+        const report = (e: unknown) => {
           if (!listens('error')) throw e;
           const key = keyOf(e, now);
           if (equal(reported, key)) return;
           reported = key;
           send('error', e);
-          return;
+        };
+        const created = !bound;
+        let thrown: { e: unknown } | undefined;
+        let restore = false;
+        try {
+          if (created) bound = chart(el, now as P);
+          else if (held) callbacks();
+          else {
+            const diff: Props = {};
+            for (const k of changed(applied.value!, now)) diff[k] = now[k];
+            if (Object.keys(diff).length) bound!.update(diff as Partial<P>);
+            else restore = !!failed;
+          }
+        } catch (e) {
+          thrown = { e };
+          if (bound) callbacks();
         }
-        applied.value = now;
-        if (slotted) overlay.value = bound.overlay;
-        reported = undefined;
+        let unmeasured: { e: unknown } | undefined;
+        if (bound) {
+          if (restore || (resized && !created))
+            try {
+              bound.update({});
+            } catch (e) {
+              if (restore) thrown = { e };
+              else unmeasured = { e };
+            }
+          inline = size;
+        }
+        if (thrown) report(thrown.e);
+        else if (!held) {
+          applied.value = now;
+          if (slotted) overlay.value = bound!.overlay;
+          reported = undefined;
+        }
+        if (unmeasured) report(unmeasured.e);
       };
 
       const settle = () => due && sync();

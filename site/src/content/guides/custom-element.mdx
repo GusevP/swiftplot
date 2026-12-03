@@ -45,6 +45,8 @@ the two wins:
 ```
 
 JSON holds no functions, so a formatter, an accessor or a callback such as `onClick` goes through the property only.
+A `format` of number options is JSON, though: `"yAxis": { "format": { "style": "currency", "currency": "EUR" } }`
+writes a currency from the attribute, in the spec's `locale`, else in en-US.
 The two do not mix: a spec set through the attribute replaces one set through the property, functions and all.
 
 - In React 19, `<swift-plot spec={spec} />` sets the property. React 18 sets attributes only, so give it
@@ -55,8 +57,8 @@ The two do not mix: a spec set through the attribute replaces one set through th
 ## Each spec replaces the last
 
 A new spec is the whole chart, not a change to the last one: a prop it leaves out goes back to its default. That
-includes the state an easy chart otherwise keeps when a prop is left out, `hidden`, `view`, `selected` and
-`pointer`, so a series the reader hid with the legend shows again and a zoom goes back to the whole domain. The chart
+includes the state an easy chart otherwise keeps when a prop is left out, `hidden`, `view`, `selected`,
+`pointer` and `focused`, so a series the reader hid with the legend shows again and a zoom goes back to the whole domain. The chart
 is updated in place where it can be, so a spec with new data or colours animates; one of another kind replaces it.
 
 Removing the element destroys its chart, and putting it back draws its spec again.

@@ -1,5 +1,6 @@
 import type { Label, Mark } from '../types.js';
-import { gradient, painter } from '../paint.js';
+import type { Built } from './common.js';
+import { gradient, inkOn, painter } from '../paint.js';
 import { first, grow, type TreeColumns } from './tree.js';
 import { Path } from '../blank.js';
 
@@ -48,7 +49,8 @@ export function treemap(o: TreemapOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
-    prepare({ ctx, dpr, left, top, width, height, font }) {
+    places: [],
+    prepare({ ctx, dpr, left, top, width, height, font, theme }) {
       // Each node's room as x, y, width and height; a node of no size has none.
       const room = new Float64Array(n * 4);
       // Rows of rectangles along the shorter side of what is left, each row closed when one
@@ -109,15 +111,18 @@ export function treemap(o: TreemapOptions): Mark {
       // With a shade each branch has its own paint, lighter at the top of the branch's room.
       const sheets = new Map<string | number, { path: Path2D; ink: string | CanvasGradient }>();
       const sheetOf = (i: number) => (o.shade === undefined ? shade(i) : tint[i]!);
+      const branchOf = (i: number) => {
+        const branch =
+          tint[i]! < 0
+            ? roots[0]!
+            : roots.length === 1 && n > 1
+              ? kids[roots[0]!]![tint[i]!]!
+              : roots[tint[i]!]!;
+        return room.subarray(branch * 4, branch * 4 + 4);
+      };
       for (const i of shown) {
         if (!sheets.has(sheetOf(i))) {
-          const branch =
-            tint[i]! < 0
-              ? roots[0]!
-              : roots.length === 1 && n > 1
-                ? kids[roots[0]!]![tint[i]!]!
-                : roots[tint[i]!]!;
-          const [x, y, w, h] = room.subarray(branch * 4, branch * 4 + 4);
+          const [x, y, w, h] = branchOf(i);
           const ink = painter(
             ctx,
             o.shade === undefined ? undefined : gradient(o.shade, 1),
@@ -138,17 +143,20 @@ export function treemap(o: TreemapOptions): Mark {
         };
       };
       const labels: Label[] = [];
+      const inked = inkOn(ctx, theme.surface);
       for (const i of o.text === false ? [] : largest) {
         const text = o.text ? o.text(i) : named(i);
         const [x, y, w, h] = box(i);
         const k = (font.size / 12) * dpr;
         if (!text || font.width(text) * dpr + 8 * k > w || 20 * k > h) continue;
+        const [, by, , bh] = branchOf(i);
+        const faint = o.shade === undefined ? 1 : o.shade + ((1 - o.shade) * (y + 10 * k - by!)) / bh!;
         labels.push({
           x: x + 4 * k,
           y: y + 10 * k,
           text,
           align: 'start',
-          color: '#fff',
+          color: inked(shade(i), alpha * faint),
           priority: size[i],
         });
       }
@@ -199,5 +207,5 @@ export function treemap(o: TreemapOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

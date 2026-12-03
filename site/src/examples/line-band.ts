@@ -50,6 +50,13 @@ export default example({
       },
     },
     {
+      id: 'edges',
+      label: 'Edges',
+      kind: 'boolean',
+      value: false,
+      sets: { on: [{ target: 'band.stroke', value: siteColors[0]! }], off: [] },
+    },
+    {
       id: 'alpha',
       label: 'Band',
       target: 'band.alpha',
@@ -62,6 +69,7 @@ export default example({
   notes: [
     'area() given y1 and y2 fills between two columns, where the easy area chart fills from zero.',
     'The line is a mark of its own, drawn after the band and so over it.',
+    "Edges gives the area a stroke, which draws the band's upper and lower edges, 1 px wide unless strokeWidth says otherwise, and never its sides.",
     'This one is built with plot(), as the easy charts have no band.',
     'The forecast is made up for this page.',
   ],

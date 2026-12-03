@@ -1,7 +1,8 @@
 import { rgba } from '../gl.js';
+import { inkOn } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Mark } from '../types.js';
-import { inRing, TURN, turnAt } from './common.js';
+import { circleIn, inRing, TURN, turnAt, widthOf, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /** A donut's centre on two lines: the value, in a larger font, over its caption in the theme's muted colour. */
@@ -21,8 +22,12 @@ export type Center = {
 export type ArcsOptions = {
   /** Each slice's value; one that is negative or not a number counts as 0. */
   values: Col;
-  /** The slices' colours, repeated when there are fewer than slices. */
+  /** The slices' colours, repeated when there are fewer than slices; `'none'` leaves a slice unfilled. */
   colors: string[];
+  /** Outlines each slice in this CSS colour; a legend shows a slice coloured `'none'` as an outline in it. */
+  stroke?: string;
+  /** The width of the outline in CSS pixels. @default 1 */
+  strokeWidth?: number;
   /** The slices' names, for a legend and a tooltip. */
   labels?: string[];
   /** The hole's share of the radius; above 0 the pie is a ring. @default 0 */
@@ -75,6 +80,9 @@ export function arcs(o: ArcsOptions): Mark {
   let wide = 0;
   for (let i = 0; i < n; i++) wide += +(ends[i]! > (ends[i - 1] ?? 0));
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
+  const filled = (i: number) => shade(i) !== 'none';
+  const strokeWidth = widthOf('strokeWidth', o.strokeWidth);
+  const outlined = o.stroke !== undefined && strokeWidth > 0;
   return {
     type: 'arcs',
     key: o.key,
@@ -84,10 +92,15 @@ export function arcs(o: ArcsOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
-    entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
+    places: [],
+    ...(outlined && { overhang: strokeWidth / 2 }),
+    entries: o.labels?.slice(0, n).map((label, i) => ({
+      label,
+      color: shade(i),
+      ...(!filled(i) && outlined && { swatch: { outline: o.stroke! } }),
+    })),
     prepare({ ctx, dpr, left, top, width, height, locale, font, theme, size }) {
-      const [cx, cy] = [left + width / 2, top + height / 2];
-      const outer = Math.max(0, Math.min(width, height) / 2);
+      const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const hole = outer * Math.max(0, Math.min(inner, 1));
       // A gap of a device pixel between neighbours, which shows whatever is behind the chart.
       // Slices are gathered until they are a device pixel wide at the rim, and drawn as one in
@@ -104,6 +117,11 @@ export function arcs(o: ArcsOptions): Mark {
           const [a, b] = [start * TURN - TURN / 4 + gap, end * TURN - TURN / 4 - gap];
           const path = new Path();
           path.arc(cx, cy, outer, a, b);
+          // A whole turn is two circles, so its outline has no side running out from twelve.
+          if (wide < 2) {
+            path.closePath();
+            path.moveTo(cx + hole * Math.cos(b), cy + hole * Math.sin(b));
+          }
           path.arc(cx, cy, hole, b, a, true);
           path.closePath();
           slices.push({ path, from: first, to: i + 1, lead, span: [start, end] });
@@ -114,13 +132,15 @@ export function arcs(o: ArcsOptions): Mark {
       // ponytail: past a few dozen slices a sweep in each cannot be seen and its stops slow every fill, so they stay solid.
       const round =
         o.sweep !== undefined && slices.length <= 64 && ctx.createConicGradient?.(-TURN / 4, cx, cy);
-      for (const { lead, span } of round ? slices : []) {
-        const [red, green, blue, a = 1] = rgba(ctx, shade(lead)).map((v, at) =>
-          at < 3 ? Math.round(v * 255) : v,
-        );
-        (round as CanvasGradient).addColorStop(span[0], `rgba(${red},${green},${blue},${a * o.sweep!})`);
-        (round as CanvasGradient).addColorStop(span[1], `rgba(${red},${green},${blue},${a})`);
-      }
+      if (round)
+        for (const { lead, span } of slices) {
+          if (!filled(lead)) continue;
+          const [red, green, blue, a = 1] = rgba(ctx, shade(lead)).map((v, at) =>
+            at < 3 ? Math.round(v * 255) : v,
+          );
+          round.addColorStop(span[0], `rgba(${red},${green},${blue},${a * o.sweep!})`);
+          round.addColorStop(span[1], `rgba(${red},${green},${blue},${a})`);
+        }
       const at = (row: number, distance: number) => {
         const [x, y] = anchor(row);
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };
@@ -155,6 +175,7 @@ export function arcs(o: ArcsOptions): Mark {
                 { x: cx, y: cy - 9 * k, text: middle, scale: 1.5, priority: Infinity, color, font: family },
                 { x: cx, y: cy + 13 * k, text: caption, color: theme.muted, priority: Infinity },
               ];
+      const inked = inkOn(ctx, theme.surface);
       const labels = [
         ...centre,
         ...(!said
@@ -166,16 +187,29 @@ export function arcs(o: ArcsOptions): Mark {
               const [x, y] = anchor(i);
               if (!text || !within(i, x, y, font.width(text) * dpr, ((16 * font.size) / 12) * dpr))
                 return undefined;
-              return { x, y, text, color: '#fff', priority: share };
+              return {
+                x,
+                y,
+                text,
+                color: inked(shade(i), alpha * (round ? (1 + o.sweep!) / 2 : 1)),
+                priority: share,
+              };
             }).filter(l => l !== undefined)),
       ];
       return {
         labels,
         paint(k, row, rest = 1) {
+          if (outlined) {
+            ctx.lineWidth = strokeWidth * dpr;
+            ctx.strokeStyle = o.stroke!;
+          }
           for (const { path, from, to, lead } of slices) {
             ctx.globalAlpha = alpha * k * (row === undefined || (row >= from && row < to) ? 1 : rest);
-            ctx.fillStyle = round || shade(lead);
-            ctx.fill(path);
+            if (filled(lead)) {
+              ctx.fillStyle = round || shade(lead);
+              ctx.fill(path);
+            }
+            if (outlined) ctx.stroke(path);
           }
         },
         // A slice holds its starting edge and not its ending one. Reported at the slice's middle.
@@ -200,5 +234,5 @@ export function arcs(o: ArcsOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

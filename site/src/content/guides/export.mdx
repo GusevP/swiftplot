@@ -75,6 +75,36 @@ const png = () => toBlob(chart.value, { scale: 2 });
 
 </div>
 
+## Before another tool captures the page
+
+`toBlob` takes the picture on screen, which may be a frame of the entrance. To capture the page with another tool, such
+as `dom-to-image` or a test's screenshot, await `whenSettled(target)` from `swiftplot` first: it takes what `toBlob`
+takes and resolves once the picture on screen is final, at once when nothing animates, else when the entrance, move or
+cross-fade ends, waiting on a chart rebuilt meanwhile. A repaint put off to the next frame, such as a theme switched on
+the page or a wheel zoom, is made at once; it paints nothing else, and a tab hidden meanwhile ends the animation on its
+last frame.
+
+It rejects as `toBlob` does, so guard a ref that may not be mounted yet, and for a `<swift-plot>` wait for the element
+to be defined:
+
+```js
+import domToImage from 'dom-to-image';
+import { whenSettled } from 'swiftplot';
+
+async function capture(target, node) {
+  if (!target) return null; // a ref before mount, or after unmount
+  await document.fonts.ready;
+  await whenSettled(target);
+  return domToImage.toPng(node);
+}
+
+await customElements.whenDefined('swift-plot');
+const element = document.querySelector('swift-plot');
+await capture(element, element?.parentElement);
+```
+
+A chart whose host has no size has no room to draw, and `whenSettled` rejects for it rather than wait.
+
 ## A Download PNG button
 
 Wait for the page's fonts before the call, as the picture is taken at once and draws the axis text in the fonts
@@ -127,6 +157,10 @@ async function exportAt(props, width, height) {
   installed, the wrapper's and the app's can differ.
 - `the chart has no room to draw`, and a picture under 1 or over 16384 pixels on a side.
 - `this window has no 2D canvas to draw on`: jsdom and happy-dom. Test pictures in a real browser.
+
+`whenSettled` rejects in the same words, starting `whenSettled:`, when no chart is mounted, when the chart is not
+registered, also when it is destroyed while it waits, and when it has no room to draw. The picture's size and the 2D
+canvas are checked by `toBlob` alone.
 
 ## Where to go next
 

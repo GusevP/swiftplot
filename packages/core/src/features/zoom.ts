@@ -1,4 +1,5 @@
 import type { Feature, Span } from '../types.js';
+import { nextFrame } from './unprinted.js';
 import {
   limited,
   locate as where,
@@ -48,17 +49,16 @@ export function zoom(z: ZoomOptions = {}): Feature {
       s === 'x' ? limited(chart, span, k, z.min, z.max, at, a) : k;
     let pending: Window | null | undefined;
     const shown = () => chart.fit(pending === undefined ? {} : pending);
-    let frame = 0;
+    let cancel: (() => void) | undefined;
     const flush = () => {
-      frame = 0;
+      cancel = undefined;
       const want = pending;
       pending = undefined;
       if (want !== undefined) chart.propose(want);
     };
     const ask = (want: Window | null) => {
       pending = want;
-      if (!win.requestAnimationFrame) flush();
-      else frame ||= win.requestAnimationFrame(flush);
+      cancel ??= nextFrame(win, flush);
     };
 
     const wheel = (e: WheelEvent) => {
@@ -255,7 +255,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         touchEnd();
         root.style.touchAction = touchAction;
         root.removeEventListener('pointerdown', touchDown, true);
-        win.cancelAnimationFrame?.(frame);
+        cancel?.();
         win.clearTimeout(settling);
         drag.pan = drag.active = false;
         narrowest.delete(chart);

@@ -103,7 +103,7 @@ export function fontFrom(style: CSSStyleDeclaration) {
   return { family: style.fontFamily || 'sans-serif', size: ok ? px : 12 };
 }
 
-type Locale = string | readonly string[] | undefined;
+export type Locale = string | readonly string[] | undefined;
 
 // ponytail: a new Intl.NumberFormat on each call, several per repaint with a locale; keep one per chart if a profile shows it.
 /** Every digit String writes, in the locale's separators; String itself with no locale. */
@@ -112,6 +112,33 @@ export const numberText = (locale: Locale): ((v: number) => string) =>
     ? // oxlint-disable-next-line typescript/unbound-method -- format is a getter that returns a bound function; the arrow costs plot-line its 15.6 KB
       new Intl.NumberFormat(locale as string[], { maximumSignificantDigits: 21 }).format
     : String;
+
+const dated = new Map<string, Intl.DateTimeFormat>();
+/** UTC, or the browser's zone read now: once per chart build, since Intl keeps the zone it was made in. */
+export const zoneOf = (utc: boolean) => (utc ? 'UTC' : new Intl.DateTimeFormat().resolvedOptions().timeZone);
+/** A timestamp as these fields in the locale and zoneOf's zone; one formatter per locale, zone and fields. */
+export function dateText(
+  locale: Locale,
+  zone: string,
+  fields: Intl.DateTimeFormatOptions,
+): (t: number) => string {
+  const formatter = (options: Intl.DateTimeFormatOptions) => {
+    const key = JSON.stringify([locale, options]);
+    let f = dated.get(key);
+    if (!f) dated.set(key, (f = new Intl.DateTimeFormat(locale as string[], options)));
+    return f;
+  };
+  const options = { ...fields, timeZone: zone };
+  const f = formatter(options);
+  return t => {
+    const d = new Date(t);
+    // Intl throws on a time Date cannot hold, which the English text writes as NaN.
+    if (Number.isNaN(d.getTime())) return '';
+    // Without an era Intl writes 1 BC (year 0) and 1 AD alike, where the English text writes the sign.
+    const bc = fields.year && (zone === 'UTC' ? d.getUTCFullYear() : d.getFullYear()) < 1;
+    return (bc ? formatter({ ...options, era: 'short' }) : f).format(t);
+  };
+}
 
 /** A share from 0 to 1 as a whole percent. */
 export const percent = (locale: Locale) => (share: number) =>

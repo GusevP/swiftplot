@@ -1,9 +1,10 @@
 export { plot } from './chart.js';
-export { toBlob } from './export.js';
+export { toBlob, whenSettled } from './export.js';
 export type { ChartRef, ToBlobOptions } from './export.js';
 export { a11y } from './features/a11y.js';
 export { animate } from './features/animate.js';
 export { brush } from './features/brush.js';
+export { follow } from './features/follow.js';
 export { legend } from './features/legend.js';
 export { table } from './features/table.js';
 export { tooltip } from './features/tooltip.js';

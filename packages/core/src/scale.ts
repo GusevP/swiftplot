@@ -7,7 +7,7 @@ export function niceStep(span: number, max = 10) {
   return mag * ([1, 2, 5].find(k => span / (mag * k) <= max) ?? 10);
 }
 
-export function extent(cols: Col[]): [number, number] {
+export function extent(cols: Col[], none: [number, number] = [0, 1]): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (const c of cols) {
@@ -18,7 +18,7 @@ export function extent(cols: Col[]): [number, number] {
       if (v > hi && v !== Infinity) hi = v;
     }
   }
-  return lo > hi ? [0, 1] : [lo, hi];
+  return lo > hi ? none : [lo, hi];
 }
 
 /** The pixels a tick label takes along the axis. */

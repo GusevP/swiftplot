@@ -12,13 +12,16 @@ import {
   install,
   linear,
   sizeOf,
+  titleFrom,
+  unfocused,
+  type Formatted,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, DAY, namesOf, numbersIn, spacing } from './defaults.js';
+import { DAY, namesOf, numbersIn, oneColor, spacing } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
-import type { Axes, Base, CandlestickProps } from './types.js';
+import type { Axes, Base, CandlestickProps, Following, XAxisProps } from './types.js';
 
 const NAME = 'candlestickChart';
 const PRICES = ['open', 'high', 'low', 'close'] as const;
@@ -27,6 +30,7 @@ const LISTED = 'open, high, low and close';
 type Price = (typeof PRICES)[number];
 type CandlestickFields<R> = { x?: Field<R> } & { [K in Price]?: Field<R> };
 type CandlestickInput = Axes &
+  Following &
   Base &
   CandlestickFields<never> &
   Pick<CandlestickProps<undefined>, 'up' | 'down'> & { data?: unknown };
@@ -41,7 +45,12 @@ type Picked = {
   prices: Record<Price, Col>;
 };
 
-function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | undefined {
+function pick<R>(
+  s: Source<R>,
+  p: CandlestickFields<R>,
+  utc: boolean,
+  locale: Base['locale'],
+): Picked | undefined {
   const { kinds, fail, check, read, numeric } = reader(s, NAME);
   if (!s.length) return undefined;
   if (s.shape)
@@ -71,7 +80,7 @@ function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | 
     fail('there is no field of dates or text for x', 'x as the field of where each candle stands');
   const prices = Object.fromEntries(priced.map(([k, f]) => [k, numeric(f, k).values])) as Record<Price, Col>;
   const { kind, values, categories } = read(x, 'the accessor x', 'x', { utc });
-  const name = namesOf(kind, categories, [values], utc);
+  const name = namesOf(kind, categories, [values], utc, locale);
   const at =
     kind === 'text' ? Float64Array.from(values, (v, i) => (Number.isFinite(v) ? i : Number.NaN)) : values;
   const nameAt = (row: number) => (Number.isFinite(values[row]) ? name(values[row]!) : '');
@@ -89,12 +98,12 @@ function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | 
 
 function xAxis(
   { kind, label, lone, categories }: Picked,
-  a: Exclude<Axes['xAxis'], false>,
+  a: Formatted<XAxisProps> | undefined,
   utc: boolean,
 ): Axis {
   if (categories || kind !== 'number')
     closed(a?.domain, `${NAME}: xAxis.domain`, categories ? 'categories' : 'dates');
-  if (categories) return band({ label: a?.label ?? label, categories });
+  if (categories) return band({ ...titleFrom(a?.label, label), categories });
   const shown = lone && !Array.isArray(a?.domain) ? { ...a, domain: lone } : a;
   return kind === 'number' ? linear(shown, label) : dates(shown, label, utc);
 }
@@ -104,8 +113,12 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
   const utc = p.xAxis?.utc ?? true;
-  const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), utc], () => pick(s, p, utc));
-  const color = colorsFor(theme, p.colors, 1, palette)[0]!;
+  const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), utc, String(p.locale)], () =>
+    pick(s, p, utc, p.locale),
+  );
+  if (picked?.categories && p.follow !== undefined)
+    throw new Error(`${NAME}: follow does not apply to a text x`);
+  const color = oneColor(NAME, theme, p.colors, palette);
   const marks = memo('marks', [picked, color, p.up, p.down], () =>
     picked
       ? [
@@ -127,7 +140,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
   const features = featuresOf(p, 1);
   const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  ref.current = text;
+  const adopt = () => void (ref.current = text);
   const said: Grouped = {
     mode: 'nearest',
     text: (_label, _x, _y, row) => {
@@ -154,11 +167,13 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     features,
     text: said,
     rowOf: (_, row) => row,
+    unfocused: unfocused(NAME),
+    adopt,
     use: () => {
-      ref.current = text;
+      adopt();
       return install(features, said);
     },
   };
 };
 
-export const candlestickChart = easyChart<'candlestick'>(build);
+export const candlestickChart = easyChart('candlestick', build);

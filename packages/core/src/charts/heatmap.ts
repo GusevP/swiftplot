@@ -2,9 +2,19 @@ import type { Grouped } from '../features/tooltip.js';
 import { heatmap } from '../marks/heatmap.js';
 import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, sizeOf, type Shown } from './build.js';
+import {
+  defined,
+  easyChart,
+  featuresOf,
+  given,
+  install,
+  sizeOf,
+  titleFrom,
+  unfocused,
+  type Shown,
+} from './build.js';
 import type { Build } from './controller.js';
-import { formatNumber, namesOf, numbersIn } from './defaults.js';
+import { formatNumber, listOnly, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, HeatmapProps } from './types.js';
@@ -28,7 +38,7 @@ const MAX_CELLS = 10_000_000;
 
 export const fits = (columns: number, rows: number) => columns * rows <= MAX_CELLS;
 
-function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
+function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Picked | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, NAME);
   if (!s.length) return undefined;
   if (s.shape)
@@ -61,7 +71,7 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
     if (kind !== 'text') order.sort((a, b) => a - b);
     return {
       label: typeof f === 'string' ? f : '',
-      categories: order.map(namesOf(kind, categories, [order], true)),
+      categories: order.map(namesOf(kind, categories, [order], true, locale)),
       slots: new Map(order.map((v, i) => [v, i])),
     };
   };
@@ -95,11 +105,13 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
 }
 
 export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo }) => {
+  listOnly(NAME, p.colors, 'the cells take their colours from color');
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
-    if (given(p, 'zoom')) throw new Error(`${NAME}: zoom does not apply to a grid of cells`);
+    for (const k of ['zoom', 'follow'])
+      if (given(p, k)) throw new Error(`${NAME}: ${k} does not apply to a grid of cells`);
   }
-  const picked = memo('fields', [s, p.x, p.y, p.value], () => pick(s, p));
+  const picked = memo('fields', [s, p.x, p.y, p.value, String(p.locale)], () => pick(s, p, p.locale));
   const { color: scale } = p;
   // By value, not identity: a scale made inline is new on every render.
   const color = memo(
@@ -107,12 +119,12 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
     scale ? [...(scale.domain ?? []), ...scale.stops, ...scale.table] : [],
     () => scale,
   );
-  const axis = (side: Side | undefined, label: string | undefined) =>
-    band({ label: label ?? side?.label ?? '', categories: side?.categories ?? [] });
+  const axis = (side: Side | undefined, label: string | false | undefined) =>
+    band({ ...titleFrom(label, side?.label ?? ''), categories: side?.categories ?? [] });
   const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-  ref.current = shown;
+  const adopt = () => void (ref.current = shown);
   const place = (row: number) => {
     const { x, y } = ref.current!;
     const n = x.categories.length;
@@ -157,11 +169,13 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
     features,
     text,
     rowOf: (_, row) => picked?.rowOf(row),
+    unfocused: unfocused(NAME),
+    adopt,
     use: () => {
-      ref.current = shown;
+      adopt();
       return install(features, text);
     },
   };
 };
 
-export const heatmapChart = easyChart<'heatmap'>(build);
+export const heatmapChart = easyChart('heatmap', build);

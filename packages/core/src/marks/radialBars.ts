@@ -1,7 +1,7 @@
 import { scale } from '../scale.js';
 import { rgba } from '../gl.js';
 import type { Label, Col, Mark } from '../types.js';
-import { TURN, turnAt } from './common.js';
+import { circleIn, TURN, turnAt, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -58,10 +58,10 @@ export function radialBars(o: RadialBarsOptions): Mark {
     options: o,
     points: n,
     channels: { x: [], y: [] },
+    places: [],
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
     prepare({ ctx, dpr, left, top, width, height, theme, font }) {
-      const [cx, cy] = [left + width / 2, top + height / 2];
-      const outer = Math.max(0, Math.min(width, height) / 2);
+      const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const hole = outer * Math.max(0, Math.min(inner, 1));
       const thick = (outer - hole) / (n || 1);
       // Rings thinner than a device pixel have no gap between them: see the bands below.
@@ -149,5 +149,5 @@ export function radialBars(o: RadialBarsOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

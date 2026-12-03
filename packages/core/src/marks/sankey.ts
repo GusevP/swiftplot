@@ -1,5 +1,6 @@
 import { glLayer, program, rgba, stop } from '../gl.js';
 import type { Col, GlLayer, Label, Mark, Prepared, View } from '../types.js';
+import type { Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -394,6 +395,7 @@ export function sankey(o: SankeyOptions): Mark {
     options: o,
     points: n + links,
     channels: { x: [], y: [] },
+    places: [],
     prepare(view) {
       const { ctx } = view;
       const { x, y, thick, labels, tall, trace, hit, row } = lay(view);
@@ -433,5 +435,5 @@ export function sankey(o: SankeyOptions): Mark {
       for (const buffer of held.buffers) layer.gl.deleteBuffer(buffer);
       holds.delete(layer.gl);
     },
-  };
+  } satisfies Built;
 }

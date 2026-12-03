@@ -143,6 +143,13 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     y2Axis: { align: 'zero' },
   }),
   "does not apply to shape 'tick'": () => ({ shape: 'tick', ring: 1 }),
+  "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
+  'dash takes lengths of 0 or more, not all 0': () => ({ dash: [] }),
+  'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
+  'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
+  'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
+  'color takes one y, without series or stack': () => ({ color: 't' }),
+  'not CSS colours as text': () => ({ data: [{ t: 'a', v: 1 }], series: undefined, color: 'v' }),
   'takes x or y': () => ({ rules: [{}] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
   'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),
@@ -167,8 +174,12 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'use lines, bars, y2Lines and y2Bars, not <name>': () => ({ y: 'v' }),
   '<name> does not apply, as data is a tree': () => ({ value: 'v' }),
   '<name> does not apply, as there are no axes': () => ({ zoom: true }),
+  'focused does not apply, as its ids are the parts of one mark': () => ({ focused: 'a' }),
   'zoom does not apply to a grid of cells': () => ({ zoom: true }),
   'zoom does not apply to boxes': () => ({ zoom: true }),
+  'follow does not apply to': () => ({ follow: true }),
+  'follow does not apply to a text x': c =>
+    c === 'candlestickChart' ? { x: 't', follow: true } : { follow: true },
   'a list of numbers or pairs has no cells': () => ({ data: [1, 2] }),
   'a list of numbers or pairs has no candles': () => ({ data: [1, 2] }),
   'a list of numbers or pairs has no links': () => ({ data: [1, 2] }),
@@ -228,10 +239,15 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'takes options Intl.NumberFormat accepts': () => ({ yAxis: { format: { style: 'currency' } } }),
+  'format as options does not apply to': c =>
+    c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
+  "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
+  'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),
 };
 
-const drawn = new Set(['rotate takes -90 to 90']);
+const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
 
 const names: Record<string, string> = {
   'no value of "<name>" repeats, so every box would hold one row': 't',

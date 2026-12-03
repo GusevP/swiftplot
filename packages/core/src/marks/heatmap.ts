@@ -2,7 +2,7 @@ import { extent } from '../scale.js';
 import { sequential } from '../scales/color.js';
 import type { ColorScale } from '../scales/color.js';
 import type { Col, Mark } from '../types.js';
-import type { Common } from './common.js';
+import type { Built, Common } from './common.js';
 import { inside } from './common.js';
 import { blank, Path } from '../blank.js';
 
@@ -48,6 +48,7 @@ export function heatmap(o: HeatmapOptions): Mark {
     options: o,
     points: values.length,
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
+    places: values.length ? [[x0 + (x1 - x0) / columns / 2, x1 - (x1 - x0) / columns / 2]] : [],
     ramp() {
       const [lo, hi] = domain();
       return { table: color.table, lo, hi };
@@ -167,5 +168,5 @@ export function heatmap(o: HeatmapOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

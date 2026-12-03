@@ -17,7 +17,7 @@ type ComboInput = Axes &
   Overlays &
   Base &
   ComboFields<never> &
-  Pick<ComboProps<undefined>, 'stack' | 'cumulative'> & { data?: unknown };
+  Pick<ComboProps<undefined>, 'stack' | 'cumulative' | 'dash' | 'dashes' | 'dashFrom'> & { data?: unknown };
 
 function check<R>(s: Source<R>, p: ComboFields<R>) {
   if (!s.length) return;
@@ -64,4 +64,4 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   );
 };
 
-export const comboChart = easyChart<'combo'>(build);
+export const comboChart = easyChart('combo', build);

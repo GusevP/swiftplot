@@ -57,7 +57,16 @@ test('every reference page loads with no error and draws the examples that use i
     }
   }
   await page.goto('/reference');
-  for (const name of [...chartNames, 'plot', 'scales', 'toBlob', ...markNames, ...featureNames, 'define']) {
+  for (const name of [
+    ...chartNames,
+    'plot',
+    'scales',
+    'toBlob',
+    'whenSettled',
+    ...markNames,
+    ...featureNames,
+    'define',
+  ]) {
     await expect(page.locator(`main a[href="${referencePath(name)}"]`)).toHaveText(name);
     await page.goto(referencePath(name));
     await expect(page.locator('h1')).toHaveText(name === 'scales' ? 'Scales and helpers' : name);

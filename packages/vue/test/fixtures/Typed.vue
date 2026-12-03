@@ -35,6 +35,7 @@ const view = ref<{ x?: [number, number]; y?: [number, number] }>();
 const hidden = ref<string[]>([]);
 const tree = { name: 'all', children: [{ name: 'a', value: 1 }] };
 const pie = [arcs({ values: [1], colors: ['red'] })];
+const tip = { mode: 'nearest', text: (label: string) => label } as const;
 const chart = ref<ChartRef | null>(null);
 const save = () => (chart.value?.refresh(), toBlob(chart.value));
 // @ts-expect-error a plain object is not a ChartRef
@@ -143,4 +144,7 @@ const hosts = [
   <Plot frame="polar" />
   <!-- @vue-expect-error not an option -->
   <Plot :marks="pie" :dim="'high'" />
+  <Plot :marks="pie" :a11y="tip" :table="{ tip, label: 'Rows', x: 'day' }" />
+  <!-- @vue-expect-error a11y takes a tooltip's text, not a boolean -->
+  <Plot :marks="pie" :a11y="true" />
 </template>

@@ -23,7 +23,7 @@ export const scripted: readonly ScriptedExample[] = [
     title: 'Click to pin',
     summary: 'Ten made-up cafes by price and rating: click a dot to pin it, and again to let it go.',
     notes: [
-      'onClick gets what is within 20 px of the click, or null: its source is the index of the row in data, which names the cafe.',
+      'onClick gets what is within 20 px of the click or a dot it is inside, or null: its source is the index of the row in data, which names the cafe.',
       'selected names the rows to pick out by the series they belong to and their row in it, the hit’s row: they are outlined and the rest fade.',
       'The chart keeps nothing of this itself. The list of pinned rows is yours, and the chart draws what it is given.',
     ],
@@ -62,6 +62,20 @@ export const scripted: readonly ScriptedExample[] = [
       'hidden names the series not drawn. Left out, the chart keeps the list itself as legend entries are clicked.',
       'onHiddenChange reports a click on the legend, so the checkboxes can follow it.',
       'The y axis fits the series that are shown.',
+    ],
+  },
+  {
+    kind: 'scripted',
+    group: 'Line',
+    tags: ['time'],
+    id: 'line-dashed',
+    title: 'Dashed forecasts, and a series picked out from outside',
+    summary:
+      'Thirty made-up days of three series, each dashed in its own way past today, and a row of buttons of your own that picks one out.',
+    notes: [
+      'dashFrom draws every line solid up to an x and dashed past it, here from today on, in its dash or else 6 px on and 6 off.',
+      'dashes gives a line its own dash, by series id or as a list in order: [8, 4] is long dashes and [0, 6] dots, as the caps are round. dash would give every line one.',
+      'focused draws one series on top and dims the others. Here pointing at or tabbing to a button sets it; the legend and the pointer on the chart win while they focus a series, and the prop shows again once they leave.',
     ],
   },
   {

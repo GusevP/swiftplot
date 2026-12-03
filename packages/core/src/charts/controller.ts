@@ -7,7 +7,8 @@ import { themeOf } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 
-export type ControllerProps = Base & Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
+export type ControllerProps = Omit<Base, 'a11y' | 'table'> &
+  Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
 export type Context = {
   source: Source<never>;
   theme: Theme;
@@ -20,6 +21,7 @@ type Passed =
   | 'view'
   | 'hidden'
   | 'selected'
+  | 'focused'
   | 'pointer'
   | 'onViewChange'
   | 'onHiddenChange'
@@ -32,10 +34,16 @@ export type Built = {
   /** Compared by value across updates: a change recreates the chart. */
   features: unknown;
   use(): Feature[];
+  /** Compared by value across updates: a change that keeps the chart runs the features' update(), as an open table shows the text it read. */
+  texts?: unknown;
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
+  /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
+  unfocused?: string;
+  /** Points `text` and the features use() made at this build's values: use() calls it, an update that keeps the chart, and a failed update for the build it keeps. */
+  adopt?(): void;
 };
 export type Build<P> = (props: P, context: Context) => Built;
 export type EasyChart<P> = {
@@ -52,8 +60,12 @@ export type EasyChart<P> = {
   refresh(): void;
 };
 
-const STATE = ['view', 'hidden', 'selected', 'pointer'] as const;
+const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
 const CALLBACKS = ['onHiddenChange', 'onPointerChange'] as const;
+/** Checked at every build and update, as `focused` alone rebuilds nothing. */
+export const refuse = (p: Pick<Base, 'focused'>, b: Built) => {
+  if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
+};
 export const PASSED = new Set<string>([
   ...STATE,
   ...CALLBACKS,
@@ -193,9 +205,10 @@ export function create<P extends ControllerProps>(
     if (destroyed) return;
     const fresh = t !== theme;
     if (fresh || p !== palette) {
+      const was = [theme, palette] as const;
       theme = t;
       palette = p;
-      apply(props, read);
+      apply(props, read, () => ([theme, palette] = was));
       if (fresh) return;
     }
     // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.
@@ -208,6 +221,7 @@ export function create<P extends ControllerProps>(
   let chart: Chart;
   try {
     built = build(props, { source: (read = readSource(props)).source, theme, palette, memo });
+    refuse(props, built);
     sent = wanted(props, built);
     chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
   } catch (e) {
@@ -219,8 +233,18 @@ export function create<P extends ControllerProps>(
   let live = true;
   let held: readonly string[] = [];
 
-  function apply(next: P, r?: Read) {
-    guarded(() => change(next, r));
+  /** undo runs only when change() throws, as a throw from the callbacks flushed after it leaves the update applied. */
+  function apply(next: P, r?: Read, undo?: () => void) {
+    guarded(() => {
+      try {
+        change(next, r);
+      } catch (e) {
+        // A build's use() points the live text at it before its features can throw.
+        built.adopt?.();
+        undo?.();
+        throw e;
+      }
+    });
   }
 
   function guarded(run: () => void) {
@@ -235,6 +259,7 @@ export function create<P extends ControllerProps>(
 
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
+    refuse(next, built);
     let b = built;
     let t = themed;
     let th = theme;
@@ -322,15 +347,16 @@ export function create<P extends ControllerProps>(
       if (!same) partial[k] = now;
     }
     if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
-    if (Object.keys(partial).length) {
+    const reread = !equal(b.texts, built.texts);
+    try {
+      b.adopt?.();
+      if (Object.keys(partial).length) chart.update(partial);
+      if (reread) internals!.sync();
+    } catch (e) {
       try {
-        chart.update(partial);
-      } catch (e) {
-        try {
-          drop();
-        } catch {}
-        fail(e);
-      }
+        drop();
+      } catch {}
+      fail(e);
     }
     commit(Object.assign(kept, partial));
     if (partial.view) remember(partial.view as { x?: Span; y?: Span });
@@ -354,6 +380,8 @@ export function create<P extends ControllerProps>(
       );
       const r = readSource(next);
       apply(next, changed || r !== read ? r : undefined);
+      // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
+      if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
     },
     refresh() {
       if (!destroyed) themed.refresh();

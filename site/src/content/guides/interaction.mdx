@@ -43,12 +43,18 @@ on an axis holds it still.
 A series is focused while the pointer is on its legend entry, or on the series itself with `tooltip()` in `use`. Focus
 shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile.
 
+`focused: 'API'` focuses a series from the app, by the id `hidden` uses, such as from a list of your own beside the
+chart: it is drawn on top at full strength and the others at `dim`, while the pointer and the legend focus none. One
+they focus wins until they leave it, and the prop shows again; `null` focuses none. The charts from data take it on a
+line, area, bar, scatter, combo or radar chart, and throw on the charts of a single mark, such as a pie, whose ids are
+its parts. [Dashed forecasts](/examples/line-dashed) sets it from buttons of its own.
+
 ## Series names
 
 A chart from data names each series by its field. To show another name, give the field as `{ field, label }` in `y`
 or `y2` of a line, area, bar or scatter chart, the `y` of a radar, or `lines`, `bars`, `y2Lines` and `y2Bars` of a
 combo chart. The label is what the legend, the tooltip and the default description show, and the axis title when it is
-the axis' only series. A field given by name stays the series' id, so `hidden: ['jobs']` still hides Background jobs
+the axis' only series; an axis has no other title unless `xAxis.label` or `yAxis.label` gives one. A field given by name stays the series' id, so `hidden: ['jobs']` still hides Background jobs
 below; a series read by an accessor goes by its label. See [Series named apart from their fields](/examples/line-labels).
 
 <GuideExample id="line-labels" />
@@ -57,8 +63,9 @@ below; a series read by an accessor goes by its label. See [Series named apart f
 
 `tooltip()` comes in two modes:
 
-- `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px. `text(label, x, y, row)` gets the label
-  of the mark hit, its x and y, and its row, so you can read more values from your own columns.
+- `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px, or a dot the pointer is inside.
+  `text(label, x, y, row)` gets the label of the mark hit, its x and y, and its row, so you can read more values from
+  your own columns.
 - `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x, under a crosshair.
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
 
@@ -82,9 +89,11 @@ crosshair and `onHover` at the point they step to, until the pointer moves again
 with that locale's separators, each to the precision it has without one. On a chart from data that is the ticks, the
 tooltip's values, bin edges, shares and the ends of a colour strip; in `plot()` it is the ticks of a linear or `log()`
 axis, the shares `arcs()` and `funnel()` write, the rings of `radar()` and the ends of a colour strip, while a
-`tooltip()` writes what its own functions return. Dates and a `format` you pass are left alone. Left out, ticks are written as `String` writes them,
-and the other numbers of a chart from data as in `'en-US'`. `update({ locale })` writes them again with no new data.
-See [Numbers in a locale](/examples/bar-locale).
+`tooltip()` writes what its own functions return. It writes dates too: the ticks of a time axis by the fields of
+their step, and on a chart from data the tooltip's titles and a bar chart's date categories. A `format` function you
+pass is left alone, and a `format` of `Intl.NumberFormatOptions` is written in the locale. Left out, ticks are written
+as `String` writes them, the other numbers of a chart from data as in `'en-US'`, and dates as they were before.
+`update({ locale })` writes them again with no new data. See [Numbers and dates in a locale](/examples/bar-locale).
 
 <GuideExample id="bar-locale" />
 
@@ -113,8 +122,19 @@ reaches it only when the view cannot move further. Without `zoom()` the chart ad
 scrolling; with it the chart takes `touch-action: pan-x pan-y`, so one finger still scrolls the page.
 
 The window shown is the `view` option, `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` in axis values.
-`onViewChange(view)` reports it after a gesture, never after `update()`. With `fit: 'window'` on the y axis, y fits
-what the x window shows.
+`onViewChange(view)` reports it after a gesture or a move of `follow`, never after `update()`. With `fit: 'window'` on
+the y axis, y fits what the x window shows.
+
+`follow()` in `use`, or `follow: true` on a line, area, scatter, candlestick or combo chart, keeps an x window on the
+newest data, as a chat log keeps to its last line: when new data comes while the window's right edge is at the newest
+x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one
+panned to the end again follows, and nothing moves while a pointer is pressed on the chart. An x with no window grows
+with the data as without it, and an x of text throws. Zoomed in on its newest readings, [Live updates](/examples/line-live)
+keeps to them. Given a `view` that ends at the newest x, a chart follows from the start:
+
+```js
+lineChart(el, { data: rows, zoom: true, view: { x: [40, 59] }, follow: true });
+```
 
 ## Brush
 
@@ -132,8 +152,8 @@ Drag across the chart to zoom into what you mark out, and double-click to see it
 
 ## Clicks and the pointer
 
-`onClick(hit, at)` gets what is within 20 px of a click on the plot, or `null`, and the axis values at the click. A
-click that ends a drag is not one. `selected: [{ id: 'API', rows: [3] }]` picks rows out: they stay at full strength
+`onClick(hit, at)` gets what is within 20 px of a click on the plot or a dot it is inside, or `null`, and the axis
+values at the click. A click that ends a drag is not one. `selected: [{ id: 'API', rows: [3] }]` picks rows out: they stay at full strength
 and, while nothing is focused, the other rows are drawn at `dim`. Bars and dots outline the rows picked. A line or an
 area is one shape, so picking any of its rows draws the whole of it at full strength.
 
@@ -168,8 +188,8 @@ corner.
   room. Each layout is a new frozen object and keeps converting by its own geometry.
 - `onHover(hover)` gets `{ px, py, hit }` as the pointer moves over the plot, and again when a zoom, new data or a resize
   changes what is under it at rest. `hit` is the one `onClick` gets, with the `px` and `py` it is anchored at, such as a
-  dot's centre; it is `null` with nothing within 20 px, and a line or an area answers no pointer. `onHover(null)` comes once
-  as the pointer leaves the plot or a drag starts.
+  dot's centre; it is `null` with nothing within 20 px and no dot the pointer is inside, and a line or an area answers
+  no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
 
 The first `onLayout` runs inside `plot()`, before you have the chart. To place something in `chart.overlay` from it, take
 the chart first and set it with `update()`, which calls it with the current layout:

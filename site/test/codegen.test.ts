@@ -702,6 +702,8 @@ if (el) {
     xAxis: { label: 'Seconds', domain: 'data' },
     yAxis: { label: 'Reading', domain: [0, 100] },
     colors: ['#0891b2'],
+    zoom: true,
+    follow: true,
   });`);
 
     expect(print('strip-plot')).toEqual([

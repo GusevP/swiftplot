@@ -89,7 +89,8 @@ type Context = { slots: { default?: OverlaySlot } };
 
 const flag = { type: [Boolean, Object], default: undefined };
 const bool = { type: Boolean, default: undefined };
-const base = {
+const choice = { type: [Boolean, String], default: undefined };
+const oneMark = {
   data: null,
   dataVersion: null,
   colors: null,
@@ -110,20 +111,26 @@ const base = {
   selected: null,
   pointer: null,
 };
-const axes = { xAxis: null, yAxis: null, grid: bool, zoom: flag, view: null };
+const base = { ...oneMark, focused: null };
+const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, view: null };
 const overlays = { rules: null, zones: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>, () => ({
   ...xy,
+  follow: bool,
   curve: null,
   fill: flag,
   errorBars: null,
   join: bool,
   cumulative: bool,
+  dash: null,
+  dashes: null,
+  dashFrom: null,
 })) as unknown as <D = undefined>(props: LineChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
+  follow: bool,
   curve: null,
   join: bool,
   stack: bool,
@@ -134,35 +141,40 @@ export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>,
   stack: bool,
   cumulative: bool,
   errorBars: null,
-  text: { type: [Boolean, Function], default: undefined },
+  text: { type: [Boolean, Function, Object], default: undefined },
   horizontal: bool,
+  color: null,
 })) as unknown as <D = undefined>(props: BarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
   ...xy,
+  follow: bool,
   r: null,
   alpha: null,
   ring: null,
   shape: null,
+  shapes: null,
   errorBars: null,
 })) as unknown as <D = undefined>(props: ScatterChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   label: null,
   value: null,
   inner: null,
   text: bool,
   sweep: null,
   center: null,
+  stroke: null,
+  strokeWidth: null,
 })) as unknown as <D = undefined>(props: PieChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const FunnelChart = /*#__PURE__*/ bind(funnelChart as Mount<FunnelProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   label: null,
   value: null,
   text: bool,
   fill: null,
 })) as unknown as <D = undefined>(props: FunnelChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const RadialBarChart = /*#__PURE__*/ bind(radialBarChart as Mount<RadialBarProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   label: null,
   value: null,
   max: null,
@@ -177,36 +189,37 @@ export const RadarChart = /*#__PURE__*/ bind(radarChart as Mount<RadarProps<unkn
   fill: null,
 })) as unknown as <D = undefined>(props: RadarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   x: null,
   y: null,
   value: null,
   color: null,
   xAxis: null,
   yAxis: null,
-  grid: bool,
+  grid: choice,
 })) as unknown as <D = undefined>(props: HeatmapChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<HistogramProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   ...axes,
   x: null,
   bins: null,
-  cumulative: { type: [Boolean, String], default: undefined },
+  cumulative: choice,
 })) as unknown as <D = undefined>(props: HistogramChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   x: null,
   y: null,
   fill: null,
   xAxis: null,
   yAxis: null,
-  grid: bool,
+  grid: choice,
 })) as unknown as <D = undefined>(props: BoxPlotChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const CandlestickChart = /*#__PURE__*/ bind(
   candlestickChart as Mount<CandlestickProps<unknown>>,
   () => ({
-    ...base,
+    ...oneMark,
     ...axes,
+    follow: bool,
     x: null,
     open: null,
     high: null,
@@ -220,6 +233,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   ...base,
   ...axes,
   ...overlays,
+  follow: bool,
   y2Axis: null,
   x: null,
   lines: null,
@@ -228,9 +242,12 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   y2Bars: null,
   stack: bool,
   cumulative: bool,
+  dash: null,
+  dashes: null,
+  dashFrom: null,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<unknown>>, () => ({
-  ...base,
+  ...oneMark,
   source: null,
   target: null,
   value: null,
@@ -238,12 +255,12 @@ export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<u
   text: bool,
 })) as unknown as <D = undefined>(props: SankeyChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const TreemapChart = /*#__PURE__*/ bind(treemapChart as Mount<TreemapProps>, () => ({
-  ...base,
+  ...oneMark,
   text: bool,
   shade: null,
 })) as unknown as (props: TreemapChartProps & HostProps, ctx?: Context) => VNode;
 export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstProps>, () => ({
-  ...base,
+  ...oneMark,
   text: bool,
   shade: null,
 })) as unknown as (props: SunburstChartProps & HostProps, ctx?: Context) => VNode;
@@ -254,17 +271,20 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   x: null,
   y: null,
   y2: null,
-  grid: bool,
+  grid: choice,
   valueAxis: null,
   frame: null,
   marks: null,
   use: null,
+  a11y: null,
+  table: null,
   description: null,
   locale: null,
   dim: null,
   theme: null,
   view: null,
   hidden: null,
+  focused: null,
   selected: null,
   pointer: null,
 })) as unknown as (props: PlotProps & HostProps, ctx?: Context) => VNode;

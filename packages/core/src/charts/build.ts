@@ -1,20 +1,25 @@
+import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
+import { follow } from '../features/follow.js';
 import { legend } from '../features/legend.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { time, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
-import type { Axis, Feature, Mark, Options } from '../types.js';
+import type { Axis, Feature, Options } from '../types.js';
 import {
   create,
   PASSED,
+  refuse,
   type Build,
   type Context,
   type ControllerProps,
   type EasyChart,
 } from './controller.js';
+import type { Built } from '../marks/common.js';
+import { formatter, numberOptions } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
 import type {
   AreaProps,
@@ -24,6 +29,7 @@ import type {
   BoxPlotProps,
   CandlestickProps,
   ComboProps,
+  Following,
   FunnelProps,
   HeatmapProps,
   HistogramProps,
@@ -56,12 +62,13 @@ export const sizeOf = (p: Base) =>
     dim: p.dim === false ? 1 : (p.dim ?? 0.3),
   });
 
-export const featuresOf = (p: Base & Pick<Axes, 'zoom'>, listed: number) => ({
+export const featuresOf = (p: Base & Pick<Axes, 'zoom'> & Following, listed: number) => ({
   tooltip: p.tooltip !== false,
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
   zoom: on(p.zoom),
+  follow: p.follow === true,
   animate: on(p.animate ?? true),
 });
 
@@ -72,10 +79,11 @@ export const install = (f: ReturnType<typeof featuresOf>, tip: Grouped): Feature
     f.table && tabled(tip),
     f.legend && legend(f.legend),
     f.zoom && zoom(f.zoom),
+    f.follow && follow(),
     f.animate && animate(f.animate),
   ].filter((x): x is Feature => !!x);
 
-const blank = (text: string, backdrop: boolean): Mark => ({
+const blank = (text: string, backdrop: boolean): Built => ({
   type: 'empty',
   ...(backdrop && { backdrop }),
   key: 'empty',
@@ -83,6 +91,7 @@ const blank = (text: string, backdrop: boolean): Mark => ({
   options: { text, backdrop },
   points: 0,
   channels: { x: [], y: [] },
+  places: [],
   prepare: ({ left, top, width, height }) => ({
     labels: [{ x: left + width / 2, y: top + height / 2, text, priority: Infinity }],
     paint() {},
@@ -100,60 +109,99 @@ const withEmpty =
     return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
   };
 
+/** An axis whose `format` given as options has been made a function. */
+export type Formatted<A> = A extends object ? Omit<A, 'format'> & { format?: (v: number) => string } : A;
 type Visible<P, K extends string> = P extends { [k in K]?: infer A }
-  ? { [k in K]?: Exclude<A, false> }
+  ? { [k in K]?: Formatted<Exclude<A, false>> }
   : unknown;
 /** Props as a builder gets them: an axis given as `false` arrives as `{}` and is hidden once built. */
 export type Shown<P> = P extends unknown
-  ? Omit<P, 'xAxis' | 'yAxis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'>
+  ? Omit<P, 'xAxis' | 'yAxis' | 'y2Axis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'> & Visible<P, 'y2Axis'>
   : never;
 
 const SHOWN = Object.freeze({});
+const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
 const withAxes =
-  <P extends ControllerProps>(build: Build<Shown<P>>): Build<P> =>
+  <P extends ControllerProps>(name: string, build: Build<Shown<P>>): Build<P> =>
   (p, context) => {
     const { xAxis, yAxis, grid } = p as Axes;
-    const b = build(
-      {
-        ...p,
-        ...(xAxis === false && { xAxis: SHOWN }),
-        ...(yAxis === false && { yAxis: SHOWN }),
-      } as Shown<P>,
-      context,
-    );
+    const shown: Record<string, unknown> = {
+      ...p,
+      ...(xAxis === false && { xAxis: SHOWN }),
+      ...(yAxis === false && { yAxis: SHOWN }),
+    };
+    const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
+    for (const k of optioned) {
+      const a = shown[k] as YAxisProps & { format: Intl.NumberFormatOptions };
+      shown[k] = { ...a, format: formatter(`${name}: ${k}.format`, a.format, p.locale, context.memo) };
+    }
+    const b = build(shown as Shown<P>, context);
+    for (const k of optioned) {
+      const a = b.options[k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2'];
+      if (a && ('utc' in a || 'categories' in a))
+        throw new Error(
+          `${name}: ${k}.format as options does not apply to ${'utc' in a ? 'dates' : 'categories'}. Pass a function.`,
+        );
+    }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
     const { y } = b.options;
     const rotate = xAxis ? xAxis.rotate : undefined;
     const x = b.options.x && rotate !== undefined ? { ...b.options.x, rotate } : b.options.x;
     return {
       ...b,
-      options: defined({ ...b.options, x: hide(x, xAxis === false), y: hide(y, yAxis === false), grid }),
+      options: defined({
+        ...b.options,
+        x: hide(x, xAxis === false),
+        y: hide(y, yAxis === false),
+        grid: gridChecked(grid),
+      }),
     };
   };
 
-export const linear = (a: YAxisProps | undefined, label: string): Axis =>
+/**
+ * An axis' name and title from the app's `label`: a string is both, `false` hides the title, and left out the axis
+ * is named `name` with no title, unless `own` says the name is a series' own label, which titles it.
+ */
+export const titleFrom = (
+  given: string | false | undefined,
+  name: string,
+  own = false,
+): Pick<Axis, 'label' | 'title'> =>
+  typeof given === 'string'
+    ? { label: given }
+    : { label: name, ...((given === false || !own) && !!name && { title: false as const }) };
+
+export const linear = (a: Formatted<YAxisProps> | undefined, name: string, own = false): Axis =>
   defined({
     domain: a?.domain ?? 'nice',
-    label: a?.label ?? label,
+    ...titleFrom(a?.label, name, own),
     step: a?.step,
     format: a?.format,
     fit: a?.fit,
   });
 
-export const dates = (a: XAxisProps | undefined, label: string, utc: boolean): Axis =>
-  time({
-    label: a?.label ?? label,
-    utc,
-    format: a?.format,
-    fit: a?.fit,
-    ...(Array.isArray(a?.domain) && { domain: a.domain }),
-    ...(a?.unit && { unit: a.unit, every: a.every }),
-  } as TimeOptions);
+export const dates = (a: Formatted<XAxisProps> | undefined, name: string, utc: boolean): Axis => {
+  const t = titleFrom(a?.label, name);
+  return {
+    ...time({
+      label: t.label,
+      utc,
+      format: a?.format,
+      fit: a?.fit,
+      ...(Array.isArray(a?.domain) && { domain: a.domain }),
+      ...(a?.unit && { unit: a.unit, every: a.every }),
+    } as TimeOptions),
+    ...t,
+  };
+};
 
 export const given = (p: object, k: string) => (p as Record<string, unknown>)[k] !== undefined;
 
+export const unfocused = (name: string) =>
+  `${name}: focused does not apply, as its ids are the parts of one mark`;
+
 export function noAxes(p: object, name: string) {
-  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom'])
+  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'follow'])
     if (given(p, k)) throw new Error(`${name}: ${k} does not apply, as there are no axes`);
 }
 
@@ -169,6 +217,7 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
     memo: (_name, _deps, make) => make(),
   };
   const b = build(p, context);
+  refuse(p, b);
   const passed = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
   );
@@ -204,8 +253,8 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
     : Later<K>
   : EasyChart<Kinds<D>[K]>;
 
-export function easyChart<K extends keyof Kinds<never>>(drawn: Build<Shown<Supplied<K>>>) {
-  const build = withEmpty(withAxes(drawn as never));
+export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
+  const build = withEmpty(withAxes(`${kind}Chart`, drawn as never));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
       create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,

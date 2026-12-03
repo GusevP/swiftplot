@@ -4,9 +4,20 @@ import { box } from '../marks/box.js';
 import { band } from '../scales/band.js';
 import { numberText } from '../text.js';
 import { bin, cumulate, fiveNumbers } from '../transforms.js';
-import { defined, easyChart, featuresOf, given, install, linear, sizeOf, type Shown } from './build.js';
+import {
+  defined,
+  easyChart,
+  featuresOf,
+  given,
+  install,
+  linear,
+  sizeOf,
+  titleFrom,
+  unfocused,
+  type Shown,
+} from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, formatNumber, namesOf, numbersIn } from './defaults.js';
+import { formatNumber, namesOf, numbersIn, oneColor } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
@@ -56,6 +67,8 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
   if (s.length)
     for (const k of ['y', 'label', 'value'])
       if (given(p, k)) throw new Error(`${HISTOGRAM}: use x for the values counted, not ${k}`);
+  if (given(p, 'follow')) throw new Error(`${HISTOGRAM}: follow does not apply to bins`);
+  const color = oneColor(HISTOGRAM, theme, p.colors, palette);
   const { bins: by } = p;
   const picked = memo(
     'fields',
@@ -79,10 +92,11 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     x: p.xAxis?.format ?? (picked && edgeFormat(picked.digits, p.locale)),
     y: p.yAxis?.format ?? number,
     number,
-    percent: (v: number) => (shares ? shares.format(v) : `${formatNumber(v * 100)}%`),
+    percent: (v: number) =>
+      shares ? shares.format(+formatNumber(v * 100) / 100) : `${formatNumber(v * 100)}%`,
   };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  ref.current = text;
+  const adopt = () => void (ref.current = text);
   // A bin's range, or for a running total its upper edge, then its count and, running, its share.
   const parts = (label: string, v: number, row: number) => {
     const { picked: shown, running: sums, total: all, share: shared, x, y, number, percent } = ref.current!;
@@ -124,7 +138,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
               label: 'count',
               ...picked.bins,
               ...(heights && { y2: heights }),
-              color: colorsFor(theme, p.colors, 1, palette)[0]!,
+              color,
               gap: 1,
             }),
           ]
@@ -132,8 +146,10 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     },
     features,
     text: said,
+    unfocused: unfocused(HISTOGRAM),
+    adopt,
     use: () => {
-      ref.current = text;
+      adopt();
       return install(features, said);
     },
   };
@@ -153,7 +169,7 @@ type Boxes = {
 
 const BOX_PLOT = 'boxPlotChart';
 
-function boxes<R>(s: Source<R>, props: BoxFields<R>): Boxes | undefined {
+function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Boxes | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, BOX_PLOT);
   if (!s.length) return undefined;
   const p: BoxFields<R> =
@@ -197,7 +213,7 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>): Boxes | undefined {
       if (group) group.push(values[i]!);
       else groups.set(g, [values[i]!]);
     }
-    const name = namesOf(by.kind, by.categories, [by.values], true);
+    const name = namesOf(by.kind, by.categories, [by.values], true, locale);
     categories = Array.from(groups.keys(), name);
   }
   return {
@@ -214,13 +230,15 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   if (s.length) {
     if (given(p, 'label') || given(p, 'value'))
       throw new Error(`${BOX_PLOT}: use x and y, not label and value`);
-    if (given(p, 'zoom')) throw new Error(`${BOX_PLOT}: zoom does not apply to boxes`);
+    for (const k of ['zoom', 'follow'])
+      if (given(p, k)) throw new Error(`${BOX_PLOT}: ${k} does not apply to boxes`);
   }
-  const picked = memo('fields', [s, p.x, p.y], () => boxes(s, p));
+  const color = oneColor(BOX_PLOT, theme, p.colors, palette);
+  const picked = memo('fields', [s, p.x, p.y, String(p.locale)], () => boxes(s, p, p.locale));
   const features = featuresOf({ ...p, zoom: false }, 1);
   const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  ref.current = text;
+  const adopt = () => void (ref.current = text);
   const said: Grouped = {
     mode: 'nearest',
     text: (label, _x, _y, row) => {
@@ -241,7 +259,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     options: {
       ...sizeOf(p),
       theme,
-      x: band({ label: p.xAxis?.label ?? picked?.x ?? '', categories: picked?.categories ?? [] }),
+      x: band({ ...titleFrom(p.xAxis?.label, picked?.x ?? ''), categories: picked?.categories ?? [] }),
       y: linear(p.yAxis, picked?.y ?? ''),
       marks: picked
         ? [
@@ -251,7 +269,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
                 label: picked.label,
                 x: picked.at,
                 ...picked.five,
-                color: colorsFor(theme, p.colors, 1, palette)[0]!,
+                color,
                 fill: p.fill,
               }),
             ),
@@ -260,12 +278,14 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     },
     features,
     text: said,
+    unfocused: unfocused(BOX_PLOT),
+    adopt,
     use: () => {
-      ref.current = text;
+      adopt();
       return install(features, said);
     },
   };
 };
 
-export const histogramChart = easyChart<'histogram'>(buildHistogram);
-export const boxPlotChart = easyChart<'boxPlot'>(buildBoxPlot);
+export const histogramChart = easyChart('histogram', buildHistogram);
+export const boxPlotChart = easyChart('boxPlot', buildBoxPlot);

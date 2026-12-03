@@ -31,7 +31,8 @@ The wrapper has `swiftplot` as a peer dependency, so install both. Vue 3.4 or la
 ## Your first chart
 
 Give the chart an array of row objects. With no other props it takes the first date field for x, draws one line for
-each number field left, and adds the axes, colours, a tooltip and, with two lines or more, a legend.
+each number field left, and adds the axes, colours, a tooltip and, with two lines or more, a legend. An axis gets a
+title only from you: `xAxis: { label: 'Day' }`, `yAxis: { label: 'Requests' }`.
 
 <GuideExample id="line-from-rows" />
 

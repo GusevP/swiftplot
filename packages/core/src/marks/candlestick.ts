@@ -66,7 +66,11 @@ export function candlestick(o: CandlestickOptions): Mark {
     row,
     color: inks[+falls(row)]!,
   });
-  const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
+  const answers = (
+    view: View,
+    bounded: () => Float64Array,
+    wickAt: (i: number, l: number, r: number, wick: number) => number,
+  ): Pick<Prepared, 'hit' | 'row'> => ({
     hit(px, py, reach) {
       const { dpr, left, top, width: plotWidth, height } = view;
       const [hx, hy] = [px * dpr, py * dpr];
@@ -86,15 +90,16 @@ export function candlestick(o: CandlestickOptions): Mark {
       const edges = bounded();
       const j = i * EDGES;
       const [l, r, high, low] = [edges[j]!, edges[j + 1]!, edges[j + 2]!, edges[j + 3]!];
-      const c = Math.round((l + r) / 2);
+      const wick = Math.max(1, Math.round(view.dpr));
+      const c = wickAt(i, l, r, wick);
       const at =
         inside(view, l, edges[j + 4]!, r, edges[j + 5]!) ??
-        inside(view, c, high, c + 1, Math.max(low, high + 1));
+        inside(view, c, high, c + wick, Math.max(low, high + 1));
       return at && { ...report(i, 0), ...at };
     },
   });
   return {
-    ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high]),
+    ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high], [x]),
     prepare(view) {
       const { ctx, dpr } = view;
       const edges = bounds(view);
@@ -133,7 +138,11 @@ export function candlestick(o: CandlestickOptions): Mark {
           draw(split.others, a * rest);
           draw(split.one, a);
         },
-        ...answers(view, () => edges),
+        ...answers(
+          view,
+          () => edges,
+          (_, l, r, wick) => Math.round((l + r - wick) / 2),
+        ),
       };
     },
     gl: {
@@ -165,7 +174,11 @@ export function candlestick(o: CandlestickOptions): Mark {
               });
             }
           },
-          ...answers(view, () => (edges ??= bounds(view))),
+          ...answers(
+            view,
+            () => (edges ??= bounds(view)),
+            (i, _, __, wick) => Math.round(view.ox + x[i]! * view.kx) - Math.floor(wick / 2),
+          ),
         };
       },
     },

@@ -4,9 +4,9 @@ import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
 import type { Mark, Options } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
+import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
 import type { Build } from './controller.js';
-import { colorsFor, namesOf, numbersIn } from './defaults.js';
+import { asChart, colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, SankeyProps, TreemapProps } from './types.js';
@@ -17,7 +17,8 @@ type SankeyInput = Base &
   Pick<SankeyProps<undefined>, 'blend' | 'text'> & { data?: unknown };
 type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array; rows: number[] };
 type TreeInput = Base & Pick<TreemapProps, 'data' | 'shade' | 'text'>;
-type Tree = TreeColumns & { branches: number; totals: Float64Array };
+/** tops names the branches that take a colour each: the roots, or the children of a lone root. */
+type Tree = TreeColumns & { tops: string[]; totals: Float64Array };
 
 const SANKEY = 'sankeyChart';
 
@@ -35,16 +36,7 @@ const formatTotal = (
 };
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
 
-/** Runs a step of the core, whose errors start with its own name, under the chart's. */
-function under<T>(name: string, step: () => T): T {
-  try {
-    return step();
-  } catch (e) {
-    throw new Error(`${name}: ${(e as Error).message.replace(/^\w+: /, '')}`, { cause: e });
-  }
-}
-
-function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
+function links<R>(s: Source<R>, p: LinkFields<R>, locale: SankeyInput['locale']): Links | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, SANKEY);
   if (!s.length) return undefined;
   if (s.shape)
@@ -80,6 +72,7 @@ function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
       categories,
       ends.filter(c => c.kind === kind).map(c => c.values),
       true,
+      locale,
     );
   const [source, target] = ends;
   const [sourceName, targetName] = [namer(source), namer(target)];
@@ -112,12 +105,14 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       if (given(p, k)) throw new Error(`${SANKEY}: use source, target and value, not ${k}`);
     noAxes(p, SANKEY);
   }
-  const picked = memo('fields', [s, p.source, p.target, p.value], () => links(s, p));
-  const colors = colorsFor(theme, p.colors, picked?.nodes.length ?? 0, palette);
+  const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
+    links(s, p, p.locale),
+  );
+  const colors = colorsFor(theme, p.colors, picked?.nodes ?? 0, palette);
   const marks = memo('marks', [picked, p.blend, hidden(p.text), ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
-    return under(SANKEY, () => [
+    return asChart(SANKEY, () => [
       sankey(
         defined({
           key: 'sankey',
@@ -136,7 +131,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   const features = featuresOf({ ...p, zoom: false }, 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale), locale: p.locale };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-  ref.current = shown;
+  const adopt = () => void (ref.current = shown);
   // A node's name and total, or a link's two ends and its value.
   const parts = (row: number) => {
     const now = ref.current!;
@@ -164,8 +159,10 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     text,
     // A link's row follows the nodes' rows; a node stands for no one row.
     rowOf: (_, row) => picked?.rows[row - picked.nodes.length],
+    unfocused: unfocused(SANKEY),
+    adopt,
     use: () => {
-      ref.current = shown;
+      adopt();
       return install(features, text);
     },
   };
@@ -173,7 +170,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
 
 function grown(data: TreeInput['data'], name: string): Tree | undefined {
   if (!data || !Object.keys(data).length) return undefined;
-  const tree = under(name, () => {
+  const tree = asChart(name, () => {
     const bad = (cause?: unknown) =>
       new Error('data must be a root { name, value, children } or a list of roots', { cause });
     try {
@@ -192,9 +189,10 @@ function grown(data: TreeInput['data'], name: string): Tree | undefined {
     if (leaf[i]) totals[i] = worth(value[i]!);
     if (parent[i]! >= 0) totals[parent[i]!]! += totals[i]!;
   }
-  const below = (at: number) => parent.filter(up => up === at).length;
+  const below = (at: number) => nodes.filter((_, i) => parent[i] === at);
   const roots = below(-1);
-  return { ...tree, totals, branches: roots > 1 ? roots : below(0) || 1 };
+  const children = roots.length === 1 ? below(0) : [];
+  return { ...tree, totals, tops: children.length ? children : roots };
 }
 
 function trees(
@@ -212,7 +210,7 @@ function trees(
           throw new Error(`${name}: ${k} does not apply, as data is a tree of { name, value, children }`);
       noAxes(p, name);
     }
-    const colors = colorsFor(theme, p.colors, tree?.branches ?? 0, palette);
+    const colors = colorsFor(theme, p.colors, tree?.tops ?? 0, palette);
     const marks = memo('marks', [tree, p.shade, hidden(p.text), ...colors], () => {
       if (!tree) return [];
       const { nodes, parent, value } = tree;
@@ -223,7 +221,7 @@ function trees(
     const features = featuresOf({ ...p, zoom: false }, 0);
     const shown = tree && { ...tree, number: numbersIn(p.locale), locale: p.locale };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-    ref.current = shown;
+    const adopt = () => void (ref.current = shown);
     const parts = (row: number) => {
       const { nodes, parent, totals } = ref.current!;
       const path: string[] = [];
@@ -245,16 +243,18 @@ function trees(
       options: { ...sizeOf(p), theme, frame, marks },
       features,
       text,
+      unfocused: unfocused(name),
+      adopt,
       use: () => {
-        ref.current = shown;
+        adopt();
         return install(features, text);
       },
     };
   };
 }
 
-export const sankeyChart = easyChart<'sankey'>(sankeyBuild);
+export const sankeyChart = easyChart('sankey', sankeyBuild);
 export const treemapBuild = trees('treemap', 'blank', treemap);
 export const sunburstBuild = trees('sunburst', 'polar', sunburst);
-export const treemapChart = easyChart<'treemap'>(treemapBuild);
-export const sunburstChart = easyChart<'sunburst'>(sunburstBuild);
+export const treemapChart = easyChart('treemap', treemapBuild);
+export const sunburstChart = easyChart('sunburst', sunburstBuild);

@@ -33,8 +33,10 @@ and the same on every easy chart, returns the `plot()` options the chart would u
 no element and runs in Node; with the `'auto'` theme it gives no theme and the light palette. `mount(el, options)`
 takes the `plot()` options and returns `{ update(options), destroy(), overlay, chart }`, as an easy chart does: an
 update sends the core only the options that changed, comparing marks by key, type and options and `theme` by identity,
-and leaves `view`, `hidden`, `selected` and `pointer` alone unless given. `use` is read once, and `theme` also
-takes `'auto'`, the default, `'light'` and `'dark'`, as on an easy chart. `equal(a, b)`, which `mount` compares with, takes plain objects and arrays by value, cycles
+and leaves `view`, `hidden`, `selected`, `pointer` and `focused` alone unless given. `use` is read once, so a
+feature that must change later is a prop: `a11y` and `table` take the tooltip's options, as `a11y(tip)` and
+`table(tip)` do, and a new tip of the same mode keeps the chart. `theme` also takes `'auto'`, the default,
+`'light'` and `'dark'`, as on an easy chart. `equal(a, b)`, which `mount` compares with, takes plain objects and arrays by value, cycles
 included, and anything else, such as typed arrays, functions and `Date`s, by identity; `plain(v)` tells whether `v` is
 a plain object or array.
 
@@ -45,7 +47,7 @@ a chart, or a validator checking one before it is drawn. The whole schema takes 
 `chart` being the easy chart's name without `Chart`; `#/$defs/line`, and the same for each kind, is the props of
 that chart alone. It holds what JSON can say: data as rows, columns, numbers or pairs, or a tree for `treemap` and
 `sunburst`, fields by name, and the settings of the axes, zoom, the legend, rules and zones. It leaves out what JSON
-cannot say, accessors, `format` and every callback, `Date`s and typed arrays, and with them `view`, `selected`,
+cannot say, accessors, `format` and `text` as functions and every callback, `Date`s and typed arrays, and with them `view`, `selected`,
 `pointer`, `dataVersion` and a heatmap's `color`. A prop it does not list is an error.
 
 ```js
@@ -109,7 +111,10 @@ switch of [Histogram](/examples/histogram).
 `text: true` on `barChart` writes each bar's value over it, in its axis's `format`, else in the `locale`. A stack gets
 one label, the net sum of its shown series. A function makes the text from the value and the row's index in `data`,
 `(value, source) => string`, `source` being `undefined` for a stack or a cumulative bar with no row, and an empty
-string writes none. Where two labels would overlap, the one of the smaller value is left out. In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis and
+string writes none; `Intl.NumberFormatOptions` write the value in the `locale`, else in en-US. Where two labels would
+overlap, the one of the smaller value is left out. A label written inside a bar is white on a dark colour and the light
+theme's text, `#444`, on a light one, judged on the bar's own colour as painted; so are the labels inside a slice, a
+funnel stage, a treemap cell and a sunburst ring. In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis and
 the grid are hidden; its Stack switch shows one total a quarter:
 
 ```js
@@ -139,6 +144,62 @@ names the values by the categories. See
 barChart(el, { data: rows, horizontal: true, text: true });
 ```
 
+## Dashes, glyphs and a colour per bar
+
+`dash` on `lineChart`, and on the lines of `comboChart`, dashes every line: lengths of dash and gap in CSS pixels,
+with round caps, so `[0, 6]` is dots. `dashes` gives each line its own, as `colors` takes colours: a list in order,
+or an object by series id, a line left out taking `dash`. `dashFrom` draws every line solid where x is below a value
+and dashed where it is above, in its dash or else `[6, 6]`; it takes an x as a rule does, a date, a number or a
+category. A dashed line's legend swatch is dashed. `plot()` takes the same as `line({ dash, dashFrom })`.
+[Dashed forecasts](/examples/line-dashed) dashes three series from today on, each its own way:
+
+```js
+lineChart(el, {
+  data: days,
+  x: 'date',
+  dashes: { web: [8, 4], jobs: [0, 6] },
+  dashFrom: new Date(Date.UTC(2026, 10, 20)),
+});
+```
+
+`shape` on `scatterChart` draws every dot as a `'circle'`, `'square'`, `'triangle'` or `'star'`, its corners on
+the circle of radius `r`, and `shapes` gives a glyph per series the same two ways as `dashes`. The legend shows the
+glyph. `plot()` takes it as `dots({ shape })`. In [A glyph per cohort, a colour per arm](/examples/scatter-shapes) the
+glyph tells the cohort and the colour the arm, both given by series id:
+
+```js
+scatterChart(el, {
+  data: rows,
+  x: 'baseline',
+  y: 'change',
+  series: 'group',
+  shapes: { 'A control': 'circle', 'A treated': 'circle', 'B control': 'triangle', 'B treated': 'triangle' },
+  colors: { 'A control': '#0891b2', 'A treated': '#2563eb', 'B control': '#0891b2', 'B treated': '#2563eb' },
+});
+```
+
+`color` on `barChart` gives each bar a colour of its own in place of its series': the name of a field of CSS colours,
+or `(row, index) => string`. It takes one `y`, and no `y2`, `series` or `stack`; a row without one keeps the
+series' colour, and nothing is added to the legend. `plot()` takes it as `bar({ colors })`, a colour per row.
+[A colour per bar](/examples/bar-colours) colours each site by the arm it ran, from a field of colours:
+
+```js
+barChart(el, { data: rows, x: 'site', y: 'response', color: 'colour' });
+```
+
+## Strokes
+
+`stroke`, a CSS colour, and `strokeWidth`, 1 px unless given, outline each slice of `arcs()` and `pieChart`. A slice
+coloured `'none'` is then an outline alone, in the legend too, as Outline does in
+[Pie and donut](/examples/pie-donut). On `area()` they draw the top edge and a band's lower edge, never the sides or a
+flat baseline, as Edges does in [A line with its range band](/examples/line-band). `ticks({ width })` draws ticks that
+many pixels wide, 1 by default.
+
+```js
+pieChart(el, { data: rows, stroke: '#94a3b8', colors: { Other: 'none' } });
+plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke: color })] });
+```
+
 ## Axes
 
 `x`, `y` and `y2` are linear unless you say otherwise:
@@ -160,6 +221,32 @@ barChart(el, { data: rows, horizontal: true, text: true });
 On a linear axis `step` puts ticks on multiples of a value and `format` writes their labels. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
 [scales reference](/reference/scales) lists every option.
+
+An easy chart's `format` also takes `Intl.NumberFormatOptions`, written in the `locale`, else in en-US, for the ticks,
+the tooltip, the live region and the table; a log axis and a histogram's bin edges take them too, and an axis of dates
+or categories throws on them. They are JSON, so a spec can carry a currency:
+
+```js
+barChart(el, {
+  data: rows,
+  locale: 'de-DE',
+  yAxis: { label: 'Revenue', format: { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 } },
+});
+```
+
+`locale` writes dates too: a time axis's ticks by the fields of their step, the tooltip's titles and a bar chart's date
+categories, in that locale, on `plot()` as on an easy chart. A `format` you pass still wins, and with no `locale` dates
+are written as before. [Numbers and dates in a locale](/examples/bar-locale) writes its months, its ticks and the values
+on its bars, given as `text: { maximumFractionDigits: 0 }`, in the locale picked.
+
+An axis has a title only where you give one: `label` on `plot()`'s axes; on an easy chart `xAxis.label`,
+`yAxis.label` and `y2Axis.label`, or a single y series given as `{ field, label }`. Left out, the axis has no title
+and its plot grows into that room, while the description, the tooltip and the table still name it by its field.
+`label: false` hides a title and keeps that name; on `plot()`, `title: false` on an axis does the same.
+
+`grid` takes `'x'` for the vertical lines at the x ticks, `'y'` for the horizontal ones at the y ticks, or `'both'`;
+`true`, the default, draws the lines of the value axis, y or on bars lying down x, and another string throws. The Grid
+switch of [A glyph per cohort, a colour per arm](/examples/scatter-shapes) shows each.
 
 `rotate` on `x`, on any scale, turns the tick text of the bottom axis by -90 to 90 degrees, each label ending at its
 tick; another value throws. The labels are turned before they are thinned, so names too wide to stand side by side can all

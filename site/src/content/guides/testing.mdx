@@ -35,7 +35,8 @@ test('the chart names both series', () => {
 ## What to assert on
 
 - **The legend**: an entry per series, each a button with `aria-pressed`, `false` while the series is hidden.
-- **The axis text**: tick labels and axis titles are text in the chart's element, in the `locale` given.
+- **The axis text**: tick labels and axis titles are text in the chart's element, in the `locale` given. An axis has a
+  title only where `label` gives one.
 - **The label**: the one element with an `aria-label` outside `aria-hidden` carries the `description`.
 - **The live region**: the plot is the element with `role="group"`. A key on it puts the point's text in the
   `[aria-live]` element, a line per child, the same text the tooltip shows and a screen reader reads:
@@ -83,7 +84,17 @@ and the shape there with its row on a chart drawn a shape per row (a line answer
 
 Colours, shapes, WebGL and an exported PNG need a canvas, so test them in a real browser: Vitest's browser mode or
 Playwright, as swiftplot's own tests do. [`toBlob`](/reference/to-blob) rejects in jsdom with
-`toBlob: this window has no 2D canvas to draw on`.
+`toBlob: this window has no 2D canvas to draw on`. Before reading pixels or taking a screenshot, `await
+whenSettled(chart)` from `swiftplot`, which resolves once the entrance or the move under way has ended, or give the
+chart `animate: false`:
+
+```ts
+import { whenSettled } from 'swiftplot';
+
+const chart = lineChart(el, { data: rows });
+await whenSettled(chart);
+const pixels = el.querySelector('canvas')!.getContext('2d')!.getImageData(0, 0, 1, 1).data;
+```
 
 ## Where to go next
 

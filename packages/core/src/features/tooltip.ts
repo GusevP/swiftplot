@@ -19,7 +19,7 @@ export type TooltipOptions =
     }
   /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
   | {
-      /** Shows what is nearest the pointer, within 20 CSS pixels. */
+      /** Shows what is nearest the pointer, within 20 CSS pixels, or a dot the pointer is inside. */
       mode: 'nearest';
       /** The tooltip's text, from the label of the mark or part hit, its x and y, and its row. */
       text: (label: string, x: number, y: number, row?: number) => string;
@@ -55,7 +55,7 @@ export const grouping = (t: TooltipOptions): Grouped =>
         mode: 'x',
         title: x => t.title(x),
         value: (y, axis, label) => t.value(y, axis, label),
-        ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+        snap: x => t.snap?.(x) ?? x,
       }
     : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) };
 

@@ -60,12 +60,60 @@ describe('schema.json', () => {
     );
   });
 
+  test('takes the axis of the grid lines from 0.9', () => {
+    for (const kind of ['line', 'bar', 'heatmap', 'boxPlot'])
+      expect(at(`$defs/${kind}/properties/grid/anyOf`)).toEqual([
+        { enum: ['x', 'y', 'both'] },
+        { type: 'boolean' },
+      ]);
+  });
+
+  test("takes a pie's outline from 0.9", () => {
+    expect(at('$defs/pie/properties/stroke')).toMatchObject({ type: 'string' });
+    expect(at('$defs/pie/properties/strokeWidth')).toMatchObject({ type: 'number' });
+    expect(at('$defs/funnel/properties')).not.toHaveProperty('stroke');
+  });
+
+  test('takes colours, dashes and glyphs per series from 0.9', () => {
+    const byId = { type: 'object', additionalProperties: { type: 'string' } };
+    for (const kind of ['line', 'combo', 'scatter', 'pie', 'radar', 'sankey', 'treemap'])
+      expect(at(`$defs/${kind}/properties/colors/anyOf/1`)).toMatchObject(byId);
+    for (const kind of ['heatmap', 'histogram', 'boxPlot', 'candlestick'])
+      expect(at(`$defs/${kind}/properties/colors`)).toMatchObject({ type: 'array' });
+    for (const kind of ['line', 'combo'])
+      expect(Object.keys(at(`$defs/${kind}/properties`))).toEqual(
+        expect.arrayContaining(['dash', 'dashes', 'dashFrom']),
+      );
+    expect(at('$defs/area/properties')).not.toHaveProperty('dash');
+    expect(at('$defs/scatter/properties/shapes/anyOf/0/items')).toEqual({
+      enum: ['circle', 'square', 'triangle', 'star'],
+    });
+  });
+
+  test('takes a colour per bar as a field name on bar only', () => {
+    const colorOf = (kind: string) =>
+      (at(`$defs/${kind}/anyOf`) as { properties: Record<string, unknown> }[]).map(s => s.properties.color);
+    // Rows and columns name a field; numbers and pairs have none.
+    expect(colorOf('bar')).toEqual([
+      expect.objectContaining({ type: 'string' }),
+      expect.objectContaining({ type: 'string' }),
+      undefined,
+      undefined,
+    ]);
+    for (const kind of ['line', 'area', 'scatter', 'combo']) {
+      expect(at(`$defs/${kind}/properties`)).not.toHaveProperty('color');
+      expect(colorOf(kind).filter(Boolean)).toEqual([]);
+    }
+  });
+
   test('holds the props added in 0.8', () => {
     expect(at('$defs/line/properties/yAxis/anyOf/0')).toEqual({ const: false });
     expect(at('$defs/heatmap/properties/xAxis/anyOf/0')).toEqual({ const: false });
-    expect(at('$defs/heatmap/properties/grid')).toMatchObject({ type: 'boolean' });
+    expect(at('$defs/heatmap/properties/grid')).toMatchObject({
+      anyOf: expect.arrayContaining([{ type: 'boolean' }]),
+    });
     expect(at('$defs/pie/properties')).not.toHaveProperty('grid');
-    expect(at('$defs/bar/properties/text')).toMatchObject({ type: 'boolean' });
+    expect(at('$defs/bar/properties/text/anyOf/0')).toMatchObject({ type: 'boolean' });
     expect(at('$defs/combo/properties')).not.toHaveProperty('text');
     expect(at('$defs/bar/properties/horizontal')).toMatchObject({ type: 'boolean' });
     expect(at('$defs/combo/properties')).not.toHaveProperty('horizontal');
@@ -85,7 +133,7 @@ describe('schema.json', () => {
   test('the generator leaves out what has no JSON form: accessors, callbacks, dates, typed arrays', () => {
     expect(() => generate(files, `${list}onClick line\n`)).toThrow('schema: line.onClick has no JSON form');
     expect(at('$defs/line/anyOf/0/properties/x')).toMatchObject({ type: 'string' });
-    expect(at('$defs/line/properties/yAxis/anyOf/1/properties')).not.toHaveProperty('format');
+    expect(at('$defs/line/properties/yAxis/anyOf/1/properties/format')).toMatchObject({ type: 'object' });
     expect(at('$defs/line/properties/zones/items/anyOf/0/properties/x/prefixItems/0')).toEqual({
       anyOf: [{ type: 'string' }, { type: 'number' }],
     });

@@ -79,10 +79,11 @@ export type Prepared = {
   morph?(t: number): void;
   /**
    * px, py and max are CSS pixels relative to the chart. A mark hit anywhere on its shape, not
-   * at a point, reports `max` as its distance, so a point within reach wins over it.
+   * at a point, reports `max` as its distance, so a point within reach wins over it. A dot the
+   * pointer is inside reports the distance to its centre, past `max` too, and `inside: true`.
    */
-  hit?(px: number, py: number, max: number): Hit | null;
-  /** Row i as hit() reports it, at distance 0, with px and py a CSS pixel inside its shape; null where hit() never gives it. */
+  hit?(px: number, py: number, max: number): (Hit & { inside?: boolean }) | null;
+  /** Row i as hit() reports it, at distance 0, with px and py a CSS pixel inside its shape; null where hit() never gives it, and for a dot centred outside the plot. */
   row?(i: number): Placed | null;
 };
 
@@ -103,6 +104,19 @@ export type GlLayer = {
  */
 export type Sample = { y1: number; y2: number; band?: boolean; value?: number };
 
+/** The glyph of a dot: a circle, or a square, triangle or star with its corners on that circle. */
+export type DotShape = 'circle' | 'square' | 'triangle' | 'star';
+
+/** A legend swatch drawn other than as a filled square. */
+export type Swatch = {
+  /** An outline in this CSS colour, round the mark's colour or round nothing where that is `'none'`. */
+  outline?: string;
+  /** A line dashed in this pattern, as `line({ dash })` takes it; dotted where every dash is 0. */
+  dash?: number[];
+  /** A dot's glyph, filled in the mark's colour. */
+  shape?: DotShape;
+};
+
 export type Mark = {
   /** Names the implementation, e.g. 'line'. */
   type: string;
@@ -122,6 +136,12 @@ export type Mark = {
   points: number;
   /** Columns the 'nice' domains are computed from. */
   channels: { x: Col[]; y: Col[] };
+  /**
+   * Where the rows stand along x, the only columns follow() reads: `channels.x` can reach past them, as a candle's
+   * half width or an error bar's ends do. A mark that stands at no x, as a level error bar or a rule does, gives none.
+   * `channels.x` when left out.
+   */
+  places?: Col[];
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.
@@ -172,7 +192,9 @@ export type Mark = {
    * The named parts of a mark that draws several, such as slices, in row order. A legend lists
    * these in place of the mark's own label, and pointing at one focuses that row.
    */
-  entries?: { label: string; color: string }[];
+  entries?: { label: string; color: string; swatch?: Swatch }[];
+  /** How a legend draws the mark's swatch, where its colour alone does not show it. */
+  swatch?: Swatch;
   /** paint() draws the mark as one shape and ignores a row, so selecting any of its rows draws it whole. */
   oneShape?: true;
   /**
@@ -195,8 +217,10 @@ export type Axis = {
    * fixes that end and fits the other, as `[0, 'nice']`, on a linear axis only.
    */
   domain: [number, number] | [number, 'nice' | 'data'] | ['nice' | 'data', number] | 'nice' | 'data';
-  /** The axis title; an empty string shows none. */
+  /** The axis' name, in the chart's description, tooltip and table, and its title; an empty string names none. */
   label: string;
+  /** `false` draws no title and keeps no room for one, while `label` still names the axis. */
+  title?: false;
   /** Draws no ticks, tick text, title or grid lines for this axis, which places the marks as it would shown; the label still names it in the chart's description. @default false */
   hidden?: boolean;
   /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick; on x only. @default 0 */
@@ -205,14 +229,15 @@ export type Axis = {
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
-   * called; the room there is for ticks; and the chart's text for a number, for an axis with no `format` of its
-   * own. It runs again whenever that room may have changed.
+   * called; the room there is for ticks; the chart's text for a number, for an axis with no `format` of its
+   * own; and the chart's `locale`. It runs again whenever that room may have changed.
    */
   scale?(
     axis: Axis,
     extent: () => [number, number],
     room?: Room,
     number?: (value: number) => string,
+    locale?: string | readonly string[],
   ): Resolved;
   /**
    * Which marks the extent is taken from: those shown (the default), or all of them, hidden or not.
@@ -254,13 +279,21 @@ export type Layout = {
   /** A pixel as a real value. */
   readonly xValue?: (px: number) => number;
   readonly yValue?: (px: number, axis?: 'y' | 'y2') => number;
+  /**
+   * Only with frame 'polar': the centre of the plot rectangle and half its shorter side, the circle a pie, radial bars
+   * and a sunburst fill. A radar draws inside it, its rim smaller by the room its spoke names take.
+   */
+  readonly cx?: number;
+  readonly cy?: number;
+  readonly r?: number;
 };
 export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: readonly Readonly<Tick>[] };
 
 /**
- * The user's pointer, and the nearest thing within 20 px of it or null. px and py are the pointer in CSS
- * pixels relative to the chart; the hit is the one onClick gets, in real values, and its own px and py
- * are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values, not pixels.
+ * The user's pointer, and the nearest thing within 20 px of it or a dot it is inside, or null. px and py are
+ * the pointer in CSS pixels relative to the chart; the hit is the one onClick gets, in real values, and its own
+ * px and py are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values,
+ * not pixels.
  */
 export type Hover = { px: number; py: number; hit: (Hit & { mark: Mark; px: number; py: number }) | null };
 
@@ -288,8 +321,11 @@ export type Options = {
      */
     align?: 'zero';
   };
-  /** Draws the grid lines of `y`, or of `x` when `valueAxis` is 'x'; the tick marks of `x` stay either way. @default true */
-  grid?: boolean;
+  /**
+   * Which grid lines to draw: 'x' at the x ticks, 'y' at the y ticks, 'both', `true` those of the value axis (`y`, or `x` when
+   * `valueAxis` is 'x'), `false` none; another string throws. A hidden axis draws none of its own. The tick marks of `x` stay either way. @default true
+   */
+  grid?: boolean | 'x' | 'y' | 'both';
   /** The axis the values run along: with 'x', as for lying bars, the grid lines stand at the x ticks and the description names x by y. @default 'y' */
   valueAxis?: 'x' | 'y';
   /**
@@ -309,9 +345,10 @@ export type Options = {
    */
   description?: string;
   /**
-   * The locale numbers are written in, as `Intl.NumberFormat` takes it: the ticks of a linear or log() axis, the shares
-   * arcs() and funnel() write, the rings of radar() and the ends of a legend's colour strip. Dates and an axis's own
-   * `format` are left as they are. Left out, they are written as `String` writes them, and shares as a whole percent.
+   * The locale numbers and dates are written in, as `Intl` takes it: the ticks of a linear, log() or time() axis, the
+   * shares arcs() and funnel() write, the rings of radar() and the ends of a legend's colour strip. An axis's own
+   * `format` is left as it is. Left out, numbers are written as `String` writes them, shares as a whole percent and
+   * dates with English month names and a 24-hour clock.
    */
   locale?: string | readonly string[];
   /** Opacity multiplier for every other group while one is focused. @default 1 */
@@ -334,8 +371,14 @@ export type Options = {
   /** Called with the hidden ids once a feature has changed them; never for update(). */
   onHiddenChange?(hidden: string[]): void;
   /**
+   * The series drawn on top at full strength, and every other at `dim`, by the id `hidden` uses, while the
+   * pointer and the legend focus nothing: one they focus wins until they leave it. null, an id no shown mark
+   * has, and a `dim` of 1 dim nothing.
+   */
+  focused?: string | null;
+  /**
    * Rows the app has picked out, by the id `hidden` uses: drawn at full strength, and every other row
-   * at `dim`, while nothing is focused. Bars and dots outline them; a mark drawn as one shape, such as
+   * at `dim`, while the pointer and the legend focus nothing. Bars and dots outline them; a mark drawn as one shape, such as
    * a line or an area, is drawn whole, and other marks draw the rows without an outline. Unknown ids
    * and rows are ignored. A translucent row is drawn over its dimmed copy, so it shows a little
    * stronger than when focused.
@@ -343,8 +386,8 @@ export type Options = {
   selected?: { id: string; rows: number[] }[] | null;
   /**
    * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of
-   * it, or null, and the values at the click, y2 among them when there is a second axis. A hit's y is
-   * on its mark's own axis. While it is set, the cursor is a pointer over a hit.
+   * it or a dot it is inside, or null, and the values at the click, y2 among them when there is a
+   * second axis. A hit's y is on its mark's own axis. While it is set, the cursor is a pointer over a hit.
    */
   onClick?(hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }): void;
   /**
@@ -448,6 +491,8 @@ export type Internals = {
   yAxis(mark: Mark): 'y' | 'y2';
   /** The window shown on each axis, in the marks' space; y2 only when there is a second axis. */
   view(): { x: Span; y: Span; y2?: Span };
+  /** Whether the app's view or a gesture holds a window on this axis, which stays put as the domain grows, even one as wide as the domain. */
+  windowed(axis: 'x' | 'y' | 'y2'): boolean;
   /** The whole domain on each axis: the widest window propose() shows. */
   domain(): { x: Span; y: Span; y2?: Span };
   /**

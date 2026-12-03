@@ -1,3 +1,4 @@
+import { siteColors } from '../codegen/index';
 import { plants } from './data/plants';
 import { example } from './define';
 import { omit } from './tree';
@@ -16,6 +17,7 @@ export default example({
     y: 'leaf',
     series: 'kind',
     alpha: 0.8,
+    colors: { fern: siteColors[0]!, ivy: siteColors[1]!, palm: siteColors[2]! },
     xAxis: { label: 'Height (cm)' },
     yAxis: { label: 'Leaf length (cm)' },
   },
@@ -30,7 +32,8 @@ export default example({
     },
   ],
   notes: [
-    'series names the column that splits the rows into groups, each drawn in the next colour and listed in the legend.',
+    'series names the column that splits the rows into groups, each listed in the legend.',
+    'colors takes an object by series id, here the kind, so a kind keeps its colour whatever order the rows come in; a list gives the colours in the order the groups first appear.',
     'Point at a dot or a legend entry and the other groups fade; click an entry to hide its group.',
     'The plants are made up for this page.',
   ],

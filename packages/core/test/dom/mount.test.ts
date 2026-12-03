@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { band, legend, line, plot, toBlob } from '../../src/index.js';
+import { band, dots, legend, light, line, plot, time, toBlob, whenSettled } from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -21,6 +21,7 @@ import {
   sunburstChart,
   treemapChart,
 } from '../../src/charts/index.js';
+import { timeTitle } from '../../src/charts/defaults.js';
 import { errors } from './errors.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -118,6 +119,33 @@ test('plot() is made, updated and destroyed without a canvas', () => {
   expect(seen).toEqual([]);
 });
 
+test('a dashed line and one dashed from an x are made and updated without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  const dashed = (n: number) => [
+    line({ label: 'a', x: [0, 1, n], y: [0, 1, n], color: 'red', dash: [4, 4] }),
+    line({ label: 'b', x: [0, 1, n], y: [1, 0, n], color: 'blue', dashFrom: 0.5 }),
+  ];
+  const c = plot(el, { ...SIZE, marks: dashed(2), use: [legend()] });
+  c.update({ marks: dashed(3) });
+  expect(el.querySelector<HTMLElement>('span > span')!.style.borderBottom).toContain('dashed');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('glyph dots are made and updated without a canvas, and the legend shows the glyph', () => {
+  const seen = errors();
+  const el = host();
+  const shaped = (n: number) => [
+    dots({ label: 'a', x: [0, 1, n], y: [0, 1, n], r: [3, 3, 3], color: 'red', shape: 'star' }),
+  ];
+  const c = plot(el, { ...SIZE, marks: shaped(2), use: [legend()] });
+  c.update({ marks: shaped(3) });
+  expect(el.querySelector<HTMLElement>('span > span')!.style.clipPath).toContain('polygon(');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('a two-series line chart lists its series and shows its ticks', () => {
   const el = host();
   lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'] });
@@ -164,9 +192,65 @@ test('the data table opens and lists the rows', () => {
   ]);
 });
 
+test('mount() given a11y and table props writes the live region and the table', () => {
+  const seen = errors();
+  const el = host();
+  const tip = { mode: 'x', title: String, value: (y: number) => `=${y}` } as const;
+  const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
+  const c = mount(el, { ...SIZE, marks, a11y: tip, table: { tip, x: 'n' } });
+  el.querySelector('[role=group]')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+  );
+  expect(el.querySelector('[aria-live]')!.textContent).toBe('0a: =2');
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const rows = [...el.querySelectorAll('tr')].map(r => [...r.children].map(c => c.textContent));
+  expect(rows).toEqual([
+    ['n', 'a'],
+    ['0', '=2'],
+    ['1', '=3'],
+  ]);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('toBlob rejects by name, without waiting for an encoder that never answers', async () => {
   const chart = lineChart(host(), { ...SIZE, data: ramp(3) });
   await expect(toBlob(chart)).rejects.toThrow('toBlob: this window has no 2D canvas to draw on');
+});
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'no context from getContext',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    },
+  ],
+] as const)(
+  'with %s whenSettled resolves at once for an animated chart and rejects one with no room',
+  async (_, given) => {
+    given();
+    await expect(whenSettled(lineChart(host(), { ...SIZE, data: ramp(3) }))).resolves.toBeUndefined();
+    await expect(whenSettled(lineChart(host(), { data: ramp(3) }))).rejects.toThrow(
+      /^whenSettled: the chart has no room to draw$/,
+    );
+  },
+);
+
+test('with a 2D context from a canvas mock whenSettled resolves at once for a chart drawn without animate', async () => {
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
+  const mock: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+    apply: () => mock,
+    construct: () => mock,
+    set: () => true,
+  });
+  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+  await expect(
+    whenSettled(lineChart(host(), { ...SIZE, data: ramp(3), animate: false })),
+  ).resolves.toBeUndefined();
 });
 
 test('onLayout is called with the given size', () => {
@@ -181,12 +265,117 @@ test('with CanvasRenderingContext2D but no context from getContext the chart is 
   vi.stubGlobal('CanvasRenderingContext2D', class {});
   const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   const el = host();
-  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'] });
+  const onLayout = vi.fn();
+  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'], onLayout });
   expect(get).toHaveBeenCalled();
   expect(series(el)).toEqual(['a', 'b']);
+  expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
   c.destroy();
   expect(seen).toEqual([]);
 });
+
+test('without a canvas, a host sized by its inline style takes that size', () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const onLayout = vi.fn();
+  lineChart(el, { data: ramp(5), x: 'x', y: ['a'], animate: false, onLayout });
+  expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
+});
+
+test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
+  const mock: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+    apply: () => mock,
+    construct: () => mock,
+    set: () => true,
+  });
+  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const onLayout = vi.fn();
+  lineChart(el, { data: ramp(5), x: 'x', y: ['a'], animate: false, onLayout });
+  expect(get).toHaveBeenCalledWith('2d');
+  expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
+});
+
+const [DARK, WHITE] = [
+  ['rgb(68, 68, 68)', '#444'],
+  ['rgb(255, 255, 255)', '#fff'],
+];
+// What a label inside a bar or slice of each colour is written in, '' for the theme's text.
+test.each([
+  [
+    'no canvas',
+    false,
+    undefined,
+    { '#fde68a': WHITE, 'rgba(253, 230, 138, 0.5)': WHITE, none: WHITE, transparent: WHITE },
+  ],
+  // The theme's '#fff' comes back as given, which rgba() cannot read, so no colour can be judged.
+  [
+    'a canvas mock that keeps the colours it is given',
+    true,
+    undefined,
+    { '#fde68a': WHITE, 'rgba(253, 230, 138, 0.5)': WHITE, none: [''], transparent: WHITE },
+  ],
+  // As under vitest-canvas-mock, which gives back '#rrggbb': a hex is judged, and no pixel is read for the rest.
+  [
+    'a canvas mock and a surface it can read',
+    true,
+    { ...light, surface: '#ffffff' },
+    { '#fde68a': DARK, 'rgba(253, 230, 138, 0.5)': WHITE, none: [''], transparent: WHITE },
+  ],
+])(
+  'with %s, labels inside bars and slices take the ink a stand-in for a canvas lets them',
+  (_, mocked, theme, want) => {
+    if (mocked) {
+      // As vitest-canvas-mock does: a colour it cannot parse leaves the one before, and it has no pixels to read.
+      class Context {
+        kept = '#000000';
+        get fillStyle() {
+          return this.kept;
+        }
+        set fillStyle(v: string) {
+          if (v !== 'none') this.kept = v;
+        }
+        get strokeStyle() {
+          return this.kept;
+        }
+        set strokeStyle(v: string) {
+          this.fillStyle = v;
+        }
+      }
+      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context
+      const mock: any = new Proxy(new Context(), {
+        get: (target, k, me) =>
+          k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
+      });
+      // oxlint-disable-next-line typescript/no-explicit-any -- as above
+      const rest: any = new Proxy(function () {}, {
+        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
+        apply: () => rest,
+        construct: () => rest,
+      });
+      vi.stubGlobal('CanvasRenderingContext2D', Context);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+    }
+    const inks = (el: HTMLElement) =>
+      [...el.querySelectorAll('div')]
+        .filter(d => !d.children.length && d.style.lineHeight && d.style.position === 'absolute')
+        .map(d => d.style.color);
+    for (const [color, ink] of Object.entries(want)) {
+      const common = { ...SIZE, data: fruit(), text: true, colors: [color], theme, animate: false } as const;
+      const bars = host();
+      barChart(bars, { ...common, x: 'name', y: 'visits', horizontal: true });
+      const pie = host();
+      pieChart(pie, { ...common, value: 'visits', label: 'name' });
+      const seen = [...inks(bars), ...inks(pie)];
+      expect(seen.length).toBeGreaterThan(0);
+      expect([color, seen.filter(s => !ink.includes(s))]).toEqual([color, []]);
+    }
+  },
+);
 
 test('a click between sankey nodes names no link, as no ribbon can be tested', () => {
   const onClick = vi.fn();
@@ -259,6 +448,39 @@ test('without requestAnimationFrame a wheel zooms the view', () => {
   expect(seen).toEqual([]);
 });
 
+test('without requestAnimationFrame follow moves the window a task after the data update, and an app echoing the view keeps the new data', async () => {
+  const { dom, el } = still();
+  const seen = errors(dom);
+  const upTo = (last: number) => Array.from({ length: last + 1 }, (_, x) => ({ x, a: x % 2 }));
+  const onViewChange = vi.fn((view: { x: [number, number] }) => c.update({ view }));
+  const c = lineChart(el, {
+    ...SIZE,
+    data: upTo(10),
+    zoom: true,
+    follow: true,
+    view: { x: [5, 10] },
+    onViewChange,
+  });
+  const task = () => new Promise(r => setTimeout(r));
+  c.update({ data: upTo(12) });
+  expect(onViewChange).not.toHaveBeenCalled();
+  await task();
+  c.update({ data: upTo(14) });
+  await task();
+  expect(onViewChange.mock.calls.map(([v]) => v.x)).toEqual([
+    [7, 12],
+    [9, 14],
+  ]);
+  expect(text(el)).toContain('14');
+  c.update({ follow: false });
+  c.update({ data: upTo(16) });
+  await task();
+  expect(onViewChange).toHaveBeenCalledTimes(2);
+  expect(text(el)).toMatch(/^91011121314/);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('with no canvas and no document.fonts the chart mounts and lays its labels out by the estimate', () => {
   expect('fonts' in document).toBe(false);
   const onLayout = vi.fn();
@@ -272,4 +494,45 @@ test('with no canvas and no document.fonts the chart mounts and lays its labels 
   });
   expect(onLayout.mock.lastCall![0].margin.left).toBe(14 + 12 * 7);
   expect(errored).toEqual([]);
+});
+
+test('a local-time chart with a locale writes its ticks and titles in the zone it is made in, after one made in another zone', () => {
+  const was = process.env.TZ;
+  const t = Date.UTC(2026, 0, 2, 0, 0);
+  const inZone = <T>(zone: string, f: () => T) => {
+    process.env.TZ = zone;
+    return f();
+  };
+  const axis = time({ label: '', utc: false });
+  const ticks = () =>
+    axis.scale!(axis, () => [t, t + 9e6], undefined, undefined, 'en-US').ticks.map(k => k.label);
+  const title = () => timeTitle([[t]], false, false, 'en-US')(t);
+  const table = () => {
+    const el = host();
+    lineChart(el, {
+      ...SIZE,
+      data: [
+        { x: new Date(t), y: 1 },
+        { x: new Date(t + 9e6), y: 2 },
+      ],
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      locale: 'en-US',
+      table: true,
+    });
+    el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    return el.querySelector('tbody tr')!.children[0]!.textContent;
+  };
+  try {
+    expect(inZone('UTC', ticks)).toEqual(expect.arrayContaining(['Jan 2', '1:00 AM']));
+    expect(inZone('America/Los_Angeles', ticks)).toEqual(expect.arrayContaining(['4:00 PM', '5:00 PM']));
+    expect(inZone('UTC', title)).toBe('Jan 2, 2026');
+    expect(inZone('America/Los_Angeles', title)).toBe('Jan 1, 2026, 04:00 PM');
+    expect(inZone('UTC', table)).toBe('Jan 2, 2026, 12:00 AM');
+    expect(inZone('America/Los_Angeles', table)).toBe('Jan 1, 2026, 04:00 PM');
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
 });

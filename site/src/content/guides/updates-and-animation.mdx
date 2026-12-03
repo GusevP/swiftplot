@@ -104,14 +104,16 @@ data changes, bars move to their new values row for row, but only if every mark 
 or removed, and the chart repaints fast enough. Otherwise the whole chart cross-fades, bars included.
 
 Nothing animates for a resize, with reduced motion, in a hidden tab, or while updates arrive less than `duration` ms
-apart. Marks drawn with WebGL, which large data switches to, take part in the first paint but change at once on an
-update.
+apart, and an entrance under way when the tab is hidden ends on its last frame. Marks drawn with WebGL, which large data
+switches to, take part in the first paint but change at once on an update. `await whenSettled(chart)` waits until the
+animation under way has ended, for code that captures the page or reads its pixels: [Export](/guides/export#before-another-tool-captures-the-page).
 
 ## Live data
 
 A timer that gives the chart new data is an update like any other. Here a `lineChart` gets a reading every second and
 the oldest one drops off; its `animate` prop adds the feature. The code starts the timer when the chart mounts and
-stops it when the chart goes away. Turn Animate off and each update shows at once.
+stops it when the chart goes away. Turn Animate off and each update shows at once. Zoom in on the newest readings and
+`follow: true` keeps the window on them as they arrive; turn Follow off and they run on past it.
 
 <GuideExample id="line-live" />
 

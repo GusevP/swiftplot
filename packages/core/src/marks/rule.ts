@@ -1,4 +1,5 @@
 import type { Col, Label, Mark, Prepared } from '../types.js';
+import type { Built } from './common.js';
 
 /** A line across the whole plot at each x or each y value, over the data and never a series. */
 export type RuleOptions = {
@@ -35,6 +36,7 @@ export function rule(o: RuleOptions): Mark {
     options: o,
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     // It paints nothing on a canvas: as a backdrop it holds no mark off the WebGL layer and fits no domain.
     backdrop: true,
     prepare({ dpr, ox, kx, oy, ky, left, top, width: w, height: h, font }) {
@@ -75,7 +77,7 @@ export function rule(o: RuleOptions): Mark {
       }
       return { labels, rules, paint() {} };
     },
-  };
+  } satisfies Built;
 }
 
 /** A band across the whole plot between two x or two y values, under the data and never a series. */
@@ -115,6 +117,7 @@ export function zone(o: ZoneOptions): Mark {
     options: o,
     points: 0,
     channels: { x: [], y: [] },
+    places: [],
     backdrop: true,
     prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width, height, font }) {
       const edges = (a: number, b: number, lo: number, hi: number) => {
@@ -139,5 +142,5 @@ export function zone(o: ZoneOptions): Mark {
         },
       };
     },
-  };
+  } satisfies Built;
 }

@@ -16,9 +16,11 @@ import lineBand from './line-band';
 import lineLabels from './line-labels';
 import keyboardTable from './keyboard-table';
 import barLocale from './bar-locale';
+import barColours from './bar-colours';
 import pieCenter from './pie-center';
 import pieSweep from './pie-sweep';
 import scatterGroups from './scatter-groups';
+import scatterShapes from './scatter-shapes';
 import axisTicks from './axis-ticks';
 import barGrouped from './bar-grouped';
 import boxPlot from './box-plot';
@@ -84,12 +86,14 @@ export const examples = registry([
   barLocale,
   barErrorBars,
   barLabels,
+  barColours,
   barHorizontal,
   barRotated,
   comboStacked,
   scatterLarge,
   bubbles,
   scatterGroups,
+  scatterShapes,
   pieDonut,
   pieSweep,
   pieCenter,

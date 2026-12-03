@@ -7,6 +7,7 @@ import {
   light,
   line,
   toBlob,
+  whenSettled,
   zoom,
   type ChartRef,
   type Feature,
@@ -32,10 +33,12 @@ import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import shipped from '../styles.css?raw';
+import { said } from '../../core/test/keyboard.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
   BarChart,
   BoxPlotChart,
+  ComboChart,
   HeatmapChart,
   HistogramChart,
   LineChart,
@@ -150,11 +153,13 @@ test('class, style and id go to the host only, and changing them calls no update
   const { mount: chart, calls } = fake<Props>();
   const cls = ref('a');
   const data = [1];
+  const sized = ref<{ width?: number; style?: object }>({});
   const r = mount(bind(chart, declared), () => ({
     data,
     class: cls.value,
-    style: { color: 'red' },
     id: 'c',
+    width: sized.value.width,
+    style: { color: 'red', ...sized.value.style },
   }));
   expect([r.el.className, r.el.style.color, r.el.id]).toEqual(['a', 'red', 'c']);
   expect(calls.create[0]!.props).toStrictEqual({ data });
@@ -162,6 +167,15 @@ test('class, style and id go to the host only, and changing them calls no update
   await nextTick();
   expect(r.el.className).toBe('b');
   expect(calls.update).toEqual([]);
+  for (const s of [
+    { width: 300 },
+    { width: 300, style: { height: '50px' } },
+    { width: 300, style: { color: 'blue', height: '50px' } },
+  ]) {
+    sized.value = s;
+    await nextTick();
+  }
+  expect(calls.update).toStrictEqual([{}, {}]);
 });
 
 test("the chart gets the app's own array, not a proxy, and a re-render with the same ref sends nothing", async () => {
@@ -293,6 +307,52 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('follow reaches a LineChart: as data arrives v-model:view moves to the new end', async () => {
+  const view = ref<{ x: number[] }>({ x: [5, 10] });
+  const last = ref(10);
+  mount(LineChart, () => ({
+    data: Array.from({ length: last.value + 1 }, (_, x) => ({ x, a: 0.5 })),
+    width: 100,
+    height: 100,
+    ...look,
+    zoom: true,
+    follow: true,
+    view: view.value,
+    'onUpdate:view': (v: { x: number[] }) => (view.value = v),
+  }));
+  last.value = 12;
+  await settle();
+  expect(view.value.x).toEqual([7, 12]);
+});
+
+test('focused reaches the chart as a LineChart prop and a Plot option, and null clears it', async () => {
+  const data = Array.from({ length: 11 }, (_, x) => ({ x, a: x / 10, b: 1 - x / 10 }));
+  const focused = ref<string | null | undefined>();
+  const chart = () => ({
+    data,
+    y: ['a', 'b'],
+    width: 300,
+    height: 200,
+    animate: false,
+    focused: focused.value,
+  });
+  const shot = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
+  const plain = shot(mount(LineChart, chart).el);
+  focused.value = 'a';
+  const r = mount(LineChart, chart);
+  expect(shot(r.el)).not.toBe(plain);
+  focused.value = null;
+  await nextTick();
+  expect(shot(r.el)).toBe(plain);
+  const marks = [
+    line({ x: [0, 1], y: [0, 1], color: '#ff0000', width: 4, label: 'a' }),
+    line({ x: [0, 1], y: [1, 0], color: '#0000ff', width: 4, label: 'b' }),
+  ];
+  const plot = (lit?: string) =>
+    mount(Plot, () => ({ width: 100, height: 100, dim: 0.3, marks, focused: lit })).el;
+  expect(shot(plot('a'))).not.toBe(shot(plot()));
+});
+
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(
@@ -351,6 +411,53 @@ test('grid reaches the chart on every component with axes and Plot, and an absen
   }
 });
 
+test("grid='x' reaches every component with axes and Plot as a string, and a bare grid is true", () => {
+  const sized = { width: 100, height: 100, margin: ZERO, animate: false, legend: false };
+  const charts: [Component, Record<string, unknown>][] = [
+    [LineChart, { data: rows(() => 0.9), yAxis: { domain: [0, 1] } }],
+    [HistogramChart, { data: [1, 9, 9, 9, 9, 9, 9, 9] }],
+    [
+      BoxPlotChart,
+      {
+        data: [1, 2, 3, 4, 5].flatMap(v => [
+          { g: 'a', v },
+          { g: 'b', v: v / 2 },
+        ]),
+        x: 'g',
+        y: 'v',
+      },
+    ],
+    [
+      HeatmapChart,
+      {
+        data: [
+          { x: 'a', y: 'p', v: 1 },
+          { x: 'b', y: 'p', v: 2 },
+          { x: 'b', y: 'q', v: 3 },
+        ],
+      },
+    ],
+    [
+      Plot,
+      { y: { domain: [0, 1], label: '' }, marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })] },
+    ],
+  ];
+  const isGrid = (p: number[]) => String(p) === '229,229,229,255';
+  const down = (el: HTMLElement) =>
+    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(isGrid).length;
+  const across = (el: HTMLElement) =>
+    Array.from({ length: 100 }, (_, x) => pixel(el, x, 1)).filter(isGrid).length;
+  const warnings = vi.spyOn(console, 'warn');
+  onTestFinished(() => warnings.mockRestore());
+  for (const [chart, props] of charts) {
+    const x = mount(chart, () => ({ ...props, ...sized, grid: 'x' })).el;
+    expect(across(x)).toBeGreaterThan(0);
+    const bare = mount(chart, () => ({ ...props, ...sized, grid: '' })).el;
+    expect([across(bare), down(bare) > 0]).toEqual([0, true]);
+  }
+  expect(warnings).not.toHaveBeenCalled();
+});
+
 test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', async () => {
   const group = (el: HTMLElement) => el.querySelector('[role=group]');
   const on = ref<boolean | undefined>(false);
@@ -372,6 +479,42 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
     use: [a11y({ mode: 'x', title: String, value: String })],
   }));
   expect(group(p.el)).not.toBeNull();
+});
+
+test('a Plot given new inline a11y and table tips keeps its chart and zoom, and reads the new text', async () => {
+  let made = 0;
+  const count: Feature = () => (made++, { destroy() {} });
+  const onViewChange = vi.fn();
+  const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
+  const p = ref('p');
+  const r = mount(Plot, () => {
+    const at = p.value;
+    const tip = { mode: 'x', title: (x: number) => `${at}${x}`, value: (y: number) => `${at}${y}` } as const;
+    return {
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      marks,
+      use: [zoom(), count],
+      'onUpdate:view': onViewChange,
+      a11y: tip,
+      table: { tip, label: 'Rows' },
+    };
+  });
+  wheel(r.el, 50, 50, -300, { ctrlKey: true });
+  await twoFrames();
+  const zoomed = onViewChange.mock.calls.length;
+  expect(zoomed).toBeGreaterThan(0);
+  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  p.value = 'q';
+  await nextTick();
+  await twoFrames();
+  expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
+  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
+  r.el
+    .querySelector('[role=group]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
 });
 
 test('table reaches the chart as a LineChart prop', async () => {
@@ -407,7 +550,7 @@ test('horizontal reaches the chart as a BarChart prop, and false stands the bars
   expect(r.el.textContent).not.toContain(help);
 });
 
-test('text reaches the chart as a BarChart prop: a bare attribute is true, and a function arrives uncalled', async () => {
+test('text reaches the chart as a BarChart prop: a bare attribute is true, a function arrives uncalled, and options write the value', async () => {
   const text = ref<unknown>('');
   const r = mount(BarChart, () => ({
     data: [{ c: 'a', v: 3 }],
@@ -425,9 +568,35 @@ test('text reaches the chart as a BarChart prop: a bare attribute is true, and a
   text.value = (v: number) => `n=${v}`;
   await nextTick();
   expect(r.el.textContent).toContain('n=3');
+  text.value = { style: 'currency', currency: 'USD' };
+  await nextTick();
+  expect(r.el.textContent).toContain('$3.00');
   text.value = undefined;
   await nextTick();
   expect(r.el.textContent).not.toContain('3');
+});
+
+test("an axis label reaches the chart, and false hides the title a series' label gives", async () => {
+  const yAxis = ref<{ label: string | false } | undefined>(undefined);
+  const r = mount(LineChart, () => ({
+    data: [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+    ],
+    x: 'x',
+    y: { field: 'a', label: 'Apples' },
+    width: 300,
+    height: 200,
+    animate: false,
+    yAxis: yAxis.value,
+  }));
+  expect(r.el.textContent).toContain('Apples');
+  yAxis.value = { label: false };
+  await nextTick();
+  expect(r.el.textContent).not.toContain('Apples');
+  yAxis.value = { label: 'Up' };
+  await nextTick();
+  expect(r.el.textContent).toContain('Up');
 });
 
 test('a LineChart follows the class dark on the root with no prop change', async () => {
@@ -959,6 +1128,84 @@ test('bind(lineChart) writes empty while it has no data', async () => {
   expect(r.el.textContent).not.toContain('No data');
 });
 
+test('PieChart takes stroke and strokeWidth as props, and outlines its slices with them', async () => {
+  const stroke = ref<string>();
+  const pie = mount(PieChart, () => ({
+    data: [1, 1],
+    width: 100,
+    height: 100,
+    margin: { top: 10, right: 10, bottom: 10, left: 10 },
+    colors: ['none', '#0000ff'],
+    legend: false,
+    animate: false,
+    text: false,
+    stroke: stroke.value,
+    strokeWidth: 2,
+  }));
+  expect(pixel(pie.el, 89, 50)[3]).toBe(0);
+  stroke.value = '#ff0000';
+  await nextTick();
+  expect(red(pixel(pie.el, 89, 50))).toBe(true);
+  expect(pie.el.querySelector('[stroke], [stroke-width], [strokewidth]')).toBeNull();
+});
+
+test("BarChart takes color as a prop and redraws each bar in its row's colour", async () => {
+  const inked = ref(false);
+  const data = [
+    { c: 'a', v: 1, ink: '#0000ff' },
+    { c: 'b', v: 1, ink: '#00ff00' },
+  ];
+  const bars = mount(BarChart, () => ({
+    data: inked.value ? data : data.map(({ c, v }) => ({ c, v })),
+    x: 'c',
+    y: 'v',
+    width: 100,
+    height: 100,
+    legend: false,
+    ...look,
+    ...(inked.value && { color: 'ink' }),
+  }));
+  expect(red(pixel(bars.el, 25, 95))).toBe(true);
+  inked.value = true;
+  await nextTick();
+  expect([pixel(bars.el, 25, 95), pixel(bars.el, 75, 95)]).toEqual([
+    [0, 0, 255, 255],
+    [0, 255, 0, 255],
+  ]);
+  expect(bars.el.querySelector('[color]')).toBeNull();
+});
+
+test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes, and redraw with them', async () => {
+  const data = rows(x => x / 10);
+  const lined = ref<Record<string, unknown>>({});
+  const shaped = ref<Record<string, unknown>>({});
+  const box = { data, width: 100, height: 100, legend: false, ...look };
+  const charts = [
+    mount(LineChart, () => ({ ...box, x: 'x', y: 'a', ...lined.value })),
+    mount(ComboChart, () => ({ ...box, x: 'x', lines: 'a', ...lined.value })),
+  ];
+  const dots = mount(ScatterChart, () => ({ ...box, x: 'x', y: 'a', r: 4, ...shaped.value }));
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  const plain = urls();
+  lined.value = { dash: [2, 6] };
+  await nextTick();
+  const dashed = urls();
+  expect(dashed.map((u, i) => u !== plain[i])).toEqual([true, true]);
+  lined.value = { dashes: { a: [2, 6] } };
+  await nextTick();
+  expect(urls()).toEqual(dashed);
+  lined.value = { dashFrom: 5 };
+  await nextTick();
+  expect(urls().map((u, i) => u !== plain[i] && u !== dashed[i])).toEqual([true, true]);
+  const round = canvasOf(dots.el).toDataURL();
+  shaped.value = { shapes: { a: 'square' } };
+  await nextTick();
+  expect(canvasOf(dots.el).toDataURL()).not.toBe(round);
+  charts.push(dots);
+  for (const c of charts)
+    expect(c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes]')).toBeNull();
+});
+
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
   const parts = (a: number, b: number) => [
     { page: 'one', visits: a },
@@ -1421,14 +1668,171 @@ test('replacing a throwing y accessor alone recovers the chart; a change of @cli
 test('going back to the last drawn props after a failed update sends an empty update; bad B, good A, bad B reports twice', async () => {
   const { chart, calls } = failingOnB<Props>();
   const onError = vi.fn();
-  const label = ref('A');
-  mount(bind(chart, declared), () => ({ label: label.value, onError }));
-  for (const l of ['B', 'A', 'B']) {
-    label.value = l;
+  const state = ref<Props>({ label: 'A', width: 100 });
+  mount(bind(chart, declared), () => ({ ...state.value, onError }));
+  for (const next of [
+    { label: 'B', width: 100 },
+    { label: 'A', width: 200 },
+    { label: 'B', width: 200 },
+  ]) {
+    state.value = next;
     await nextTick();
   }
-  expect(calls.update).toEqual([{ label: 'B' }, {}, { label: 'B' }]);
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}, { label: 'B' }]);
   expect(onError).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  ['a first mount', [{ label: 'A', width: 100 }], []],
+  [
+    'an unchanged rerender',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [],
+  ],
+  [
+    'a resize alone',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200 },
+    ],
+    [{}],
+  ],
+  [
+    'a height resize alone',
+    [
+      { label: 'A', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{}],
+  ],
+  [
+    'a prop update',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 100 },
+    ],
+    [{ label: 'C' }],
+  ],
+  [
+    'a prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'C', width: 200 },
+    ],
+    [{ label: 'C' }, {}],
+  ],
+  [
+    'a failing prop update with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 200 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a listener alone with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'A', width: 200, onClick: () => {} },
+    ],
+    [{ onClick: expect.any(Function) }, {}],
+  ],
+  [
+    'a held render with a resize',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'B', width: 200, onClick: () => {} },
+    ],
+    [{ label: 'B' }, { onClick: expect.any(Function) }, {}],
+  ],
+  [
+    'a return to the last good props',
+    [
+      { label: 'A', width: 100 },
+      { label: 'B', width: 100 },
+      { label: 'A', width: 100 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+  [
+    'a return to the last good props with a resize',
+    [
+      { label: 'A', height: 100 },
+      { label: 'B', height: 100 },
+      { label: 'A', height: 50 },
+    ],
+    [{ label: 'B' }, {}],
+  ],
+] as const)('%s sends an empty update at most once', async (_, renders, updates) => {
+  const { chart, calls } = failingOnB<Props>();
+  const onError = vi.fn();
+  const state = ref<Record<string, unknown>>(renders[0]);
+  mount(bind(chart, declared), () => ({ ...state.value, onError }));
+  for (const next of renders.slice(1)) {
+    state.value = next;
+    await nextTick();
+  }
+  expect(calls.update).toStrictEqual(updates);
+});
+
+test('a return to the last good props with a resize whose empty update throws is tried once and goes to @error', async () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind<Props>((el, props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  }, declared);
+  const onError = vi.fn();
+  const state = ref({ label: 'A', width: 100 });
+  mount(Chart, () => ({ ...state.value, onError }));
+  for (const next of [
+    { label: 'B', width: 100 },
+    { label: 'A', width: 200 },
+    { label: 'A', width: 200 },
+  ]) {
+    state.value = next;
+    await nextTick();
+  }
+  expect(calls.update).toStrictEqual([{ label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['B', 'size']);
+});
+
+test('a resize whose update throws is tried once and goes to @error, after a failed prop update too', async () => {
+  const { chart, calls } = failingOnB<Props>();
+  const sized = new Error('size');
+  const Chart = bind<Props>((el, props) => {
+    const c = chart(el, props);
+    return {
+      ...c,
+      update(partial: Partial<Props>) {
+        c.update(partial);
+        if (!Object.keys(partial).length) throw sized;
+      },
+    };
+  }, declared);
+  const onError = vi.fn();
+  const state = ref({ label: 'a', width: 100 });
+  mount(Chart, () => ({ ...state.value, onError }));
+  state.value = { label: 'b', width: 200 };
+  await nextTick();
+  state.value = { label: 'c', width: 200 };
+  await nextTick();
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}, { label: 'c' }]);
+  expect(onError.mock.calls).toStrictEqual([[sized]]);
+  state.value = { label: 'B', width: 300 };
+  await nextTick();
+  expect(calls.update).toStrictEqual([{ label: 'b' }, {}, { label: 'c' }, { label: 'B' }, {}]);
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['size', 'B', 'size']);
 });
 
 test('Plot draws a pie and its legend', () => {
@@ -2228,6 +2632,39 @@ test("an easy chart's template ref stays one object across a data update and a l
   expect(swatchAt(el, await decode(await before))).not.toEqual([255, 0, 0, 255]);
 });
 
+test('whenSettled of a template ref waits on the chart a legend toggle rebuilds meanwhile, and rejects with none mounted', async () => {
+  const at = shallowRef<ChartRef | null>(null);
+  await expect(whenSettled(at.value)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+  const legend = ref(false);
+  const r = mount(LineChart, () => ({
+    ref: at,
+    data: two,
+    x: 'x',
+    y: ['a', 'b'],
+    width: 300,
+    height: 200,
+    colors: ['#ff0000', '#0000ff'],
+    legend: legend.value,
+  }));
+  await nextTick();
+  const picture = () => {
+    const canvas = r.el.querySelector('canvas')!;
+    return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.join();
+  };
+  const waiting = whenSettled(at.value);
+  legend.value = true;
+  await nextTick();
+  const entering = picture();
+  await waiting;
+  const settled = picture();
+  expect(settled).not.toBe(entering);
+  await new Promise(done => setTimeout(done, 400));
+  expect(picture()).toBe(settled);
+  const kept = at.value;
+  r.unmount();
+  await expect(whenSettled(kept)).rejects.toThrow(/^whenSettled: no chart is mounted$/);
+});
+
 test('with no chart mounted toBlob rejects by name: before mount, after unmount, and for an object kept past unmount', async () => {
   const at = shallowRef<ChartRef | null>(null);
   await expect(toBlob(at.value)).rejects.toThrow(/^toBlob: no chart is mounted$/);
@@ -2294,4 +2731,26 @@ test('a first mount that fails into @error leaves a ref that rejects as not moun
   await nextTick();
   expect(at.value).toBe(first);
   expect(red((await decode(await toBlob(first, { scale: 1 }))).at(50, 50))).toBe(true);
+});
+
+test('a slot of a pie receives the centre and radius of its circle, and a Plot with axes none', async () => {
+  const circle: Draw = ({ layout }) => h('i', [layout.cx, layout.cy, layout.r].join(' '));
+  const margin = ref<object>();
+  const pie = slotted(
+    PieChart,
+    () => ({ width: 200, height: 101, legend: false, animate: false, data: [1, 2], margin: margin.value }),
+    () => ({ default: circle }),
+  );
+  await nextTick();
+  expect(text(pie.el)).toBe('100 50.5 42.5');
+  margin.value = { left: 30 };
+  await nextTick();
+  expect(text(pie.el)).toBe('111 50.5 42.5');
+  const flat = slotted(
+    Plot,
+    () => ({ ...plotted, marks: dot() }),
+    () => ({ default: circle }),
+  );
+  await nextTick();
+  expect(text(flat.el)).toBe('  ');
 });

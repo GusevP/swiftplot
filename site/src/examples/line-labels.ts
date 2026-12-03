@@ -29,8 +29,8 @@ export default example({
     },
   ],
   notes: [
-    'A series given as { field, label } is drawn from field and named label in the legend, the tooltip and the axis title.',
-    'hidden and the series\' keys go by the field name, so hidden: ["jobs"] hides Background jobs; colors go by position.',
+    'A series given as { field, label } is drawn from field and named label in the legend and the tooltip, and titles the y axis when it is the only series there.',
+    'hidden and the series\' keys go by the field name, so hidden: ["jobs"] hides Background jobs; colors go by position, or by that name as an object.',
     'Labels off leaves y out: the series are guessed and named by their fields.',
   ],
 });
