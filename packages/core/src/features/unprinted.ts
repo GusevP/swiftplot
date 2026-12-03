@@ -30,7 +30,14 @@ export function nextFrame(win: Window, paint: () => void): (() => void) | undefi
   return cancel;
 }
 
-/** Runs now what nextFrame() queued in this window. */
-export const flushFrames = (win: object) => {
-  for (const run of queued.get(win) ?? []) run();
+/** Runs now what nextFrame() queued in this window; one that throws is reported as its frame would have, not to the caller. */
+export const flushFrames = (win: Window) => {
+  for (const run of queued.get(win) ?? [])
+    try {
+      run();
+    } catch (e) {
+      win.setTimeout(() => {
+        throw e;
+      });
+    }
 };

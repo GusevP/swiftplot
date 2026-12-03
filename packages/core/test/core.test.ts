@@ -15691,6 +15691,37 @@ test('whenSettled right after a wheel zoom resolves on the zoomed picture, with 
   expect(sameImage(imageOf(settled.el), imageOf(framed.el))).toBe(true);
 });
 
+test("whenSettled reports a queued repaint's throw to the window, its own chart's too, and runs the other repaints", async () => {
+  fakeClock();
+  const errors: unknown[] = [];
+  const failed = (e: ErrorEvent) => (e.preventDefault(), errors.push(e.error));
+  addEventListener('error', failed);
+  onTestFinished(() => removeEventListener('error', failed));
+  const thrown = new Error('onViewChange failed');
+  const target = windowed({ marks: [column(0.8)] });
+  const failing = windowed({
+    marks: [column(0.8)],
+    use: [zoom()],
+    onViewChange: () => {
+      throw thrown;
+    },
+  });
+  const other = windowed({ marks: [column(0.8)], use: [zoom()] });
+  const before = other.internals.view().x;
+  wheel(failing.el, 30, 50, -100, { ctrlKey: true });
+  wheel(other.el, 30, 50, -100, { ctrlKey: true });
+  await whenSettled(target.chart);
+  expect(other.internals.view().x).not.toEqual(before);
+  await new Promise(done => setTimeout(done));
+  expect(errors).toEqual([thrown]);
+  wheel(failing.el, 30, 50, -100, { ctrlKey: true });
+  await whenSettled(failing.chart);
+  await new Promise(done => setTimeout(done));
+  expect(errors).toEqual([thrown, thrown]);
+  vi.advanceTimersByTime(20);
+  expect(errors).toHaveLength(2);
+});
+
 test('whenSettled partway through an entrance leaves the frame on screen, on the canvas and on WebGL', async () => {
   fakeClock();
   const el = host();
