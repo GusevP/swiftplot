@@ -14,13 +14,14 @@ import {
   sizeOf,
   titleFrom,
   unfocused,
+  type Formatted,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
 import { DAY, namesOf, numbersIn, oneColor, spacing } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
-import type { Axes, Base, CandlestickProps, Following } from './types.js';
+import type { Axes, Base, CandlestickProps, Following, XAxisProps } from './types.js';
 
 const NAME = 'candlestickChart';
 const PRICES = ['open', 'high', 'low', 'close'] as const;
@@ -92,7 +93,7 @@ function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | 
 
 function xAxis(
   { kind, label, lone, categories }: Picked,
-  a: Exclude<Axes['xAxis'], false>,
+  a: Formatted<XAxisProps> | undefined,
   utc: boolean,
 ): Axis {
   if (categories || kind !== 'number')
@@ -167,4 +168,4 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
   };
 };
 
-export const candlestickChart = easyChart<'candlestick'>(build);
+export const candlestickChart = easyChart('candlestick', build);

@@ -19,6 +19,7 @@ import {
   type EasyChart,
 } from './controller.js';
 import type { Built } from '../marks/common.js';
+import { formatter, numberOptions } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
 import type {
   AreaProps,
@@ -108,27 +109,40 @@ const withEmpty =
     return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
   };
 
+/** An axis whose `format` given as options has been made a function. */
+export type Formatted<A> = A extends object ? Omit<A, 'format'> & { format?: (v: number) => string } : A;
 type Visible<P, K extends string> = P extends { [k in K]?: infer A }
-  ? { [k in K]?: Exclude<A, false> }
+  ? { [k in K]?: Formatted<Exclude<A, false>> }
   : unknown;
 /** Props as a builder gets them: an axis given as `false` arrives as `{}` and is hidden once built. */
 export type Shown<P> = P extends unknown
-  ? Omit<P, 'xAxis' | 'yAxis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'>
+  ? Omit<P, 'xAxis' | 'yAxis' | 'y2Axis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'> & Visible<P, 'y2Axis'>
   : never;
 
 const SHOWN = Object.freeze({});
+const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
 const withAxes =
-  <P extends ControllerProps>(build: Build<Shown<P>>): Build<P> =>
+  <P extends ControllerProps>(name: string, build: Build<Shown<P>>): Build<P> =>
   (p, context) => {
     const { xAxis, yAxis, grid } = p as Axes;
-    const b = build(
-      {
-        ...p,
-        ...(xAxis === false && { xAxis: SHOWN }),
-        ...(yAxis === false && { yAxis: SHOWN }),
-      } as Shown<P>,
-      context,
-    );
+    const shown: Record<string, unknown> = {
+      ...p,
+      ...(xAxis === false && { xAxis: SHOWN }),
+      ...(yAxis === false && { yAxis: SHOWN }),
+    };
+    const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
+    for (const k of optioned) {
+      const a = shown[k] as YAxisProps & { format: Intl.NumberFormatOptions };
+      shown[k] = { ...a, format: formatter(`${name}: ${k}.format`, a.format, p.locale, context.memo) };
+    }
+    const b = build(shown as Shown<P>, context);
+    for (const k of optioned) {
+      const a = b.options[k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2'];
+      if (a && ('utc' in a || 'categories' in a))
+        throw new Error(
+          `${name}: ${k}.format as options does not apply to ${'utc' in a ? 'dates' : 'categories'}. Pass a function.`,
+        );
+    }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
     const { y } = b.options;
     const rotate = xAxis ? xAxis.rotate : undefined;
@@ -157,7 +171,7 @@ export const titleFrom = (
     ? { label: given }
     : { label: name, ...((given === false || !own) && !!name && { title: false as const }) };
 
-export const linear = (a: YAxisProps | undefined, name: string, own = false): Axis =>
+export const linear = (a: Formatted<YAxisProps> | undefined, name: string, own = false): Axis =>
   defined({
     domain: a?.domain ?? 'nice',
     ...titleFrom(a?.label, name, own),
@@ -166,7 +180,7 @@ export const linear = (a: YAxisProps | undefined, name: string, own = false): Ax
     fit: a?.fit,
   });
 
-export const dates = (a: XAxisProps | undefined, name: string, utc: boolean): Axis => {
+export const dates = (a: Formatted<XAxisProps> | undefined, name: string, utc: boolean): Axis => {
   const t = titleFrom(a?.label, name);
   return {
     ...time({
@@ -239,8 +253,8 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
     : Later<K>
   : EasyChart<Kinds<D>[K]>;
 
-export function easyChart<K extends keyof Kinds<never>>(drawn: Build<Shown<Supplied<K>>>) {
-  const build = withEmpty(withAxes(drawn as never));
+export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
+  const build = withEmpty(withAxes(`${kind}Chart`, drawn as never));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
       create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,

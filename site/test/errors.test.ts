@@ -239,6 +239,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'takes options Intl.NumberFormat accepts': () => ({ yAxis: { format: { style: 'currency' } } }),
+  'format as options does not apply to': c =>
+    c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
   "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
   'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),

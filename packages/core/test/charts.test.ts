@@ -1,7 +1,7 @@
 import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { easyChart } from '../src/charts/build.js';
+import { easyChart, type Shown } from '../src/charts/build.js';
 import { create, type Build, type ControllerProps, type EasyChart } from '../src/charts/controller.js';
 import {
   areaChart,
@@ -80,7 +80,7 @@ import {
 import type { BandAxis } from '../src/scales/band.js';
 import type { BarOptions } from '../src/marks/bar.js';
 import type { ColorScale } from '../src/scales/color.js';
-import type { Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
+import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
@@ -1062,7 +1062,7 @@ test('the palette is the dark one exactly on the dark theme, colors override it,
   expect(colorsFor(light, undefined, 9)[8]).toBe(palette[0]);
 });
 
-type TestProps = Axes &
+type TestProps = Shown<Axes> &
   Base & { data?: unknown } & Pick<FieldProps<Record<string, number>>, 'x' | 'y' | 'series'>;
 
 const RED = '#ff0000';
@@ -1133,7 +1133,7 @@ const hideFirst = (el: HTMLElement) => {
 const narrower = (s: number[], than: number[]) => expect(s[1]! - s[0]!).toBeLessThan(than[1]! - than[0]!);
 
 test('a builder passed through easyChart mounts, updates, and gives its options from spec()', () => {
-  const toyChart = easyChart<'line'>((p: TestProps, context) => {
+  const toyChart = easyChart('line', (p: TestProps, context) => {
     const b = testBuild(p, context);
     return { ...b, options: { ...b.options, description: context.theme.text } };
   });
@@ -1148,7 +1148,7 @@ test('a builder passed through easyChart mounts, updates, and gives its options 
     expect(plain.description).toBe(light.text);
     expect(plain).not.toHaveProperty('theme');
   }
-  const darkChart = easyChart<'line'>((p: TestProps, context) => {
+  const darkChart = easyChart('line', (p: TestProps, context) => {
     const b = testBuild(p, context);
     return { ...b, options: { ...b.options, theme: dark } };
   });
@@ -1164,9 +1164,9 @@ test('a builder passed through easyChart mounts, updates, and gives its options 
 
 test('types: easyChart takes a builder only of props its kind supplies', () => {
   // @ts-expect-error no line chart gives a suffix
-  easyChart<'line'>((p: TestProps & { suffix: string }, context) => testBuild(p, context));
+  easyChart('line', (p: TestProps & { suffix: string }, context) => testBuild(p, context));
   // @ts-expect-error the rows may be of any type
-  easyChart<'line'>((p: TestProps & { data?: readonly string[] | null }, context) => testBuild(p, context));
+  easyChart('line', (p: TestProps & { data?: readonly string[] | null }, context) => testBuild(p, context));
 });
 
 test('nested data, an object or a list of roots, mounts and gives a new source only for new data, a new dataVersion or a changed length', () => {
@@ -7814,6 +7814,208 @@ test('a format the app passes wins over the locale, and dates are written as wit
   expect(tip).toMatch(/a: 1234\.5\d* u/);
   expect(text).toContain('Jan');
   expect([text, tip]).toEqual(textsOf(plain));
+});
+
+const RUB = { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 } as const;
+const PRICED = [
+  { n: 1, v: 1000 },
+  { n: 2, v: 2500 },
+  { n: 3, v: 4000 },
+];
+
+test('yAxis.format as Intl options writes the ticks, the tooltip, the live region and the table in the locale', async () => {
+  const ru = new Intl.NumberFormat('ru-RU', RUB);
+  const rub = (v: number) => ru.format(v);
+  const priced = (n: string) => `v: ${rub(PRICED.find(r => String(r.n) === n)!.v)}`;
+  const el = host();
+  lineChart(el, {
+    ...A11Y_BOX,
+    data: PRICED,
+    x: 'n',
+    y: 'v',
+    locale: 'ru-RU',
+    table: true,
+    yAxis: { format: RUB },
+  });
+  const [text, tip] = textsOf(el);
+  expect(text).toContain(rub(2000));
+  const [x, value] = tip!.split(' / ');
+  expect(value).toBe(priced(x!));
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  const [at, read] = said(el);
+  expect(read).toBe(priced(at!));
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(PRICED.map(r => rub(r.v)));
+});
+
+test('format as Intl options: percent, compact and currency, in en-US without a locale, on every axis that takes numbers', () => {
+  const y = (format: Intl.NumberFormatOptions, locale?: string) =>
+    lineChart.spec({ data: PRICED, x: 'n', y: 'v', locale, yAxis: { format } }).y!.format!;
+  const percent = y({ style: 'percent' });
+  expect([0, 0.075, -0.5, 1.25].map(percent)).toEqual(['0%', '8%', '-50%', '125%']);
+  expect(y({ notation: 'compact' })(1_234_567)).toBe('1.2M');
+  expect(y({ style: 'currency', currency: 'EUR' })(1234.5)).toBe('€1,234.50');
+  expect(y({ style: 'currency', currency: 'EUR' }, 'de-DE')(-1234.5)).toBe(
+    new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(-1234.5),
+  );
+  expect(y({})(1234.5678)).toBe('1,234.568');
+  const options = { format: { style: 'percent' } } as const;
+  const half = (a: Axis | undefined) => a!.format!(0.5);
+  expect(half(scatterChart.spec({ data: [{ a: 0.5, b: 1 }], x: 'a', y: 'b', xAxis: options }).x)).toBe('50%');
+  expect(half(lineChart.spec({ data: PRICED, x: 'n', y: 'v', yAxis: { ...options, scale: 'log' } }).y)).toBe(
+    '50%',
+  );
+  const twin = lineChart.spec({ data: [{ n: 1, v: 2, w: 3 }], x: 'n', y: 'v', y2: 'w', y2Axis: options });
+  expect([half(twin.y2), twin.y!.format]).toEqual(['50%', undefined]);
+  const lying = barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', horizontal: true, xAxis: options });
+  expect(half(lying.x)).toBe('50%');
+  for (const spec of [
+    histogramChart.spec({ data: [1, 2], yAxis: options }),
+    boxPlotChart.spec({
+      data: [
+        { t: 'a', v: 1 },
+        { t: 'a', v: 2 },
+      ],
+      x: 't',
+      y: 'v',
+      yAxis: options,
+    }),
+    candlestickChart.spec({
+      data: [{ day: '2026-11-01', open: 1, high: 2, low: 0, close: 1 }],
+      yAxis: options,
+    }),
+  ])
+    expect(half(spec.y)).toBe('50%');
+});
+
+test("a histogram's bin edges and counts in the tooltip take format options", () => {
+  const el = host();
+  histogramChart(el, {
+    width: 300,
+    height: 200,
+    margin: ZERO,
+    animate: false,
+    data: [0.1, 0.2, 0.6],
+    bins: [0, 0.5, 1],
+    xAxis: { format: { style: 'percent' } },
+    yAxis: { format: { minimumFractionDigits: 1 } },
+  });
+  hover(el, 75, 195);
+  expect(tipRows(el)![0]).toBe('0% – 50% · count: 2.0');
+});
+
+test('barChart text takes Intl options, in the locale, else in en-US', () => {
+  const data = [
+    { c: 'a', p: 1234.5 },
+    { c: 'b', p: -3 },
+  ];
+  const usd = { style: 'currency', currency: 'USD' } as const;
+  const texts = (props: object) => {
+    const el = host();
+    barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p', text: usd, ...props });
+    return barTexts(el).map(l => l.text);
+  };
+  expect(texts({})).toEqual(['$1,234.50', '-$3.00']);
+  const inDe = new Intl.NumberFormat('de-DE', usd);
+  const de = (v: number) => inDe.format(v);
+  expect(texts({ locale: 'de-DE' })).toEqual([de(1234.5), de(-3)]);
+  expect(texts({ yAxis: { format: (v: number) => `${v}%` } })).toEqual(['$1,234.50', '-$3.00']);
+  expect(() => barChart.spec({ data, x: 'c', y: 'p', text: { style: 'currency' } })).toThrow(
+    'barChart: text takes options Intl.NumberFormat accepts',
+  );
+});
+
+test('format options: an equal copy sends nothing, and other options or another locale write the axis again', () => {
+  const props = () =>
+    ({
+      data: PRICED,
+      x: 'n',
+      y: 'v',
+      yAxis: { format: { style: 'currency', currency: 'EUR' } },
+      text: { style: 'percent' },
+    }) as const;
+  const c = barChart(host(), { ...BOX, ...props() });
+  const update = vi.spyOn(c.chart, 'update');
+  c.update(props());
+  expect(update).not.toHaveBeenCalled();
+  for (const change of [
+    { yAxis: { format: { style: 'currency', currency: 'USD' } } },
+    { text: { style: 'percent', minimumFractionDigits: 1 } },
+    { locale: 'de-DE' },
+  ] as const) {
+    c.update(change);
+    expect(update).toHaveBeenCalledTimes(1);
+    update.mockClear();
+  }
+});
+
+test('format options Intl rejects throw at build and at update, and the chart before the update stays', () => {
+  const bad = { yAxis: { format: { style: 'currency' } } } as const;
+  const props = { ...BOX, data: PRICED, x: 'n', y: 'v', yAxis: { format: { style: 'percent' } } } as const;
+  expect(() => lineChart(host(), { ...props, ...bad })).toThrow(
+    'lineChart: yAxis.format takes options Intl.NumberFormat accepts: ',
+  );
+  for (const [chart, name] of [
+    [histogramChart, 'histogramChart'],
+    [candlestickChart, 'candlestickChart'],
+  ] as const)
+    expect(() => (chart.spec as (p: object) => unknown)({ data: [1, 2], ...bad })).toThrow(
+      `${name}: yAxis.format takes options`,
+    );
+  const el = host();
+  const c = lineChart(el, props);
+  const [shown, chart] = [el.textContent, c.chart];
+  expect(() => c.update(bad)).toThrow('lineChart: yAxis.format takes options');
+  expect([el.textContent, c.chart]).toEqual([shown, chart]);
+  const update = vi.spyOn(c.chart, 'update');
+  c.update({ yAxis: { format: { style: 'percent' } } });
+  expect(update).not.toHaveBeenCalled();
+});
+
+test('format options throw on dates and categories, where a function is still taken as before', () => {
+  const options = { format: { style: 'percent' } } as const;
+  const dated = days(2, i => ({ v: i }));
+  const throws = (made: () => unknown, message: string) => expect(made).toThrow(message);
+  throws(
+    () => lineChart.spec({ data: dated, xAxis: options }),
+    'lineChart: xAxis.format as options does not apply to dates',
+  );
+  throws(
+    () => barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', xAxis: options }),
+    'barChart: xAxis.format as options does not apply to categories',
+  );
+  throws(
+    () => barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', horizontal: true, yAxis: options }),
+    'barChart: yAxis.format as options does not apply to categories',
+  );
+  throws(
+    () => scatterChart.spec({ data: [{ a: 1, t: 'p' }], x: 'a', y: 't', yAxis: options }),
+    'scatterChart: yAxis.format as options does not apply to categories',
+  );
+  throws(
+    () =>
+      candlestickChart.spec({
+        data: [{ day: '2026-11-01', open: 1, high: 2, low: 0, close: 1 }],
+        xAxis: options,
+      }),
+    'candlestickChart: xAxis.format as options does not apply to dates',
+  );
+  throws(
+    () => comboChart.spec({ data: [{ t: 'a', v: 1 }], x: 't', lines: 'v', xAxis: options }),
+    'comboChart: xAxis.format as options does not apply to categories',
+  );
+  expect(() => lineChart.spec({ data: dated, xAxis: { format: String } })).not.toThrow();
+  expect(() =>
+    barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', xAxis: { format: String } }),
+  ).not.toThrow();
+  const el = host();
+  const c = (lineChart as unknown as Loose)(el, { ...BOX, data: PRICED, x: 'n', y: 'v', xAxis: options });
+  const shown = el.textContent;
+  expect(() => c.update({ data: dated, x: 'date' })).toThrow(
+    'lineChart: xAxis.format as options does not apply to dates',
+  );
+  expect(el.textContent).toBe(shown);
 });
 
 test('an error message writes its numbers as in en-US whatever the locale', () => {

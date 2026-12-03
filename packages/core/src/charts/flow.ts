@@ -256,8 +256,8 @@ function trees(
   };
 }
 
-export const sankeyChart = easyChart<'sankey'>(sankeyBuild);
+export const sankeyChart = easyChart('sankey', sankeyBuild);
 export const treemapBuild = trees('treemap', 'blank', treemap);
 export const sunburstBuild = trees('sunburst', 'polar', sunburst);
-export const treemapChart = easyChart<'treemap'>(treemapBuild);
-export const sunburstChart = easyChart<'sunburst'>(sunburstBuild);
+export const treemapChart = easyChart('treemap', treemapBuild);
+export const sunburstChart = easyChart('sunburst', sunburstBuild);

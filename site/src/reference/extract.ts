@@ -239,7 +239,7 @@ export function coreProgram(files: Readonly<Record<string, string>>, roots: read
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
-    lib: ['lib.es5.d.ts'],
+    lib: ['lib.es5.d.ts', 'lib.es2020.intl.d.ts', 'lib.es2023.intl.d.ts'],
     types: [],
     strict: true,
     noEmit: true,

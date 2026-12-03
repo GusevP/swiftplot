@@ -149,6 +149,6 @@ export const radialBarBuild = parts(
   (part, p: Pick<RadialBarProps<undefined>, 'max' | 'sweep' | 'inner'>) =>
     radialBars(defined({ ...part, max: p.max, sweep: p.sweep, inner: p.inner })),
 );
-export const pieChart = easyChart<'pie'>(pieBuild);
-export const funnelChart = easyChart<'funnel'>(funnelBuild);
-export const radialBarChart = easyChart<'radialBar'>(radialBarBuild);
+export const pieChart = easyChart('pie', pieBuild);
+export const funnelChart = easyChart('funnel', funnelBuild);
+export const radialBarChart = easyChart('radialBar', radialBarBuild);

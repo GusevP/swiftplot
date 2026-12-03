@@ -550,7 +550,7 @@ test('horizontal reaches the chart as a BarChart prop, and false stands the bars
   expect(r.el.textContent).not.toContain(help);
 });
 
-test('text reaches the chart as a BarChart prop: a bare attribute is true, and a function arrives uncalled', async () => {
+test('text reaches the chart as a BarChart prop: a bare attribute is true, a function arrives uncalled, and options write the value', async () => {
   const text = ref<unknown>('');
   const r = mount(BarChart, () => ({
     data: [{ c: 'a', v: 3 }],
@@ -568,6 +568,9 @@ test('text reaches the chart as a BarChart prop: a bare attribute is true, and a
   text.value = (v: number) => `n=${v}`;
   await nextTick();
   expect(r.el.textContent).toContain('n=3');
+  text.value = { style: 'currency', currency: 'USD' };
+  await nextTick();
+  expect(r.el.textContent).toContain('$3.00');
   text.value = undefined;
   await nextTick();
   expect(r.el.textContent).not.toContain('3');

@@ -836,6 +836,56 @@
         "color": "ink",
         "horizontal": true
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "n": 1,
+            "v": 1000
+          },
+          {
+            "n": 2,
+            "v": 2500
+          }
+        ],
+        "x": "n",
+        "y": "v",
+        "locale": "ru-RU",
+        "yAxis": {
+          "format": {
+            "style": "currency",
+            "currency": "RUB",
+            "maximumFractionDigits": 0
+          }
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "v": 0.25
+          },
+          {
+            "c": "b",
+            "v": 0.5
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "text": {
+          "style": "percent"
+        },
+        "yAxis": {
+          "format": {
+            "notation": "compact"
+          }
+        }
+      }
     }
   ],
   "invalid": {
@@ -1002,6 +1052,17 @@
       "props": {
         "data": [],
         "color": ["#f00"]
+      }
+    },
+    "format options of a style Intl does not have": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "format": {
+            "style": "money"
+          }
+        }
       }
     }
   }

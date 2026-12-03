@@ -64,4 +64,4 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   );
 };
 
-export const comboChart = easyChart<'combo'>(build);
+export const comboChart = easyChart('combo', build);

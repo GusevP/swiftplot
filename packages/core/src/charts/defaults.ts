@@ -5,6 +5,7 @@ import { palette, paletteDark } from '../paint.js';
 import { styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
+import type { Context } from './controller.js';
 import type { Kind } from './source.js';
 import type { Base, PerSeries } from './types.js';
 
@@ -17,6 +18,29 @@ export function numbersIn(locale: Base['locale']) {
   if (!locale) return formatNumber;
   const f = new Intl.NumberFormat(locale as string[], { maximumFractionDigits: 2 });
   return (v: number) => f.format(v);
+}
+
+export const numberOptions = (format: unknown): format is Intl.NumberFormatOptions =>
+  typeof format === 'object' && format !== null;
+
+/** Format options as a function, made again only when the locale or the options change in value. */
+export function formatter(
+  where: string,
+  options: Intl.NumberFormatOptions,
+  locale: Base['locale'],
+  memo: Context['memo'],
+): (v: number) => string {
+  const kept = memo<{ given?: unknown; made?: (v: number) => string }>(where, [], () => ({}));
+  const given = [locale, options];
+  if (kept.made && equal(kept.given, given)) return kept.made;
+  let f: Intl.NumberFormat;
+  try {
+    f = new Intl.NumberFormat((locale ?? 'en-US') as string[], options);
+  } catch (e) {
+    throw new Error(`${where} takes options Intl.NumberFormat accepts: ${(e as Error).message}`);
+  }
+  kept.given = [Array.isArray(locale) ? [...locale] : locale, { ...options }];
+  return (kept.made = (v: number) => f.format(v));
 }
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');

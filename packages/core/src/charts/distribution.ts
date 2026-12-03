@@ -285,5 +285,5 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   };
 };
 
-export const histogramChart = easyChart<'histogram'>(buildHistogram);
-export const boxPlotChart = easyChart<'boxPlot'>(buildBoxPlot);
+export const histogramChart = easyChart('histogram', buildHistogram);
+export const boxPlotChart = easyChart('boxPlot', buildBoxPlot);

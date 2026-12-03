@@ -193,6 +193,15 @@ test('a colour per bar in a JSON spec draws what barChart draws with it', () => 
   );
 });
 
+test('format as Intl options in a JSON spec draws a currency axis, as the chart function does', () => {
+  const el = element();
+  const props = { yAxis: { format: { style: 'currency', currency: 'EUR' } } };
+  el.setAttribute('spec', JSON.stringify(line(props)));
+  expect(inner(el).textContent).toContain('€3.00');
+  expect(drawn(el)).toBe(reference(lineChart, line(props).props));
+  expect(drawn(el)).not.toBe(reference(lineChart, line().props));
+});
+
 test('an x axis rotate in a spec turns the tick labels, as the chart function does', () => {
   const el = element();
   el.setAttribute('spec', JSON.stringify(line({ xAxis: { rotate: -45 } })));

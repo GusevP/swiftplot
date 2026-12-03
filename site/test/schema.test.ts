@@ -113,7 +113,7 @@ describe('schema.json', () => {
       anyOf: expect.arrayContaining([{ type: 'boolean' }]),
     });
     expect(at('$defs/pie/properties')).not.toHaveProperty('grid');
-    expect(at('$defs/bar/properties/text')).toMatchObject({ type: 'boolean' });
+    expect(at('$defs/bar/properties/text/anyOf/0')).toMatchObject({ type: 'boolean' });
     expect(at('$defs/combo/properties')).not.toHaveProperty('text');
     expect(at('$defs/bar/properties/horizontal')).toMatchObject({ type: 'boolean' });
     expect(at('$defs/combo/properties')).not.toHaveProperty('horizontal');
@@ -133,7 +133,7 @@ describe('schema.json', () => {
   test('the generator leaves out what has no JSON form: accessors, callbacks, dates, typed arrays', () => {
     expect(() => generate(files, `${list}onClick line\n`)).toThrow('schema: line.onClick has no JSON form');
     expect(at('$defs/line/anyOf/0/properties/x')).toMatchObject({ type: 'string' });
-    expect(at('$defs/line/properties/yAxis/anyOf/1/properties')).not.toHaveProperty('format');
+    expect(at('$defs/line/properties/yAxis/anyOf/1/properties/format')).toMatchObject({ type: 'object' });
     expect(at('$defs/line/properties/zones/items/anyOf/0/properties/x/prefixItems/0')).toEqual({
       anyOf: [{ type: 'string' }, { type: 'number' }],
     });

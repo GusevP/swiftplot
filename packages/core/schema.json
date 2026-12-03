@@ -256,6 +256,93 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -347,6 +434,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -910,6 +1084,93 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -1122,6 +1383,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -1378,6 +1726,93 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -1469,6 +1904,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -1952,6 +2474,93 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -2136,6 +2745,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -2364,6 +3060,93 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -2455,6 +3238,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -2892,8 +3762,98 @@
           "type": "boolean"
         },
         "text": {
-          "description": "Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none.",
-          "type": "boolean"
+          "description": "Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; `Intl.NumberFormatOptions` write the value in the `locale`, else in en-US.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "localeMatcher": {
+                  "enum": ["lookup", "best fit"]
+                },
+                "style": {
+                  "enum": ["decimal", "percent", "currency", "unit"]
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "currencyDisplay": {
+                  "enum": ["symbol", "code", "name", "narrowSymbol"]
+                },
+                "useGrouping": {
+                  "anyOf": [
+                    {
+                      "enum": ["min2", "auto", "always", "true", "false"]
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "minimumIntegerDigits": {
+                  "type": "number"
+                },
+                "minimumFractionDigits": {
+                  "type": "number"
+                },
+                "maximumFractionDigits": {
+                  "type": "number"
+                },
+                "minimumSignificantDigits": {
+                  "type": "number"
+                },
+                "maximumSignificantDigits": {
+                  "type": "number"
+                },
+                "numberingSystem": {
+                  "type": "string"
+                },
+                "compactDisplay": {
+                  "enum": ["short", "long"]
+                },
+                "notation": {
+                  "enum": ["standard", "scientific", "engineering", "compact"]
+                },
+                "signDisplay": {
+                  "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "unitDisplay": {
+                  "enum": ["short", "long", "narrow"]
+                },
+                "currencySign": {
+                  "enum": ["standard", "accounting"]
+                },
+                "roundingPriority": {
+                  "enum": ["auto", "morePrecision", "lessPrecision"]
+                },
+                "roundingIncrement": {
+                  "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                },
+                "roundingMode": {
+                  "enum": [
+                    "ceil",
+                    "floor",
+                    "expand",
+                    "trunc",
+                    "halfCeil",
+                    "halfFloor",
+                    "halfExpand",
+                    "halfTrunc",
+                    "halfEven"
+                  ]
+                },
+                "trailingZeroDisplay": {
+                  "enum": ["auto", "stripIfInteger"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "cumulative": {
           "description": "Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value.",
@@ -2933,6 +3893,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -3146,6 +4193,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -3421,6 +4555,93 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -3512,6 +4733,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -3998,6 +5306,93 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -4202,6 +5597,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -5906,6 +7388,93 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -6227,6 +7796,93 @@
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "additionalProperties": false
@@ -6579,6 +8235,93 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -6762,6 +8505,93 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -6853,6 +8683,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -7227,6 +9144,93 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "format": {
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -7318,6 +9322,93 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
@@ -7435,6 +9526,93 @@
             "step": {
               "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
               "type": "number"
+            },
+            "format": {
+              "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+              "type": "object",
+              "properties": {
+                "localeMatcher": {
+                  "enum": ["lookup", "best fit"]
+                },
+                "style": {
+                  "enum": ["decimal", "percent", "currency", "unit"]
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "currencyDisplay": {
+                  "enum": ["symbol", "code", "name", "narrowSymbol"]
+                },
+                "useGrouping": {
+                  "anyOf": [
+                    {
+                      "enum": ["min2", "auto", "always", "true", "false"]
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "minimumIntegerDigits": {
+                  "type": "number"
+                },
+                "minimumFractionDigits": {
+                  "type": "number"
+                },
+                "maximumFractionDigits": {
+                  "type": "number"
+                },
+                "minimumSignificantDigits": {
+                  "type": "number"
+                },
+                "maximumSignificantDigits": {
+                  "type": "number"
+                },
+                "numberingSystem": {
+                  "type": "string"
+                },
+                "compactDisplay": {
+                  "enum": ["short", "long"]
+                },
+                "notation": {
+                  "enum": ["standard", "scientific", "engineering", "compact"]
+                },
+                "signDisplay": {
+                  "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "unitDisplay": {
+                  "enum": ["short", "long", "narrow"]
+                },
+                "currencySign": {
+                  "enum": ["standard", "accounting"]
+                },
+                "roundingPriority": {
+                  "enum": ["auto", "morePrecision", "lessPrecision"]
+                },
+                "roundingIncrement": {
+                  "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                },
+                "roundingMode": {
+                  "enum": [
+                    "ceil",
+                    "floor",
+                    "expand",
+                    "trunc",
+                    "halfCeil",
+                    "halfFloor",
+                    "halfExpand",
+                    "halfTrunc",
+                    "halfEven"
+                  ]
+                },
+                "trailingZeroDisplay": {
+                  "enum": ["auto", "stripIfInteger"]
+                }
+              },
+              "additionalProperties": false
             },
             "fit": {
               "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",

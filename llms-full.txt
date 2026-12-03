@@ -84,7 +84,7 @@ Every chart takes:
 | `dim` | `number \| false` | default `0.3`: the opacity of everything else while one series, or one part of a single series, is pointed at. `false` leaves it |
 | `a11y` | `boolean` | default on: Tab focuses the plot, the arrow keys step through the points and a live region reads the tooltip's text (see Keyboard and screen readers) |
 | `table` | `boolean` | default off: a View data button, hidden until it has focus, that shows the values as a table |
-| `locale` | `string \| string[]` | numbers (ticks, tooltip values, bin edges, shares) in that locale, such as `'de-DE'`; left out, ticks as `String` writes them and the rest as `'en-US'`. Dates and a `format` you pass are left alone |
+| `locale` | `string \| string[]` | numbers (ticks, tooltip values, bin edges, shares) in that locale, such as `'de-DE'`; left out, ticks as `String` writes them and the rest as `'en-US'`. Dates and a `format` function you pass are left alone; a `format` of options is written in it |
 | `width`, `height` | `number` (px) | default: follow the container |
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
@@ -102,8 +102,8 @@ Every chart takes:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
-| `yAxis` | `false \| { label, domain, step, format, fit }` | `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side |
+| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. A histogram's takes no `utc`, `unit` or `every`. On numbers `format` takes options as on `yAxis`; on dates or categories options throw. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
+| `yAxis` | `false \| { label, domain, step, format, fit }` | `format` is a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }`, written in the `locale`, else in en-US, for the ticks, tooltip, live region and table; options on categories throw. `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side |
 | `grid` | `boolean \| 'x' \| 'y' \| 'both'` | default `true`: the grid lines of the value axis, y or on horizontal bars x; `'x'` draws the vertical lines at the x ticks, `'y'` the horizontal ones at the y ticks, `'both'` both, and another string throws; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
 | `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given |
@@ -124,7 +124,7 @@ Every chart takes:
 | `join` | `boolean` | line and area only: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
-| `text` | `boolean \| (value, source) => string` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none |
+| `text` | `boolean \| (value, source) => string \| Intl.NumberFormatOptions` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; options write the value in the `locale`, else in en-US |
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. With one `y`, no `y2`, `series` or `stack`; adds nothing to the legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
@@ -417,6 +417,8 @@ the fields with their kinds and says which prop to pass.
 | combo | `is named twice in <name>`, `is named in both` | one field named twice | name it once |
 | combo | `stack does not apply to bars on both y and y2` | `stack` with `bars` and `y2Bars` | leave out `stack` or `y2Bars` |
 | combo | `scale 'log' does not apply, as bars start at zero` | a log scale on an axis with bars | draw lines on that axis |
+| line, area, bar, scatter, combo, histogram, box plot, candlestick | `takes options Intl.NumberFormat accepts` | a `format`, or a bar chart's `text`, of options `Intl.NumberFormat` throws on, such as `style: 'currency'` with no `currency` | pass options it takes, or a function |
+| line, area, bar, scatter, combo, candlestick | `format as options does not apply to` | `format` as options on an axis of dates or categories | pass a function, or leave `format` out |
 
 The errors of the table before about a missing or text field, columns and accessors apply to these charts too.
 
@@ -456,7 +458,7 @@ sunburstChart(el, { data: tree });
 
 ### Props as JSON
 
-`swiftplot/schema.json` is a JSON Schema (draft 2020-12) of the easy charts' props. The root takes `{ "chart": "line", "props": { ... } }`, `chart` being the function's name without `Chart` (`line`, `radialBar`, `boxPlot`, ...); `#/$defs/<kind>` is the props of one chart. It covers data as rows, columns, numbers or pairs (a tree for `treemap`, `sunburst`), fields by name and every setting JSON can hold. Not in it: accessors, `format`, callbacks, `Date`s, typed arrays, `view`, `selected`, `pointer`, `dataVersion`, a heatmap's `color`. Unknown props are rejected.
+`swiftplot/schema.json` is a JSON Schema (draft 2020-12) of the easy charts' props. The root takes `{ "chart": "line", "props": { ... } }`, `chart` being the function's name without `Chart` (`line`, `radialBar`, `boxPlot`, ...); `#/$defs/<kind>` is the props of one chart. It covers data as rows, columns, numbers or pairs (a tree for `treemap`, `sunburst`), fields by name and every setting JSON can hold. Not in it: accessors, `format` and `text` as functions, callbacks, `Date`s, typed arrays, `view`, `selected`, `pointer`, `dataVersion`, a heatmap's `color`. Unknown props are rejected.
 
 ```js
 import Ajv2020 from 'ajv/dist/2020.js';

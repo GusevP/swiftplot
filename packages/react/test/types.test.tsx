@@ -388,10 +388,11 @@ test('types: BarChart takes horizontal; a combo and a line take none', () => {
   expectTypeOf<BarChartProps<Row[]>['horizontal']>().toEqualTypeOf<boolean | undefined>();
 });
 
-test('types: BarChart takes text, true or a function of the value and the source; a combo and a line take none', () => {
+test('types: BarChart takes text, true, a function of the value and the source or number format options; a combo and a line take none', () => {
   const elements = [
     <BarChart data={[] as Row[]} y="api" text />,
     <BarChart data={[] as Row[]} y="api" text={(value, source) => `${value} ${source ?? 'all'}`} />,
+    <BarChart data={[] as Row[]} y="api" text={{ style: 'percent' }} />,
     // @ts-expect-error -- a combo's bars take no text
     <ComboChart data={[] as Row[]} bars="api" text />,
     // @ts-expect-error -- a line takes no text
@@ -399,6 +400,6 @@ test('types: BarChart takes text, true or a function of the value and the source
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<BarChartProps<Row[]>['text']>().toEqualTypeOf<
-    boolean | ((value: number, source: number | undefined) => string) | undefined
+    boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions | undefined
   >();
 });

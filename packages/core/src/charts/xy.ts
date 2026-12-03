@@ -32,7 +32,9 @@ import {
   bySeries,
   colorsFor,
   DAY,
+  formatter,
   namesOf,
+  numberOptions,
   numbersIn,
   perSeries,
   spacing,
@@ -476,7 +478,8 @@ export function xy(
 
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
-    const labels = kind === 'bar' ? p.text : undefined;
+    const written = kind === 'bar' ? p.text : undefined;
+    const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
     const ids = ys.map(r => r.name);
     const colors = colorsFor(theme, p.colors, ids, palette);
     const lined = kind === 'line' || combo;
@@ -761,7 +764,7 @@ export function xy(
   };
 }
 
-export const lineChart = easyChart<'line'>(xy('lineChart'));
-export const areaChart = easyChart<'area'>(xy('areaChart', 'area'));
-export const barChart = easyChart<'bar'>(xy('barChart', 'bar'));
-export const scatterChart = easyChart<'scatter'>(xy('scatterChart', 'scatter'));
+export const lineChart = easyChart('line', xy('lineChart'));
+export const areaChart = easyChart('area', xy('areaChart', 'area'));
+export const barChart = easyChart('bar', xy('barChart', 'bar'));
+export const scatterChart = easyChart('scatter', xy('scatterChart', 'scatter'));
