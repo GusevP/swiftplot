@@ -249,6 +249,17 @@ const fromRows = examples.get('line-from-rows')!;
   import { whenNear } from '../charts/visible';
   import { frameworks, setFramework } from '../scripts/preferences';
 
+  // In-app browsers on iOS resize svh as their toolbar collapses, which resizes the hero's canvas on every scroll frame.
+  if (matchMedia('(pointer: coarse)').matches) {
+    let width = 0;
+    const hold = () => {
+      if (innerWidth === width) return;
+      width = innerWidth;
+      document.documentElement.style.setProperty('--svh', `${innerHeight / 100}px`);
+    };
+    hold();
+    addEventListener('resize', hold);
+  }
   swarm(document.getElementById('swarm')!, 66_667, 2.2, 9000);
   swarm(document.getElementById('swarm-footer')!, 20_000, 1.5, 12000);
 

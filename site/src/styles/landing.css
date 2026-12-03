@@ -14,14 +14,14 @@
 .hero {
   display: flex;
   flex-direction: column;
-  min-height: calc(100svh - 62px);
+  min-height: calc(var(--svh, 1svh) * 100 - 62px);
 }
 
 .lead {
   position: relative;
   z-index: 1;
   max-width: 46rem;
-  padding: 5svh var(--margin) 0;
+  padding: calc(var(--svh, 1svh) * 5) var(--margin) 0;
   pointer-events: none;
 }
 
@@ -109,7 +109,7 @@
 .live {
   position: absolute;
   z-index: 1;
-  top: 22svh;
+  top: calc(var(--svh, 1svh) * 22);
   right: var(--margin);
   color: var(--muted);
   font-size: var(--step-ui);
@@ -127,7 +127,7 @@
 }
 
 .close {
-  height: 62svh;
+  height: calc(var(--svh, 1svh) * 62);
   min-height: 420px;
   margin-top: clamp(88px, 12vw, 168px);
 }
@@ -261,7 +261,7 @@
 }
 
 #million-chart {
-  height: min(520px, 56svh);
+  height: min(520px, var(--svh, 1svh) * 56);
 }
 
 .sizes {
