@@ -42,7 +42,7 @@ export type Built = {
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
-  /** Points `text` and the features use() made at this build's values: use() calls it, and an update that keeps the chart, once nothing can throw. */
+  /** Points `text` and the features use() made at this build's values: use() calls it, an update that keeps the chart, and a failed update for the build it keeps. */
   adopt?(): void;
 };
 export type Build<P> = (props: P, context: Context) => Built;
@@ -233,7 +233,15 @@ export function create<P extends ControllerProps>(
   let held: readonly string[] = [];
 
   function apply(next: P, r?: Read) {
-    guarded(() => change(next, r));
+    guarded(() => {
+      try {
+        change(next, r);
+      } catch (e) {
+        // A build's use() points the live text at it before its features can throw.
+        built.adopt?.();
+        throw e;
+      }
+    });
   }
 
   function guarded(run: () => void) {

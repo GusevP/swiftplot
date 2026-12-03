@@ -8290,6 +8290,54 @@ test('a histogram update that throws once built keeps the keys and the table on 
   expect(await read()).toEqual(good);
 });
 
+test.each([
+  [
+    'lineChart',
+    (el: HTMLElement) => lineChart(el, { ...A11Y_BOX, data: PRICED, x: 'n', y: 'v', table: true }),
+    { data: [{ n: 1, v: 7 }] },
+  ],
+  [
+    'candlestickChart',
+    (el: HTMLElement) => candlestickChart(el, { ...A11Y_BOX, data: candles(), table: true }),
+    { data: candles().slice(1) },
+  ],
+  [
+    'histogram',
+    (el: HTMLElement) => histogramChart(el, { ...A11Y_BOX, data: [1, 2, 2, 3], table: true }),
+    { data: [100, 500, 900] },
+  ],
+] as const)(
+  'a %s update that throws anywhere keeps the keys and the table on the last good text',
+  async (_, make, next) => {
+    const el = host();
+    const c = make(el) as { update(p: object): void };
+    const read = async () => {
+      groupOf(el).focus();
+      await keys('{End}');
+      const spoken = said(el);
+      viewData(el).click();
+      const table = dataOf(el);
+      viewData(el).click();
+      (document.activeElement as HTMLElement).blur();
+      return { spoken, table };
+    };
+    const good = await read();
+    expect(good.table!.body.length).toBeGreaterThan(0);
+    const boom = () => {
+      throw new Error('boom');
+    };
+    const bad: [object, string][] = [
+      [{ zoom: { min: 5, max: 1 }, yAxis: { format: () => 'rejected' } }, 'zoom() min 5 is above max 1'],
+      [{ yAxis: { format: boom } }, 'boom'],
+      [{ zoom: true, yAxis: { format: boom } }, 'boom'],
+    ];
+    for (const [props, message] of bad) {
+      expect(() => c.update({ ...next, ...props })).toThrow(message);
+      expect(await read()).toEqual(good);
+    }
+  },
+);
+
 test('an error message writes its numbers as in en-US whatever the locale', () => {
   expect(() => histogramChart(host(), { locale: 'ru-RU', data: [1, 2], bins: 2_000_000 })).toThrow(
     '2,000,000 bins are over the limit of 1,000,000',
