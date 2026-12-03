@@ -302,7 +302,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const exact = view.oy - at * view.ky;
         const x = (b[j]! + b[j + 2]!) / 2;
         if (beyond(exact, top, height) || x < left || x > left + width) continue;
-        const end = Math.round(exact);
+        // A rounded end can pass a plot edge that falls between pixels; the label is placed from inside it.
+        const end = Math.min(Math.max(Math.round(exact), Math.ceil(top)), Math.floor(top + height));
         const y = end - out * half;
         const off = y - half < 0 || y + half > top + height;
         const room = fits(view.font.width(text));

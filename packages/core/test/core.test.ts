@@ -16159,6 +16159,70 @@ test.each([
   },
 );
 
+test('whenSettled of an element waits for the last chart left under it, past one with no room and one destroyed, and resolves at once with none', async () => {
+  fakeClock();
+  const card = host();
+  const entering = (duration: number) =>
+    plot(card.appendChild(document.createElement('div')).appendChild(document.createElement('div')), {
+      ...frame,
+      marks: [flat(0.55)],
+      use: [animate({ duration })],
+    });
+  entering(600);
+  entering(300);
+  plot(card.appendChild(document.createElement('div')), { ...frame, width: 0, marks: [flat(0.5)] });
+  const leaving = entering(900);
+  const [wait, empty] = [settling(card), settling(host())];
+  await vi.advanceTimersByTimeAsync(0);
+  expect(empty.settled).toBe(true);
+  await vi.advanceTimersByTimeAsync(450);
+  expect(wait.settled).toBe(false);
+  leaving.destroy();
+  await vi.advanceTimersByTimeAsync(50);
+  expect(wait.settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(wait.settled).toBe(true);
+});
+
+test.each<[string, () => Element]>([
+  [
+    'an element holding a chart mounted elsewhere as its chart property',
+    () => Object.assign(host(), { chart: animated() }),
+  ],
+  [
+    "a card holding another library's chart, over the chart",
+    () => {
+      const card = Object.assign(host(), { chart: { update() {}, destroy() {} } });
+      animated(card.appendChild(document.createElement('div')));
+      return card;
+    },
+  ],
+  [
+    'a form with controls named chart and children, over the chart',
+    () => {
+      const form = host().appendChild(document.createElement('form'));
+      for (const name of ['chart', 'chart', 'children'])
+        form.appendChild(Object.assign(document.createElement('input'), { name }));
+      animated(form.appendChild(document.createElement('div')));
+      return form;
+    },
+  ],
+])('whenSettled of %s waits for the entrance of that chart', async (_, make) => {
+  fakeClock();
+  const wait = settling(make());
+  await vi.advanceTimersByTimeAsync(500);
+  expect(wait.settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(wait.settled).toBe(true);
+});
+
+test('whenSettled of an element holding a chart this copy did not make rejects as for that chart', async () => {
+  const button = Object.assign(host(), { chart: { update() {}, destroy() {}, overlay: null } });
+  await expect(whenSettled(button)).rejects.toThrow(
+    /^whenSettled: this chart is not registered with this copy/,
+  );
+});
+
 test('a chart destroyed while whenSettled waits rejects it by name', async () => {
   fakeClock();
   const chart = animated();
@@ -16169,7 +16233,7 @@ test('a chart destroyed while whenSettled waits rejects it by name', async () =>
   );
 });
 
-test.each<[string, () => Parameters<typeof whenSettled>[0]]>([
+test.each<[string, () => Parameters<typeof toBlob>[0]]>([
   ['null', () => null],
   ['a ref whose function returns null', () => refTo(() => null)],
   ['an element with no chart', () => refTo(() => host())],
@@ -16805,6 +16869,72 @@ test.each([false, true])(
         marks: [bar({ x: [0.7], y: [0.5], horizontal: true, color: RED, text: () => 'end' })],
       }),
     ).toEqual(['end']);
+  },
+);
+
+test.each([
+  [150.75, 1],
+  [150.75, 2],
+  [149.9999995, 1],
+])('a zero bar keeps its label on a chart %d px tall with no bottom margin (dpr %d)', (height, dpr) => {
+  vi.stubGlobal('devicePixelRatio', dpr);
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const el = host();
+  plot(el, {
+    width: 200,
+    height,
+    margin: { top: 20, right: 0, bottom: 0, left: 0 },
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [bar({ x: [5], y: [0], color: RED, text: () => 'zero' })],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['zero']);
+});
+
+test.each([11, 13])(
+  'an upright bar ending within a label of the canvas top keeps its label, inside (font %dpx)',
+  size => {
+    for (let end = 10; end <= 20; end += 0.25) {
+      const el = host();
+      el.style.setProperty('--swiftplot-font-size', `${size}px`);
+      plot(el, {
+        width: 200,
+        height: 150,
+        margin: { top: 0, right: 0, bottom: 20, left: 0 },
+        x: { domain: [0, 10], label: '' },
+        y: { domain: [0, 1], label: '' },
+        marks: [bar({ x: [5], y: [1 - end / 130], color: RED, text: () => 'top' })],
+      });
+      expect(
+        labelsOf(el).map(d => d.textContent),
+        String(end),
+      ).toEqual(['top']);
+    }
+  },
+);
+
+test.each([
+  ['11px', ''],
+  ['13px', 'title'],
+])(
+  "a zero bar's label ends at a baseline that falls between pixels (font %s, axis titles '%s')",
+  (size, label) => {
+    const el = host();
+    el.style.setProperty('--swiftplot-font-size', size);
+    let bottom = 0;
+    plot(el, {
+      width: 200,
+      height: 150,
+      x: { domain: [0, 10], label },
+      y: { domain: [0, 1], label },
+      marks: [bar({ x: [5], y: [0], color: RED, text: () => 'zero' })],
+      onLayout: l => (bottom = l.height - l.margin.bottom),
+    });
+    expect(bottom % 1).not.toBe(0);
+    const zero = labelsOf(el).find(d => d.textContent === 'zero')!;
+    expect(parseFloat(zero.style.top) + zero.getBoundingClientRect().height).toBeLessThanOrEqual(
+      bottom + 0.5,
+    );
   },
 );
 

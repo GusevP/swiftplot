@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- `whenSettled` takes any element besides what `toBlob` takes, such as the card an exporter captures: it waits for every chart under it that this copy of swiftplot made, a `<swift-plot>` and one inside an open shadow root too, passes over one with no room to draw, and resolves at once when there is none. A chart, a `<swift-plot>` or a ref is waited on and rejects as before.
+
+### Fixed
+
+- A zero bar's label is written above the baseline when the plot's bottom edge falls between pixels, as under an 11 px font with margins the chart fits, where 0.9.0 wrote it under the baseline, over the tick labels.
+
+### Docs
+
+- The guide for AI assistants and the sankey example say that pointing at a sankey's node or link keeps its whole path and dims the rest, and that a link of 0 draws no ribbon, answers no pointer and carries no path.
+
 ## 0.9.0 - 2026-12-03
 
 ### Behaviour that changes

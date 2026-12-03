@@ -6023,6 +6023,45 @@ test('sankeyChart answers the tooltip with a node and its flow, or a link, also 
   expect(tipRows(el)).toBeUndefined();
 });
 
+test('hovering a sankeyChart link dims the links off its path and keeps the ones it feeds', () => {
+  const el = host();
+  sankeyChart(el, {
+    width: 300,
+    height: 120,
+    animate: false,
+    text: false,
+    data: [
+      { a: 'A', b: 'B', n: 1 },
+      { a: 'A', b: 'C', n: 1 },
+      { a: 'B', b: 'D', n: 1 },
+      { a: 'C', b: 'E', n: 1 },
+      { a: 'A', b: 'Z', n: 0 },
+    ],
+  });
+  const found = new Map<string, [number, number][]>();
+  for (let y = 2; y < 120; y += 3)
+    for (let x = 2; x < 300; x += 3) {
+      hover(el, x, y);
+      const link = tipRows(el)?.[0]?.match(/^(. → .):/)?.[1];
+      if (!link) continue;
+      if (!found.has(link)) found.set(link, []);
+      found.get(link)!.push([x, y]);
+    }
+  hover(el, -50, -50);
+  expect([...found.keys()].sort()).toEqual(['A → B', 'A → C', 'B → D', 'C → E']);
+  const middle = (link: string) => {
+    const at = found.get(link)!;
+    return at[Math.floor(at.length / 2)]!;
+  };
+  const alpha = (link: string) => pixel(el, ...middle(link))[3]!;
+  const idle = { on: alpha('C → E'), off: [alpha('A → B'), alpha('B → D')] };
+  expect(idle.on).toBeGreaterThan(0);
+  hover(el, ...middle('A → C'));
+  expect(alpha('C → E')).toBe(idle.on);
+  expect(alpha('A → B')).toBeLessThan(idle.off[0]!);
+  expect(alpha('B → D')).toBeLessThan(idle.off[1]!);
+});
+
 test('sankeyChart with no data chooses nothing and throws nothing, and later data draws', () => {
   for (const data of [undefined, null, []])
     expect(sankeyChart.spec({ data, source: 'a', x: 'b' } as object).marks).toEqual([]);

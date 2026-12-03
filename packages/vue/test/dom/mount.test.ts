@@ -77,7 +77,7 @@ test('a resize rendered with data that fails resizes the chart that stays, and a
   const onLayout = vi.fn();
   const onError = vi.fn();
   const uneven = { name: ['apples', 'pears'], visits: [3] };
-  const state = ref<{ width: number; data: object }>({ width: 300, data: kept });
+  const state = ref<{ width: number; data: object; step?: number }>({ width: 300, data: kept });
   const r = render(() =>
     h(BarChart, {
       data: state.value.data,
@@ -87,14 +87,18 @@ test('a resize rendered with data that fails resizes the chart that stays, and a
       height: 200,
       onLayout,
       onError,
+      'data-step': state.value.step,
     } as never),
   );
   state.value = { width: 400, data: uneven };
   await nextTick();
   expect(onError).toHaveBeenCalledOnce();
   expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
-  state.value = { width: 400, data: uneven };
+  const laidOut = onLayout.mock.calls.length;
+  state.value = { width: 400, data: uneven, step: 2 };
   await nextTick();
+  expect(onError).toHaveBeenCalledOnce();
+  expect(onLayout).toHaveBeenCalledTimes(laidOut);
   expect(onLayout.mock.lastCall![0]).toMatchObject({ width: 400, height: 200 });
   expect(r.el.textContent).toContain('apples');
   r.unmount();

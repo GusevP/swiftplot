@@ -105,6 +105,15 @@ await capture(element, element?.parentElement);
 
 A chart whose host has no size has no room to draw, and `whenSettled` rejects for it rather than wait.
 
+An exporter that captures a region of the page has that region's element, not a ref to each chart in it. Give
+`whenSettled` the element: it waits for every chart under it that this copy of swiftplot made, `<swift-plot>` elements and open shadow roots included, passes over a chart with no
+room to draw, and resolves at once when there is none.
+
+```js
+await whenSettled(card);
+const png = await domToImage.toPng(card);
+```
+
 ## A Download PNG button
 
 Wait for the page's fonts before the call, as the picture is taken at once and draws the axis text in the fonts
