@@ -8559,6 +8559,42 @@ test('follow() moves nothing while a pointer is pressed, and the release catches
   near(panned.moves()[0]!, [4, 9]);
 });
 
+test('follow() takes no right or middle mouse press as a hold, and a context menu or a lost focus ends a hold whose release never came', async () => {
+  for (const button of [1, 2]) {
+    const c = following({ view: { x: [5, 10] } });
+    press(c.el, 'pointerdown', 50, 50, { button });
+    c.to(12);
+    await nextFrame();
+    expect(c.moves()).toEqual([[7, 12]]);
+  }
+  const pen = following({ view: { x: [5, 10] } });
+  press(pen.el, 'pointerdown', 50, 50, { pointerType: 'pen', button: 2 });
+  pen.to(12);
+  await nextFrame();
+  expect(pen.onViewChange).not.toHaveBeenCalled();
+
+  for (const end of [
+    (el: HTMLElement) =>
+      el.firstElementChild!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
+    () => window.dispatchEvent(new Event('blur')),
+  ]) {
+    const c = following({ view: { x: [5, 10] } });
+    press(c.el, 'pointerdown', 50, 50);
+    c.to(12);
+    await nextFrame();
+    expect(c.onViewChange).not.toHaveBeenCalled();
+    end(c.el);
+    await nextFrame();
+    expect(c.moves()).toEqual([[7, 12]]);
+    c.to(14);
+    await nextFrame();
+    expect(c.moves()).toEqual([
+      [7, 12],
+      [9, 14],
+    ]);
+  }
+});
+
 test('follow() leaves a window panned back, follows again once panned to the end, and never moves backward', async () => {
   const back = following({ view: { x: [3, 8] } });
   back.to(12);

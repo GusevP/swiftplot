@@ -7,8 +7,8 @@ import { nextFrame } from './unprinted.js';
  * right edge is at the newest x, the window moves to the new end at the same width and onViewChange reports it.
  * A window panned back from the end stays where it is, one panned to the end again follows, and one past the end
  * waits for a point beyond its right edge; it never moves backward. Nothing moves while a pointer is pressed on the
- * chart, and on its release the window catches up unless it was panned away. An x shown whole grows with the data
- * and reports nothing.
+ * chart, and on its release the window catches up unless it was panned away. An x with no window (no view.x, not
+ * zoomed or panned) grows with the data and reports nothing.
  */
 export function follow(): Feature {
   return chart => {
@@ -49,9 +49,12 @@ export function follow(): Feature {
       } else cancel = nextFrame(win, check);
     };
     const press = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (!down.size) {
         doc.addEventListener('pointerup', lift, true);
         doc.addEventListener('pointercancel', lift, true);
+        doc.addEventListener('contextmenu', free, true);
+        win.addEventListener('blur', free);
       }
       down.add(e.pointerId);
     };
@@ -59,11 +62,16 @@ export function follow(): Feature {
       down.clear();
       doc.removeEventListener('pointerup', lift, true);
       doc.removeEventListener('pointercancel', lift, true);
+      doc.removeEventListener('contextmenu', free, true);
+      win.removeEventListener('blur', free);
     };
-    const lift = (e: PointerEvent) => {
-      if (!down.delete(e.pointerId) || down.size) return;
+    // A context menu or a lost focus can swallow the pointerup, so they end every press.
+    const free = () => {
       off();
       ask();
+    };
+    const lift = (e: PointerEvent) => {
+      if (down.delete(e.pointerId) && !down.size) free();
     };
     root.addEventListener('pointerdown', press, true);
     return {

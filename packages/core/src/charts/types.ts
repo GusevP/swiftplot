@@ -65,7 +65,7 @@ export type Axes = Gridded & {
 };
 
 export type Following = {
-  /** Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x shown whole grows with the data as without it. An x of text throws. @default false */
+  /** Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data as without it. An x of text throws. @default false */
   follow?: boolean;
 };
 
