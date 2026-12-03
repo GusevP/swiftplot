@@ -7800,10 +7800,10 @@ test('update({ locale }) writes the numbers again without new data, and as befor
   }
 });
 
-test('a format the app passes wins over the locale, and dates are written as without one', () => {
+test('a format the app passes wins over the locale, and the locale writes the dates', () => {
   const format = (v: number) => `${v} u`;
   const data = days(3, i => ({ a: BIG + i }));
-  const [plain, ru] = [host(), host()];
+  const [plain, ru, own] = [host(), host(), host()];
   for (const [el, locale] of [
     [plain, undefined],
     [ru, 'ru-RU'],
@@ -7812,8 +7812,140 @@ test('a format the app passes wins over the locale, and dates are written as wit
   const [text, tip] = textsOf(ru);
   expect(text).toContain('1234.5 u');
   expect(tip).toMatch(/a: 1234\.5\d* u/);
-  expect(text).toContain('Jan');
-  expect([text, tip]).toEqual(textsOf(plain));
+  const [plainText, plainTip] = textsOf(plain);
+  expect(plainText).toContain('Jan');
+  expect(text).not.toContain('Jan');
+  expect(tip!.split(' / ')[0]).toBe(ruDate(Date.parse(plainTip!.split(' / ')[0]!)));
+  const day = (t: number) => `d${new Date(t).getUTCDate()}`;
+  lineChart(own, { width: 300, height: 200, animate: false, data, locale: 'ru-RU', xAxis: { format: day } });
+  expect(textsOf(own)[0]).toContain('d2');
+  expect(textsOf(own)[0]).not.toContain(ruDay(Date.UTC(2024, 0, 2)));
+});
+
+const NOV = [
+  { date: '2026-11-02', v: 1 },
+  { date: '2026-11-03', v: 3 },
+  { date: '2026-11-04', v: 2 },
+];
+const NOV_DAYS = NOV.map(r => Date.parse(r.date));
+const inRu =
+  (fields: Intl.DateTimeFormatOptions, utc = true) =>
+  (t: number) =>
+    new Intl.DateTimeFormat('ru-RU', { ...fields, ...(utc && { timeZone: 'UTC' }) }).format(t);
+const DATE = { year: 'numeric', month: 'short', day: 'numeric' } as const;
+const ruDay = inRu({ day: 'numeric', month: 'short' });
+const ruDate = inRu(DATE);
+
+test('lineChart with only a locale writes its date ticks, tooltip title, live region and table in it, in UTC and local time', async () => {
+  const local = NOV.map(r => new Date(`${r.date}T00:00`).getTime());
+  for (const [utc, at, write] of [
+    [true, NOV_DAYS, ruDate],
+    [false, local, inRu(DATE, false)],
+  ] as const) {
+    const el = host();
+    lineChart(el, { ...A11Y_BOX, data: NOV, locale: 'ru-RU', table: true, xAxis: { utc } });
+    const [text, tip] = textsOf(el);
+    expect(text).toContain(inRu({ day: 'numeric', month: 'short' }, utc)(at[0]!));
+    expect(text).not.toContain('Nov');
+    const titles = at.map(write);
+    expect(titles).toContain(tip!.split(' / ')[0]);
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(titles).toContain(said(el)[0]);
+    viewData(el).click();
+    expect(dataOf(el)!.body.map(r => r[0])).toEqual(titles);
+  }
+});
+
+test.each([
+  ['areaChart', areaChart, { data: NOV }],
+  ['comboChart', comboChart, { data: NOV, bars: 'v' }],
+  ['scatterChart', scatterChart, { data: NOV, x: 'date', y: 'v' }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    { data: NOV.map(r => ({ day: r.date, open: 1, high: 3, low: 0, close: r.v })) },
+  ],
+] as const)('%s writes its date ticks and tooltip title in the locale', (_, chart, props) => {
+  const el = host();
+  (chart as unknown as Loose)(el, { ...A11Y_BOX, locale: 'ru-RU', ...props });
+  const [text, tip] = textsOf(el);
+  expect(text).toContain(ruDay(NOV_DAYS[0]!));
+  expect(text).not.toContain('Nov');
+  expect(NOV_DAYS.some(t => tip!.includes(ruDate(t)))).toBe(true);
+  expect(tip).not.toContain('2026-11');
+});
+
+test.each([
+  ['barChart', barChart, { data: NOV }],
+  ['heatmapChart', heatmapChart, { data: NOV.map(r => ({ ...r, h: 'a' })), x: 'date', y: 'h', value: 'v' }],
+  ['pieChart', pieChart, { data: NOV, label: 'date', value: 'v' }],
+  ['radarChart', radarChart, { data: NOV, x: 'date', y: 'v' }],
+  ['boxPlotChart', boxPlotChart, { data: [...NOV, ...NOV], x: 'date', y: 'v' }],
+  [
+    'sankeyChart',
+    sankeyChart,
+    { data: NOV.map(r => ({ from: r.date, to: 'b', v: r.v })), source: 'from', target: 'to', value: 'v' },
+  ],
+] as const)('%s names its date categories in the locale, and as before without one', (_, chart, props) => {
+  const [plain, ru] = [host(), host()];
+  for (const [el, locale] of [
+    [plain, undefined],
+    [ru, 'ru-RU'],
+  ] as const)
+    (chart as unknown as Loose)(el, { ...A11Y_BOX, locale, ...props });
+  const [plainText] = textsOf(plain);
+  const [text, tip] = textsOf(ru);
+  expect(plainText).toContain('2026-11-0');
+  expect(text).not.toContain('2026-11-0');
+  expect(NOV_DAYS.some(t => `${text}${tip}`.includes(ruDate(t)))).toBe(true);
+});
+
+test('a mounted barChart on date rows names its categories again when the locale changes or goes', () => {
+  const el = host();
+  const c = barChart(el, { ...A11Y_BOX, data: NOV });
+  const [before, tip] = textsOf(el);
+  const titles = (write: (t: number) => string) => NOV_DAYS.map(write);
+  const shown = () => textsOf(el).join(' / ');
+  c.update({ locale: 'ru-RU' });
+  expect(titles(ruDate).some(t => shown().includes(t))).toBe(true);
+  c.update({ locale: ['de-DE'] });
+  const de = (t: number) => new Intl.DateTimeFormat('de-DE', { ...DATE, timeZone: 'UTC' }).format(t);
+  expect(titles(de).some(t => shown().includes(t))).toBe(true);
+  expect(titles(ruDate).some(t => shown().includes(t))).toBe(false);
+  c.update({ locale: undefined });
+  expect(textsOf(el)).toEqual([before, tip]);
+});
+
+test('dates a locale would write alike stay apart, by milliseconds and across a clock change', () => {
+  const titles = (ts: number[], utc: boolean) => ts.map(timeTitle([ts], utc, true, 'ru-RU'));
+  const ms = [Date.UTC(2026, 10, 2, 10, 0, 0, 1), Date.UTC(2026, 10, 2, 10, 0, 0, 2)];
+  const clock = { ...DATE, hour: '2-digit', minute: '2-digit' } as const;
+  expect(titles(ms, true)).toEqual(ms.map(inRu({ ...clock, second: '2-digit', fractionalSecondDigits: 3 })));
+  expect(new Set(titles(ms, true)).size).toBe(2);
+  // America/New_York (vitest.config.ts) repeats 01:30 on 2026-11-01.
+  const fold = [Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 1, 6, 30)];
+  expect(titles(fold, false)).toEqual(fold.map(inRu({ ...clock, timeZoneName: 'shortOffset' }, false)));
+  expect(new Set(titles(fold, false)).size).toBe(2);
+  const bars = barChart.spec({ data: ms.map((t, i) => ({ at: new Date(t), v: i + 1 })), locale: 'ru-RU' });
+  expect(bars.x).toMatchObject({ categories: titles(ms, true) });
+  expect(timeTitle([[NaN, 9e15]], true, true, 'ru-RU')(9e15)).toBe('');
+  expect(timeTitle([[NaN]], true, true, 'ru-RU')(NaN)).toBe('');
+});
+
+test('mount({ locale }) writes a time axis in the locale', () => {
+  const el = host();
+  const domain: [number, number] = [Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 8)];
+  mount(el, {
+    ...A11Y_BOX,
+    locale: 'ru-RU',
+    x: time({ label: '', domain }),
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ x: domain, y: [0, 1], color: RED })],
+  });
+  const [text] = textsOf(el);
+  expect(text).not.toContain('Nov');
+  expect(text).toContain(ruDay(Date.UTC(2026, 10, 2)));
 });
 
 const RUB = { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 } as const;

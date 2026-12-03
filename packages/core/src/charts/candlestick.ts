@@ -45,7 +45,12 @@ type Picked = {
   prices: Record<Price, Col>;
 };
 
-function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | undefined {
+function pick<R>(
+  s: Source<R>,
+  p: CandlestickFields<R>,
+  utc: boolean,
+  locale: Base['locale'],
+): Picked | undefined {
   const { kinds, fail, check, read, numeric } = reader(s, NAME);
   if (!s.length) return undefined;
   if (s.shape)
@@ -75,7 +80,7 @@ function pick<R>(s: Source<R>, p: CandlestickFields<R>, utc: boolean): Picked | 
     fail('there is no field of dates or text for x', 'x as the field of where each candle stands');
   const prices = Object.fromEntries(priced.map(([k, f]) => [k, numeric(f, k).values])) as Record<Price, Col>;
   const { kind, values, categories } = read(x, 'the accessor x', 'x', { utc });
-  const name = namesOf(kind, categories, [values], utc);
+  const name = namesOf(kind, categories, [values], utc, locale);
   const at =
     kind === 'text' ? Float64Array.from(values, (v, i) => (Number.isFinite(v) ? i : Number.NaN)) : values;
   const nameAt = (row: number) => (Number.isFinite(values[row]) ? name(values[row]!) : '');
@@ -108,7 +113,9 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
   const utc = p.xAxis?.utc ?? true;
-  const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), utc], () => pick(s, p, utc));
+  const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), utc, String(p.locale)], () =>
+    pick(s, p, utc, p.locale),
+  );
   if (picked?.categories && p.follow !== undefined)
     throw new Error(`${NAME}: follow does not apply to a text x`);
   const color = oneColor(NAME, theme, p.colors, palette);

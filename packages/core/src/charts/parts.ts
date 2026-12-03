@@ -17,7 +17,12 @@ type PartInput = Base & PartFields<never> & { data?: unknown };
 type Picked = { label: string; name: string; values: Col; labels?: string[] };
 type Part = { key: string; label: string; values: Col; labels?: string[]; colors: string[] };
 
-function pick<R>(s: Source<R>, p: PartFields<R>, name: string): Picked | undefined {
+function pick<R>(
+  s: Source<R>,
+  p: PartFields<R>,
+  name: string,
+  locale: PartInput['locale'],
+): Picked | undefined {
   const { kinds, check, sole, read, numeric } = reader(s, name);
   if (!s.length) return undefined;
   const given: PartFields<R> =
@@ -33,7 +38,7 @@ function pick<R>(s: Source<R>, p: PartFields<R>, name: string): Picked | undefin
   const value = sole('value', given.value, pool);
   const { values } = numeric(value, 'value');
   const named = label === undefined ? undefined : read(label, 'the accessor label', 'label');
-  const nameOf = named && namesOf(named.kind, named.categories, [named.values], true);
+  const nameOf = named && namesOf(named.kind, named.categories, [named.values], true, locale);
   return {
     label: typeof value === 'string' ? value : 'value',
     name: typeof label === 'string' ? label : 'name',
@@ -56,7 +61,7 @@ function parts<P>(
   const name = `${kind}Chart`;
   return (p, { source: s, theme, palette, memo }) => {
     if (s.length) reject(p, name);
-    const picked = memo('fields', [s, p.label, p.value], () => pick(s, p, name));
+    const picked = memo('fields', [s, p.label, p.value, String(p.locale)], () => pick(s, p, name, p.locale));
     const features = featuresOf({ ...p, zoom: false }, picked?.labels?.length ?? 0);
     const shown = picked && {
       ...picked,

@@ -229,14 +229,15 @@ export type Axis = {
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
-   * called; the room there is for ticks; and the chart's text for a number, for an axis with no `format` of its
-   * own. It runs again whenever that room may have changed.
+   * called; the room there is for ticks; the chart's text for a number, for an axis with no `format` of its
+   * own; and the chart's `locale`. It runs again whenever that room may have changed.
    */
   scale?(
     axis: Axis,
     extent: () => [number, number],
     room?: Room,
     number?: (value: number) => string,
+    locale?: string | readonly string[],
   ): Resolved;
   /**
    * Which marks the extent is taken from: those shown (the default), or all of them, hidden or not.
@@ -344,9 +345,10 @@ export type Options = {
    */
   description?: string;
   /**
-   * The locale numbers are written in, as `Intl.NumberFormat` takes it: the ticks of a linear or log() axis, the shares
-   * arcs() and funnel() write, the rings of radar() and the ends of a legend's colour strip. Dates and an axis's own
-   * `format` are left as they are. Left out, they are written as `String` writes them, and shares as a whole percent.
+   * The locale numbers and dates are written in, as `Intl` takes it: the ticks of a linear, log() or time() axis, the
+   * shares arcs() and funnel() write, the rings of radar() and the ends of a legend's colour strip. An axis's own
+   * `format` is left as it is. Left out, numbers are written as `String` writes them, shares as a whole percent and
+   * dates with English month names and a 24-hour clock.
    */
   locale?: string | readonly string[];
   /** Opacity multiplier for every other group while one is focused. @default 1 */

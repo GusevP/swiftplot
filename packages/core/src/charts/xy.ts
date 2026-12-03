@@ -167,12 +167,14 @@ function categorical(
   { x: ax, ys, order: seen }: Assigned,
   utc: boolean,
   long: boolean,
+  locale: Base['locale'],
 ): { categories: string[]; ys: Series[]; slots: ArrayLike<number> } {
   const name = namesOf(
     ax.kind,
     ax.categories,
     ys.map(s => s.x),
     utc,
+    locale,
   );
   if (!long) {
     const xs = ys[0]?.x ?? [];
@@ -379,7 +381,9 @@ export function xy(
       );
     const bars =
       kind === 'bar' || (combo && assigned.x.kind === 'text')
-        ? memo('bars', [assigned], () => categorical(assigned, utc, p.series !== undefined))
+        ? memo('bars', [assigned, String(p.locale)], () =>
+            categorical(assigned, utc, p.series !== undefined, p.locale),
+          )
         : undefined;
     const placed: Placed[] =
       bars?.ys ??
@@ -618,7 +622,9 @@ export function xy(
 
     const titled =
       !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, utc], () => timeTitle([...new Set(ys.map(r => r.x))], utc))
+        ? memo('timeTitle', [ys, utc, String(p.locale)], () =>
+            timeTitle([...new Set(ys.map(r => r.x))], utc, false, p.locale),
+          )
         : number;
     const snapped =
       kind !== 'bar' && (combo || cumulative)

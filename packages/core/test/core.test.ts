@@ -13857,6 +13857,65 @@ test("locale writes a linear and a log axis's ticks in its separators, to every 
   expect(tickTexts(el)).not.toContain('1000.25');
 });
 
+test('time ticks in a locale take the fields of their step, in UTC and in local time', () => {
+  const clock = { hour: 'numeric', minute: '2-digit' } as const;
+  const day = { day: 'numeric', month: 'short' } as const;
+  for (const utc of [true, false]) {
+    const axis = time({ label: '', utc });
+    const zone = utc ? { timeZone: 'UTC' } : {};
+    const at = (y: number, mo: number, d = 1, h = 0, mi = 0, s = 0) =>
+      utc ? Date.UTC(y, mo, d, h, mi, s) : new Date(y, mo, d, h, mi, s).getTime();
+    const hours = (t: number) => (utc ? new Date(t).getUTCHours() : new Date(t).getHours());
+    const check = (lo: number, hi: number, fields: (t: number) => Intl.DateTimeFormatOptions) => {
+      const { ticks } = axis.scale!(axis, () => [lo, hi], undefined, undefined, 'ru-RU');
+      expect(ticks.length).toBeGreaterThan(1);
+      expect(ticks.map(t => t.value)).toEqual(axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value));
+      expect(ticks.map(t => t.label)).toEqual(
+        ticks.map(t => new Intl.DateTimeFormat('ru-RU', { ...fields(t.value), ...zone }).format(t.value)),
+      );
+      return ticks;
+    };
+    check(at(2023, 5), at(2029, 5), () => ({ year: 'numeric' }));
+    check(at(2025, 10, 15), at(2026, 3, 15), () => ({ month: 'short', year: 'numeric' }));
+    check(at(2026, 10, 1), at(2026, 10, 8), () => day);
+    const ticks = check(at(2026, 0, 1), at(2026, 0, 2), t => (hours(t) ? clock : day));
+    expect(ticks.filter(t => !hours(t.value))).toHaveLength(2);
+    check(at(2026, 0, 1, 10), at(2026, 0, 1, 10, 0, 10), () => ({ ...clock, second: '2-digit' }));
+  }
+});
+
+test('plot({ locale }) writes a time axis in it, update() writes it again and without one as before, and format wins', () => {
+  const el = host();
+  const domain: [number, number] = [Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 8)];
+  const options = {
+    width: 400,
+    height: 300,
+    x: time({ label: '', domain }),
+    y: { domain: [0, 1] as [number, number], label: '' },
+    marks: [],
+  };
+  const c = plot(el, { ...options, locale: 'ru-RU' });
+  const days = (locale: string) =>
+    Array.from({ length: 8 }, (_, i) =>
+      new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+        domain[0] + i * 864e5,
+      ),
+    );
+  const shown = (locale: string) => tickTexts(el).filter(t => days(locale).includes(t!)).length;
+  expect(shown('ru-RU')).toBeGreaterThan(1);
+  c.update({ ...options, locale: 'de-DE' });
+  expect(shown('de-DE')).toBeGreaterThan(1);
+  expect(shown('ru-RU')).toBe(0);
+  const english = host();
+  plot(english, options);
+  c.update({ ...options, locale: undefined });
+  expect(tickTexts(el)).toEqual(tickTexts(english));
+  expect(tickTexts(el)).toContain('Nov 1');
+  c.update({ ...options, locale: 'ru-RU', x: time({ label: '', domain, format: () => 'd' }) });
+  expect(tickTexts(el).filter(t => t === 'd').length).toBeGreaterThan(1);
+  expect(shown('ru-RU')).toBe(0);
+});
+
 test('update() with a locale Intl rejects throws and leaves the chart drawing as it was', async () => {
   const el = host();
   el.style.cssText = 'width:300px;height:200px';

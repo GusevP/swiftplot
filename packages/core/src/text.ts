@@ -103,7 +103,7 @@ export function fontFrom(style: CSSStyleDeclaration) {
   return { family: style.fontFamily || 'sans-serif', size: ok ? px : 12 };
 }
 
-type Locale = string | readonly string[] | undefined;
+export type Locale = string | readonly string[] | undefined;
 
 // ponytail: a new Intl.NumberFormat on each call, several per repaint with a locale; keep one per chart if a profile shows it.
 /** Every digit String writes, in the locale's separators; String itself with no locale. */
@@ -112,6 +112,21 @@ export const numberText = (locale: Locale): ((v: number) => string) =>
     ? // oxlint-disable-next-line typescript/unbound-method -- format is a getter that returns a bound function; the arrow costs plot-line its 15.6 KB
       new Intl.NumberFormat(locale as string[], { maximumSignificantDigits: 21 }).format
     : String;
+
+const dated = new Map<string, Intl.DateTimeFormat>();
+/** A timestamp as these fields in the locale, in UTC or the browser's zone; one formatter per locale, zone and fields. */
+export function dateText(
+  locale: Locale,
+  utc: boolean,
+  fields: Intl.DateTimeFormatOptions,
+): (t: number) => string {
+  const options = { ...fields, timeZone: utc ? 'UTC' : undefined };
+  const key = JSON.stringify([locale, options]);
+  let f = dated.get(key);
+  if (!f) dated.set(key, (f = new Intl.DateTimeFormat(locale as string[], options)));
+  // Intl throws on a time Date cannot hold, which the English text writes as NaN.
+  return t => (Number.isNaN(new Date(t).getTime()) ? '' : f.format(t));
+}
 
 /** A share from 0 to 1 as a whole percent. */
 export const percent = (locale: Locale) => (share: number) =>

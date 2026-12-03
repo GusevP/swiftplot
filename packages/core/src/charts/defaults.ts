@@ -2,7 +2,7 @@ import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
-import { styleOf } from '../text.js';
+import { dateText, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Col, Span } from '../types.js';
 import type { Context } from './controller.js';
@@ -55,7 +55,12 @@ export function formatter(
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
-export function timeTitle(columns: readonly Col[], utc: boolean, distinct = false): (t: number) => string {
+export function timeTitle(
+  columns: readonly Col[],
+  utc: boolean,
+  distinct = false,
+  locale?: Base['locale'],
+): (t: number) => string {
   const parts = (t: number) => {
     const d = new Date(t);
     return utc
@@ -105,6 +110,16 @@ export function timeTitle(columns: readonly Col[], utc: boolean, distinct = fals
       zoned ||= (walls.get(wall) ?? offset) !== offset;
       walls.set(wall, offset);
     }
+  if (locale !== undefined)
+    return dateText(locale, utc, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      ...(!dateOnly && { hour: '2-digit', minute: '2-digit' }),
+      ...(!dateOnly && width > 5 && { second: '2-digit' }),
+      ...(!dateOnly && width > 8 && { fractionalSecondDigits: 3 }),
+      ...(zoned && { timeZoneName: 'shortOffset' }),
+    });
   const zone = (t: number) => {
     if (!zoned) return '';
     const offset = -new Date(t).getTimezoneOffset();
@@ -124,8 +139,9 @@ export const namesOf = (
   categories: readonly string[] | undefined,
   columns: readonly Col[],
   utc: boolean,
+  locale: Base['locale'],
 ): ((v: number) => string) =>
-  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, utc, true) : String;
+  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, utc, true, locale) : String;
 
 export const bandTitle = (categories: readonly string[], x: number) =>
   categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;

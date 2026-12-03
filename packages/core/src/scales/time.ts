@@ -1,5 +1,5 @@
 import { closed, niceStep, slot, spaced, thin } from '../scale.js';
-import { estimated, widest as widestOf, widthIn } from '../text.js';
+import { dateText, estimated, widest as widestOf, widthIn, type Locale } from '../text.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -18,7 +18,7 @@ export type TimeOptions = {
   domain?: [number, number];
   /** Tick boundaries and labels in UTC (the default) or in the browser's zone. */
   utc?: boolean;
-  /** The text of each tick, from its timestamp; English month names and a 24-hour clock when left out. */
+  /** The text of each tick, from its timestamp; left out, the chart's `locale`, else English month names and a 24-hour clock. */
   format?: Axis['format'];
   /** Which marks the extent is taken from, as on any axis. @default 'shown' */
   fit?: Axis['fit'];
@@ -92,8 +92,22 @@ export const make = ([y, mo, d, h, mi, s]: number[], utc: boolean) => {
 };
 const pad = (n: number) => String(n).padStart(2, '0');
 
-// English month names and a 24-hour clock unless the axis has a format.
-function label([y, mo, d, h, mi, s]: number[], field: number) {
+const CLOCK = { hour: 'numeric', minute: '2-digit' } as const;
+const DAY = { day: 'numeric', month: 'short' } as const;
+const FIELDS: Intl.DateTimeFormatOptions[] = [
+  { year: 'numeric' },
+  { month: 'short', year: 'numeric' },
+  DAY,
+  CLOCK,
+  CLOCK,
+  { ...CLOCK, second: '2-digit' },
+];
+
+// English month names and a 24-hour clock unless the axis has a format or the chart a locale.
+function label(p: number[], field: number, t: number, utc: boolean, locale: Locale) {
+  const [y, mo, d, h, mi, s] = p;
+  if (locale !== undefined)
+    return dateText(locale, utc, field === 3 || field === 4 ? (h || mi ? CLOCK : DAY) : FIELDS[field]!)(t);
   const day = `${MONTHS[mo!]} ${d}`;
   if (field === 0) return String(y);
   if (field === 1) return mo ? MONTHS[mo]! : String(y);
@@ -102,16 +116,23 @@ function label([y, mo, d, h, mi, s]: number[], field: number) {
   return h || mi ? `${pad(h!)}:${pad(mi!)}` : day;
 }
 
-function resolve(axis: TimeAxis, extent: () => [number, number], room?: Room): Resolved {
+function resolve(
+  axis: TimeAxis,
+  extent: () => [number, number],
+  room?: Room,
+  _number?: unknown,
+  locale?: Locale,
+): Resolved {
   closed(axis.domain, 'time() domain', 'dates');
   const { lo, hi, ticks, fixed, keep } = stepped(
     axis,
     typeof axis.domain === 'string' ? extent() : axis.domain,
+    locale,
     room,
   );
   const widest = widestOf(
     ticks.map(t => t.label),
-    axis.format ? widthIn(room) : s => estimated(s, room?.font?.size),
+    axis.format || locale !== undefined ? widthIn(room) : s => estimated(s, room?.font?.size),
   );
   return {
     lo,
@@ -123,6 +144,7 @@ function resolve(axis: TimeAxis, extent: () => [number, number], room?: Room): R
 function stepped(
   axis: TimeAxis,
   [lo, hi]: [number, number],
+  locale: Locale,
   room?: Room,
 ): Resolved & { fixed: boolean; keep: (t: number, k: number) => boolean } {
   if (lo === hi) [lo, hi] = [lo - S, hi + S];
@@ -137,9 +159,9 @@ function stepped(
   const [field, count] = fixed
     ? [unit, every]
     : (STEPS.find(s => span / s[2] <= max) ?? [0, Math.max(1, niceStep(span / Y, max))]);
-  const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field);
-
   const { utc } = axis;
+  const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field, t, utc, locale);
+
   const ticks = [];
   const from = field === 2 ? 1 : 0;
   // Thinned to every k-th step: within each period of the next larger unit, the multiples of k at least k

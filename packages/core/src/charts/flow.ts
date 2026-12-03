@@ -45,7 +45,7 @@ function under<T>(name: string, step: () => T): T {
   }
 }
 
-function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
+function links<R>(s: Source<R>, p: LinkFields<R>, locale: SankeyInput['locale']): Links | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, SANKEY);
   if (!s.length) return undefined;
   if (s.shape)
@@ -81,6 +81,7 @@ function links<R>(s: Source<R>, p: LinkFields<R>): Links | undefined {
       categories,
       ends.filter(c => c.kind === kind).map(c => c.values),
       true,
+      locale,
     );
   const [source, target] = ends;
   const [sourceName, targetName] = [namer(source), namer(target)];
@@ -113,7 +114,9 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       if (given(p, k)) throw new Error(`${SANKEY}: use source, target and value, not ${k}`);
     noAxes(p, SANKEY);
   }
-  const picked = memo('fields', [s, p.source, p.target, p.value], () => links(s, p));
+  const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
+    links(s, p, p.locale),
+  );
   const colors = colorsFor(theme, p.colors, picked?.nodes ?? 0, palette);
   const marks = memo('marks', [picked, p.blend, hidden(p.text), ...colors], (): Mark[] => {
     if (!picked) return [];

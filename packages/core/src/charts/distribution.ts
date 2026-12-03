@@ -168,7 +168,7 @@ type Boxes = {
 
 const BOX_PLOT = 'boxPlotChart';
 
-function boxes<R>(s: Source<R>, props: BoxFields<R>): Boxes | undefined {
+function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Boxes | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, BOX_PLOT);
   if (!s.length) return undefined;
   const p: BoxFields<R> =
@@ -212,7 +212,7 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>): Boxes | undefined {
       if (group) group.push(values[i]!);
       else groups.set(g, [values[i]!]);
     }
-    const name = namesOf(by.kind, by.categories, [by.values], true);
+    const name = namesOf(by.kind, by.categories, [by.values], true, locale);
     categories = Array.from(groups.keys(), name);
   }
   return {
@@ -233,7 +233,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
       if (given(p, k)) throw new Error(`${BOX_PLOT}: ${k} does not apply to boxes`);
   }
   const color = oneColor(BOX_PLOT, theme, p.colors, palette);
-  const picked = memo('fields', [s, p.x, p.y], () => boxes(s, p));
+  const picked = memo('fields', [s, p.x, p.y, String(p.locale)], () => boxes(s, p, p.locale));
   const features = featuresOf({ ...p, zoom: false }, 1);
   const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));

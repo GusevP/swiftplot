@@ -38,7 +38,7 @@ const MAX_CELLS = 10_000_000;
 
 export const fits = (columns: number, rows: number) => columns * rows <= MAX_CELLS;
 
-function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
+function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Picked | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, NAME);
   if (!s.length) return undefined;
   if (s.shape)
@@ -71,7 +71,7 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>): Picked | undefined {
     if (kind !== 'text') order.sort((a, b) => a - b);
     return {
       label: typeof f === 'string' ? f : '',
-      categories: order.map(namesOf(kind, categories, [order], true)),
+      categories: order.map(namesOf(kind, categories, [order], true, locale)),
       slots: new Map(order.map((v, i) => [v, i])),
     };
   };
@@ -111,7 +111,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
     for (const k of ['zoom', 'follow'])
       if (given(p, k)) throw new Error(`${NAME}: ${k} does not apply to a grid of cells`);
   }
-  const picked = memo('fields', [s, p.x, p.y, p.value], () => pick(s, p));
+  const picked = memo('fields', [s, p.x, p.y, p.value, String(p.locale)], () => pick(s, p, p.locale));
   const { color: scale } = p;
   // By value, not identity: a scale made inline is new on every render.
   const color = memo(

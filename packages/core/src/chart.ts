@@ -154,7 +154,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const number = numberText(o.locale);
     const format = a.format ?? number;
     let s: Resolved;
-    if (a.scale) s = a.scale(a, of, room, number);
+    if (a.scale) s = a.scale(a, of, room, number, o.locale);
     else {
       const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
       s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };

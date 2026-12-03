@@ -84,7 +84,7 @@ Every chart takes:
 | `dim` | `number \| false` | default `0.3`: the opacity of everything else while one series, or one part of a single series, is pointed at. `false` leaves it |
 | `a11y` | `boolean` | default on: Tab focuses the plot, the arrow keys step through the points and a live region reads the tooltip's text (see Keyboard and screen readers) |
 | `table` | `boolean` | default off: a View data button, hidden until it has focus, that shows the values as a table |
-| `locale` | `string \| string[]` | numbers (ticks, tooltip values, bin edges, shares) in that locale, such as `'de-DE'`; left out, ticks as `String` writes them and the rest as `'en-US'`. Dates and a `format` function you pass are left alone; a `format` of options is written in it |
+| `locale` | `string \| string[]` | numbers (ticks, tooltip values, bin edges, shares) and dates (time ticks, tooltip titles, date categories) in that locale, such as `'de-DE'`; left out, ticks as `String` writes them, the rest as `'en-US'` and dates as `Nov 2` on ticks and `2026-11-02` elsewhere. A `format` function you pass is left alone; a `format` of options is written in it |
 | `width`, `height` | `number` (px) | default: follow the container |
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
