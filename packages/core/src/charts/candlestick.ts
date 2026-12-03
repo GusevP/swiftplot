@@ -140,7 +140,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
   const features = featuresOf(p, 1);
   const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  ref.current = text;
+  const adopt = () => void (ref.current = text);
   const said: Grouped = {
     mode: 'nearest',
     text: (_label, _x, _y, row) => {
@@ -168,8 +168,9 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     text: said,
     rowOf: (_, row) => row,
     unfocused: unfocused(NAME),
+    adopt,
     use: () => {
-      ref.current = text;
+      adopt();
       return install(features, said);
     },
   };

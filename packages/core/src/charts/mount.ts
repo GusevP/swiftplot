@@ -48,11 +48,11 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       said.current = spoken || undefined;
       shown.current = listed ? listed.tip : undefined;
     };
-    keep();
     return {
       options: { ...(rest as Built['options']), theme },
       features: [spoken ? spoken.mode : false, listed ? [listed.tip.mode, listed.label, listed.x] : false],
       texts: listed && listed.tip,
+      adopt: keep,
       use: () => {
         keep();
         return [

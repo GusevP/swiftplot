@@ -69,7 +69,7 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
   const features = featuresOf({ ...p, zoom: false }, shapes.length);
   const shown = { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-  ref.current = shown;
+  const adopt = () => void (ref.current = shown);
   const valued = (v: number) => (Number.isFinite(v) ? ref.current!.number(v) : '–');
   const text: Grouped = {
     mode: 'nearest',
@@ -88,8 +88,9 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
     features,
     text,
     rowOf: (_, row) => row,
+    adopt,
     use: () => {
-      ref.current = shown;
+      adopt();
       return install(features, text);
     },
   };

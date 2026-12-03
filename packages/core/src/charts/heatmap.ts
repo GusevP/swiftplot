@@ -124,7 +124,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
   const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-  ref.current = shown;
+  const adopt = () => void (ref.current = shown);
   const place = (row: number) => {
     const { x, y } = ref.current!;
     const n = x.categories.length;
@@ -170,8 +170,9 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
     text,
     rowOf: (_, row) => picked?.rowOf(row),
     unfocused: unfocused(NAME),
+    adopt,
     use: () => {
-      ref.current = shown;
+      adopt();
       return install(features, text);
     },
   };

@@ -8224,6 +8224,72 @@ test('format options throw on dates and categories, where a function is still ta
   expect(el.textContent).toBe(shown);
 });
 
+test('an update that throws once built keeps the tooltip, the keys and the table on the last good data', async () => {
+  const el = host();
+  const c = (lineChart as unknown as Loose)(el, {
+    ...A11Y_BOX,
+    data: PRICED,
+    x: 'n',
+    y: 'v',
+    table: true,
+    xAxis: { format: { style: 'percent' } },
+  });
+  const read = async () => {
+    hover(el, 10, 100);
+    hover(el, 150, 100);
+    const tip = tipRows(el);
+    groupOf(el).focus();
+    await keys('{End}');
+    const spoken = said(el);
+    viewData(el).click();
+    const table = dataOf(el);
+    viewData(el).click();
+    (document.activeElement as HTMLElement).blur();
+    return { tip, spoken, table };
+  };
+  const good = await read();
+  expect(good.tip).toEqual(['1.9', 'v: 2,350']);
+  expect(good.table!.body).toHaveLength(3);
+  const words = [
+    { c: 'a', v: 7 },
+    { c: 'b', v: 8 },
+    { c: 'c', v: 9 },
+  ];
+  const bad: [object, string][] = [
+    [{ data: words, x: 'c' }, 'lineChart: xAxis.format as options does not apply to categories'],
+    [
+      { data: days(3, i => ({ v: i })), x: 'date' },
+      'lineChart: xAxis.format as options does not apply to dates',
+    ],
+    [{ data: words, x: 'c', xAxis: undefined, grid: 'z' }, "grid takes true, false, 'x', 'y' or 'both'"],
+    [{ data: words, x: 'c', xAxis: undefined, follow: true }, 'lineChart: follow does not apply to a text x'],
+  ];
+  for (const [props, message] of bad) {
+    expect(() => c.update(props)).toThrow(message);
+    expect(await read()).toEqual(good);
+  }
+});
+
+test('a histogram update that throws once built keeps the keys and the table on the last good data', async () => {
+  const el = host();
+  const c = histogramChart(el, { ...A11Y_BOX, data: [1, 2, 2, 3], table: true });
+  const read = async () => {
+    groupOf(el).focus();
+    await keys('{End}');
+    const spoken = said(el);
+    viewData(el).click();
+    const table = dataOf(el);
+    viewData(el).click();
+    return { spoken, table };
+  };
+  const good = await read();
+  expect(good.table!.body.length).toBeGreaterThan(0);
+  expect(() => c.update({ data: [100, 500, 900], grid: 'z' as never })).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+  expect(await read()).toEqual(good);
+});
+
 test('an error message writes its numbers as in en-US whatever the locale', () => {
   expect(() => histogramChart(host(), { locale: 'ru-RU', data: [1, 2], bins: 2_000_000 })).toThrow(
     '2,000,000 bins are over the limit of 1,000,000',
@@ -8637,12 +8703,15 @@ test('types: a series takes { field, label } where it names a series, and nowher
   candlestickChart.spec({ data: rows, open: { field: 'open', label: 'Open' } });
 });
 
-const textOf = (build: Build<never>, props: object) =>
-  build(props as never, {
+const textOf = (build: Build<never>, props: object) => {
+  const b = build(props as never, {
     source: source((props as { data?: Data }).data) as Source<never>,
     theme: light,
     memo: (_name, _deps, make) => make(),
-  }).text!;
+  });
+  b.adopt?.();
+  return b.text!;
+};
 
 test('an easy chart makes its text without a tooltip: a time chart its date title, a combo its snapping', () => {
   const dated = textOf(xy('lineChart') as Build<never>, { data: days(3, i => ({ v: i })), tooltip: false });

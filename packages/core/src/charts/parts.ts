@@ -70,7 +70,7 @@ function parts<P>(
       share: share?.(picked.values),
     };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-    ref.current = shown;
+    const adopt = () => void (ref.current = shown);
     const text: Grouped = {
       mode: 'nearest',
       text: (label, _x, _y, row) => {
@@ -110,8 +110,9 @@ function parts<P>(
       text,
       rowOf: (_, row) => row,
       unfocused: unfocused(name),
+      adopt,
       use: () => {
-        ref.current = shown;
+        adopt();
         return install(features, text);
       },
     };

@@ -96,7 +96,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
       shares ? shares.format(+formatNumber(v * 100) / 100) : `${formatNumber(v * 100)}%`,
   };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  ref.current = text;
+  const adopt = () => void (ref.current = text);
   // A bin's range, or for a running total its upper edge, then its count and, running, its share.
   const parts = (label: string, v: number, row: number) => {
     const { picked: shown, running: sums, total: all, share: shared, x, y, number, percent } = ref.current!;
@@ -147,8 +147,9 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     features,
     text: said,
     unfocused: unfocused(HISTOGRAM),
+    adopt,
     use: () => {
-      ref.current = text;
+      adopt();
       return install(features, said);
     },
   };
@@ -237,7 +238,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   const features = featuresOf({ ...p, zoom: false }, 1);
   const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  ref.current = text;
+  const adopt = () => void (ref.current = text);
   const said: Grouped = {
     mode: 'nearest',
     text: (label, _x, _y, row) => {
@@ -278,8 +279,9 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     features,
     text: said,
     unfocused: unfocused(BOX_PLOT),
+    adopt,
     use: () => {
-      ref.current = text;
+      adopt();
       return install(features, said);
     },
   };

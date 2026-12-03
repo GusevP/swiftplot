@@ -693,7 +693,7 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
-    ref.current = text;
+    const adopt = () => void (ref.current = text);
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
     const valueAt = (id: string, row: number | undefined, v: number) =>
@@ -753,8 +753,9 @@ export function xy(
         // A combo's bars already number their rows as the data does.
         return i < 0 ? undefined : combo && barred(i) ? row : ys[i]!.rows[row];
       },
+      adopt,
       use: () => {
-        ref.current = text;
+        adopt();
         const drawn = install(features, said);
         if (features.brush)
           drawn.push(

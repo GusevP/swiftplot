@@ -42,6 +42,8 @@ export type Built = {
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
+  /** Points `text` and the features use() made at this build's values: use() calls it, and an update that keeps the chart, once nothing can throw. */
+  adopt?(): void;
 };
 export type Build<P> = (props: P, context: Context) => Built;
 export type EasyChart<P> = {
@@ -336,6 +338,7 @@ export function create<P extends ControllerProps>(
     if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
     const reread = !equal(b.texts, built.texts);
     try {
+      b.adopt?.();
       if (Object.keys(partial).length) chart.update(partial);
       if (reread) internals!.sync();
     } catch (e) {

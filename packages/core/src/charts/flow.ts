@@ -140,7 +140,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   const features = featuresOf({ ...p, zoom: false }, 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale), locale: p.locale };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-  ref.current = shown;
+  const adopt = () => void (ref.current = shown);
   // A node's name and total, or a link's two ends and its value.
   const parts = (row: number) => {
     const now = ref.current!;
@@ -169,8 +169,9 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     // A link's row follows the nodes' rows; a node stands for no one row.
     rowOf: (_, row) => picked?.rows[row - picked.nodes.length],
     unfocused: unfocused(SANKEY),
+    adopt,
     use: () => {
-      ref.current = shown;
+      adopt();
       return install(features, text);
     },
   };
@@ -229,7 +230,7 @@ function trees(
     const features = featuresOf({ ...p, zoom: false }, 0);
     const shown = tree && { ...tree, number: numbersIn(p.locale), locale: p.locale };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-    ref.current = shown;
+    const adopt = () => void (ref.current = shown);
     const parts = (row: number) => {
       const { nodes, parent, totals } = ref.current!;
       const path: string[] = [];
@@ -252,8 +253,9 @@ function trees(
       features,
       text,
       unfocused: unfocused(name),
+      adopt,
       use: () => {
-        ref.current = shown;
+        adopt();
         return install(features, text);
       },
     };
