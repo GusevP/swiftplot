@@ -100,7 +100,7 @@ async function capture(target, node) {
 
 await customElements.whenDefined('swift-plot');
 const element = document.querySelector('swift-plot');
-await capture(element, element.parentElement);
+await capture(element, element?.parentElement);
 ```
 
 A chart whose host has no size has no room to draw, and `whenSettled` rejects for it rather than wait.
@@ -158,8 +158,9 @@ async function exportAt(props, width, height) {
 - `the chart has no room to draw`, and a picture under 1 or over 16384 pixels on a side.
 - `this window has no 2D canvas to draw on`: jsdom and happy-dom. Test pictures in a real browser.
 
-`whenSettled` rejects for the first three in the same words, starting `whenSettled:`, also for a chart destroyed while
-it waits.
+`whenSettled` rejects in the same words, starting `whenSettled:`, when no chart is mounted, when the chart is not
+registered, also when it is destroyed while it waits, and when it has no room to draw. The picture's size and the 2D
+canvas are checked by `toBlob` alone.
 
 ## Where to go next
 
