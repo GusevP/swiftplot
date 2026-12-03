@@ -8524,12 +8524,46 @@ test('mount() given table: tip or { tip, label, x } shows the View data button, 
   const kept = m.chart;
   m.update({ table: { tip: tipFrom('r'), label: 'Rows', x: 'day' } });
   expect(m.chart).toBe(kept);
-  viewData(el).click();
-  viewData(el).click();
   expect(dataOf(el)!.body[0]).toEqual(['r0', 'r0.5']);
   m.update({ table: { tip: tipFrom('r'), label: 'Values', x: 'day' } });
   expect(m.chart).not.toBe(kept);
   expect(viewData(el).textContent).toBe('Values');
+});
+
+test('mount() given a new table tip of the same mode redraws the open table on the page it shows', () => {
+  const el = host();
+  const xs = Float64Array.from({ length: 150 }, (_, i) => i);
+  const marks = [line({ key: 'a', label: 'a', x: xs, y: new Float64Array(150).fill(0.5), color: RED })];
+  const m = mount(el, { ...explicit(), marks, table: tipFrom('p') });
+  viewData(el).click();
+  [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
+  expect(dataOf(el)!.body[0]).toEqual(['p100', 'p0.5']);
+  const kept = m.chart;
+  m.update({ table: tipFrom('q') });
+  expect(m.chart).toBe(kept);
+  expect(viewData(el).getAttribute('aria-expanded')).toBe('true');
+  expect(dataOf(el)!.body[0]).toEqual(['q100', 'q0.5']);
+  expect(el.textContent).toContain('Rows 101–150 of 150');
+});
+
+test("an easy chart's open table shows a new y format at once", () => {
+  const el = host();
+  const data = [
+    { x: 0, y: 1 },
+    { x: 1, y: 2 },
+  ];
+  const c = lineChart(el, {
+    ...A11Y_BOX,
+    data,
+    x: 'x',
+    y: 'y',
+    table: true,
+    yAxis: { format: v => `${v} kg` },
+  });
+  viewData(el).click();
+  expect(dataOf(el)!.body[0]![1]).toBe('1 kg');
+  c.update({ yAxis: { format: v => `${v} lb` } });
+  expect(dataOf(el)!.body[0]![1]).toBe('1 lb');
 });
 
 test('mount() given a11y or table both as a prop and in use installs both', () => {

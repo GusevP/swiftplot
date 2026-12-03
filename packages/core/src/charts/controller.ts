@@ -34,6 +34,8 @@ export type Built = {
   /** Compared by value across updates: a change recreates the chart. */
   features: unknown;
   use(): Feature[];
+  /** Compared by value across updates: a change that keeps the chart runs the features' update(), as an open table shows the text it read. */
+  texts?: unknown;
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
@@ -332,6 +334,7 @@ export function create<P extends ControllerProps>(
       if (!same) partial[k] = now;
     }
     if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
+    const reread = !equal(b.texts, built.texts);
     if (Object.keys(partial).length) {
       try {
         chart.update(partial);
@@ -344,6 +347,7 @@ export function create<P extends ControllerProps>(
     }
     commit(Object.assign(kept, partial));
     if (partial.view) remember(partial.view as { x?: Span; y?: Span });
+    if (reread) internals!.sync();
     // The core sees no new hover when the rows only moved within data; their source still changed.
     if (r && shown?.hit && pending.hover === undefined && sourced(shown.hit).source !== told)
       pending.hover = shown;

@@ -486,16 +486,16 @@ test('a Plot given new inline a11y and table tips keeps its chart and zoom, and 
   await twoFrames();
   const zoomed = onViewChange.mock.calls.length;
   expect(zoomed).toBeGreaterThan(0);
+  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
   p.value = 'q';
   await nextTick();
   await twoFrames();
   expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
+  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
   r.el
     .querySelector('[role=group]')!
     .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
   expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
-  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
-  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
 });
 
 test('table reaches the chart as a LineChart prop', async () => {
