@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-03
+
 ### Behaviour that changes
 
 - A chart from data titles an axis only where the app gives a label: `xAxis.label`, `yAxis.label`, `y2Axis.label`, or a single y series given as `{ field, label }`. A chart that gave none loses the titles it took from its field names and the names the library made up (`count`, `cumulative share`, `price`, `value`), and its plot grows into the room they took; add `label` to keep a title. The axis is still named by its field in the description, the tooltip and the table. `label: false` hides a title and keeps that name, and on `plot()` an axis takes `title: false` for the same.
