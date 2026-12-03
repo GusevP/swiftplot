@@ -191,6 +191,27 @@ test('the data table opens and lists the rows', () => {
   ]);
 });
 
+test('mount() given a11y and table props writes the live region and the table', () => {
+  const seen = errors();
+  const el = host();
+  const tip = { mode: 'x', title: String, value: (y: number) => `=${y}` } as const;
+  const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
+  const c = mount(el, { ...SIZE, marks, a11y: tip, table: { tip, x: 'n' } });
+  el.querySelector('[role=group]')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+  );
+  expect(el.querySelector('[aria-live]')!.textContent).toBe('0a: =2');
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const rows = [...el.querySelectorAll('tr')].map(r => [...r.children].map(c => c.textContent));
+  expect(rows).toEqual([
+    ['n', 'a'],
+    ['0', '=2'],
+    ['1', '=3'],
+  ]);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('toBlob rejects by name, without waiting for an encoder that never answers', async () => {
   const chart = lineChart(host(), { ...SIZE, data: ramp(3) });
   await expect(toBlob(chart)).rejects.toThrow('toBlob: this window has no 2D canvas to draw on');

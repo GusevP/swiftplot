@@ -7,7 +7,8 @@ import { themeOf } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 
-export type ControllerProps = Base & Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
+export type ControllerProps = Omit<Base, 'a11y' | 'table'> &
+  Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
 export type Context = {
   source: Source<never>;
   theme: Theme;

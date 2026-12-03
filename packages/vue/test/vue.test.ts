@@ -32,6 +32,7 @@ import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import shipped from '../styles.css?raw';
+import { said } from '../../core/test/keyboard.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
   BarChart,
@@ -459,6 +460,42 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
     use: [a11y({ mode: 'x', title: String, value: String })],
   }));
   expect(group(p.el)).not.toBeNull();
+});
+
+test('a Plot given new inline a11y and table tips keeps its chart and zoom, and reads the new text', async () => {
+  let made = 0;
+  const count: Feature = () => (made++, { destroy() {} });
+  const onViewChange = vi.fn();
+  const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
+  const p = ref('p');
+  const r = mount(Plot, () => {
+    const at = p.value;
+    const tip = { mode: 'x', title: (x: number) => `${at}${x}`, value: (y: number) => `${at}${y}` } as const;
+    return {
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      marks,
+      use: [zoom(), count],
+      'onUpdate:view': onViewChange,
+      a11y: tip,
+      table: { tip, label: 'Rows' },
+    };
+  });
+  wheel(r.el, 50, 50, -300, { ctrlKey: true });
+  await twoFrames();
+  const zoomed = onViewChange.mock.calls.length;
+  expect(zoomed).toBeGreaterThan(0);
+  p.value = 'q';
+  await nextTick();
+  await twoFrames();
+  expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
+  r.el
+    .querySelector('[role=group]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
+  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
 });
 
 test('table reaches the chart as a LineChart prop', async () => {

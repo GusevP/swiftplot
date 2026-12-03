@@ -1,4 +1,13 @@
-import { arcs, legend, toBlob, type ChartRef, type Hover, type Layout, type Options } from 'swiftplot';
+import {
+  arcs,
+  legend,
+  toBlob,
+  type ChartRef,
+  type Hover,
+  type Layout,
+  type Options,
+  type TooltipOptions,
+} from 'swiftplot';
 import type {
   LineChartProps as CoreLineChartProps,
   PieChartProps as CorePieChartProps,
@@ -209,7 +218,7 @@ test('types: PieChart checks its field names against the data; TreemapChart take
   expectTypeOf<TreemapChartProps>().toEqualTypeOf<CoreTreemapChartProps & HostProps>();
 });
 
-test('types: Plot takes the core options plus the host props and needs marks; the props types are exported', () => {
+test('types: Plot takes the core options, a11y and table plus the host props and needs marks; the props types are exported', () => {
   const elements = [
     <Plot
       frame="polar"
@@ -225,10 +234,21 @@ test('types: Plot takes the core options plus the host props and needs marks; th
     <Plot frame="polar" />,
     // @ts-expect-error not an option
     <Plot marks={[]} nope />,
+    <Plot
+      marks={[]}
+      a11y={{ mode: 'x', title: String, value: String }}
+      table={{ tip: { mode: 'nearest', text: label => label }, label: 'Rows', x: 'day' }}
+    />,
+    <Plot marks={[]} table={{ mode: 'nearest', text: label => label }} />,
+    // @ts-expect-error a11y takes a tooltip's text, not a boolean
+    <Plot marks={[]} a11y />,
+    // @ts-expect-error table takes a tooltip's text, not a boolean
+    <Plot marks={[]} table />,
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<PlotProps>().toEqualTypeOf<PlotOptions & HostProps>();
-  expectTypeOf<Omit<PlotOptions, 'theme'>>().toEqualTypeOf<Omit<Options, 'theme'>>();
+  expectTypeOf<Omit<PlotOptions, 'theme' | 'a11y' | 'table'>>().toEqualTypeOf<Omit<Options, 'theme'>>();
+  expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();

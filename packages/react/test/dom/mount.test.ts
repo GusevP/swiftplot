@@ -86,3 +86,29 @@ test('a resize rendered with data that fails resizes the chart that stays, and a
   r.unmount();
   expect(seen).toEqual([]);
 });
+
+test('a Plot given a11y and table writes the live region and the table', () => {
+  const seen = errors();
+  const tip = { mode: 'x', title: String, value: (y: number) => `=${y}` } as const;
+  const props = {
+    width: 300,
+    height: 200,
+    marks: [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })],
+    a11y: tip,
+    table: { tip, x: 'n' },
+  };
+  const r = render(h(Plot, props));
+  r.el
+    .querySelector('[role=group]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(r.el.querySelector('[aria-live]')!.textContent).toBe('0a: =2');
+  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const rows = [...r.el.querySelectorAll('tr')].map(t => [...t.children].map(c => c.textContent));
+  expect(rows).toEqual([
+    ['n', 'a'],
+    ['0', '=2'],
+    ['1', '=3'],
+  ]);
+  r.unmount();
+  expect(seen).toEqual([]);
+});

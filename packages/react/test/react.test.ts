@@ -21,6 +21,7 @@ import {
   dots,
   legend,
   light,
+  line,
   toBlob,
   zoom,
   type ChartRef,
@@ -32,6 +33,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
+import { said } from '../../core/test/keyboard.js';
 import { bind } from '../src/bind.js';
 import { BarChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
 import {
@@ -278,6 +280,40 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
     }),
   );
   expect(group(p.el)).not.toBeNull();
+});
+
+test('a Plot rerendered with new inline a11y and table tips keeps its chart and zoom, and reads the new text', async () => {
+  let made = 0;
+  const count: Feature = () => (made++, { destroy() {} });
+  const onViewChange = vi.fn();
+  const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
+  const view = (p: string) => {
+    const tip = { mode: 'x', title: (x: number) => `${p}${x}`, value: (y: number) => `${p}${y}` } as const;
+    return h(Plot, {
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      marks,
+      use: [zoom(), count],
+      onViewChange,
+      a11y: tip,
+      table: { tip, label: 'Rows' },
+    });
+  };
+  const r = mount(view('p'));
+  wheel(r.el, 50, 50, -300, { ctrlKey: true });
+  await twoFrames();
+  const zoomed = onViewChange.mock.calls.length;
+  expect(zoomed).toBeGreaterThan(0);
+  r.rerender(view('q'));
+  await twoFrames();
+  expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
+  r.el
+    .querySelector('[role=group]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
+  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
 });
 
 test('table reaches the chart as a LineChart prop', () => {

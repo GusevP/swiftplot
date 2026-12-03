@@ -8462,6 +8462,88 @@ test('mount() takes a11y() as a feature', async () => {
   expect(said(el)).toEqual([String(XS[0]), 'a: 0.5']);
 });
 
+/** A tip whose text starts with `p`, so a test can tell which closure wrote it. */
+const tipFrom = (p: string) =>
+  ({ mode: 'x', title: (x: number) => `${p}${x}`, value: (y: number) => `${p}${y}` }) as const;
+const press = (el: HTMLElement, key = 'ArrowRight') =>
+  groupOf(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+test('mount() given a11y: tip reads as with use: [a11y(tip)], and update turns it off and on and keeps a new tip of one mode', async () => {
+  const [prop, used] = [host(), host()];
+  const m = mount(prop, { ...explicit(), description: 'Half', a11y: tipFrom('p') });
+  mount(used, { ...explicit(), description: 'Half', use: [a11y(tipFrom('p'))] });
+  for (const el of [prop, used]) {
+    expect(groupOf(el).tabIndex).toBe(0);
+    expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
+    groupOf(el).focus();
+    expect(await keys('{ArrowRight}')).toBe(true);
+  }
+  expect(said(prop)).toEqual(['p0', 'a: p0.5']);
+  expect(said(prop)).toEqual(said(used));
+
+  const first = m.chart;
+  m.update({ a11y: tipFrom('q') });
+  expect(m.chart).toBe(first);
+  press(prop);
+  expect(said(prop)).toEqual([`q${XS[1]}`, 'a: q0.5']);
+
+  m.update({ a11y: undefined });
+  expect(prop.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
+  m.update({ a11y: tipFrom('q') });
+  const back = m.chart;
+  expect(groupOf(prop).textContent).toContain('Left and right arrows step along x');
+  m.update({ a11y: { mode: 'nearest', text: label => label } });
+  expect(m.chart).not.toBe(back);
+  expect(groupOf(prop).textContent).toContain('Left and right arrows step through the rows.');
+});
+
+test('mount() keeps the tip it drew with when an update with a new tip throws', () => {
+  const el = host();
+  const m = mount(el, { ...explicit(), a11y: tipFrom('p') });
+  expect(() => m.update({ a11y: tipFrom('q'), grid: 'z' as never })).toThrow();
+  press(el);
+  expect(said(el)).toEqual(['p0', 'a: p0.5']);
+});
+
+test('mount() given table: tip or { tip, label, x } shows the View data button, and update turns it off and on', () => {
+  const el = host();
+  const m = mount(el, { ...explicit(), table: tipFrom('p') });
+  expect(viewData(el).textContent).toBe('View data');
+  viewData(el).click();
+  expect(dataOf(el)!.head).toEqual(['', 'a']);
+  expect(dataOf(el)!.body[0]).toEqual(['p0', 'p0.5']);
+
+  m.update({ table: undefined });
+  expect(viewData(el)).toBeNull();
+  m.update({ table: { tip: tipFrom('q'), label: 'Rows', x: 'day' } });
+  expect(viewData(el).textContent).toBe('Rows');
+  viewData(el).click();
+  expect(dataOf(el)!.head).toEqual(['day', 'a']);
+  expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
+
+  const kept = m.chart;
+  m.update({ table: { tip: tipFrom('r'), label: 'Rows', x: 'day' } });
+  expect(m.chart).toBe(kept);
+  viewData(el).click();
+  viewData(el).click();
+  expect(dataOf(el)!.body[0]).toEqual(['r0', 'r0.5']);
+  m.update({ table: { tip: tipFrom('r'), label: 'Values', x: 'day' } });
+  expect(m.chart).not.toBe(kept);
+  expect(viewData(el).textContent).toBe('Values');
+});
+
+test('mount() given a11y or table both as a prop and in use installs both', () => {
+  const el = host();
+  mount(el, {
+    ...explicit(),
+    a11y: tipFrom('p'),
+    table: tipFrom('p'),
+    use: [a11y(tipFrom('p')), tableOf(tipFrom('p'))],
+  });
+  expect(el.querySelectorAll('[role=group]')).toHaveLength(2);
+  expect(el.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
+});
+
 /** Each kind with table on. */
 const TABLE_KINDS: [string, unknown, object][] = [
   ...LOCALE_KINDS.map(([name, chart, given]): [string, unknown, object] =>
