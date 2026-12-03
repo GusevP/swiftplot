@@ -120,12 +120,22 @@ export function dateText(
   utc: boolean,
   fields: Intl.DateTimeFormatOptions,
 ): (t: number) => string {
+  const formatter = (options: Intl.DateTimeFormatOptions) => {
+    const key = JSON.stringify([locale, options]);
+    let f = dated.get(key);
+    if (!f) dated.set(key, (f = new Intl.DateTimeFormat(locale as string[], options)));
+    return f;
+  };
   const options = { ...fields, timeZone: utc ? 'UTC' : undefined };
-  const key = JSON.stringify([locale, options]);
-  let f = dated.get(key);
-  if (!f) dated.set(key, (f = new Intl.DateTimeFormat(locale as string[], options)));
-  // Intl throws on a time Date cannot hold, which the English text writes as NaN.
-  return t => (Number.isNaN(new Date(t).getTime()) ? '' : f.format(t));
+  const f = formatter(options);
+  return t => {
+    const d = new Date(t);
+    // Intl throws on a time Date cannot hold, which the English text writes as NaN.
+    if (Number.isNaN(d.getTime())) return '';
+    // Without an era Intl writes 1 BC (year 0) and 1 AD alike, where the English text writes the sign.
+    const bc = fields.year && (utc ? d.getUTCFullYear() : d.getFullYear()) < 1;
+    return (bc ? formatter({ ...options, era: 'short' }) : f).format(t);
+  };
 }
 
 /** A share from 0 to 1 as a whole percent. */

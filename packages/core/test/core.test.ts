@@ -65,6 +65,7 @@ import type {
 import type { GlLayer, Span } from '../src/types.js';
 import { columns, span, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
+import { make } from '../src/scales/time.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
@@ -13881,6 +13882,27 @@ test('time ticks in a locale take the fields of their step, in UTC and in local 
     const ticks = check(at(2026, 0, 1), at(2026, 0, 2), t => (hours(t) ? clock : day));
     expect(ticks.filter(t => !hours(t.value))).toHaveLength(2);
     check(at(2026, 0, 1, 10), at(2026, 0, 1, 10, 0, 10), () => ({ ...clock, second: '2-digit' }));
+  }
+});
+
+test('year ticks in a locale write the era before year 1, so year 0 and year 1 stay apart', () => {
+  for (const utc of [true, false]) {
+    const axis = time({ label: '', utc });
+    const at = (y: number) => make([y, 0, 1, 0, 0, 0], utc);
+    const { ticks } = axis.scale!(axis, () => [at(-3), at(3)], undefined, undefined, 'en-US');
+    const zone = utc ? { timeZone: 'UTC' } : {};
+    const year = (t: number) => (utc ? new Date(t).getUTCFullYear() : new Date(t).getFullYear());
+    expect(ticks.map(t => year(t.value))).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+    expect(ticks.map(t => t.label)).toEqual(
+      ticks.map(t =>
+        new Intl.DateTimeFormat('en-US', {
+          year: 'numeric',
+          ...(year(t.value) < 1 && { era: 'short' }),
+          ...zone,
+        }).format(t.value),
+      ),
+    );
+    expect(new Set(ticks.map(t => t.label)).size).toBe(7);
   }
 });
 
