@@ -43,7 +43,7 @@ import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
-import { bandTitle, colorsFor, formatNumber, themeOf, timeTitle } from '../src/charts/defaults.js';
+import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';
@@ -7948,6 +7948,30 @@ test('format options: an equal copy sends nothing, and other options or another 
     expect(update).toHaveBeenCalledTimes(1);
     update.mockClear();
   }
+});
+
+test('format options Intl reads through the prototype or a non-enumerable key count when the options change', () => {
+  const data = [{ c: 'a', p: 0.5 }];
+  const hidden = Object.defineProperty({}, 'style', { value: 'percent' });
+  for (const percent of [Object.create({ style: 'percent' }), hidden]) {
+    const el = host();
+    const c = barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p', text: percent });
+    expect(barTexts(el).map(l => l.text)).toEqual(['50%']);
+    c.update({ text: {} });
+    expect(barTexts(el).map(l => l.text)).toEqual(['0.5']);
+  }
+});
+
+test('format options make one Intl.NumberFormat per new locale and options, and none for an equal copy', () => {
+  const kept = new Map<string, unknown>();
+  const memo = <T>(name: string, _deps: readonly unknown[], make: () => T): T =>
+    (kept.get(name) ?? kept.set(name, make()).get(name)) as T;
+  const made = vi.spyOn(Intl, 'NumberFormat');
+  for (const locale of [undefined, 'en-US', 'de-DE'])
+    for (const options of [{ style: 'percent' }, { style: 'percent' }, { minimumFractionDigits: 1 }] as const)
+      formatter('f', options, locale, memo);
+  expect(made).toHaveBeenCalledTimes(6);
+  made.mockRestore();
 });
 
 test('format options Intl rejects throw at build and at update, and the chart before the update stays', () => {

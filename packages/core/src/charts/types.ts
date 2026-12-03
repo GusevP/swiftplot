@@ -19,7 +19,7 @@ type AxisProps = {
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it. */
   step?: number;
-  /** The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options. */
+  /** The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it. @default 'shown' */
   fit?: Axis['fit'];
@@ -33,7 +33,7 @@ type TurnedAxisProps = AxisProps & {
 export type XAxisProps = TurnedAxisProps & {
   /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it. */
   step?: number;
-  /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on. */
+  /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
@@ -354,7 +354,7 @@ export type BarProps<D> = Props<D> &
   Overlays & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
-    /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; `Intl.NumberFormatOptions` write the value in the `locale`, else in en-US. @default false */
+    /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; number format options write the value in the `locale`, else in en-US. @default false */
     text?: boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions;
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;

@@ -31,16 +31,25 @@ export function formatter(
   memo: Context['memo'],
 ): (v: number) => string {
   const kept = memo<{ given?: unknown; made?: (v: number) => string }>(where, [], () => ({}));
-  const given = [locale, options];
+  // Intl reads options by lookup, so inherited and non-enumerable ones count where a spread misses them.
+  const read: Record<string, unknown> = {};
+  for (let o: object | null = options; o && o !== Object.prototype; o = Object.getPrototypeOf(o))
+    for (const k of Object.getOwnPropertyNames(o))
+      if (!(k in read)) read[k] = (options as Record<string, unknown>)[k];
+  const given = [Array.isArray(locale) ? [...locale] : locale, read];
   if (kept.made && equal(kept.given, given)) return kept.made;
   let f: Intl.NumberFormat;
   try {
-    f = new Intl.NumberFormat('en-US', options);
+    f = new Intl.NumberFormat((locale as string[] | undefined) || 'en-US', options);
   } catch (e) {
-    throw new Error(`${where} takes options Intl.NumberFormat accepts: ${(e as Error).message}`);
+    try {
+      new Intl.NumberFormat('en-US', options);
+    } catch (bad) {
+      throw new Error(`${where} takes options Intl.NumberFormat accepts: ${(bad as Error).message}`);
+    }
+    throw e;
   }
-  if (locale) f = new Intl.NumberFormat(locale as string[], options);
-  kept.given = [Array.isArray(locale) ? [...locale] : locale, { ...options }];
+  kept.given = given;
   return (kept.made = (v: number) => f.format(v));
 }
 

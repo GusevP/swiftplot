@@ -257,7 +257,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -436,7 +436,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -1085,7 +1085,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -1385,7 +1385,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -1727,7 +1727,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -1906,7 +1906,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -2475,7 +2475,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -2747,7 +2747,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -3061,7 +3061,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -3240,7 +3240,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -3762,7 +3762,7 @@
           "type": "boolean"
         },
         "text": {
-          "description": "Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; `Intl.NumberFormatOptions` write the value in the `locale`, else in en-US.",
+          "description": "Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; number format options write the value in the `locale`, else in en-US.",
           "anyOf": [
             {
               "type": "boolean"
@@ -3895,7 +3895,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -4195,7 +4195,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -4556,7 +4556,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -4735,7 +4735,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -5307,7 +5307,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -5599,7 +5599,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -7389,7 +7389,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -7798,7 +7798,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -8236,7 +8236,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -8506,7 +8506,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -8685,7 +8685,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -9145,7 +9145,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be `Intl.NumberFormatOptions` as on `yAxis`, which dates, text and upright bars throw on.",
+                  "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -9324,7 +9324,7 @@
                   "type": "number"
                 },
                 "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -9528,7 +9528,7 @@
               "type": "number"
             },
             "format": {
-              "description": "The text of each tick, and of the values in the tooltip: a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+              "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
               "type": "object",
               "properties": {
                 "localeMatcher": {
