@@ -516,8 +516,9 @@ by another copy: import `toBlob` from the copy that made the chart). For a fixed
 with `width`, `height` and `animate: false`, export it, and destroy it.
 
 `await whenSettled(target)` (from `swiftplot`, same targets) resolves once the picture on screen is final: at once
-when nothing animates, else when the entrance, move or cross-fade ends, waiting on a chart rebuilt meanwhile. It paints
-nothing; a tab hidden meanwhile ends the animation on its last frame. Await it before capturing the page with another
+when nothing animates, else when the entrance, move or cross-fade ends, waiting on a chart rebuilt meanwhile. A repaint
+put off to the next frame (a theme switched on the page, a wheel zoom) is made at once; it paints nothing else, and a
+tab hidden meanwhile ends the animation on its last frame. Await it before capturing the page with another
 tool. It rejects as `toBlob` does, by its own name (`whenSettled: no chart is mounted`, `... not registered ...`,
 `whenSettled: the chart has no room to draw`).
 

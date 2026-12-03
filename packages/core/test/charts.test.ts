@@ -8845,6 +8845,24 @@ test("whenSettled takes an easy chart's handle and waits on the chart a feature 
   await expect(whenSettled(before)).rejects.toThrow(/^whenSettled: this chart is not registered/);
 });
 
+test('whenSettled right after the class dark goes on the page resolves on the repaint it queued, with no frame run', async () => {
+  switched();
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: BOTH, y: 'sun', colors: ['var(--s)'] });
+  const lit = (channel: 1 | 2) => {
+    const canvas = el.querySelector('canvas')!;
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    return data.some((v, i) => i % 4 === channel && v > 200 && data[i + (channel === 1 ? 1 : -1)]! < 50);
+  };
+  expect([lit(1), lit(2)]).toEqual([true, false]);
+  document.documentElement.classList.add('dark');
+  onTestFinished(() => document.documentElement.classList.remove('dark'));
+  await whenSettled(c);
+  expect([lit(1), lit(2)]).toEqual([false, true]);
+});
+
 type Got = {
   key?: string;
   group?: string;

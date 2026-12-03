@@ -45,7 +45,15 @@ export const coreFiles = Object.fromEntries(
   Object.entries(core).map(([path, text]) => [path.split('/core/src/')[1]!, text]),
 );
 export const api = {
-  ...extractApi(coreFiles, ['plot', 'toBlob', ...markNames, ...featureNames, ...scaleNames, ...helperNames]),
+  ...extractApi(coreFiles, [
+    'plot',
+    'toBlob',
+    'whenSettled',
+    ...markNames,
+    ...featureNames,
+    ...scaleNames,
+    ...helperNames,
+  ]),
   ...extractApi(coreFiles, ['define'], 'element/index.ts'),
 };
 
@@ -94,6 +102,9 @@ export const pages: Readonly<Record<string, readonly Entry[]>> = {
 const links = (names: readonly string[]) => names.map(n => ({ href: referencePath(n), label: n }));
 export const sidebar = [
   { label: 'Charts from data', links: links(chartNames) },
-  { label: 'Explicit API', links: links(['plot', 'scales', 'toBlob', 'define', ...markNames]) },
+  {
+    label: 'Explicit API',
+    links: links(['plot', 'scales', 'toBlob', 'whenSettled', 'define', ...markNames]),
+  },
   { label: 'Features', links: links(featureNames) },
 ];

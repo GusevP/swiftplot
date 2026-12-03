@@ -6,3 +6,31 @@ export const replays = new WeakMap<object, () => void>();
 
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();
+
+const queued = new WeakMap<object, Set<() => void>>();
+
+/** Runs paint at the window's next animation frame, or at once without one; whenSettled() runs it sooner. Gives its cancel. */
+export function nextFrame(win: Window, paint: () => void): (() => void) | undefined {
+  if (!win.requestAnimationFrame) {
+    paint();
+    return undefined;
+  }
+  const set = queued.get(win) ?? new Set();
+  queued.set(win, set);
+  const cancel = () => {
+    set.delete(run);
+    win.cancelAnimationFrame(id);
+  };
+  const run = () => {
+    cancel();
+    paint();
+  };
+  const id = win.requestAnimationFrame(run);
+  set.add(run);
+  return cancel;
+}
+
+/** Runs now what nextFrame() queued in this window. */
+export const flushFrames = (win: object) => {
+  for (const run of queued.get(win) ?? []) run();
+};

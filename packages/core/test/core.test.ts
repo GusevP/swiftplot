@@ -15673,6 +15673,24 @@ test('whenSettled of a ref whose chart is made again while it waits resolves at 
   expect(sameImage(imageOf(el), stillOf(0.55))).toBe(true);
 });
 
+test('whenSettled right after a wheel zoom resolves on the zoomed picture, with no frame run', async () => {
+  fakeClock();
+  const zoomed = () => {
+    const { el, chart, internals } = windowed({ marks: [column(0.8)], use: [zoom()] });
+    const before = imageOf(el);
+    wheel(el, 30, 50, -100, { ctrlKey: true });
+    expect(sameImage(imageOf(el), before)).toBe(true);
+    return { el, chart, internals, before };
+  };
+  const framed = zoomed();
+  vi.advanceTimersByTime(20);
+  const settled = zoomed();
+  await whenSettled(settled.chart);
+  expect(settled.internals.view().x).toEqual(framed.internals.view().x);
+  expect(sameImage(imageOf(settled.el), settled.before)).toBe(false);
+  expect(sameImage(imageOf(settled.el), imageOf(framed.el))).toBe(true);
+});
+
 test('whenSettled partway through an entrance leaves the frame on screen, on the canvas and on WebGL', async () => {
   fakeClock();
   const el = host();

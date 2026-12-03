@@ -1,5 +1,6 @@
 import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
+import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
 import { styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
@@ -193,11 +194,10 @@ export function themeOf(
     }
     return mq?.matches ? dark : light;
   };
-  let frame = 0;
+  let cancel: (() => void) | undefined;
   const watch = new win.MutationObserver(() => {
-    if (!win.requestAnimationFrame) return listen();
-    frame ||= win.requestAnimationFrame(() => {
-      frame = 0;
+    cancel ??= nextFrame(win, () => {
+      cancel = undefined;
       listen();
     });
   });
@@ -209,7 +209,7 @@ export function themeOf(
     refresh: listen,
     dispose: () => {
       watch.disconnect();
-      win.cancelAnimationFrame?.(frame);
+      cancel?.();
       mq?.removeEventListener('change', listen);
     },
   };

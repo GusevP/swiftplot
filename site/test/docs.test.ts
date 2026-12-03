@@ -8,6 +8,7 @@ const axes = ['Axis', 'BandAxis', 'LogAxis', 'TimeAxis', 'Nested'];
 const helpers = [
   'plot',
   'toBlob',
+  'whenSettled',
   'define',
   'a11y',
   'table',
