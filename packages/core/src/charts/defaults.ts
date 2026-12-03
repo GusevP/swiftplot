@@ -35,10 +35,11 @@ export function formatter(
   if (kept.made && equal(kept.given, given)) return kept.made;
   let f: Intl.NumberFormat;
   try {
-    f = new Intl.NumberFormat((locale ?? 'en-US') as string[], options);
+    f = new Intl.NumberFormat('en-US', options);
   } catch (e) {
     throw new Error(`${where} takes options Intl.NumberFormat accepts: ${(e as Error).message}`);
   }
+  if (locale) f = new Intl.NumberFormat(locale as string[], options);
   kept.given = [Array.isArray(locale) ? [...locale] : locale, { ...options }];
   return (kept.made = (v: number) => f.format(v));
 }

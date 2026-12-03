@@ -7973,6 +7973,36 @@ test('format options Intl rejects throw at build and at update, and the chart be
   expect(update).not.toHaveBeenCalled();
 });
 
+test('a bad locale with format options throws as it does without them', () => {
+  const bad = { locale: 'xx_invalid!' } as const;
+  const thrown = (made: () => unknown) => {
+    try {
+      made();
+    } catch (e) {
+      return `${(e as Error).name}: ${(e as Error).message}`;
+    }
+    return 'nothing thrown';
+  };
+  const props = { ...BOX, data: PRICED, x: 'n', y: 'v', ...bad } as const;
+  const plain = thrown(() => lineChart(host(), props));
+  expect(plain).toMatch(/^RangeError: /);
+  expect(thrown(() => lineChart(host(), { ...props, yAxis: { format: { style: 'percent' } } }))).toBe(plain);
+  expect(thrown(() => barChart(host(), { ...props, text: { style: 'percent' } }))).toBe(plain);
+  expect(thrown(() => histogramChart.spec({ data: [1, 2], ...bad }))).toBe(plain);
+  for (const chart of [histogramChart, candlestickChart] as const) {
+    const spec = chart.spec as (p: object) => unknown;
+    expect(thrown(() => spec({ data: [1, 2], ...bad, yAxis: { format: { style: 'percent' } } }))).toBe(plain);
+  }
+  const c = lineChart(host(), {
+    ...BOX,
+    data: PRICED,
+    x: 'n',
+    y: 'v',
+    yAxis: { format: { style: 'percent' } },
+  });
+  expect(thrown(() => c.update(bad))).toBe(plain);
+});
+
 test('format options throw on dates and categories, where a function is still taken as before', () => {
   const options = { format: { style: 'percent' } } as const;
   const dated = days(2, i => ({ v: i }));
