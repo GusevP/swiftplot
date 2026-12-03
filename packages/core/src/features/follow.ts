@@ -19,8 +19,10 @@ export function follow(): Feature {
       const now = chart.listed();
       if (now !== listed) {
         listed = now;
-        const cols = now.flatMap(k => k.channels.x);
-        last = cols.some(c => c.length) ? extent(cols)[1] : Number.NaN;
+        last = extent(
+          now.flatMap(k => k.channels.x),
+          [Number.NaN, Number.NaN],
+        )[1];
       }
       return last;
     };

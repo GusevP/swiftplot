@@ -8693,6 +8693,44 @@ test('follow() takes no step for the first data of an empty chart, only for the 
   expect(gone.onViewChange).not.toHaveBeenCalled();
 });
 
+const missingKinds = [
+  ['line', 0, (x: number[]) => line({ key: 'm', x, y: x.map(() => 0.5), color: RED })],
+  ['area', 0, (x: number[]) => area({ key: 'm', x, y: x.map(() => 0.5), color: RED })],
+  ['dots', 0, (x: number[]) => dots({ key: 'm', x, y: x.map(() => 0.5), r: x.map(() => 2), color: RED })],
+  [
+    'candlestick',
+    0.3,
+    (x: number[]) => {
+      const at = x.map(() => 0.5);
+      return candlestick({ key: 'm', x, open: at, high: at, low: at, close: at, color: RED });
+    },
+  ],
+] as const;
+
+test.each(missingKinds)(
+  'follow() takes an x of %s with only missing values as no data, as it takes an empty chart',
+  async (_, pad, mark) => {
+    const c = following({
+      view: { x: [5, 10] },
+      x: { domain: [0, 20], label: '' },
+      marks: [mark([Number.NaN, Infinity, -Infinity])],
+    });
+    const to = (end: number) =>
+      c.chart.update({ marks: [mark(Array.from({ length: end + 1 }, (_, i) => i))] });
+    to(12);
+    await nextFrame();
+    expect(c.internals.view().x).toEqual([5, 10]);
+    expect(c.onViewChange).not.toHaveBeenCalled();
+    c.internals.propose({ x: [7 + pad, 12 + pad] });
+    c.onViewChange.mockClear();
+    to(14);
+    await nextFrame();
+    const [moved] = c.moves() as [number, number][];
+    expect(c.moves()).toHaveLength(1);
+    near(moved!, [9 + pad, 14 + pad]);
+  },
+);
+
 test("an x brush spans the plot's height and reports the span dragged once, on release, cut to the plot", () => {
   const { el, onSelect, shade } = brushed({}, 'x');
   press(el, 'pointerdown', 30, 40);
