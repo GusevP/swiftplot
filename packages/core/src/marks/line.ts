@@ -179,7 +179,8 @@ export function line(o: LineOptions): Mark {
               // The columns within reach and two more each side: a cubic's ends lean on their neighbours.
               const l = upTo(key, s * X - best) - 2;
               const r = upTo(key, s * X + best) + 2;
-              for (let i = upTo(ends, l), run; (run = c.runs[i++]) && run[0] < r; ) trace(pen, run, run[3], l, r);
+              for (let i = upTo(ends, l), run; (run = c.runs[i++]) && run[0] < r;)
+                trace(pen, run, run[3], l, r);
               if (!end) return null;
               const [, ey, k] = end as [number, number, number];
               // A point is the earliest of the column's rows drawn there.

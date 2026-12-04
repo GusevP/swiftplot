@@ -18629,11 +18629,17 @@ test('a line answers where it shows: not past the top of the plot, nor wholly ab
   // The blue line is 12 px above the pointer, past the plot's top.
   expect(chart.hit(10, 2, 20)).toBeNull();
   // The red line leaves the plot at (100, 0); the pointer's foot on the whole segment, (105, -5), is past it.
-  expect(chart.hit(112, 2, 20)).toMatchObject({ row: 1, distance: expect.closeTo(Math.hypot(12, 2) - 0.75, 5) });
+  expect(chart.hit(112, 2, 20)).toMatchObject({
+    row: 1,
+    distance: expect.closeTo(Math.hypot(12, 2) - 0.75, 5),
+  });
   expect(chart.hit(112, 2, 10)).toBeNull();
   // This one enters through the bottom at (100, 200); the foot (95, 205) is before it.
   const rising = internalsOf({ marks: [line({ x: [0, 10], y: [-0.5, 0.5], color: RED, hit: true })] }).chart;
-  expect(rising.hit(88, 198, 20)).toMatchObject({ row: 0, distance: expect.closeTo(Math.hypot(12, 2) - 0.75, 5) });
+  expect(rising.hit(88, 198, 20)).toMatchObject({
+    row: 0,
+    distance: expect.closeTo(Math.hypot(12, 2) - 0.75, 5),
+  });
 });
 
 test.each(
