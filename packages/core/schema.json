@@ -403,7 +403,7 @@
                   "type": "string"
                 },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when the rows are a day apart.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -1912,7 +1912,7 @@
                   "type": "string"
                 },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when the rows are a day apart.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -3267,7 +3267,7 @@
                   "type": "string"
                 },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when the rows are a day apart.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -4812,7 +4812,7 @@
                   "type": "string"
                 },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when the rows are a day apart.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -8773,7 +8773,7 @@
                   "type": "string"
                 },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when the rows are a day apart.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -9416,7 +9416,7 @@
                   "type": "string"
                 },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when the rows are a day apart.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
