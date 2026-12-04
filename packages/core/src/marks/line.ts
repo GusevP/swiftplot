@@ -61,22 +61,24 @@ export function line(o: LineOptions): Mark {
       const rows = span(x, ox, kx, left - width * dpr, left + wide + width * dpr, curve === 'smooth' ? 2 : 1);
       const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts, o.hit);
       const cx = step ? c.col : c.at;
+      let col: number;
       const trace = (path: Path2D, [a, b, kept]: (typeof c.runs)[number], on = false) => {
         const go = on ? 'lineTo' : 'moveTo';
         if (curve === 'smooth' && kept === b - a) {
+          col = a;
           path[go](c.at[a]!, c.first[a]!);
           smooth(path, c.at.subarray(a, b), c.first.subarray(a, b), b - a);
           return;
         }
-        for (let i = a; i < b; i++) {
-          const px = cx[i]!;
-          if (i === a) path[go](px, step && !on ? c.last[i]! : c.first[i]!);
-          else path.lineTo(px, step ? c.last[i - 1]! : c.first[i]!);
-          if (c.lo[i] !== c.hi[i]) {
-            path.lineTo(px, c.lo[i]!);
-            path.lineTo(px, c.hi[i]!);
+        for (col = a; col < b; col++) {
+          const px = cx[col]!;
+          if (col === a) path[go](px, step && !on ? c.last[col]! : c.first[col]!);
+          else path.lineTo(px, step ? c.last[col - 1]! : c.first[col]!);
+          if (c.lo[col] !== c.hi[col]) {
+            path.lineTo(px, c.lo[col]!);
+            path.lineTo(px, c.hi[col]!);
           }
-          path.lineTo(px, c.last[i]!);
+          path.lineTo(px, c.last[col]!);
         }
       };
       const path = new Path();
@@ -120,7 +122,7 @@ export function line(o: LineOptions): Mark {
               if (!shown(X, Y)) return null;
               let best = (max + width / 2) * dpr;
               let end: number[] | undefined;
-              let [x0, y0] = [0, 0];
+              let x0: number, y0: number, k0: number;
               // The line as the painter draws it, weighed piece by piece: a cubic as 16 straight parts. Where the pointer is
               // nearest, a step answers with the row whose level starts there and other curves with the nearer end.
               const to = (x1: number, y1: number, b = 0, d = 0, n = 1) => {
@@ -141,23 +143,26 @@ export function line(o: LineOptions): Mark {
                   if (e <= best && shown(qx, qy))
                     [best, end] = [
                       e,
-                      !step && Math.hypot(X - x1, Y - y1) < Math.hypot(X - x0, Y - y0) ? [x1, y1] : [x0, y0],
+                      !step && Math.hypot(X - x1, Y - y1) < Math.hypot(X - x0, Y - y0)
+                        ? [x1, y1, col]
+                        : [x0, y0, k0],
                     ];
                   [ax, ay] = [ax + dx, ay + dy];
                 }
-                [x0, y0] = [x1, y1];
+                [x0, y0, k0] = [x1, y1, col];
               };
               along({
-                moveTo: (x: number, y: number) => ([x0, y0] = [x, y]),
+                moveTo: (x: number, y: number) => ([x0, y0, k0] = [x, y, col]),
                 lineTo: to,
-                bezierCurveTo: (_: number, b: number, __: number, d: number, x: number, y: number) =>
-                  to(x, y, b, d, 16),
+                bezierCurveTo: (_: number, b: number, __: number, d: number, x: number, y: number) => (
+                  col++,
+                  to(x, y, b, d, 16)
+                ),
               } as unknown as Path2D);
               if (!end) return null;
-              let k = c.n;
-              while (k-- && cx[k] !== end[0]);
+              const [, ey, k] = end as [number, number, number];
               // A point is the earliest of the column's rows drawn there.
-              const j = [c.first, c.lo, c.hi].findIndex(v => v[k] === end![1]);
+              const j = [c.first, c.lo, c.hi].findIndex(v => v[k] === ey);
               const at = c.rows![step || j < 0 ? 3 : j]![k]!;
               return {
                 x: x[at]!,

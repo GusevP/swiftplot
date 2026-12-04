@@ -18587,6 +18587,34 @@ test('a gap answers nothing, and with join the bridge answers with the input row
   ]);
 });
 
+test.each([false, true])(
+  'a gap at a repeated x answers with the row on the pointer’s side of it, with join %s',
+  join => {
+    const x = [0, 5, 5, 5, 10];
+    const linear = internalsOf({
+      marks: [line({ x, y: [0.2, 0.2, NaN, 0.8, 0.8], color: RED, hit: true, join })],
+    });
+    expect(linear.chart.hit(95, 160, 20)).toMatchObject({ row: 1, y: 0.2, distance: 0 });
+    expect(linear.chart.hit(105, 40, 20)).toMatchObject({ row: 3, y: 0.8 });
+    const step = internalsOf({
+      marks: [line({ x, y: [0.2, 0.5, NaN, 0.8, 0.8], curve: 'step', color: RED, hit: true, join })],
+    });
+    expect(step.chart.hit(100, 130, 20)).toMatchObject({ row: 1, y: 0.5 });
+    expect(step.chart.hit(150, 40, 20)).toMatchObject({ row: 3, y: 0.8 });
+  },
+);
+
+test('a smooth line with a gap answers with the row of the nearer end on each side of it', () => {
+  const { chart } = internalsOf({
+    marks: [
+      line({ x: [0, 4, 5, 6, 10], y: [0.2, 0.3, NaN, 0.7, 0.8], curve: 'smooth', color: RED, hit: true }),
+    ],
+  });
+  expect([chart.hit(75, 142, 20)?.row, chart.hit(125, 62, 20)?.row, chart.hit(195, 42, 20)?.row]).toEqual([
+    1, 3, 4,
+  ]);
+});
+
 test('a line answers where it shows: not past the top of the plot, nor wholly above it', () => {
   const { chart } = internalsOf({
     marks: [
