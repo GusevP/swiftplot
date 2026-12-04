@@ -314,7 +314,7 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
     while (at >= 0 && !Number.isFinite(r.y[at])) at--;
     if (at < 0) return [];
     const o: Last = defined({
-      key: `last:${r.name}`,
+      key: `last:${stacked ? 'stack:' : ''}${r.name}`,
       group: r.name,
       color: colors[i]!,
       yAxis: r.yAxis,

@@ -13805,6 +13805,55 @@ test('sparkline last on stacked areas sits on the top of each layer, also with o
   expect(tops({ hidden: ['a'] })).toEqual([['b', 3]]);
 });
 
+test('sparkline last on stacked areas follows stack turned on and off by update', () => {
+  const c = areaChart(host(), {
+    ...TILE,
+    data: [
+      { x: 0, a: 1, b: 1 },
+      { x: 1, a: 2, b: 3 },
+    ],
+    x: 'x',
+    y: ['a', 'b'],
+    sparkline: { last: true },
+  });
+  const tops = () =>
+    internalsOf(c)
+      .marks()
+      .filter(m => m.type === 'dots')
+      .map(m => m.channels.y[0]![0]);
+  expect(tops()).toEqual([2, 3]);
+  c.update({ stack: true });
+  expect(tops()).toEqual([2, 5]);
+  c.update({ stack: false });
+  expect(tops()).toEqual([2, 3]);
+});
+
+test.each(['x', 'y', 'both', true] as const)(
+  'a sparkline given grid %s draws its lines with no axis text or tick marks; a hidden axis elsewhere still takes them',
+  grid => {
+    const css = '--swiftplot-muted: #ff00ff; --swiftplot-grid: #00ff00';
+    const el = under(css);
+    lineChart(el, { ...TILE, height: 64, data: SPARK, x: 'x', y: 'a', colors: [RED], sparkline: true, grid });
+    expect([shows(el, '#00ff00'), shows(el, '#ff00ff')]).toEqual([true, false]);
+    expect(wordsOf(el)).toEqual([]);
+    const plain = under(css);
+    lineChart(plain, { ...TILE, height: 64, data: SPARK, x: 'x', y: 'a', colors: [RED], sparkline: true });
+    expect(shows(plain, '#00ff00')).toBe(false);
+    const hidden = under(css);
+    lineChart(hidden, {
+      ...TILE,
+      data: SPARK,
+      x: 'x',
+      y: 'a',
+      colors: [RED],
+      xAxis: false,
+      yAxis: false,
+      grid,
+    });
+    expect(shows(hidden, '#00ff00')).toBe(false);
+  },
+);
+
 test('sparkline beside xAxis shows that axis with its end labels whole', () => {
   const el = host();
   lineChart(el, { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, xAxis: {} });

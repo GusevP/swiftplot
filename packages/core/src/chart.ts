@@ -60,6 +60,7 @@ const same = (a: object, b: object) => {
   );
 };
 
+type Scaled = Resolved & { lines?: Resolved['ticks'] };
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
 type Lit = readonly [id: string | null, of: (k: Mark) => string | undefined];
@@ -163,7 +164,7 @@ export const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined =>
 export function plot(el: HTMLElement, options: Options): Chart {
   checked(options);
   let o = options;
-  const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
+  const resolve = (a: Axis, of: () => [number, number], room: Room): Scaled => {
     const number = numberText(o.locale);
     const format = a.format ?? number;
     let s: Resolved;
@@ -172,7 +173,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
       s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
     }
-    return a.hidden ? { ...s, ticks: [] } : s;
+    // A sparkline hides its axes' text and tick marks, not a grid the app gives.
+    return a.hidden ? { ...s, ticks: [], ...((o as { compact?: true }).compact && { lines: s.ticks }) } : s;
   };
   const turn = () => {
     const deg = axisOf(o, 'x').rotate || 0;
@@ -300,8 +302,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     scanned = {};
     return relaid;
   };
-  let xs!: Resolved;
-  let ys!: Resolved;
+  let xs!: Scaled;
+  let ys!: Scaled;
   let ys2: Resolved | undefined;
   let view!: View;
   // What a mark on y2 is given: the same plot with the second scale as its y.
@@ -714,12 +716,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
     }
     if (w[0] === whole.lo && w[1] === whole.hi) return whole;
     // The window's own bounds, not the scale's: a band scale keeps the bounds of all its categories.
-    const { ticks } = resolve({ ...axisOf(o, which), domain: w }, of, room);
-    return {
-      lo: w[0],
-      hi: w[1],
-      ticks: ticks.filter(t => t.value >= Math.min(...w) && t.value <= Math.max(...w)),
-    };
+    const { ticks, lines } = resolve({ ...axisOf(o, which), domain: w }, of, room);
+    const inside = (ts: Resolved['ticks']) =>
+      ts.filter(t => t.value >= Math.min(...w) && t.value <= Math.max(...w));
+    return { lo: w[0], hi: w[1], ticks: inside(ticks), ...(lines && { lines: inside(lines) }) };
   };
   const zeroAligned = (
     y: Span,
@@ -1143,13 +1143,13 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const g = o.grid ?? true;
     const on = g === true ? (o.valueAxis ?? 'y') : g;
     if (on === 'x' || on === 'both')
-      for (const t of xs.ticks) {
+      for (const t of xs.lines ?? xs.ticks) {
         const at = Math.round(ox + t.value * kx) + dpr / 2;
         ctx.moveTo(at, top);
         ctx.lineTo(at, top + height);
       }
     if (on === 'y' || on === 'both')
-      for (const t of ys.ticks) {
+      for (const t of ys.lines ?? ys.ticks) {
         const at = Math.round(oy - t.value * ky) + dpr / 2;
         ctx.moveTo(left, at);
         ctx.lineTo(left + width, at);
