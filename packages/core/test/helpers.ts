@@ -151,6 +151,18 @@ export async function decode(blob: Blob) {
   };
 }
 
+/** Each leader line's segments, in the order drawn: a run of turned divs ends at its label's div. */
+export const leaderRuns = (el: HTMLElement) => {
+  const runs: HTMLElement[][] = [];
+  let run: HTMLElement[] = [];
+  for (const d of el.querySelectorAll('div'))
+    if (d.style.transform.startsWith('rotate')) run.push(d);
+    else if (run.length) {
+      runs.push(run);
+      run = [];
+    }
+  return runs;
+};
 export const nextFrame = () => new Promise(requestAnimationFrame);
 
 export const twoFrames = async () => {

@@ -281,6 +281,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   y: null,
   y2: null,
   grid: choice,
+  compact: bool,
   valueAxis: null,
   frame: null,
   marks: null,

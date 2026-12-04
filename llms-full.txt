@@ -795,6 +795,9 @@ Rules of the explicit API:
 - **Your own DOM**: `plot()`, `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2).
   `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
+- **A sparkline**: `compact: true` gives each side with no tick text only what the marks overhang, and keeps the
+  grid lines of a hidden axis; hide the axes with `hidden: true` and fit them with `domain: 'data'`. A side `margin` gives
+  is kept. An easy chart's `spec()` with `sparkline` passes it on.
 - **Frames**: `'axes'` (default), `'polar'` (pie, donut, radar, radial bars, sunburst), `'blank'`
   (funnel, sankey, treemap).
 - **The container must have a height**, or pass `width` and `height`. `plot()` draws in a browser; in jsdom and happy-dom it mounts and draws nothing (section 7).

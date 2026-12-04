@@ -173,8 +173,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
       s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
     }
-    // A sparkline hides its axes' text and tick marks, not a grid the app gives.
-    return a.hidden ? { ...s, ticks: [], ...((o as { compact?: true }).compact && { lines: s.ticks }) } : s;
+    // Compact, a hidden axis loses its text and tick marks, not a grid the app gives.
+    return a.hidden ? { ...s, ticks: [], ...(o.compact && { lines: s.ticks }) } : s;
   };
   const turn = () => {
     const deg = axisOf(o, 'x').rotate || 0;
@@ -460,7 +460,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   };
   let notes: HTMLDivElement | undefined;
   let noted = '[]';
-  let boxes: (Box & { el: HTMLElement; line?: HTMLElement })[] = [];
+  let boxes: (Box & { el: HTMLElement; lines?: HTMLElement[] })[] = [];
   const annotate = () => {
     // In the order of the marks, whichever layer each is drawn on: that order settles a tie.
     const wanted = [...new Set(visible)].flatMap(k => cache.get(k)?.p.labels ?? []);
@@ -499,14 +499,18 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (k.color) el.style.color = k.color;
       if (k.font) el.style.fontFamily = k.font;
       if (!k.leader) return { ...k, el };
-      const [x1, y1, x2, y2] = k.leader as [number, number, number, number];
-      const line = doc.createElement('div');
-      const long = Math.hypot(x2 - x1, y2 - y1);
-      line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px solid ${k.muted};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
-      return { ...k, el, line };
+      const lines = [];
+      for (let j = 2; j < k.leader.length; j += 2) {
+        const [x1, y1, x2, y2] = k.leader.slice(j - 2, j + 2) as [number, number, number, number];
+        const line = doc.createElement('div');
+        const long = Math.hypot(x2 - x1, y2 - y1);
+        line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px solid ${k.muted};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+        lines.push(line);
+      }
+      return { ...k, el, lines };
     });
     notes ??= layer('div', `inset:0;color:${theme().text}`);
-    notes.replaceChildren(...boxes.flatMap(k => (k.line ? [k.line, k.el] : k.el)));
+    notes.replaceChildren(...boxes.flatMap(k => [...(k.lines ?? []), k.el]));
     uncover();
   };
 
@@ -563,7 +567,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         const [x = cx, y = cy] = k.leader ?? [];
         k.el.style.visibility =
           !shape || (uncovered(shape, k) && (!k.leader || turnAt(x - cx, y - cy) < reveal)) ? '' : 'hidden';
-        if (k.line) k.line.style.visibility = k.el.style.visibility;
+        for (const line of k.lines ?? []) line.style.visibility = k.el.style.visibility;
       }
     }
     if (!glCanvas && !lines) return;
@@ -857,8 +861,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
             (xLabel ? 12 * s + line : 10 * s) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
           left: given.left ?? 14 * s + Math.ceil(widest) + (yLabel ? line + 4 * s : 0),
         };
-    // A sparkline's sides without labels keep only what its marks overhang; a y axis' end labels reach half a line past the plot.
-    if ((o as { compact?: true }).compact) {
+    // Compact sides without labels keep only what the marks overhang; a y axis' end labels reach half a line past the plot.
+    if (o.compact && !bare(o)) {
       const edge = overhang();
       const shown = (k: Key) => !axisOf(o, k).hidden;
       const ends = shown('y') || (ys2 && shown('y2')) ? line / 2 : edge;
@@ -1939,7 +1943,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
         if (
           refresh(
             data,
-            resized || restyled || (hid && !relaid) || o.grid !== prev.grid || o.valueAxis !== prev.valueAxis
+            resized ||
+              restyled ||
+              (hid && !relaid) ||
+              o.grid !== prev.grid ||
+              o.valueAxis !== prev.valueAxis ||
+              o.compact !== prev.compact
               ? 'size'
               : lost || o.dim !== prev.dim || o.selected !== prev.selected || moved
                 ? 'focus'

@@ -93,6 +93,7 @@ import {
   tipOf,
   decode,
   twoFrames,
+  leaderRuns,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -1532,6 +1533,29 @@ test('local time ticks keep both occurrences of the hour a clock change repeats'
   const axis = time({ label: '', utc: false });
   const { ticks } = axis.scale!(axis, () => [Date.UTC(2024, 10, 3, 5, 10), Date.UTC(2024, 10, 3, 6, 40)]);
   expect(ticks.map(t => t.label)).toEqual(['01:15', '01:30', '01:45', '01:00', '01:15', '01:30']);
+});
+
+test('fixed steps across a repeated and a skipped hour move on, and tick every aligned wall time once', () => {
+  const ny = calendar('America/New_York');
+  // Clocks went back at 06:00 UTC on 2026-11-01 and forward at 07:00 UTC on 2026-03-08.
+  const cases = [
+    ['minute', 45, Date.UTC(2026, 10, 1, 4), Date.UTC(2026, 10, 1, 8)],
+    ['minute', 25, Date.UTC(2026, 10, 1, 4), Date.UTC(2026, 10, 1, 8)],
+    ['minute', 45, Date.UTC(2026, 2, 8, 5), Date.UTC(2026, 2, 8, 9)],
+    ['hour', 1, Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 2)],
+    ['hour', 2, Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 2)],
+    ['hour', 3, Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 2)],
+    ['hour', 2, Date.UTC(2026, 2, 8), Date.UTC(2026, 2, 9)],
+  ] as const;
+  for (const [unit, every, lo, hi] of cases) {
+    const axis = time({ label: '', timeZone: 'America/New_York', unit, every });
+    const wanted = [];
+    for (let t = lo; t <= hi; t += 60_000) {
+      const [, , , h, m] = ny.fields(t);
+      if (unit === 'minute' ? m! % every === 0 : h! % every === 0 && m === 0) wanted.push(t);
+    }
+    expect(axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value)).toEqual(wanted);
+  }
 });
 
 test('local time ticks sit on local clock hours', () => {
@@ -5605,7 +5629,32 @@ test('thin neighbours written outside stack on their side in slice order, none o
       expect(side > 0 ? b.l > cx + r : b.r < cx - r).toBe(true);
       if (i) expect(b.t).toBeGreaterThanOrEqual(boxes[i - 1]!.b);
     }
-    expect(leadersOf(el)).toHaveLength(4);
+    expect(leaderRuns(el)).toHaveLength(4);
+  }
+});
+
+test('a label packed far from its slice leaves the rim level first, so no leader crosses the circle', () => {
+  const names = 'abcdefghijk'.split('');
+  const small: number[] = Array(10).fill(1);
+  for (const values of [
+    [...small, 90],
+    [90, ...small],
+  ]) {
+    const { el, circle } = laidPie(arcs({ values, colors: [RED, BLUE], labels: names, outside: true }), {
+      width: 320,
+      height: 200,
+    });
+    const [cx, cy, r] = circle();
+    const leaders = leadersOf(el).map(endsOf);
+    const shown = names.filter(n => labelsOf(el).some(d => d.textContent === n));
+    expect(shown.length).toBeGreaterThan(4);
+    for (const [x1, y1, x2, y2] of leaders) {
+      const [dx, dy] = [x2 - x1, y2 - y1];
+      const u = Math.min(1, Math.max(0, ((cx - x1) * dx + (cy - y1) * dy) / (dx * dx + dy * dy)));
+      expect(Math.hypot(x1 + u * dx - cx, y1 + u * dy - cy)).toBeGreaterThan(r - 0.5);
+    }
+    expect(leaderRuns(el)).toHaveLength(shown.length);
+    expect(leaders.length).toBeGreaterThan(shown.length);
   }
 });
 
@@ -5638,9 +5687,9 @@ test('a label outside that leaves the chart is dropped with its leader, and the 
   );
   expect(layout().margin).toEqual(margin);
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['most']);
-  const [leader] = leadersOf(el);
-  expect(leadersOf(el)).toHaveLength(1);
-  expect(endsOf(leader!)[3]).toBeCloseTo(
+  const [leader] = leaderRuns(el);
+  expect(leaderRuns(el)).toHaveLength(1);
+  expect(endsOf(leader!.at(-1)!)[3]).toBeCloseTo(
     (textBox(labelNamed(el, 'most')).t + textBox(labelNamed(el, 'most')).b) / 2,
     0,
   );

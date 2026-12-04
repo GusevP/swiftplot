@@ -61,8 +61,8 @@ export type Label = {
   color?: string;
   /** The higher wins a collision; ties go to the earlier label. */
   priority?: number;
-  /** A line from (x1, y1) to (x2, y2) in the theme's muted colour, shown and left out with the label. */
-  leader?: [x1: number, y1: number, x2: number, y2: number];
+  /** A line through the points (x1, y1), (x2, y2) and any after them, in the theme's muted colour, shown and left out with the label. */
+  leader?: number[];
 };
 
 export type Prepared = {
@@ -346,6 +346,12 @@ export type Options = {
    * `valueAxis` is 'x'), `false` none; another string throws. A hidden axis draws none of its own. The tick marks of `x` stay either way. @default true
    */
   grid?: boolean | 'x' | 'y' | 'both';
+  /**
+   * For a small tile, as an easy chart's `sparkline` sets: each side with no tick text keeps only what the marks
+   * overhang, and the top half a line where a y axis is shown; a side `margin` gives is kept. A hidden axis keeps the
+   * grid lines `grid` asks for. Only with frame 'axes'. @default false
+   */
+  compact?: boolean;
   /** The axis the values run along: with 'x', as for lying bars, the grid lines stand at the x ticks and the description names x by y. @default 'y' */
   valueAxis?: 'x' | 'y';
   /**

@@ -182,10 +182,16 @@ function stepped(
       const here = read(t);
       if (t >= lo && aligned(here)) ticks.push({ value: t, label: text(here, t) });
       const p = read(t + step);
-      let next = aligned(p) ? t + step : clock.instant(floor(p));
-      if (next <= t) {
-        p[field]! += count;
-        next = clock.instant(p);
+      let next = t + step;
+      if (!aligned(p)) {
+        const ahead = calendar(true).instant(p);
+        // instant() takes the first of a repeated time, which may be t again: the boundary at t + step's own offset is the later one.
+        next -= ahead - calendar(true).instant(floor(p));
+        if (next <= t || !aligned(read(next))) next = clock.instant(p);
+        while (next <= t) {
+          p[field]! += count;
+          next = clock.instant(p);
+        }
       }
       t = next;
     }

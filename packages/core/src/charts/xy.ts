@@ -200,7 +200,7 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
   return {
     ys: [
       current,
-      { name: PREVIOUS, x: Float64Array.from(order, j => at[j]!), y: pick(s.y), rows: pick(s.rows) },
+      { name: PREVIOUS, x: Float64Array.from(order, j => at[j]!), rows: pick(s.rows), ...columns(s, pick) },
     ],
     from: pick(x),
   };
@@ -827,6 +827,7 @@ export function xy(
           key: `errorBars:${r.name}`,
           group: r.name,
           color: bars ? theme.text : colors[i]!,
+          alpha: prior && i === 1 && faded ? 0.5 : undefined,
           cap,
           width,
           // A hit on the stroke speaks in the colour of the bar it stands on.

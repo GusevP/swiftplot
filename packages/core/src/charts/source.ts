@@ -189,7 +189,7 @@ function make<R>(
   borrow: (field: string) => Col | undefined = () => undefined,
   fresh = false,
 ): Source<R> {
-  const cache = new Map<string, Map<string, Column>>();
+  const cache = new Map<string, [zone: string, column: Column]>();
   const scan = (read: Read) => {
     for (let i = 0; i < length; i++) {
       const k = kindOf(read(i));
@@ -206,18 +206,16 @@ function make<R>(
     },
     column(field, zone) {
       const clock = calendar(zone?.timeZone ?? zone?.utc ?? true);
-      const at = (typeof field === 'string' && cache.get(field)) || new Map<string, Column>();
-      const hit = at.get(clock.zone) ?? at.get('');
-      if (hit) return hit;
+      const [zone0, hit] = (typeof field === 'string' && cache.get(field)) || [];
+      if (hit && (zone0 === clock.zone || zone0 === '')) return hit;
       const own = typeof field === 'string' ? borrow(field) : undefined;
       const usable = own && !infinite(own);
       const c: Column = usable
         ? { kind: 'number', values: fresh ? (own as Float64Array).subarray(0) : own }
         : convert(field, reader(field), length, scan, clock);
-      // A column of numbers or text reads the same in every zone, kept under ''.
-      at.set(c.kind === 'time' ? clock.zone : '', c);
       // an accessor is often a new inline function on each update, so caching it by identity would leak
-      if (typeof field === 'string') cache.set(field, at);
+      // A column of numbers or text reads the same in every zone, kept under ''; one of dates, for the last zone only.
+      if (typeof field === 'string') cache.set(field, [c.kind === 'time' ? clock.zone : '', c]);
       return c;
     },
   };

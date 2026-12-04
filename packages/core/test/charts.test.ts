@@ -92,6 +92,7 @@ import {
   entriesOf,
   host,
   hover,
+  leaderRuns,
   middleOf,
   nextFrame,
   pixel,
@@ -330,12 +331,18 @@ test('other date-like strings are text; impossible dates are missing', () => {
   expect(source({ t: ['a', '2026-11-22'] }).column('t')).toMatchObject({ kind: 'text', categories: ['a'] });
 });
 
-test('the column cache is per field and zone', () => {
+test('the column cache is per field and keeps dates for the last zone only, numbers and text for every zone', () => {
   const s = source({ t: ['2026-11-22'], n: [1] });
   expect(s.column('t').values).toBe(s.column('t', { utc: true }).values);
   expect(s.column('t', { utc: false }).values).toBe(s.column('t', { utc: false }).values);
   expect(s.column('t', { utc: false }).values).not.toBe(s.column('t').values);
   expect(s.column('n', { utc: false }).values).toBe(s.column('n').values);
+  const zones = ['Europe/Paris', 'Asia/Tokyo', 'America/New_York'].map(timeZone => ({ timeZone }));
+  const first = s.column('t', zones[0]).values;
+  const n = s.column('n', zones[0]).values;
+  for (const zone of zones) expect(s.column('t', zone).values).toBe(s.column('t', zone).values);
+  expect(s.column('t', zones[0]).values).not.toBe(first);
+  expect(s.column('n', zones[2]).values).toBe(n);
 });
 
 test('columns are read lazily and cached', () => {
@@ -5013,7 +5020,7 @@ test('pieChart keeps a given margin, and a label outside that then leaves the ch
   });
   expect(layout().margin).toEqual(margin);
   expect(textsIn(el).filter(t => !t!.endsWith('%'))).toEqual(['most']);
-  expect(leadersIn(el)).toHaveLength(1);
+  expect(leaderRuns(el)).toHaveLength(1);
 });
 
 test("pieChart fits a donut's centre against the circle that labels outside leave", () => {
@@ -13916,6 +13923,48 @@ test('sparkline false or left out builds as before; turned on and off by update;
   expect(wordsOf(el).length).toBe(before.texts);
 });
 
+test("a sparkline's spec draws through plot() with the same layout, and plot() takes compact on its own and by update", () => {
+  const margins = (draw: (el: HTMLElement, onLayout: (l: Layout) => void) => void) => {
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    draw(host(), onLayout);
+    const { margin, x, y } = onLayout.mock.lastCall![0];
+    return { margin, x: x!.domain, y: y!.domain };
+  };
+  for (const extra of [
+    { sparkline: true },
+    { sparkline: { last: true } },
+    { sparkline: true, yAxis: {}, grid: true },
+  ] as const) {
+    const props = { ...TILE, data: SPARK, x: 'x', y: ['a', 'b'], ...extra } as const;
+    const spec = lineChart.spec(props);
+    expect(spec.compact).toBe(true);
+    expect(margins((el, onLayout) => plot(el, { ...spec, onLayout }))).toEqual(
+      margins((el, onLayout) => lineChart(el, { ...props, onLayout })),
+    );
+  }
+
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const hidden = { domain: 'data', label: '', hidden: true } as const;
+  const options = {
+    ...TILE,
+    height: 100,
+    x: hidden,
+    y: hidden,
+    marks: [line({ x: [0, 1], y: [0, 1], color: RED })],
+    onLayout,
+  };
+  const c = plot(host(), options);
+  const full = onLayout.mock.lastCall![0].margin;
+  c.update({ compact: true });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 });
+  c.update({ compact: false });
+  expect(onLayout.mock.lastCall![0].margin).toEqual(full);
+  expect(full).not.toEqual({ top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 });
+  plot(host(), { ...options, compact: true, frame: 'blank', onLayout });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 8, right: 8, bottom: 8, left: 8 });
+  expectTypeOf({ compact: true, marks: [] } satisfies Options).toMatchTypeOf<Options>();
+});
+
 test('types: sparkline is for lines and areas, and other kinds build as without it', () => {
   lineChart.spec({ data: [1, 2], sparkline: { last: true } });
   areaChart.spec({ data: [1, 2], sparkline: true });
@@ -14060,6 +14109,21 @@ test('compare with hit: the earlier line answers with its own row, dated days be
   expect(hit.mark.key).toBe('series:previous');
   expect(hit.source).toBe(10);
   expect(dayOf(GROWN[hit.source!]!.date)).toBe(hit.x - 30 * DAY_MS);
+});
+
+test('compare with errorBars draws the earlier bounds on the earlier rows, faded in its colour', () => {
+  const data = daily(60, i => i)
+    .map((r, i) => ({ ...r, lo: i - 1, hi: i + 2 }))
+    .reverse();
+  const spec = lineChart.spec({ data, ...COMPARED, errorBars: { low: 'lo', high: 'hi' } });
+  const [now, then] = spec.marks.filter(m => m.type === 'errorBars');
+  const earlier = Array.from({ length: 30 }, (_, i) => i);
+  expect(errorsOf(spec)).toEqual([
+    ['v', numbers(optionsOf(linesOf(spec)[0]!).x), earlier.map(i => i + 29), earlier.map(i => i + 32)],
+    ['previous', numbers(optionsOf(linesOf(spec)[0]!).x), earlier.map(i => i - 1), earlier.map(i => i + 2)],
+  ]);
+  expect(then!.options).toMatchObject({ color: palette[0], alpha: 0.5 });
+  expect(now!.options).not.toHaveProperty('alpha');
 });
 
 test('compare reads each series at its own rows: a missing earlier day or value writes no Previous row, and a missing current day is not snapped to', () => {

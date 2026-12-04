@@ -248,20 +248,23 @@ export function arcs(o: ArcsOptions): Mark {
           rows.forEach((p, k) => k && (p.y = Math.max(p.y, rows[k - 1]!.y + tall)));
           for (let k = rows.length - 1; k >= 0; k--)
             rows[k]!.y = Math.min(rows[k]!.y, (rows[k + 1]?.y ?? top + height + tall / 2) - tall);
-          const x = cx + (side ? 1 : -1) * (outer + reach);
-          return rows.map(({ i, y }): Label => ({
-            x,
-            y,
-            text: out.get(i)!,
-            align: side ? 'start' : 'end',
-            priority: width1(i),
-            leader: [
-              cx + Math.cos(angle(i)) * outer,
-              cy + Math.sin(angle(i)) * outer,
-              x + ((side ? -1 : 1) * reach) / 6,
+          const sign = side ? 1 : -1;
+          const x = cx + sign * (outer + reach);
+          return rows.map(({ i, y }): Label => {
+            const [dx, dy] = [Math.cos(angle(i)), Math.sin(angle(i))];
+            const [px, py, ex] = [cx + dx * outer, cy + dy * outer, x - (sign * reach) / 6];
+            // A label packed far from its slice would draw its leader across the circle: it leaves the rim
+            // level first, to past the side of the circle, where nothing can reach back into it.
+            const elbow = (ex - px) * dx + (y - py) * dy < 0 ? [cx + sign * (outer + reach / 2), py] : [];
+            return {
+              x,
               y,
-            ],
-          }));
+              text: out.get(i)!,
+              align: side ? 'start' : 'end',
+              priority: width1(i),
+              leader: [px, py, ...elbow, ex, y],
+            };
+          });
         });
       const labels = [
         ...centre,
