@@ -301,7 +301,8 @@ const lastDot = (o: Last, top = o.y[o.at]!): Mark => {
     options: o,
     prepare: (view, previous) => {
       const drawn = m.prepare(view, previous);
-      return { ...drawn, hit: undefined, row: undefined };
+      // The dot is no row of its series, so selection passes it by; a select left out would paint its row 0.
+      return { ...drawn, hit: undefined, row: undefined, select: () => {} };
     },
   };
 };

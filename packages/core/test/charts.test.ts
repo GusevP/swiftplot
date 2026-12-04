@@ -13735,6 +13735,39 @@ test('sparkline last puts a dot on the last point with a value, whole inside the
   expect(onHover.mock.lastCall![0].hit).toBeNull();
 });
 
+test.each([
+  ['lineChart', lineChart],
+  ['areaChart', areaChart],
+] as const)(
+  '%s sparkline last stays dimmed beside a selected row of its series, as for any other row',
+  (_, chart) => {
+    const data = [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+      { x: 2, a: 4 },
+    ];
+    const drawn = (rows: number[]) => {
+      const el = host();
+      const c = chart(el, {
+        ...TILE,
+        data,
+        x: 'x',
+        y: 'a',
+        colors: [RED],
+        sparkline: { last: true },
+        selected: [{ id: 'a', rows }],
+      });
+      const i = internalsOf(c);
+      const [cx, cy] = [i.xPx(2), i.yPx(4)];
+      return [pixel(el, cx, cy), pixel(el, cx + 3, cy)];
+    };
+    const first = drawn([0]);
+    expect(isColor(first[0]!, RED)).toBe(false);
+    expect(first).toEqual(drawn([1]));
+    expect(isColor(drawn([9])[0]!, RED)).toBe(true);
+  },
+);
+
 test('a sparkline with no rows writes empty, and with one row draws its last dot whole', () => {
   const el = host();
   const c = lineChart(el, { ...TILE, data: [] as number[], sparkline: { last: true }, empty: 'No data' });
