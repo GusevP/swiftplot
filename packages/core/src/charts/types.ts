@@ -821,8 +821,19 @@ type SankeyBase = Unfocused & {
   colors?: PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
   blend?: boolean;
-  /** Writes the node names beside the nodes. @default true */
-  text?: boolean;
+  /**
+   * Writes beside each node its name (`true` or `'name'`), its total in the `locale` (`'value'`), its share as a percent
+   * (`'share'`), or what a function of `{ name, value, share }` returns. A share is the node's total over the total of
+   * the first column, the nodes no link reaches, 1 for the whole; with a first column of 0 it is undefined, and `'share'`
+   * writes nothing.
+   * @default true
+   */
+  text?:
+    | boolean
+    | 'name'
+    | 'value'
+    | 'share'
+    | ((node: { name: string; value: number; share: number | undefined }) => string);
   /** Not used: the nodes are named on the chart. */
   legend?: boolean | LegendOptions;
 };

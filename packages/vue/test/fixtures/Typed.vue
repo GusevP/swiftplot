@@ -10,6 +10,7 @@ import {
   LineChart,
   PieChart,
   Plot,
+  SankeyChart,
   ScatterChart,
   SunburstChart,
   TreemapChart,
@@ -72,6 +73,9 @@ const hosts = [
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" series="note" stack group="note" />
   <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
+  <SankeyChart :data="[]" text="share" />
+  <!-- @vue-expect-error a node writes its name, value or share -->
+  <SankeyChart :data="[]" text="percent" />
   <ScatterChart :data="rows" x="date" y="api" v-model:view="view" r="api" />
   <LineChart
     :data="rows"

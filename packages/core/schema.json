@@ -10697,8 +10697,15 @@
           "type": "boolean"
         },
         "text": {
-          "description": "Writes the node names beside the nodes.",
-          "type": "boolean"
+          "description": "Writes beside each node its name (`true` or `'name'`), its total in the `locale` (`'value'`), its share as a percent (`'share'`), or what a function of `{ name, value, share }` returns. A share is the node's total over the total of the first column, the nodes no link reaches, 1 for the whole; with a first column of 0 it is undefined, and `'share'` writes nothing.",
+          "anyOf": [
+            {
+              "enum": ["name", "share", "value"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         }
       },
       "anyOf": [

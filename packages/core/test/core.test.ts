@@ -5877,6 +5877,42 @@ test('a sankey refuses links it cannot place, and copes with empty and enormous 
   expect(pixel(el, 5, 100)).toEqual([255, 0, 0, 255]);
 });
 
+test('a sankey writes the strings it is given on its nodes, on the canvas and on WebGL, and refuses a list of another length', () => {
+  const flows = { nodes: ['A', 'B', 'C'], source: [0, 0], target: [1, 2], value: [1, 1], colors: [RED] };
+  const el = host();
+  plot(el, { ...blank, width: 300, height: 200, marks: [sankey({ ...flows, text: ['one', '', 'three'] })] });
+  expect(
+    labelsOf(el)
+      .map(label => label.textContent)
+      .sort(),
+  ).toEqual(['one', 'three']);
+  const gl = host();
+  const spare = Array.from({ length: 2000 }, () => 0);
+  plot(gl, {
+    ...blank,
+    marks: [
+      sankey({
+        ...flows,
+        source: [0, 0, ...spare],
+        target: [1, 2, ...spare.map(() => 1)],
+        value: [1, 1, ...spare],
+        text: ['a1', 'b1', 'c1'],
+      }),
+    ],
+  });
+  expect(pixel(gl, 5, 50, 1)).toEqual(RED_PIXEL);
+  expect(labelsOf(gl).map(label => label.textContent)).toContain('b1');
+  expect(() => sankey({ ...flows, text: ['one'] })).toThrow(
+    'sankey: text has 1 strings, and there are 3 nodes',
+  );
+  expect(() => sankey({ ...flows, text: ['a', 'b', 'c', 'd'] })).toThrow(
+    'text has 4 strings, and there are 3',
+  );
+  const none = { nodes: [], source: [], target: [], value: [], colors: [RED] };
+  expect(() => plot(host(), { ...blank, marks: [sankey({ ...none, text: [] })] })).not.toThrow();
+  expect(() => sankey({ ...none, text: ['a'] })).toThrow('text has 1 strings, and there are 0 nodes');
+});
+
 test("the legend shows a heatmap's colours as a strip between the ends of its domain", () => {
   const el = host();
   let chart!: Internals;

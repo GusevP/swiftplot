@@ -256,7 +256,7 @@ export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<u
   target: null,
   value: null,
   blend: bool,
-  text: bool,
+  text: { type: [Boolean, String, Function], default: undefined },
 })) as unknown as <D = undefined>(props: SankeyChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const TreemapChart = /*#__PURE__*/ bind(treemapChart as Mount<TreemapProps>, () => ({
   ...oneMark,

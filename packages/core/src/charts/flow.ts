@@ -1,8 +1,9 @@
-import { fromLinks, sankey } from '../marks/sankey.js';
+import { flowOf, fromLinks, sankeyOf } from '../marks/sankey.js';
 import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
+import { percent } from '../text.js';
 import type { Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
 import type { Build } from './controller.js';
@@ -35,6 +36,27 @@ const formatTotal = (
   return `over ${most}`;
 };
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
+const MODES = ['name', 'value', 'share'];
+
+/** What the mark writes on each node: the names as `true` does, none, or a string per node. */
+function written(
+  text: Exclude<SankeyInput['text'], true | 'name'>,
+  { nodes, totals }: Links,
+  { size, column }: ReturnType<typeof flowOf>,
+  locale: Base['locale'],
+) {
+  if (typeof text !== 'function' && text !== 'value' && text !== 'share') return text;
+  const number = numbersIn(locale);
+  const share = percent(locale || undefined);
+  const first = size.reduce((sum, s, i) => (column[i] ? sum : sum + s), 0);
+  return nodes.map((name, i) => {
+    // Weights taken over the largest leave 3/8 a hair under 0.375; 12 digits put a tie back on its half.
+    const part = first ? +(size[i]! / first).toPrecision(12) : undefined;
+    if (text === 'value') return formatTotal(totals[i]!, { number, locale });
+    if (text === 'share') return part === undefined ? '' : share(part);
+    return text({ name, value: totals[i]!, share: part });
+  });
+}
 
 function links<R>(s: Source<R>, p: LinkFields<R>, locale: SankeyInput['locale']): Links | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, SANKEY);
@@ -105,28 +127,40 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       if (given(p, k)) throw new Error(`${SANKEY}: use source, target and value, not ${k}`);
     noAxes(p, SANKEY);
   }
+  if (typeof p.text === 'string' && !MODES.includes(p.text))
+    throw new Error(
+      `${SANKEY}: text takes true, false, 'name', 'value', 'share' or a function, not "${p.text}". Pass one of those.`,
+    );
   const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
     links(s, p, p.locale),
   );
   const colors = colorsFor(theme, p.colors, picked?.nodes ?? 0, palette);
-  const marks = memo('marks', [picked, p.blend, hidden(p.text), ...colors], (): Mark[] => {
+  const writes =
+    typeof p.text === 'function' || p.text === 'value' || p.text === 'share'
+      ? p.text
+      : hidden(p.text === false ? false : undefined);
+  const marks = memo('marks', [picked, p.blend, writes, String(p.locale), ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
-    return asChart(SANKEY, () => [
-      sankey(
-        defined({
-          key: 'sankey',
-          label,
-          nodes,
-          source,
-          target,
-          value,
-          colors,
-          blend: p.blend,
-          text: hidden(p.text),
-        }),
-      ),
-    ]);
+    return asChart(SANKEY, () => {
+      const flow = flowOf(picked);
+      return [
+        sankeyOf(
+          defined({
+            key: 'sankey',
+            label,
+            nodes,
+            source,
+            target,
+            value,
+            colors,
+            blend: p.blend,
+            text: written(writes, picked, flow, p.locale),
+          }),
+          flow,
+        ),
+      ];
+    });
   });
   const features = featuresOf({ ...p, zoom: false }, 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale), locale: p.locale };

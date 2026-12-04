@@ -6457,6 +6457,134 @@ test('sankeyChart drops a link without an end and passes blend and text to the m
   expect(rest({ text: false })).toEqual({ key: 'sankey', label: 'amount', text: false });
 });
 
+const NODES = { width: 300, height: 200, animate: false };
+/** The node labels a sankey writes, top to bottom. */
+const nodeTexts = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')]
+    .filter(d => d.style.whiteSpace === 'nowrap' && d.style.textAlign === 'center')
+    .map(d => d.textContent);
+
+test("sankeyChart text writes each node's total in the locale, its share of the first column, or what a function returns", () => {
+  const written = (props: object) =>
+    (linksOf(sankeyChart.spec({ data: flows(), ...props })).rest as { text?: unknown }).text;
+  expect(written({ text: 'value' })).toEqual(['4,200', '5,000', '800', '3,000']);
+  expect(written({ text: 'value', locale: 'de-DE' })).toEqual(['4.200', '5.000', '800', '3.000']);
+  expect(written({ text: 'share' })).toEqual(['84%', '100%', '16%', '60%']);
+  expect(written({ text: 'share', locale: 'de-DE' })).toEqual(
+    ['84', '100', '16', '60'].map(s => nb(`${s}_%`)),
+  );
+  const seen: unknown[] = [];
+  expect(written({ text: (node: object) => (seen.push(node), 'n') })).toEqual(['n', 'n', 'n', 'n']);
+  expect(seen).toEqual([
+    { name: 'Salary', value: 4200, share: 0.84 },
+    { name: 'Budget', value: 5000, share: 1 },
+    { name: 'Freelance', value: 800, share: 0.16 },
+    { name: 'Home', value: 3000, share: 0.6 },
+  ]);
+  expect(linksOf(sankeyChart.spec({ data: flows(), text: 'name' })).rest).toEqual({
+    key: 'sankey',
+    label: 'amount',
+  });
+  const el = host();
+  sankeyChart(el, { ...NODES, data: flows(), text: 'share' });
+  expect(nodeTexts(el).sort()).toEqual(['100%', '16%', '60%', '84%']);
+  const names = host();
+  sankeyChart(names, { ...NODES, data: flows(), text: 'name' });
+  expect(nodeTexts(names).sort()).toEqual(['Budget', 'Freelance', 'Home', 'Salary']);
+});
+
+test('sankeyChart text: a total past the largest number, a first column of 0, and a tie rounded alike with and without a locale', () => {
+  const written = (data: object[], props: object) =>
+    (linksOf(sankeyChart.spec({ data, ...props })).rest as { text?: unknown }).text;
+  const huge = [
+    { from: 'A', to: 'B', n: 1e308 },
+    { from: 'A', to: 'C', n: 1e308 },
+  ];
+  expect(written(huge, { text: 'share' })).toEqual(['100%', '50%', '50%']);
+  expect((written(huge, { text: 'value' }) as string[])[0]).toBe('over 1.79e+308');
+  const nothing = [{ from: 'A', to: 'B', n: 0 }];
+  expect(written(nothing, { text: 'share' })).toEqual(['', '']);
+  expect(written(nothing, { text: 'value' })).toEqual(['0', '0']);
+  const shares: unknown[] = [];
+  written(nothing, { text: ({ share }: { share?: number }) => (shares.push(share), '') });
+  expect(shares).toEqual([undefined, undefined]);
+  const el = host();
+  sankeyChart(el, { ...NODES, data: nothing, text: 'share' });
+  expect(nodeTexts(el)).toEqual([]);
+  // A first column of 8 (1 + 3 + 4) gives A 12.5% and C 37.5%, both on the tie.
+  const ties = [
+    { from: 'A', to: 'X', n: 1 },
+    { from: 'C', to: 'X', n: 3 },
+    { from: 'D', to: 'X', n: 4 },
+  ];
+  expect(written(ties, { text: 'share' })).toEqual(['13%', '100%', '38%', '50%']);
+  expect(written(ties, { text: 'share', locale: 'en-US' })).toEqual(written(ties, { text: 'share' }));
+  // 3 and 5 over the largest, 5, give 0.6 / 1.6, which falls a hair under 0.375.
+  const inexact = [
+    { from: 'A', to: 'X', n: 3 },
+    { from: 'C', to: 'X', n: 5 },
+  ];
+  expect(written(inexact, { text: 'share' })).toEqual(['38%', '100%', '63%']);
+  expect(written(inexact, { text: 'share', locale: 'en-US' })).toEqual(['38%', '100%', '63%']);
+});
+
+test('sankeyChart drops a node text too wide for the chart whole, as it drops a name', () => {
+  const el = host();
+  const long = 'w'.repeat(120);
+  sankeyChart(el, { ...NODES, data: flows(), text: ({ name }) => (name === 'Salary' ? long : name) });
+  expect(nodeTexts(el).sort()).toEqual(['Budget', 'Freelance', 'Home']);
+});
+
+test('sankeyChart refuses another string as text, at build and at update, and keeps its chart', () => {
+  const message = `sankeyChart: text takes true, false, 'name', 'value', 'share' or a function, not "percent"`;
+  expect(() => sankeyChart.spec({ data: flows(), text: 'percent' as 'share' })).toThrow(message);
+  expect(() => sankeyChart.spec({ text: 'percent' as 'share' })).toThrow(message);
+  const el = host();
+  const c = sankeyChart(el, { ...NODES, data: flows(), text: 'value' });
+  const before = nodeTexts(el);
+  expect(() => c.update({ text: 'percent' as 'share' })).toThrow(message);
+  expect(nodeTexts(el)).toEqual(before);
+});
+
+test('sankeyChart rewrites its values when the locale changes, and its text leaves the tooltip, live region and table as they were', async () => {
+  const el = host();
+  const c = sankeyChart(el, { ...NODES, data: flows(), text: 'value' });
+  expect(nodeTexts(el).sort()).toEqual(['3,000', '4,200', '5,000', '800']);
+  c.update({ locale: 'de-DE' });
+  expect(nodeTexts(el).sort()).toEqual(['3.000', '4.200', '5.000', '800']);
+
+  const read = async (text?: 'value' | 'share') => {
+    const at = host();
+    sankeyChart(at, { ...NODES, data: flows(), text, table: true });
+    hover(at, 3, 100);
+    const tip = tipRows(at);
+    hover(at, -50, -50);
+    viewData(at).click();
+    const table = dataOf(at);
+    groupOf(at).focus();
+    await keys('{Home}');
+    return [tip, table, said(at)];
+  };
+  const plain = await read();
+  expect(plain[0]).toBeDefined();
+  expect(await read('value')).toEqual(plain);
+  expect(await read('share')).toEqual(plain);
+});
+
+test('toBlob draws the shares a sankeyChart writes on its nodes', async () => {
+  const inked = async (text: 'share' | false) => {
+    const el = host();
+    const c = sankeyChart(el, { ...NODES, data: flows(), text, theme: 'light' });
+    const png = await decode(await toBlob(c, { scale: 1 }));
+    let dark = 0;
+    // Right of the first column's nodes, where their labels start.
+    for (let y = 0; y < 200; y++) for (let x = 20; x < 60; x++) if (png.at(x, y)[0]! < 128) dark++;
+    return dark;
+  };
+  expect(await inked(false)).toBe(0);
+  expect(await inked('share')).toBeGreaterThan(10);
+});
+
 test('sankeyChart errors name the chart, the fields and the props to pass', () => {
   const rows = flows();
   expect(() => sankeyChart.spec({ data: rows.map(({ from, amount }) => ({ from, amount })) })).toThrow(

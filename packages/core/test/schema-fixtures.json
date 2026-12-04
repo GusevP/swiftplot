@@ -944,6 +944,19 @@
           }
         }
       }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "Visit",
+            "target": "Paid",
+            "value": 96
+          }
+        ],
+        "text": "share"
+      }
     }
   ],
   "invalid": {
@@ -1137,6 +1150,19 @@
             "style": "money"
           }
         }
+      }
+    },
+    "text 'percent' on a sankey": {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "a",
+            "target": "b",
+            "value": 1
+          }
+        ],
+        "text": "percent"
       }
     }
   }

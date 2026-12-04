@@ -151,6 +151,10 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     // @ts-expect-error a tick is chart-wide, not a glyph of one series
     <ScatterChart data={rows} shapes={['tick']} />,
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
+    <SankeyChart data={[]} text="share" />,
+    <SankeyChart data={[]} text={node => `${node.value} · ${node.share ?? 0}`} />,
+    // @ts-expect-error a node writes its name, value or share
+    <SankeyChart data={[]} text="percent" />,
     // @ts-expect-error a histogram has one colour
     <HistogramChart data={[1, 2]} colors={{ a: '#f00' }} />,
     // @ts-expect-error a chart of a single mark takes no focused

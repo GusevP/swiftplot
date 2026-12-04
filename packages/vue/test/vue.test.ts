@@ -44,6 +44,7 @@ import {
   LineChart,
   PieChart,
   Plot,
+  SankeyChart,
   ScatterChart,
 } from '../src/index.js';
 import {
@@ -605,6 +606,27 @@ test('text reaches the chart as a BarChart prop: a bare attribute is true, a fun
   text.value = undefined;
   await nextTick();
   expect(r.el.textContent).not.toContain('3');
+});
+
+test('text reaches the chart as a SankeyChart prop: left out it writes the names, false none, and a mode the values', async () => {
+  const text = ref<unknown>(undefined);
+  const r = mount(SankeyChart, () => ({
+    data: [{ from: 'In', to: 'Out', n: 1234 }],
+    width: 300,
+    height: 200,
+    animate: false,
+    text: text.value,
+  }));
+  expect(r.el.textContent).toContain('In');
+  text.value = false;
+  await nextTick();
+  expect(r.el.textContent).not.toContain('In');
+  text.value = 'value';
+  await nextTick();
+  expect(r.el.textContent).toContain('1,234');
+  text.value = ({ share }: { share: number }) => `s=${share}`;
+  await nextTick();
+  expect(r.el.textContent).toContain('s=1');
 });
 
 test("an axis label reaches the chart, and false hides the title a series' label gives", async () => {

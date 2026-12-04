@@ -1,7 +1,7 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { barChart, fallback, lineChart, pieChart, scatterChart } from '../src/charts/index.js';
+import { barChart, fallback, lineChart, pieChart, sankeyChart, scatterChart } from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
 import { toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
@@ -995,6 +995,18 @@ test('horizontal in a bar spec lays the bars down and gives the keys to step the
   expect(inner(el).textContent).toContain(help);
   el.spec = { chart: 'bar', props };
   expect(inner(el).textContent).not.toContain(help);
+});
+
+test("text in a sankey spec writes each node's share, as sankeyChart does", () => {
+  define({ sankey: sankeyChart });
+  const el = element();
+  const data = [
+    { source: 'Visit', target: 'Paid', value: 96 },
+    { source: 'Visit', target: 'Failed', value: 4 },
+  ];
+  el.spec = { chart: 'sankey', props: { data, animate: false, width: 300, height: 200, text: 'share' } };
+  expect(inner(el).textContent).toContain('100%');
+  expect(inner(el).textContent).toContain('96%');
 });
 
 test('text in a bar spec writes the labels the chart function writes', () => {
