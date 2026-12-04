@@ -46,7 +46,7 @@ export function lineOf(
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
  * shown mark with a label that reads its value at x. Every mark's reading is left in samples. The mark of
- * `own` reads that row's own value, so two rows at one x read apart. A mark read `atRows` gives its last row at x,
+ * `own` reads that row's own value, so two rows at one x read apart, and the other marks are paired with it. A mark read `atRows` gives its last row at x,
  * and no line where it has none or that row has no value.
  */
 export function atX(
@@ -59,6 +59,7 @@ export function atX(
   // First: a title may note the x that the values after it read.
   const title = t.title(chart.real('x', x));
   const rows: Line[] = [];
+  const paired = own && ((g: string) => (g === (own.mark.group ?? own.mark.label) ? own.row : undefined));
   for (const k of chart.marks()) {
     if (!k.sampleAtX) continue;
     const s = k.sampleAtX(x);
@@ -70,7 +71,7 @@ export function atX(
       const xs = xsOf(k);
       const i = upTo(xs, x) - 1;
       const v = xs[i] === x ? sampleOf(k, i) : undefined;
-      if (typeof v === 'number' ? Number.isFinite(v) : v) rows.push(lineOf(chart, t, k, v, i));
+      if (typeof v === 'number' ? Number.isFinite(v) : v) rows.push(lineOf(chart, t, k, v, i, paired));
     }
   }
   return { title, rows };

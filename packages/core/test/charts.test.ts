@@ -14259,12 +14259,24 @@ test('compare keeps the 03:00 row of the spring gap day in the current series wh
   expect(c.wasX[0]).toBe(Date.parse('2024-03-10T07:00:00Z'));
 });
 
-test('compare draws a previous row whose shifted time the spring gap skips after the newest one, at its forward time', () => {
-  const c = nyCompared('2024-03-08T05:00:00Z', '2024-03-10T07:00:00Z', 18e5, 1);
-  const skipped = c.index('2024-03-09T07:30:00Z');
-  expect(c.was).toContain(skipped);
-  expect(c.wasX.at(-1)).toBe(Date.parse('2024-03-10T07:30:00Z'));
-  expect(c.was.at(-1)).toBe(skipped);
+test('compare leaves out a previous row the spring gap moves past the newest one, so x ends at the newest row', () => {
+  const [from, to] = ['2024-03-08T05:00:00Z', '2024-03-10T07:00:00Z'];
+  const c = nyCompared(from, to, 18e5, 1);
+  expect(c.was).not.toContain(c.index('2024-03-09T07:30:00Z'));
+  expect(c.was.at(-1)).toBe(c.index('2024-03-09T08:00:00Z'));
+  expect(c.wasX.at(-1)).toBe(Date.parse(to));
+  const data: { t: string; v: number }[] = [];
+  for (let t = Date.parse(from); t <= Date.parse(to); t += 18e5)
+    data.push({ t: new Date(t).toISOString(), v: data.length });
+  const chart = lineChart(host(), {
+    ...BOX,
+    data,
+    x: 't',
+    y: 'v',
+    compare: { days: 1 },
+    xAxis: { timeZone: 'America/New_York' },
+  });
+  expect(internalsOf(chart).view().x[1]).toBe(Date.parse(to));
 });
 
 test('a compared table sets each earlier row of a day beside the current row on its line, the tooltip the last two', () => {
@@ -14301,6 +14313,29 @@ test('a compared table sets each earlier row of a day beside the current row on 
     ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
     ['2024-01-02', '40', ''],
   ]);
+});
+
+test('a focused current row is compared with the earlier row shown beside it, the pointer with the last', async () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...A11Y_BOX,
+    data: [10, 20, 15, 40].map((v, i) => ({ date: i < 2 ? '2024-01-01' : '2024-01-02', v })),
+    x: 'date',
+    y: 'v',
+    compare: { days: 1 },
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  const first = ['2024-01-02', 'v: 15', 'Previous: 20 (2024-01-01, -25%)'];
+  expect(said(el)).toEqual(first);
+  expect(tipRows(el)).toEqual(first);
+  await keys('{ArrowRight}');
+  const last = ['2024-01-02', 'v: 40', 'Previous: 20 (2024-01-01, +100%)'];
+  expect(said(el)).toEqual(last);
+  expect(tipRows(el)).toEqual(last);
+  groupOf(el).blur();
+  hover(el, internalsOf(c).xPx(dayOf('2024-01-02')), 100);
+  expect(tipRows(el)).toEqual(last);
 });
 
 test.each(['2024-10-01T00:00:00Z', '2024-10-01T04:30:00Z'])(

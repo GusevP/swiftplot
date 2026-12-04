@@ -30,8 +30,8 @@ type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 export type Grouped =
   | (Omit<Mode<'x'>, 'value'> & {
       /**
-       * row is the mark's row read, when one row is; -1 when the value is no one row's. In a table, paired gives the
-       * row each mark of a group shows on the same line, -1 where it shows none, and undefined for a mark not there.
+       * row is the mark's row read, when one row is; -1 when the value is no one row's. In a table, or at a focused row,
+       * paired gives the row each mark of a group shows on the same line, -1 where it shows none, and undefined for a mark not there.
        */
       value: (
         y: number,

@@ -182,7 +182,11 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
   for (let i = upTo(x, newest - 2 * days * DAY - 2 * DAY); i < x.length; i++) {
     const w = wall(x[i]!);
     if (w > end) now.push(i);
-    else if (w > end - days * DAY) at[kept.push(i) - 1] = shift(x[i]!, days);
+    else if (w > end - days * DAY) {
+      const v = shift(x[i]!, days);
+      // The spring gap can move a shifted time past the newest row, out of the current window.
+      if (v <= newest) at[kept.push(i) - 1] = v;
+    }
   }
   if (now.length === x.length) return { ys: [s] };
   const order = kept.map((_, j) => j).sort((a, b) => at[a]! - at[b]! || a - b);
