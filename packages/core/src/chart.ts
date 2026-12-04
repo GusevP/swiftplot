@@ -1222,8 +1222,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ctx.beginPath();
       for (const [x, y] of revealed(reveal, k.overhang ?? 0)) ctx.lineTo(x * dpr, y * dpr);
       ctx.clip();
-      draw();
-      ctx.restore();
+      try {
+        draw();
+      } finally {
+        ctx.restore();
+      }
     };
     const pick = (k: Mark, p: Prepared, rows: number[]) => {
       if (p.select) p.select(rows, view.theme.text);

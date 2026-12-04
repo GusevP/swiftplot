@@ -20404,12 +20404,17 @@ test('toBlob whose capture paint throws rejects and leaves the live canvas as it
       },
     }),
   };
-  const { el, chart, internals } = eased({ marks: [...ABC.marks, failing] });
+  const edge = dots({ x: [5], y: [1], r: [6], color: BLUE, label: 'D' });
+  const { el, chart, internals } = eased({
+    marks: [...ABC.marks, edge, failing],
+    margin: { ...frame.margin, top: 10 },
+  });
   const check = async () => {
     const live = imageOf(el);
     breaks = 1;
     await expect(toBlob(chart, { scale: 1 })).rejects.toThrow('paint failed');
     expect(breaks).toBe(0);
+    expect(pixel(el, 50, 7)[3]).toBeGreaterThan(0);
     expect(sameImage(imageOf(el), live)).toBe(true);
   };
   internals.focus('A');
