@@ -1,6 +1,6 @@
 import type { Col, Mark, Prepared } from '../types.js';
 import { gradient, painter, type Paint } from '../paint.js';
-import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span } from './common.js';
+import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span, upTo } from './common.js';
 import type { Common, Curve } from './common.js';
 import { Path } from '../blank.js';
 
@@ -62,9 +62,12 @@ export function line(o: LineOptions): Mark {
       const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts, o.hit);
       const cx = step ? c.col : c.at;
       let col: number;
-      const trace = (path: Path2D, [a, b, kept]: (typeof c.runs)[number], on = false) => {
-        const go = on ? 'lineTo' : 'moveTo';
-        if (curve === 'smooth' && kept === b - a) {
+      const trace = (path: Path2D, [a, b, kept]: (typeof c.runs)[number], on = false, from = 0, to = b) => {
+        const go = on && a > from ? 'lineTo' : 'moveTo';
+        const whole = kept === b - a;
+        a = Math.max(a, from);
+        b = Math.min(b, to);
+        if (curve === 'smooth' && whole) {
           col = a;
           path[go](c.at[a]!, c.first[a]!);
           smooth(path, c.at.subarray(a, b), c.first.subarray(a, b), b - a);
@@ -115,7 +118,10 @@ export function line(o: LineOptions): Mark {
       };
       const shown = (px: number, py: number) =>
         px >= left && px <= left + wide && py >= top && py <= top + height;
-      const answers: Pick<Prepared, 'hit' | 'row'> = o.hit
+      const s = Math.sign(kx);
+      const key = o.hit && cx.subarray(0, c.n).map(v => s * v);
+      const ends = o.hit ? c.runs.map(r => r[1]) : [];
+      const answers: Pick<Prepared, 'hit' | 'row'> = key
         ? {
             hit(px, py, max) {
               const [X, Y] = [px * dpr, py * dpr];
@@ -151,14 +157,18 @@ export function line(o: LineOptions): Mark {
                 }
                 [x0, y0, k0] = [x1, y1, col];
               };
-              along({
+              const pen = {
                 moveTo: (x: number, y: number) => ([x0, y0, k0] = [x, y, col]),
                 lineTo: to,
                 bezierCurveTo: (_: number, b: number, __: number, d: number, x: number, y: number) => (
                   col++,
                   to(x, y, b, d, 16)
                 ),
-              } as unknown as Path2D);
+              } as unknown as Path2D;
+              // The columns within reach and two more each side: a cubic's ends lean on their neighbours.
+              const l = upTo(key, s * X - best) - 2;
+              const r = upTo(key, s * X + best) + 2;
+              for (let i = upTo(ends, l), run; (run = c.runs[i++]) && run[0] < r; ) trace(pen, run, run[3], l, r);
               if (!end) return null;
               const [, ey, k] = end as [number, number, number];
               // A point is the earliest of the column's rows drawn there.

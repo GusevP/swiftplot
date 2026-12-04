@@ -18630,6 +18630,49 @@ test('a line answers where it shows: not past the top of the plot, nor wholly ab
   expect(chart.hit(10, 2, 20)).toBeNull();
 });
 
+test.each(
+  (['smooth', 'step', 'join'] as const).flatMap(kind => [
+    [kind, 0, 2000],
+    [kind, 2000, 0],
+  ]),
+)('a %s hit line on x %i to %i weighs only the columns within reach of the pointer', (kind, from, to) => {
+  const n = 2000;
+  const { chart } = internalsOf({
+    width: n,
+    x: { domain: [from, to], label: '' },
+    marks: [
+      line({
+        x: Array.from({ length: n }, (_, i) => i),
+        y: Array.from({ length: n }, (_, i) => (i % 4 === 3 ? NaN : 0.5)),
+        curve: kind === 'join' ? 'linear' : kind,
+        join: kind === 'join',
+        color: RED,
+        hit: true,
+      }),
+    ],
+  });
+  const hypot = vi.spyOn(Math, 'hypot');
+  onTestFinished(() => hypot.mockRestore());
+  expect(chart.hit(1000.2, 105, 20)).toMatchObject({ row: 1000, distance: expect.closeTo(4.25, 1) });
+  expect(hypot.mock.calls.length).toBeLessThan(3000);
+});
+
+test('a long sparse smooth line answers on its curve between any two points and at both ends of the plot', () => {
+  const n = 67;
+  const mark = line({
+    x: Array.from({ length: n }, (_, i) => i),
+    y: Array.from({ length: n }, (_, i) => (i % 2 ? 0.8 : 0.2)),
+    curve: 'smooth',
+    color: RED,
+    hit: true,
+  });
+  const { chart } = internalsOf({ width: 1980, x: { domain: [0, 66], label: '' }, marks: [mark] });
+  for (const v of [0.05, 0.3, 10.37, 20.45, 33.81, 47.2, 65.7, 65.95]) {
+    const hit = chart.hit(v * 30, (1 - (mark.sampleAtX!(v, false) as number)) * 200, 1);
+    expect(hit, `at ${v}`).toMatchObject({ row: Math.round(v), distance: expect.closeTo(0, 0) });
+  }
+});
+
 test('a lone point between gaps draws nothing and answers nothing', () => {
   const { chart } = internalsOf({
     marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: true })],
