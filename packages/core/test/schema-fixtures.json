@@ -766,6 +766,7 @@
           "control": [0, 6]
         },
         "dashFrom": 0.5,
+        "hit": true,
         "focused": "control"
       }
     },
@@ -788,6 +789,7 @@
         "bars": "b",
         "dashes": [[4, 2]],
         "dashFrom": 0,
+        "hit": true,
         "focused": null
       }
     },
@@ -901,6 +903,13 @@
       "props": {
         "data": [1, 2],
         "follow": true
+      }
+    },
+    "hit on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "hit": true
       }
     },
     "follow that is not a boolean": {

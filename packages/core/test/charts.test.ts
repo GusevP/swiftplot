@@ -12422,3 +12422,118 @@ test('follow throws on charts with no newest x along their axis and on those wit
   expect(() => c.update({ follow: true } as never)).toThrow('barChart: follow does not apply to bars');
   c.destroy();
 });
+
+test('lineChart hit gives onHover and onClick the row of the line with its source, and keeps the x tooltip', () => {
+  const data = [
+    { t: 6, v: 2 },
+    { t: 2, v: 8 },
+    { t: 4, v: 5 },
+  ];
+  const tips: unknown[] = [];
+  for (const hit of [false, true]) {
+    const [onHover, onClick] = [vi.fn(), vi.fn()];
+    const el = host();
+    lineChart(el, { data, x: 't', y: 'v', hit, ...BOX, ...DOMAINS, onHover, onClick });
+    hover(el, 21, 23);
+    tips.push(tipRows(el));
+    click(el, 21, 23);
+    if (!hit) {
+      expect([lastHit(onHover), onClick.mock.lastCall![0]]).toEqual([null, null]);
+      continue;
+    }
+    expect(lastHit(onHover)).toMatchObject({ row: 0, source: 1, x: 2, y: 8, mark: { type: 'line' } });
+    expect(onClick.mock.lastCall![0]).toMatchObject({ row: 0, source: 1 });
+    hover(el, 50, 50);
+    expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2 });
+  }
+  expect(tips[1]).toEqual(tips[0]);
+});
+
+test('lineChart hit answers by series and by y with the source of the row', () => {
+  const [bySeries, byY] = [vi.fn(), vi.fn()];
+  const long = host();
+  lineChart(long, {
+    data: [
+      { t: 2, v: 8, s: 'a' },
+      { t: 2, v: 1, s: 'b' },
+      { t: 6, v: 2, s: 'a' },
+      { t: 6, v: 3, s: 'b' },
+    ],
+    x: 't',
+    y: 'v',
+    series: 's',
+    hit: true,
+    ...BOX,
+    ...DOMAINS,
+    onHover: bySeries,
+  });
+  const el = host();
+  lineChart(el, {
+    data: [
+      { t: 2, a: 8, b: 1 },
+      { t: 6, a: 2, b: 3 },
+    ],
+    x: 't',
+    y: ['a', 'b'],
+    hit: true,
+    ...BOX,
+    ...DOMAINS,
+    onHover: byY,
+  });
+  hover(long, 21, 89);
+  expect(lastHit(bySeries)).toMatchObject({ row: 0, source: 1, mark: { key: 'series:b' } });
+  hover(el, 59, 71);
+  expect(lastHit(byY)).toMatchObject({ row: 1, source: 1, mark: { key: 'series:b' } });
+});
+
+test("lineChart hit's keys report the row to onHover at its point", async () => {
+  const onHover = vi.fn();
+  const el = host();
+  lineChart(el, {
+    data: [
+      { t: 6, v: 2 },
+      { t: 2, v: 8 },
+    ],
+    x: 't',
+    y: 'v',
+    hit: true,
+    ...A11Y_BOX,
+    onHover,
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  const first = onHover.mock.lastCall![0] as Hover;
+  expect(first.hit).toMatchObject({ row: 0, source: 1, x: 2, y: 8 });
+  expect([first.hit!.px, first.hit!.py]).toEqual([first.px, first.py]);
+  await keys('{ArrowRight}');
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 0 });
+});
+
+test("comboChart's lines take hit, and its bars still answer first", () => {
+  const onHover = vi.fn();
+  const el = host();
+  comboChart(el, {
+    data: [
+      { x: 2, a: 9, b: 4 },
+      { x: 8, a: 1, b: 4 },
+    ],
+    x: 'x',
+    lines: 'a',
+    bars: 'b',
+    hit: true,
+    ...BOX,
+    ...DOMAINS,
+    onHover,
+  });
+  hover(el, 50, 50);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'line' } });
+  hover(el, 80, 88);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'bar' } });
+});
+
+test('types: hit is for lines and a combo, not areas', () => {
+  lineChart.spec({ data: [1, 2], hit: true });
+  comboChart.spec({ data: [{ x: 1, a: 1 }], x: 'x', lines: 'a', hit: true });
+  // @ts-expect-error an area answers no pointer
+  areaChart.spec({ data: [1, 2], hit: true });
+});

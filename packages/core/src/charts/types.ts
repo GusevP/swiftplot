@@ -314,6 +314,10 @@ type Dashed = {
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
 };
+type LineHit = {
+  /** Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. @default false */
+  hit?: boolean;
+};
 export type ErrorBars<F> = {
   /** The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar. */
   low: F;
@@ -335,7 +339,8 @@ export type LineProps<D> = Props<D> &
   ScaledAxes &
   Overlays &
   Curve &
-  Dashed & {
+  Dashed &
+  LineHit & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
@@ -742,7 +747,8 @@ type ComboBase = Axes &
   ScaledAxes &
   Overlays &
   Base &
-  Dashed & {
+  Dashed &
+  LineHit & {
     /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
     colors?: PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */

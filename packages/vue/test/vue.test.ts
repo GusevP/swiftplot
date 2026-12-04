@@ -1981,6 +1981,34 @@ test('a hovered dot shows the slot tooltip at its anchor until the pointer leave
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
 });
 
+test('a LineChart and a ComboChart given hit give the slot the row of their line under the pointer', async () => {
+  const data = rows(() => 0.5);
+  const hit = ref(false);
+  const charts = [
+    slotted(
+      LineChart,
+      () => ({ data, ...size, ...look, hit: hit.value }),
+      () => ({ default: marked }),
+    ),
+    slotted(
+      ComboChart,
+      () => ({ data, x: 'x', lines: 'a', ...size, ...look, hit: hit.value }),
+      () => ({ default: marked }),
+    ),
+  ];
+  await nextTick();
+  for (const { el } of charts) {
+    await point(el, 103, 52);
+    expect(el.querySelector('u')!.textContent).toBe('[103,52,false]');
+  }
+  hit.value = true;
+  await nextTick();
+  for (const { el } of charts) {
+    await point(el, 104, 52);
+    expect(el.querySelector('u')!.textContent).toBe('[104,52,true]');
+  }
+});
+
 test('a hit given to the slot names its row in data, counted with a row the chart drops', async () => {
   const data = [{ x: Number.NaN, a: 0.5 }, ...rows(() => 0.5)];
   const r = slotted(

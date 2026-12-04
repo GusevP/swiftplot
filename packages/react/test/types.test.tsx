@@ -133,6 +133,10 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <AreaChart data={rows} dash={[4, 2]} />,
     // @ts-expect-error an area draws no line to dash
     <AreaChart data={rows} dashes={[[4, 2]]} />,
+    <LineChart data={rows} hit />,
+    <ComboChart data={rows} x="date" lines="api" hit={false} />,
+    // @ts-expect-error an area answers no pointer
+    <AreaChart data={rows} hit />,
     <ScatterChart data={rows} shape="star" shapes={{ api: 'square' }} />,
     <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
     // @ts-expect-error a tick is chart-wide, not a glyph of one series

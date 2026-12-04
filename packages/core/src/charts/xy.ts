@@ -70,6 +70,7 @@ type XyProps = Axes &
     dash?: LineProps<undefined>['dash'];
     dashes?: LineProps<undefined>['dashes'];
     dashFrom?: LineProps<undefined>['dashFrom'];
+    hit?: boolean;
     fill?: LineProps<undefined>['fill'];
     stack?: boolean;
     cumulative?: boolean;
@@ -529,6 +530,7 @@ export function xy(
         Array.isArray(d) && d.every(n => typeof n === 'number') ? [true, String(d)] : [false, d],
       ),
       dashFrom,
+      lined && p.hit,
       cap,
       width,
       bars && theme.text,
@@ -611,7 +613,9 @@ export function xy(
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         if (lined)
-          return asChart(name, () => line(defined({ ...o, fill: p.fill, dash: dashes[i], dashFrom })));
+          return asChart(name, () =>
+            line(defined({ ...o, fill: p.fill, dash: dashes[i], dashFrom, hit: p.hit })),
+          );
         return area(
           defined({
             ...o,

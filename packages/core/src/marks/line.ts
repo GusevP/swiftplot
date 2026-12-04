@@ -1,4 +1,4 @@
-import type { Col, Mark } from '../types.js';
+import type { Col, Mark, Prepared } from '../types.js';
 import { gradient, painter, type Paint } from '../paint.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span } from './common.js';
 import type { Common, Curve } from './common.js';
@@ -30,6 +30,11 @@ export type LineOptions = Common & {
    * or else `[6, 6]`.
    */
   dashFrom?: number;
+  /**
+   * Answers the pointer within reach of the line as drawn, after every other kind of mark: a step with the row whose
+   * level it holds there, else with the nearer end of the segment. @default false
+   */
+  hit?: boolean;
 };
 
 const DASH = [6, 6];
@@ -43,7 +48,7 @@ export function line(o: LineOptions): Mark {
     throw new RangeError('dash takes lengths of 0 or more, not all 0');
   if (dashFrom !== undefined && !Number.isFinite(dashFrom)) throw new RangeError('dashFrom takes a finite x');
   const dash = o.dash ?? (dashFrom === undefined ? undefined : DASH);
-  const [[x, y], cuts] = o.join ? joined(o.x, o.y) : [[o.x, o.y]];
+  const [[x, y], cuts, keep] = o.join ? joined(o.x, o.y) : [[o.x, o.y]];
   const end = o.join && !Number.isFinite(o.y[o.y.length - 1]!) ? x[x.length - 1]! : Infinity;
   const step = curve === 'step';
   const ys = o.fill ? extent([y]) : undefined;
@@ -54,7 +59,7 @@ export function line(o: LineOptions): Mark {
     ...(o.dash && dashFrom === undefined && { swatch: { dash: o.dash } }),
     prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height }) {
       const rows = span(x, ox, kx, left - width * dpr, left + wide + width * dpr, curve === 'smooth' ? 2 : 1);
-      const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts);
+      const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts, o.hit);
       const cx = step ? c.col : c.at;
       const trace = (path: Path2D, [a, b, kept]: (typeof c.runs)[number], on = false) => {
         const go = on ? 'lineTo' : 'moveTo';
@@ -76,7 +81,10 @@ export function line(o: LineOptions): Mark {
       };
       const path = new Path();
       const groups = chains(c.runs);
-      for (const runs of groups) runs.forEach((run, i) => trace(path, run, i > 0));
+      const along = (p: Path2D) => {
+        for (const runs of groups) runs.forEach((run, i) => trace(p, run, i > 0));
+      };
+      along(path);
       const ink = painter(ctx, o.stroke, color)([left, top, left + wide, top + height]);
       let under: Path2D | undefined;
       let shade: string | CanvasGradient = color;
@@ -103,6 +111,68 @@ export function line(o: LineOptions): Mark {
         ctx.rect(left ? 0 : seam, 0, left ? seam : w - seam, h);
         ctx.clip();
       };
+      const shown = (px: number, py: number) =>
+        px >= left && px <= left + wide && py >= top && py <= top + height;
+      const answers: Pick<Prepared, 'hit' | 'row'> = o.hit
+        ? {
+            hit(px, py, max) {
+              const [X, Y] = [px * dpr, py * dpr];
+              if (!shown(X, Y)) return null;
+              let best = (max + width / 2) * dpr;
+              let end: number[] | undefined;
+              let [x0, y0] = [0, 0];
+              // The line as the painter draws it, weighed piece by piece: a cubic as 16 straight parts. Where the pointer is
+              // nearest, a step answers with the row whose level starts there and other curves with the nearer end.
+              const to = (x1: number, y1: number, b = 0, d = 0, n = 1) => {
+                let [ax, ay] = [x0, y0];
+                for (let s = 1; s <= n && (x0 !== x1 || y0 !== y1); s++) {
+                  // A cubic from smooth() has its control points at thirds of the way across, so x moves evenly with t.
+                  const [t, u] = [s / n, 1 - s / n];
+                  const [dx, dy] = [
+                    x0 + t * (x1 - x0) - ax,
+                    u * u * u * y0 + 3 * u * t * (u * b + t * d) + t * t * t * y1 - ay,
+                  ];
+                  const along = Math.max(
+                    0,
+                    Math.min(1, ((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy) || 0),
+                  );
+                  const [qx, qy] = [ax + along * dx, ay + along * dy];
+                  const e = Math.hypot(X - qx, Y - qy);
+                  if (e <= best && shown(qx, qy))
+                    [best, end] = [
+                      e,
+                      !step && Math.hypot(X - x1, Y - y1) < Math.hypot(X - x0, Y - y0) ? [x1, y1] : [x0, y0],
+                    ];
+                  [ax, ay] = [ax + dx, ay + dy];
+                }
+                [x0, y0] = [x1, y1];
+              };
+              along({
+                moveTo: (x: number, y: number) => ([x0, y0] = [x, y]),
+                lineTo: to,
+                bezierCurveTo: (_: number, b: number, __: number, d: number, x: number, y: number) =>
+                  to(x, y, b, d, 16),
+              } as unknown as Path2D);
+              if (!end) return null;
+              let k = c.n;
+              while (k-- && cx[k] !== end[0]);
+              // A point is the earliest of the column's rows drawn there.
+              const j = [c.first, c.lo, c.hi].findIndex(v => v[k] === end![1]);
+              const at = c.rows![step || j < 0 ? 3 : j]![k]!;
+              return {
+                x: x[at]!,
+                y: y[at]!,
+                distance: Math.max(0, best / dpr - width / 2),
+                row: keep?.[at] ?? at,
+              };
+            },
+            row(i) {
+              const [vx, vy] = [o.x[i]!, o.y[i]!];
+              const [qx, qy] = [ox + vx * kx, oy - vy * ky];
+              return shown(qx, qy) ? { x: vx, y: vy, distance: 0, row: i, px: qx / dpr, py: qy / dpr } : null;
+            },
+          }
+        : {};
       return {
         paint(a) {
           ctx.globalAlpha = alpha * a;
@@ -124,6 +194,7 @@ export function line(o: LineOptions): Mark {
           ctx.setLineDash(dash.map(d => d * dpr));
           ctx.stroke(path);
         },
+        ...answers,
       };
     },
     sampleAtX: (v, straight) =>

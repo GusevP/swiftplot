@@ -162,7 +162,8 @@ export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN 
  * A y that is not finite once projected, or a value of `also` at the same row that is not, ends a
  * run: `runs` holds each run's first column, the column after its last and how many values it
  * kept, and a pixel column a run ends in is split. A run also ends after a row in `cuts`, and is
- * marked as following one when nothing else broke it since.
+ * marked as following one when nothing else broke it since. With `tracked`, `rows` holds each column's rows of
+ * its first, lo, hi and last value, the earlier on a tie.
  */
 export function columns(
   x: Col,
@@ -175,8 +176,12 @@ export function columns(
   also?: Col,
   [from, to] = [0, x.length],
   cuts?: Set<number>,
+  tracked = false,
 ) {
   const n = to - from;
+  const rows = tracked
+    ? ([0, 0, 0, 0].map(() => new Int32Array(n)) as [Int32Array, Int32Array, Int32Array, Int32Array])
+    : undefined;
   const col = new Int32Array(n);
   const lo = new Float64Array(n);
   const hi = new Float64Array(n);
@@ -206,12 +211,19 @@ export function columns(
       col[k] = c;
       at[k] = p;
       first[k] = lo[k] = hi[k] = v;
-    } else if (v < lo[k]!) lo[k] = v;
-    else if (v > hi[k]!) hi[k] = v;
+      rows?.forEach(r => (r[k] = i));
+    } else if (v < lo[k]!) {
+      lo[k] = v;
+      if (rows) rows[1][k] = i;
+    } else if (v > hi[k]!) {
+      hi[k] = v;
+      if (rows) rows[2][k] = i;
+    }
     last[k] = v;
+    if (rows) rows[3][k] = i;
     if (cuts?.has(i)) cut = bridged = true;
   }
-  return { n: k + 1, col, lo, hi, last, first, at, runs };
+  return { n: k + 1, col, lo, hi, last, first, at, runs, rows };
 }
 
 /** Runs of columns() put together where each follows a cut, for `join` to draw as one. */
@@ -225,17 +237,17 @@ export function chains<T extends [number, number, number, boolean]>(runs: T[]) {
 }
 
 /**
- * x and ys cut to the rows where every y is finite, and the kept rows a gap follows: the curve is
- * drawn straight from each of those to the next.
+ * x and ys cut to the rows where every y is finite, the kept rows a gap follows: the curve is
+ * drawn straight from each of those to the next; and, where rows were cut, the input row of each kept one.
  */
-export function joined<T extends Col[]>(x: Col, ...ys: T): [[Col, ...T], Set<number>] {
+export function joined<T extends Col[]>(x: Col, ...ys: T): [[Col, ...T], Set<number>, number[]?] {
   const keep: number[] = [];
   for (let i = 0; i < x.length; i++) if (ys.every(y => Number.isFinite(y[i]!))) keep.push(i);
   const cuts = new Set<number>();
   for (let k = 1; k < keep.length; k++) if (keep[k] !== keep[k - 1]! + 1) cuts.add(k - 1);
   if (keep.length === x.length) return [[x, ...ys], cuts];
   const cut = (c: Col) => Float64Array.from(keep, i => c[i]!);
-  return [[cut(x), ...ys.map(cut)] as unknown as [Col, ...T], cuts];
+  return [[cut(x), ...ys.map(cut)] as unknown as [Col, ...T], cuts, keep];
 }
 
 /** How many rows of an ascending x are at or below v. */

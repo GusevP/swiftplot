@@ -18518,3 +18518,213 @@ test('bars of 140,000 alternating colours on a 16-bit depth buffer keep every ro
     RED_PIXEL,
   ]);
 });
+
+test.each([1, 2])(
+  'at dpr %i a line with hit answers within 20 px of a segment with the nearer end, and nothing past 20 px or with no hit',
+  dpr => {
+    vi.stubGlobal('devicePixelRatio', dpr);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const { chart } = internalsOf({
+      marks: [
+        line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: true }),
+        line({ x: [0, 10], y: [0.9, 0.9], color: BLUE }),
+      ],
+    });
+    expect(chart.hit(30, 120, 20)).toMatchObject({ row: 0, x: 0, y: 0.5, distance: 19.25 });
+    expect(chart.hit(170, 80, 20)).toMatchObject({ row: 1, x: 10, y: 0.5 });
+    expect([chart.hit(30, 122, 20), chart.hit(30, 20, 20)]).toEqual([null, null]);
+    expect(chart.hit(30, 100.5, 0)).toMatchObject({ row: 0, distance: 0 });
+  },
+);
+
+test('a step line answers in the middle of a plateau with the row that starts it, and on a riser with the last row at its x', () => {
+  const { chart } = internalsOf({
+    width: 400,
+    marks: [line({ x: [0, 5, 5, 10], y: [0.25, 0.5, 0.75, 0.75], curve: 'step', color: RED, hit: true })],
+  });
+  const row = (px: number, py: number) => chart.hit(px, py, 20)?.row ?? null;
+  expect([row(100, 150), row(200, 120), row(200, 60), row(300, 50), row(100, 120)]).toEqual([
+    0,
+    2,
+    2,
+    2,
+    null,
+  ]);
+});
+
+test('a sparse smooth line answers on the curve it draws, away from the chord between its points', () => {
+  const { chart } = internalsOf({
+    width: 400,
+    height: 400,
+    marks: [line({ x: [0, 5, 6], y: [0, 1, 0], curve: 'smooth', color: RED, hit: true })],
+  });
+  // Half-way along the first cubic, 22 px from the chord between (0, 400) and (200, 0).
+  expect(chart.hit(100, 150, 20)).toMatchObject({ row: 1 });
+  expect(chart.hit(100, 150, 20)!.distance).toBeLessThan(1);
+});
+
+test('three rows 0, 100, 0 in one pixel column answer at the spike with the middle one', () => {
+  const { chart } = internalsOf({
+    y: { domain: [0, 100], label: '' },
+    marks: [line({ x: [0, 5, 5.01, 5.02, 10], y: [0, 0, 90, 0, 0], color: RED, hit: true })],
+  });
+  expect(chart.hit(100, 22, 20)).toMatchObject({ row: 2, y: 90 });
+  expect(chart.hit(100, 198, 20)?.row).toBe(1);
+});
+
+test('a gap answers nothing, and with join the bridge answers with the input row', () => {
+  const x = [0, 2, 5, 8, 10];
+  const y = [0.5, 0.5, NaN, 0.5, 0.5];
+  const gap = internalsOf({ marks: [line({ x, y, color: RED, hit: true })] }).chart;
+  expect([gap.hit(100, 100, 20), gap.hit(50, 100, 20)?.row]).toEqual([null, 1]);
+  const { chart } = internalsOf({ marks: [line({ x, y, color: RED, hit: true, join: true })] });
+  expect([chart.hit(90, 100, 20)?.row, chart.hit(110, 100, 20)?.row, chart.hit(190, 100, 20)?.row]).toEqual([
+    1, 3, 4,
+  ]);
+  expect([chart.row(lastMark(chart), 3), chart.row(lastMark(chart), 2)]).toEqual([
+    { x: 8, y: 0.5, distance: 0, row: 3, px: 160, py: 100 },
+    null,
+  ]);
+});
+
+test('a line answers where it shows: not past the top of the plot, nor wholly above it', () => {
+  const { chart } = internalsOf({
+    marks: [
+      line({ x: [0, 10], y: [0.5, 1.5], color: RED, hit: true }),
+      line({ x: [0, 10], y: [1.05, 1.05], color: BLUE, hit: true }),
+    ],
+  });
+  expect(chart.hit(60, 45, 20)).toMatchObject({
+    row: 0,
+    distance: expect.closeTo(Math.SQRT1_2 * 5 - 0.75, 5),
+  });
+  // The blue line is 12 px above the pointer, past the plot's top.
+  expect(chart.hit(10, 2, 20)).toBeNull();
+});
+
+test('a lone point between gaps draws nothing and answers nothing', () => {
+  const { chart } = internalsOf({
+    marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: true })],
+  });
+  expect(chart.hit(100, 100, 20)).toBeNull();
+});
+
+test('a line answers alike on a reversed x and a log y, and gives each row its place', () => {
+  const reversed = internalsOf({
+    x: { domain: [10, 0], label: '' },
+    marks: [line({ x: [0, 4, 10], y: [0.2, 0.8, 0.2], color: RED, hit: true })],
+  }).chart;
+  expect([
+    reversed.hit(118, 42, 20)?.row,
+    reversed.hit(5, 160, 20)?.row,
+    reversed.hit(195, 160, 20)?.row,
+  ]).toEqual([1, 2, 0]);
+  const { chart } = internalsOf({
+    y: log({ label: '', domain: [1, 100] }),
+    marks: [line({ x: [0, 4, 10], y: [0, 1, 0], color: RED, hit: true })],
+  });
+  expect([chart.hit(82, 102, 20)?.row, chart.hit(5, 198, 20)?.row]).toEqual([1, 0]);
+  expect(chart.row(lastMark(chart), 1)).toEqual({ x: 4, y: 1, distance: 0, row: 1, px: 80, py: 100 });
+  const plain = internalsOf({ marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED })] }).chart;
+  expect([plain.hit(30, 100, 20), plain.row(lastMark(plain), 0)]).toEqual([null, null]);
+});
+
+test('a hit line of 200,000 rows answers from its columns, reading two rows of its data', () => {
+  const n = 200_000;
+  let reads = 0;
+  let counting = false;
+  const counted = (f: (i: number) => number) =>
+    new Proxy(
+      Array.from({ length: n }, (_, i) => f(i)),
+      {
+        get(target, key, receiver) {
+          if (counting && typeof key === 'string' && /^\d+$/.test(key)) reads++;
+          return Reflect.get(target, key, receiver);
+        },
+      },
+    );
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const x = counted(i => i);
+  const make = (shift: number) =>
+    line({ x: counted(i => i + shift), y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: true });
+  const { el, chart, made } = internalsOf({
+    x: { domain: [0, n], label: '' },
+    marks: [line({ x, y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: true })],
+    onHover,
+  });
+  counting = true;
+  const hit = chart.hit(100, 100, 20)!;
+  counting = false;
+  expect(reads).toBeLessThan(16);
+  expect(Math.abs(hit.row! / 1000 - 100)).toBeLessThanOrEqual(0.5);
+  hover(el, 100, 100);
+  expect(onHover.mock.lastCall![0]!.hit!.row).toBe(hit.row);
+  made.update({ marks: [make(50_000)] });
+  expect(Math.abs(chart.hit(100, 100, 20)!.row! / 1000 - 50)).toBeLessThanOrEqual(0.5);
+});
+
+test.each([
+  ['the canvas', 1],
+  ['WebGL', 20_000],
+] as const)(
+  'on %s a dot within reach wins over a hit line through it, whichever is declared first',
+  (_, n) => {
+    const through = line({ x: [0, 10], y: [0.5, 0.5], color: BLUE, hit: true, label: 'line' });
+    for (const marks of [
+      [bubble(n, 5, 3, 'dot'), through],
+      [through, bubble(n, 5, 3, 'dot')],
+    ]) {
+      const { chart } = internalsOf({ marks });
+      const label = (px: number, py: number) => chart.hit(px, py, 20)?.mark.label;
+      expect([label(100, 110), label(108, 100), label(40, 100)]).toEqual(['dot', 'dot', 'line']);
+    }
+  },
+);
+
+test("a combo's hit line gives the bar inside it and answers between bars, in both orders", () => {
+  const bars = bar({ x1: [4], x2: [6], y: [0.5], color: RED, label: 'bar' });
+  const through = line({ x: [0, 10], y: [0.3, 0.3], color: BLUE, hit: true, label: 'line' });
+  for (const marks of [
+    [bars, through],
+    [through, bars],
+  ]) {
+    const { chart } = internalsOf({ marks });
+    const label = (px: number, py: number) => chart.hit(px, py, 20)?.mark.label;
+    expect([label(100, 140), label(85, 140), label(40, 140)]).toEqual(['bar', 'bar', 'line']);
+  }
+});
+
+test('of two hit lines the nearer answers, whichever is drawn on top', () => {
+  const a = line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: true, label: 'a' });
+  const b = line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, hit: true, label: 'b' });
+  for (const marks of [
+    [a, b],
+    [b, a],
+  ]) {
+    const { chart } = internalsOf({ marks });
+    expect([chart.hit(50, 104, 20)?.mark.label, chart.hit(50, 107, 20)?.mark.label]).toEqual(['a', 'b']);
+  }
+});
+
+test('a hit line answers onHover and the nearest tooltip on plot(), and its rows reach the keys and the table', async () => {
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const t = { mode: 'nearest', text: (label: string, x: number, y: number) => `${label} ${x} ${y}` } as const;
+  const el = host();
+  plot(el, {
+    ...frame,
+    width: 200,
+    height: 200,
+    marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: true, label: 'L' })],
+    onHover,
+    use: [tooltip(t), a11y(t), table(t)],
+  });
+  hover(el, 98, 42);
+  expect(onHover.mock.lastCall![0]!.hit).toMatchObject({ row: 1, x: 5, y: 0.8, px: 100, py: 40 });
+  expect(tipText(el)).toEqual(['L 5 0.8']);
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(onHover.mock.lastCall![0]).toMatchObject({ px: 100, py: 40, hit: { row: 1 } });
+  expect(ringAt(el)).toEqual([expect.closeTo(100, 1), expect.closeTo(40, 1)]);
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([['L 0 0.2'], ['L 5 0.8'], ['L 10 0.2']]);
+});
