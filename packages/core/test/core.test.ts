@@ -13019,6 +13019,36 @@ test('a fixed step from a fractional timestamp ticks whole seconds on every cloc
   }
 });
 
+test('time ticks stop at the ends of the Date range and none come from a domain wholly past them', () => {
+  for (const axis of [
+    time({ label: '', unit: 'second' }),
+    time({ label: '', utc: false, unit: 'second' }),
+    time({ label: '', timeZone: 'America/New_York', unit: 'second' }),
+    time({ label: '', timeZone: 'Asia/Kolkata', unit: 'second' }),
+    time({ label: '', unit: 'year' }),
+  ]) {
+    const ticks = (lo: number, hi: number) => axis.scale!(axis, () => [lo, hi]).ticks;
+    const clock = calendar(axis.timeZone ?? axis.utc);
+    for (const end of [8.64e15, -8.64e15]) {
+      const name = `${clock.zone} ${axis.unit} ${end}`;
+      const past = end + Math.sign(end) * 2000;
+      const shown = ticks(Math.min(end, past), Math.max(end, past));
+      // A clock whose wall time at an end lies past the Date range cannot read that end.
+      const readable = axis.unit === 'second' && !Number.isNaN(clock.offset(end));
+      expect(
+        shown.map(t => t.value),
+        name,
+      ).toEqual(readable ? [end] : []);
+      expect(
+        shown.filter(t => t.label.includes('NaN')),
+        name,
+      ).toEqual([]);
+    }
+    expect(ticks(1e16, 1e16 + 5000)).toEqual([]);
+    expect(ticks(-1e16 - 5000, -1e16)).toEqual([]);
+  }
+});
+
 test('time() and log() pass fit on to the axis, so a time x holds still and a log y fits the window', () => {
   const series = (label: string, to: number) => line({ x: [0, to], y: [0.5, 0.5], color: RED, label });
   for (const fit of ['all', undefined] as const) {

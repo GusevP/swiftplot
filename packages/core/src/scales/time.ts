@@ -149,6 +149,9 @@ function stepped(
     fixed && ticks.length === cap
       ? stepped({ ...axis, unit: undefined }, [lo, hi], locale, room)
       : { lo, hi, ticks, fixed, keep };
+  // Date holds instants within 8.64e15 ms of 1970, so ticks are looked for only there.
+  const start = Math.max(lo, -8.64e15);
+  const stop = Math.min(hi, 8.64e15);
   const from = field === 2 ? 1 : 0;
   // Thinned to every k-th step: within each period of the next larger unit, the multiples of k at least k
   // steps before the next period. When k steps outlast the shortest period, only the first of every m-th
@@ -175,6 +178,7 @@ function stepped(
     p[field] = from + Math.floor((p[field]! - from) / count) * count;
     return p;
   };
+  if (!(start <= stop)) return done();
   if (field > 2) {
     // Ticks are the instants in [lo, hi] that read as an aligned wall time; at offset o they read inside
     // [lo + o, hi + o]. Offsets a day in from each end catch a change whose other offset is seen at neither.
@@ -183,30 +187,36 @@ function stepped(
     const step = count < top ? count * UNIT_MS[field]! : Math.floor(count / top) * big;
     // The system zone's clock reads Date at every call; a walk asks the same hours many times.
     const offset = hourly(t => clock.offset(t));
-    const anchor = Math.floor((lo + offset(lo)) / big) * big;
+    const anchor = Math.floor((start + offset(start)) / big) * big;
     const next = (w: number) => {
       const base = count < top ? Math.floor(w / big) * big : anchor;
       const v = base + Math.ceil((w - base) / step) * step;
       return count >= top || v - base < big ? v : base + big;
     };
-    const offsets = new Set([lo, Math.min(hi, lo + D), Math.max(lo, hi - D), hi].map(offset));
+    const offsets = new Set([start, Math.min(stop, start + D), Math.max(start, stop - D), stop].map(offset));
     const values = new Set<number>();
     let w = -Infinity;
     for (const o of [...offsets].filter(o => !Number.isNaN(o)).sort((a, b) => a - b))
-      for (w = next(Math.max(w, lo + o)); w <= hi + o && values.size < cap; w = next(w + 1))
-        for (const t of instants({ offset }, w)) if (t >= lo && t <= hi) values.add(t);
-    for (const t of [...values].sort((a, b) => a - b).slice(0, cap))
-      ticks.push({ value: t, label: text(read(t), t) });
+      for (w = next(Math.max(w, start + o)); w <= stop + o && values.size < cap;) {
+        for (const t of instants({ offset }, w)) if (t >= start && t <= stop) values.add(t);
+        const v = next(w + 1);
+        if (!(v > w)) break;
+        w = v;
+      }
+    for (const t of [...values].sort((a, b) => a - b).slice(0, cap)) {
+      const p = read(t);
+      if (p.every(Number.isFinite)) ticks.push({ value: t, label: text(p, t) });
+    }
     return done();
   }
 
   // Each step goes through Date, which is what keeps months and leap years right.
-  let p = floor(read(lo));
+  let p = floor(read(start));
   if (field === 2 && count === 7 && !fixed) {
     p[2]! -= (new Date(calendar(true).instant(p)).getUTCDay() + 6) % 7;
     p = read(clock.instant(p));
   }
-  for (let t = clock.instant(p); t <= hi && ticks.length < cap;) {
+  for (let t = clock.instant(p); t <= stop && ticks.length < cap;) {
     // Steps of days restart with each month and of months with each year, so they stay on the same
     // days and months; a day closer than a step to the next month's first is dropped.
     const monthly = field === 2 && (fixed || count !== 7);
@@ -215,7 +225,7 @@ function stepped(
     ahead[field]! += count;
     const next = clock.instant(ahead);
     const first = monthly ? clock.instant([year!, month! + 1, 1, 0, 0, 0]) : Infinity;
-    if (t >= lo && !(p[2] !== 1 && next > first)) ticks.push({ value: t, label: text(p, t) });
+    if (t >= start && !(p[2] !== 1 && next > first)) ticks.push({ value: t, label: text(p, t) });
     p = read(Math.min(next, first));
     // Where a zone skips midnight the boundary lands at 01:00; the next one must not inherit that hour.
     p[3] = p[4] = p[5] = 0;
