@@ -5,14 +5,16 @@ import { bar } from '../marks/bar.js';
 import { middle, stackKey, upTo } from '../marks/common.js';
 import { dots } from '../marks/dots.js';
 import { errorBars } from '../marks/errorBars.js';
-import { line } from '../marks/line.js';
+import { DASH, line } from '../marks/line.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
 import { bands, cumulate, stack } from '../transforms.js';
+import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
+import { calendar } from '../zone.js';
 import type { Axis, Col, DotShape, Mark } from '../types.js';
 import {
   dates,
@@ -75,6 +77,7 @@ type XyProps = Axes &
     dashFrom?: LineProps<undefined>['dashFrom'];
     hit?: boolean;
     sparkline?: LineProps<undefined>['sparkline'];
+    compare?: LineProps<undefined>['compare'];
     fill?: LineProps<undefined>['fill'];
     stack?: boolean;
     group?: string | Readonly<Record<string, string>>;
@@ -149,6 +152,49 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
       ...(keep && { order: o }),
     };
   });
+}
+
+const PREVIOUS = 'previous';
+
+/**
+ * The rows of the newest `days` and those of the `days` before them moved forward by `days` onto them, sorted again
+ * by where they land, with their own dates in `from`. A day is a fixed 24 hours where every row is whole days from
+ * the first, else a calendar day in the zone. No earlier series where no row lands in the window.
+ */
+function compared(s: Series, days: number, zone: string | false): { ys: Series[]; from?: Float64Array } {
+  const { x } = s;
+  const first = x[0]!;
+  const daily = Array.prototype.every.call(x, (v: number) => (v - first) % DAY === 0);
+  const clock = calendar(zone);
+  const shift = (v: number, by: number) => {
+    if (daily) return v + by * DAY;
+    const f = clock.fields(v);
+    f[2]! += by;
+    return clock.instant(f);
+  };
+  const newest = x[x.length - 1]!;
+  const cut = shift(newest, -days);
+  const after = upTo(x, cut);
+  if (!after) return { ys: [s] };
+  // A calendar day is at most a few hours off 24, and older rows cannot land in the window.
+  const kept: number[] = [];
+  const at: number[] = [];
+  for (let i = upTo(x, cut - 2 * days * DAY - DAY); i < after; i++) {
+    const v = shift(x[i]!, days);
+    if (v > cut && v <= newest) at[kept.push(i) - 1] = v;
+  }
+  const order = kept.map((_, j) => j).sort((a, b) => at[a]! - at[b]! || a - b);
+  const pick = (c: Col) => Float64Array.from(order, j => c[kept[j]!]!);
+  const cutOf = (c: Col) => Float64Array.from({ length: c.length - after }, (_, i) => c[after + i]!);
+  const current: Series = { ...s, x: cutOf(x), rows: cutOf(s.rows), ...columns(s, cutOf) };
+  if (!kept.length) return { ys: [current] };
+  return {
+    ys: [
+      current,
+      { name: PREVIOUS, x: Float64Array.from(order, j => at[j]!), y: pick(s.y), rows: pick(s.rows) },
+    ],
+    from: pick(x),
+  };
 }
 
 /** Each series' values at the slot of its x in order, NaN where it has no row, the last row winning. */
@@ -416,6 +462,23 @@ export function xy(
             : undefined;
       if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
     }
+    const compare = kind === 'line' && p.compare != null ? p.compare : undefined;
+    const days = compare?.days;
+    if (compare) {
+      if (!(typeof days === 'number' && Number.isInteger(days) && days > 0))
+        throw new Error(`${name}: compare.days takes a whole number of days above 0, not ${String(days)}`);
+      const off =
+        p.series !== undefined
+          ? 'series'
+          : p.stack
+            ? 'stack'
+            : list(p.y2).length
+              ? 'y2'
+              : p.cumulative
+                ? 'cumulative'
+                : undefined;
+      if (off) throw new Error(`${name}: compare does not apply with ${off}. Leave out compare or ${off}.`);
+    }
     const assigned = memo(
       'fields',
       [
@@ -468,12 +531,25 @@ export function xy(
             categorical(assigned, zone, p.series !== undefined, p.locale),
           )
         : undefined;
-    const placed: Placed[] =
+    if (compare && s.length) {
+      if (assigned.x.kind !== 'time')
+        throw new Error(`${name}: compare needs dates on x, as it moves the earlier rows forward by days`);
+      if (assigned.ys.length > 1 || assigned.ys[0]?.name === PREVIOUS)
+        throw new Error(
+          `${name}: compare takes one y, not named ${PREVIOUS}, the id of the earlier series. Pass one other field.`,
+        );
+    }
+    const drawnRows: Placed[] =
       bars?.ys ??
       (scatter ? assigned.ys : undefined) ??
       memo('sorted', [assigned, stacked, combo], () =>
         stacked && p.series !== undefined ? aligned(assigned.ys) : sorted(assigned.ys, combo),
       );
+    const only = drawnRows[0];
+    const cmp =
+      compare && only ? memo('compare', [only, days, keyed], () => compared(only, days!, zone)) : undefined;
+    const placed: Placed[] = cmp?.ys ?? drawnRows;
+    const prior = cmp?.from ? placed[1] : undefined;
     const { x: ax, y: ay } = assigned;
     const room =
       p.barred?.includes(true) && !bars
@@ -568,9 +644,16 @@ export function xy(
     const written = kind === 'bar' ? p.text : undefined;
     const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
     const ids = ys.map(r => r.name);
-    const colors = colorsFor(theme, p.colors, ids, palette);
+    const tinted = colorsFor(theme, p.colors, ids, palette);
+    // The earlier series is the primary's colour, faded, unless colors names it by id.
+    const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
+    const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
     const lined = kind === 'line' || combo;
-    const dashes = lined ? bySeries(perSeries(name, 'dashes', p.dashes), ids, () => p.dash) : [];
+    const dashes = lined
+      ? bySeries(perSeries(name, 'dashes', p.dashes), ids, i => (prior && i ? (p.dash ?? DASH) : p.dash))
+      : [];
+    const labelOf = (r: Series, i: number) =>
+      prior && i ? (compare!.label ?? 'Previous') : (r.label ?? r.name);
     const from = p.dashFrom;
     const dashFrom =
       lined && from !== undefined
@@ -614,6 +697,9 @@ export function xy(
       ),
       dashFrom,
       lined && p.hit,
+      cmp,
+      faded,
+      prior && labelOf(prior, 1),
       cap,
       width,
       bars && theme.text,
@@ -655,7 +741,7 @@ export function xy(
         }
         const o = {
           key: `series:${r.name}`,
-          label: r.label ?? r.name,
+          label: labelOf(r, i),
           group: r.name,
           x: r.x,
           y: r.y,
@@ -699,10 +785,23 @@ export function xy(
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
-        if (lined)
-          return asChart(name, () =>
-            line(defined({ ...o, fill: p.fill, dash: dashes[i], dashFrom, hit: p.hit })),
+        if (lined) {
+          const earlier = !!prior && i === 1;
+          const drawn = asChart(name, () =>
+            line(
+              defined({
+                ...o,
+                fill: p.fill,
+                dash: dashes[i],
+                dashFrom: earlier ? undefined : dashFrom,
+                hit: p.hit,
+                alpha: earlier && faded ? 0.5 : undefined,
+              }),
+            ),
           );
+          // In the options too, which decide whether an update keeps the mark it replaces.
+          return cmp ? { ...drawn, atRows: true, options: { ...drawn.options, atRows: true } } : drawn;
+        }
         return area(
           defined({
             ...o,
@@ -735,7 +834,7 @@ export function xy(
     const spark = (kind === 'line' || kind === 'area') && p.sparkline;
     const ends =
       typeof spark === 'object' && spark.last
-        ? memo('last', [ys, stacked, ...colors], () => lastDots(ys, colors, stacked))
+        ? memo('last', [ys, stacked, ...colors], () => lastDots(prior ? ys.slice(0, 1) : ys, colors, stacked))
         : [];
     const titled =
       !bars && ax.kind === 'time'
@@ -744,9 +843,9 @@ export function xy(
           )
         : number;
     const snapped =
-      kind !== 'bar' && (combo || cumulative)
-        ? memo('snapped', [ys], () => {
-            const xs = [...new Set(ys.map(r => r.x))];
+      kind !== 'bar' && (combo || cumulative || cmp)
+        ? memo('snapped', [ys, !!cmp], () => {
+            const xs = [...new Set((cmp ? ys.slice(0, 1) : ys).map(r => r.x))];
             return xs.length === 1
               ? xs[0]!
               : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
@@ -795,6 +894,19 @@ export function xy(
           return ` (${own < 0 ? '' : '+'}${format(own)})`;
         },
       }),
+      ...(prior && {
+        added: (id: string, row: number) => {
+          const was = prior.y[row];
+          if (id !== PREVIOUS || was === undefined) return '';
+          const now = placed[0]!.y[text.row(placed[0]!.name, prior.x[row]!)];
+          const change =
+            now !== undefined && Number.isFinite(now) && was !== 0
+              ? Math.round(((now - was) / Math.abs(was)) * 100) / 100 || 0
+              : Number.NaN;
+          const by = Number.isFinite(change) ? `, ${change > 0 ? '+' : ''}${percent(p.locale)(change)}` : '';
+          return ` (${text.title(cmp!.from![row]!)}${by})`;
+        },
+      }),
       row: (id, x) => {
         const at = placed.find(r => r.name === id)?.x ?? [];
         const after = upTo(at, x);
@@ -802,8 +914,8 @@ export function xy(
       },
       axis: id => ys.find(r => r.name === id)?.yAxis ?? 'y',
       name: id => {
-        const r = ys.find(r => r.name === id);
-        return r ? (r.label ?? r.name) : id;
+        const i = ys.findIndex(r => r.name === id);
+        return i < 0 ? id : labelOf(ys[i]!, i);
       },
       onBrush: p.onBrush,
     };

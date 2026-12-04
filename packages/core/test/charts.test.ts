@@ -13927,3 +13927,290 @@ test('types: sparkline is for lines and areas, and other kinds build as without 
   // @ts-expect-error bars take no sparkline
   barChart.spec({ data, sparkline: true });
 });
+
+const DAY_MS = 864e5;
+/** n daily rows from 2024-01-01, written as dates. */
+const daily = (n: number, f: (i: number) => number | null, from = Date.UTC(2024, 0, 1)) =>
+  Array.from({ length: n }, (_, i) => ({
+    date: new Date(from + i * DAY_MS).toISOString().slice(0, 10),
+    v: f(i),
+  }));
+const dayOf = (iso: string) => Date.parse(iso);
+const COMPARED = { x: 'date', y: 'v', compare: { days: 30 } } as const;
+/** 100 on the earlier days and 127 on the current ones. */
+const GROWN = daily(60, i => (i < 30 ? 100 : 127));
+const linesOf = (o: Options) => o.marks.filter(m => m.type === 'line');
+const alphaOf = (m: Mark) => (m.options as { alpha?: number }).alpha;
+
+test('compare draws the newest days as the series and the days before at the same x, dashed and faded in its colour', () => {
+  const data = daily(60, i => i);
+  const spec = lineChart.spec({ data, ...COMPARED });
+  const [now, then] = linesOf(spec);
+  expect([now!.key, then!.key, now!.label, then!.label]).toEqual([
+    'series:v',
+    'series:previous',
+    'v',
+    'Previous',
+  ]);
+  expect(Array.from(optionsOf(now!).y)).toEqual(Array.from({ length: 30 }, (_, i) => 30 + i));
+  expect(Array.from(optionsOf(then!).y)).toEqual(Array.from({ length: 30 }, (_, i) => i));
+  expect(Array.from(optionsOf(then!).x)).toEqual(Array.from(optionsOf(now!).x));
+  expect(then!.options).toMatchObject({ color: palette[0], alpha: 0.5, dash: [6, 6] });
+  expect(now!.options).not.toHaveProperty('dash');
+  expect(now!.options).not.toHaveProperty('alpha');
+  expect(then!.group).toBe('previous');
+  const listed = linesOf(lineChart.spec({ data, ...COMPARED, colors: [RED, BLUE] }));
+  expect(listed.map(m => [m.color, alphaOf(m)])).toEqual([
+    [RED, undefined],
+    [RED, 0.5],
+  ]);
+  const named = linesOf(lineChart.spec({ data, ...COMPARED, colors: { v: RED, previous: BLUE } }));
+  expect(named.map(m => [m.color, alphaOf(m)])).toEqual([
+    [RED, undefined],
+    [BLUE, undefined],
+  ]);
+  expect((named[1]!.options as Dashed).dash).toEqual([6, 6]);
+
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, data: daily(60, i => (i < 30 ? i : 100 + i)), ...COMPARED });
+  const view = internalsOf(c).view();
+  expect(view.x).toEqual([dayOf('2024-01-31'), dayOf('2024-02-29')]);
+  expect(view.y[0]).toBeLessThanOrEqual(0);
+  expect(view.y[1]).toBeGreaterThanOrEqual(159);
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Previous']);
+  c.update({ compare: { days: 30, label: 'Last month' } });
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Last month']);
+});
+
+test('a new compare label keeps the id and the shifted rows', () => {
+  const { c, seen } = builds_({ data: GROWN, ...COMPARED } as never);
+  const before = linesOf(seen.at(-1)!)[1]!;
+  c.update({ compare: { days: 30, label: 'Before' } } as never);
+  const after = linesOf(seen.at(-1)!)[1]!;
+  expect([after.key, after.group, after.label]).toEqual(['series:previous', 'previous', 'Before']);
+  expect(optionsOf(after).x).toBe(optionsOf(before).x);
+  expect(optionsOf(after).y).toBe(optionsOf(before).y);
+});
+
+test('a compared tooltip snaps to a day and adds the earlier date and the change, as the live region and the table do', async () => {
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, data: GROWN, ...COMPARED, table: true });
+  hover(el, internalsOf(c).xPx(dayOf('2024-02-14')) + 1, 100);
+  expect(tipRows(el)).toEqual(['2024-02-14', 'v: 127', 'Previous: 100 (2024-01-15, +27%)']);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['2024-01-31', 'v: 127', 'Previous: 100 (2024-01-01, +27%)']);
+  viewData(el).click();
+  const body = dataOf(el)!.body;
+  expect(body).toHaveLength(30);
+  expect(body[14]).toEqual(['2024-02-14', '127', '100 (2024-01-15, +27%)']);
+
+  const de = host();
+  const d = lineChart(de, {
+    ...A11Y_BOX,
+    data: GROWN,
+    ...COMPARED,
+    locale: 'de-DE',
+    yAxis: { format: v => `${v} €` },
+  });
+  hover(de, internalsOf(d).xPx(dayOf('2024-02-14')), 100);
+  const rows = tipRows(de)!;
+  expect(rows[1]).toBe('v: 127 €');
+  expect(rows[2]).toMatch(/^Previous: 100 € \(.+, \+27\xa0%\)$/);
+});
+
+test('compare with hit: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
+  const onHover = vi.fn();
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    data: GROWN,
+    ...COMPARED,
+    hit: true,
+    onHover,
+    yAxis: { domain: [90, 140] },
+  });
+  const i = internalsOf(c);
+  hover(el, i.xPx(dayOf('2024-02-10')), i.yPx(100, 'y'));
+  const hit = lastHit(onHover)!;
+  expect(hit.mark.key).toBe('series:previous');
+  expect(hit.source).toBe(10);
+  expect(dayOf(GROWN[hit.source!]!.date)).toBe(hit.x - 30 * DAY_MS);
+});
+
+test('compare reads each series at its own rows: a missing earlier day or value writes no Previous row, and a missing current day is not snapped to', () => {
+  const values = GROWN.map(r => ({ ...r }));
+  values[12]!.v = null;
+  const data = values.filter((_, i) => i !== 10 && i !== 11 && i !== 45);
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: [...data].reverse(), ...COMPARED, join: true });
+  const [now, then] = linesOf(lineChart.spec({ data: [...data].reverse(), ...COMPARED }));
+  expect(optionsOf(then!).x).toHaveLength(28);
+  expect(optionsOf(now!).x).toHaveLength(29);
+  const at = (iso: string) => internalsOf(c).xPx(dayOf(iso));
+  for (const iso of ['2024-02-10', '2024-02-11', '2024-02-12']) {
+    hover(el, at(iso), 50);
+    expect(tipRows(el)).toEqual([iso, 'v: 127']);
+  }
+  hover(el, at('2024-02-15'), 50);
+  expect(tipRows(el)![0]).not.toBe('2024-02-15');
+  expect(tipRows(el)![1]).toBe('v: 127');
+  hover(el, at('2024-02-13'), 50);
+  expect(tipRows(el)).toEqual(['2024-02-13', 'v: 127', 'Previous: 100 (2024-01-14, +27%)']);
+});
+
+test('compare: an earlier 0 shows no percent, a negative one a change over its magnitude; dashFrom leaves the earlier line dashed', () => {
+  const el = host();
+  const data = daily(4, i => [0, -100, 5, 50][i]!);
+  lineChart(el, { ...A11Y_BOX, data, x: 'date', y: 'v', compare: { days: 2 }, table: true });
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([
+    ['2024-01-03', '5', '0 (2024-01-01)'],
+    ['2024-01-04', '50', '-100 (2024-01-02, +150%)'],
+  ]);
+  const falls = host();
+  const fell = daily(2, i => [200, 50][i]!);
+  lineChart(falls, { ...A11Y_BOX, data: fell, x: 'date', y: 'v', compare: { days: 1 }, table: true });
+  viewData(falls).click();
+  expect(dataOf(falls)!.body).toEqual([['2024-01-02', '50', '200 (2024-01-01, -75%)']]);
+  const past = byGroup(lineChart.spec({ data: GROWN, ...COMPARED, dashFrom: '2025-01-01' }));
+  expect(past.v!.dashFrom).toBe(dayOf('2025-01-01'));
+  expect(past.previous).toMatchObject({ dash: [6, 6] });
+  expect(past.previous).not.toHaveProperty('dashFrom');
+});
+
+test('compare draws only the last two periods, and no earlier line from fewer rows than a period', () => {
+  const [now, then] = linesOf(lineChart.spec({ data: daily(90, i => i), ...COMPARED }));
+  expect(Array.from(optionsOf(now!).y)).toEqual(Array.from({ length: 30 }, (_, i) => 60 + i));
+  expect(Array.from(optionsOf(then!).y)).toEqual(Array.from({ length: 30 }, (_, i) => 30 + i));
+  const short = linesOf(lineChart.spec({ data: daily(20, i => i), ...COMPARED }));
+  expect(short.map(m => m.key)).toEqual(['series:v']);
+  expect(optionsOf(short[0]!).y).toHaveLength(20);
+});
+
+test('compare moves half-hourly rows by a calendar day in the zone and keeps them ascending across a spring gap', () => {
+  const start = Date.UTC(2024, 2, 8, 5);
+  const data = Array.from({ length: 142 }, (_, i) => ({ t: new Date(start + i * 18e5).toISOString(), v: i }));
+  const zone = { timeZone: 'America/New_York' };
+  const then = optionsOf(
+    linesOf(lineChart.spec({ data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone }))[1]!,
+  );
+  const xs = Array.from(then.x);
+  expect(xs.every((v, i) => !i || v >= xs[i - 1]!)).toBe(true);
+  const noon = data.findIndex(r => r.t === '2024-03-09T17:00:00.000Z');
+  expect(then.y[xs.indexOf(Date.parse('2024-03-10T16:00:00.000Z'))]).toBe(noon);
+  const gap = data.findIndex(r => r.t === '2024-03-09T07:30:00.000Z');
+  expect(then.y[xs.indexOf(Date.parse('2024-03-10T07:30:00.000Z'))]).toBe(gap);
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone });
+  hover(el, internalsOf(c).xPx(Date.parse('2024-03-10T07:30:00.000Z')), 100);
+  const later = data.findIndex(r => r.t === '2024-03-09T08:30:00.000Z');
+  expect(tipRows(el)![2]).toMatch(new RegExp(`^Previous: ${later} \\(`));
+});
+
+test.each(['2024-10-01T00:00:00Z', '2024-10-01T04:30:00Z'])(
+  'daily rows stamped at %s are compared on every day in New York, across the change of offset',
+  stamp => {
+    const data = Array.from({ length: 60 }, (_, i) => ({
+      date: new Date(Date.parse(stamp) + i * DAY_MS).toISOString(),
+      v: i < 30 ? 100 : 127,
+    }));
+    const el = host();
+    lineChart(el, { ...A11Y_BOX, data, ...COMPARED, table: true, xAxis: { timeZone: 'America/New_York' } });
+    viewData(el).click();
+    const body = dataOf(el)!.body;
+    expect(body).toHaveLength(30);
+    for (const row of body) expect(row[2]).toMatch(/, \+27%\)$/);
+  },
+);
+
+test("compare: zoomed between two days, yAxis.fit 'window' fits the lines crossing the window", () => {
+  const c = lineChart(host(), {
+    ...BOX,
+    data: daily(60, i => (i < 30 ? 2 * i : 10)),
+    ...COMPARED,
+    zoom: true,
+    yAxis: { fit: 'window' },
+    view: { x: [dayOf('2024-02-10') + DAY_MS / 2, dayOf('2024-02-12') + DAY_MS / 2] },
+  });
+  const [lo, hi] = internalsOf(c).view().y;
+  expect(lo).toBeLessThanOrEqual(10);
+  expect(hi).toBeGreaterThanOrEqual(25);
+  expect(hi).toBeLessThan(58);
+});
+
+test('compare on a log y, beside sparkline, and over no rows, then rows, then none', () => {
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: GROWN, ...COMPARED, yAxis: { scale: 'log' } });
+  hover(el, internalsOf(c).xPx(dayOf('2024-02-14')), 50);
+  expect(tipRows(el)).toEqual(['2024-02-14', 'v: 127', 'Previous: 100 (2024-01-15, +27%)']);
+  const spark = lineChart.spec({ data: GROWN, ...COMPARED, sparkline: { last: true } });
+  expect(spark.marks.map(m => m.key)).toEqual(['series:v', 'series:previous', 'last:v']);
+  const e = lineChart(host(), { ...BOX, data: [] as typeof GROWN, ...COMPARED });
+  e.update({ data: GROWN });
+  expect(
+    internalsOf(e)
+      .marks()
+      .map(m => m.key),
+  ).toEqual(['series:v', 'series:previous']);
+  e.update({ data: [] });
+  expect(internalsOf(e).marks()).toEqual([]);
+});
+
+test('compare refuses days that are not a positive whole number, and with rows what it cannot compare, at build and at update', () => {
+  const rows = daily(4, i => i).map(r => ({ ...r, w: 1, n: 1, previous: 1 }));
+  const ok = { data: rows, x: 'date', y: 'v', compare: { days: 2 } } as const;
+  const faults: [object, RegExp][] = [
+    ...[0, -1, 1.5, '2', Number.NaN, undefined].map((days): [object, RegExp] => [
+      { compare: { days } },
+      /^lineChart: compare\.days takes a whole number of days above 0/,
+    ]),
+    [{ x: 'n' }, /^lineChart: compare needs dates on x/],
+    [{ y: ['v', 'w'] }, /^lineChart: compare takes one y, not named previous/],
+    [{ y: 'previous' }, /^lineChart: compare takes one y, not named previous/],
+    [{ series: 's' }, /^lineChart: compare does not apply with series\. Leave out compare or series\.$/],
+    [{ stack: true }, /^lineChart: compare does not apply with stack\./],
+    [{ y2: 'w' }, /^lineChart: compare does not apply with y2\./],
+    [{ cumulative: true }, /^lineChart: compare does not apply with cumulative\./],
+  ];
+  for (const [change, error] of faults)
+    expect(() => lineChart.spec({ ...ok, ...change } as never)).toThrow(error);
+  for (const days of [0, 1.5])
+    expect(() => lineChart.spec({ ...ok, data: [], compare: { days } } as never)).toThrow(/compare\.days/);
+  expect(() => lineChart.spec({ ...ok, data: [], x: 'n' } as never)).not.toThrow();
+
+  const el = host();
+  const chart = lineChart(el, { ...ok, ...BOX });
+  onTestFinished(() => chart.destroy());
+  const before = drawn(el);
+  for (const [change, error] of faults) {
+    expect(() => chart.update(change as never)).toThrow(error);
+    expect(drawn(el)).toBe(before);
+  }
+  // @ts-expect-error areas take no compare
+  areaChart.spec({ data: daily(4, i => i), compare: { days: 2 } });
+});
+
+test('hidden and focused take previous; compare, the data and the zone rebuild it, and an equal copy sends nothing', () => {
+  const { c, seen } = builds_({
+    ...BOX,
+    data: GROWN,
+    ...COMPARED,
+    hidden: ['previous'],
+    focused: 'previous',
+  } as never);
+  expect(internalsOf(c).hidden()).toEqual(['previous']);
+  const earlier = () => optionsOf(linesOf(seen.at(-1)!)[1]!).x;
+  const update = vi.spyOn(c.chart, 'update');
+  c.update({ compare: { days: 30 } } as never);
+  expect(update).not.toHaveBeenCalled();
+  for (const change of [
+    { compare: { days: 20 } },
+    { data: daily(60, i => i) },
+    { xAxis: { timeZone: 'America/New_York' } },
+  ]) {
+    const was = earlier();
+    c.update(change as never);
+    expect(earlier()).not.toBe(was);
+  }
+});

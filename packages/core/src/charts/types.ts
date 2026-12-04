@@ -320,6 +320,10 @@ type Sparkline = {
   /** A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer. @default false */
   sparkline?: boolean | { last?: boolean };
 };
+type Compare = {
+  /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
+  compare?: { days: number; label?: string };
+};
 type LineHit = {
   /** Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. @default false */
   hit?: boolean;
@@ -347,7 +351,8 @@ export type LineProps<D> = Props<D> &
   Curve &
   Dashed &
   LineHit &
-  Sparkline & {
+  Sparkline &
+  Compare & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */

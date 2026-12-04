@@ -146,6 +146,7 @@ Every chart takes:
 | `dashFrom` | an x value | line only, and a combo's lines: each line solid where x is below it and dashed above it, in its dash or else `[6, 6]` |
 | `hit` | `boolean` | line only, and a combo's lines: `onHover`, `onClick` and the cursor get the row of a line within 20 px of the pointer where no other mark answers, a step's being the row whose level it holds there and another line's the nearer end of the segment; the tooltip still reads at the pointer's x. Default `false` |
 | `sparkline` | `boolean \| { last?: boolean }` | line and area only: a chart for a small tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `last: true` puts a dot on each series' last point with a value, which answers no pointer. Default `false` |
+| `compare` | `{ days: number, label?: string }` | line only: the `days` before the newest `days` drawn under them as the series `previous`, each earlier row moved forward by `days`, dashed and in the series' colour faded unless `colors` names `previous`; the x axis shows the newest `days`, and the tooltip, the live region and the table add the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it, else "Previous" |
 
 The same four and `comboChart`:
 
@@ -361,6 +362,9 @@ the fields with their kinds and says which prop to pass.
 | line, area, bar, scatter | `is named in both y and y2`, `is named twice in y2` | one field named twice | name it once |
 | bar | `errorBars do not apply to stacked bars` | `stack` with `errorBars` | leave out one |
 | line, bar | `errorBars do not apply to running totals` | `cumulative` with `errorBars` | leave out one |
+| line | `compare.days takes a whole number of days above 0` | a `days` of 0 or less, a fraction, or not a number, with rows or without | pass a whole number of days, such as 30 |
+| line | `compare does not apply with` | `compare` with `series`, `y2` or `cumulative` | leave out one |
+| line | `compare needs dates on x`, `compare takes one y, not named previous` | an x of numbers or text, several `y`, or a `y` called `previous`, the earlier series' id | pass dates as `x` and one other field as `y` |
 | bar | `stack does not apply to bars on both y and y2` | `stack` with `y2` | leave out one |
 | bar, combo | `group needs stack: true`, `group as a field needs series` | `group` without `stack`, or a field name without `series` | pass `stack: true`, or `series` with a field |
 | bar, combo | `group does not apply with` | `group` with `errorBars`, `color` or `y2` (`y2Bars` on a combo) | leave out one |

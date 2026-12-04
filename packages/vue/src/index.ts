@@ -129,6 +129,7 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
   dashFrom: null,
   hit: bool,
   sparkline: flag,
+  compare: null,
 })) as unknown as <D = undefined>(props: LineChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,

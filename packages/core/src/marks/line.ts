@@ -37,7 +37,7 @@ export type LineOptions = Common & {
   hit?: boolean;
 };
 
-const DASH = [6, 6];
+export const DASH = [6, 6];
 
 export function line(o: LineOptions): Mark {
   const { color, curve = 'linear', width = 1.5, alpha = 1, dashFrom } = o;

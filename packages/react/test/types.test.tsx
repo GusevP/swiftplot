@@ -141,6 +141,9 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <AreaChart data={rows} sparkline />,
     // @ts-expect-error bars take no sparkline
     <BarChart data={rows} x="date" y="api" sparkline />,
+    <LineChart data={rows} x="date" y="api" compare={{ days: 30, label: 'Last month' }} />,
+    // @ts-expect-error areas take no compare
+    <AreaChart data={rows} x="date" y="api" compare={{ days: 30 }} />,
     <BarChart data={rows} x="date" y="api" stack group={{ api: 'plan' }} />,
     <BarChart data={rows} x="date" y="api" series="note" stack group="note" />,
     // @ts-expect-error group names a field of the rows

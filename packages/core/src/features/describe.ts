@@ -1,3 +1,4 @@
+import { upTo } from '../marks/common.js';
 import type { Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped } from './tooltip.js';
 
@@ -44,7 +45,8 @@ export function lineOf(
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
  * shown mark with a label that reads its value at x. Every mark's reading is left in samples. The mark of
- * `own` reads that row's own value, so two rows at one x read apart.
+ * `own` reads that row's own value, so two rows at one x read apart. A mark read `atRows` gives its last row at x,
+ * and no line where it has none or that row has no value.
  */
 export function atX(
   chart: Internals,
@@ -60,10 +62,15 @@ export function atX(
     if (!k.sampleAtX) continue;
     const s = k.sampleAtX(x);
     samples?.set(k, s);
-    if (k.label !== undefined)
-      rows.push(
-        k === own?.mark ? lineOf(chart, t, k, sampleOf(k, own.row), own.row) : lineOf(chart, t, k, s),
-      );
+    if (k.label === undefined) continue;
+    if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
+    else if (!k.atRows) rows.push(lineOf(chart, t, k, s));
+    else {
+      const xs = xsOf(k);
+      const i = upTo(xs, x) - 1;
+      const v = xs[i] === x ? sampleOf(k, i) : undefined;
+      if (typeof v === 'number' ? Number.isFinite(v) : v) rows.push(lineOf(chart, t, k, v, i));
+    }
   }
   return { title, rows };
 }

@@ -1036,6 +1036,20 @@
             }
           ]
         },
+        "compare": {
+          "description": "Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else \"Previous\".",
+          "type": "object",
+          "properties": {
+            "days": {
+              "type": "number"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": ["days"],
+          "additionalProperties": false
+        },
         "fill": {
           "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient.",
           "anyOf": [

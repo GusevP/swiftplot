@@ -176,6 +176,11 @@ export type Mark = {
    * `row` is the index Internals.row() and hits know row i by, when it is not i.
    */
   rows?: { x: Col; at(i: number): number | Sample | undefined; row?(i: number): number };
+  /**
+   * The tooltip and the live region read the mark at its rows' own x only, where sampleAtX would interpolate between
+   * them: at an x with no row, or a row with no value, they write no line for it.
+   */
+  atRows?: boolean;
   /** A chart has dropped the mark; `layer` is that chart's, so only what was made for it is freed. */
   release?(layer: GlLayer | null): void;
   /**
