@@ -6519,13 +6519,52 @@ test('sankeyChart text: a total past the largest number, a first column of 0, an
   ];
   expect(written(ties, { text: 'share' })).toEqual(['13%', '100%', '38%', '50%']);
   expect(written(ties, { text: 'share', locale: 'en-US' })).toEqual(written(ties, { text: 'share' }));
-  // 3 and 5 over the largest, 5, give 0.6 / 1.6, which falls a hair under 0.375.
+  // 3 and 5 over the largest, 5, would give 0.6 / 1.6, a hair under 0.375.
   const inexact = [
     { from: 'A', to: 'X', n: 3 },
     { from: 'C', to: 'X', n: 5 },
   ];
   expect(written(inexact, { text: 'share' })).toEqual(['38%', '100%', '63%']);
   expect(written(inexact, { text: 'share', locale: 'en-US' })).toEqual(['38%', '100%', '63%']);
+});
+
+test('sankeyChart text share is the exact ratio of the totals, past the largest number and below the smallest', () => {
+  const shares = (data: object[]) => {
+    const seen: unknown[] = [];
+    sankeyChart.spec({ data, text: ({ share }: { share?: number }) => (seen.push(share), '') });
+    return seen;
+  };
+  const written = (data: object[]) =>
+    (linksOf(sankeyChart.spec({ data, text: 'share' })).rest as { text?: unknown }).text;
+  const near = [
+    { from: 'A', to: 'X', n: 3749999999999 },
+    { from: 'C', to: 'X', n: 6250000000001 },
+  ];
+  expect(shares(near)).toEqual([0.3749999999999, 1, 0.6250000000001]);
+  expect(written(near)).toEqual(['37%', '100%', '63%']);
+  const apart = [
+    { from: 'A', to: 'B', n: 1e-300 },
+    { from: 'B', to: 'C', n: 1e300 },
+  ];
+  expect(shares(apart)).toEqual([1, Infinity, Infinity]);
+  expect((written(apart) as string[])[0]).toBe('100%');
+  const split = [
+    { from: 'A', to: 'B', n: 1e308 },
+    { from: 'B', to: 'C', n: 1e308 },
+    { from: 'B', to: 'D', n: 1e308 },
+  ];
+  expect(shares(split)).toEqual([1, 2, 1, 1]);
+  const tiny = [
+    { from: 'A', to: 'B', n: 1e-320 },
+    { from: 'B', to: 'C', n: 1e308 },
+    { from: 'B', to: 'D', n: 1e308 },
+  ];
+  expect(shares(tiny)).toEqual([1, Infinity, Infinity, Infinity]);
+  const over = [
+    { from: 'A', to: 'C', n: 1.5e308 },
+    { from: 'B', to: 'C', n: 1.5e308 },
+  ];
+  expect(shares(over)).toEqual([0.5, 1, 0.5]);
 });
 
 test('sankeyChart drops a node text too wide for the chart whole, as it drops a name', () => {

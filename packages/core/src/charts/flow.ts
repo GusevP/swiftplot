@@ -35,23 +35,40 @@ const formatTotal = (
     : '1.79e+308';
   return `over ${most}`;
 };
+/** Each node's larger of its sums in and out, every value taken times scale. */
+const totalsOf = ({ nodes, source, target, value }: ReturnType<typeof fromLinks>, scale = 1) => {
+  const [out, into] = [new Float64Array(nodes.length), new Float64Array(nodes.length)];
+  value.forEach((v, i) => {
+    out[source[i]!]! += worth(v) * scale;
+    into[target[i]!]! += worth(v) * scale;
+  });
+  return out.map((v, i) => Math.max(v, into[i]!));
+};
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
 const MODES = ['name', 'value', 'share'];
 
 /** What the mark writes on each node: the names as `true` does, none, or a string per node. */
 function written(
   text: Exclude<SankeyInput['text'], true | 'name'>,
-  { nodes, totals }: Links,
-  { size, column }: ReturnType<typeof flowOf>,
+  picked: Links,
+  { column }: ReturnType<typeof flowOf>,
   locale: Base['locale'],
 ) {
   if (typeof text !== 'function' && text !== 'value' && text !== 'share') return text;
   const number = numbersIn(locale);
   const share = percent(locale || undefined);
-  const first = size.reduce((sum, s, i) => (column[i] ? sum : sum + s), 0);
+  const { nodes, totals } = picked;
+  const firstOf = (sums: Float64Array) => sums.reduce((sum, s, i) => (column[i] ? sum : sum + s), 0);
+  const first = firstOf(totals);
+  // A power of two scales exactly, so a sum past the largest number divides as it would unscaled.
+  const scaled = totalsOf(picked, 2 ** -64);
+  const ofScaled = firstOf(scaled);
   return nodes.map((name, i) => {
-    // Weights taken over the largest leave 3/8 a hair under 0.375; 12 digits put a tie back on its half.
-    const part = first ? +(size[i]! / first).toPrecision(12) : undefined;
+    const part = !first
+      ? undefined
+      : Number.isFinite(first) && Number.isFinite(totals[i])
+        ? totals[i]! / first
+        : scaled[i]! / ofScaled;
     if (text === 'value') return formatTotal(totals[i]!, { number, locale });
     if (text === 'share') return part === undefined ? '' : share(part);
     return text({ name, value: totals[i]!, share: part });
@@ -108,15 +125,10 @@ function links<R>(s: Source<R>, p: LinkFields<R>, locale: SankeyInput['locale'])
     }
   }
   const flow = fromLinks(list);
-  const [out, into] = [new Float64Array(flow.nodes.length), new Float64Array(flow.nodes.length)];
-  flow.value.forEach((v, i) => {
-    out[flow.source[i]!]! += worth(v);
-    into[flow.target[i]!]! += worth(v);
-  });
   return {
     ...flow,
     label: typeof value === 'string' ? value : 'value',
-    totals: out.map((v, i) => Math.max(v, into[i]!)),
+    totals: totalsOf(flow),
     rows,
   };
 }
