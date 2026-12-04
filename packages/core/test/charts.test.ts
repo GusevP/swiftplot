@@ -14133,6 +14133,56 @@ test('compare moves half-hourly rows by a calendar day in the zone and keeps the
   expect(tipRows(el)![2]).toMatch(new RegExp(`^Previous: ${later} \\(`));
 });
 
+test('compare leaves out a row before the previous period that the spring gap moves into the window', () => {
+  const zone = { timeZone: 'America/New_York' };
+  const at = ['2024-03-09T07:30:00Z', '2024-03-09T08:00:00Z', '2024-03-09T08:30:00Z', '2024-03-09T17:00:00Z'];
+  const data = [...at, '2024-03-10T16:00:00Z', '2024-03-11T07:00:00Z'].map((t, v) => ({ t, v }));
+  const then = optionsOf(
+    linesOf(lineChart.spec({ data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone }))[1]!,
+  );
+  expect(Array.from(then.x)).toEqual([
+    Date.parse('2024-03-10T07:30:00Z'),
+    Date.parse('2024-03-10T16:00:00Z'),
+  ]);
+  expect(Array.from(then.y)).toEqual([2, 3]);
+});
+
+test('a compared table sets each earlier row of a day beside the current row on its line, the tooltip the last two', () => {
+  const rows = (was: number[], now: number[]) => [
+    ...was.map(v => ({ date: '2024-01-01', v })),
+    ...now.map(v => ({ date: '2024-01-02', v })),
+  ];
+  const tableOf = (was: number[], now: number[]) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...A11Y_BOX,
+      data: rows(was, now),
+      x: 'date',
+      y: 'v',
+      compare: { days: 1 },
+      table: true,
+    });
+    viewData(el).click();
+    return { el, c, body: dataOf(el)!.body };
+  };
+  expect(tableOf([10, 20], [15, 40]).body).toEqual([
+    ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
+    ['2024-01-02', '40', '20 (2024-01-01, +100%)'],
+  ]);
+  const more = tableOf([10, 20, 30], [15, 40]);
+  expect(more.body).toEqual([
+    ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
+    ['2024-01-02', '40', '20 (2024-01-01, +100%)'],
+    ['2024-01-02', '', '30 (2024-01-01)'],
+  ]);
+  hover(more.el, internalsOf(more.c).xPx(dayOf('2024-01-02')), 100);
+  expect(tipRows(more.el)).toEqual(['2024-01-02', 'v: 40', 'Previous: 30 (2024-01-01, +33%)']);
+  expect(tableOf([10], [15, 40]).body).toEqual([
+    ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
+    ['2024-01-02', '40', ''],
+  ]);
+});
+
 test.each(['2024-10-01T00:00:00Z', '2024-10-01T04:30:00Z'])(
   'daily rows stamped at %s are compared on every day in New York, across the change of offset',
   stamp => {

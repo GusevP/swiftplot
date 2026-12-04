@@ -29,8 +29,18 @@ type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 /** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
 export type Grouped =
   | (Omit<Mode<'x'>, 'value'> & {
-      /** row is the mark's row read, when one row is; -1 when the value is no one row's. */
-      value: (y: number, axis: 'y' | 'y2', label: string, group: string, row?: number) => string;
+      /**
+       * row is the mark's row read, when one row is; -1 when the value is no one row's. In a table, paired gives the
+       * row each mark of a group shows on the same line, -1 where it shows none, and undefined for a mark not there.
+       */
+      value: (
+        y: number,
+        axis: 'y' | 'y2',
+        label: string,
+        group: string,
+        row?: number,
+        paired?: (group: string) => number | undefined,
+      ) => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;
     })

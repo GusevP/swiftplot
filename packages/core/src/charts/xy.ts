@@ -103,7 +103,7 @@ type Text = {
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
-  added?: (id: string, row: number) => string;
+  added?: (id: string, row: number, paired?: (group: string) => number | undefined) => string;
   row: (id: string, x: number) => number;
   axis: (id: string) => 'y' | 'y2';
   /** The series' label: error bars carry none. */
@@ -176,10 +176,9 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
   const cut = shift(newest, -days);
   const after = upTo(x, cut);
   if (!after) return { ys: [s] };
-  // A calendar day is at most a few hours off 24, and older rows cannot land in the window.
   const kept: number[] = [];
   const at: number[] = [];
-  for (let i = upTo(x, cut - 2 * days * DAY - DAY); i < after; i++) {
+  for (let i = upTo(x, shift(cut, -days)); i < after; i++) {
     const v = shift(x[i]!, days);
     if (v > cut && v <= newest) at[kept.push(i) - 1] = v;
   }
@@ -898,10 +897,11 @@ export function xy(
         },
       }),
       ...(prior && {
-        added: (id: string, row: number) => {
+        added: (id: string, row: number, paired?: (group: string) => number | undefined) => {
           const was = prior.y[row];
           if (id !== PREVIOUS || was === undefined) return '';
-          const now = placed[0]!.y[text.row(placed[0]!.name, prior.x[row]!)];
+          const name = placed[0]!.name;
+          const now = placed[0]!.y[paired?.(name) ?? text.row(name, prior.x[row]!)];
           const change =
             now !== undefined && Number.isFinite(now) && was !== 0
               ? Math.round(((now - was) / Math.abs(was)) * 100) / 100 || 0
@@ -975,10 +975,10 @@ export function xy(
             xLabel: () => ref.current!.xLabel,
             snap: v => ref.current!.snap(v),
             title: v => ref.current!.title((shownX = v)),
-            value: (v, axis, _label, id, at) => {
+            value: (v, axis, _label, id, at, paired) => {
               const { value, around, added, row } = ref.current!;
               const shown = value(v, axis, () => around(shownX, axis));
-              return added ? shown + added(id, at ?? row(id, shownX)) : shown;
+              return added ? shown + added(id, at ?? row(id, shownX), paired) : shown;
             },
           };
     return {

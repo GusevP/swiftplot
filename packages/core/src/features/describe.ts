@@ -32,12 +32,13 @@ export function lineOf(
   k: Mark,
   s: number | Sample | undefined,
   row?: number,
+  paired?: (group: string) => number | undefined,
 ): Line {
   const value = reading(chart, k, s);
   const label = k.label!;
   return {
     label,
-    value: value === undefined ? '–' : t.value(value, chart.yAxis(k), label, k.group ?? label, row),
+    value: value === undefined ? '–' : t.value(value, chart.yAxis(k), label, k.group ?? label, row, paired),
     color: k.color,
   };
 }
