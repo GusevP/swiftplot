@@ -148,6 +148,62 @@
         "data": [
           {
             "c": "a",
+            "p": 1,
+            "q": 2,
+            "r": 3
+          }
+        ],
+        "x": "c",
+        "y": ["p", "q", "r"],
+        "stack": true,
+        "group": {
+          "p": "plan",
+          "q": "plan",
+          "r": "actual"
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "s": "p",
+            "g": "plan",
+            "v": 1
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "stack": true,
+        "group": "g"
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": {
+          "t": ["a", "b"],
+          "v": [3, 1],
+          "w": [2, 2]
+        },
+        "x": "t",
+        "bars": ["v", "w"],
+        "stack": true,
+        "group": {
+          "v": "one",
+          "w": "two"
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
             "v": 2
           },
           {
@@ -903,6 +959,15 @@
       "props": {
         "data": [1, 2],
         "follow": true
+      }
+    },
+    "group on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "group": {
+          "a": "b"
+        }
       }
     },
     "hit on an area": {

@@ -10527,12 +10527,247 @@ function rejectsArrangedBounds() {
   bar({ x1: [0], x2: [1], y: [1], stack: 's', color: RED });
   // @ts-expect-error a bar given y1 and y2 is not dodged
   bar({ x: [0], y1: [0], y2: [1], dodge: 'd', color: RED });
-  // @ts-expect-error a bar is stacked or dodged, not both
-  bar({ x: [0], y: [1], stack: 's', dodge: 'd', color: RED });
 }
 void rejectsArrangedBounds;
 
-test('the same columns dodged or stacked with horizontal draw the upright bars turned onto a band y, rounded at the value end', () => {
+const grouped = (label: string, v: number[], color: string, way: object, more: object = {}) =>
+  bar({ x: [0, 1], y: v, color, label, ...way, ...more } as BarOptions);
+const twoPlaces = (c?: number[]) => c?.map(v => +v.toFixed(2));
+const GROUPED = {
+  x: { domain: [-0.5, 1.5], label: '' },
+  y: { domain: [-4, 4], label: '' },
+} satisfies Partial<Options>;
+
+test('stacks in one dodge stand side by side in each category, each from the baseline, negatives down, upright and lying', () => {
+  const drawn = (horizontal: boolean) => {
+    const at = (label: string, v: number[], color: string, stack: string) =>
+      bar({
+        ...(horizontal ? { x: v, y: [0, 1] } : { x: [0, 1], y: v }),
+        stack,
+        dodge: 'd',
+        horizontal,
+        color,
+        label,
+      });
+    const marks = [at('A1', [1, -1], RED, 'a'), at('B1', [3, 1], BLUE, 'b'), at('A2', [2, -2], GREEN, 'a')];
+    const onClick = vi.fn();
+    const { el, internals } = windowed({
+      ...(horizontal ? { x: GROUPED.y, y: GROUPED.x } : GROUPED),
+      marks,
+      onClick,
+    });
+    return { el, internals, marks, onClick };
+  };
+  const upright = drawn(false);
+  const shape = (k: Mark) => {
+    const b = bounds(k);
+    return [k.label, ...[b.x1, b.x2, b.y1, b.y2].map(twoPlaces)];
+  };
+  expect(upright.internals.marks().map(shape)).toEqual([
+    ['A1', [-0.4, 0.6], [0, 1], [0, 0], [1, -1]],
+    ['B1', [0, 1], [0.4, 1.4], [0, 0], [3, 1]],
+    ['A2', [-0.4, 0.6], [0, 1], [1, -1], [3, -3]],
+  ]);
+  const lying = drawn(true);
+  expect(lying.internals.marks().map(shape)).toEqual(
+    upright.internals.marks().map(k => {
+      const [label, x1, x2, y1, y2] = shape(k);
+      return [label, y1, y2, x1, x2];
+    }),
+  );
+  const { el } = upright;
+  expect([
+    pixel(el, 15, 25),
+    pixel(el, 15, 45),
+    pixel(el, 35, 20),
+    pixel(el, 65, 70),
+    pixel(el, 65, 55),
+  ]).toEqual([GREEN_PIXEL, RED_PIXEL, BLUE_PIXEL, GREEN_PIXEL, RED_PIXEL]);
+  expect([pixel(el, 85, 45), pixel(el, 85, 30)[3]]).toEqual([BLUE_PIXEL, 0]);
+  for (let x = 2; x < 100; x += 5)
+    for (let y = 4; y < 100; y += 5)
+      expect([x, y, pixel(lying.el, 99 - y, 99 - x)]).toEqual([x, y, pixel(el, x, y)]);
+});
+
+test('members of stacks declared interleaved keep their own hits, rows, focus and colours', () => {
+  const marks = [
+    grouped('A1', [1, -1], RED, { stack: 'a', dodge: 'd' }),
+    grouped('B1', [3, 1], BLUE, { stack: 'b', dodge: 'd' }),
+    grouped('A2', [2, -2], GREEN, { stack: 'a', dodge: 'd' }),
+  ];
+  const onClick = vi.fn();
+  const { el, internals } = windowed({ ...GROUPED, marks, onClick });
+  for (const [px, py, mark, hit] of [
+    [15, 25, marks[2], { row: 0, value: 2, y: 3 }],
+    [65, 70, marks[2], { row: 1, value: -2, y: -3 }],
+    [15, 45, marks[0], { row: 0, value: 1, y: 1 }],
+    [35, 20, marks[1], { row: 0, value: 3, y: 3 }],
+  ] as const) {
+    onClick.mockClear();
+    click(el, px, py);
+    expect(onClick.mock.calls[0]![0]).toMatchObject({ mark, ...hit });
+  }
+  expect(internals.row(internals.marks()[2]!, 1)).toMatchObject({ row: 1, value: -2, y: -3 });
+
+  const lit = windowed({ ...GROUPED, marks, focused: 'A2', dim: 0.3 }).el;
+  expect(pixel(lit, 15, 25)).toEqual(GREEN_PIXEL);
+  expect([pixel(lit, 15, 45), pixel(lit, 35, 20)]).not.toContainEqual(RED_PIXEL);
+  expect(pixel(lit, 35, 20)).not.toEqual(BLUE_PIXEL);
+});
+
+test('stacks in a dodge take the widths and gaps of as many plain dodged bars', () => {
+  const draw = (marks: Mark[]) => {
+    const el = host();
+    plot(el, { ...frame, x: { domain: [-0.5, 0.5], label: '' }, y: { domain: [0, 4], label: '' }, marks });
+    return el;
+  };
+  const one = (v: number, color: string, way: object) =>
+    bar({ x: [0], y: [v], color, gap: 3, ...way } as BarOptions);
+  const stacks = draw([
+    one(1, RED, { stack: 'a', dodge: 'd' }),
+    one(2, RED, { stack: 'a', dodge: 'd' }),
+    one(3, BLUE, { stack: 'b', dodge: 'd' }),
+  ]);
+  const plain = draw([one(3, RED, { dodge: 'd' }), one(3, BLUE, { dodge: 'd' })]);
+  expect(pixel(stacks, 48, 80)[3]).toBe(0);
+  for (let x = 0; x < 100; x += 1)
+    for (let y = 2; y < 100; y += 7) expect([x, y, pixel(stacks, x, y)]).toEqual([x, y, pixel(plain, x, y)]);
+});
+
+test('a stack in a dodge writes one label, its shown net sum; hiding a member closes its stack and a whole stack frees its slot', () => {
+  const text = (_: number, v: number) => String(v);
+  const marks = [
+    grouped('A1', [1, -1], RED, { stack: 'a', dodge: 'd' }, { text }),
+    grouped('B1', [3, 1], BLUE, { stack: 'b', dodge: 'd' }, { text }),
+    grouped('A2', [2, -2], GREEN, { stack: 'a', dodge: 'd' }, { text }),
+  ];
+  const { el, internals } = windowed({ ...GROUPED, marks });
+  const written = () =>
+    labelsOf(el)
+      .map(d => d.textContent)
+      .sort();
+  const slots = () => internals.marks().map(k => [k.label, twoPlaces(bounds(k).x1), twoPlaces(bounds(k).y2)]);
+  expect(written()).toEqual(['-3', '1', '3', '3']);
+  internals.hide(['A2']);
+  expect(slots()).toEqual([
+    ['A1', [-0.4, 0.6], [1, -1]],
+    ['B1', [0, 1], [3, 1]],
+  ]);
+  expect(written()).toEqual(['-1', '1', '1', '3']);
+  internals.hide(['A1', 'A2']);
+  expect(slots()).toEqual([['B1', [-0.4, 0.6], [3, 1]]]);
+  expect(twoPlaces(bounds(internals.marks()[0]!).x2)).toEqual([0.4, 1.4]);
+  expect(written()).toEqual(['1', '3']);
+});
+
+test('a dodge with one stack draws and writes as the stack alone, pixel for pixel', () => {
+  const draw = (way: object) => {
+    const el = host();
+    const text = (_: number, v: number) => String(v);
+    plot(el, {
+      ...frame,
+      ...GROUPED,
+      marks: [grouped('A1', [1, -1], RED, way, { text }), grouped('A2', [2, -2], BLUE, way, { text })],
+    });
+    return el;
+  };
+  const [both, alone] = [draw({ stack: 's', dodge: 'd' }), draw({ stack: 's' })];
+  expect(pixel(both, 15, 25)).toEqual(BLUE_PIXEL);
+  for (let x = 0; x < 100; x += 1)
+    for (let y = 1; y < 100; y += 3) expect([x, y, pixel(both, x, y)]).toEqual([x, y, pixel(alone, x, y)]);
+  const placed = (el: HTMLElement) =>
+    labelsOf(el).map(d => {
+      const [box, at] = [d.getBoundingClientRect(), el.getBoundingClientRect()];
+      return [d.textContent, box.left - at.left, box.top - at.top];
+    });
+  expect(placed(both)).toEqual(placed(alone));
+});
+
+test('in a dodge, stacks on y and on y2 take separate slots, and a plain dodged bar keeps its own hit and label', () => {
+  const { internals } = windowed({
+    ...GROUPED,
+    y2: { domain: [-4, 4], label: '' },
+    marks: [
+      grouped('L', [1, 1], RED, { stack: 's', dodge: 'd' }),
+      grouped('R', [2, 2], BLUE, { stack: 's', dodge: 'd' }, { yAxis: 'y2' }),
+    ],
+  });
+  expect(internals.marks().map(k => [twoPlaces(bounds(k).x1), bounds(k).y1])).toEqual([
+    [
+      [-0.4, 0.6],
+      [0, 0],
+    ],
+    [
+      [0, 1],
+      [0, 0],
+    ],
+  ]);
+
+  const text = (_: number, v: number) => `v${v}`;
+  const beside = (a: object, b: object) => {
+    const p = grouped('P', [2, -1], GREEN, { dodge: 'd' }, { text });
+    const onClick = vi.fn();
+    const { el } = windowed({
+      ...GROUPED,
+      marks: [grouped('A', [1, 1], RED, a), grouped('B', [1, 1], BLUE, b), p],
+      onClick,
+    });
+    const at = el.getBoundingClientRect();
+    click(el, 37, 30);
+    click(el, 88, 55);
+    return {
+      hits: onClick.mock.calls.map(([hit]) => ({ ...hit, mark: hit.mark === p })),
+      labels: labelsOf(el).map(d => {
+        const box = d.getBoundingClientRect();
+        return [d.textContent, box.left - at.left, box.top - at.top];
+      }),
+    };
+  };
+  const mixed = beside({ stack: 'a', dodge: 'd' }, { stack: 'b', dodge: 'd' });
+  expect(mixed.hits.map(h => [h.mark, h.row, 'value' in h])).toEqual([
+    [true, 0, false],
+    [true, 1, false],
+  ]);
+  expect(mixed.labels.map(l => l[0])).toEqual(['v2', 'v-1']);
+  expect(mixed).toEqual(beside({ dodge: 'd' }, { dodge: 'd' }));
+});
+
+test('a dodge named y:g, a stack g and stacked areas are laid out apart', () => {
+  const { internals } = windowed({
+    ...GROUPED,
+    marks: [
+      grouped('G', [1, 1], RED, { stack: 'g' }),
+      grouped('A', [1, 1], BLUE, { stack: 'a', dodge: 'y:g' }),
+      grouped('B', [1, 1], BLUE, { stack: 'b', dodge: 'y:g' }),
+      area({ x: [0, 1], y: [1, 1], stack: 'a', color: RED, label: 'S1' }),
+      area({ x: [0, 1], y: [2, 2], stack: 'a', color: RED, label: 'S2' }),
+    ],
+  });
+  expect(internals.marks().map(k => [k.label, twoPlaces(bounds(k).x1), bounds(k).y1, bounds(k).y2])).toEqual([
+    ['G', [-0.4, 0.6], [0, 0], [1, 1]],
+    ['A', [-0.4, 0.6], [0, 0], [1, 1]],
+    ['B', [0, 1], [0, 0], [1, 1]],
+    ['S1', undefined, [0, 0], [1, 1]],
+    ['S2', undefined, [1, 1], [3, 3]],
+  ]);
+});
+
+test("fit: 'all' fits the tallest stack of a dodge, with a member hidden", () => {
+  const marks = [
+    grouped('A1', [1, 1], RED, { stack: 'a', dodge: 'd' }),
+    grouped('A2', [3, 3], RED, { stack: 'a', dodge: 'd' }),
+    grouped('B1', [2, 2], BLUE, { stack: 'b', dodge: 'd' }),
+  ];
+  const fitted = (y: Axis) => {
+    const { internals } = windowed({ x: GROUPED.x, y, marks });
+    internals.hide(['A2']);
+    return internals.view().y;
+  };
+  expect(fitted({ domain: 'data', label: '' })).toEqual([0, 2]);
+  expect(fitted({ domain: 'data', label: '', fit: 'all' })).toEqual([0, 4]);
+});
+
+test('the same columns dodged or stacked with horizontal draw the upright bars turned onto a band y, twoPlaces at the value end', () => {
   const [cats, a, b] = [
     [0, 1],
     [0.6, -0.4],
@@ -10695,6 +10930,51 @@ test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, wit
     for (let x = 2; x < 100; x += 5)
       for (let py = 2; py < 100; py += 5)
         expect([way, x, py, pixel(large, x, py, 1)]).toEqual([way, x, py, pixel(small, x, py)]);
+  }
+});
+
+test('10,000 stacked bars in a dodge on WebGL have the canvas geometry, with negative and missing values, upright and lying', () => {
+  for (const horizontal of [false, true]) {
+    const draw = (col: (...first: number[]) => Col) => {
+      const el = host();
+      const series = (v: number[], color: string, stack: string) =>
+        bar({
+          ...(horizontal ? { x: col(...v), y: col(0, 1, 2) } : { x: col(0, 1, 2), y: col(...v) }),
+          horizontal,
+          gap: 2,
+          color,
+          stack,
+          dodge: 'd',
+        });
+      const band: Axis = { domain: [-0.5, 2.5], label: '' };
+      const value: Axis = { domain: [-1, 1], label: '' };
+      plot(el, {
+        ...frame,
+        x: horizontal ? value : band,
+        y: horizontal ? band : value,
+        marks: [
+          series([0.4, -0.4, NaN], RED, 'a'),
+          series([0.3, NaN, -0.5], BLUE, 'b'),
+          series([0.2, -0.3, 0.5], GREEN, 'a'),
+        ],
+      });
+      return el;
+    };
+    const [small, large] = [draw((...v) => v), draw(padded)];
+    expect(large.querySelectorAll('canvas')[1]!.style.display).toBe('');
+    const [[gx, gy], [rx, ry]] = horizontal
+      ? [
+          [75, 90],
+          [60, 90],
+        ]
+      : [
+          [8, 25],
+          [8, 40],
+        ];
+    expect([pixel(small, gx, gy), pixel(small, rx, ry)]).toEqual([GREEN_PIXEL, RED_PIXEL]);
+    for (let x = 1; x < 100; x += 3)
+      for (let y = 1; y < 100; y += 3)
+        expect([horizontal, x, y, pixel(large, x, y, 1)]).toEqual([horizontal, x, y, pixel(small, x, y)]);
   }
 });
 

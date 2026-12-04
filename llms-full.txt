@@ -130,6 +130,7 @@ Every chart takes:
 | `join` | `boolean` | line and area only: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
+| `group` | `{ [seriesId]: string }`, or with `series` a field name | bar only, with `stack`: the stacks of the groups stand side by side in each category, one per group; a series in no group stacks alone. Not with `errorBars`, `color` or `y2`; a series whose rows name two groups throws |
 | `text` | `boolean \| (value, source) => string \| Intl.NumberFormatOptions` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; options write the value in the `locale`, else in en-US |
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. With one `y`, no `y2`, `series` or `stack`; adds nothing to the legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
@@ -167,7 +168,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 | `histogramChart` | `x` (the values counted) | the only number field | `bins` (a count, or ascending edges), `cumulative` (`true` for running counts, `'share'` for their share from 0 to 1) |
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
-| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `cumulative` (running totals), `dash`, `dashes`, `dashFrom` and `hit` (the lines, as on a line chart; `dashes` by place in the order of `colors`) |
+| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `group` (with `stack`, stacks of the bars side by side, an object by series id; not with `y2Bars`), `cumulative` (running totals), `dash`, `dashes`, `dashFrom` and `hit` (the lines, as on a line chart; `dashes` by place in the order of `colors`) |
 | `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true); `colors` as a list colours the nodes in the order the links first name them, as an object by node name. Pointing at a node or a link keeps all that flows into it and out of it, however many nodes away, and dims the rest at `dim`. A link of 0, a negative one or one not a number draws no ribbon, answers no pointer and carries no path |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
@@ -360,6 +361,9 @@ the fields with their kinds and says which prop to pass.
 | bar | `errorBars do not apply to stacked bars` | `stack` with `errorBars` | leave out one |
 | line, bar | `errorBars do not apply to running totals` | `cumulative` with `errorBars` | leave out one |
 | bar | `stack does not apply to bars on both y and y2` | `stack` with `y2` | leave out one |
+| bar, combo | `group needs stack: true`, `group as a field needs series` | `group` without `stack`, or a field name without `series` | pass `stack: true`, or `series` with a field |
+| bar, combo | `group does not apply with` | `group` with `errorBars`, `color` or `y2` (`y2Bars` on a combo) | leave out one |
+| bar | `is in two groups` | a series whose rows name two groups in the field `group` | give each series one group |
 | area, bar | `scale 'log' does not apply, as` | a log scale where marks start at zero | draw lines or dots |
 | line, scatter, combo | `step does not apply to a log scale` | `step` with `scale: 'log'` | leave out `step` |
 | line, scatter, combo | `domain must be above zero and finite on a log scale` | a `domain` that reaches zero or below, or is not finite | pass two finite numbers above zero |
@@ -740,7 +744,7 @@ Marks, each with its smallest call:
 ```ts
 line({ x, y, color })                                  // curve: 'step' | 'smooth', join, fill; dash: [4, 4], dashFrom: x; hit: true
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
-bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id', and width (in x, default 0.8); colors: a colour per row
+bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
 errorBars({ x, y1, y2, color })                        // point: the observation its hit reports; hitColor: the hit's colour, or one per row
 box({ x, ...fiveNumbers(groups), color })

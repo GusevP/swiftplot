@@ -63,7 +63,7 @@ type XyProps = Axes &
   ScaledAxes &
   Overlays &
   Base &
-  FieldProps<never> & {
+  Omit<FieldProps<never>, 'group'> & {
     data?: unknown;
     curve?: LineProps<undefined>['curve'];
     join?: boolean;
@@ -73,6 +73,7 @@ type XyProps = Axes &
     hit?: boolean;
     fill?: LineProps<undefined>['fill'];
     stack?: boolean;
+    group?: string | Readonly<Record<string, string>>;
     cumulative?: boolean;
     errorBars?: ErrorBarsOn<Field<never>>;
     alpha?: number;
@@ -341,6 +342,27 @@ export function xy(
     const combo = kind === 'combo';
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = kind === 'bar' ? p.color : undefined;
+    const group = (kind === 'bar' || combo ? p.group : undefined) ?? undefined;
+    const field = typeof group === 'string' ? group : undefined;
+    if (group !== undefined) {
+      if (!p.stack)
+        throw new Error(`${name}: group needs stack: true. Pass stack: true, or leave out group.`);
+      if (field !== undefined && p.series === undefined)
+        throw new Error(
+          `${name}: group as a field needs series. Pass group as an object by series id${combo ? '' : ', or series'}.`,
+        );
+      const y2Bars = list(p.y2).some((_, j) => barred(list(p.y).length + j));
+      const off = spread
+        ? 'errorBars'
+        : color !== undefined
+          ? 'color'
+          : y2Bars
+            ? combo
+              ? 'y2Bars'
+              : 'y2'
+            : undefined;
+      if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
+    }
     const assigned = memo(
       'fields',
       [
@@ -349,6 +371,7 @@ export function xy(
         ...keysOf(p.y),
         p.series,
         rField,
+        field,
         utc,
         spread?.low,
         spread?.high,
@@ -359,7 +382,7 @@ export function xy(
       () =>
         assign(
           s,
-          { ...p, errorBars: spread, color, xAxis: { utc } },
+          { ...p, group: field, errorBars: spread, color, xAxis: { utc } },
           scatter ? 'scatter' : 'xy',
           name,
           kind === 'bar',
@@ -514,9 +537,16 @@ export function xy(
         ? memo('radii', [ys, radius], () => ys.map(r => r.r ?? new Float64Array(r.x.length).fill(radius)))
         : undefined;
     const { cap, width } = spread ?? {};
+    const stacks =
+      group === undefined
+        ? undefined
+        : bySeries(typeof group === 'object' ? group : undefined, ids, i => ys[i]!.inGroup).map((g, i) =>
+            g === undefined ? `series:${ids[i]}` : `group:${g}`,
+          );
     const deps = [
       ys,
       stacked,
+      ...(stacks ?? []),
       p.curve,
       p.join,
       p.fill,
@@ -599,7 +629,11 @@ export function xy(
             ...(r.colors && { colors: tints(r, i)! }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
-            ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),
+            ...(stacks
+              ? { stack: stacks[i]!, dodge: 'dodge' }
+              : stacked
+                ? { stack: 'stack' }
+                : { dodge: 'dodge' }),
             ...(labels && {
               text: (row: number, v: number) => {
                 if (labels === true) return formatOn(r.yAxis)(v);

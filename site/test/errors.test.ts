@@ -224,6 +224,14 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'none of lines, bars, y2Lines and y2Bars is given': () => ({ lines: undefined }),
   'is named twice in <name>': () => ({ lines: ['v', 'v'] }),
   'is named in both': () => ({ bars: 'v' }),
+  'group needs stack: true': () => ({ group: { v: 'a' } }),
+  'group as a field needs series': c =>
+    c === 'barChart' ? { series: undefined, stack: true, group: 't' } : { stack: true, group: 't' },
+  'group does not apply with': c =>
+    c === 'barChart'
+      ? { stack: true, group: { v: 'a' }, series: undefined, errorBars: spread }
+      : { stack: true, group: { v: 'a' }, bars: 'open', y2Bars: 'high' },
+  'is in two groups': () => ({ data: [row, { ...row, t: 'c' }], stack: true, group: 't' }),
   'stack does not apply to bars on both y and y2': c =>
     c === 'barChart'
       ? { series: undefined, y2: 'open', stack: true }

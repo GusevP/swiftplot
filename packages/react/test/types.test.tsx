@@ -137,6 +137,15 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ComboChart data={rows} x="date" lines="api" hit={false} />,
     // @ts-expect-error an area answers no pointer
     <AreaChart data={rows} hit />,
+    <BarChart data={rows} x="date" y="api" stack group={{ api: 'plan' }} />,
+    <BarChart data={rows} x="date" y="api" series="note" stack group="note" />,
+    // @ts-expect-error group names a field of the rows
+    <BarChart data={rows} x="date" y="api" series="note" stack group="nope" />,
+    <ComboChart data={rows} x="date" bars="api" stack group={{ api: 'plan' }} />,
+    // @ts-expect-error a combo groups by series id only
+    <ComboChart data={rows} x="date" bars="api" stack group="note" />,
+    // @ts-expect-error an area has no groups
+    <AreaChart data={rows} stack group={{ api: 'plan' }} />,
     <ScatterChart data={rows} shape="star" shapes={{ api: 'square' }} />,
     <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
     // @ts-expect-error a tick is chart-wide, not a glyph of one series

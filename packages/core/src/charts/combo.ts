@@ -17,7 +17,7 @@ type ComboInput = Axes &
   Overlays &
   Base &
   ComboFields<never> &
-  Pick<ComboProps<undefined>, 'stack' | 'cumulative' | 'dash' | 'dashes' | 'dashFrom' | 'hit'> & {
+  Pick<ComboProps<undefined>, 'stack' | 'group' | 'cumulative' | 'dash' | 'dashes' | 'dashFrom' | 'hit'> & {
     data?: unknown;
   };
 

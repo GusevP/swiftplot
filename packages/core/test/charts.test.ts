@@ -2307,6 +2307,190 @@ test('barChart draws two y side by side within each category, and stack: true st
   barChart.spec({ data, curve: 'step' });
 });
 
+const GREEN = '#00ff00';
+const YELLOW = '#ffff00';
+const GROUPS = [{ c: 'a', p: 1, q: 2, r: 3, s: 1 }];
+const BARE = {
+  ...BOX,
+  xAxis: false as const,
+  yAxis: { domain: [0, 4] as [number, number] },
+  grid: false,
+  legend: false,
+};
+const stacksOf = (o: Options) => o.marks.map(m => [m.label, barOptions(m).stack, barOptions(m).dodge]);
+
+test('barChart group stands the stacks of its groups side by side, by series id or by a field with series', () => {
+  const wide = { data: GROUPS, x: 'c', y: ['p', 'q', 'r', 's'], stack: true } as const;
+  const el = host();
+  barChart(el, {
+    ...wide,
+    ...BARE,
+    colors: [RED, BLUE, GREEN, YELLOW],
+    group: { p: 'one', q: 'one', r: 'two', s: 'two' },
+  });
+  expect([
+    tallShare(el, 30, RED),
+    tallShare(el, 30, BLUE),
+    tallShare(el, 70, GREEN),
+    tallShare(el, 70, YELLOW),
+  ]).toEqual([0.25, 0.5, 0.75, 0.25]);
+  expect([tallShare(el, 30, GREEN), tallShare(el, 70, BLUE), tallShare(el, 5, RED)]).toEqual([0, 0, 0]);
+  hover(el, 30, 50);
+  expect(tipRows(el)).toEqual(['a · q: 2']);
+  hover(el, 70, 10);
+  expect(tipRows(el)).toEqual(['a · s: 1']);
+
+  expect(stacksOf(barChart.spec({ ...wide, group: { p: 'one', r: 'one', constructor: 'two' } }))).toEqual([
+    ['p', 'group:one', 'dodge'],
+    ['q', 'series:q', 'dodge'],
+    ['r', 'group:one', 'dodge'],
+    ['s', 'series:s', 'dodge'],
+  ]);
+  expect(stacksOf(barChart.spec(wide))).toEqual(['p', 'q', 'r', 's'].map(id => [id, 'stack', undefined]));
+
+  const long = [
+    { c: 'a', s: 'p', g: 'one', v: 1 },
+    { c: 'a', s: 'q', g: 'one', v: 2 },
+    { c: 'b', s: 'r', g: 'two', v: 3 },
+    { c: 'b', s: 'q', g: 'one', v: 2 },
+    { c: 'a', s: 'n', g: null, v: 1 },
+  ];
+  const byField = barChart.spec({ data: long, x: 'c', y: 'v', series: 's', group: 'g', stack: true });
+  expect(stacksOf(byField)).toEqual([
+    ['p', 'group:one', 'dodge'],
+    ['q', 'group:one', 'dodge'],
+    ['r', 'group:two', 'dodge'],
+    ['n', 'series:n', 'dodge'],
+  ]);
+  expect(
+    stacksOf(
+      barChart.spec({ data: long, x: 'c', y: 'v', series: 's', group: { r: 'one', n: 'one' }, stack: true }),
+    ),
+  ).toEqual([
+    ['p', 'series:p', 'dodge'],
+    ['q', 'series:q', 'dodge'],
+    ['r', 'group:one', 'dodge'],
+    ['n', 'group:one', 'dodge'],
+  ]);
+
+  const listed = host();
+  barChart(listed, { ...wide, ...BOX, width: 400, group: { p: 'one', q: 'one', r: 'two', s: 'two' } });
+  expect(entriesOf(listed).map(e => e.textContent)).toEqual(['p', 'q', 'r', 's']);
+});
+
+test('barChart group lies down with horizontal, the tooltip naming the member', () => {
+  const el = host();
+  barChart(el, {
+    data: GROUPS,
+    x: 'c',
+    y: ['p', 'q', 'r', 's'],
+    stack: true,
+    group: { p: 'one', q: 'one', r: 'two', s: 'two' },
+    horizontal: true,
+    ...BOX,
+    legend: false,
+    grid: false,
+    yAxis: false,
+    xAxis: { domain: [0, 4] },
+    colors: [RED, BLUE, GREEN, YELLOW],
+  });
+  hover(el, 50, 30);
+  expect(tipRows(el)).toEqual(['a · q: 2']);
+  hover(el, 90, 70);
+  expect(tipRows(el)).toEqual(['a · s: 1']);
+});
+
+test('barChart group throws without stack, as a field without series, with errorBars, color or y2, and for a series in two groups, on build and on update', () => {
+  const rows = [
+    { c: 'a', s: 'p', g: 'one', v: 1, w: 2, low: 0, high: 2, ink: RED },
+    { c: 'b', s: 'p', g: 'two', v: 1, w: 2, low: 0, high: 2, ink: RED },
+  ];
+  const wide = rows.map(({ c, v, w, low, high }) => ({ c, v, w, low, high }));
+  const ok = { data: wide, x: 'c', y: 'v', stack: true, group: { v: 'one' } } as const;
+  const faults: [Record<string, unknown>, RegExp][] = [
+    [{ stack: undefined }, /^barChart: group needs stack: true\. Pass stack: true, or leave out group\.$/],
+    [
+      { group: 'g' },
+      /^barChart: group as a field needs series\. Pass group as an object by series id, or series\.$/,
+    ],
+    [
+      { errorBars: { low: 'low', high: 'high' } },
+      /^barChart: group does not apply with errorBars\. Leave out group or errorBars\.$/,
+    ],
+    [{ color: 'ink' }, /^barChart: group does not apply with color\. Leave out group or color\.$/],
+    [{ y2: 'w' }, /^barChart: group does not apply with y2\. Leave out group or y2\.$/],
+    [
+      { data: rows, series: 's', group: 'g' },
+      /^barChart: series "p" is in two groups, "one" and "two"\. The fields are .*\. Pass group as a field with one value per series\.$/,
+    ],
+  ];
+  for (const [change, error] of faults) {
+    expect(() => barChart.spec({ ...ok, ...change } as never)).toThrow(error);
+    if (!('series' in change))
+      expect(() => barChart.spec({ ...ok, data: null, ...change } as never)).toThrow(error);
+  }
+  expect(() => barChart.spec(ok)).not.toThrow();
+  expect(() =>
+    barChart.spec({ ...ok, data: rows.slice(0, 1), series: 's', group: 'g' } as never),
+  ).not.toThrow();
+
+  const el = host();
+  const chart = barChart(el, { ...ok, ...BOX });
+  onTestFinished(() => chart.destroy());
+  const before = drawn(el);
+  for (const [change, error] of faults) {
+    expect(() => chart.update(change as never)).toThrow(error);
+    expect(drawn(el)).toBe(before);
+  }
+  chart.update({ y: ['v', 'w'], group: { v: 'one', w: 'two' } });
+  expect(drawn(el)).not.toBe(before);
+});
+
+test('comboChart bars take group; it throws without stack and with y2Bars', () => {
+  const data = [{ c: 'a', p: 1, q: 2, r: 3, l: 1 }];
+  const props = {
+    data,
+    x: 'c',
+    bars: ['p', 'q', 'r'],
+    lines: 'l',
+    stack: true,
+    group: { p: 'one', q: 'two', r: 'one' },
+  } as const;
+  expect(stacksOf(comboChart.spec(props)).filter(([, stack]) => stack)).toEqual([
+    ['p', 'group:one', 'dodge'],
+    ['q', 'group:two', 'dodge'],
+    ['r', 'group:one', 'dodge'],
+  ]);
+  expect(() => comboChart.spec({ ...props, stack: false })).toThrow(/^comboChart: group needs stack: true\./);
+  expect(() => comboChart.spec({ ...props, bars: ['p', 'q'], y2Bars: 'r' })).toThrow(
+    /^comboChart: group does not apply with y2Bars\. Leave out group or y2Bars\.$/,
+  );
+  expect(() => comboChart.spec({ ...props, group: 'c' } as never)).toThrow(
+    /^comboChart: group as a field needs series\. Pass group as an object by series id\.$/,
+  );
+  expect(() => comboChart.spec({ ...props, bars: ['p', 'q'], y2Lines: 'r' })).not.toThrow();
+});
+
+test('barChart group: an equal copy sends nothing, and a change re-lays the bars', () => {
+  const props = () =>
+    ({
+      data: GROUPS,
+      x: 'c',
+      y: ['p', 'q', 'r', 's'],
+      stack: true,
+      group: { p: 'one', q: 'one', r: 'two', s: 'two' },
+    }) as const;
+  const el = host();
+  const c = barChart(el, { ...BARE, ...props(), colors: [RED, BLUE, GREEN, YELLOW] });
+  const update = vi.spyOn(c.chart, 'update');
+  c.update(props());
+  expect(update).not.toHaveBeenCalled();
+  c.update({ group: { p: 'one', q: 'two', r: 'two', s: 'two' } });
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(Object.keys(update.mock.calls[0]![0])).toEqual(['marks']);
+  expect([tallShare(el, 30, RED), tallShare(el, 70, BLUE)]).toEqual([0.25, 0.5]);
+});
+
 test('barChart wide data: one category per row in row order, labelled with the ISO date or the number', () => {
   const categories = (o: Options) => (o.x as BandAxis).categories;
   const dated = barChart.spec({

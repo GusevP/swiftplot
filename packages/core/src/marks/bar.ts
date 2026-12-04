@@ -61,7 +61,8 @@ export type BarOptions = Common & {
         | {
             /** Bars with the same id are stacked over one another, in the order listed, among those shown. */
             stack: string;
-            dodge?: never;
+            /** Stands this stack in the dodge of that id, one place for the whole stack beside the other stacks and bars of the dodge. */
+            dodge?: string;
           }
         | {
             /** Bars with the same id stand side by side in their category, in the order listed, among those shown. */
@@ -110,14 +111,36 @@ const ground = (
 ];
 type Ground = [color: string, opacity: number];
 
+/** Each stack, and each bar of a dodge with no stack, takes a slot of its own in each category. */
 const arranged = (members: readonly Arranged[]) => {
+  const slots: number[][] = [];
+  const stacks = new Map<string, number[]>();
+  members.forEach((m, i) => {
+    const key = m.stack === undefined ? undefined : stackKey('', m);
+    const slot = key === undefined ? undefined : stacks.get(key);
+    if (slot) return void slot.push(i);
+    slots.push([i]);
+    if (key !== undefined) stacks.set(key, slots.at(-1)!);
+  });
+  const drawn: Mark[] = [];
+  slots.forEach((slot, s) =>
+    laidIn(
+      slot.map(i => members[i]!),
+      s,
+      slots.length,
+    ).forEach((d, k) => (drawn[slot[k]!] = d)),
+  );
+  return drawn;
+};
+
+const laidIn = (members: readonly Arranged[], slot: number, of: number) => {
   const lying = !!members[0]?.horizontal;
   const values = members.map(m => (lying ? m.x : m.y));
   const stacked = members[0]?.stack !== undefined && stack(values);
   const text = stacked && members.find(m => m.text)?.text;
   const shaped = members.map((m, i) => {
     const { x, y, stack: _, dodge: __, width, ...rest } = m;
-    const [c1, c2] = bands(lying ? y : x, stacked ? { width } : { slot: i, of: members.length, width });
+    const [c1, c2] = bands(lying ? y : x, { slot, of, width });
     const value = values[i]!;
     const layer = stacked && stacked[i]!;
     const shape = lying
@@ -204,7 +227,7 @@ export function bar(o: BarOptions): Mark {
     options: o,
     arrange: {
       key:
-        a.stack !== undefined
+        a.dodge === undefined
           ? stackKey(a.horizontal ? 'bar:lying' : 'bar', a)
           : `${a.horizontal ? 'bar:lying' : 'bar'}:dodge:${a.dodge}`,
       lay: members => arranged(members.map(k => k.options as Arranged)),

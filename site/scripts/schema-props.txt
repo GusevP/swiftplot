@@ -37,6 +37,7 @@ hit line combo
 fill line funnel radar boxPlot
 errorBars line bar scatter
 stack area bar combo
+group bar combo
 cumulative line area bar histogram combo
 horizontal bar
 color bar

@@ -140,6 +140,7 @@ export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown
 export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>, () => ({
   ...xy,
   stack: bool,
+  group: null,
   cumulative: bool,
   errorBars: null,
   text: { type: [Boolean, Function, Object], default: undefined },
@@ -242,6 +243,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   y2Lines: null,
   y2Bars: null,
   stack: bool,
+  group: null,
   cumulative: bool,
   dash: null,
   dashes: null,

@@ -9,6 +9,7 @@
 ### Added
 
 - `line({ hit: true })`, and `hit` on `lineChart` and on `comboChart`'s lines: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, wherever no other mark answers: a step's is the row whose level it holds there, another line's the nearer end of the segment. The tooltip of `lineChart` still reads at the pointer's x; a line without `hit` answers nothing, as before.
+- Grouped stacks: `bar()` takes `stack` and `dodge` together, each stack standing as one place in its dodge beside the dodge's other stacks and bars, and `barChart` and `comboChart`'s bars take `group` with `stack: true`: an object from series id to group name, or on `barChart` with `series` the name of a field, stands the stacks of the groups side by side in each category. A series in no group stacks alone. `group` without `stack`, as a field without `series`, with `errorBars`, `color` or `y2` (`y2Bars` on a combo), or with a series whose rows name two groups throws.
 - `errorBars({ point, hitColor })`: the observed value along each bar, which its hit reports, and the colour a hit reports, one for every row or one per row. The stroke keeps `color`.
 
 ## 0.9.1 - 2026-12-03

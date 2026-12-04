@@ -4139,6 +4139,21 @@
               "description": "For long data, the field whose distinct values each give a series.",
               "type": "string"
             },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
             "errorBars": {
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
               "type": "object",
@@ -4439,6 +4454,21 @@
               "description": "For long data, the column whose distinct values each give a series.",
               "type": "string"
             },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
             "errorBars": {
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
               "type": "object",
@@ -4478,6 +4508,14 @@
               "items": {
                 "type": ["number", "null"]
               }
+            },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
             }
           }
         },
@@ -4491,6 +4529,14 @@
                 "type": "array",
                 "minItems": 2,
                 "maxItems": 2
+              }
+            },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
               }
             }
           }
@@ -5291,6 +5337,10 @@
               "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
               "type": "string"
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -5503,10 +5553,6 @@
                 }
               ]
             },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
-            },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`.",
               "anyOf": [
@@ -5581,6 +5627,10 @@
             },
             "x": {
               "description": "The x column, by name; guessed when left out.",
+              "type": "string"
+            },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
               "type": "string"
             },
             "y2Axis": {
@@ -5794,10 +5844,6 @@
                   }
                 }
               ]
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`.",
@@ -10070,6 +10116,14 @@
         "stack": {
           "description": "Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side.",
           "type": "boolean"
+        },
+        "group": {
+          "description": "Stands stacks of bars side by side, one per group at each x: an object from series id to group name. A series in no group stacks alone. Needs `stack`; not with `y2Bars`.",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "cumulative": {
           "description": "Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value.",

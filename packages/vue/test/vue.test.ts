@@ -532,6 +532,37 @@ test('table reaches the chart as a LineChart prop', async () => {
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
 });
 
+test('group reaches the chart as a BarChart prop, and a change of group re-lays the stacks', async () => {
+  const group = ref<Record<string, string>>({ p: 'one', q: 'two' });
+  const r = mount(BarChart, () => ({
+    data: [{ c: 'a', p: 2, q: 2 }],
+    x: 'c',
+    y: ['p', 'q'],
+    stack: true,
+    group: group.value,
+    colors: ['#ff0000', '#0000ff'],
+    width: 100,
+    height: 100,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    animate: false,
+    legend: false,
+    grid: false,
+    xAxis: false,
+    yAxis: { domain: [0, 4] },
+  }));
+  expect([pixel(r.el, 30, 80), pixel(r.el, 70, 80), pixel(r.el, 70, 20)[3]]).toEqual([
+    [255, 0, 0, 255],
+    [0, 0, 255, 255],
+    0,
+  ]);
+  group.value = { p: 'one', q: 'one' };
+  await nextTick();
+  expect([pixel(r.el, 70, 80), pixel(r.el, 70, 20)]).toEqual([
+    [255, 0, 0, 255],
+    [0, 0, 255, 255],
+  ]);
+});
+
 test('horizontal reaches the chart as a BarChart prop, and false stands the bars up again', async () => {
   const horizontal = ref<unknown>('');
   const help = 'Up and down arrows step through the rows.';

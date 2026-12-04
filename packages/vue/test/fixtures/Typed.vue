@@ -6,6 +6,7 @@ import {
   AreaChart,
   BarChart,
   CandlestickChart,
+  ComboChart,
   LineChart,
   PieChart,
   Plot,
@@ -69,6 +70,8 @@ const hosts = [
   <Plot ref="chart" :marks="pie" @click="plain" />
   <AreaChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
+  <BarChart :data="rows" x="date" y="api" series="note" stack group="note" />
+  <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
   <ScatterChart :data="rows" x="date" y="api" v-model:view="view" r="api" />
   <LineChart
     :data="rows"
