@@ -2,7 +2,7 @@ import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
-import { upTo } from '../marks/common.js';
+import { middle, upTo } from '../marks/common.js';
 import { dots } from '../marks/dots.js';
 import { errorBars } from '../marks/errorBars.js';
 import { line } from '../marks/line.js';
@@ -544,7 +544,7 @@ export function xy(
     const pointOf = (r: Series, i: number) => {
       const t = totals[i]!;
       if (r === t) return r.y;
-      const mid = (r.yAxis ? y2! : y).col!(Float64Array.from(t.y, (_, k) => (t.low![k]! + t.high![k]!) / 2));
+      const mid = (r.yAxis ? y2! : y).col!(Float64Array.from(t.y, (_, k) => middle(t.low![k]!, t.high![k]!)));
       return Float64Array.from(r.y, (v, k) => (Number.isFinite(v) ? v : mid[k]!));
     };
     const marks = memo('marks', deps, () => {
@@ -683,9 +683,12 @@ export function xy(
           const rows = r.x[after - 1] === x ? [after - 1] : [after - 1, after];
           return rows.flatMap(i => r.y[i] ?? []);
         }),
+      // A value its axis cannot plot, such as 0 on a log scale, is a gap, as a missing one.
       at: (id, row) => {
-        const own = totals.find(r => r.name === id)?.y[row ?? -1];
-        return own === undefined ? [] : [own];
+        const i = totals.findIndex(r => r.name === id);
+        const own = totals[i]?.y[row ?? -1];
+        if (own === undefined) return [];
+        return [Number.isFinite(ys[i]!.y[row!]) ? own : NaN];
       },
       ...(cumulative && {
         added: (id: string, row: number) => {

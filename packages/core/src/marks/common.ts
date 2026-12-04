@@ -70,6 +70,9 @@ export const toShown = (
   return Math.hypot(r - c, Math.max(0, a - q, q - b));
 };
 
+// Halved before adding, so two ends near the largest double do not overflow to Infinity.
+export const middle = (a: number, b: number) => a / 2 + b / 2;
+
 /** A stack's key: one id on the two y axes is two stacks, as values on two scales do not add up. */
 export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }) =>
   `${type}:stack:${o.yAxis ?? 'y'}:${o.stack}`;

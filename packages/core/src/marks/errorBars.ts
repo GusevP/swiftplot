@@ -1,6 +1,6 @@
 import { glLayer } from '../gl.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, toShown } from './common.js';
+import { base, middle, toShown } from './common.js';
 import type { Common } from './common.js';
 import { gpuRows, type Part } from './rects.js';
 import { Path } from '../blank.js';
@@ -65,7 +65,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
       }
       if (row < 0) return null;
       const seen = point?.[row];
-      const value = Number.isFinite(seen) ? seen! : (from[row]! + to[row]!) / 2;
+      const value = Number.isFinite(seen) ? seen! : middle(from[row]!, to[row]!);
       const tint = typeof hitColor === 'string' ? hitColor : hitColor?.[row];
       return {
         ...(upright ? { x: at[row]!, y: value } : { x: value, y: at[row]! }),

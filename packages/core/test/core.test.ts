@@ -14547,6 +14547,14 @@ test('an error bar given only bounds reports their middle, and its point where g
   expect(chart.row(lastMark(chart), 0)).toBeNull();
 });
 
+test('an error bar given only bounds near the largest double reports their middle, not Infinity', () => {
+  const { chart } = internalsOf({
+    y: { domain: [1e308, 1.7e308], label: '' },
+    marks: [errorBars({ x: [0], y1: [1e308], y2: [1.6e308], color: GREEN })],
+  });
+  expect(chart.hit(1, 100, 20)).toMatchObject({ x: 0, y: 1.3e308, row: 0 });
+});
+
 test('error bars answer from one geometry on the canvas and on WebGL, beside the bar they stand on', () => {
   for (const column of [(...v: number[]) => v, padded]) {
     const { el, chart } = internalsOf({

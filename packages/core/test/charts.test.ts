@@ -3051,6 +3051,43 @@ test('on a log y, an error bar with no value answers at the middle of its ends a
   expect(tipRows(el)).toEqual(['mean: 5, –']);
 });
 
+test('on a log y, an error bar over a value the axis cannot plot shows its value as a gap', () => {
+  for (const mean of [0, -3]) {
+    const onHover = vi.fn();
+    const el = host();
+    scatterChart(el, {
+      data: [{ x: 5, mean, low: 1, high: 9 }],
+      x: 'x',
+      y: 'mean',
+      errorBars: SPREAD,
+      ...BOX,
+      xAxis: { domain: [0, 10] },
+      yAxis: { scale: 'log', domain: [1, 10] },
+      onHover,
+    });
+    hover(el, 50, 50);
+    expect(lastHit(onHover)!.y).toBeCloseTo(5, 9);
+    expect(tipRows(el)).toEqual(['mean: 5, –']);
+  }
+});
+
+test('an error bar with no value between ends near the largest double answers at their middle, not Infinity', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: [{ x: 5, mean: null, low: 1e308, high: 1.6e308 }],
+    x: 'x',
+    y: 'mean',
+    errorBars: SPREAD,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    yAxis: { scale: 'log', domain: [1e308, 1.7e308] },
+    onHover,
+  });
+  hover(el, 50, 50);
+  expect(lastHit(onHover)!.y / 1.3e308).toBeCloseTo(1, 9);
+});
+
 test("a lineChart's error bar gives onHover its row and leaves the x-mode tooltip and the focus as they were", () => {
   const onHover = vi.fn();
   const data = [0, 1, 2].flatMap(t => [
