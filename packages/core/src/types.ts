@@ -518,7 +518,8 @@ export type Internals = {
   drag: { brush: boolean; pan: 'plain' | 'shift' | false; active: boolean; readonly child: boolean };
   /** Runs every feature's update() and then reports the hover to the app, for a change under a resting pointer that the chart cannot see, such as the end of a drag. */
   sync(): void;
-  hit(px: number, py: number, max: number): (Hit & { mark: Mark }) | null;
+  /** `without` leaves out the marks of that type while the hit is chosen. */
+  hit(px: number, py: number, max: number, without?: string): (Hit & { mark: Mark }) | null;
   /** Row i of a shown mark by index, so rows that share a pixel are each reached; null when it is not drawn. */
   row(mark: Mark, i: number): Placed | null;
   /**

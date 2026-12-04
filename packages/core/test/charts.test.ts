@@ -2852,7 +2852,7 @@ test('scatterChart errorBars lie down along x with a text y or axis x, and only 
   ).toThrow(/^lineChart: errorBars.axis applies to scatterChart only/);
 });
 
-test("scatterChart shape 'tick' draws ticks r long that answer no tooltip, and an update switches the shape", () => {
+test("scatterChart shape 'tick' draws ticks r long that answer the tooltip, and an update switches the shape", () => {
   const props = {
     data: DELIVERIES,
     x: 'minutes' as const,
@@ -2878,14 +2878,274 @@ test("scatterChart shape 'tick' draws ticks r long that answer no tooltip, and a
   expect(tipRows(el)).toEqual(['courier: 2, North']);
   expect(isRed(el, 26, 75)).toBe(true);
   c.update({ shape: 'tick' });
-  hover(el, 20, 75);
+  hover(el, 35, 45);
   expect(tipOf(el)()).toBe(false);
+  hover(el, 20, 82);
+  expect(tipOf(el)()).toBe(true);
+  expect(tipRows(el)).toEqual(['courier: 2, North']);
   expect(isRed(el, 26, 75)).toBe(false);
   const inked = (y: number) => [19, 20].some(x => pixel(el, x, y)[3]! > 0);
   expect([67, 75, 83].map(inked)).toEqual([true, true, true]);
   expect([61, 88].map(inked)).toEqual([false, false]);
   c.update({ r: 4 });
   expect([67, 75, 83].map(inked)).toEqual([false, true, false]);
+});
+
+const tipColors = (el: HTMLElement) =>
+  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.querySelectorAll('div')].map(
+    d => d.style.color,
+  );
+const TEN = { yAxis: { domain: [0, 10] as [number, number] } };
+const lastHit = (spy: { mock: { lastCall?: unknown[] } }) => (spy.mock.lastCall![0] as Hover | null)?.hit;
+
+test("scatterChart shape 'tick' answers onHover and onClick with the row's source", () => {
+  const [onHover, onClick] = [vi.fn(), vi.fn()];
+  const el = host();
+  scatterChart(el, {
+    data: DELIVERIES,
+    x: 'minutes',
+    y: 'courier',
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    shape: 'tick',
+    onHover,
+    onClick,
+  });
+  hover(el, 21, 75);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, distance: 1 });
+  click(el, 49, 77);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 2, source: 2 });
+  hover(el, 35, 45);
+  expect(lastHit(onHover)).toBeNull();
+});
+
+test('errorBars on a scatter answer with the tooltip, the colour and the source their point has, by the series label', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: spans,
+    x: 'dose',
+    y: { field: 'mean', label: 'Mean' },
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    colors: [RED],
+    onHover,
+  });
+  hover(el, 50, 30);
+  const [text, color] = [tipRows(el), tipColors(el)];
+  expect(text).toEqual(['Mean: some, 7']);
+  hover(el, 50, 45);
+  expect([tipRows(el), tipColors(el)]).toEqual([text, color]);
+  const hit = lastHit(onHover)!;
+  expect(hit).toMatchObject({ row: 1, source: 1, y: 7, mark: { type: 'errorBars' } });
+  expect(hit).not.toHaveProperty('value');
+});
+
+test('errorBars lying on a scatter with a text y or a log y answer x as the observation, as their point', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: spans,
+    x: 'mean',
+    y: 'dose',
+    errorBars: SPREAD,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    onHover,
+  });
+  hover(el, 70, 50);
+  const text = tipRows(el);
+  expect(text).toEqual(['dose: 7, some']);
+  hover(el, 55, 50);
+  expect(tipRows(el)).toEqual(text);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, x: 7, mark: { type: 'errorBars' } });
+  expect(lastHit(onHover)).not.toHaveProperty('value');
+
+  const logged = host();
+  scatterChart(logged, {
+    data: spans,
+    x: 'mean',
+    y: 'high',
+    errorBars: { low: 'low', high: 'high', axis: 'x' },
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    yAxis: { scale: 'log', domain: [1, 10] },
+    onHover,
+  });
+  hover(logged, 70, 10);
+  const dot = tipRows(logged);
+  expect(dot).toEqual(['high: 7, 8']);
+  hover(logged, 55, 10);
+  expect(tipRows(logged)).toEqual(dot);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, x: 7, mark: { type: 'errorBars' } });
+});
+
+test('errorBars on dodged bars answer with the tooltip and colour of their bar, y the observation, and the source', () => {
+  const onHover = vi.fn();
+  const el = host();
+  barChart(el, {
+    data: [
+      { q: 'one', s: 'a', v: 7, low: 5, high: 8 },
+      { q: 'one', s: 'b', v: 4, low: 2, high: 6 },
+    ],
+    y: 'v',
+    series: 's',
+    x: 'q',
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    legend: false,
+    colors: [RED, BLUE],
+    onHover,
+  });
+  hover(el, 30, 60);
+  const [text, color] = [tipRows(el), tipColors(el)];
+  expect(text).toEqual(['one · a: 7']);
+  hover(el, 30, 25);
+  expect([tipRows(el), tipColors(el)]).toEqual([text, color]);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 7, mark: { type: 'errorBars' } });
+  expect(lastHit(onHover)).not.toHaveProperty('value');
+});
+
+test("a bar coloured by color keeps its row's colour in the tooltip over its cap, and a row with no value answers at the middle of its ends", () => {
+  const onHover = vi.fn();
+  const el = host();
+  barChart(el, {
+    data: [
+      { c: 'a', v: null, low: 2, high: 6, ink: RED },
+      { c: 'b', v: 5, low: 4, high: 9, ink: '#00ff00' },
+    ],
+    x: 'c',
+    y: 'v',
+    color: 'ink',
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    onHover,
+  });
+  hover(el, 77, 10);
+  expect(tipColors(el)).toEqual(['rgb(0, 255, 0)']);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'errorBars' } });
+  hover(el, 25, 60);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 4, mark: { type: 'errorBars' } });
+  expect(tipRows(el)).toEqual(['a · v: –']);
+});
+
+test("a lineChart's error bar gives onHover its row and leaves the x-mode tooltip and the focus as they were", () => {
+  const onHover = vi.fn();
+  const data = [0, 1, 2].flatMap(t => [
+    { t, s: 'a', v: 2, low: 1, high: 5.5 },
+    { t, s: 'b', v: 9.5, low: null, high: null },
+  ]);
+  const shown = (errorBars?: typeof SPREAD) => {
+    const el = host();
+    lineChart(el, {
+      data,
+      x: 't',
+      y: 'v',
+      series: 's',
+      errorBars,
+      ...BOX,
+      ...TEN,
+      xAxis: { domain: [0, 2] },
+      colors: [RED, BLUE],
+      legend: false,
+      onHover,
+    });
+    hover(el, 52, 45);
+    return { tip: tipRows(el), b: pixel(el, 10, 5) };
+  };
+  const plain = shown();
+  expect(lastHit(onHover)).toBeNull();
+  expect(shown(SPREAD)).toEqual(plain);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2, y: 2, mark: { type: 'errorBars' } });
+});
+
+test("a red line's error bars are still red, and a bar chart's take the text colour", () => {
+  const el = host();
+  lineChart(el, {
+    data: spans,
+    y: 'mean',
+    errorBars: { ...SPREAD, width: 2 },
+    colors: [RED],
+    ...BOX,
+    ...TEN,
+  });
+  expect(isRed(el, 50, 45)).toBe(true);
+  const spec = barChart.spec({ data: spans, errorBars: SPREAD, colors: [RED] });
+  expect(spec.marks[1]!.color).toBe(light.text);
+});
+
+test('on one series, a pointer on the stem inside a bar or dot dims the other rows as over its body', () => {
+  const bars = host();
+  barChart(bars, { data: spans, errorBars: SPREAD, ...BOX, ...TEN });
+  const lit = pixel(bars, 16, 80);
+  hover(bars, 55, 70);
+  const body = pixel(bars, 16, 80);
+  expect(body).not.toEqual(lit);
+  hover(bars, 50, 40);
+  expect(pixel(bars, 16, 80)).toEqual(body);
+
+  const dotted = host();
+  scatterChart(dotted, { data: spans, x: 'dose', r: 10, errorBars: SPREAD, ...BOX, ...TEN });
+  const full = pixel(dotted, 12, 50);
+  hover(dotted, 56, 30);
+  const dot = pixel(dotted, 12, 50);
+  expect(dot).not.toEqual(full);
+  hover(dotted, 50, 36);
+  expect(pixel(dotted, 12, 50)).toEqual(dot);
+});
+
+test("a pointer on dot A's stem, nearer to dot B of another series, names A and dims B", () => {
+  const el = host();
+  scatterChart(el, {
+    data: [
+      { x: 5, y: 5, s: 'a', low: 1, high: 9 },
+      { x: 6.2, y: 2.5, s: 'b', low: null, high: null },
+    ],
+    x: 'x',
+    y: 'y',
+    series: 's',
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    xAxis: { domain: [0, 10] },
+    colors: [RED, BLUE],
+    legend: false,
+  });
+  const b = pixel(el, 62, 75);
+  expect(b).toEqual([0, 0, 255, 255]);
+  hover(el, 50, 75);
+  expect(tipRows(el)).toEqual(['a: 5, 5']);
+  expect(pixel(el, 62, 75)).not.toEqual(b);
+});
+
+test('a dashed line and a shaped scatter with errorBars keep their legend swatch; the table and keys read the rows they did', async () => {
+  const swatch = (chart: typeof lineChart | typeof scatterChart, props: object) => {
+    const el = host();
+    const data = ['a', 'b'].flatMap(s => spans.map(r => ({ ...r, s })));
+    (chart as unknown as Loose)(el, { data, series: 's', ...A11Y_BOX, ...props });
+    return entriesOf(el)[0]!.innerHTML;
+  };
+  for (const [chart, props] of [
+    [lineChart, { y: 'mean', dash: [4, 4] }],
+    [scatterChart, { x: 'dose', shape: 'star' }],
+  ] as const)
+    expect(swatch(chart, { ...props, errorBars: SPREAD })).toBe(swatch(chart, props));
+
+  const read = async (errorBars?: typeof SPREAD) => {
+    const el = host();
+    lineChart(el, { data: spans, y: 'mean', errorBars, table: true, ...A11Y_BOX });
+    viewData(el).click();
+    const table = dataOf(el);
+    groupOf(el).focus();
+    await keys('{Home}');
+    const first = said(el);
+    await keys('{ArrowRight}');
+    return [table, first, said(el)];
+  };
+  expect(await read(SPREAD)).toEqual(await read());
 });
 
 test('types: errorBars check field names, and alpha and ring are for scatter', () => {

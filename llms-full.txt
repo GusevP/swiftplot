@@ -134,11 +134,11 @@ Every chart takes:
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. With one `y`, no `y2`, `series` or `stack`; adds nothing to the legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
-| `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it |
+| `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it. An error bar answers the pointer within 4 px of its stem or caps with its row, as its point does |
 | `r` | `number` or a field | scatter only: radius in px (default 4) |
 | `alpha` | `number` | scatter only: opacity, 0 to 1 |
 | `ring` | `number` | scatter only: draw rings this many px wide |
-| `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers no tooltip or click, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
+| `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers the tooltip and clicks within 20 px, as a dot does, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
 | `shapes` | a list of glyphs, or `{ [id]: glyph }` | scatter only: a glyph per series, by place or by series id, as `colors` takes colours; one left out takes `shape` |
 | `dash` | `number[]` | line only, and a combo's lines: dashes every line, lengths of dash and gap in px with round caps, so `[0, 6]` is dots |
 | `dashes` | a list of dashes, or `{ [id]: number[] }` | line only, and a combo's lines: a dash per series, by place or by series id, as `colors` takes colours; one left out takes `dash` |
@@ -741,7 +741,7 @@ line({ x, y, color })                                  // curve: 'step' | 'smoot
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
 bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id', and width (in x, default 0.8); colors: a colour per row
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
-errorBars({ x, y1, y2, color })
+errorBars({ x, y1, y2, color })                        // point: the observation its hit reports; hitColor: the hit's colour, or one per row
 box({ x, ...fiveNumbers(groups), color })
 candlestick({ x, open, high, low, close, color, up, down, width? })   // up: close >= open
 heatmap({ values, columns })                           // color: sequential({ stops })

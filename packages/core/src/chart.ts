@@ -1422,7 +1422,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     // Topmost first. The nearest hit within max wins, ties to the higher; short of one, the topmost shape or dot the pointer
     // is inside, but a dot gives way to a nearer-centred dot the pointer is inside below it unless a shape lies between.
-    hit(px, py, max) {
+    hit(px, py, max, without) {
       const lit = drawnFocus();
       let best: (Hit & { mark: Mark }) | null = null;
       let shut = false;
@@ -1430,7 +1430,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         for (const top of [true, false]) {
           for (let i = list.length - 1; i >= 0; i--) {
             const [mark, p] = list[i]!;
-            if (isLit(mark, lit) !== top) continue;
+            if (isLit(mark, lit) !== top || mark.type === without) continue;
             const reach: number = best ? Math.min(best.distance, max) : max;
             const h = p.hit?.(px, py, reach);
             if (!h) continue;

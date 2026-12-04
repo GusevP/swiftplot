@@ -25,6 +25,8 @@ export function ticks(o: TicksOptions): Mark {
     ...(o.width !== undefined && { overhang: width / 2 }),
     prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height }) {
       const h = size * dpr;
+      const shown = (px: number, py: number) =>
+        px >= left && px <= left + wide && py >= top && py <= top + height;
       const path = new Path();
       for (let i = 0; i < x.length; i++) {
         const px = ox + x[i]! * kx;
@@ -40,10 +42,21 @@ export function ticks(o: TicksOptions): Mark {
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        // Ticks answer no pointer, but a row is still found from its data.
+        hit(px, py, max) {
+          if (!shown(px * dpr, py * dpr)) return null;
+          let best = Infinity;
+          let at = -1;
+          for (let i = 0; i < x.length; i++) {
+            const [cx, cy] = [ox + x[i]! * kx, oy - y[i]! * ky];
+            if (!shown(cx, cy)) continue;
+            const d = Math.hypot(cx / dpr - px, Math.max(0, Math.abs(cy / dpr - py) - size));
+            if (d < max && d < best) [best, at] = [d, i];
+          }
+          return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: best, row: at };
+        },
         row(i) {
           const [px, py] = [ox + x[i]! * kx, oy - y[i]! * ky];
-          if (!(px >= left && px <= left + wide && py >= top && py <= top + height)) return null;
+          if (!shown(px, py)) return null;
           return { x: x[i]!, y: y[i]!, distance: 0, row: i, px: px / dpr, py: py / dpr };
         },
       };

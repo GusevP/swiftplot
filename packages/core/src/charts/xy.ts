@@ -97,6 +97,8 @@ type Text = {
   added?: (id: string, row: number) => string;
   row: (id: string, x: number) => number;
   axis: (id: string) => 'y' | 'y2';
+  /** The series' label: error bars carry none. */
+  name: (id: string) => string;
   onBrush: Overlays['onBrush'];
 };
 
@@ -255,10 +257,13 @@ function overlays(
   };
 }
 
-type Spread = { key: string; group: string; color: string } & (
-  | { x: Col; y1: Col; y2: Col }
-  | { y: Col; x1: Col; x2: Col }
-);
+type Spread = {
+  key: string;
+  group: string;
+  color: string;
+  point?: Col;
+  hitColor?: string | readonly string[];
+} & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
 
 /** Error bars that stand where bar() puts the dodged bars of the same series; lying ones the first on top. */
 const dodged = (o: Spread): Mark => {
@@ -534,6 +539,7 @@ export function xy(
       ...colors,
       ...ys.map((_, i) => barred(i)),
     ];
+    const tints = (r: Series, i: number) => r.colors?.map(c => c ?? colors[i]!);
     const marks = memo('marks', deps, () => {
       const drawn = ys.map((r, i) => {
         if (scatter) {
@@ -581,7 +587,7 @@ export function xy(
             group: r.name,
             ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
             color: colors[i]!,
-            ...(r.colors && { colors: r.colors.map(c => c ?? colors[i]!) }),
+            ...(r.colors && { colors: tints(r, i)! }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(stacked ? { stack: 'stack' } : { dodge: 'dodge' }),
@@ -615,11 +621,13 @@ export function xy(
           color: bars ? theme.text : colors[i]!,
           cap,
           width,
+          // A hit on the stroke speaks in the colour of the bar it stands on.
+          hitColor: bars ? (tints(r, i) ?? colors[i]!) : undefined,
         });
-        if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high })];
+        if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high, point: r.x })];
         const o: Spread = lying
-          ? { ...common, y: r.x, x1: r.low, x2: r.high }
-          : { ...common, x: r.x, y1: r.low, y2: r.high };
+          ? { ...common, y: r.x, x1: r.low, x2: r.high, point: r.y }
+          : { ...common, x: r.x, y1: r.low, y2: r.high, point: r.y };
         return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
       });
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
@@ -687,6 +695,10 @@ export function xy(
         return at[after - 1] === x ? after - 1 : -1;
       },
       axis: id => ys.find(r => r.name === id)?.yAxis ?? 'y',
+      name: id => {
+        const r = ys.find(r => r.name === id);
+        return r ? (r.label ?? r.name) : id;
+      },
       onBrush: p.onBrush,
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
@@ -704,15 +716,21 @@ export function xy(
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
     const valueAt = (id: string, row: number | undefined, v: number) =>
       ref.current!.lying ? (ref.current!.at(id, row)[0] ?? v) : v;
-    const own = (id: string, v: number, row?: number) =>
-      ref.current!.value(v, ref.current!.axis(id), () => ref.current!.at(id, row));
+    // An error bar over a row with no value of its own stands at the middle of its ends, which is not written.
+    const own = (id: string, v: number, row?: number) => {
+      const seen = ref.current!.at(id, row);
+      return seen.length && !Number.isFinite(seen[0])
+        ? '–'
+        : ref.current!.value(v, ref.current!.axis(id), () => seen);
+    };
+    const seriesOf = (label: string, id: string) => label || ref.current!.name(id);
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
-          text: (label, x, y, row, id) => `${label}: ${ref.current!.x(x)}, ${own(id, y, row)}`,
+          text: (label, x, y, row, id) => `${seriesOf(label, id)}: ${ref.current!.x(x)}, ${own(id, y, row)}`,
           cells: (label, x, y, row, id) => [
             { header: ref.current!.xLabel, value: ref.current!.x(x) },
-            { header: label, value: own(id, y, row) },
+            { header: seriesOf(label, id), value: own(id, y, row) },
           ],
           key: x => x,
         }
@@ -720,12 +738,12 @@ export function xy(
         ? {
             mode: 'nearest',
             text: (label, _x, v, row, id) =>
-              `${ref.current!.title(row!)} · ${label}: ${own(id, valueAt(id, row, v))}${ref.current!.added?.(id, row!) ?? ''}`,
+              `${ref.current!.title(row!)} · ${seriesOf(label, id)}: ${own(id, valueAt(id, row, v), row)}${ref.current!.added?.(id, row!) ?? ''}`,
             cells: (label, _x, v, row, id) => [
               { header: ref.current!.xLabel, value: ref.current!.title(row!) },
               {
-                header: label,
-                value: own(id, valueAt(id, row, v)) + (ref.current!.added?.(id, row!) ?? ''),
+                header: seriesOf(label, id),
+                value: own(id, valueAt(id, row, v), row) + (ref.current!.added?.(id, row!) ?? ''),
               },
             ],
             key: (_x, row) => row!,
@@ -756,8 +774,12 @@ export function xy(
       text: said,
       rowOf: (m, row) => {
         const i = ys.findIndex(r => m.key === `series:${r.name}`);
+        if (i < 0) {
+          const e = ys.findIndex(r => m.key === `errorBars:${r.name}`);
+          return e < 0 ? undefined : ys[e]!.rows[row];
+        }
         // A combo's bars already number their rows as the data does.
-        return i < 0 ? undefined : combo && barred(i) ? row : ys[i]!.rows[row];
+        return combo && barred(i) ? row : ys[i]!.rows[row];
       },
       adopt,
       use: () => {

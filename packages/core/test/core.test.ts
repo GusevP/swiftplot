@@ -14450,15 +14450,100 @@ test('with an x tooltip a dot under the pointer is focused, and one 20 px away i
   expect(pixel(el, 80, 10)).toEqual(line0);
 });
 
-test('a tick scatter answers the row lookup from its data, though it answers no pointer', () => {
+test('a tick answers the pointer within reach of its stem, and the row lookup from its data', () => {
   const { chart } = internalsOf({
     marks: [ticks({ x: [2, 5, 20], y: [0.5, 0.25, 0.5], size: 3, color: RED })],
   });
   const mark = lastMark(chart);
-  expect(chart.hit(100, 150, 5)).toBeNull();
+  expect(chart.hit(100, 150, 5)).toMatchObject({ x: 5, y: 0.25, distance: 0, row: 1 });
+  expect(chart.hit(100, 172, 20)).toMatchObject({ row: 1, distance: 19 });
+  expect(chart.hit(119, 150, 20)).toMatchObject({ row: 1, distance: 19 });
+  expect([chart.hit(121, 150, 20), chart.hit(100, 174, 20), chart.hit(199, 100, 20)]).toEqual([
+    null,
+    null,
+    null,
+  ]);
+  expect(chart.hit(100, 150, 0)).toBeNull();
   expect(chart.row(mark, 1)).toEqual({ x: 5, y: 0.25, distance: 0, row: 1, px: 100, py: 150 });
   expect(chart.row(mark, 2)).toBeNull();
   expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
+});
+
+test('error bars answer within 4 px of a stem or cap and not at 6, at a reach of 0 only on the stroke, upright and level', () => {
+  const { chart } = internalsOf({
+    marks: [
+      errorBars({ x: [5, 7], y1: [0.25, 0.25], y2: [0.75, NaN], color: RED }),
+      errorBars({ y: [0.1], x1: [2.5], x2: [7.5], color: RED, point: [4], hitColor: BLUE }),
+    ],
+  });
+  const at = (px: number, py: number, max = 20) => {
+    const h = chart.hit(px, py, max);
+    return h && { x: h.x, y: h.y, row: h.row, distance: h.distance, color: h.color };
+  };
+  const upright = { x: 5, y: 0.5, row: 0, color: undefined };
+  expect(at(100, 100)).toEqual({ ...upright, distance: 0 });
+  expect(at(104, 100)).toEqual({ ...upright, distance: 3.5 });
+  expect(at(106, 100)).toBeNull();
+  expect(at(103, 153)).toEqual({ ...upright, distance: 2.5 });
+  expect(at(103, 156)).toBeNull();
+  expect(at(100.4, 100, 0)).toEqual({ ...upright, distance: 0 });
+  expect(at(101, 100, 0)).toBeNull();
+  expect(at(140, 100)).toBeNull();
+  const level = { x: 4, y: 0.1, row: 0, color: BLUE };
+  expect(at(100, 184)).toEqual({ ...level, distance: 3.5 });
+  expect(at(100, 186)).toBeNull();
+  expect(at(153, 183)).toEqual({ ...level, distance: 2.5 });
+  expect(at(156, 180)).toBeNull();
+  expect(chart.hit(100, 100, 20)).not.toHaveProperty('value');
+});
+
+test('an error bar given only bounds reports their middle, and its point where given, per row in hitColor', () => {
+  const { chart } = internalsOf({
+    y: { domain: [0, 10], label: '' },
+    marks: [
+      errorBars({ x: [0, 5], y1: [5, 2], y2: [8, 6], point: [NaN, 3], hitColor: [RED, BLUE], color: GREEN }),
+    ],
+  });
+  expect(chart.hit(1, 70, 20)).toMatchObject({ x: 0, y: 6.5, row: 0, color: RED });
+  expect(chart.hit(100, 140, 20)).toMatchObject({ x: 5, y: 3, row: 1, color: BLUE });
+  expect(chart.row(lastMark(chart), 0)).toBeNull();
+});
+
+test('error bars answer from one geometry on the canvas and on WebGL, beside the bar they stand on', () => {
+  for (const column of [(...v: number[]) => v, padded]) {
+    const { el, chart } = internalsOf({
+      marks: [
+        bar({ x1: column(4), x2: column(6), y: column(0.5), color: BLUE }),
+        errorBars({ x: column(5), y1: column(0.3), y2: column(0.7), color: RED, width: 2 }),
+      ],
+    });
+    const type = (px: number, py: number) => chart.hit(px, py, 20)?.mark.type;
+    expect([type(106, 130), type(100, 130), type(103, 61), type(100, 20)]).toEqual([
+      'bar',
+      'errorBars',
+      'errorBars',
+      undefined,
+    ]);
+    expect(chart.hit(100, 130, 20)).toMatchObject({ x: 5, y: 0.5, row: 0, distance: 0 });
+    if (column === padded) expect(pixel(el, 100, 70, 1)).toEqual(RED_PIXEL);
+  }
+});
+
+test('a cap over a bar leaves the bar focused by an x-mode tooltip', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    dim: 0.2,
+    marks: [
+      bar({ x1: [1], x2: [3], y: [0.8], color: BLUE, label: 'b', group: 'b' }),
+      line({ x: [0, 10], y: [0.05, 0.05], color: RED, width: 4, label: 'l', group: 'l' }),
+      errorBars({ x: [2], y1: [0.5], y2: [0.7], color: GREEN, group: 'e' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+  });
+  hover(el, 20, 30);
+  expect(pixel(el, 15, 50)).toEqual([0, 0, 255, 255]);
+  expect(pixel(el, 80, 95)[3]).toBeLessThan(100);
 });
 
 const xText = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => y.toFixed(2) } as const;
