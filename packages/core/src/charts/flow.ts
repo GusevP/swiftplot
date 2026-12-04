@@ -1,3 +1,4 @@
+import { worth } from '../marks/common.js';
 import { checkOrder, flowOf, fromLinks, sankeyOf } from '../marks/sankey.js';
 import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
@@ -24,7 +25,6 @@ type Tree = TreeColumns & { tops: string[]; totals: Float64Array };
 
 const SANKEY = 'sankeyChart';
 
-const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
 // Only finite sizes are added up, so a total that is not finite is a sum past the largest number.
 const formatTotal = (
   v: number,
@@ -168,7 +168,9 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   const writes =
     typeof p.text === 'function' || p.text === 'value' || p.text === 'share'
       ? p.text
-      : hidden(p.text === false ? false : undefined);
+      : p.text === false
+        ? false
+        : undefined;
   const names = picked && (labels ? bySeries(labels, picked.nodes, i => picked.nodes[i]!) : picked.nodes);
   const named = labels && (writes === undefined || typeof writes === 'function');
   const laid = JSON.stringify([p.order ?? [], named ? names : []]);

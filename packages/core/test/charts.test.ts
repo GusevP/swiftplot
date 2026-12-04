@@ -43,7 +43,6 @@ import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
-import { make } from '../src/scales/time.js';
 import { calendar } from '../src/zone.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
@@ -9149,7 +9148,7 @@ test('dates a locale would write alike stay apart, by milliseconds and across a 
   expect(timeTitle([[NaN, 9e15]], true, true, 'ru-RU')(9e15)).toBe('');
   expect(timeTitle([[NaN]], true, true, 'ru-RU')(NaN)).toBe('');
   for (const utc of [true, false]) {
-    const years = [-1, 0, 1, 2].map(y => make([y, 0, 1, 0, 0, 0], utc));
+    const years = [-1, 0, 1, 2].map(y => calendar(utc).instant([y, 0, 1]));
     const named = titles(years, utc);
     expect(new Set(named).size).toBe(4);
     expect(named.slice(2)).toEqual(years.slice(2).map(inRu(DATE, utc)));

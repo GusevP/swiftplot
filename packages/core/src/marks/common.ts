@@ -170,6 +170,8 @@ export function widthOf(name: string, width = 1) {
 
 export const TURN = 2 * Math.PI;
 
+export const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
+
 /** The centre of a rectangle and half its shorter side: the circle a pie, radial bars and a sunburst fill. */
 export const circleIn = (left: number, top: number, width: number, height: number) => ({
   cx: left + width / 2,
@@ -177,7 +179,6 @@ export const circleIn = (left: number, top: number, width: number, height: numbe
   r: Math.max(0, Math.min(width, height) / 2),
 });
 
-/** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */
 /**
  * Whether level text w by h, centred at (x, y), lies inside the part of a ring round (cx, cy)
  * between two radii and two shares of the turn: its nearest and furthest points between the
@@ -206,6 +207,7 @@ export function inRing(
   });
 }
 
+/** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */
 export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN / 4) / TURN) % 1) + 1) % 1;
 
 /**

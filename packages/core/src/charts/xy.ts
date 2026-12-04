@@ -166,10 +166,10 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
   const first = x[0]!;
   const daily = Array.prototype.every.call(x, (v: number) => (v - first) % DAY === 0);
   const clock = calendar(zone);
-  const shift = (v: number, by: number) => {
-    if (daily) return v + by * DAY;
+  const shift = (v: number) => {
+    if (daily) return v + days * DAY;
     const f = clock.fields(v);
-    f[2]! += by;
+    f[2]! += days;
     return clock.instant(f);
   };
   const newest = x[x.length - 1]!;
@@ -183,9 +183,12 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
     const w = wall(x[i]!);
     if (w > end) now.push(i);
     else if (w > end - days * DAY) {
-      const v = shift(x[i]!, days);
+      const v = shift(x[i]!);
       // The spring gap can move a shifted time past the newest row, out of the current window.
-      if (v <= newest) at[kept.push(i) - 1] = v;
+      if (v <= newest) {
+        kept.push(i);
+        at.push(v);
+      }
     }
   }
   if (now.length === x.length) return { ys: [s] };
@@ -345,9 +348,8 @@ type Last = { key: string; group: string; color: string; yAxis?: 'y2'; x: Col; y
 
 /** A dot on row `at`, at `top` where a stack lifts it; it answers no pointer. */
 const lastDot = (o: Last, top = o.y[o.at]!): Mark => {
-  const { gl: _, ...m } = dots(
-    defined({ ...o, x: [o.x[o.at]!], y: [top], r: [3], at: undefined }) as Parameters<typeof dots>[0],
-  );
+  const { at, ...series } = o;
+  const { gl: _, ...m } = dots({ ...series, x: [o.x[at]!], y: [top], r: [3] });
   return {
     ...m,
     options: o,

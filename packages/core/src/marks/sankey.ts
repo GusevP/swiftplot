@@ -1,6 +1,6 @@
 import { glLayer, program, rgba, stop } from '../gl.js';
 import type { Col, GlLayer, Label, Mark, Prepared, View } from '../types.js';
-import type { Built } from './common.js';
+import { worth, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -109,9 +109,8 @@ export function flowOf({
   }
   // Values are taken as shares of the largest, so that sums of them cannot overflow.
   let most = 0;
-  const worth = (i: number) => (given[i]! > 0 && Number.isFinite(given[i]) ? given[i]! : 0);
-  for (let i = 0; i < links; i++) most = Math.max(most, worth(i));
-  const value = Float64Array.from({ length: links }, (_, i) => worth(i) / (most || 1));
+  for (let i = 0; i < links; i++) most = Math.max(most, worth(given[i]!));
+  const value = Float64Array.from({ length: links }, (_, i) => worth(given[i]!) / (most || 1));
 
   // Each node's links, listed once, so that nothing below looks through all links per node.
   const [into, outOf] = [nodes.map((): number[] => []), nodes.map((): number[] => [])];

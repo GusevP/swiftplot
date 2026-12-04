@@ -86,10 +86,7 @@ export function line(o: LineOptions): Mark {
       };
       const path = new Path();
       const groups = chains(c.runs);
-      const along = (p: Path2D) => {
-        for (const runs of groups) runs.forEach((run, i) => trace(p, run, i > 0));
-      };
-      along(path);
+      for (const runs of groups) runs.forEach((run, i) => trace(path, run, i > 0));
       const ink = painter(ctx, o.stroke, color)([left, top, left + wide, top + height]);
       let under: Path2D | undefined;
       let shade: string | CanvasGradient = color;

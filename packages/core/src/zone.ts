@@ -106,9 +106,9 @@ function zoned(name: string): Calendar {
       if (!Number.isFinite(w)) return Number.NaN;
       // The offsets a day either side are those in force before and after any change at this wall time.
       const before = offset(w - D);
-      let found = Number.NaN;
-      for (const o of [before, offset(w + D)]) if (offset(w - o) === o && !(w - o >= found)) found = w - o;
-      return Number.isNaN(found) ? w - before : found;
+      let found = Infinity;
+      for (const o of [before, offset(w + D)]) if (offset(w - o) === o) found = Math.min(found, w - o);
+      return found === Infinity ? w - before : found;
     },
     offset,
   };

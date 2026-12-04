@@ -70,8 +70,6 @@ const STEPS = [
   [1, 6, 182 * D],
 ] as const;
 
-/** The instant of wall fields in UTC, the system's zone (false) or a named one. */
-export const make = (p: number[], zone: boolean | string) => calendar(zone).instant(p.slice(0, 6));
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const CLOCK = { hour: 'numeric', minute: '2-digit' } as const;

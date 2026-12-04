@@ -66,7 +66,6 @@ import type { GlLayer, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { most } from '../src/chart.js';
 import { scale } from '../src/scale.js';
-import { make } from '../src/scales/time.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
@@ -15175,7 +15174,7 @@ test('time ticks in a locale take the fields of their step, in UTC and in local 
 test('year ticks in a locale write the era before year 1, so year 0 and year 1 stay apart', () => {
   for (const utc of [true, false]) {
     const axis = time({ label: '', utc });
-    const at = (y: number) => make([y, 0, 1, 0, 0, 0], utc);
+    const at = (y: number) => calendar(utc).instant([y, 0, 1]);
     const { ticks } = axis.scale!(axis, () => [at(-3), at(3)], undefined, undefined, 'en-US');
     const zone = utc ? { timeZone: 'UTC' } : {};
     const year = (t: number) => (utc ? new Date(t).getUTCFullYear() : new Date(t).getFullYear());
