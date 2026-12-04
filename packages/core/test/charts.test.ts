@@ -6660,9 +6660,8 @@ test('sankeyChart order puts the nodes it names at the top of their columns, in 
     ['Paid', 'Pending', 'Failed'],
     ['Done', 'Later'],
   ]);
-  expect(laid(['Failed', 'Pending'])).toEqual([['Visit'], ['Failed', 'Pending', 'Paid'], ['Later', 'Done']]);
-  // Names of two columns each sort their own; Pending, unnamed, rises above Failed as it feeds Later.
-  expect(laid(['Later', 'Paid'])).toEqual([['Visit'], ['Paid', 'Pending', 'Failed'], ['Later', 'Done']]);
+  expect(laid(['Failed', 'Pending'])).toEqual([['Visit'], ['Failed', 'Pending', 'Paid'], ['Done', 'Later']]);
+  expect(laid(['Later', 'Paid'])).toEqual([['Visit'], ['Paid', 'Failed', 'Pending'], ['Later', 'Done']]);
   expect(laid(['Paid', 'Failed', 'Paid'])).toEqual(laid(['Paid', 'Failed']));
   expect(laid(['Visit', 'Paid', 'Pending', 'Failed', 'Later', 'Done'])).toEqual([
     ['Visit'],

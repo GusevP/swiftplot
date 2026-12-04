@@ -181,12 +181,13 @@ export function sankeyOf(
       return weight ? sum / weight : place[node]!;
     };
     const pulls = new Map(c.map(node => [node, pull(node)]));
-    c.sort((a, b) => rank[a]! - rank[b]! || pulls.get(a)! - pulls.get(b)! || a - b);
+    c.sort((a, b) => pulls.get(a)! - pulls.get(b)! || a - b);
     settle(c);
   };
   columns.forEach(settle);
   for (const c of columns) order(c, into, source);
   for (const c of [...columns].reverse()) order(c, outOf, target);
+  for (const c of columns) c.sort((a, b) => rank[a]! - rank[b]!);
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
   const holds = new WeakMap<
     WebGL2RenderingContext,
