@@ -6785,6 +6785,35 @@ test('sankeyChart labels writes a name per node id, and two ids of one label sta
     labels: { 2: '' },
   });
   expect(sankeyText(numbered).rest.text).toEqual(['1', '']);
+  for (const labels of [
+    Object.assign(Object.create(null) as object, { paid: 'Paid' }),
+    Object.defineProperty({}, 'paid', { value: 'Paid' }),
+  ])
+    expect(spec({ labels }).rest.text).toEqual(['visit', 'other_pay', 'Paid', 'other_ship', 'done']);
+});
+
+test('sankeyChart lays out its marks again for new labels only when the mark writes names', () => {
+  const memos = new Map<string, { deps: readonly unknown[]; value: unknown }>();
+  let made = 0;
+  const memo = <T,>(name: string, deps: readonly unknown[], make: () => T): T => {
+    const was = memos.get(name);
+    if (was?.deps.length === deps.length && was.deps.every((d, i) => Object.is(d, deps[i])))
+      return was.value as T;
+    if (name === 'marks') made++;
+    const value = make();
+    memos.set(name, { deps, value });
+    return value;
+  };
+  const data = source(SHOP) as Source<never>;
+  const remakes = (text: unknown) => {
+    memos.clear();
+    made = 0;
+    for (const labels of [{ visit: 'Visit' }, { visit: 'Start' }, undefined])
+      sankeyBuild({ data: SHOP, text, labels } as never, { source: data, theme: light, memo });
+    return made - 1;
+  };
+  for (const text of [false, 'value', 'share']) expect(remakes(text), String(text)).toBe(0);
+  for (const text of [true, 'name', String]) expect(remakes(text), String(text)).toBe(2);
 });
 
 test('sankeyChart labels is what the tooltip of a node and a link, the live region and the table write', async () => {
@@ -6856,6 +6885,11 @@ test('sankeyChart refuses labels that are not an object of names, at build and a
     { visit: 1 },
     { visit: null },
     { visit: 'Visit', paid: 2 },
+    Object.defineProperty({ visit: 'Visit' }, 'paid', { value: 7 }),
+    new Map([['visit', 'Visit']]),
+    new (class {
+      visit = 'Visit';
+    })(),
     0,
     true,
   ])

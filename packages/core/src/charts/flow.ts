@@ -3,6 +3,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
+import { plain } from '../equal.js';
 import { percent } from '../text.js';
 import type { Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
@@ -155,9 +156,9 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   const { labels } = p;
   if (
     labels != null &&
-    (typeof labels !== 'object' ||
+    (!plain(labels) ||
       Array.isArray(labels) ||
-      Object.values(labels).some(v => typeof v !== 'string'))
+      Object.getOwnPropertyNames(labels).some(k => typeof labels[k] !== 'string'))
   )
     throw new Error(`${SANKEY}: labels takes an object of names by node id`);
   const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
@@ -169,7 +170,8 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       ? p.text
       : hidden(p.text === false ? false : undefined);
   const names = picked && (labels ? bySeries(labels, picked.nodes, i => picked.nodes[i]!) : picked.nodes);
-  const laid = JSON.stringify([p.order ?? [], labels ? names : []]);
+  const named = labels && (writes === undefined || typeof writes === 'function');
+  const laid = JSON.stringify([p.order ?? [], named ? names : []]);
   const marks = memo('marks', [picked, p.blend, writes, String(p.locale), laid, ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
