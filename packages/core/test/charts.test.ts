@@ -914,6 +914,31 @@ test('the time title is a date when the rows are a day apart or one, else a date
   expect(paris([lmt + 30e3, lmt + 45e3])).toEqual(['1900-01-01 00:09', '1900-01-01 00:10']);
 });
 
+test('the time title reads no rows when the unit settles it, and stops at the first two that are not daily', () => {
+  const hourly = (n: number) => {
+    const col = { reads: 0, length: n } as { reads: number; length: number; [i: number]: number };
+    const start = Date.UTC(2026, 10, 22);
+    return new Proxy(col, {
+      get: (c, k) =>
+        typeof k === 'string' && /^\d+$/.test(k) ? (c.reads++, start + Number(k) * 36e5) : c[k as 'length'],
+    });
+  };
+  const at = Date.UTC(2026, 10, 22, 10);
+  let col = hourly(1e4);
+  expect(timeTitle([col], true, false, undefined, 'hour')(at)).toBe('2026-11-22 10:00');
+  expect(timeTitle([col], true, false, undefined, 'day')(at)).toBe('2026-11-22');
+  expect(timeTitle([col], 'Europe/Paris', true, undefined, 'month')(at)).toBe('2026-11-22');
+  expect(col.reads).toBe(0);
+  expect(timeTitle([col], true)(at)).toBe('2026-11-22 10:00');
+  expect(col.reads).toBeLessThan(10);
+  col = hourly(3);
+  expect(timeTitle([col], 'Europe/Paris', true, undefined, 'hour')(at)).toBe('2026-11-22 11:00');
+  expect(col.reads).toBeGreaterThanOrEqual(3);
+  const days = [Date.UTC(2026, 10, 22), Date.UTC(2026, 10, 22), NaN, Date.UTC(2026, 10, 23)];
+  expect(timeTitle([days], true)(days[0]!)).toBe('2026-11-22');
+  expect(timeTitle([[], []], true)(days[0]!)).toBe('2026-11-22');
+});
+
 test('the band title rounds to the nearest category and clamps to the ends', () => {
   const c = ['a', 'b', 'c'];
   expect([-0.4, 0.4, -0.6, -5].map(x => bandTitle(c, x))).toEqual(['a', 'a', 'a', 'a']);

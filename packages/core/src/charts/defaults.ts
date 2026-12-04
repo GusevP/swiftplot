@@ -55,23 +55,30 @@ export function formatter(
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
+/** Whether f holds for every finite time of the columns, stopping at the first that fails. */
+function every(columns: readonly Col[], f: (t: number) => boolean): boolean {
+  for (const xs of columns)
+    for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i]) && !f(xs[i]!)) return false;
+  return true;
+}
+
 /** No two instants on one date in the zone, and either one wall clock or whole days apart in time. */
-function daily(times: readonly number[], clock: Calendar): boolean {
-  if (times.length < 2) return true;
-  const t0 = times[0]!;
-  const w0 = t0 + clock.offset(t0);
+function daily(columns: readonly Col[], clock: Calendar): boolean {
+  let t0: number | undefined;
+  let w0 = 0;
   let byTime = true;
   let byWall = true;
-  const dates = new Set<number>();
-  for (const t of times) {
+  const dates = new Map<number, number>();
+  return every(columns, t => {
     const w = t + clock.offset(t);
+    if (t0 === undefined) [t0, w0] = [t, w];
     byTime &&= (t - t0) % DAY === 0;
     byWall &&= (w - w0) % DAY === 0;
     const date = Math.floor(w / DAY);
-    if (!(byTime || byWall) || dates.has(date)) return false;
-    dates.add(date);
-  }
-  return true;
+    if (!(byTime || byWall) || (dates.get(date) ?? t) !== t) return false;
+    dates.set(date, t);
+    return true;
+  });
 }
 
 const DATES = new Set(['year', 'month', 'day']);
@@ -89,16 +96,17 @@ export function timeTitle(
 ): (t: number) => string {
   const clock = calendar(zone);
   const utc = clock.zone === 'UTC';
-  const all = new Set<number>();
-  for (const xs of columns) for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i])) all.add(xs[i]!);
   const midnight = (t: number) => {
     if (utc) return t % DAY === 0;
     const [, , , h, mi, s, ms] = clock.fields(t);
     return !h && !mi && !s && !ms;
   };
   const dateOnly =
-    step === 'midnight' ? [...all].every(midnight) : step ? DATES.has(step) : daily([...all], clock);
-  const times = distinct && !(dateOnly && utc) ? all : new Set<number>();
+    step === 'midnight' ? every(columns, midnight) : step ? DATES.has(step) : daily(columns, clock);
+  const times = new Set<number>();
+  // A unit of a day or more writes several times of one date alike, whatever their offsets.
+  const byDate = dateOnly && (utc || step !== 'midnight');
+  if (distinct && !byDate) every(columns, t => !!times.add(t));
   const offsets = Array.from(times, t => [t, clock.offset(t)] as const);
   // A fold's two times share a wall time; their offsets tell them apart.
   const collide = (unit: number) =>
@@ -107,8 +115,7 @@ export function timeTitle(
   const unit = dateOnly ? DAY : width === 5 ? 6e4 : width === 8 ? 1e3 : 1;
   const walls = new Map<number, number>();
   let zoned = false;
-  // A unit of a day or more writes several times of one date alike, whatever their offsets.
-  if (!utc && !(dateOnly && step !== 'midnight'))
+  if (!utc && !byDate)
     for (const [t, offset] of offsets) {
       const wall = Math.floor((t + offset) / unit);
       zoned ||= (walls.get(wall) ?? offset) !== offset;
