@@ -2636,6 +2636,36 @@ test('scatterChart draws a dot of radius 4 at each row in row order, both axes l
   expect(isRed(el, 30, 70)).toBe(false);
 });
 
+test('scatterChart and plot() with dots() fit the same margins to dots at the corners', () => {
+  const data = [0, 10].flatMap(x => [0, 10].map(y => ({ x, y })));
+  const margins = (draw: (el: HTMLElement, onLayout: (l: Layout) => void) => unknown) => {
+    const onLayout = vi.fn<(l: Layout) => void>();
+    draw(host(), onLayout);
+    return onLayout.mock.lastCall![0].margin;
+  };
+  const props = {
+    data,
+    x: 'x',
+    y: 'y',
+    r: 32,
+    ...BOX,
+    ...DOMAINS,
+    margin: undefined,
+    legend: false,
+  } as const;
+  const easy = margins((el, onLayout) => scatterChart(el, { ...props, onLayout }));
+  const spec = scatterChart.spec(props);
+  const own = margins((el, onLayout) =>
+    plot(el, {
+      ...spec,
+      onLayout,
+      marks: [dots({ x: [0, 0, 10, 10], y: [0, 10, 0, 10], r: [32, 32, 32, 32], color: RED })],
+    }),
+  );
+  expect(own).toEqual(easy);
+  expect(Math.min(easy.top, easy.right, easy.bottom, easy.left)).toBeGreaterThanOrEqual(32);
+});
+
 test('scatterChart r: a number, a field or an accessor, per group with series; the constant column is kept', () => {
   const data = [
     { s: 'a', h: 2, w: 2, size: 2 },

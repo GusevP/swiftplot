@@ -190,6 +190,12 @@ export type Mark = {
    * width. Without it a point on the edge of the domain is cut in half.
    */
   overhang?: number;
+  /**
+   * How far the mark's rows reach from their places, for the whole domains the axes give, as the upper hulls of
+   * their edges: on x those below u 1, those above u 0, then the same on y. The margins the chart sizes grow to keep
+   * them whole.
+   */
+  reach?(x: Resolved, y: Resolved): Edge[][];
   /** CSS pixels the mark writes above the plot at a 12px font, which a top margin the chart sizes makes room for at its own size. */
   above?: number;
   /** A reveal uncovers the chart downwards when a mark asks for it; otherwise from the left. */
@@ -265,6 +271,8 @@ export type Axis = {
 };
 export type Margin = { top: number; right: number; bottom: number; left: number };
 export type Span = [number, number];
+/** A thing at fraction u of an axis, 0 at its low end, that reaches half CSS pixels to either side of its place. */
+export type Edge = { u: number; half: number };
 
 /** The geometry of a chart, for an app drawing its own nodes over it; each change gives a new one, never mutated. Pixels are CSS pixels relative to the chart. */
 export type Layout = {

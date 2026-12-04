@@ -1,4 +1,4 @@
-import type { Col, DotShape, Mark, View } from '../types.js';
+import type { Col, DotShape, Edge, Mark, View } from '../types.js';
 
 export type Common = {
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -19,6 +19,59 @@ export type Common = {
 };
 
 export type Built = Mark & { places: Col[] };
+
+/**
+ * The upper hull by u of the edges at us[i] reaching hs[i], of those with hs[i] above 0 and a u that passes keep:
+ * no other edge can be the first a margin cuts.
+ */
+export const hull = (us: ArrayLike<number>, hs: ArrayLike<number>, keep: (u: number) => boolean) => {
+  const ids: number[] = [];
+  let [a, c, ordered] = [-1, -1, true];
+  for (let i = 0; i < us.length; i++) {
+    const [u, h] = [us[i]!, hs[i]!];
+    if (!(h > 0) || !keep(u)) continue;
+    const last = ids.at(-1);
+    if (last !== undefined && (u < us[last]! || (u === us[last] && h < hs[last]!))) ordered = false;
+    ids.push(i);
+    if (a < 0 || u < us[a]! || (u === us[a] && h > hs[a]!)) a = i;
+    if (c < 0 || u > us[c]! || (u === us[c] && h > hs[c]!)) c = i;
+  }
+  const edge = (i: number): Edge => ({ u: us[i]!, half: hs[i]! });
+  // How far edge i is above the line from p to q, times its length.
+  const above = (p: number, q: number, i: number) =>
+    (us[q]! - us[p]!) * (hs[i]! - hs[p]!) - (hs[q]! - hs[p]!) * (us[i]! - us[p]!);
+  if (ordered) {
+    const h: number[] = [];
+    for (const i of ids) {
+      while (h.length > 1 && above(h.at(-2)!, i, h.at(-1)!) <= 0) h.pop();
+      h.push(i);
+    }
+    return h.map(edge);
+  }
+  // Quickhull, in order: the edge furthest above a chord is on the hull, and only those above its two new chords may be.
+  const out: Edge[] = [];
+  const todo: (number | [number, number, number[]])[] = a === c ? [a] : [c, [a, c, ids], a];
+  while (todo.length) {
+    const t = todo.pop()!;
+    if (typeof t === 'number') {
+      out.push(edge(t));
+      continue;
+    }
+    const [p, q, set] = t;
+    let [far, most] = [-1, 0];
+    for (const i of set) {
+      const d = above(p, q, i);
+      if (d > most) [far, most] = [i, d];
+    }
+    if (far >= 0)
+      todo.push([far, q, set.filter(i => above(far, q, i) > 0)], far, [
+        p,
+        far,
+        set.filter(i => above(p, far, i) > 0),
+      ]);
+  }
+  return out;
+};
 
 export const base = (type: string, o: Common, x: Col[], y: Col[], places: Col[]) =>
   ({

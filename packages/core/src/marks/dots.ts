@@ -1,6 +1,6 @@
 import { glLayer, program, rgba } from '../gl.js';
-import type { Col, DotShape, GlLayer, Mark, Prepared, View } from '../types.js';
-import { base, corners, GLYPHS } from './common.js';
+import type { Col, DotShape, GlLayer, Mark, Prepared, Resolved, View } from '../types.js';
+import { base, corners, GLYPHS, hull } from './common.js';
 import type { Common } from './common.js';
 import { Path } from '../blank.js';
 
@@ -191,6 +191,18 @@ export function dots(o: DotsOptions): Mark {
     ...base('dots', o, [x], [y], [x]),
     ...(unit && { swatch: { shape } }),
     overhang,
+    reach(wx, wy) {
+      const at = (v: number, { lo, hi }: Resolved) => (v - lo) / (hi - lo || 1);
+      const [us, vs, hs] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+      for (let i = 0; i < n; i++) {
+        const half = r[i]! + rim;
+        const u = (us[i] = at(x[i]!, wx));
+        const v = (vs[i] = at(y[i]!, wy));
+        hs[i] = r[i]! > 0 && half < Infinity && u >= 0 && u <= 1 && v >= 0 && v <= 1 ? half : 0;
+      }
+      // An edge at the far end binds no margin on its own side, and on a hull it would hide those below it.
+      return [us, vs].flatMap(p => [hull(p, hs, u => u < 1), hull(p, hs, u => u > 0)]);
+    },
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, theme, left, top, width, height } = view;
       // A point further out than twice the overhang cannot reach the area its mark is cut to.

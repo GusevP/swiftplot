@@ -63,7 +63,8 @@ import type {
   Options,
 } from '../src/index.js';
 import type { GlLayer, Span } from '../src/types.js';
-import { columns, span, turnAt, type Curve } from '../src/marks/common.js';
+import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
+import { most } from '../src/chart.js';
 import { scale } from '../src/scale.js';
 import { make } from '../src/scales/time.js';
 import { fontFrom, textWidth } from '../src/text.js';
@@ -6959,6 +6960,298 @@ test('points drawn by WebGL overhang the plot area as far as on the canvas', () 
   const el = host();
   plot(el, { ...frame, margin: { top: 10, right: 10, bottom: 10, left: 10 }, marks: [pile(30_000)] });
   expect(el.querySelectorAll('canvas')[1]!.style.clipPath).toBe('inset(7px)');
+});
+
+test('the margin a hull of edges needs is the one a walk over every edge finds', () => {
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let round = 0; round < 200; round++) {
+    const edges = Array.from({ length: 1 + Math.floor(random() * 40) }, () => ({
+      u: Math.round(random() * 20) / 20,
+      half: random() * 100,
+    }));
+    const left = (q: number) => (c: { u: number; half: number }) =>
+      c.u < 1 ? (c.half - c.u * q) / (1 - c.u) : 0;
+    const right = (q: number) => (c: { u: number; half: number }) =>
+      c.u > 0 ? (c.half - (1 - c.u) * q) / c.u : 0;
+    const ordered = [...edges].sort((p, q) => p.u - q.u || p.half - q.half);
+    for (const list of [edges, ordered]) {
+      const [us, hs] = [list.map(c => c.u), list.map(c => c.half)];
+      const sides = [hull(us, hs, u => u < 1), hull(us, hs, u => u > 0)];
+      for (const [i, of] of [left, right].entries())
+        for (const q of [-50, 0, 30, 150, 400]) {
+          const f = of(q);
+          const found = sides[i]!.length ? f(most(sides[i]!, f)!) : 0;
+          expect(Math.max(found, 0), `${round} ${q}`).toBeCloseTo(Math.max(0, ...edges.map(f)));
+        }
+    }
+  }
+});
+
+const fitted = (options: Partial<Options>) => {
+  const el = host();
+  let c!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    width: 300,
+    height: 300,
+    margin: undefined,
+    marks: [],
+    ...options,
+    use: [...(options.use ?? []), x => ((c = x), { destroy() {} })],
+  });
+  return { el, chart, c, shown: () => (el.firstElementChild as HTMLElement).style.visibility !== 'hidden' };
+};
+const cornered = (r: number, more: { ring?: number } = {}) =>
+  dots({ x: [0, 10, 0, 10], y: [0, 0, 1, 1], r: [r, r, r, r], color: RED, ...more });
+const isRed = ([r, g, , a]: number[]) => r! > 200 && g! < 60 && a! > 200;
+// The far edge of each corner dot on its two outer sides, d px out from its centre.
+const outerEdges = (c: Internals, d: number) =>
+  [
+    [0, 0, -1, 1],
+    [10, 0, 1, 1],
+    [0, 1, -1, -1],
+    [10, 1, 1, -1],
+  ].flatMap(([x, y, dx, dy]) => [
+    [c.xPx(x!) + dx! * d, c.yPx(y!)],
+    [c.xPx(x!), c.yPx(y!) + dy! * d],
+  ]);
+
+test('a dot of radius 32 at each corner of a fitted scatter is drawn whole, filled or ringed', () => {
+  for (const ring of [undefined, 4]) {
+    const { el, c } = fitted({ marks: [cornered(32, { ring })] });
+    for (const [x, y] of outerEdges(c, ring ? 33 : 30))
+      expect(isRed(pixel(el, x!, y!)), `${ring} at ${x}, ${y}`).toBe(true);
+    const { top, right, bottom, left } = c.margin();
+    expect(Math.min(top, right, bottom, left)).toBeGreaterThanOrEqual(32 + (ring ?? 0) / 2 - 1e-9);
+  }
+});
+
+test('dots drawn by WebGL at the corners of a fitted scatter are drawn whole', () => {
+  const n = 20_004;
+  const [x, y, r] = [new Float64Array(n).fill(5), new Float64Array(n).fill(0.5), new Float64Array(n).fill(1)];
+  x.set([0, 10, 0, 10]);
+  y.set([0, 0, 1, 1]);
+  r.set([32, 32, 32, 32]);
+  const { el, c } = fitted({ marks: [dots({ x, y, r, color: RED })] });
+  const layer = el.querySelectorAll('canvas')[1]!;
+  for (const [px, py] of outerEdges(c, 30)) {
+    expect(isRed(pixel(el, px!, py!, 1)), `${px}, ${py}`).toBe(true);
+    expect(pixel(el, px!, py!)[3]).toBe(0);
+  }
+  const inset = layer.style.clipPath.match(/[\d.]+(?=px)/g)!.map(Number);
+  const { top, right, bottom, left } = c.margin();
+  for (const [i, side] of [top, right, bottom, left].entries())
+    expect(inset[i]).toBeLessThanOrEqual(side - 32 + 1e-3);
+});
+
+test('a small dot at a corner and a large one in the middle leave the margins and the domain as they are', () => {
+  const middle = (r: number) =>
+    fitted({ marks: [dots({ x: [0, 5, 10], y: [0, 0.5, 1], r: [3, r, 3], color: RED })] }).c.margin();
+  expect(middle(32)).toEqual(middle(3));
+  const nice = (r: number) =>
+    fitted({ x: { domain: 'nice', label: '' }, y: { domain: 'nice', label: '' }, marks: [cornered(r)] }).c;
+  const [big, small] = [nice(32), nice(3)];
+  expect(big.domain()).toEqual(small.domain());
+  expect(big.margin()).not.toEqual(small.margin());
+});
+
+test('the margins dots take hold still while the view zooms and pans, by update and by gesture', async () => {
+  const { el, chart, c } = fitted({ marks: [cornered(32)], use: [zoom()] });
+  const margins = new Set([JSON.stringify(c.margin())]);
+  for (const x of [
+    [0, 5],
+    [2, 7],
+    [4.5, 5],
+    [9, 10],
+  ] as const) {
+    chart.update({ view: { x: [...x] } });
+    margins.add(JSON.stringify(c.margin()));
+  }
+  chart.update({ view: undefined });
+  wheel(el, 150, 150, -300, { ctrlKey: true });
+  await nextFrame();
+  drag(el, [150, 150], [100, 150]);
+  await nextFrame();
+  expect(c.view().x).not.toEqual([0, 10]);
+  margins.add(JSON.stringify(c.margin()));
+  expect(margins.size).toBe(1);
+});
+
+test('the margins dots take follow their marks, rings, shown series, domain and frame', () => {
+  const plain = fitted({ marks: [cornered(3)] }).c.margin();
+  const { chart, c } = fitted({ marks: [cornered(32)] });
+  const big = c.margin();
+  chart.update({ marks: [cornered(3)] });
+  expect(c.margin()).toEqual(plain);
+  chart.update({ marks: [cornered(32, { ring: 8 })] });
+  expect(c.margin().right).toBeCloseTo(big.right + 4);
+  chart.update({
+    marks: [dots({ x: [0, 10, 0, 10], y: [0, 0, 1, 1], r: [32, 32, 32, 32], color: RED, label: 'a' })],
+  });
+  expect(c.margin()).toEqual(big);
+  chart.update({ hidden: ['a'] });
+  expect(c.margin()).not.toEqual(big);
+  chart.update({ hidden: [] });
+  expect(c.margin()).toEqual(big);
+  chart.update({ x: { domain: [10, 0], label: '' } });
+  expect(c.margin()).toEqual(big);
+  chart.update({ x: { domain: [0, 20], label: '' } });
+  expect(c.margin().right).toBeLessThan(big.right);
+  const unit = fitted({
+    x: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [0, 1], y: [0, 1], r: [32, 32], color: RED })],
+  });
+  unit.chart.update({ frame: 'blank' });
+  expect(unit.c.margin()).toEqual({ top: 8, right: 8, bottom: 8, left: 8 });
+});
+
+test('dots on y2 move to y when y2 is left out, and fit its domain', () => {
+  const { chart, c } = fitted({
+    y2: { domain: [0, 100], label: '' },
+    marks: [dots({ x: [5, 5], y: [0, 100], r: [32, 32], color: RED, yAxis: 'y2' })],
+  });
+  expect(Math.min(c.margin().top, c.margin().bottom)).toBeGreaterThanOrEqual(32);
+  const onY = fitted({ marks: [dots({ x: [5, 5], y: [0, 100], r: [32, 32], color: RED })] }).c.margin();
+  chart.update({ y2: undefined });
+  expect(c.margin()).toEqual(onY);
+  expect(onY.top).toBeLessThan(32);
+});
+
+test('a side of margin that is given is kept exact while dots fit the others', () => {
+  const { el, c } = fitted({ margin: { left: 5 }, marks: [cornered(32)] });
+  expect(c.margin().left).toBe(5);
+  const outer = outerEdges(c, 30).filter((_, i) => i % 4 !== 0);
+  for (const [x, y] of outer) expect(isRed(pixel(el, x!, y!)), `${x}, ${y}`).toBe(true);
+});
+
+test('dots wider than the chart take at most half the plot the other margins leave, on each axis', () => {
+  const at = (r: number) => fitted({ width: 100, height: 100, marks: [cornered(r)] });
+  const plain = at(3).c.margin();
+  for (const r of [500, 1e300]) {
+    const { c, shown } = at(r);
+    const m = c.margin();
+    expect(shown(), String(r)).toBe(true);
+    expect(100 - m.left - m.right, String(r)).toBeCloseTo((100 - plain.left - plain.right) / 2);
+    expect(100 - m.top - m.bottom, String(r)).toBeCloseTo((100 - plain.top - plain.bottom) / 2);
+  }
+  expect(at(Infinity).c.margin()).toEqual(plain);
+});
+
+test('dots in a frame without axes leave its margins as they are', () => {
+  for (const frame of ['blank', 'polar'] as const)
+    expect(fitted({ frame, marks: [cornered(32)] }).c.margin(), frame).toEqual({
+      top: 8,
+      right: 8,
+      bottom: 8,
+      left: 8,
+    });
+});
+
+test('a large dot beside a given margin that leaves a sliver keeps the chart drawn, at mount and after a resize', () => {
+  for (const [margin, mark, size] of [
+    [{ left: 80 }, dots({ x: [10], y: [0.5], r: [40], color: RED }), 'width'],
+    [{ top: 60 }, dots({ x: [5], y: [0], r: [40], color: RED }), 'height'],
+  ] as const) {
+    const { chart, c, shown } = fitted({ width: 100, height: 100, margin, marks: [mark] });
+    for (const length of [100, 101]) {
+      chart.update({ [size]: length });
+      const m = c.margin();
+      expect(shown(), `${size} ${length}`).toBe(true);
+      expect(Math.min(c.size().width - m.left - m.right, c.size().height - m.top - m.bottom)).toBeGreaterThan(
+        0,
+      );
+    }
+  }
+});
+
+test('a dot outside a fixed domain moves no margin', () => {
+  const at = (r: number) =>
+    fitted({
+      marks: [dots({ x: [-1, 11, 5, 5], y: [0.5, 0.5, -0.1, 1.1], r: [r, r, r, r], color: RED })],
+    }).c.margin();
+  expect(at(40)).toEqual(at(3));
+});
+
+test('dots at 0.20, 0.70 and 0.97 of a 200 px plot with hidden axes are all uncut', () => {
+  const { c } = fitted({
+    width: 200,
+    height: 200,
+    x: { domain: [0, 1], label: '', hidden: true },
+    y: { domain: [0, 1], label: '', hidden: true },
+    marks: [dots({ x: [0.2, 0.7, 0.97], y: [0.5, 0.5, 0.5], r: [65, 75, 41], color: RED })],
+  });
+  for (const [u, r] of [
+    [0.2, 65],
+    [0.7, 75],
+    [0.97, 41],
+  ] as const) {
+    expect(c.xPx(u) - r, String(u)).toBeGreaterThanOrEqual(-1e-6);
+    expect(c.xPx(u) + r, String(u)).toBeLessThanOrEqual(200 + 1e-6);
+    expect(c.yPx(0.5) - r).toBeGreaterThanOrEqual(-1e-6);
+    expect(c.yPx(0.5) + r).toBeLessThanOrEqual(200 + 1e-6);
+  }
+});
+
+test("a dot at the domain's minimum beside a given left margin of 0 is cut on the left only", () => {
+  const big = fitted({ margin: { left: 0 }, marks: [dots({ x: [0], y: [0.5], r: [32], color: RED })] });
+  const small = fitted({ margin: { left: 0 }, marks: [dots({ x: [0], y: [0.5], r: [3], color: RED })] });
+  expect(big.c.margin()).toEqual(small.c.margin());
+  expect(isRed(pixel(big.el, big.c.xPx(0) + 30, big.c.yPx(0.5)))).toBe(true);
+  expect(isRed(pixel(big.el, big.c.xPx(0) + 1, big.c.yPx(0.5) - 30))).toBe(true);
+});
+
+test('200,000 dots are read once per data change, and a pan visits a few edges of their hull per query', () => {
+  const n = 200_000;
+  const x = Float64Array.from({ length: n }, (_, i) => (10 * i) / (n - 1));
+  const y = Float64Array.from({ length: n }, (_, i) => (i / (n - 1)) ** 3);
+  // Sizes that grow toward the right edge put every dot on the hull.
+  const sizes = {
+    even: new Float64Array(n).fill(20),
+    growing: Float64Array.from({ length: n }, (_, i) => 2 + 40 * Math.sqrt(i / (n - 1))),
+  };
+  for (const [name, r] of Object.entries(sizes)) {
+    const counted = { reads: 0, queries: 0, visits: 0 };
+    const mark = (sized = r) => {
+      const k = dots({ x, y, r: sized, color: RED });
+      const reach = k.reach!.bind(k);
+      k.reach = (wx, wy) => {
+        counted.reads++;
+        return reach(wx, wy).map(
+          h =>
+            new Proxy(h, {
+              get(t, p, receiver) {
+                if (p === 'length') counted.queries++;
+                else if (typeof p === 'string' && /^\d+$/.test(p)) counted.visits++;
+                return Reflect.get(t, p, receiver) as unknown;
+              },
+            }),
+        ) as ReturnType<typeof reach>;
+      };
+      return k;
+    };
+    const { chart, c } = fitted({
+      y: { domain: 'nice', label: '', fit: 'window' },
+      marks: [mark()],
+    });
+    expect(counted.reads, name).toBe(1);
+    const lefts = new Set([c.margin().left]);
+    Object.assign(counted, { queries: 0, visits: 0 });
+    for (const view of [
+      [0, 1],
+      [4, 6],
+      [8, 10],
+    ] as const) {
+      chart.update({ view: { x: [...view] } });
+      lefts.add(c.margin().left);
+    }
+    expect(counted.reads, name).toBe(1);
+    expect(lefts.size, name).toBeGreaterThan(1);
+    expect(counted.queries, name).toBeGreaterThan(0);
+    expect(counted.visits / counted.queries, name).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(n)) + 2);
+    chart.update({ marks: [mark(r.map(v => v + 1))] });
+    expect(counted.reads, name).toBe(2);
+  }
 });
 
 test('the nearest tooltip takes the colour of the node it names', () => {

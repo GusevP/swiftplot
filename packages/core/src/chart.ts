@@ -10,6 +10,7 @@ import { light, type Theme } from './theme.js';
 import type {
   Axis,
   Chart,
+  Edge,
   Feature,
   GlLayer,
   Hit,
@@ -65,6 +66,18 @@ type Lit = readonly [id: string | null, of: (k: Mark) => string | undefined];
 const groupOf = (k: Mark) => k.group;
 const isLit = (k: Mark, lit: Lit | null) => !!lit && !k.backdrop && lit[1](k) === lit[0];
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
+
+/** The edge of a hull with the largest f, which along a hull rises and then falls. */
+export const most = (cs: Edge[], f: (c: Edge) => number) => {
+  let lo = 0;
+  let hi = cs.length - 1;
+  while (lo < hi) {
+    const i = (lo + hi) >> 1;
+    if (f(cs[i]!) < f(cs[i + 1]!)) lo = i + 1;
+    else hi = i;
+  }
+  return cs[lo];
+};
 type YKey = 'y' | 'y2';
 type Key = 'x' | YKey;
 type Window = { x?: Span; y?: Span; y2?: Span };
@@ -806,6 +819,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return (s.oy - v * s.ky) / dpr;
   };
 
+  // The dots' reach on x and on y, from the whole domain so that it holds still under a window.
+  let reaches: [unknown[], Edge[][][]] = [[], []];
+  const reached = () => {
+    const key = [visible, o.frame, ...[wholes.x, wholes.y, ys2 && wholes.y2].flatMap(w => [w?.lo, w?.hi])];
+    if (key.every((v, i) => v === reaches[0][i])) return reaches[1];
+    const hulls = visible.flatMap(k => (k.reach && !bare(o) ? [k.reach(wholes.x, wholes[onAxis(k)]!)] : []));
+    return (reaches = [key, [0, 1, 2, 3].map(i => hulls.map(h => h[i]!))])[1];
+  };
   const layout = () => {
     const [xLabel, yLabel] = [titleOf(o, 'x'), titleOf(o, 'y')];
     const [deg, sin, cos] = turn();
@@ -844,7 +865,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const span = wx.hi - wx.lo || 1;
     // A rotated label reaches out on one side only, its length times the cosine. Its slot does not grow
     // with the labels, so an inner one can reach past the end tick: each tick binds at its own place.
-    type Edge = { u: number; half: number };
     const edges = (ts: { value: number; label: string }[], side: number): Edge[] =>
       ts.map(t => ({
         u: (t.value - wx.lo) / span,
@@ -852,29 +872,59 @@ export function plot(el: HTMLElement, options: Options): Chart {
           ? (deg * side > 0 ? font.width(t.label) * cos : 0) + line / 2
           : font.width(t.label) / 2 + 4 * s,
       }));
-    const leftOf = (c: Edge, right: number) => (c.u < 1 ? (c.half - c.u * (W - right)) / (1 - c.u) : 0);
-    const rightOf = (c: Edge, left: number) => (c.u > 0 ? W - (W - c.half - (1 - c.u) * left) / c.u : 0);
+    const leftOf = (c: Edge, right: number, w = W) =>
+      c.u < 1 ? (c.half - c.u * (w - right)) / (1 - c.u) : 0;
+    const rightOf = (c: Edge, left: number, w = W) =>
+      c.u > 0 ? w - (w - c.half - (1 - c.u) * left) / c.u : 0;
     const worst = (cs: Edge[], f: (c: Edge) => number) =>
       cs.reduce<Edge | undefined>((p, c) => (p && f(p) >= f(c) ? p : c), undefined);
+    const both = (a: Edge, b: Edge, w = W): Span => {
+      const p = a.half - a.u * w;
+      const q = (1 - b.u) * w - b.half;
+      return [(a.u * q - b.u * p) / (a.u - b.u), ((1 - a.u) * q - (1 - b.u) * p) / (a.u - b.u)];
+    };
+    // Dots bind as labels do, on both axes. A pass that binds one may cut another, so the passes repeat while a
+    // margin moves; what dots add stops at half the plot the other margins leave, which keeps a plot to draw.
+    const hold = (
+      w: number,
+      g: Span,
+      free: boolean[],
+      lows: Edge[][],
+      highs: Edge[][],
+      ls: Edge[] = [],
+      rs: Edge[] = [],
+    ): Span => {
+      const [a0, b0] = g;
+      const pick = (cs: Edge[], hulls: Edge[][], f: (c: Edge) => number) =>
+        worst([...cs, ...hulls.flatMap(h => most(h, f) ?? [])], f);
+      for (let pass = 0, was = ''; pass < (lows.length ? 8 : 1) && g.join() !== was; pass++) {
+        was = g.join();
+        let a = pick(ls, lows, c => leftOf(c, g[1], w));
+        if (free[0] && a) g[0] = Math.max(g[0], leftOf(a, g[1], w));
+        const b = pick(rs, highs, c => rightOf(c, g[0], w));
+        if (!free[1] || !b || b.u <= 0) continue;
+        g[1] = Math.max(g[1], rightOf(b, g[0], w));
+        a = pick(ls, lows, c => leftOf(c, g[1], w));
+        if (free[0] && a && a.u !== b.u && leftOf(a, g[1], w) > g[0]) g = both(a, b, w);
+      }
+      const grown = g[0] - a0 + g[1] - b0;
+      const room = lows.length ? Math.max(0, w - a0 - b0) / 2 : Infinity;
+      return grown > room ? [a0 + ((g[0] - a0) * room) / grown, b0 + ((g[1] - b0) * room) / grown] : g;
+    };
     const ls = edges(deg ? wx.ticks : wx.ticks.slice(0, 1), -1);
     const rs = edges(deg ? wx.ticks : wx.ticks.slice(-1), 1);
-    const [freeLeft, freeRight] = [given.left === undefined, given.right === undefined];
-    let a = worst(ls, c => leftOf(c, m.right));
-    const leftFor = (right: number) => (a ? leftOf(a, right) : 0);
-    if (freeLeft) m.left = Math.max(m.left, leftFor(m.right));
-    const b = worst(rs, c => rightOf(c, m.left));
-    if (freeRight && b && b.u > 0) {
-      m.right = Math.max(m.right, rightOf(b, m.left));
-      a = worst(ls, c => leftOf(c, m.right));
-      if (freeLeft && a && a.u !== b.u && leftFor(m.right) > m.left) {
-        const p = a.half - a.u * W;
-        const q = (1 - b.u) * W - b.half;
-        m.left = (a.u * q - b.u * p) / (a.u - b.u);
-        m.right = ((1 - a.u) * q - (1 - b.u) * p) / (a.u - b.u);
-      }
-    }
+    const free = [given.left === undefined, given.right === undefined];
+    const [xl, xh, yl, yh] = reached();
+    [m.left, m.right] = hold(W, hold(W, [m.left, m.right], free, [], [], ls, rs), free, xl!, xh!, ls, rs);
     if (given.top === undefined) m.top += visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0) * s;
     m.top += above?.(m.left, W - m.left - m.right) ?? 0;
+    [m.bottom, m.top] = hold(
+      H,
+      [m.bottom, m.top],
+      [given.bottom === undefined, given.top === undefined],
+      yl!,
+      yh!,
+    );
     const left = m.left * dpr;
     const top = m.top * dpr;
     const width = (W - m.left - m.right) * dpr;

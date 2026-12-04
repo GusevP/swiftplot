@@ -318,6 +318,16 @@ test('onLayout is called with the given size', () => {
   expect(onLayout.mock.calls[0]![0]).toMatchObject(SIZE);
 });
 
+test('dots wider than the chart lay out without a canvas, their margins finite and the plot kept', () => {
+  const onLayout = vi.fn();
+  const data = [0, 10].map(v => ({ x: v, y: v }));
+  scatterChart(host(), { ...SIZE, data, x: 'x', y: 'y', r: 400, onLayout });
+  const { margin, width, height } = onLayout.mock.lastCall![0];
+  for (const side of Object.values(margin)) expect(Number.isFinite(side)).toBe(true);
+  expect(width - margin.left - margin.right).toBeGreaterThan(0);
+  expect(height - margin.top - margin.bottom).toBeGreaterThan(0);
+});
+
 test('with CanvasRenderingContext2D but no context from getContext the chart is the same', () => {
   const seen = errors();
   vi.stubGlobal('CanvasRenderingContext2D', class {});
