@@ -55,21 +55,27 @@ function written(
   locale: Base['locale'],
 ) {
   if (typeof text !== 'function' && text !== 'value' && text !== 'share') return text;
-  const number = numbersIn(locale);
-  const share = percent(locale || undefined);
   const { nodes, totals } = picked;
+  if (text === 'value') {
+    const number = numbersIn(locale);
+    return Array.from(totals, v => formatTotal(v, { number, locale }));
+  }
+  const share = percent(locale || undefined);
   const firstOf = (sums: Float64Array) => sums.reduce((sum, s, i) => (column[i] ? sum : sum + s), 0);
   const first = firstOf(totals);
-  // A power of two scales exactly, so a sum past the largest number divides as it would unscaled.
-  const scaled = totalsOf(picked, 2 ** -64);
-  const ofScaled = firstOf(scaled);
+  let scaled: Float64Array | undefined;
+  let ofScaled = 0;
+  const ratio = (i: number) => {
+    if (Number.isFinite(first) && Number.isFinite(totals[i])) return totals[i]! / first;
+    if (!scaled) {
+      // A power of two scales exactly, so a sum past the largest number divides as it would unscaled.
+      scaled = totalsOf(picked, 2 ** -64);
+      ofScaled = firstOf(scaled);
+    }
+    return scaled[i]! / ofScaled;
+  };
   return nodes.map((name, i) => {
-    const part = !first
-      ? undefined
-      : Number.isFinite(first) && Number.isFinite(totals[i])
-        ? totals[i]! / first
-        : scaled[i]! / ofScaled;
-    if (text === 'value') return formatTotal(totals[i]!, { number, locale });
+    const part = first ? ratio(i) : undefined;
     if (text === 'share') return part === undefined ? '' : share(part);
     return text({ name, value: totals[i]!, share: part });
   });
