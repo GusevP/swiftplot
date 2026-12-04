@@ -262,7 +262,7 @@ on its bars, given as `text: { maximumFractionDigits: 0 }`, in the locale picked
 An easy chart's `xAxis.timeZone` takes the same IANA name: a date string with no offset is read as a time in that zone,
 and the ticks, the tooltip's title, the live region and the table are written in it, a bar chart's date categories too.
 The tooltip's title is a date with no time of day when the rows are daily, as rows sent as timestamps at some hour are:
-no two rows fall on one date in the zone, and they are either at one time of day there or a whole number of days apart;
+no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart;
 a single row counts too. Across a change of the clocks, 09:00 on each day is still daily, while 04:30Z on November 1
 and 2, 2026 both fall on November 1 in New York and keep their times. `xAxis.unit` decides it where given, `'day'`
 or coarser writing dates and `'hour'` or finer the time. [Dates in a chosen time zone](/examples/time-zone) switches both.

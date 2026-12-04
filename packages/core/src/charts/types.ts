@@ -43,7 +43,7 @@ export type XAxisProps = TurnedAxisProps & {
   utc?: boolean;
   /** An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws. */
   timeZone?: string;
-  /** Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two rows fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too. */
+  /** Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too. */
   unit?: TimeOptions['unit'];
   /** With `unit`, a tick every this many units. @default 1 */
   every?: number;
