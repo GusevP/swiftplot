@@ -14162,6 +14162,111 @@ test('compare keeps the previous rows after a newest time that falls in the spri
   expect(Array.from(then.y)).toEqual([2, 3, 4]);
 });
 
+/** Rows every step ms from from to to, each valued by its index, compared in New York. */
+const nyCompared = (from: string, to: string, step: number, days: number) => {
+  const data: { t: string; v: number }[] = [];
+  for (let t = Date.parse(from); t <= Date.parse(to); t += step)
+    data.push({ t: new Date(t).toISOString(), v: data.length });
+  const spec = lineChart.spec({
+    data,
+    x: 't',
+    y: 'v',
+    compare: { days },
+    xAxis: { timeZone: 'America/New_York' },
+  });
+  const [now, then] = linesOf(spec).map(m => optionsOf(m));
+  const wall = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/New_York',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  const walls = data.map(r => wall.format(Date.parse(r.t)));
+  return {
+    now: Array.from(now!.y),
+    was: Array.from(then!.y),
+    wasX: Array.from(then!.x),
+    index: (t: string) => data.findIndex(r => Date.parse(r.t) === Date.parse(t)),
+    /** The rows whose wall time is after lo and, given, not after hi. */
+    within: (lo: string, hi = '9') => walls.flatMap((w, i) => (w > lo && w <= hi ? [i] : [])),
+  };
+};
+
+test.each([
+  [
+    'newest at 02:00 the day after the spring gap',
+    '2024-03-09T05:00:00Z',
+    '2024-03-11T06:00:00Z',
+    36e5,
+    1,
+    '2024-03-11 02:00',
+  ],
+  [
+    'newest a day after the gap, cut on its first time',
+    '2024-03-09T05:00:00Z',
+    '2024-03-11T07:00:00Z',
+    18e5,
+    1,
+    '2024-03-11 03:00',
+  ],
+  [
+    'newest a day after the gap, cut just before it',
+    '2024-03-09T05:00:00Z',
+    '2024-03-11T05:30:00Z',
+    18e5,
+    1,
+    '2024-03-11 01:30',
+  ],
+  [
+    'newest whose 2 × days back is in the spring gap',
+    '2024-03-09T05:00:00Z',
+    '2024-03-14T06:30:00Z',
+    18e5,
+    2,
+    '2024-03-14 02:30',
+  ],
+  [
+    'newest in the repeated autumn hour',
+    '2024-11-01T04:00:00Z',
+    '2024-11-03T06:15:00Z',
+    9e5,
+    1,
+    '2024-11-03 01:15',
+  ],
+  [
+    'cut in the repeated autumn hour',
+    '2024-11-02T04:00:00Z',
+    '2024-11-04T06:15:00Z',
+    9e5,
+    1,
+    '2024-11-04 01:15',
+  ],
+])('compare puts a row by its wall time in exactly one period: %s', (_, from, to, step, days, newest) => {
+  const c = nyCompared(from, to, step, days);
+  const back = (n: number) => {
+    const [d, time] = newest.split(' ');
+    return `${new Date(Date.parse(d!) - n * days * DAY_MS).toISOString().slice(0, 10)} ${time}`;
+  };
+  expect(c.now).toEqual(c.within(back(1)));
+  expect([...c.was].sort((a, b) => a - b)).toEqual(c.within(back(2), back(1)));
+  expect(c.wasX.every((v, i) => !i || v >= c.wasX[i - 1]!)).toBe(true);
+});
+
+test('compare keeps the 03:00 row of the spring gap day in the current series when the newest row is 02:00 the day after', () => {
+  const c = nyCompared('2024-03-09T05:00:00Z', '2024-03-11T06:00:00Z', 36e5, 1);
+  expect(c.now[0]).toBe(c.index('2024-03-10T07:00:00Z'));
+  expect(c.now).toHaveLength(24);
+  expect(c.was).toEqual(Array.from({ length: 23 }, (_, i) => 3 + i));
+  expect(c.wasX[0]).toBe(Date.parse('2024-03-10T07:00:00Z'));
+});
+
+test('compare draws a previous row whose shifted time the spring gap skips after the newest one, at its forward time', () => {
+  const c = nyCompared('2024-03-08T05:00:00Z', '2024-03-10T07:00:00Z', 18e5, 1);
+  const skipped = c.index('2024-03-09T07:30:00Z');
+  expect(c.was).toContain(skipped);
+  expect(c.wasX.at(-1)).toBe(Date.parse('2024-03-10T07:30:00Z'));
+  expect(c.was.at(-1)).toBe(skipped);
+});
+
 test('a compared table sets each earlier row of a day beside the current row on its line, the tooltip the last two', () => {
   const rows = (was: number[], now: number[]) => [
     ...was.map(v => ({ date: '2024-01-01', v })),

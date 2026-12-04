@@ -173,22 +173,22 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
     return clock.instant(f);
   };
   const newest = x[x.length - 1]!;
-  const cut = shift(newest, -days);
-  const after = upTo(x, cut);
-  if (!after) return { ys: [s] };
+  // Both periods go by wall time: a bound taken as an instant moves with a skipped or repeated hour.
+  const wall = (v: number) => (daily ? v : v + clock.offset(v));
+  const end = wall(newest) - days * DAY;
+  const now: number[] = [];
   const kept: number[] = [];
   const at: number[] = [];
-  const wall = (v: number) => v + clock.offset(v);
-  // The spring gap moves a skipped shifted time forward, so the period a row is in goes by its own wall time.
-  const since = wall(cut) - days * DAY;
-  for (let i = upTo(x, cut - days * DAY - DAY); i < after; i++) {
-    const v = shift(x[i]!, days);
-    if (v > cut && v <= newest && (daily || wall(x[i]!) > since)) at[kept.push(i) - 1] = v;
+  for (let i = upTo(x, newest - 2 * days * DAY - 2 * DAY); i < x.length; i++) {
+    const w = wall(x[i]!);
+    if (w > end) now.push(i);
+    else if (w > end - days * DAY) at[kept.push(i) - 1] = shift(x[i]!, days);
   }
+  if (now.length === x.length) return { ys: [s] };
   const order = kept.map((_, j) => j).sort((a, b) => at[a]! - at[b]! || a - b);
   const pick = (c: Col) => Float64Array.from(order, j => c[kept[j]!]!);
-  const cutOf = (c: Col) => Float64Array.from({ length: c.length - after }, (_, i) => c[after + i]!);
-  const current: Series = { ...s, x: cutOf(x), rows: cutOf(s.rows), ...columns(s, cutOf) };
+  const nowOf = (c: Col) => Float64Array.from(now, i => c[i]!);
+  const current: Series = { ...s, x: nowOf(x), rows: nowOf(s.rows), ...columns(s, nowOf) };
   if (!kept.length) return { ys: [current] };
   return {
     ys: [
