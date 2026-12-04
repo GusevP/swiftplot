@@ -1193,10 +1193,24 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return visible.some(k => isLit(k, lit)) ? lit : null;
   };
 
-  const render = (reveal = 1) => {
-    const dim = o.dim ?? 1;
-    const lit = drawnFocus();
-    const only = drawnRow();
+  const lighting = () => [drawnFocus(), drawnRow(), hovered() ? undefined : chosen()] as const;
+  // While an ease of the dim runs: how far it is, 0 at full strength and 1 at `dim`; what was lit last is kept for its way back.
+  let shade: number | undefined;
+  let held: [Lit | null, typeof focusedRow] = [null, undefined];
+  let moved = false;
+  const unshade = () => {
+    if (shade === undefined) return;
+    shade = undefined;
+    if (drawable) render();
+  };
+
+  const render = (reveal = 1, settled = false) => {
+    let [lit, only, picked] = lighting();
+    const k = settled ? undefined : shade;
+    if (lit || only || picked) held = [lit, only];
+    else if (k) [lit, only] = held;
+    const [d, s] = [o.dim ?? 1, k ?? 1];
+    const dim = 1 - s + s * d;
     uncover(reveal, 1);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     grid();
@@ -1211,7 +1225,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
       draw();
       ctx.restore();
     };
-    const picked = hovered() ? undefined : chosen();
     const pick = (k: Mark, p: Prepared, rows: number[]) => {
       if (p.select) p.select(rows, view.theme.text);
       else if (k.oneShape) {
@@ -1354,7 +1367,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
       now?.mark === wasRow?.mark &&
       now?.row === wasRow?.row;
     if (same && (hovered() === wasHovered || !chosen())) return;
+    moved = true;
     if (drawable) paint('focus');
+    moved = false;
   };
 
   // In the marks' space, or with `stored` as o.view keeps it: in real values, a side not proposed as the app gave it.
@@ -1412,6 +1427,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
     onPaint(p) {
       painter = p;
     },
+    shade(k) {
+      shade = k;
+      const [lit, only, picked] = lighting();
+      return [(o.dim ?? 1) !== 1 && !!(lit || only || picked), moved];
+    },
     morph(t) {
       for (const p of morphs) p.morph!(t);
       return morphs.length > 0;
@@ -1426,6 +1446,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     hidden: () => hiddenIds,
     hide(ids) {
       if (sameIds(hiddenIds, ids)) return;
+      unshade();
       letGo();
       hiddenIds = [...ids];
       const relaid = reshow();
@@ -1846,6 +1867,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (hid) hiddenIds = [...(partial.hidden ?? [])];
       let data =
         !o.y2 !== !prev.y2 || (['x', 'y', 'y2'] as const).some(k => !sameAxis(axisOf(o, k), axisOf(prev, k)));
+      // A move or cross-fade starts from the picture on screen, so a dim on its way is put where it goes first.
+      if (data || hid) unshade();
       // A second axis that comes or goes moves marks from one axis to the other, so no extent scanned before holds.
       if (!o.y2 !== !prev.y2) {
         extents = {};
@@ -1870,6 +1893,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         });
 
         if (marks.length !== before.length || marks.some((k, i) => k !== before[i])) {
+          unshade();
           data = true;
           extents = {};
           everyLaid = undefined;
@@ -1903,7 +1927,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
         forget();
       }
       // Ticks are DOM and change at once, so a new window must not cross-fade with new marks.
-      const moved = (['x', 'y', 'y2'] as const).some(k => String(o.view?.[k]) !== String(prev.view?.[k]));
+      const shifted = (['x', 'y', 'y2'] as const).some(k => String(o.view?.[k]) !== String(prev.view?.[k]));
+      moved = (o.focused ?? null) !== (prev.focused ?? null);
       if (
         refresh(
           data,
@@ -1916,11 +1941,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
               ? 'focus'
               : undefined,
           restyled,
-          moved,
+          shifted,
         )
       )
         sync();
       else aim();
+      moved = false;
       if (refonted) reloaded();
       report();
     },
@@ -1930,7 +1956,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return overlay;
     },
   };
-  const capture = (quiet?: boolean) => (destroyed ? undefined : drawable && (quiet || render(), internals));
+  const capture = (quiet?: boolean) =>
+    destroyed ? undefined : drawable && (quiet || render(1, true), internals);
   captures.set(handle, capture).set(root, capture);
   return handle;
 }

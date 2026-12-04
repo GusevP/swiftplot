@@ -1,8 +1,11 @@
 /** Layers toBlob() leaves out of the picture: what follows the pointer or the keys, and controls. */
 export const unprinted = new WeakSet<Element>();
 
-/** Per chart, what puts back the frame an animation shows after toBlob() repaints the chart whole. */
-export const replays = new WeakMap<object, () => void>();
+/**
+ * Per chart, what puts back the frame an animation shows after toBlob() repaints the chart whole, and gives what
+ * paints the live frame again once the picture is taken, where the picture differs from it.
+ */
+export const replays = new WeakMap<object, () => (() => void) | undefined>();
 
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();

@@ -1039,3 +1039,41 @@ test('text in a bar spec writes the labels the chart function writes', () => {
   el.spec = { chart: 'bar', props };
   expect(inner(el).textContent).not.toContain('7');
 });
+
+test('the element eases the dim of a focus, as the chart function does', () => {
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],
+  });
+  onTestFinished(() => void vi.useRealTimers());
+  define({ line: lineChart });
+  const el = element();
+  const data = rows.map(r => ({ ...r, a: 1.25, b: 2.75 }));
+  const props = { ...base, data, animate: true, legend: false, yAxis: { domain: [0, 4] } };
+  el.spec = { chart: 'line', props };
+  vi.advanceTimersByTime(700);
+  const chart = captures.get(inner(el).firstElementChild!)!(true) as Internals;
+  const b = () => {
+    const copy = document.createElement('canvas').getContext('2d')!;
+    copy.drawImage(
+      canvasOf(el)!,
+      chart.xPx(1.5) * devicePixelRatio,
+      chart.yPx(2.75) * devicePixelRatio,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+    );
+    return copy.getImageData(0, 0, 1, 1).data[3]!;
+  };
+  const full = b();
+  el.spec = { chart: 'line', props: { ...props, focused: 'a' } };
+  expect(full).toBeGreaterThan(150);
+  expect(b()).toBe(full);
+  vi.advanceTimersByTime(60);
+  expect(b()).toBeGreaterThan(full * 0.3 + 10);
+  expect(b()).toBeLessThan(full - 10);
+  vi.advanceTimersByTime(150);
+  expect(Math.abs(b() - full * 0.3)).toBeLessThanOrEqual(1);
+});

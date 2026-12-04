@@ -14444,3 +14444,40 @@ test('hidden and focused take previous; compare, the data and the zone rebuild i
     expect(earlier()).not.toBe(was);
   }
 });
+
+test('an easy chart eases the dim of a focus by default, and with animate: false dims at once', () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],
+  });
+  const data = days(5, () => ({ api: 0.25, web: 0.55 }));
+  const shown = (animate?: boolean) => {
+    const el = host();
+    const props = {
+      data,
+      ...SIZE,
+      animate,
+      legend: false,
+      colors: [RED, BLUE],
+      yAxis: { domain: [0, 1] as [number, number] },
+    };
+    const c = lineChart(el, props);
+    vi.advanceTimersByTime(700);
+    const y = Math.round(internalsOf(c).yPx(0.55));
+    c.update({ ...props, focused: 'api' });
+    const web = () => {
+      return Math.max(...[-2, -1, 0, 1, 2].map(d => pixel(el, 50, y + d)[3]!));
+    };
+    const at = [web()];
+    vi.advanceTimersByTime(60);
+    at.push(web());
+    vi.advanceTimersByTime(150);
+    return [...at, web()];
+  };
+  const [first, partway, last] = shown();
+  expect(first).toBeGreaterThan(150);
+  expect(Math.abs(last! - first! * 0.3)).toBeLessThanOrEqual(1);
+  expect(partway).toBeGreaterThan(last! + 10);
+  expect(partway).toBeLessThan(first! - 10);
+  expect(shown(false)).toEqual([last, last, last]);
+});

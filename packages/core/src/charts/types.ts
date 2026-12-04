@@ -172,9 +172,15 @@ export type Base = {
   table?: boolean;
   /** The legend, which hides and shows series, or its options; shown with two or more series. @default true */
   legend?: boolean | LegendOptions;
-  /** Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes. @default true */
+  /**
+   * Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and
+   * the dim of a focus eases in and out. @default true
+   */
   animate?: boolean | AnimateOptions;
-  /** The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is. @default 0.3 */
+  /**
+   * The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms
+   * under `animate`; `false` leaves it as it is. @default 0.3
+   */
   dim?: number | false;
   /** Width in CSS pixels; the chart follows its container when it is left out. */
   width?: number;

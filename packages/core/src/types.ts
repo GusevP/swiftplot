@@ -371,7 +371,10 @@ export type Options = {
    * dates with English month names and a 24-hour clock.
    */
   locale?: string | readonly string[];
-  /** Opacity multiplier for every other group while one is focused. @default 1 */
+  /**
+   * Opacity multiplier for every other group while one is focused. Under animate() a change of focus eases to it over
+   * 150 ms, and back 50 ms after focus is lost; an update of `dim` itself is painted at once. @default 1
+   */
   dim?: number;
   /** `light` when left out. Replaced by another object, CSS variables are read again, and the chart is restyled if a colour changed. */
   theme?: Theme;
@@ -470,6 +473,12 @@ export type Internals = {
    * False, and nothing moves, unless every changed mark can morph and none was added or removed.
    */
   morph(t: number): boolean;
+  /**
+   * Sets how far the dim has come, 0 at full strength to 1 at `dim`, on what is lit or, while nothing is, on what was
+   * lit last; left out, the dim is where focus and selection put it, as without an ease. Gives whether they dim
+   * anything, and whether the paint under way is a change of focus: of the pointer's, the legend's or `focused`.
+   */
+  shade(k?: number): [dimmed: boolean, moved: boolean];
   /**
    * The outline, in CSS pixels, of what a reveal has uncovered at this progress: the plot from
    * the left or from the top, or in a polar frame swept round from twelve o'clock.

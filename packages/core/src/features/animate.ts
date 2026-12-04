@@ -4,6 +4,10 @@ import { replays, settles } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
 const REPAINT_BUDGET = 6;
+// The dim of a focus eases over this many ms; when focus is lost it waits first, so crossing a gap does not flicker.
+const EASE = 150;
+const WAIT = 50;
+const out = (t: number) => 1 - (1 - t) ** 3;
 
 export type AnimateOptions = {
   /** Milliseconds; nothing animates when it is 0 or not finite. @default 300 */
@@ -20,8 +24,10 @@ export type AnimateOptions = {
  * move to their new shape if every changed mark can (bars, row for row) and cross-fade otherwise.
  * The entrance and the cross-fade blend two pictures of the chart, so a frame costs the same
  * whatever the data size; a move repaints the chart each frame.
- * Nothing animates for a resize or a focus change, with reduced motion, in a hidden tab, or
- * while updates arrive less than `duration` ms apart; a tab hidden meanwhile ends the animation on its last frame.
+ * The dim of what a focus leaves out eases in over 150 ms, and out after a wait of 50 ms in which a focus that comes back
+ * changes nothing; another series focused meanwhile is lit at once. Nothing animates for a resize, with reduced motion,
+ * in a hidden tab, or while updates arrive less than `duration` ms apart, nor does a focus during the entrance or a move;
+ * a tab hidden meanwhile ends the animation on its last frame.
  * ponytail: marks on WebGL take part in the entrance, but swap at once when the data changes.
  */
 export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {}): Feature {
@@ -41,6 +47,58 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     let jump = () => {};
     let ended: Promise<void> | undefined;
     let end: (() => void) | undefined;
+    let draw: (reveal?: number) => void = () => {};
+    // How far the dim has come, as Internals.shade() takes it, and where its ease goes.
+    let k = 0;
+    let aim = 0;
+    let easing = 0;
+    let wait = 0;
+
+    const done = () => {
+      if (frame || easing || wait) return;
+      const settle = end;
+      ended = end = undefined;
+      settle?.();
+    };
+    const cancel = () => {
+      win.cancelAnimationFrame(easing);
+      win.clearTimeout(wait);
+      easing = wait = 0;
+    };
+    const land = () => {
+      cancel();
+      k = +chart.shade()[0];
+    };
+    const finish = () => {
+      land();
+      try {
+        draw();
+      } finally {
+        done();
+      }
+    };
+    const ease = () => {
+      wait = 0;
+      const [start, from] = [win.performance.now(), k];
+      const tick = (now: number) => {
+        easing = 0;
+        const t = motion.matches ? 1 : Math.min(1, Math.max(0, (now - start) / EASE));
+        if (t < 1) chart.shade((k = from + (aim - from) * out(t)));
+        else land();
+        const began = win.performance.now();
+        try {
+          draw();
+        } catch (e) {
+          land();
+          done();
+          throw e;
+        }
+        if (t === 1) done();
+        else if (win.performance.now() - began < REPAINT_BUDGET) easing = win.requestAnimationFrame(tick);
+        else finish();
+      };
+      easing = win.requestAnimationFrame(tick);
+    };
 
     const keep = (picture: OffscreenCanvas) => {
       picture.width = canvas.width;
@@ -53,12 +111,10 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       entering = false;
       shown = undefined;
       from.width = to.width = 0;
-      const settle = end;
-      ended = end = undefined;
       try {
         chart.morph(1);
       } finally {
-        settle?.();
+        done();
       }
     };
     const run = (step: (t: number) => void, drawn = false) => {
@@ -70,7 +126,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       const tick = (now: number) => {
         const t = motion.matches ? 1 : Math.min(1, Math.max(0, (now - start) / duration));
         try {
-          show(1 - (1 - t) ** 3);
+          show(out(t));
         } catch (e) {
           // The frame's own error is the one reported; the last frame is put up only if it draws.
           if (t < 1)
@@ -114,14 +170,35 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       ctx.drawImage(to, 0, 0);
     });
 
-    replays.set(chart, () => shown?.());
-    settles.set(chart, () => (frame ? (ended ??= new Promise(r => (end = r))) : undefined));
+    // An ease is printed where it goes, which is what the capture paints; the live frame is painted again after.
+    replays.set(chart, () => (shown?.(), easing || wait ? draw : undefined));
+    settles.set(chart, () => (frame || easing || wait ? (ended ??= new Promise(r => (end = r))) : undefined));
     // A hidden tab runs no frames, so what waits on the end would wait until the tab is shown.
     const hide = () => {
-      if (chart.doc.hidden && frame) jump();
+      if (!chart.doc.hidden) return;
+      if (frame) jump();
+      if (easing || wait) finish();
     };
     chart.doc.addEventListener('visibilitychange', hide);
-    chart.onPaint((draw, why) => {
+    chart.onPaint((paint, why) => {
+      draw = paint;
+      const fading = !!(easing || wait);
+      const [lit, moved] = chart.shade(fading ? k : undefined);
+      const goal = +lit;
+      // A resize, another series lit, or a selection that keeps the dim: the ease goes on.
+      if (why !== 'data' && fading && goal === aim) return paint();
+      if (moved && why === 'focus' && goal !== k && !frame && !chart.doc.hidden && !motion.matches) {
+        cancel();
+        aim = goal;
+        chart.shade(k);
+        paint();
+        if (goal) ease();
+        else wait = win.setTimeout(ease, WAIT);
+        return;
+      }
+      cancel();
+      if (fading) chart.shade();
+      k = goal;
       // A focus change lands while the entrance runs: it goes into both pictures, which may have a new layout.
       if (why === 'focus' && entering && shown) {
         draw(0);
@@ -155,6 +232,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
 
     return {
       destroy() {
+        cancel();
         stop();
         chart.doc.removeEventListener('visibilitychange', hide);
       },

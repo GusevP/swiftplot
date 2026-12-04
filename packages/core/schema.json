@@ -703,7 +703,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -725,7 +725,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -2208,7 +2208,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -2230,7 +2230,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -3563,7 +3563,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -3585,7 +3585,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -5112,7 +5112,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -5134,7 +5134,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -6113,7 +6113,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6135,7 +6135,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -6414,7 +6414,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6436,7 +6436,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -6694,7 +6694,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6716,7 +6716,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -6932,7 +6932,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6954,7 +6954,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -7277,7 +7277,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -7299,7 +7299,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -7770,7 +7770,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -7792,7 +7792,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -8178,7 +8178,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -8200,7 +8200,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -9074,7 +9074,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -9096,7 +9096,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -10047,7 +10047,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -10069,7 +10069,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -10702,7 +10702,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -10724,7 +10724,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -10983,7 +10983,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -11005,7 +11005,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -11209,7 +11209,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -11231,7 +11231,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false

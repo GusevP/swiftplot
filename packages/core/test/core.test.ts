@@ -5296,6 +5296,7 @@ test('the WebGL layer dims with the rest when a slice is picked out, and is swep
   expect(pixel(el, x, y, 1)).toEqual([0, 255, 0, 255]);
   const right = [...el.querySelectorAll('span')].find(s => s.textContent === 'right')!;
   right.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+  vi.advanceTimersByTime(200);
   expect(pixel(el, x, y, 1)[3]).toBeLessThan(100);
 });
 
@@ -20081,4 +20082,403 @@ test('a hit line answers onHover and the nearest tooltip on plot(), and its rows
   expect(ringAt(el)).toEqual([expect.closeTo(100, 1), expect.closeTo(40, 1)]);
   viewData(el).click();
   expect(dataOf(el)!.body).toEqual([['L 0 0.2'], ['L 5 0.8'], ['L 10 0.2']]);
+});
+
+const easeClock = () =>
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],
+  });
+/** A chart at dim 0.3 under animate(), past its entrance. */
+const eased = (options: Partial<Options>, use: Options['use'] & {} = []) => {
+  easeClock();
+  const el = host();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    marks: [],
+    dim: 0.3,
+    ...options,
+    use: [animate({ duration: 600 }), grab(c => (internals = c)), ...use],
+  });
+  vi.advanceTimersByTime(700);
+  const alpha = (y: number, x = 50) => pixel(el, x, internals.yPx(y))[3]!;
+  return { el, chart, internals, alpha };
+};
+const ABC = { marks: [series('A', 0.25), series('B', 0.55, BLUE), series('C', 0.85, GREEN)] };
+const partway = (alpha: number) => alpha > 80 && alpha < 250;
+
+test.each([
+  ['the canvas', 1, 0],
+  ['WebGL', 15_000, 1],
+])(
+  'on %s the dim eases in over 150 ms, and back after 50 ms with the focused series on top until it ends',
+  (_, n, nth) => {
+    const { el, internals } = eased({ marks: seriesAB('label', n) });
+    const [a, b, both] = [20, 80, 50].map(x => () => pixel(el, x, 45, nth)) as [
+      () => number[],
+      () => number[],
+      () => number[],
+    ];
+    expect(el.querySelectorAll('canvas').length).toBe(nth + 1);
+    internals.focus('A');
+    expect([a(), b(), both()]).toEqual([RED_PIXEL, BLUE_PIXEL, RED_PIXEL]);
+    vi.advanceTimersByTime(60);
+    expect(partway(b()[3]!)).toBe(true);
+    expect(both()).toEqual(RED_PIXEL);
+    vi.advanceTimersByTime(100);
+    expect(b()[3]).toBeCloseTo(77, -0.5);
+    internals.focus(null);
+    vi.advanceTimersByTime(40);
+    expect(b()[3]).toBeCloseTo(77, -0.5);
+    vi.advanceTimersByTime(70);
+    expect(partway(b()[3]!)).toBe(true);
+    expect([a(), both()]).toEqual([RED_PIXEL, RED_PIXEL]);
+    vi.advanceTimersByTime(120);
+    expect([a(), b(), both()]).toEqual([RED_PIXEL, BLUE_PIXEL, BLUE_PIXEL]);
+  },
+);
+
+test('focus moved to another series mid-ease lights it at once, and the third series does not jump', () => {
+  const { internals, alpha } = eased(ABC);
+  internals.focus('A');
+  vi.advanceTimersByTime(60);
+  const c = alpha(0.85);
+  expect(partway(c)).toBe(true);
+  internals.focus('B');
+  expect([alpha(0.25), alpha(0.55), alpha(0.85)]).toEqual([c, 255, c]);
+  vi.advanceTimersByTime(100);
+  expect([alpha(0.25), alpha(0.55), alpha(0.85)]).toEqual([77, 255, 77]);
+});
+
+test('focus lost and back within the wait changes no pixel, and lost for 50 ms starts the way back', () => {
+  const { el, internals, alpha } = eased(ABC);
+  internals.focus('A');
+  vi.advanceTimersByTime(200);
+  const held = imageOf(el);
+  internals.focus(null);
+  for (let i = 0; i < 3; i++) {
+    expect(sameImage(imageOf(el), held)).toBe(true);
+    vi.advanceTimersByTime(16);
+  }
+  internals.focus('A');
+  expect(sameImage(imageOf(el), held)).toBe(true);
+  vi.advanceTimersByTime(300);
+  expect(sameImage(imageOf(el), held)).toBe(true);
+  internals.focus(null);
+  vi.advanceTimersByTime(49);
+  expect(alpha(0.55)).toBe(77);
+  vi.advanceTimersByTime(40);
+  expect(partway(alpha(0.55))).toBe(true);
+});
+
+test('a focused row, the focused prop and the legend focus ease too', () => {
+  const rows = eased({
+    marks: [bar({ x1: [0, 4, 8], x2: [2, 6, 10], y: [1, 1, 1], color: RED, label: 'only' })],
+  });
+  rows.internals.focus(null, { mark: rows.internals.marks()[0]!, row: 1 });
+  vi.advanceTimersByTime(60);
+  expect(partway(rows.alpha(0.25, 10))).toBe(true);
+  expect(rows.alpha(0.25, 50)).toBe(255);
+  vi.advanceTimersByTime(100);
+  expect(rows.alpha(0.25, 10)).toBe(77);
+
+  const prop = eased(ABC);
+  prop.chart.update({ focused: 'A' });
+  expect(prop.alpha(0.55)).toBe(255);
+  vi.advanceTimersByTime(60);
+  expect(partway(prop.alpha(0.55))).toBe(true);
+  vi.advanceTimersByTime(100);
+  expect(prop.alpha(0.55)).toBe(77);
+
+  const keyed = eased(ABC, [legend()]);
+  const entry = [...keyed.el.querySelectorAll('span')].find(s => s.textContent === 'A')!;
+  entry.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+  vi.advanceTimersByTime(60);
+  expect(partway(keyed.alpha(0.55))).toBe(true);
+  vi.advanceTimersByTime(100);
+  expect(keyed.alpha(0.55)).toBe(77);
+});
+
+test('a first paint with focused given is dimmed at once, and a focus during the entrance switches at once', async () => {
+  easeClock();
+  let internals!: Internals;
+  const given = host();
+  plot(given, { ...frame, dim: 0.3, focused: 'A', ...ABC, use: [animate({ duration: 600 })] });
+  vi.advanceTimersByTime(100);
+  expect(pixel(given, 5, 45)[3]).toBe(77);
+
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    ...ABC,
+    use: [animate({ duration: 600 }), grab(c => (internals = c))],
+  });
+  vi.advanceTimersByTime(100);
+  internals.focus('A');
+  expect(pixel(el, 5, 45)[3]).toBe(77);
+  const wait = settling(chart);
+  await vi.advanceTimersByTimeAsync(450);
+  expect(wait.settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(wait.settled).toBe(true);
+  expect(pixel(el, 50, 45)[3]).toBe(77);
+});
+
+test('an update of selected or of dim alone is painted at once, as is what a selection or focused shows once hover leaves', () => {
+  const dimmed = eased(ABC);
+  dimmed.internals.focus('A');
+  vi.advanceTimersByTime(200);
+  dimmed.chart.update({ dim: 0.6 });
+  expect(dimmed.alpha(0.55)).toBe(153);
+
+  const tip = tooltip({ mode: 'nearest', text: label => label });
+  const picked = eased({ marks: twoBars() }, [tip]);
+  const alphas = () => [5, 45, 65, 85].map(x => pixel(picked.el, x, 75)[3]! > 200);
+  picked.chart.update({ selected: [{ id: 'a', rows: [2] }] });
+  expect(alphas()).toEqual([false, true, false, false]);
+  hover(picked.el, 65, 75);
+  vi.advanceTimersByTime(200);
+  expect(alphas()).toEqual([false, false, true, true]);
+  leave(picked.el);
+  expect(alphas()).toEqual([false, true, false, false]);
+  vi.advanceTimersByTime(300);
+  expect(alphas()).toEqual([false, true, false, false]);
+  picked.chart.update({ selected: [] });
+  expect(alphas()).toEqual([true, true, true, true]);
+
+  const held = eased({ ...ABC, focused: 'A' });
+  held.internals.focus('B');
+  vi.advanceTimersByTime(200);
+  held.internals.focus(null);
+  expect([held.alpha(0.25), held.alpha(0.55)]).toEqual([255, 77]);
+  vi.advanceTimersByTime(300);
+  expect([held.alpha(0.25), held.alpha(0.55)]).toEqual([255, 77]);
+});
+
+test('with reduced motion, in a hidden tab, with dim 1, and without animate() the dim is final at once', () => {
+  const real = window.matchMedia.bind(window);
+  const media = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation(q =>
+      q.includes('reduced-motion')
+        ? ({ matches: true, addEventListener() {}, removeEventListener() {} } as never)
+        : real(q),
+    );
+  const still = eased(ABC);
+  still.internals.focus('A');
+  expect(still.alpha(0.55)).toBe(77);
+  media.mockRestore();
+
+  const hidden = eased(ABC);
+  Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  onTestFinished(() => void delete (document as { hidden?: boolean }).hidden);
+  hidden.internals.focus('A');
+  expect(hidden.alpha(0.55)).toBe(77);
+  delete (document as { hidden?: boolean }).hidden;
+
+  const plain = eased({ ...ABC, dim: 1 });
+  plain.internals.focus('A');
+  expect(plain.alpha(0.55)).toBe(255);
+  expect(vi.getTimerCount()).toBe(0);
+
+  const el = host();
+  let internals!: Internals;
+  plot(el, { ...frame, dim: 0.3, ...ABC, use: [grab(c => (internals = c))] });
+  internals.focus('A');
+  expect(pixel(el, 50, 45)[3]).toBe(77);
+});
+
+test('whenSettled waits for the ease, and for the wait before the way back, and not for a focus back within it', async () => {
+  const { chart, internals, alpha } = eased(ABC);
+  internals.focus('A');
+  const into = settling(chart);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(into.settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(80);
+  expect(into.settled).toBe(true);
+
+  internals.focus(null);
+  const back = settling(chart);
+  await vi.advanceTimersByTimeAsync(150);
+  expect(back.settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(back.settled).toBe(true);
+  expect(alpha(0.55)).toBe(255);
+
+  internals.focus('A');
+  await vi.advanceTimersByTimeAsync(200);
+  internals.focus(null);
+  const returned = settling(chart);
+  await vi.advanceTimersByTimeAsync(20);
+  internals.focus('A');
+  await vi.advanceTimersByTimeAsync(1);
+  expect(returned.settled).toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('toBlob prints the dim where it goes and leaves the live canvas as it was, also when it fails', async () => {
+  const { el, chart, internals, alpha } = eased(ABC);
+  const settled = host();
+  const blue = async () => (await decode(await toBlob(chart, { scale: 1 }))).at(50, 45);
+  plot(settled, { ...frame, dim: 0.3, focused: 'A', ...ABC });
+  internals.focus('A');
+  vi.advanceTimersByTime(60);
+  const easing = imageOf(el);
+  const dimmed = (
+    await decode(await toBlob(plot(host(), { ...frame, dim: 0.3, focused: 'A', ...ABC }), { scale: 1 }))
+  ).at(50, 45);
+  expect(await blue()).toEqual(dimmed);
+  expect(sameImage(imageOf(el), easing)).toBe(true);
+  await expect(toBlob(chart, { scale: 1e6 })).rejects.toThrow('the picture would be');
+  expect(sameImage(imageOf(el), easing)).toBe(true);
+  const was = alpha(0.55);
+  vi.advanceTimersByTime(16);
+  expect(alpha(0.55)).toBeLessThan(was);
+  expect(partway(alpha(0.55))).toBe(true);
+  vi.advanceTimersByTime(200);
+
+  internals.focus(null);
+  vi.advanceTimersByTime(20);
+  const waiting = imageOf(el);
+  expect(await blue()).toEqual(BLUE_PIXEL);
+  expect(sameImage(imageOf(el), waiting)).toBe(true);
+  vi.advanceTimersByTime(300);
+  expect(alpha(0.55)).toBe(255);
+});
+
+test('a bar update mid-ease moves its bars at the settled dim, and whenSettled waits for the move', async () => {
+  const pair = (top: number) => [
+    bar({ x1: [1], x2: [3], y1: [0], y2: [0.4], color: RED, label: 'A' }),
+    bar({ x1: [6], x2: [8], y1: [0], y2: [top], color: BLUE, label: 'B' }),
+  ];
+  const { chart, internals, alpha } = eased({ marks: pair(0.4) });
+  internals.focus('A');
+  vi.advanceTimersByTime(60);
+  expect(partway(alpha(0.2, 70))).toBe(true);
+  chart.update({ marks: pair(0.8) });
+  expect(alpha(0.2, 70)).toBe(77);
+  const wait = settling(chart);
+  await vi.advanceTimersByTimeAsync(150);
+  expect([alpha(0.45, 70), alpha(0.7, 70)]).toEqual([77, 0]);
+  expect(wait.settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(wait.settled).toBe(true);
+  expect([alpha(0.7, 70), alpha(0.2, 20)]).toEqual([77, 255]);
+});
+
+test('a resize mid-ease with focused held leaves the ease running', () => {
+  const { chart, alpha } = eased(ABC);
+  chart.update({ focused: 'A' });
+  vi.advanceTimersByTime(60);
+  const was = alpha(0.55);
+  chart.update({ width: 120 });
+  expect(alpha(0.55)).toBe(was);
+  vi.advanceTimersByTime(16);
+  expect(partway(alpha(0.55))).toBe(true);
+  expect(alpha(0.55)).toBeLessThan(was);
+  vi.advanceTimersByTime(150);
+  expect(alpha(0.55)).toBe(77);
+});
+
+test('a line update mid-ease cross-fades pictures at the settled dim, and toBlob during it prints none half dimmed', async () => {
+  const { chart, internals, alpha } = eased(ABC);
+  internals.focus('A');
+  vi.advanceTimersByTime(60);
+  chart.update({ marks: [series('A', 0.25), series('B', 0.55, BLUE), series('C', 0.95, GREEN)] });
+  expect(alpha(0.55)).toBe(77);
+  vi.advanceTimersByTime(100);
+  expect(alpha(0.55)).toBeCloseTo(77, -0.5);
+  expect(alpha(0.25)).toBe(255);
+  const still = plot(host(), { ...frame, dim: 0.3, focused: 'A', ...ABC });
+  const [png, want] = await Promise.all([chart, still].map(async c => decode(await toBlob(c, { scale: 1 }))));
+  expect(png!.at(50, 45)).toEqual(want!.at(50, 45));
+  expect(png!.at(50, 75)).toEqual(want!.at(50, 75));
+});
+
+test('hiding the tab during the wait or the ease ends it and resolves whenSettled', async () => {
+  for (const after of [20, 100]) {
+    const { chart, internals, alpha } = eased(ABC);
+    internals.focus('A');
+    vi.advanceTimersByTime(200);
+    internals.focus(null);
+    vi.advanceTimersByTime(after);
+    const wait = settling(chart);
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete (document as { hidden?: boolean }).hidden;
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wait.settled).toBe(true);
+    expect(alpha(0.55)).toBe(255);
+    chart.destroy();
+  }
+});
+
+test('no frame is asked for once the ease ends, or once the chart is destroyed mid-ease, and a slow repaint ends it', () => {
+  const { internals } = eased(ABC);
+  internals.focus('A');
+  vi.advanceTimersByTime(200);
+  expect(vi.getTimerCount()).toBe(0);
+  for (const [lost, after] of [
+    [false, 60],
+    [true, 20],
+    [true, 100],
+  ] as const) {
+    const { chart, internals: other } = eased(ABC);
+    other.focus('A');
+    if (lost) {
+      vi.advanceTimersByTime(200);
+      other.focus(null);
+    }
+    vi.advanceTimersByTime(after);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    chart.destroy();
+    expect(vi.getTimerCount(), `${lost} ${after}`).toBe(0);
+  }
+
+  let slow = false;
+  const lag: Mark = {
+    type: 'lag',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => ({ paint: () => void (slow && vi.advanceTimersByTime(10)) }),
+  };
+  const { alpha, internals: lagging } = eased({ marks: [...ABC.marks, lag] });
+  lagging.focus('A');
+  slow = true;
+  vi.advanceTimersByTime(16);
+  slow = false;
+  expect(alpha(0.55)).toBe(77);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test('the dim a mark is painted at is exactly dim once settled, with or without animate()', () => {
+  for (const use of [[], [animate({ duration: 600 })]]) {
+    easeClock();
+    const seen: number[] = [];
+    const probe: Mark = {
+      type: 'probe',
+      color: RED,
+      label: 'probe',
+      options: {},
+      points: 0,
+      channels: { x: [], y: [] },
+      places: [],
+      prepare: () => ({ paint: (s: number) => void seen.push(s) }),
+    };
+    let internals!: Internals;
+    plot(host(), {
+      ...frame,
+      dim: 0.3,
+      marks: [series('A', 0.25), probe],
+      use: [...use, grab(c => (internals = c))],
+    });
+    vi.advanceTimersByTime(700);
+    internals.focus('A');
+    vi.advanceTimersByTime(200);
+    expect(seen.at(-1)).toBe(0.3);
+  }
 });

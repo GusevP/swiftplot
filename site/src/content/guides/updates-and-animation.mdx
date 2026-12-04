@@ -103,6 +103,8 @@ left, round the clock in a polar frame, or from the top for a funnel; `enter: 'f
 data changes, bars move to their new values row for row, but only if every mark that changed is a bar, none was added
 or removed, and the chart repaints fast enough. Otherwise the whole chart cross-fades, bars included.
 
+When a series is focused, by the pointer, the legend or `focused`, the others fade to `dim` over 150 ms; when focus
+leaves, the chart waits 50 ms and fades them back, so a pointer crossing the gap between two bars does not flicker.
 Nothing animates for a resize, with reduced motion, in a hidden tab, or while updates arrive less than `duration` ms
 apart, and an entrance under way when the tab is hidden ends on its last frame. Marks drawn with WebGL, which large data
 switches to, take part in the first paint but change at once on an update. `await whenSettled(chart)` waits until the
