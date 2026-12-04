@@ -128,6 +128,9 @@ test('llms-full.txt has the props of 0.10 in the props tables and a recipe each 
   const sankey = props.split('\n').find(row => row.startsWith('| `sankeyChart` |'));
   for (const name of ['order', 'labels', "'share'"]) expect(sankey).toContain(`\`${name}\``);
   expect(props.split('\n').find(row => row.startsWith('| `pieChart` |'))).toContain("'outside'");
+  const marks = full.split('Marks, each with its smallest call:')[1]!.split('```')[1]!.split('\n');
+  expect(marks.find(line => line.startsWith('arcs('))).toContain('outside: true');
+  expect(marks.find(line => line.startsWith('sankey('))).toContain('text: a string per node');
 });
 
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {

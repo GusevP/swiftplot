@@ -818,11 +818,11 @@ errorBars({ x, y1, y2, color })                        // point: the observation
 box({ x, ...fiveNumbers(groups), color })
 candlestick({ x, open, high, low, close, color, up, down, width? })   // up: close >= open
 heatmap({ values, columns })                           // color: sequential({ stops })
-arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it; stroke, strokeWidth
+arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it; stroke, strokeWidth; outside: true for names outside on leader lines
 radar({ axes, series: [{ values, color, label }] })    // returns several marks: spread it
 radialBars({ values, max, colors, labels })            // frame: 'polar'
 funnel({ values, colors, labels })                     // frame: 'blank'
-sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]; order: node names, top first
+sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]; order: node names, top first; text: a string per node
 treemap({ ...fromTree(tree), colors })                 // frame: 'blank'; tree: { name, value?, children? }
 sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
 rule({ y: 50, color })                                 // a reference line; or { x }
