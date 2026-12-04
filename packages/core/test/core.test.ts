@@ -20389,6 +20389,38 @@ test('toBlob prints the dim where it goes and leaves the live canvas as it was, 
   expect(alpha(0.55)).toBe(255);
 });
 
+test('toBlob whose capture paint throws rejects and leaves the live canvas as it was, easing or waiting', async () => {
+  let breaks = 0;
+  const failing: Mark = {
+    type: 'failing',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => ({
+      paint: () => {
+        if (breaks && breaks--) throw new Error('paint failed');
+      },
+    }),
+  };
+  const { el, chart, internals } = eased({ marks: [...ABC.marks, failing] });
+  const check = async () => {
+    const live = imageOf(el);
+    breaks = 1;
+    await expect(toBlob(chart, { scale: 1 })).rejects.toThrow('paint failed');
+    expect(breaks).toBe(0);
+    expect(sameImage(imageOf(el), live)).toBe(true);
+  };
+  internals.focus('A');
+  vi.advanceTimersByTime(60);
+  await check();
+  vi.advanceTimersByTime(200);
+  internals.focus(null);
+  vi.advanceTimersByTime(20);
+  await check();
+});
+
 test('a bar update mid-ease moves its bars at the settled dim, and whenSettled waits for the move', async () => {
   const pair = (top: number) => [
     bar({ x1: [1], x2: [3], y1: [0], y2: [0.4], color: RED, label: 'A' }),

@@ -125,9 +125,14 @@ export async function toBlob(
   const { scale, background } = options;
   if (scale !== undefined && !(Number.isFinite(scale) && scale > 0))
     fail(`scale must be a finite number above 0, not ${scale}`);
-  const chart = chartOf(capture, 'toBlob');
-  const live = replays.get(chart)?.();
+  const chart = chartOf(capture, 'toBlob', true);
+  let live: (() => void) | undefined;
   try {
+    try {
+      capture!();
+    } finally {
+      live = replays.get(chart)?.();
+    }
     const { root, win } = chart;
     const { width: W, height: H } = chart.size();
     const k = scale ?? win.devicePixelRatio;
