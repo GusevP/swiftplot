@@ -137,6 +137,10 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ComboChart data={rows} x="date" lines="api" hit={false} />,
     // @ts-expect-error an area answers no pointer
     <AreaChart data={rows} hit />,
+    <LineChart data={rows} sparkline={{ last: true }} />,
+    <AreaChart data={rows} sparkline />,
+    // @ts-expect-error bars take no sparkline
+    <BarChart data={rows} x="date" y="api" sparkline />,
     <BarChart data={rows} x="date" y="api" stack group={{ api: 'plan' }} />,
     <BarChart data={rows} x="date" y="api" series="note" stack group="note" />,
     // @ts-expect-error group names a field of the rows

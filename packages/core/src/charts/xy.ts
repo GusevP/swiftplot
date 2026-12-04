@@ -2,7 +2,7 @@ import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
-import { middle, upTo } from '../marks/common.js';
+import { middle, stackKey, upTo } from '../marks/common.js';
 import { dots } from '../marks/dots.js';
 import { errorBars } from '../marks/errorBars.js';
 import { line } from '../marks/line.js';
@@ -11,7 +11,7 @@ import { ticks } from '../marks/ticks.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
-import { bands, cumulate } from '../transforms.js';
+import { bands, cumulate, stack } from '../transforms.js';
 import type { Theme } from '../theme.js';
 import type { Axis, Col, DotShape, Mark } from '../types.js';
 import {
@@ -74,6 +74,7 @@ type XyProps = Axes &
     dashes?: LineProps<undefined>['dashes'];
     dashFrom?: LineProps<undefined>['dashFrom'];
     hit?: boolean;
+    sparkline?: LineProps<undefined>['sparkline'];
     fill?: LineProps<undefined>['fill'];
     stack?: boolean;
     group?: string | Readonly<Record<string, string>>;
@@ -287,6 +288,53 @@ const dodged = (o: Spread): Mark => {
     },
   };
 };
+
+type Last = { key: string; group: string; color: string; yAxis?: 'y2'; x: Col; y: Col; at: number };
+
+/** A dot on row `at`, at `top` where a stack lifts it; it answers no pointer. */
+const lastDot = (o: Last, top = o.y[o.at]!): Mark => {
+  const { gl: _, ...m } = dots(
+    defined({ ...o, x: [o.x[o.at]!], y: [top], r: [3], at: undefined }) as Parameters<typeof dots>[0],
+  );
+  return {
+    ...m,
+    options: o,
+    prepare: (view, previous) => {
+      const drawn = m.prepare(view, previous);
+      return { ...drawn, hit: undefined, row: undefined };
+    },
+  };
+};
+
+/** A dot on each series' last point with a value; on stacked areas at the top of its layer, laid with the shown ones. */
+const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
+  ys.flatMap((r, i) => {
+    let at = r.y.length - 1;
+    while (at >= 0 && !Number.isFinite(r.y[at])) at--;
+    if (at < 0) return [];
+    const o: Last = defined({
+      key: `last:${r.name}`,
+      group: r.name,
+      color: colors[i]!,
+      yAxis: r.yAxis,
+      x: r.x,
+      y: r.y,
+      at,
+    });
+    if (!stacked) return [lastDot(o)];
+    return [
+      {
+        ...lastDot(o),
+        arrange: {
+          key: `last:${stackKey('area', { yAxis: r.yAxis, stack: 'stack' })}`,
+          lay: members => {
+            const own = members.map(k => k.options as Last);
+            return stack(own.map(k => k.y)).map(({ y2 }, j) => lastDot(own[j]!, y2[own[j]!.at]));
+          },
+        },
+      },
+    ];
+  });
 
 /** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
 function nearest(x: Col, v: number): number {
@@ -683,6 +731,11 @@ export function xy(
       return bars ? [...drawn, ...errors] : [...errors, ...drawn];
     });
 
+    const spark = (kind === 'line' || kind === 'area') && p.sparkline;
+    const ends =
+      typeof spark === 'object' && spark.last
+        ? memo('last', [ys, stacked, ...colors], () => lastDots(ys, colors, stacked))
+        : [];
     const titled =
       !bars && ax.kind === 'time'
         ? memo('timeTitle', [ys, keyed, String(p.locale), p.xAxis?.unit], () =>
@@ -820,7 +873,7 @@ export function xy(
         x,
         y,
         ...(y2 && { y2 }),
-        marks: under.length || over.length ? [...under, ...marks, ...over] : marks,
+        marks: under.length || over.length || ends.length ? [...under, ...marks, ...over, ...ends] : marks,
       },
       features,
       text: said,

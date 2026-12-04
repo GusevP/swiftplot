@@ -1019,6 +1019,23 @@
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
           "type": "boolean"
         },
+        "sparkline": {
+          "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "last": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "fill": {
           "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient.",
           "anyOf": [
@@ -2446,6 +2463,23 @@
         "join": {
           "description": "Draws straight across a missing value instead of leaving a gap.",
           "type": "boolean"
+        },
+        "sparkline": {
+          "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "last": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "stack": {
           "description": "Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent.",

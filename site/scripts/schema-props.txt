@@ -34,6 +34,7 @@ dash line combo
 dashes line combo
 dashFrom line combo
 hit line combo
+sparkline line area
 fill line funnel radar boxPlot
 errorBars line bar scatter
 stack area bar combo

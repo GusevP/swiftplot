@@ -36,6 +36,7 @@ import shipped from '../styles.css?raw';
 import { said } from '../../core/test/keyboard.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
+  AreaChart,
   BarChart,
   BoxPlotChart,
   ComboChart,
@@ -257,6 +258,21 @@ test('a bare zoom attribute zooms the real chart and an absent tooltip still sho
   const shown = tipOf(tipped.el);
   hover(tipped.el, 50, 50);
   expect(shown()).toBe(true);
+});
+
+test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges with no text, and an object adds the dot', () => {
+  const words = (el: HTMLElement) =>
+    [...el.querySelectorAll('div')].filter(d => !d.children.length && !d.hidden && d.textContent);
+  const data = rows(x => x / 10);
+  const tile = { data, width: 120, height: 32, animate: false, colors: ['#ff0000'] };
+  const line = mount(LineChart, () => ({ ...tile, sparkline: '' }));
+  const area = mount(AreaChart, () => ({ ...tile, sparkline: '' }));
+  const dotted = mount(LineChart, () => ({ ...tile, sparkline: { last: true } }));
+  for (const { el } of [line, area, dotted]) expect(words(el)).toEqual([]);
+  expect(red(pixel(line.el, 119, 0))).toBe(true);
+  expect(red(pixel(area.el, 100, 31))).toBe(true);
+  expect(red(pixel(dotted.el, 117, 3))).toBe(true);
+  expect(red(pixel(line.el, 117, 3))).toBe(false);
 });
 
 test('the declared props must name every chart prop but the callbacks, and nothing else', () => {

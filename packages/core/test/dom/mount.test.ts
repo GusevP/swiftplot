@@ -98,6 +98,24 @@ test.each([
 });
 
 test.each([
+  ['lineChart', lineChart],
+  ['areaChart', areaChart],
+] as const)(
+  'a sparkline %s with its last dot is made, turned off and on, and destroyed without a canvas',
+  (_, chart) => {
+    const seen = errors();
+    const el = host();
+    const given = { data: ramp(5), y: ['a', 'b'], sparkline: { last: true } };
+    const c = (chart as unknown as Loose)(el, { ...SIZE, height: 32, ...given });
+    c.update({ sparkline: false });
+    c.update({ sparkline: true, yAxis: {} });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
   ...KINDS,
   ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })] }],
 ] as const)('%s writes its text in --swiftplot-text set on its element', (_, chart, given) => {

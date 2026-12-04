@@ -316,6 +316,10 @@ type Dashed = {
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
 };
+type Sparkline = {
+  /** A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer. @default false */
+  sparkline?: boolean | { last?: boolean };
+};
 type LineHit = {
   /** Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. @default false */
   hit?: boolean;
@@ -342,7 +346,8 @@ export type LineProps<D> = Props<D> &
   Overlays &
   Curve &
   Dashed &
-  LineHit & {
+  LineHit &
+  Sparkline & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
@@ -353,7 +358,8 @@ export type LineProps<D> = Props<D> &
 export type AreaProps<D> = Props<D> &
   Following &
   Overlays &
-  Curve & {
+  Curve &
+  Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
     stack?: boolean;
     /** Draws each series as its running total in x order, a missing value adding zero, before stack lays them on each other; the tooltip gives the total and then the row's own value. @default false */

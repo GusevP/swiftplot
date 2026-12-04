@@ -857,6 +857,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
             (xLabel ? 12 * s + line : 10 * s) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
           left: given.left ?? 14 * s + Math.ceil(widest) + (yLabel ? line + 4 * s : 0),
         };
+    // A sparkline's sides without labels keep only what its marks overhang; a y axis' end labels reach half a line past the plot.
+    if ((o as { compact?: true }).compact) {
+      const edge = overhang();
+      const shown = (k: Key) => !axisOf(o, k).hidden;
+      const ends = shown('y') || (ys2 && shown('y2')) ? line / 2 : edge;
+      if (given.top === undefined) m.top = ends;
+      if (given.bottom === undefined && !shown('x')) m.bottom = ends;
+      if (given.left === undefined && !shown('y')) m.left = edge;
+      if (given.right === undefined && !(ys2 && shown('y2'))) m.right = edge;
+    }
     // x tick labels are centred on their ticks, so the first and the last may reach past the chart.
     // A tick at fraction u of the axis sits at (1 - u) * left + u * (W - right). Each side is first
     // made the least that keeps its own label inside; if growing the right has pushed the first

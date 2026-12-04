@@ -13623,3 +13623,225 @@ test('types: hit is for lines and a combo, not areas', () => {
   // @ts-expect-error an area answers no pointer
   areaChart.spec({ data: [1, 2], hit: true });
 });
+
+/** The device pixels the first canvas inks, as [left, top, right, bottom], and its size. */
+const inkOf = (el: HTMLElement) => {
+  const c = el.querySelector('canvas')!;
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  const box = [Infinity, Infinity, -1, -1];
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < c.width; x++)
+      if (d[(y * c.width + x) * 4 + 3]! > 0)
+        [box[0], box[1], box[2], box[3]] = [
+          Math.min(box[0]!, x),
+          Math.min(box[1]!, y),
+          Math.max(box[2]!, x),
+          y,
+        ];
+  return { box, edges: [0, 0, c.width - 1, c.height - 1] };
+};
+const wordsOf = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => !d.children.length && !d.hidden && d.textContent);
+/** Whether every text the chart writes lies whole inside it. */
+const whole = (el: HTMLElement) => {
+  const r = el.querySelector('canvas')!.getBoundingClientRect();
+  return wordsOf(el).every(d => {
+    const t = d.getBoundingClientRect();
+    return (
+      t.left >= r.left - 0.5 && t.right <= r.right + 0.5 && t.top >= r.top - 0.5 && t.bottom <= r.bottom + 0.5
+    );
+  });
+};
+const SPARK = [
+  { x: 0.3, a: 1, b: 3 },
+  { x: 4, a: 5, b: 2 },
+  { x: 9.7, a: 2, b: 6 },
+];
+const TILE = { width: 120, height: 32, animate: false } as const;
+
+test.each([24, 32, 40])(
+  'a sparkline lineChart %i px tall draws to the edges with no axis, grid, legend or title, and keeps the tooltip and the live region',
+  async height => {
+    const el = host();
+    lineChart(el, { ...TILE, height, data: SPARK, x: 'x', y: ['a', 'b'], sparkline: true });
+    const { box, edges } = inkOf(el);
+    expect(box).toEqual(edges);
+    expect(wordsOf(el)).toEqual([]);
+    expect(entriesOf(el)).toEqual([]);
+    const spec = lineChart.spec({ data: SPARK, x: 'x', y: ['a', 'b'], sparkline: true });
+    expect(spec).toMatchObject({
+      x: { domain: 'data', hidden: true },
+      y: { domain: 'data', hidden: true },
+      grid: false,
+    });
+    hover(el, 60, height / 2);
+    expect(tipRows(el)).toHaveLength(3);
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el)).toEqual(['0.3', 'a: 1', 'b: 3']);
+  },
+);
+
+test('a sparkline areaChart fills from its top edge to the bottom one, edge to edge, for positive values', () => {
+  const el = host();
+  areaChart(el, { ...TILE, data: [2, 5, 3], sparkline: true });
+  const { box, edges } = inkOf(el);
+  expect(box).toEqual(edges);
+  expect(pixel(el, 60, 31)[3]).toBeGreaterThan(0);
+  expect(wordsOf(el)).toEqual([]);
+});
+
+test('a sparkline of a constant series draws one level line in the middle', () => {
+  const el = host();
+  lineChart(el, { ...TILE, data: [3, 3, 3], sparkline: true });
+  const { box, edges } = inkOf(el);
+  expect([box[0], box[2]]).toEqual([edges[0], edges[2]]);
+  expect(box[1]).toBeGreaterThanOrEqual(14 * devicePixelRatio);
+  expect(box[3]).toBeLessThanOrEqual(18 * devicePixelRatio);
+});
+
+test('sparkline last puts a dot on the last point with a value, whole inside the chart, which answers no pointer', () => {
+  const data = [
+    { x: 0, a: 1 },
+    { x: 1, a: 2 },
+    { x: 2, a: 4 },
+    { x: 3, a: null },
+  ];
+  const spec = lineChart.spec({ data, x: 'x', y: 'a', sparkline: { last: true } });
+  expect(spec.marks.map(m => [m.type, m.channels.x, m.channels.y])).toEqual([
+    ['line', [Float64Array.from([0, 1, 2, 3])], [Float64Array.from([1, 2, 4, NaN])]],
+    ['dots', [[2]], [[4]]],
+  ]);
+  const el = host();
+  const onHover = vi.fn();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, {
+    ...TILE,
+    data,
+    x: 'x',
+    y: 'a',
+    colors: [RED],
+    sparkline: { last: true },
+    onHover,
+    onLayout,
+  });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 3, right: 3, bottom: 3, left: 3 });
+  const i = internalsOf(c);
+  const [cx, cy] = [i.xPx(2), i.yPx(4)];
+  expect(cy).toBe(3);
+  expect(isColor(pixel(el, cx, cy), RED)).toBe(true);
+  expect(wordsOf(el)).toEqual([]);
+  hover(el, cx, cy);
+  expect(onHover.mock.lastCall![0].hit).toBeNull();
+});
+
+test('a sparkline with no rows writes empty, and with one row draws its last dot whole', () => {
+  const el = host();
+  const c = lineChart(el, { ...TILE, data: [] as number[], sparkline: { last: true }, empty: 'No data' });
+  expect(wordsOf(el).map(d => d.textContent)).toEqual(['No data']);
+  c.update({ data: [5] });
+  expect(wordsOf(el)).toEqual([]);
+  const { box, edges } = inkOf(el);
+  expect(box[2]).toBeGreaterThan(0);
+  expect(box[0]! > edges[0]! && box[1]! > edges[1]! && box[2]! < edges[2]! && box[3]! < edges[3]!).toBe(true);
+});
+
+test('sparkline last on stacked areas sits on the top of each layer, also with one hidden', () => {
+  const data = [
+    { a: 1, b: 2 },
+    { a: 2, b: 3 },
+  ];
+  const tops = (props: object) => {
+    const c = areaChart(host(), {
+      ...TILE,
+      data,
+      y: ['a', 'b'],
+      stack: true,
+      sparkline: { last: true },
+      ...props,
+    });
+    return internalsOf(c)
+      .marks()
+      .filter(m => m.type === 'dots')
+      .map(m => [m.group, m.channels.y[0]![0]]);
+  };
+  expect(tops({})).toEqual([
+    ['a', 2],
+    ['b', 5],
+  ]);
+  expect(tops({ hidden: ['a'] })).toEqual([['b', 3]]);
+});
+
+test('sparkline beside xAxis shows that axis with its end labels whole', () => {
+  const el = host();
+  lineChart(el, { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, xAxis: {} });
+  expect(axisTextOf(el).xTicks.length).toBeGreaterThan(1);
+  expect(axisTextOf(el).yTicks).toEqual([]);
+  expect(inkOf(el).box[2]).toBeGreaterThan(0);
+  expect(whole(el)).toBe(true);
+});
+
+test.each([
+  ['yAxis', { y: 'a', yAxis: {} }],
+  ['y2Axis', { y: 'b', y2: 'a', y2Axis: {} }],
+] as const)(
+  'sparkline beside %s draws a 32 px tile with every label whole, and a 64 px one with two',
+  (_, props) => {
+    for (const height of [32, 64]) {
+      const el = host();
+      lineChart(el, { ...TILE, height, data: SPARK, x: 'x', sparkline: true, ...props });
+      expect(inkOf(el).box[2]).toBeGreaterThan(0);
+      expect(whole(el)).toBe(true);
+      expect(wordsOf(el).length).toBeGreaterThanOrEqual(height === 64 ? 2 : 0);
+    }
+  },
+);
+
+test('sparkline hides the axis of a y2 series unless given y2Axis, and keeps a domain and a margin given', () => {
+  const spec = lineChart.spec({ data: SPARK, x: 'x', y: 'a', y2: 'b', sparkline: true });
+  expect(spec.y2).toMatchObject({ domain: 'data', hidden: true });
+  const el = host();
+  lineChart(el, { ...TILE, data: SPARK, x: 'x', y: 'a', y2: 'b', sparkline: true });
+  expect(wordsOf(el)).toEqual([]);
+
+  const kept = lineChart.spec({ data: SPARK, x: 'x', y: 'a', sparkline: true, yAxis: { domain: [0, 10] } });
+  expect(kept.y).toMatchObject({ domain: [0, 10] });
+  expect(kept.y!.hidden).toBeUndefined();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  lineChart(host(), { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, margin: { top: 5 }, onLayout });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 5, right: 0.75, bottom: 0.75, left: 0.75 });
+});
+
+test('sparkline false or left out builds as before; turned on and off by update; an equal copy of last sends nothing', () => {
+  const props = { data: SPARK, x: 'x', y: ['a', 'b'] } as const;
+  const plain = (o: Options) => JSON.stringify({ ...o, use: undefined });
+  expect(plain(lineChart.spec({ ...props, sparkline: false }))).toEqual(plain(lineChart.spec(props)));
+  expect(plain(areaChart.spec({ ...props, sparkline: false }))).toEqual(plain(areaChart.spec(props)));
+  expect('compact' in lineChart.spec(props)).toBe(false);
+
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, { ...TILE, height: 100, ...props, onLayout });
+  const before = { margin: onLayout.mock.lastCall![0].margin, texts: wordsOf(el).length };
+  expect(before.texts).toBeGreaterThan(0);
+  c.update({ sparkline: { last: true } });
+  expect(wordsOf(el)).toEqual([]);
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 3, right: 3, bottom: 3, left: 3 });
+  const spy = vi.spyOn(c.chart, 'update');
+  c.update({ sparkline: { last: true } });
+  expect(spy).not.toHaveBeenCalled();
+  c.update({ sparkline: false });
+  expect(onLayout.mock.lastCall![0].margin).toEqual(before.margin);
+  expect(wordsOf(el).length).toBe(before.texts);
+});
+
+test('types: sparkline is for lines and areas, and other kinds build as without it', () => {
+  lineChart.spec({ data: [1, 2], sparkline: { last: true } });
+  areaChart.spec({ data: [1, 2], sparkline: true });
+  const data = [{ x: 'a', v: 1 }];
+  expect(JSON.stringify({ ...barChart.spec({ data, sparkline: true } as never), use: 0 })).toBe(
+    JSON.stringify({ ...barChart.spec({ data }), use: 0 }),
+  );
+  // @ts-expect-error bars take no sparkline
+  barChart.spec({ data, sparkline: true });
+});

@@ -145,6 +145,7 @@ Every chart takes:
 | `dashes` | a list of dashes, or `{ [id]: number[] }` | line only, and a combo's lines: a dash per series, by place or by series id, as `colors` takes colours; one left out takes `dash` |
 | `dashFrom` | an x value | line only, and a combo's lines: each line solid where x is below it and dashed above it, in its dash or else `[6, 6]` |
 | `hit` | `boolean` | line only, and a combo's lines: `onHover`, `onClick` and the cursor get the row of a line within 20 px of the pointer where no other mark answers, a step's being the row whose level it holds there and another line's the nearer end of the segment; the tooltip still reads at the pointer's x. Default `false` |
+| `sparkline` | `boolean \| { last?: boolean }` | line and area only: a chart for a small tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `last: true` puts a dot on each series' last point with a value, which answers no pointer. Default `false` |
 
 The same four and `comboChart`:
 

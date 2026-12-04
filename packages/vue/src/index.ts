@@ -128,6 +128,7 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
   dashes: null,
   dashFrom: null,
   hit: bool,
+  sparkline: flag,
 })) as unknown as <D = undefined>(props: LineChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
@@ -136,6 +137,7 @@ export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown
   join: bool,
   stack: bool,
   cumulative: bool,
+  sparkline: flag,
 })) as unknown as <D = undefined>(props: AreaChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>, () => ({
   ...xy,

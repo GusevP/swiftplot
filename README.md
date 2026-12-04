@@ -101,14 +101,14 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 
 | entry              | imports                                                 |   KB |
 | ------------------ | ------------------------------------------------------- | ---: |
-| plot-line          | `plot` and `line` from `swiftplot`                      | 18.9 |
-| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 25.2 |
-| line-chart         | `lineChart` from `swiftplot/charts`                     | 57.2 |
-| all-charts         | every chart of `swiftplot/charts`                       | 78.9 |
-| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 59.3 |
-| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 60.0 |
-| element-line       | `define` from `swiftplot/element` with `lineChart`      | 58.9 |
-| element-all        | `swiftplot/element/all`, every chart as `<swift-plot>`  | 80.6 |
+| plot-line          | `plot` and `line` from `swiftplot`                      | 19.0 |
+| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 25.3 |
+| line-chart         | `lineChart` from `swiftplot/charts`                     | 57.6 |
+| all-charts         | every chart of `swiftplot/charts`                       | 79.3 |
+| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 59.7 |
+| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 60.4 |
+| element-line       | `define` from `swiftplot/element` with `lineChart`      | 59.3 |
+| element-all        | `swiftplot/element/all`, every chart as `<swift-plot>`  | 81.1 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.5.0 adds 19.3 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

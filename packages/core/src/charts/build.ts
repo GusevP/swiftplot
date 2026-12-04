@@ -41,6 +41,7 @@ import type {
   RadialBarProps,
   SankeyProps,
   ScatterProps,
+  SecondAxis,
   SunburstProps,
   TreemapProps,
   XAxisProps,
@@ -121,15 +122,23 @@ export type Shown<P> = P extends unknown
   : never;
 
 const SHOWN = Object.freeze({});
+const FITTED = Object.freeze({ domain: 'data' });
 const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
 const withAxes =
-  <P extends ControllerProps>(name: string, build: Build<Shown<P>>): Build<P> =>
+  <P extends ControllerProps>(name: string, build: Build<Shown<P>>, sparks: boolean): Build<P> =>
   (p, context) => {
-    const { xAxis, yAxis, grid } = p as Axes;
+    const { xAxis, yAxis, y2Axis, grid, legend, sparkline } = p as Axes & SecondAxis & LineProps<never>;
+    const spark = sparks && !!sparkline;
+    // A sparkline fits the axes the app does not give to the data and hides them.
+    const off = (a: unknown) => (spark ? !a : a === false);
     const shown: Record<string, unknown> = {
       ...p,
       ...(xAxis === false && { xAxis: SHOWN }),
       ...(yAxis === false && { yAxis: SHOWN }),
+      ...(spark && {
+        ...Object.fromEntries(ROLES.filter(k => !p[k as keyof P]).map(k => [k, FITTED])),
+        legend: legend ?? false,
+      }),
     };
     const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
     for (const k of optioned) {
@@ -145,16 +154,18 @@ const withAxes =
         );
     }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
-    const { y } = b.options;
+    const { y, y2 } = b.options;
     const rotate = xAxis ? xAxis.rotate : undefined;
     const x = b.options.x && rotate !== undefined ? { ...b.options.x, rotate } : b.options.x;
     return {
       ...b,
       options: defined({
         ...b.options,
-        x: hide(x, xAxis === false),
-        y: hide(y, yAxis === false),
-        grid: gridChecked(grid),
+        x: hide(x, off(xAxis)),
+        y: hide(y, off(yAxis)),
+        y2: hide(y2, spark && !y2Axis),
+        grid: gridChecked(spark ? (grid ?? false) : grid),
+        ...(spark && { compact: true }),
       }),
     };
   };
@@ -271,7 +282,7 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
   : EasyChart<Kinds<D>[K]>;
 
 export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
-  const build = withEmpty(withAxes(`${kind}Chart`, drawn as never));
+  const build = withEmpty(withAxes(`${kind}Chart`, drawn as never, kind === 'line' || kind === 'area'));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
       create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,

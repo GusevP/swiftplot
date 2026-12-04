@@ -833,7 +833,17 @@
         },
         "dashFrom": 0.5,
         "hit": true,
+        "sparkline": {
+          "last": true
+        },
         "focused": "control"
+      }
+    },
+    {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "sparkline": true
       }
     },
     {
@@ -1038,6 +1048,13 @@
         "group": {
           "a": "b"
         }
+      }
+    },
+    "sparkline on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "sparkline": true
       }
     },
     "hit on an area": {
