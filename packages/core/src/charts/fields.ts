@@ -352,10 +352,11 @@ export function assign<R>(
     out = [...groups].map(([v, rows]) => {
       const id = by.categories?.[v] ?? String(v);
       const own = series(id, rows, yColumns[0]!.values);
+      if (!sort) return own;
       const names = new Set<string>();
       for (const i of rows) {
-        const g = sort?.values[i];
-        if (g !== undefined && !Number.isNaN(g)) names.add(sort!.categories?.[g] ?? String(g));
+        const g = sort.values[i];
+        if (g !== undefined && !Number.isNaN(g)) names.add(sort.categories?.[g] ?? String(g));
       }
       const [inGroup, other] = names;
       if (other !== undefined)

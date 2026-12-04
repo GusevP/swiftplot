@@ -5,11 +5,12 @@
 ### Behaviour that changes
 
 - A scatter of `shape: 'tick'` and error bars answer the pointer: the tooltip, `onHover` and `onClick` reach their rows, with `source` on the charts from data, where they answered nothing. A tick answers within 20 px of its stem, as a dot does. An error bar answers within 4 px of its stem or caps and then wins over the bar or dot it stands on; the tooltip over it writes what it writes over its point, in that point's colour, and the bar or dot under the pointer stays what is focused. Its hit reports the observation it stands for, as `y` upright and `x` lying, with no `value`, and the middle of its ends for a row with none, which the tooltip writes as missing.
+- `bar()` takes `stack` and `dodge` together, where it threw: each stack stands as one place in its dodge beside the dodge's other stacks and bars.
 
 ### Added
 
 - `line({ hit: true })`, and `hit` on `lineChart` and on `comboChart`'s lines: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, wherever no other mark answers: a step's is the row whose level it holds there, another line's the nearer end of the segment. The tooltip of `lineChart` still reads at the pointer's x; a line without `hit` answers nothing, as before.
-- Grouped stacks: `bar()` takes `stack` and `dodge` together, each stack standing as one place in its dodge beside the dodge's other stacks and bars, and `barChart` and `comboChart`'s bars take `group` with `stack: true`: an object from series id to group name, or on `barChart` with `series` the name of a field, stands the stacks of the groups side by side in each category. A series in no group stacks alone. `group` without `stack`, as a field without `series`, with `errorBars`, `color` or `y2` (`y2Bars` on a combo), or with a series whose rows name two groups throws.
+- Grouped stacks: `barChart` and `comboChart`'s bars take `group` with `stack: true`: an object from series id to group name, or on `barChart` with `series` the name of a field, stands the stacks of the groups side by side in each category. A series in no group stacks alone. `group` without `stack`, as a field without `series`, with `errorBars`, `color` or `y2` (`y2Bars` on a combo), or with a series whose rows name two groups throws.
 - `errorBars({ point, hitColor })`: the observed value along each bar, which its hit reports, and the colour a hit reports, one for every row or one per row. The stroke keeps `color`.
 
 ## 0.9.1 - 2026-12-03
