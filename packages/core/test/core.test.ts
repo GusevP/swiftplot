@@ -20317,6 +20317,43 @@ test('whenSettled waits for the ease, and for the wait before the way back, and 
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test('a paint that throws as a new ease starts resolves whenSettled and leaves the dim where it goes', async () => {
+  let broken = false;
+  const failing: Mark = {
+    type: 'failing',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => ({
+      paint: () => {
+        if (broken) throw new Error('paint failed');
+      },
+    }),
+  };
+  for (const back of [false, true]) {
+    const { chart, internals } = eased({ marks: [...ABC.marks, failing] });
+    internals.focus('A');
+    if (back) {
+      vi.advanceTimersByTime(200);
+      internals.focus(null);
+      vi.advanceTimersByTime(20);
+    } else vi.advanceTimersByTime(60);
+    const wait = settling(chart);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wait.settled).toBe(false);
+    broken = true;
+    expect(() => internals.focus(back ? 'B' : null)).toThrow('paint failed');
+    broken = false;
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wait.settled, String(back)).toBe(true);
+    expect(internals.shade()[0], String(back)).toBe(back);
+    expect(vi.getTimerCount()).toBe(0);
+    chart.destroy();
+  }
+});
+
 test('toBlob prints the dim where it goes and leaves the live canvas as it was, also when it fails', async () => {
   const { el, chart, internals, alpha } = eased(ABC);
   const settled = host();

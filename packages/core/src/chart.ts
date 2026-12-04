@@ -1934,10 +1934,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
           data,
           resized || restyled || (hid && !relaid) || o.grid !== prev.grid || o.valueAxis !== prev.valueAxis
             ? 'size'
-            : lost ||
-                o.dim !== prev.dim ||
-                o.selected !== prev.selected ||
-                (o.focused ?? null) !== (prev.focused ?? null)
+            : lost || o.dim !== prev.dim || o.selected !== prev.selected || moved
               ? 'focus'
               : undefined,
           restyled,

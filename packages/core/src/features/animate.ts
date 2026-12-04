@@ -26,7 +26,7 @@ export type AnimateOptions = {
  * whatever the data size; a move repaints the chart each frame.
  * The dim of what a focus leaves out eases in over 150 ms, and out after a wait of 50 ms in which a focus that comes back
  * changes nothing; another series focused meanwhile is lit at once. Nothing animates for a resize, with reduced motion,
- * in a hidden tab, or while updates arrive less than `duration` ms apart, nor does a focus during the entrance or a move;
+ * in a hidden tab, or while updates arrive less than `duration` ms apart, nor does a focus during the entrance, a move or a cross-fade;
  * a tab hidden meanwhile ends the animation on its last frame.
  * ponytail: marks on WebGL take part in the entrance, but swap at once when the data changes.
  */
@@ -191,7 +191,13 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
         cancel();
         aim = goal;
         chart.shade(k);
-        paint();
+        try {
+          paint();
+        } catch (e) {
+          land();
+          done();
+          throw e;
+        }
         if (goal) ease();
         else wait = win.setTimeout(ease, WAIT);
         return;
