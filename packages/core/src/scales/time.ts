@@ -1,6 +1,6 @@
 import { closed, niceStep, slot, spaced, thin } from '../scale.js';
 import { dateText, estimated, widest as widestOf, widthIn, type Locale } from '../text.js';
-import { calendar, zoneFrom, type Calendar } from '../zone.js';
+import { calendar, instants, zoneFrom, type Calendar } from '../zone.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -171,30 +171,21 @@ function stepped(
     return p;
   };
   if (field > 2) {
-    // Fixed steps from a boundary of the local clock, so the hour a clock change repeats keeps both
-    // of its occurrences; a step that lands off a boundary has crossed a change and is realigned.
-    const step = count * [H, MIN, S][field - 3]!;
-    let t = clock.instant(floor(read(lo)));
-    if (lo - t >= step) t += Math.floor((lo - t) / step) * step;
-    const aligned = (p: number[]) => p[field]! % count === 0 && p.every((v, i) => i <= field || !v);
-    for (let n = 0; t <= hi && n < 1000; n++) {
-      // A boundary the clock skips comes back from instant() moved off it, and is not a tick.
-      const here = read(t);
-      if (t >= lo && aligned(here)) ticks.push({ value: t, label: text(here, t) });
-      const p = read(t + step);
-      let next = t + step;
-      if (!aligned(p)) {
-        const ahead = calendar(true).instant(p);
-        // instant() takes the first of a repeated time, which may be t again: the boundary at t + step's own offset is the later one.
-        next -= ahead - calendar(true).instant(floor(p));
-        if (next <= t || !aligned(read(next))) next = clock.instant(p);
-        while (next <= t) {
-          p[field]! += count;
-          next = clock.instant(p);
-        }
-      }
-      t = next;
+    // Walks wall times rather than elapsed steps, and ticks each instant that reads as one: both of a time
+    // the clock repeats, none of one it skips. The start reads lo at the offset a fold within a day drops to.
+    const utc = calendar(true);
+    const top = [24, 60, 60][field - 3]!;
+    const values = new Set<number>();
+    let p = floor(utc.fields(lo + Math.min(clock.offset(lo), clock.offset(lo + D))).slice(0, 6));
+    while (values.size < 1000) {
+      const w = utc.instant(p);
+      if (!(w - Math.max(clock.offset(w - D), clock.offset(w + D)) <= hi)) break;
+      for (const t of instants(clock, p)) if (t >= lo && t <= hi) values.add(t);
+      p[field]! += count;
+      if (p[field]! >= top) [p[field], p[field - 1]] = [0, p[field - 1]! + 1];
+      p = utc.fields(utc.instant(p)).slice(0, 6);
     }
+    for (const t of [...values].sort((x, y) => x - y)) ticks.push({ value: t, label: text(read(t), t) });
     return { lo, hi, ticks, fixed, keep };
   }
 

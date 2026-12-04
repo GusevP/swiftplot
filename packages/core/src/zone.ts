@@ -104,14 +104,18 @@ function zoned(name: string): Calendar {
     instant: p => {
       const w = wall(p);
       if (!Number.isFinite(w)) return Number.NaN;
-      // The offsets a day either side are those in force before and after any change at this wall time.
-      const before = offset(w - D);
-      let found = Infinity;
-      for (const o of [before, offset(w + D)]) if (offset(w - o) === o) found = Math.min(found, w - o);
-      return found === Infinity ? w - before : found;
+      return instants({ offset }, p)[0] ?? w - offset(w - D);
     },
     offset,
   };
+}
+
+/** Every instant that reads as wall fields `p` on a clock, earliest first: two where a change repeats them, none where one skips them. */
+export function instants({ offset }: Pick<Calendar, 'offset'>, p: readonly number[]): number[] {
+  const w = wall(p);
+  // The offsets a day either side are those in force before and after any change at this wall time.
+  const found = [offset(w - D), offset(w + D)].filter(o => offset(w - o) === o).map(o => w - o);
+  return [...new Set(found)].sort((a, b) => a - b);
 }
 
 /** The zone the system's clock is in, read now: Intl keeps the zone it was made in. */

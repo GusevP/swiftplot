@@ -1537,21 +1537,38 @@ test('local time ticks keep both occurrences of the hour a clock change repeats'
 
 test('fixed steps across a repeated and a skipped hour move on, and tick every aligned wall time once', () => {
   const ny = calendar('America/New_York');
-  // Clocks went back at 06:00 UTC on 2026-11-01 and forward at 07:00 UTC on 2026-03-08.
-  const cases = [
-    ['minute', 45, Date.UTC(2026, 10, 1, 4), Date.UTC(2026, 10, 1, 8)],
-    ['minute', 25, Date.UTC(2026, 10, 1, 4), Date.UTC(2026, 10, 1, 8)],
-    ['minute', 45, Date.UTC(2026, 2, 8, 5), Date.UTC(2026, 2, 8, 9)],
-    ['hour', 1, Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 2)],
-    ['hour', 2, Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 2)],
-    ['hour', 3, Date.UTC(2026, 10, 1), Date.UTC(2026, 10, 2)],
-    ['hour', 2, Date.UTC(2026, 2, 8), Date.UTC(2026, 2, 9)],
+  // Clocks went back at 06:00 UTC on 2026-11-01 (01:00 to 02:00 twice) and forward at 07:00 UTC on 2026-03-08.
+  // Domains start before the change, inside the first and the second 01:00 to 02:00, and where 02:00 was skipped.
+  const starts = [
+    ...[0, 240, 330, 340, 390, 400].map(m => Date.UTC(2026, 10, 1) + m * 6e4),
+    ...[0, 300, 410, 420].map(m => Date.UTC(2026, 2, 8) + m * 6e4),
+  ];
+  const units = [
+    ['minute', 45],
+    ['minute', 25],
+    ['hour', 1],
+    ['hour', 2],
+    ['hour', 3],
   ] as const;
+  // A day before clocks go back the walk starts an hour of wall time early, which must not use up the 1000 ticks.
+  const eve = Date.UTC(2026, 9, 31, 12);
+  const first = Date.UTC(2026, 10, 1, 5, 59, 55);
+  const cases = [
+    ...units.flatMap(([unit, every]) =>
+      starts.map(lo => [unit, every, lo, lo + (unit === 'minute' ? 4 : 24) * 36e5] as const),
+    ),
+    ...[eve, first].flatMap(lo => [
+      ['second', 1, lo, lo + 8e3] as const,
+      ['second', 5, lo, lo + 36e5] as const,
+      ['minute', 1, lo, lo + 980 * 6e4] as const,
+    ]),
+  ];
   for (const [unit, every, lo, hi] of cases) {
     const wanted = [];
-    for (let t = lo; t <= hi; t += 60_000) {
-      const [, , , h, m] = ny.fields(t);
-      if (unit === 'minute' ? m! % every === 0 : h! % every === 0 && m === 0) wanted.push(t);
+    for (let t = lo; t <= hi; t += unit === 'hour' ? 6e4 : 1e3) {
+      const [, , , h, m, s] = ny.fields(t);
+      const [v, below] = unit === 'second' ? [s!, 0] : unit === 'minute' ? [m!, s] : [h!, m! + s!];
+      if (v % every === 0 && !below) wanted.push(t);
     }
     // The test browser's own zone is America/New_York too (vitest.config.ts).
     for (const axis of [
@@ -1560,6 +1577,8 @@ test('fixed steps across a repeated and a skipped hour move on, and tick every a
     ])
       expect(axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value)).toEqual(wanted);
   }
+  for (const axis of [time({ label: '', timeZone: 'America/New_York' }), time({ label: '', utc: false })])
+    expect(axis.scale!(axis, () => [eve, eve + 8e3]).ticks).toHaveLength(9);
 });
 
 test('local time ticks sit on local clock hours', () => {
