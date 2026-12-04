@@ -163,9 +163,6 @@ export function sankeyOf(
   if (Array.isArray(o.text) && o.text.length !== n)
     throw new Error(`sankey: text has ${o.text.length} strings, and there are ${n} nodes`);
   checkOrder(o.order);
-  const pinned = new Map<string, number>();
-  for (const name of o.order ?? []) if (!pinned.has(name)) pinned.set(name, pinned.size);
-  const rank = Int32Array.from(nodes, name => pinned.get(name) ?? pinned.size);
   const columns: number[][] = [];
   for (let i = 0; i < n; i++) (columns[column[i]!] ??= []).push(i);
   // Order within a column: by where a node's neighbours on one side sit, weighted by the flow.
@@ -187,7 +184,12 @@ export function sankeyOf(
   columns.forEach(settle);
   for (const c of columns) order(c, into, source);
   for (const c of [...columns].reverse()) order(c, outOf, target);
-  for (const c of columns) c.sort((a, b) => rank[a]! - rank[b]!);
+  if (o.order?.length) {
+    const pinned = new Map<string, number>();
+    for (const name of o.order) if (!pinned.has(name)) pinned.set(name, pinned.size);
+    const rank = Int32Array.from(nodes, name => pinned.get(name) ?? pinned.size);
+    for (const c of columns) c.sort((a, b) => rank[a]! - rank[b]!);
+  }
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
   const holds = new WeakMap<
     WebGL2RenderingContext,
