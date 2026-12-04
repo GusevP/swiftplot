@@ -115,16 +115,18 @@ export const systemZone = () => new Intl.DateTimeFormat().resolvedOptions().time
 
 const named = new Map<string, Calendar>();
 /**
- * UTC for `true`, the system's zone for `false`, else the zone named; UTC and the system's zone use Date's own
- * getters. Throws a RangeError for a name Intl does not know.
+ * UTC for `true`, the system's zone for `false`, read at each call through Date's own getters, else the zone
+ * named, which stays that zone when the system's moves. Throws a RangeError for a name Intl does not know.
  */
 export function calendar(zone: boolean | string): Calendar {
   if (zone === true || zone === 'UTC') return UTC;
-  const system = systemZone();
-  if (zone === false || zone === system) return system === 'UTC' ? UTC : local(system);
+  if (zone === false) {
+    const system = systemZone();
+    return system === 'UTC' ? UTC : local(system);
+  }
   let c = named.get(zone);
   if (!c) named.set(zone, (c = zoned(zone)));
-  return c.zone === 'UTC' ? UTC : c.zone === system ? local(system) : c;
+  return c.zone === 'UTC' ? UTC : c;
 }
 
 /**

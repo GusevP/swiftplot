@@ -907,6 +907,11 @@ test('the time title is a date when every x is at midnight in the zone, else a d
     '2026-11-01 01:30:01 UTC-04:00',
     '2026-11-01 01:30:00 UTC-05:00',
   ]);
+  // Paris kept local mean time, UTC+00:09:21, until 1911: the minutes of the wall clock are not those of UTC.
+  const paris = (ts: number[]) => ts.map(timeTitle([ts], 'Europe/Paris', true));
+  const lmt = Date.UTC(1900, 0, 1);
+  expect(paris([lmt + 59e3, lmt + 61e3])).toEqual(['1900-01-01 00:10:20', '1900-01-01 00:10:22']);
+  expect(paris([lmt + 30e3, lmt + 45e3])).toEqual(['1900-01-01 00:09', '1900-01-01 00:10']);
 });
 
 test('the band title rounds to the nearest category and clamps to the ends', () => {

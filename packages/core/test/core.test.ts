@@ -1628,7 +1628,7 @@ test('a named zone asks Intl at most twice per UTC hour of ordinary rows; UTC an
   // An instant reads the offsets a day either side of its wall time as well.
   expect(spy.mock.calls.length).toBeLessThanOrEqual(2 * (hours + 48));
   spy.mockClear();
-  for (const c of [calendar(true), calendar('UTC'), calendar(false), calendar('America/New_York')])
+  for (const c of [calendar(true), calendar('UTC'), calendar(false)])
     for (const t of rows.slice(0, 1000)) c.instant(c.fields(t));
   expect(spy).not.toHaveBeenCalled();
 });

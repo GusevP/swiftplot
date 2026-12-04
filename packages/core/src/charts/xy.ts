@@ -23,6 +23,7 @@ import {
   linear,
   on,
   sizeOf,
+  inZone,
   titleFrom,
   zoneOfX,
   type Shown,
@@ -44,6 +45,7 @@ import {
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
+import { systemZone } from '../zone.js';
 import type {
   Axes,
   Base,
@@ -171,7 +173,7 @@ function aligned(ys: Series[]): Series[] {
 /** Wide data is one category per row; long data one per distinct x in order of first appearance, the last row winning. */
 function categorical(
   { x: ax, ys, order: seen }: Assigned,
-  zone: string,
+  zone: string | false,
   long: boolean,
   locale: Base['locale'],
 ): { categories: string[]; ys: Series[]; slots: ArrayLike<number> } {
@@ -324,6 +326,7 @@ export function xy(
 ): Build<Shown<XyProps>> {
   return (p, { source: s, theme, palette, memo }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
+    const zoneKey = zone || systemZone();
     const scatter = kind === 'scatter';
     const rField = typeof p.r === 'number' ? undefined : p.r;
     const ticked = scatter && p.shape === 'tick';
@@ -373,7 +376,7 @@ export function xy(
         p.series,
         rField,
         field,
-        zone,
+        zoneKey,
         spread?.low,
         spread?.high,
         spread?.axis,
@@ -383,7 +386,7 @@ export function xy(
       () =>
         assign(
           s,
-          { ...p, group: field, errorBars: spread, color, xAxis: { timeZone: zone } },
+          { ...p, group: field, errorBars: spread, color, xAxis: inZone(zone) },
           scatter ? 'scatter' : 'xy',
           name,
           kind === 'bar',
@@ -412,7 +415,7 @@ export function xy(
       );
     const bars =
       kind === 'bar' || (combo && assigned.x.kind === 'text')
-        ? memo('bars', [assigned, zone, String(p.locale)], () =>
+        ? memo('bars', [assigned, zoneKey, String(p.locale)], () =>
             categorical(assigned, zone, p.series !== undefined, p.locale),
           )
         : undefined;
@@ -505,7 +508,7 @@ export function xy(
         return i < 0 ? Number.NaN : i;
       };
       if (typeof v === 'string' && ax.kind === 'text') return bySlot(v, categories);
-      const c = source([{ v }]).column('v', { timeZone: zone });
+      const c = source([{ v }]).column('v', inZone(zone));
       const at = c.kind === 'text' ? Number.NaN : c.values[0]!;
       return bars ? bySlot(at, bars.slots) : at;
     };
@@ -682,7 +685,7 @@ export function xy(
 
     const titled =
       !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, zone, String(p.locale)], () =>
+        ? memo('timeTitle', [ys, zoneKey, String(p.locale)], () =>
             timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale),
           )
         : number;

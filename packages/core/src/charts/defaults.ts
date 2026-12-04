@@ -77,14 +77,16 @@ export function timeTitle(
   if (distinct && !(dateOnly && utc))
     for (const xs of columns)
       for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i])) times.add(xs[i]!);
-  const collide = (unit: number) => new Set(Array.from(times, t => Math.floor(t / unit))).size < times.size;
+  const offsets = Array.from(times, t => [t, clock.offset(t)] as const);
+  // A fold's two times share a wall time; their offsets tell them apart.
+  const collide = (unit: number) =>
+    new Set(offsets.map(([t, o]) => `${Math.floor((t + o) / unit)} ${o}`)).size < times.size;
   const width = !collide(6e4) ? 5 : !collide(1e3) ? 8 : 12;
   const unit = dateOnly ? DAY : width === 5 ? 6e4 : width === 8 ? 1e3 : 1;
   const walls = new Map<number, number>();
   let zoned = false;
   if (!utc)
-    for (const t of times) {
-      const offset = clock.offset(t);
+    for (const [t, offset] of offsets) {
       const wall = Math.floor((t + offset) / unit);
       zoned ||= (walls.get(wall) ?? offset) !== offset;
       walls.set(wall, offset);

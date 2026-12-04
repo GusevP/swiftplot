@@ -21,7 +21,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { source, type Data, type Source } from './source.js';
+import { source, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
   Axes,
@@ -181,18 +181,24 @@ export const linear = (a: Formatted<YAxisProps> | undefined, name: string, own =
     fit: a?.fit,
   });
 
-/** The zone of an easy chart's dates, read at each build; bars' date categories are UTC unless given `timeZone`. */
-export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): string => {
+/**
+ * The zone of an easy chart's dates: a name, or `false` for the system's zone, read at each build; bars' date
+ * categories are UTC unless given `timeZone`.
+ */
+export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): string | false => {
   const zone = zoneFrom(`${name}: xAxis.`, a?.utc, a?.timeZone);
-  return calendar(bars && a?.timeZone === undefined ? true : zone).zone;
+  if (bars && a?.timeZone === undefined) return 'UTC';
+  return zone === false ? false : calendar(zone).zone;
 };
 
-export const dates = (a: Formatted<XAxisProps> | undefined, name: string, zone: string): Axis => {
+export const inZone = (zone: string | false): Zone => (zone === false ? { utc: false } : { timeZone: zone });
+
+export const dates = (a: Formatted<XAxisProps> | undefined, name: string, zone: string | false): Axis => {
   const t = titleFrom(a?.label, name);
   const axis: TimeAxis = {
     ...time({
       label: t.label,
-      timeZone: zone,
+      ...inZone(zone),
       format: a?.format,
       fit: a?.fit,
       ...(Array.isArray(a?.domain) && { domain: a.domain }),
