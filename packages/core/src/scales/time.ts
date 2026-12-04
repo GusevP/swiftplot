@@ -182,7 +182,7 @@ function stepped(
       if (!(w - Math.max(clock.offset(w - D), clock.offset(w + D)) <= hi)) break;
       for (const t of instants(clock, p)) if (t >= lo && t <= hi) values.add(t);
       p[field]! += count;
-      if (p[field]! >= top) [p[field], p[field - 1]] = [0, p[field - 1]! + 1];
+      if (p[field]! >= top) p[field]! -= p[field]! % top;
       p = utc.fields(utc.instant(p)).slice(0, 6);
     }
     for (const t of [...values].sort((x, y) => x - y)) ticks.push({ value: t, label: text(read(t), t) });

@@ -1579,6 +1579,11 @@ test('fixed steps across a repeated and a skipped hour move on, and tick every a
   }
   for (const axis of [time({ label: '', timeZone: 'America/New_York' }), time({ label: '', utc: false })])
     expect(axis.scale!(axis, () => [eve, eve + 8e3]).ticks).toHaveLength(9);
+  const utc = time({ label: '', unit: 'minute', every: 120 });
+  const jan = Date.UTC(2026, 0, 1);
+  expect(utc.scale!(utc, () => [jan, jan + 6 * 36e5]).ticks.map(t => (t.value - jan) / 36e5)).toEqual([
+    0, 2, 4, 6,
+  ]);
 });
 
 test('local time ticks sit on local clock hours', () => {
