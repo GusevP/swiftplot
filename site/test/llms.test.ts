@@ -114,6 +114,22 @@ test('llms-full.txt says where the installed copy is, has the props of 0.9 in th
     expect(props).toContain(`| \`${name}\` |`);
 });
 
+test('llms-full.txt has the props of 0.10 in the props tables and a recipe each for a survival curve and a compared period', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  for (const heading of ["### A survival curve's tooltip", '### Compare with the previous period'])
+    expect(full).toContain(`\n${heading}\n`);
+  expect(full.split("\n### A survival curve's tooltip\n")[1]!.split('```')[1]).toContain('hit: true');
+  expect(full.split('\n### Compare with the previous period\n')[1]!.split('```')[1]).toContain(
+    'compare: { days',
+  );
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0];
+  for (const name of ['group', 'hit', 'sparkline', 'compare']) expect(props).toContain(`| \`${name}\` |`);
+  expect(props).toContain('timeZone');
+  const sankey = props.split('\n').find(row => row.startsWith('| `sankeyChart` |'));
+  for (const name of ['order', 'labels', "'share'"]) expect(sankey).toContain(`\`${name}\``);
+  expect(props.split('\n').find(row => row.startsWith('| `pieChart` |'))).toContain("'outside'");
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(

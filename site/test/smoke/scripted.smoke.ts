@@ -111,6 +111,20 @@ test('/examples/line-dashed picks out the series of the button pointed at, and l
   expect(errors).toEqual([]);
 });
 
+test('/examples/line-hit names the row of the step pointed at, and lets it go', async ({ page }) => {
+  const errors = watch(page);
+  const canvas = await open(page, 'line-hit');
+  const note = demo(page).locator('p');
+  await expect(note).toHaveText('Point at a step of either line.');
+  const at = await onMark(canvas);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + at.x, box.y + at.y);
+  await expect(note).toHaveText(/^(Treated|Control), month \d+: \d+% event-free, \d+ at risk$/);
+  await page.mouse.move(0, 0);
+  await expect(note).toHaveText('Point at a step of either line.');
+  expect(errors).toEqual([]);
+});
+
 test('/examples/series-hidden keeps its checkboxes and the legend in step', async ({ page }) => {
   const errors = watch(page);
   await open(page, 'series-hidden');

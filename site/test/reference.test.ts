@@ -384,7 +384,7 @@ describe('join()', () => {
       ['histogram', 'histogramChart', ['xAxis.label', 'colors', 'bins', 'cumulative']],
       ['box-plot', 'boxPlotChart', ['xAxis.label', 'yAxis.label', 'colors', 'fill']],
       ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down']],
-      ['sankey', 'sankeyChart', ['blend', 'colors']],
+      ['sankey', 'sankeyChart', ['text', 'blend', 'colors']],
       ['treemap', 'treemapChart', ['shade', 'colors']],
       ['sunburst', 'sunburstChart', ['shade', 'colors']],
       ['error-bars', 'scatterChart', ['x', 'errorBars', 'xAxis.label', 'yAxis.label', 'colors', 'y']],

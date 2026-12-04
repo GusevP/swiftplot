@@ -84,7 +84,7 @@ Every chart takes:
 | `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update`. Except with a `Theme` object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` replace those colours |
 | `tooltip` | `boolean` | default on |
 | `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
-| `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes. `false` draws at once |
+| `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes, and the `dim` of a focus eases in over 150 ms and back after a 50 ms wait. `false` draws at once |
 | `dim` | `number \| false` | default `0.3`: the opacity of everything else while one series, or one part of a single series, is pointed at. `false` leaves it |
 | `a11y` | `boolean` | default on: Tab focuses the plot, the arrow keys step through the points and a live region reads the tooltip's text (see Keyboard and screen readers) |
 | `table` | `boolean` | default off: a View data button, hidden until it has focus, that shows the values as a table |
@@ -107,7 +107,7 @@ Every chart takes:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. `label` is the axis title; left out there is none and the axis is named by its field in the description, tooltip and table, and `label: false` hides the title and keeps that name. The same holds for `yAxis` and `y2Axis`. A histogram's takes no `utc`, `unit` or `every`. `unit` also writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time; left out, they are dates when the rows are a day apart. On numbers `format` takes options as on `yAxis`; on dates or categories options throw. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
+| `xAxis` | `false \| { label, domain, step, format, fit, utc, timeZone, unit, every, rotate }` | axis settings go here, not in `x`. `label` is the axis title; left out there is none and the axis is named by its field in the description, tooltip and table, and `label: false` hides the title and keeps that name. The same holds for `yAxis` and `y2Axis`. A histogram's takes no `utc`, `timeZone`, `unit` or `every`. `timeZone` is an IANA zone, such as `'Europe/Paris'`, in place of `utc`: a date with no offset is read as a time there, and the ticks, tooltip title, live region and table are written there; not with `utc`. `unit` also writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time; left out, they are dates when the rows are a day apart. On numbers `format` takes options as on `yAxis`; on dates or categories options throw. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
 | `yAxis` | `false \| { label, domain, step, format, fit }` | `format` is a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }`, written in the `locale`, else in en-US, for the ticks, tooltip, live region and table; options on categories throw. `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side |
 | `grid` | `boolean \| 'x' \| 'y' \| 'both'` | default `true`: the grid lines of the value axis, y or on horizontal bars x; `'x'` draws the vertical lines at the x ticks, `'y'` the horizontal ones at the y ticks, `'both'` both, and another string throws; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
@@ -472,6 +472,55 @@ treemapChart(el, { data: tree });
 sunburstChart(el, { data: tree });
 ```
 
+### A survival curve's tooltip
+
+A Kaplan–Meier curve is a step line. `hit: true` lets the line answer the pointer, so `onHover` gets the row of the
+step under it, the one whose level the step holds there, and `hit.mark.label` names the line; `source` is the row's
+index in `data`, to read columns the chart does not draw, such as the number at risk:
+
+```ts
+const chart = lineChart(el, {
+  data: months, // { month, treated, control, treatedAtRisk, controlAtRisk }[]
+  x: 'month',
+  y: [
+    { field: 'treated', label: 'Treated' },
+    { field: 'control', label: 'Control' },
+  ],
+  curve: 'step',
+  hit: true,
+  tooltip: false,
+  yAxis: { domain: [0, 1] },
+  onHover: hover => {
+    const row = hover?.hit?.source === undefined ? undefined : months[hover.hit.source];
+    const treated = hover?.hit?.mark.label === 'Treated';
+    note.textContent = row ? `${row.month}: ${treated ? row.treatedAtRisk : row.controlAtRisk} at risk` : '';
+  },
+});
+```
+
+A line answers within 20 px, and only where no other mark does; `onClick` gets the same row. Without `hit` a line
+answers nothing, and the built-in tooltip reads at the pointer's x either way. Error bars and `shape: 'tick'` answer
+with their rows too, so a forest plot's interval and its marker both reach `onHover`.
+
+### Compare with the previous period
+
+Pass both periods in one series of dated rows, and `compare` draws the newest `days` with the `days` before them
+under them, each earlier row moved forward by `days`:
+
+```ts
+lineChart(el, {
+  data: days, // { date: '2026-10-05', revenue: 2410 }, … sixty days
+  x: 'date',
+  y: 'revenue',
+  compare: { days: 30, label: 'Previous 30 days' },
+  colors: { revenue: '#2563eb', previous: '#94a3b8' },
+});
+```
+
+The earlier line is the series `previous`: `colors`, `hidden` and `focused` take it by that id. The tooltip, the
+live region and the table add the earlier row's date and the change in percent. Data holding only the current period
+draws no earlier line; do not shift the rows yourself or add a `previous` field.
+
 ### Updating
 
 - `chart.update({ ...changedProps })` merges the props given into the ones the chart has.
@@ -632,25 +681,32 @@ export function Requests({ rows }: { rows: Row[] }) {
 ### A dashboard in Next.js
 
 A client component (the App Router's server page loads the rows and passes them in); each chart renders an empty `div`
-on the server, sized by its `className`, and colours come from the app's CSS variables:
+on the server, sized by its `className`, and colours come from the app's CSS variables. The rows hold sixty days, and
+`compare` draws the newest thirty over the thirty before; a `sparkline` fills a tile 32 px tall:
 
 ```tsx
 'use client';
+import { useMemo } from 'react';
 import { BarChart, LineChart, SankeyChart } from '@swiftplot/react';
 
-type Day = { date: string; revenue: number; previous: number; orders: number };
+type Day = { date: string; revenue: number; orders: number };
 type Flow = { from: string; to: string; orders: number };
 const money = { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 } as const;
+const top = ['Paid', 'Failed'];
+const countAndShare = ({ value, share }: { value: number; share: number | undefined }) =>
+  share === undefined ? String(value) : `${value} · ${Math.round(share * 100)}%`;
 
 export function Dashboard({ days, flows }: { days: Day[]; flows: Flow[] }) {
+  const month = useMemo(() => days.slice(-30), [days]); // not a new array on every render
   return (
     <>
-      {/* the previous period is a second series of the same rows */}
-      <LineChart className="chart" data={days} x="date" y={['revenue', 'previous']} dashes={{ previous: [6, 4] }}
+      <LineChart className="tile" data={month} x="date" y="orders" sparkline={{ last: true }} />
+      <LineChart className="chart" data={days} x="date" y="revenue" compare={{ days: 30 }}
         colors={{ revenue: 'var(--brand)', previous: 'var(--muted-line)' }} yAxis={{ format: money }} locale="de-DE" />
-      <BarChart className="chart" data={days} x="date" y="orders" colors={['var(--brand)']} locale="de-DE" />
-      <SankeyChart className="chart" data={flows} source="from" target="to" value="orders"
-        colors={{ Paid: 'var(--ok)', Cancelled: 'var(--danger)' }} />
+      <BarChart className="chart" data={month} x="date" y="orders" colors={['var(--brand)']} locale="de-DE" />
+      {/* 96 · 100% on each node; Paid above Failed in their column */}
+      <SankeyChart className="chart" data={flows} source="from" target="to" value="orders" text={countAndShare}
+        order={top} colors={{ Paid: 'var(--ok)', Failed: 'var(--danger)' }} />
     </>
   );
 }
@@ -781,7 +837,7 @@ mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align:
 Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2Bars` on `comboChart`.
 
 Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
-unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`. `rotate` on `x`, on any
+timeZone?, unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`. `rotate` on `x`, on any
 scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal or not finite
 runs one unit up from its finite end, or from 0 when neither is, on `bare()` as on a linear axis: `[0, 0]` and
 `[0, Math.max()]` give `[0, 1]` and `[5, 5]` gives `[5, 6]`; an end that adding one does not change, such as `1e300`,

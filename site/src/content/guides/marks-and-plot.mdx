@@ -144,6 +144,25 @@ names the values by the categories. See
 barChart(el, { data: rows, horizontal: true, text: true });
 ```
 
+## Stacks side by side
+
+`group` with `stack: true` on `barChart` stands a stack per group side by side in each category: an object from series
+id to group name, or, with `series`, the name of the field that gives each series its group. A series in no group
+stacks alone. `comboChart` takes the object for its bars. `group` does not go with `errorBars`, `color` or `y2`, and a
+series whose rows name two groups throws. In `plot()` the same is `bar()` with both `stack` and `dodge`: the bars of one
+`stack` id pile up, and each stack takes one place in its `dodge` beside the dodge's other stacks and bars. See
+[Stacked bars in groups](/examples/bar-grouped-stacked):
+
+```js
+barChart(el, {
+  data: rows,
+  x: 'quarter',
+  y: ['northPhones', 'northLaptops', 'southPhones', 'southLaptops'],
+  stack: true,
+  group: { northPhones: 'North', northLaptops: 'North', southPhones: 'South', southLaptops: 'South' },
+});
+```
+
 ## Dashes, glyphs and a colour per bar
 
 `dash` on `lineChart`, and on the lines of `comboChart`, dashes every line: lengths of dash and gap in CSS pixels,
@@ -208,7 +227,8 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
   steps; `'data'` keeps it exact. `[0, 'nice']` or `['data', 100]` fixes one end and fits the other, which never
   crosses it. A log, time or band axis throws on that form. An easy chart takes it as `yAxis.domain`, as From zero
   does in [Brush to zoom](/examples/line-brush).
-- `time({ label })` takes millisecond timestamps and puts ticks on calendar boundaries, in UTC unless `utc: false`.
+- `time({ label })` takes millisecond timestamps and puts ticks on calendar boundaries, in UTC unless `utc: false`,
+  or in the IANA zone `timeZone` names, such as `'Europe/Paris'`; `utc` and `timeZone` together throw.
 - `log({ label })` is a log axis. Marks take their columns through it, as `y.col(counts)`, which makes a value at or
   below zero a gap.
 - `band({ label, categories })` puts category `i` at `x = i`, owning `i - 0.5` to `i + 0.5`. `bands(n)` gives the bar
@@ -238,6 +258,12 @@ barChart(el, {
 categories, in that locale, on `plot()` as on an easy chart. A `format` you pass still wins, and with no `locale` dates
 are written as before. [Numbers and dates in a locale](/examples/bar-locale) writes its months, its ticks and the values
 on its bars, given as `text: { maximumFractionDigits: 0 }`, in the locale picked.
+
+An easy chart's `xAxis.timeZone` takes the same IANA name: a date string with no offset is read as a time in that zone,
+and the ticks, the tooltip's title, the live region and the table are written in it, a bar chart's date categories too.
+The tooltip's title is a date with no time of day when the rows are a whole number of days apart, as daily rows sent as
+timestamps at some hour are, and with the time otherwise; `xAxis.unit` decides it where given, `'day'` or coarser
+writing dates and `'hour'` or finer the time. [Dates in a chosen time zone](/examples/time-zone) switches both.
 
 An axis has a title only where you give one: `label` on `plot()`'s axes; on an easy chart `xAxis.label`,
 `yAxis.label` and `y2Axis.label`, or a single y series given as `{ field, label }`. Left out, the axis has no title
@@ -300,6 +326,18 @@ which the value is measured in too: `{ value, caption, color: '#0891b2', font: '
 drawn wherever it fits the chart; the two lines are left out together when the hole is under 42 pixels across at
 the default 12px text, a limit that grows with the font size, or either
 line is wider than the chart. `pieChart` takes the same `center`, as in [A total in the middle of a donut](/examples/pie-center).
+
+A share with no room on its slice is written outside it, at the end of a leader line, and the circle gives up the room
+the labels outside take; a pie whose shares all fit is drawn as before. `text: 'outside'` on `pieChart`, and
+`outside: true` on `arcs()`, write each slice's name outside too, its share staying on the slice where it fits, so the
+legend can go; a name wider than a third of the plot is left out. See
+[Pie labels outside the slices](/examples/pie-outside-labels).
+
+`sankeyChart`'s `text` takes `'value'` for each node's total, `'share'` for its total over the first column's, the nodes
+no link reaches, as a percent, or a function of `{ name, value, share }`, such as one that writes `96 · 100%`. `order` puts
+the nodes it names at the top of their columns in its order, above the rest, which keep the order their links give
+them, and `labels` gives the name written for a node by its id, so two nodes can read one name. `sankey()` takes `text`
+as a string per node and the same `order`. See [A checkout funnel as a sankey](/examples/sankey-funnel).
 
 ## The marks
 

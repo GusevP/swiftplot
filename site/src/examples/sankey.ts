@@ -13,6 +13,14 @@ export default example({
   data: { file: 'budget.json', rows: budget },
   props: {},
   switches: [
+    {
+      prop: 'text',
+      label: 'Node text',
+      kind: 'choice',
+      values: ['names', 'values', 'shares'],
+      value: 'names',
+      puts: { names: omit, values: 'value', shares: 'share' },
+    },
     { prop: 'blend', label: 'Blended ribbons', kind: 'boolean', value: false },
     {
       prop: 'colors',
@@ -27,6 +35,7 @@ export default example({
     'Each ribbon is as wide as its value, and each node as tall as the larger of what flows in and what flows out.',
     'colors takes an object by node name, where a node left out keeps its slot of the palette; a list gives the colours in the order the links first name the nodes.',
     'Pointing at a node or a link keeps all that flows into it and out of it and dims the rest; a link of 0 draws no ribbon and carries no path.',
+    "text writes each node's name; 'value' writes its total, in the locale, and 'share' its total over the first column's, the income here, as a percent.",
     'blend runs each ribbon from the colour of the node it leaves into the colour of the one it reaches; left out, a ribbon keeps the colour it leaves.',
   ],
 });
