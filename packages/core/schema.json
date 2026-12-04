@@ -10713,6 +10713,14 @@
           "items": {
             "type": "string"
           }
+        },
+        "labels": {
+          "description": "Names the chart, the tooltip and the table write for the nodes, by node id, the name the links give a node; a node left out writes its id. `colors` and `order` still go by id.",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "anyOf": [

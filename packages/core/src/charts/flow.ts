@@ -7,7 +7,7 @@ import { percent } from '../text.js';
 import type { Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
 import type { Build } from './controller.js';
-import { asChart, colorsFor, namesOf, numbersIn } from './defaults.js';
+import { asChart, bySeries, colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, SankeyProps, TreemapProps } from './types.js';
@@ -15,7 +15,7 @@ import type { Base, SankeyProps, TreemapProps } from './types.js';
 type LinkFields<R> = { source?: Field<R>; target?: Field<R>; value?: Field<R> };
 type SankeyInput = Base &
   LinkFields<never> &
-  Pick<SankeyProps<undefined>, 'blend' | 'text' | 'order'> & { data?: unknown };
+  Pick<SankeyProps<undefined>, 'blend' | 'text' | 'order' | 'labels'> & { data?: unknown };
 type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array; rows: number[] };
 type TreeInput = Base & Pick<TreemapProps, 'data' | 'shade' | 'text'>;
 /** tops names the branches that take a colour each: the roots, or the children of a lone root. */
@@ -47,15 +47,17 @@ const totalsOf = ({ nodes, source, target, value }: ReturnType<typeof fromLinks>
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
 const MODES = ['name', 'value', 'share'];
 
-/** What the mark writes on each node: the names as `true` does, none, or a string per node. */
+/** What the mark writes on each node: the ids as `true` does, none, or a string per node. */
 function written(
   text: Exclude<SankeyInput['text'], true | 'name'>,
   picked: Links,
+  names: string[],
   { column }: ReturnType<typeof flowOf>,
   locale: Base['locale'],
 ) {
-  if (typeof text !== 'function' && text !== 'value' && text !== 'share') return text;
-  const { nodes, totals } = picked;
+  if (typeof text !== 'function' && text !== 'value' && text !== 'share')
+    return text ?? (names === picked.nodes ? undefined : names);
+  const { totals } = picked;
   if (text === 'value') {
     const number = numbersIn(locale);
     return Array.from(totals, v => formatTotal(v, { number, locale }));
@@ -74,7 +76,7 @@ function written(
     }
     return scaled[i]! / ofScaled;
   };
-  return nodes.map((name, i) => {
+  return names.map((name, i) => {
     const part = first ? ratio(i) : undefined;
     if (text === 'share') return part === undefined ? '' : share(part);
     return text({ name, value: totals[i]!, share: part });
@@ -150,6 +152,14 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       `${SANKEY}: text takes true, false, 'name', 'value', 'share' or a function, not "${p.text}". Pass one of those.`,
     );
   asChart(SANKEY, () => checkOrder(p.order));
+  const { labels } = p;
+  if (
+    labels != null &&
+    (typeof labels !== 'object' ||
+      Array.isArray(labels) ||
+      Object.values(labels).some(v => typeof v !== 'string'))
+  )
+    throw new Error(`${SANKEY}: labels takes an object of names by node id`);
   const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
     links(s, p, p.locale),
   );
@@ -158,8 +168,9 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     typeof p.text === 'function' || p.text === 'value' || p.text === 'share'
       ? p.text
       : hidden(p.text === false ? false : undefined);
-  const order = JSON.stringify(p.order ?? []);
-  const marks = memo('marks', [picked, p.blend, writes, String(p.locale), order, ...colors], (): Mark[] => {
+  const names = picked && (labels ? bySeries(labels, picked.nodes, i => picked.nodes[i]!) : picked.nodes);
+  const laid = JSON.stringify([p.order ?? [], labels ? names : []]);
+  const marks = memo('marks', [picked, p.blend, writes, String(p.locale), laid, ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
     return asChart(SANKEY, () => {
@@ -176,7 +187,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
             colors,
             blend: p.blend,
             order: p.order ?? undefined,
-            text: written(writes, picked, flow, p.locale),
+            text: written(writes, picked, names!, flow, p.locale),
           }),
           flow,
         ),
@@ -184,17 +195,17 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     });
   });
   const features = featuresOf({ ...p, zoom: false }, 0);
-  const shown = picked && { ...picked, number: numbersIn(p.locale), locale: p.locale };
+  const shown = picked && { ...picked, names: names!, number: numbersIn(p.locale), locale: p.locale };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = shown);
   // A node's name and total, or a link's two ends and its value.
   const parts = (row: number) => {
     const now = ref.current!;
-    const { nodes, source, target, value, totals, number } = now;
-    const link = row - nodes.length;
+    const { names, source, target, value, totals, number } = now;
+    const link = row - names.length;
     return link < 0
-      ? [nodes[row]!, formatTotal(totals[row]!, now)]
-      : [nodes[source[link]!]!, nodes[target[link]!]!, number(worth(value[link]!))];
+      ? [names[row]!, formatTotal(totals[row]!, now)]
+      : [names[source[link]!]!, names[target[link]!]!, number(worth(value[link]!))];
   };
   const text: Grouped = {
     mode: 'nearest',
@@ -211,6 +222,8 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   return {
     options: { ...sizeOf(p), theme, frame: 'blank', marks },
     features,
+    // With text: false or a mode, a change of labels leaves the mark as it was.
+    texts: labels ? names : undefined,
     text,
     // A link's row follows the nodes' rows; a node stands for no one row.
     rowOf: (_, row) => picked?.rows[row - picked.nodes.length],

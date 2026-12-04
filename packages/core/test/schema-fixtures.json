@@ -970,6 +970,19 @@
         ],
         "order": ["Paid", "Failed"]
       }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "visit",
+            "target": "other_pay",
+            "value": 20
+          }
+        ],
+        "labels": { "visit": "Visit", "other_pay": "Other" }
+      }
     }
   ],
   "invalid": {
@@ -1189,6 +1202,19 @@
           }
         ],
         "order": "Paid"
+      }
+    },
+    "labels with a number on a sankey": {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "a",
+            "target": "b",
+            "value": 1
+          }
+        ],
+        "labels": { "a": 1 }
       }
     }
   }

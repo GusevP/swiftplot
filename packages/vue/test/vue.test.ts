@@ -652,6 +652,25 @@ test('order reaches the chart as a SankeyChart prop and re-lays its column', asy
   expect(second()).toEqual(['B', 'A']);
 });
 
+test('labels reaches the chart as a SankeyChart prop and renames its nodes', async () => {
+  const labels = ref<Record<string, string> | undefined>(undefined);
+  const r = mount(SankeyChart, () => ({
+    data: [{ from: 'in', to: 'out', n: 1 }],
+    width: 300,
+    height: 200,
+    animate: false,
+    labels: labels.value,
+  }));
+  const written = () =>
+    [...r.el.querySelectorAll('div')]
+      .filter(d => d.style.whiteSpace === 'nowrap' && d.style.textAlign === 'center')
+      .map(d => d.textContent);
+  expect(written()).toEqual(['in', 'out']);
+  labels.value = { in: 'In', out: 'Out' };
+  await nextTick();
+  expect(written()).toEqual(['In', 'Out']);
+});
+
 test("an axis label reaches the chart, and false hides the title a series' label gives", async () => {
   const yAxis = ref<{ label: string | false } | undefined>(undefined);
   const r = mount(LineChart, () => ({

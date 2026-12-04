@@ -6718,6 +6718,158 @@ test('sankeyChart re-lays for a new order and sends nothing for an equal copy', 
   expect(keysOf(spy)).toEqual([['marks'], ['marks']]);
 });
 
+const SHOP = [
+  { from: 'visit', to: 'other_pay', n: 20 },
+  { from: 'visit', to: 'paid', n: 50 },
+  { from: 'paid', to: 'other_ship', n: 10 },
+  { from: 'paid', to: 'done', n: 40 },
+];
+const sankeyText = (o: Options) => linksOf(o) as ReturnType<typeof linksOf> & { rest: { text?: unknown } };
+const SHOP_LABELS = {
+  visit: 'Visit',
+  other_pay: 'Other',
+  paid: 'Paid',
+  other_ship: 'Other',
+  nobody: 'Nobody',
+};
+/** What a sankey's tooltip says, the pointer swept down each of its columns and between them. */
+const tipsOf = (el: HTMLElement) => {
+  const seen = new Set<string>();
+  for (const x of [3, 50, 150, 250, 297])
+    for (let y = 1; y < 400; y += 2) {
+      hover(el, x, y);
+      for (const row of tipRows(el) ?? []) seen.add(row);
+    }
+  return [...seen].sort();
+};
+
+test('sankeyChart labels writes a name per node id, and two ids of one label stay two nodes, coloured and ordered by id', () => {
+  const spec = (props: object) => sankeyText(sankeyChart.spec({ data: SHOP, ...props }));
+  const named = spec({ labels: SHOP_LABELS, colors: { other_pay: RED }, order: ['other_ship'] });
+  expect(named.links.nodes).toEqual(['visit', 'other_pay', 'paid', 'other_ship', 'done']);
+  expect(named.rest).toEqual({
+    key: 'sankey',
+    label: 'n',
+    order: ['other_ship'],
+    text: ['Visit', 'Other', 'Paid', 'Other', 'done'],
+  });
+  expect(named.colors).toEqual([palette[0], RED, palette[2], palette[3], palette[4]]);
+  expect(spec({ labels: { paid: 'Paid' }, text: 'name' }).rest.text).toEqual([
+    'visit',
+    'other_pay',
+    'Paid',
+    'other_ship',
+    'done',
+  ]);
+  for (const labels of [undefined, null])
+    expect(spec({ labels }).rest).toEqual({ key: 'sankey', label: 'n' });
+  expect(spec({ labels: SHOP_LABELS, text: false }).rest).toEqual({ key: 'sankey', label: 'n', text: false });
+  expect(spec({ labels: SHOP_LABELS, text: 'value' }).rest.text).toEqual(spec({ text: 'value' }).rest.text);
+  const seen: unknown[] = [];
+  spec({ labels: SHOP_LABELS, text: (node: { name: string }) => (seen.push(node.name), node.name) });
+  expect(seen).toEqual(['Visit', 'Other', 'Paid', 'Other', 'done']);
+
+  const el = host();
+  sankeyChart(el, { ...TALL, data: SHOP, labels: SHOP_LABELS, order: ['other_ship'] });
+  expect(stackedIn(el)).toEqual([['Visit'], ['Other', 'Paid'], ['Other', 'done']]);
+  const moved = host();
+  sankeyChart(moved, { ...TALL, data: SHOP, labels: SHOP_LABELS, order: ['done'] });
+  expect(stackedIn(moved)[2]).toEqual(['done', 'Other']);
+  // An id an object would inherit a name from is still an id the labels leave out.
+  const odd = sankeyText(sankeyChart.spec({ data: [{ a: 'constructor', b: 'toString', n: 1 }], labels: {} }));
+  expect(odd.rest.text).toEqual(['constructor', 'toString']);
+  const numbered = sankeyChart.spec({
+    data: [{ a: 1, b: 2, n: 5 }],
+    source: 'a',
+    target: 'b',
+    labels: { 2: '' },
+  });
+  expect(sankeyText(numbered).rest.text).toEqual(['1', '']);
+});
+
+test('sankeyChart labels is what the tooltip of a node and a link, the live region and the table write', async () => {
+  const read = async (labels?: Record<string, string>) => {
+    const el = host();
+    sankeyChart(el, { ...TALL, data: SHOP, labels, table: true });
+    const tips = tipsOf(el);
+    hover(el, -50, -50);
+    viewData(el).click();
+    const table = dataOf(el)!.body;
+    groupOf(el).focus();
+    await keys('{Home}');
+    return { tips, table, said: said(el).join(' ') };
+  };
+  const ids = await read();
+  expect(ids.tips).toContain('visit → other_pay: 20');
+  const named = await read(SHOP_LABELS);
+  expect(named.tips).toEqual(
+    [
+      'Visit: 70',
+      'Other: 20',
+      'Paid: 50',
+      'Other: 10',
+      'done: 40',
+      'Visit → Other: 20',
+      'Visit → Paid: 50',
+      'Paid → Other: 10',
+      'Paid → done: 40',
+    ].sort(),
+  );
+  expect(named.table).toEqual([
+    ['Visit', '70', '', ''],
+    ['Other', '20', '', ''],
+    ['Paid', '50', '', ''],
+    ['Other', '10', '', ''],
+    ['done', '40', '', ''],
+    ['', '20', 'Visit', 'Other'],
+    ['', '50', 'Visit', 'Paid'],
+    ['', '10', 'Paid', 'Other'],
+    ['', '40', 'Paid', 'done'],
+  ]);
+  expect(named.said).toContain('Visit: 70');
+  expect(named.said).not.toContain('visit');
+});
+
+test('sankeyChart with text: false renames its open table for new labels, and sends nothing for an equal copy', () => {
+  for (const text of [false, 'value', true] as const) {
+    const el = host();
+    const c = sankeyChart(el, { ...TALL, data: SHOP, text, table: true, labels: { visit: 'Visit' } });
+    viewData(el).click();
+    const spy = vi.spyOn(c.chart, 'update');
+    const first = () => dataOf(el)!.body[0]![0];
+    expect(first()).toBe('Visit');
+    c.update({ labels: { visit: 'Visit' } });
+    expect(spy).not.toHaveBeenCalled();
+    c.update({ labels: { visit: 'Start' } });
+    expect(first(), String(text)).toBe('Start');
+    c.update({ labels: undefined });
+    expect(first(), String(text)).toBe('visit');
+    expect(keysOf(spy), String(text)).toEqual(text === true ? [['marks'], ['marks']] : []);
+  }
+});
+
+test('sankeyChart refuses labels that are not an object of names, at build and at update, and keeps its chart', () => {
+  const message = 'sankeyChart: labels takes an object of names by node id';
+  for (const labels of [
+    'Visit',
+    ['Visit'],
+    { visit: 1 },
+    { visit: null },
+    { visit: 'Visit', paid: 2 },
+    0,
+    true,
+  ])
+    for (const data of [SHOP, undefined])
+      expect(() => sankeyChart.spec({ data, labels: labels as unknown as Record<string, string> })).toThrow(
+        message,
+      );
+  const el = host();
+  const c = sankeyChart(el, { ...TALL, data: SHOP, labels: { visit: 'Visit' } });
+  const before = stackedIn(el);
+  expect(() => c.update({ labels: ['Visit'] as unknown as Record<string, string> })).toThrow(message);
+  expect(stackedIn(el)).toEqual(before);
+});
+
 test('sankeyChart errors name the chart, the fields and the props to pass', () => {
   const rows = flows();
   expect(() => sankeyChart.spec({ data: rows.map(({ from, amount }) => ({ from, amount })) })).toThrow(

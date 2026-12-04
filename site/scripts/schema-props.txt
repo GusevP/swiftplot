@@ -70,4 +70,5 @@ blend sankey
 source sankey
 target sankey
 order sankey
+labels sankey
 shade treemap sunburst

@@ -155,6 +155,9 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <SankeyChart data={[]} order={['Paid', 'Failed']} />,
     // @ts-expect-error order is a list of node names
     <SankeyChart data={[]} order="Paid" />,
+    <SankeyChart data={[]} labels={{ other_pay: 'Other' }} />,
+    // @ts-expect-error labels is an object of names by node id
+    <SankeyChart data={[]} labels={{ other_pay: 1 }} />,
     <SankeyChart data={[]} text={node => `${node.value} · ${node.share ?? 0}`} />,
     // @ts-expect-error a node writes its name, value or share
     <SankeyChart data={[]} text="percent" />,

@@ -77,6 +77,9 @@ const hosts = [
   <SankeyChart :data="[]" :order="['Paid', 'Failed']" />
   <!-- @vue-expect-error order is a list of node names -->
   <SankeyChart :data="[]" order="Paid" />
+  <SankeyChart :data="[]" :labels="{ other_pay: 'Other' }" />
+  <!-- @vue-expect-error labels is an object of names by node id -->
+  <SankeyChart :data="[]" :labels="['Other']" />
   <!-- @vue-expect-error a node writes its name, value or share -->
   <SankeyChart :data="[]" text="percent" />
   <ScatterChart :data="rows" x="date" y="api" v-model:view="view" r="api" />

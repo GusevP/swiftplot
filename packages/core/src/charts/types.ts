@@ -836,6 +836,8 @@ type SankeyBase = Unfocused & {
     | ((node: { name: string; value: number; share: number | undefined }) => string);
   /** Node names, each put in this order at the top of its column, above the nodes left out, which keep the order their links give them. A name no node has does nothing. */
   order?: readonly string[];
+  /** Names the chart, the tooltip and the table write for the nodes, by node id, the name the links give a node; a node left out writes its id. `colors` and `order` still go by id. */
+  labels?: Readonly<Record<string, string>>;
   /** Not used: the nodes are named on the chart. */
   legend?: boolean | LegendOptions;
 };
