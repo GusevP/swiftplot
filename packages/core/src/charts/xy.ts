@@ -685,8 +685,8 @@ export function xy(
 
     const titled =
       !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, keyed, String(p.locale)], () =>
-            timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale),
+        ? memo('timeTitle', [ys, keyed, String(p.locale), p.xAxis?.unit], () =>
+            timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale, p.xAxis?.unit),
           )
         : number;
     const snapped =

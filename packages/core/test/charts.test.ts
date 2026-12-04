@@ -881,18 +881,18 @@ test('the number format groups thousands and keeps at most two decimals', () => 
   expect(formatNumber(12)).toBe('12');
 });
 
-test('the time title is a date when every x is at midnight in the zone, else a date and time', () => {
+test('the time title is a date when the rows are a day apart or one, else a date and time', () => {
   const utcDay = Date.UTC(2026, 10, 22);
   const utcTen = Date.UTC(2026, 10, 22, 10);
   expect(timeTitle([[utcDay, NaN, utcDay + 864e5]], true)(utcDay)).toBe('2026-11-22');
   expect(timeTitle([[utcDay, utcTen]], true)(utcTen)).toBe('2026-11-22 10:00');
-  expect(timeTitle([[utcDay]], false)(utcDay)).toBe('2026-11-21 19:00');
+  expect(timeTitle([[utcDay]], false)(utcDay)).toBe('2026-11-21');
   expect(timeTitle([[utcDay], [utcTen]], true)(utcTen)).toBe('2026-11-22 10:00');
   const localDay = new Date(2026, 10, 22).getTime();
   const localTen = new Date(2026, 10, 22, 10).getTime();
   expect(timeTitle([[localDay]], false)(localDay)).toBe('2026-11-22');
   expect(timeTitle([[localDay, localTen]], false)(localTen)).toBe('2026-11-22 10:00');
-  expect(timeTitle([[localDay]], true)(localDay)).toBe('2026-11-22 05:00');
+  expect(timeTitle([[localDay]], true)(localDay)).toBe('2026-11-22');
   const lmtDay = new Date(1850, 0, 1).getTime();
   expect(timeTitle([[lmtDay]], false)(lmtDay)).toBe('1850-01-01');
   const farDay = new Date(10000, 0, 1).getTime();
@@ -9192,6 +9192,167 @@ test('barChart names date categories in xAxis.timeZone, and in UTC without it wh
   expect(categories()).toEqual(['2026-11-02 20:00', '2026-11-03 20:00']);
   expect(categories({ utc: false })).toEqual(categories());
   expect((barChart.spec({ data: TOKYO_ROWS, xAxis: TOKYO }).x as BandAxis).categories).toEqual(TOKYO_TITLES);
+});
+
+// America/New_York (vitest.config.ts) leaves summer time on 2026-11-01, between the second and the third of these.
+const FALL = [30, 31, 32, 33].map(d => Date.UTC(2026, 9, d, 14, 4));
+const FALL_DATES = ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'];
+const FALL_ROWS = FALL.map((t, i) => ({ date: new Date(t), v: i + 1 }));
+const NY = 'America/New_York';
+
+test('a time title drops the time of day for rows a day apart, by the clock or by the wall clock, and keeps it otherwise', () => {
+  const titles = (ts: number[], zone: boolean | string, ...rest: [boolean?, string?, XAxisProps['unit']?]) =>
+    ts.map(timeTitle([ts], zone, ...rest));
+  for (const zone of [true, false, NY]) {
+    expect(titles(FALL, zone)).toEqual(FALL_DATES);
+    expect(titles(FALL, zone, false, 'en-US')).toEqual([
+      'Oct 30, 2026',
+      'Oct 31, 2026',
+      'Nov 1, 2026',
+      'Nov 2, 2026',
+    ]);
+    expect(timeTitle([FALL, FALL], zone)(FALL[0]!)).toBe('2026-10-30');
+    expect(titles([FALL[0]!, FALL[1]!, FALL[2]! + 6e4], zone)[2]).toMatch(/^2026-11-01 \d\d:05$/);
+    expect(titles([FALL[0]!, FALL[0]! + 36e5], zone)[1]).toMatch(/^2026-10-30 \d\d:04$/);
+  }
+  const nine = [31, 32, 33].map(d => calendar(NY).instant([2026, 9, d, 9]));
+  for (const zone of [false, NY]) expect(titles(nine, zone)).toEqual(FALL_DATES.slice(1));
+  expect(titles(nine, true)).toEqual(['2026-10-31 13:00', '2026-11-01 14:00', '2026-11-02 14:00']);
+  const fold = [Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 1, 6, 30)];
+  const late = [Date.UTC(2026, 10, 1, 4, 30), Date.UTC(2026, 10, 2, 4, 30)];
+  for (const zone of [false, NY]) {
+    expect(titles(fold, zone)).toEqual(['2026-11-01 01:30', '2026-11-01 01:30']);
+    expect(titles(fold, zone, false, 'en-US')).toEqual(['Nov 1, 2026, 01:30 AM', 'Nov 1, 2026, 01:30 AM']);
+    expect(titles(late, zone)).toEqual(['2026-11-01 00:30', '2026-11-01 23:30']);
+  }
+  expect(titles(late, true)).toEqual(['2026-11-01', '2026-11-02']);
+  const before = [Date.UTC(1960, 0, 1, 14, 4), Date.UTC(1960, 0, 2, 14, 4)];
+  expect(titles(before, true)).toEqual(['1960-01-01', '1960-01-02']);
+  expect(timeTitle([[]], true)).toBeTypeOf('function');
+  expect(titles(NOV_DAYS, true)).toEqual(NOV.map(r => r.date));
+});
+
+test('xAxis.unit of a day or coarser writes dates alone whatever the rows, and an hour or finer keeps the time on daily rows', () => {
+  const hourly = [0, 1, 2].map(h => Date.UTC(2026, 10, 2, h));
+  for (const unit of ['day', 'month', 'year'] as const) {
+    expect(hourly.map(timeTitle([hourly], true, false, undefined, unit))).toEqual(
+      Array(3).fill('2026-11-02'),
+    );
+    expect(hourly.map(timeTitle([hourly], true, true, 'en-US', unit))).toEqual(Array(3).fill('Nov 2, 2026'));
+  }
+  for (const unit of ['hour', 'minute', 'second'] as const)
+    expect(FALL.map(timeTitle([FALL], true, false, undefined, unit))).toEqual(
+      FALL_DATES.map(d => `${d} 14:04`),
+    );
+  expect(NOV_DAYS.map(timeTitle([NOV_DAYS], true, false, undefined, 'hour'))).toEqual(
+    NOV.map(r => `${r.date} 00:00`),
+  );
+  // Two offsets on one date would mark the times apart; written as dates, they are alike.
+  const fold = [Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 1, 6, 30)];
+  for (const zone of [false, NY]) {
+    expect(fold.map(timeTitle([fold], zone, true, undefined, 'day'))).toEqual(['2026-11-01', '2026-11-01']);
+    expect(fold.map(timeTitle([fold], zone, true, 'en-US', 'day'))).toEqual(['Nov 1, 2026', 'Nov 1, 2026']);
+  }
+});
+
+test('lineChart writes daily rows stamped at one time as dates in its tooltip title, live region and table, with and without a locale', async () => {
+  const english = ['Oct 30, 2026', 'Oct 31, 2026', 'Nov 1, 2026', 'Nov 2, 2026'];
+  for (const [xAxis, locale, want] of [
+    [{}, undefined, FALL_DATES],
+    [{ utc: false }, undefined, FALL_DATES],
+    [{ timeZone: NY }, undefined, FALL_DATES],
+    [{}, 'en-US', english],
+    [{ timeZone: NY }, 'en-US', english],
+  ] as const) {
+    const el = host();
+    lineChart(el, { ...A11Y_BOX, data: FALL_ROWS, x: 'date', y: 'v', xAxis, locale, table: true });
+    const [, tip] = textsOf(el);
+    expect(want).toContain(tip!.split(' / ')[0]);
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(want).toContain(said(el)[0]);
+    viewData(el).click();
+    expect(dataOf(el)!.body.map(r => r[0])).toEqual(want);
+  }
+});
+
+test('lineChart with two series on the same daily times writes dates, and its titles follow xAxis.unit on update()', () => {
+  const el = host();
+  const data = FALL_ROWS.flatMap(r => [
+    { ...r, s: 'a' },
+    { ...r, s: 'b' },
+  ]);
+  const c = lineChart(el, { ...A11Y_BOX, data, x: 'date', y: 'v', series: 's', table: true });
+  const table = () => {
+    viewData(el).click();
+    const cells = dataOf(el)!.body.map(r => r[0]);
+    viewData(el).click();
+    return cells;
+  };
+  expect(table()).toEqual(FALL_DATES);
+  c.update({ xAxis: { unit: 'hour' } });
+  expect(table()).toEqual(FALL_DATES.map(d => `${d} 14:04`));
+  c.update({ data: data.map(r => ({ ...r, date: new Date(+r.date + (r.v === 4 ? 6e4 : 0)) })), xAxis: {} });
+  expect(table().at(-1)).toBe('2026-11-02 14:05');
+  c.update({ xAxis: { unit: 'day' } });
+  expect(table().at(-1)).toBe('2026-11-02');
+});
+
+test.each([
+  ['areaChart', areaChart, { data: FALL_ROWS }],
+  ['comboChart', comboChart, { data: FALL_ROWS, bars: 'v' }],
+  ['scatterChart', scatterChart, { data: FALL_ROWS, x: 'date', y: 'v' }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    { data: FALL_ROWS.map(r => ({ day: r.date, open: 1, high: 3, low: 0, close: r.v })) },
+  ],
+] as const)(
+  '%s writes daily rows as dates in its tooltip title, and with the time under xAxis.unit hour',
+  (_, chart, props) => {
+    for (const [xAxis, timed] of [
+      [{ timeZone: NY }, false],
+      [{ utc: false, unit: 'hour' }, true],
+    ] as const) {
+      const el = host();
+      (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis });
+      const [, tip] = textsOf(el);
+      expect(FALL_DATES.some(t => tip!.includes(t))).toBe(true);
+      expect(/\d\d:\d\d/.test(tip!)).toBe(timed);
+    }
+  },
+);
+
+test("a candlestick's open table goes from dates to times as xAxis.unit goes from day to hour, and keeps seconds apart", () => {
+  const candle = (t: number) => ({ day: new Date(t), open: 1, high: 3, low: 0, close: 2 });
+  const el = host();
+  const c = candlestickChart(el, {
+    ...A11Y_BOX,
+    data: FALL.map(candle),
+    xAxis: { unit: 'day' },
+    table: true,
+  });
+  viewData(el).click();
+  const shown = () => dataOf(el)!.body.map(r => r[0]);
+  expect(shown()).toEqual(FALL_DATES);
+  c.update({ xAxis: { unit: 'hour' } });
+  expect(shown()).toEqual(FALL_DATES.map(d => `${d} 14:04`));
+  c.update({ data: [0, 1e3, 2e3].map(s => candle(FALL[0]! + s)), xAxis: {} });
+  expect(shown()).toEqual(['2026-10-30 14:04:00', '2026-10-30 14:04:01', '2026-10-30 14:04:02']);
+});
+
+test("daily dates keep their time in a bar's category names and a sankey's node names, so colours by name match", () => {
+  const names = FALL_DATES.map(d => `${d} 14:04`);
+  expect((barChart.spec({ data: FALL_ROWS, x: 'date', y: 'v' }).x as BandAxis).categories).toEqual(names);
+  const spec = sankeyChart.spec({
+    data: FALL_ROWS.map(r => ({ from: r.date, to: 'b', v: r.v })),
+    source: 'from',
+    target: 'to',
+    value: 'v',
+    colors: { [names[0]!]: RED },
+  });
+  expect(linksOf(spec).links.nodes).toEqual([names[0], 'b', ...names.slice(1)]);
+  expect(linksOf(spec).colors[0]).toBe(RED);
 });
 
 test('xAxis.timeZone reads dashFrom, rules and zones given as strings, and error bars along y follow the dated x', () => {

@@ -4,11 +4,11 @@ import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
 import { dateText, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
-import { calendar } from '../zone.js';
+import { calendar, type Calendar } from '../zone.js';
 import type { Col, Span } from '../types.js';
 import type { Context } from './controller.js';
 import type { Kind } from './source.js';
-import type { Base, PerSeries } from './types.js';
+import type { Base, PerSeries, XAxisProps } from './types.js';
 
 export const DAY = 864e5;
 
@@ -55,28 +55,50 @@ export function formatter(
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
+/** No two instants on one date in the zone, and either one wall clock or whole days apart in time. */
+function daily(times: readonly number[], clock: Calendar): boolean {
+  if (times.length < 2) return true;
+  const t0 = times[0]!;
+  const w0 = t0 + clock.offset(t0);
+  let byTime = true;
+  let byWall = true;
+  const dates = new Set<number>();
+  for (const t of times) {
+    const w = t + clock.offset(t);
+    byTime &&= (t - t0) % DAY === 0;
+    byWall &&= (w - w0) % DAY === 0;
+    const date = Math.floor(w / DAY);
+    if (!(byTime || byWall) || dates.has(date)) return false;
+    dates.add(date);
+  }
+  return true;
+}
+
+const DATES = new Set(['year', 'month', 'day']);
+
+/**
+ * A title for each time of the columns: a date alone when they are daily, or when `step` is a day or coarser,
+ * else with the time; `'midnight'` writes a date alone only when every time is at midnight, as names do.
+ */
 export function timeTitle(
   columns: readonly Col[],
   zone: boolean | string,
   distinct = false,
   locale?: Base['locale'],
+  step?: XAxisProps['unit'] | 'midnight',
 ): (t: number) => string {
   const clock = calendar(zone);
   const utc = clock.zone === 'UTC';
+  const all = new Set<number>();
+  for (const xs of columns) for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i])) all.add(xs[i]!);
   const midnight = (t: number) => {
     if (utc) return t % DAY === 0;
     const [, , , h, mi, s, ms] = clock.fields(t);
     return !h && !mi && !s && !ms;
   };
-  let dateOnly = true;
-  for (const xs of columns)
-    for (let i = 0; i < xs.length && dateOnly; i++) {
-      if (Number.isFinite(xs[i])) dateOnly = midnight(xs[i]!);
-    }
-  const times = new Set<number>();
-  if (distinct && !(dateOnly && utc))
-    for (const xs of columns)
-      for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i])) times.add(xs[i]!);
+  const dateOnly =
+    step === 'midnight' ? [...all].every(midnight) : step ? DATES.has(step) : daily([...all], clock);
+  const times = distinct && !(dateOnly && utc) ? all : new Set<number>();
   const offsets = Array.from(times, t => [t, clock.offset(t)] as const);
   // A fold's two times share a wall time; their offsets tell them apart.
   const collide = (unit: number) =>
@@ -85,7 +107,8 @@ export function timeTitle(
   const unit = dateOnly ? DAY : width === 5 ? 6e4 : width === 8 ? 1e3 : 1;
   const walls = new Map<number, number>();
   let zoned = false;
-  if (!utc)
+  // A unit of a day or more writes several times of one date alike, whatever their offsets.
+  if (!utc && !(dateOnly && step !== 'midnight'))
     for (const [t, offset] of offsets) {
       const wall = Math.floor((t + offset) / unit);
       zoned ||= (walls.get(wall) ?? offset) !== offset;
@@ -131,7 +154,11 @@ export const namesOf = (
   zone: boolean | string,
   locale: Base['locale'],
 ): ((v: number) => string) =>
-  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, zone, true, locale) : String;
+  kind === 'text'
+    ? v => categories![v]!
+    : kind === 'time'
+      ? timeTitle(columns, zone, true, locale, 'midnight')
+      : String;
 
 export const bandTitle = (categories: readonly string[], x: number) =>
   categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;

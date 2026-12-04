@@ -21,7 +21,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { DAY, namesOf, numbersIn, oneColor, spacing } from './defaults.js';
+import { DAY, namesOf, numbersIn, oneColor, spacing, timeTitle } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
 import type { Axes, Base, CandlestickProps, Following, XAxisProps } from './types.js';
@@ -53,6 +53,7 @@ function pick<R>(
   p: CandlestickFields<R>,
   zone: string | false,
   locale: Base['locale'],
+  unit: XAxisProps['unit'],
 ): Picked | undefined {
   const { kinds, fail, check, read, numeric } = reader(s, NAME);
   if (!s.length) return undefined;
@@ -83,7 +84,10 @@ function pick<R>(
     fail('there is no field of dates or text for x', 'x as the field of where each candle stands');
   const prices = Object.fromEntries(priced.map(([k, f]) => [k, numeric(f, k).values])) as Record<Price, Col>;
   const { kind, values, categories } = read(x, 'the accessor x', 'x', inZone(zone));
-  const name = namesOf(kind, categories, [values], zone, locale);
+  const name =
+    kind === 'time'
+      ? timeTitle([values], zone, true, locale, unit)
+      : namesOf(kind, categories, [values], zone, locale);
   const at =
     kind === 'text' ? Float64Array.from(values, (v, i) => (Number.isFinite(v) ? i : Number.NaN)) : values;
   const nameAt = (row: number) => (Number.isFinite(values[row]) ? name(values[row]!) : '');
@@ -116,8 +120,11 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
   const zone = zoneOfX(NAME, p.xAxis);
-  const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), zoneKey(zone), String(p.locale)], () =>
-    pick(s, p, zone, p.locale),
+  const unit = p.xAxis?.unit;
+  const picked = memo(
+    'fields',
+    [s, p.x, ...PRICES.map(k => p[k]), zoneKey(zone), String(p.locale), unit],
+    () => pick(s, p, zone, p.locale, unit),
   );
   if (picked?.categories && p.follow !== undefined)
     throw new Error(`${NAME}: follow does not apply to a text x`);

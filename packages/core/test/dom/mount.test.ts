@@ -596,7 +596,7 @@ test('a local-time chart with a locale writes its ticks and titles in the zone i
     expect(inZone('UTC', ticks)).toEqual(expect.arrayContaining(['Jan 2', '1:00 AM']));
     expect(inZone('America/Los_Angeles', ticks)).toEqual(expect.arrayContaining(['4:00 PM', '5:00 PM']));
     expect(inZone('UTC', title)).toBe('Jan 2, 2026');
-    expect(inZone('America/Los_Angeles', title)).toBe('Jan 1, 2026, 04:00 PM');
+    expect(inZone('America/Los_Angeles', title)).toBe('Jan 1, 2026');
     expect(inZone('UTC', table)).toBe('Jan 2, 2026, 12:00 AM');
     expect(inZone('America/Los_Angeles', table)).toBe('Jan 1, 2026, 04:00 PM');
   } finally {
@@ -761,8 +761,8 @@ test('a mounted line chart in local time follows a change of the system zone on 
     const d = lineChart(dated, {
       ...SIZE,
       data: [
-        { x: new Date(Date.UTC(2026, 0, 2)), y: 1 },
-        { x: new Date(Date.UTC(2026, 0, 3)), y: 2 },
+        { x: new Date(Date.UTC(2026, 0, 1, 18)), y: 1 },
+        { x: new Date(Date.UTC(2026, 0, 2, 18)), y: 2 },
       ],
       x: 'x',
       y: 'y',
@@ -775,7 +775,7 @@ test('a mounted line chart in local time follows a change of the system zone on 
       dated.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
       return cell;
     };
-    expect(first()).toBe('2026-01-02');
+    expect(first()).toBe('2026-01-01');
     process.env.TZ = 'Asia/Tokyo';
     c.update({});
     d.update({});
@@ -783,7 +783,7 @@ test('a mounted line chart in local time follows a change of the system zone on 
       Date.UTC(2026, 0, 1, 15),
       Date.UTC(2026, 0, 2, 15),
     ]);
-    expect(first()).toBe('2026-01-02 09:00');
+    expect(first()).toBe('2026-01-02');
   } finally {
     if (was === undefined) delete process.env.TZ;
     else process.env.TZ = was;
