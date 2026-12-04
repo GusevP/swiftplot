@@ -1548,13 +1548,17 @@ test('fixed steps across a repeated and a skipped hour move on, and tick every a
     ['hour', 2, Date.UTC(2026, 2, 8), Date.UTC(2026, 2, 9)],
   ] as const;
   for (const [unit, every, lo, hi] of cases) {
-    const axis = time({ label: '', timeZone: 'America/New_York', unit, every });
     const wanted = [];
     for (let t = lo; t <= hi; t += 60_000) {
       const [, , , h, m] = ny.fields(t);
       if (unit === 'minute' ? m! % every === 0 : h! % every === 0 && m === 0) wanted.push(t);
     }
-    expect(axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value)).toEqual(wanted);
+    // The test browser's own zone is America/New_York too (vitest.config.ts).
+    for (const axis of [
+      time({ label: '', timeZone: 'America/New_York', unit, every }),
+      time({ label: '', utc: false, unit, every }),
+    ])
+      expect(axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value)).toEqual(wanted);
   }
 });
 

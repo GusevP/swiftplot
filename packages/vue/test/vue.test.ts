@@ -428,6 +428,28 @@ test('grid reaches the chart on every component with axes and Plot, and an absen
   }
 });
 
+test('compact reaches a Plot: a hidden axis keeps its grid lines, and a change takes them away', async () => {
+  const compact = ref<boolean | undefined>(true);
+  const r = mount(Plot, () => ({
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    y: { domain: [0, 1], label: '', hidden: true },
+    marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })],
+    compact: compact.value,
+  }));
+  const lines = () =>
+    Array.from({ length: 100 }, (_, y) => pixel(r.el, 1, y)).filter(p => String(p) === '229,229,229,255')
+      .length;
+  expect(lines()).toBeGreaterThan(0);
+  compact.value = undefined;
+  await nextTick();
+  expect(lines()).toBe(0);
+  compact.value = true;
+  await nextTick();
+  expect(lines()).toBeGreaterThan(0);
+});
+
 test("grid='x' reaches every component with axes and Plot as a string, and a bare grid is true", () => {
   const sized = { width: 100, height: 100, margin: ZERO, animate: false, legend: false };
   const charts: [Component, Record<string, unknown>][] = [

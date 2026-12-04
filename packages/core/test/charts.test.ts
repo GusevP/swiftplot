@@ -14124,6 +14124,17 @@ test('compare with errorBars draws the earlier bounds on the earlier rows, faded
   ]);
   expect(then!.options).toMatchObject({ color: palette[0], alpha: 0.5 });
   expect(now!.options).not.toHaveProperty('alpha');
+
+  const onHover = vi.fn();
+  const el = host();
+  const rows = GROWN.map(r => ({ ...r, lo: r.v! - 5, hi: r.v! + 5 }));
+  const c = lineChart(el, { ...BOX, data: rows, ...COMPARED, errorBars: { low: 'lo', high: 'hi' }, onHover });
+  const i = internalsOf(c);
+  hover(el, i.xPx(dayOf('2024-02-10')), i.yPx(104, 'y'));
+  const hit = lastHit(onHover)!;
+  expect(hit.mark.type).toBe('errorBars');
+  expect(hit.mark.group).toBe('previous');
+  expect(hit.source).toBe(10);
 });
 
 test('compare reads each series at its own rows: a missing earlier day or value writes no Previous row, and a missing current day is not snapped to', () => {

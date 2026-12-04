@@ -343,7 +343,7 @@ export type Options = {
   };
   /**
    * Which grid lines to draw: 'x' at the x ticks, 'y' at the y ticks, 'both', `true` those of the value axis (`y`, or `x` when
-   * `valueAxis` is 'x'), `false` none; another string throws. A hidden axis draws none of its own. The tick marks of `x` stay either way. @default true
+   * `valueAxis` is 'x'), `false` none; another string throws. A hidden axis draws none of its own, unless `compact`. The tick marks of `x` stay either way. @default true
    */
   grid?: boolean | 'x' | 'y' | 'both';
   /**
