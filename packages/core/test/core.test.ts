@@ -5522,6 +5522,27 @@ test.each(['a', 'ab', 'abc', 'abcd', 'abcdef', 'abcdefgh'])(
   },
 );
 
+test('one name outside a pie 100 px wide is kept with its leader, the circle giving up only its own room', () => {
+  const { el, circle } = laidPie(
+    arcs({ values: [1, 1], colors: [RED, BLUE], labels: ['abcd', ''], outside: true }),
+    { width: 100, height: 100 },
+  );
+  const [cx, , r] = circle();
+  const box = textBox(labelNamed(el, 'abcd'));
+  expect(box.r - box.l).toBeGreaterThan(20);
+  expect(leadersOf(el)).toHaveLength(1);
+  expect(r).toBeGreaterThanOrEqual(18);
+  expect(box.l).toBeGreaterThanOrEqual(cx + r + 15);
+  expect(box.r).toBeLessThanOrEqual(100.5);
+
+  const both = laidPie(
+    arcs({ values: [1, 1], colors: [RED, BLUE], labels: ['abcd', 'efgh'], outside: true }),
+    { width: 100, height: 100 },
+  );
+  expect(labelsOf(both.el).map(d => d.textContent)).toEqual(['abcd']);
+  expect(leadersOf(both.el)).toHaveLength(1);
+});
+
 test('a text callback is asked once per slice, so the string measured is the one written', () => {
   const asked: number[] = [];
   const { el } = laidPie(

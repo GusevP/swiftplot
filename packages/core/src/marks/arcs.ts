@@ -135,32 +135,37 @@ export function arcs(o: ArcsOptions): Mark {
         );
       const right = (i: number) => (ends[i - 1] ?? 0) + ends[i]! < 1;
       // What is written outside, by slice. The set only grows as the circle shrinks, so the loop ends. Text
-      // wider than a third of the plot is not offered, nor any that would leave the circle less than two leaders
-      // across, nor a label past what a side can stack.
+      // wider than a third of the plot is not offered, nor any whose side's room would leave the circle less than
+      // two leaders across, nor a label past what a side can stack.
       const out = new Map<number, string>();
       let circle = circleIn(left, top, width, height);
       for (let grew = !!alone; grew;) {
         grew = false;
         const room = [0, 0];
         const count = [0, 0];
-        for (const i of out.keys()) count[+right(i)]! += 1;
+        for (const [i, text] of out) {
+          count[+right(i)]! += 1;
+          room[+right(i)] = Math.max(room[+right(i)]!, font.width(text) * dpr + reach);
+        }
         for (let i = 0; i < n; i++) {
           if (out.has(i) || !(width1(i) > 0)) continue;
           const text = o.outside ? o.labels?.[i] : said && say(i);
           const side = +right(i);
+          const w = text ? font.width(text) * dpr : 0;
+          const need = Math.max(room[side]!, w + reach);
           if (
             text &&
             !(!o.outside && fits(i, text, circle.cx, circle.cy, circle.r)) &&
-            font.width(text) * dpr <= Math.min(width / 3, width / 2 - 2 * reach) &&
+            w <= width / 3 &&
+            width - need - room[1 - side]! >= 2 * reach &&
             (count[side]! + 1) * tall <= height
           ) {
             out.set(i, text);
             count[side]! += 1;
+            room[side] = need;
             grew = true;
           }
         }
-        for (const [i, text] of out)
-          room[+right(i)] = Math.max(room[+right(i)]!, font.width(text) * dpr + reach);
         if (grew) circle = circleIn(left + room[0]!, top, width - room[0]! - room[1]!, height);
       }
       const { cx, cy, r: outer } = circle;
