@@ -1617,6 +1617,17 @@ test('a fixed step near a clock change outside the domain walks only the ticks i
   ]);
 });
 
+test('a step of whole days in hours ticks both occurrences of a repeated midnight, however far the domain runs on', () => {
+  // Havana went back from 01:00 to 00:00 at 05:00 UTC on 2024-11-03, so its midnight came at 04:00 and 05:00 UTC.
+  const axis = time({ label: '', timeZone: 'America/Havana', unit: 'hour', every: 8760 });
+  const values = (lo: number, hi: number) => axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value);
+  const [four, five, june] = [Date.UTC(2024, 10, 3, 4), Date.UTC(2024, 10, 3, 5), Date.UTC(2025, 5, 1)];
+  expect(values(four, june)).toEqual([four, five]);
+  expect(values(four, five)).toEqual([four, five]);
+  expect(values(four + 18e5, june)).toEqual([five]);
+  expect(values(five + 1, june)).toEqual([]);
+});
+
 test('local time ticks sit on local clock hours', () => {
   const axis = time({ label: '', utc: false });
   const { ticks } = axis.scale!(axis, () => [Date.UTC(2026, 0, 1, 1, 20), Date.UTC(2026, 0, 2, 1, 20)]);

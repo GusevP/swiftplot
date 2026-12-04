@@ -83,9 +83,24 @@ function zoned(name: string): Calendar {
     const y = +p.year!;
     return wall([p.era === 'BC' ? 1 - y : y, +p.month! - 1, +p.day!, +p.hour!, +p.minute!, +p.second!]) - s;
   };
+  const offset = hourly(exact);
+  return {
+    zone: f.resolvedOptions().timeZone,
+    fields: t => UTC.fields(t + offset(t)),
+    instant: p => {
+      const w = wall(p);
+      if (!Number.isFinite(w)) return Number.NaN;
+      return instants({ offset }, w)[0] ?? w - offset(w - D);
+    },
+    offset,
+  };
+}
+
+/** `exact` read once per UTC hour whose two ends agree, and at each instant of an hour whose ends differ. */
+export function hourly(exact: (t: number) => number): (t: number) => number {
   // Zones change offset inside a UTC hour (Lord Howe at :30), so an hour keeps one offset only where its ends agree.
   const hours = new Map<number, number>();
-  const offset = (t: number) => {
+  return t => {
     if (!Number.isFinite(t)) return Number.NaN;
     const h = Math.floor(t / H);
     let o = hours.get(h);
@@ -98,21 +113,10 @@ function zoned(name: string): Calendar {
     }
     return Number.isNaN(o) ? exact(t) : o;
   };
-  return {
-    zone: f.resolvedOptions().timeZone,
-    fields: t => UTC.fields(t + offset(t)),
-    instant: p => {
-      const w = wall(p);
-      if (!Number.isFinite(w)) return Number.NaN;
-      return instants({ offset }, p)[0] ?? w - offset(w - D);
-    },
-    offset,
-  };
 }
 
-/** Every instant that reads as wall fields `p` on a clock, earliest first: two where a change repeats them, none where one skips them. */
-export function instants({ offset }: Pick<Calendar, 'offset'>, p: readonly number[]): number[] {
-  const w = wall(p);
+/** Every instant whose wall fields on a clock are those of UTC instant `w`, earliest first: two where a change repeats them, none where one skips them. */
+export function instants({ offset }: Pick<Calendar, 'offset'>, w: number): number[] {
   // The offsets a day either side are those in force before and after any change at this wall time.
   const found = [offset(w - D), offset(w + D)].filter(o => offset(w - o) === o).map(o => w - o);
   return [...new Set(found)].sort((a, b) => a - b);
