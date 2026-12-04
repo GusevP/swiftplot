@@ -5612,6 +5612,55 @@ test('the entrance shows a leader with its label, and turns about the circle dra
   expect(pixel(drawn, ...rim(0.995))[3]).toBe(0);
 });
 
+test('the entrance shows a label that comes before its slice in the sweep only when the sweep reaches the slice', () => {
+  const { el, chart, circle } = laidPie(
+    arcs({
+      values: [4, 2, 5, 1],
+      colors: [RED, BLUE],
+      labels: ['A', 'Lower right', 'C', 'Upper left'],
+      outside: true,
+    }),
+  );
+  const [cx, cy] = circle();
+  for (const name of ['Lower right', 'Upper left']) {
+    const label = labelNamed(el, name);
+    const box = textBox(label);
+    const leader = leadersOf(el).find(d => Math.abs(endsOf(d)[3] - (box.t + box.b) / 2) < 1)!;
+    const [x1, y1] = endsOf(leader);
+    const rim = turnAt(x1 - cx, y1 - cy);
+    const named = Math.max(
+      ...[
+        [box.l, box.t],
+        [box.r, box.t],
+        [box.r, box.b],
+        [box.l, box.b],
+      ].map(([x, y]) => turnAt(x! - cx, y! - cy)),
+    );
+    expect(rim - named).toBeGreaterThan(0.02);
+    chart.reveal((named + rim) / 2);
+    expect([leader.style.visibility, label.style.visibility]).toEqual(['hidden', 'hidden']);
+    chart.reveal(rim + 0.005);
+    expect([leader.style.visibility, label.style.visibility]).toEqual(['', '']);
+  }
+  chart.reveal(1);
+});
+
+test('the entrance shows a label whose rim is on the edge of the plot', () => {
+  const { el, chart } = laidPie(
+    arcs({ values: [1, 2, 1], colors: [RED, BLUE], labels: ['A', 'Down', 'C'], outside: true }),
+    { width: 400, height: 200 },
+  );
+  const label = labelNamed(el, 'Down');
+  const box = textBox(label);
+  const [, y1] = endsOf(leadersOf(el).find(d => Math.abs(endsOf(d)[3] - (box.t + box.b) / 2) < 1)!);
+  expect(y1).toBeCloseTo(200, 3);
+  chart.reveal(0.49);
+  expect(label.style.visibility).toBe('hidden');
+  chart.reveal(0.99);
+  expect(label.style.visibility).toBe('');
+  chart.reveal(1);
+});
+
 test('toBlob prints each leader once, with its label', async () => {
   const { ref, el, circle } = laidPie(
     arcs({ values: [1, 1], colors: [RED, BLUE], labels: ['Yes', 'No'], outside: true }),

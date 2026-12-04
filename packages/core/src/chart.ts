@@ -540,9 +540,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const shape = reveal < 1 ? revealed(reveal) : undefined;
     if (notes) {
       notes.style.opacity = opacity === 1 ? '' : String(opacity);
-      // A label shows once the whole of its box is uncovered, so it never names what is not there yet.
+      // A label shows once the whole of its box, and the rim end of its leader, are uncovered, so it
+      // never names what is not there yet. The rim end is taken a hair along the leader, so that one on
+      // the edge of the plot counts as inside it.
       for (const k of boxes) {
-        k.el.style.visibility = !shape || uncovered(shape, k) ? '' : 'hidden';
+        const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = k.leader ?? [];
+        k.el.style.visibility =
+          !shape ||
+          (uncovered(shape, k) && (!k.leader || inside(shape, x1 + (x2 - x1) / 64, y1 + (y2 - y1) / 64)))
+            ? ''
+            : 'hidden';
         if (k.line) k.line.style.visibility = k.el.style.visibility;
       }
     }
