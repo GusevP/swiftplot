@@ -31,7 +31,7 @@ export default example({
   ],
   notes: [
     "xAxis.timeZone takes an IANA name: the ticks, the tooltip's title, the live region and the table are written in that zone, and a date string with no offset is read as a time there. Left out, the chart is in UTC, or in local time with utc: false; utc and timeZone together throw.",
-    'The times here end in Z, so each is one instant and only the text moves with the zone.',
-    "unit: 'day' puts the ticks on midnights and writes the tooltip's title as a date with no time of day; left out, the title has a time unless the rows are a day apart.",
+    'The times here end in Z, so each row keeps its instant: the ticks move to the hours and midnights of the zone, and the text is written in it.',
+    "unit: 'day' puts the ticks on midnights and writes the tooltip's title as a date with no time of day; left out, the title has a time unless the rows are daily.",
   ],
 });

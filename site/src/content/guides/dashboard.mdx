@@ -93,9 +93,9 @@ export function Dashboard({ days, flows, locale }: { days: Day[]; flows: Flow[];
 - **The tile** is a `sparkline` of the last thirty days: no axes, grid or legend, the line out to the edges of its
   32 px, and `{ last: true }` puts a dot on the newest day. Its tooltip and keys stay.
 - **The previous period** comes from `compare`: the rows hold sixty days, and `compare={{ days: 30 }}` draws the newest
-  thirty with the thirty before under them, each moved forward thirty days, dashed and faded. The earlier line is the
-  series `previous`, so `colors` by id gives it its colour. The tooltip adds the earlier day's date and the change in
-  percent.
+  thirty with the thirty before under them, each moved forward thirty days and dashed. The earlier line is the series
+  `previous`, so `colors` by id gives it `--muted-line`, drawn as given; left out of `colors`, it would be the
+  revenue colour faded. The tooltip adds the earlier day's date and the change in percent.
 - **Bars per day** take the same thirty rows as the tile. Their x holds ISO dates, so each bar's category is a date,
   written in the `locale` on the axis and in the tooltip. `text` writes the counts on the bars in place of the y axis.
 - **The sankey** writes each node's count and its share of the first column, the orders placed, as `96 · 100%`:
