@@ -2,8 +2,9 @@ import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
-import { dateText, styleOf, zoneOf } from '../text.js';
+import { dateText, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
+import { calendar } from '../zone.js';
 import type { Col, Span } from '../types.js';
 import type { Context } from './controller.js';
 import type { Kind } from './source.js';
@@ -56,37 +57,16 @@ const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
 export function timeTitle(
   columns: readonly Col[],
-  utc: boolean,
+  zone: boolean | string,
   distinct = false,
   locale?: Base['locale'],
 ): (t: number) => string {
-  const parts = (t: number) => {
-    const d = new Date(t);
-    return utc
-      ? [
-          d.getUTCFullYear(),
-          d.getUTCMonth() + 1,
-          d.getUTCDate(),
-          d.getUTCHours(),
-          d.getUTCMinutes(),
-          d.getUTCSeconds(),
-          d.getUTCMilliseconds(),
-        ]
-      : [
-          d.getFullYear(),
-          d.getMonth() + 1,
-          d.getDate(),
-          d.getHours(),
-          d.getMinutes(),
-          d.getSeconds(),
-          d.getMilliseconds(),
-        ];
-  };
+  const clock = calendar(zone);
+  const utc = clock.zone === 'UTC';
   const midnight = (t: number) => {
-    const d = new Date(t);
-    return utc
-      ? t % DAY === 0
-      : d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0;
+    if (utc) return t % DAY === 0;
+    const [, , , h, mi, s, ms] = clock.fields(t);
+    return !h && !mi && !s && !ms;
   };
   let dateOnly = true;
   for (const xs of columns)
@@ -104,13 +84,13 @@ export function timeTitle(
   let zoned = false;
   if (!utc)
     for (const t of times) {
-      const offset = new Date(t).getTimezoneOffset();
-      const wall = Math.floor((t - offset * 6e4) / unit);
+      const offset = clock.offset(t);
+      const wall = Math.floor((t + offset) / unit);
       zoned ||= (walls.get(wall) ?? offset) !== offset;
       walls.set(wall, offset);
     }
   if (locale !== undefined) {
-    return dateText(locale, zoneOf(utc), {
+    return dateText(locale, clock, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -120,17 +100,25 @@ export function timeTitle(
       ...(zoned && { timeZoneName: 'shortOffset' }),
     });
   }
-  const zone = (t: number) => {
+  const suffix = (t: number) => {
     if (!zoned) return '';
-    const offset = -new Date(t).getTimezoneOffset();
+    const offset = clock.offset(t) / 6e4;
     const size = Math.abs(offset);
     return ` UTC${offset < 0 ? '-' : '+'}${pad(Math.floor(size / 60))}:${pad(Math.floor(size % 60))}`;
   };
   return t => {
-    const [y, mo, day, h, mi, s, ms] = parts(t) as [number, number, number, number, number, number, number];
-    const date = `${y < 0 ? '-' : ''}${pad(Math.abs(y), 4)}-${pad(mo)}-${pad(day)}`;
-    const clock = dateOnly ? '' : ` ${`${pad(h)}:${pad(mi)}:${pad(s)}.${pad(ms, 3)}`.slice(0, width)}`;
-    return `${date}${clock}${zone(t)}`;
+    const [y, mo, day, h, mi, s, ms] = clock.fields(t) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    const date = `${y < 0 ? '-' : ''}${pad(Math.abs(y), 4)}-${pad(mo + 1)}-${pad(day)}`;
+    const time = dateOnly ? '' : ` ${`${pad(h)}:${pad(mi)}:${pad(s)}.${pad(ms, 3)}`.slice(0, width)}`;
+    return `${date}${time}${suffix(t)}`;
   };
 }
 
@@ -138,10 +126,10 @@ export const namesOf = (
   kind: Kind | 'index',
   categories: readonly string[] | undefined,
   columns: readonly Col[],
-  utc: boolean,
+  zone: boolean | string,
   locale: Base['locale'],
 ): ((v: number) => string) =>
-  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, utc, true, locale) : String;
+  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, zone, true, locale) : String;
 
 export const bandTitle = (categories: readonly string[], x: number) =>
   categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;

@@ -6,9 +6,10 @@ import { legend } from '../features/legend.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { time, type TimeOptions } from '../scales/time.js';
+import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Options } from '../types.js';
+import { calendar, zoneFrom } from '../zone.js';
 import {
   create,
   PASSED,
@@ -180,19 +181,26 @@ export const linear = (a: Formatted<YAxisProps> | undefined, name: string, own =
     fit: a?.fit,
   });
 
-export const dates = (a: Formatted<XAxisProps> | undefined, name: string, utc: boolean): Axis => {
+/** The zone of an easy chart's dates, read at each build; bars' date categories are UTC unless given `timeZone`. */
+export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): string => {
+  const zone = zoneFrom(`${name}: xAxis.`, a?.utc, a?.timeZone);
+  return calendar(bars && a?.timeZone === undefined ? true : zone).zone;
+};
+
+export const dates = (a: Formatted<XAxisProps> | undefined, name: string, zone: string): Axis => {
   const t = titleFrom(a?.label, name);
-  return {
+  const axis: TimeAxis = {
     ...time({
       label: t.label,
-      utc,
+      timeZone: zone,
       format: a?.format,
       fit: a?.fit,
       ...(Array.isArray(a?.domain) && { domain: a.domain }),
       ...(a?.unit && { unit: a.unit, every: a.every }),
     } as TimeOptions),
-    ...t,
+    utc: a?.utc ?? zone === 'UTC',
   };
+  return { ...axis, ...t };
 };
 
 export const given = (p: object, k: string) => (p as Record<string, unknown>)[k] !== undefined;

@@ -395,8 +395,12 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
+                },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
                 },
                 "unit": {
                   "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
@@ -1869,8 +1873,12 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
+                },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
                 },
                 "unit": {
                   "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
@@ -3203,8 +3211,12 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
+                },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
                 },
                 "unit": {
                   "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
@@ -4744,8 +4756,12 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
+                },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
                 },
                 "unit": {
                   "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
@@ -8701,8 +8717,12 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
+                },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
                 },
                 "unit": {
                   "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
@@ -9340,8 +9360,12 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
+                },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
                 },
                 "unit": {
                   "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",

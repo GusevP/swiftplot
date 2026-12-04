@@ -24,6 +24,7 @@ import {
   on,
   sizeOf,
   titleFrom,
+  zoneOfX,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
@@ -170,7 +171,7 @@ function aligned(ys: Series[]): Series[] {
 /** Wide data is one category per row; long data one per distinct x in order of first appearance, the last row winning. */
 function categorical(
   { x: ax, ys, order: seen }: Assigned,
-  utc: boolean,
+  zone: string,
   long: boolean,
   locale: Base['locale'],
 ): { categories: string[]; ys: Series[]; slots: ArrayLike<number> } {
@@ -178,7 +179,7 @@ function categorical(
     ax.kind,
     ax.categories,
     ys.map(s => s.x),
-    utc,
+    zone,
     locale,
   );
   if (!long) {
@@ -322,7 +323,7 @@ export function xy(
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
   return (p, { source: s, theme, palette, memo }) => {
-    const utc = kind === 'bar' || (p.xAxis?.utc ?? true);
+    const zone = zoneOfX(name, p.xAxis, kind === 'bar');
     const scatter = kind === 'scatter';
     const rField = typeof p.r === 'number' ? undefined : p.r;
     const ticked = scatter && p.shape === 'tick';
@@ -372,7 +373,7 @@ export function xy(
         p.series,
         rField,
         field,
-        utc,
+        zone,
         spread?.low,
         spread?.high,
         spread?.axis,
@@ -382,7 +383,7 @@ export function xy(
       () =>
         assign(
           s,
-          { ...p, group: field, errorBars: spread, color, xAxis: { utc } },
+          { ...p, group: field, errorBars: spread, color, xAxis: { timeZone: zone } },
           scatter ? 'scatter' : 'xy',
           name,
           kind === 'bar',
@@ -411,8 +412,8 @@ export function xy(
       );
     const bars =
       kind === 'bar' || (combo && assigned.x.kind === 'text')
-        ? memo('bars', [assigned, String(p.locale)], () =>
-            categorical(assigned, utc, p.series !== undefined, p.locale),
+        ? memo('bars', [assigned, zone, String(p.locale)], () =>
+            categorical(assigned, zone, p.series !== undefined, p.locale),
           )
         : undefined;
     const placed: Placed[] =
@@ -443,7 +444,7 @@ export function xy(
       : banded
         ? band({ ...named, categories })
         : ax.kind === 'time'
-          ? dates(xa, ax.label, utc)
+          ? dates(xa, ax.label, zone)
           : linear(xa, ax.label);
     const scaled = (
       role: 'yAxis' | 'y2Axis',
@@ -504,7 +505,7 @@ export function xy(
         return i < 0 ? Number.NaN : i;
       };
       if (typeof v === 'string' && ax.kind === 'text') return bySlot(v, categories);
-      const c = source([{ v }]).column('v', { utc });
+      const c = source([{ v }]).column('v', { timeZone: zone });
       const at = c.kind === 'text' ? Number.NaN : c.values[0]!;
       return bars ? bySlot(at, bars.slots) : at;
     };
@@ -681,8 +682,8 @@ export function xy(
 
     const titled =
       !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, utc, String(p.locale)], () =>
-            timeTitle([...new Set(ys.map(r => r.x))], utc, false, p.locale),
+        ? memo('timeTitle', [ys, zone, String(p.locale)], () =>
+            timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale),
           )
         : number;
     const snapped =

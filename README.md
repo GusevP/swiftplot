@@ -103,12 +103,12 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | ------------------ | ------------------------------------------------------- | ---: |
 | plot-line          | `plot` and `line` from `swiftplot`                      | 18.9 |
 | plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 25.2 |
-| line-chart         | `lineChart` from `swiftplot/charts`                     | 56.3 |
-| all-charts         | every chart of `swiftplot/charts`                       | 78.0 |
-| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 58.4 |
-| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 59.1 |
-| element-line       | `define` from `swiftplot/element` with `lineChart`      | 58.0 |
-| element-all        | `swiftplot/element/all`, every chart as `<swift-plot>`  | 79.7 |
+| line-chart         | `lineChart` from `swiftplot/charts`                     | 57.0 |
+| all-charts         | every chart of `swiftplot/charts`                       | 78.7 |
+| react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 59.1 |
+| vue-line-chart     | `LineChart` from `@swiftplot/vue`, Vue not counted      | 59.8 |
+| element-line       | `define` from `swiftplot/element` with `lineChart`      | 58.7 |
+| element-all        | `swiftplot/element/all`, every chart as `<swift-plot>`  | 80.4 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.5.0 adds 19.3 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

@@ -255,6 +255,8 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'format as options does not apply to': c =>
     c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
+  'utc and timeZone do not go together': () => ({ xAxis: { utc: true, timeZone: 'Europe/Paris' } }),
+  'is not a time zone': () => ({ xAxis: { timeZone: 'Mars/Base' } }),
   "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
   'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),
 };

@@ -1,6 +1,7 @@
 import { context } from './blank.js';
 import { windowOf } from './color.js';
 import type { Room } from './types.js';
+import type { Calendar } from './zone.js';
 
 /** A chart's font: its size in CSS pixels, the width of a string written in it, and the same size in another family. */
 export type Font = { size: number; width: (s: string) => number; in(family: string): Font };
@@ -114,12 +115,10 @@ export const numberText = (locale: Locale): ((v: number) => string) =>
     : String;
 
 const dated = new Map<string, Intl.DateTimeFormat>();
-/** UTC, or the browser's zone read now: once per chart build, since Intl keeps the zone it was made in. */
-export const zoneOf = (utc: boolean) => (utc ? 'UTC' : new Intl.DateTimeFormat().resolvedOptions().timeZone);
-/** A timestamp as these fields in the locale and zoneOf's zone; one formatter per locale, zone and fields. */
+/** A timestamp as these fields in the locale and the clock's zone; one formatter per locale, zone and fields. */
 export function dateText(
   locale: Locale,
-  zone: string,
+  clock: Calendar,
   fields: Intl.DateTimeFormatOptions,
 ): (t: number) => string {
   const formatter = (options: Intl.DateTimeFormatOptions) => {
@@ -128,14 +127,14 @@ export function dateText(
     if (!f) dated.set(key, (f = new Intl.DateTimeFormat(locale as string[], options)));
     return f;
   };
-  const options = { ...fields, timeZone: zone };
+  const options = { ...fields, timeZone: clock.zone };
   const f = formatter(options);
   return t => {
     const d = new Date(t);
     // Intl throws on a time Date cannot hold, which the English text writes as NaN.
     if (Number.isNaN(d.getTime())) return '';
     // Without an era Intl writes 1 BC (year 0) and 1 AD alike, where the English text writes the sign.
-    const bc = fields.year && (zone === 'UTC' ? d.getUTCFullYear() : d.getFullYear()) < 1;
+    const bc = fields.year && clock.fields(t)[0]! < 1;
     return (bc ? formatter({ ...options, era: 'short' }) : f).format(t);
   };
 }

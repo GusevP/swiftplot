@@ -1,5 +1,5 @@
 import type { Col } from '../types.js';
-import type { Accessor, Column, Kind, Source } from './source.js';
+import type { Accessor, Column, Kind, Source, Zone } from './source.js';
 import type { Labelled } from './types.js';
 
 export type Field<R> = string | Accessor<R>;
@@ -14,7 +14,7 @@ export type FieldProps<R> = {
   errorBars?: { low: Field<R>; high: Field<R>; axis?: 'x' | 'y' };
   /** A bar's colour per row: a field of CSS colours, or an accessor that returns one. */
   color?: Field<R>;
-  xAxis?: false | { utc?: boolean };
+  xAxis?: false | Zone;
   /** The prop each field of y and then of y2 came from, where it is not those; nothing is then guessed for y. */
   roles?: readonly string[];
 };
@@ -159,7 +159,7 @@ export function reader<R>(s: Source<R>, name: string) {
       );
     return numbers[0] ?? noNumbers(role);
   };
-  const read = (f: Field<R>, what: string, role: string, zone?: { utc: boolean }): Column => {
+  const read = (f: Field<R>, what: string, role: string, zone?: Zone): Column => {
     if (typeof f === 'string') return own(() => s.column(f, zone));
     try {
       return s.column(f, zone);
@@ -308,8 +308,7 @@ export function assign<R>(
       `${typeof p.color === 'string' ? `color ${quote(p.color)}` : 'the accessor color'} is ${paint.kind}, not CSS colours as text`,
       'color as a field of CSS colours',
     );
-  const xColumn =
-    x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: (p.xAxis || {}).utc ?? true });
+  const xColumn = x === undefined ? undefined : read(xField!, 'the accessor x', 'x', p.xAxis || undefined);
   if (along === 'x' && xColumn?.kind !== 'number')
     fail('errorBars along x need an x of numbers', 'x as a field of numbers, or leave out errorBars');
   const xs = xColumn?.values ?? Float64Array.from({ length: s.length }, (_, i) => i);

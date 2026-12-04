@@ -604,3 +604,54 @@ test('a local-time chart with a locale writes its ticks and titles in the zone i
     else process.env.TZ = was;
   }
 });
+
+test('a mounted line chart in local time follows a change of the system zone on update()', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const onLayout = vi.fn<(layout: { x?: { domain: readonly number[] } }) => void>();
+    const parsed = host();
+    const c = lineChart(parsed, {
+      ...SIZE,
+      data: [
+        { x: '2026-01-02', y: 1 },
+        { x: '2026-01-03', y: 2 },
+      ],
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      onLayout,
+    });
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual([Date.UTC(2026, 0, 2), Date.UTC(2026, 0, 3)]);
+    const dated = host();
+    const d = lineChart(dated, {
+      ...SIZE,
+      data: [
+        { x: new Date(Date.UTC(2026, 0, 2)), y: 1 },
+        { x: new Date(Date.UTC(2026, 0, 3)), y: 2 },
+      ],
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      table: true,
+    });
+    const first = () => {
+      dated.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      const cell = dated.querySelector('tbody tr')!.children[0]!.textContent;
+      dated.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      return cell;
+    };
+    expect(first()).toBe('2026-01-02');
+    process.env.TZ = 'Asia/Tokyo';
+    c.update({});
+    d.update({});
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual([
+      Date.UTC(2026, 0, 1, 15),
+      Date.UTC(2026, 0, 2, 15),
+    ]);
+    expect(first()).toBe('2026-01-02 09:00');
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});

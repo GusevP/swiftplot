@@ -44,6 +44,7 @@ import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { make } from '../src/scales/time.js';
+import { calendar } from '../src/zone.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
@@ -6203,6 +6204,8 @@ test('types: histogramChart and boxPlotChart check field names and props', () =>
     histogramChart.spec({ xAxis: { unit: 'day' } });
     // @ts-expect-error the values are never dates
     later.update({ xAxis: { utc: false } });
+    // @ts-expect-error the values are never dates
+    histogramChart.spec({ data: [1, 2], xAxis: { timeZone: 'Asia/Tokyo' } });
     // @ts-expect-error not a field of the rows
     histogramChart.spec({ data: rows, x: 'nope' });
     // @ts-expect-error a text field is not counted
@@ -9122,6 +9125,113 @@ test('dates a locale would write alike stay apart, by milliseconds and across a 
     expect(named.slice(2)).toEqual(years.slice(2).map(inRu(DATE, utc)));
     expect(named.slice(0, 2)).toEqual(years.slice(0, 2).map(inRu({ ...DATE, era: 'short' }, utc)));
   }
+});
+
+const TOKYO = { timeZone: 'Asia/Tokyo' } as const;
+const tokyoDay = (d: number) => calendar('Asia/Tokyo').instant([2026, 10, d]);
+// Tokyo's midnights of 2026-11-02, -03 and -04, without an offset, with one, and in UTC.
+const TOKYO_ROWS = [
+  { date: '2026-11-02', v: 1 },
+  { date: '2026-11-03T00:00+09:00', v: 3 },
+  { date: '2026-11-03T15:00Z', v: 2 },
+];
+const TOKYO_TITLES = ['2026-11-02', '2026-11-03', '2026-11-04'];
+
+test('lineChart with xAxis.timeZone reads dates without an offset in it and writes ticks, title, live region and table in it', async () => {
+  expect(Array.from(optionsOf(lineChart.spec({ data: TOKYO_ROWS, xAxis: TOKYO }).marks[0]!).x)).toEqual(
+    [2, 3, 4].map(tokyoDay),
+  );
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, table: true, xAxis: TOKYO, onLayout });
+  const { ticks } = onLayout.mock.lastCall![0].x!;
+  expect(ticks.map(t => t.label)).toContain('Nov 3');
+  expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
+  const [, tip] = textsOf(el);
+  expect(TOKYO_TITLES).toContain(tip!.split(' / ')[0]);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(TOKYO_TITLES.some(t => said(el)[0]!.startsWith(t))).toBe(true);
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r[0])).toEqual(TOKYO_TITLES);
+});
+
+test.each([
+  ['areaChart', areaChart, { data: TOKYO_ROWS }],
+  ['comboChart', comboChart, { data: TOKYO_ROWS, bars: 'v' }],
+  ['scatterChart', scatterChart, { data: TOKYO_ROWS, x: 'date', y: 'v' }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    { data: TOKYO_ROWS.map(r => ({ day: r.date, open: 1, high: 3, low: 0, close: r.v })) },
+  ],
+] as const)('%s with xAxis.timeZone writes its ticks and tooltip title in the zone', (_, chart, props) => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis: TOKYO, onLayout });
+  const { domain, ticks } = onLayout.mock.lastCall![0].x!;
+  expect(domain[0]).toBeLessThanOrEqual(tokyoDay(2));
+  expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
+  const [, tip] = textsOf(el);
+  expect(TOKYO_TITLES.some(t => tip!.includes(t))).toBe(true);
+  expect(tip).not.toMatch(/\d\d:\d\d/);
+});
+
+test('barChart names date categories in xAxis.timeZone, and in UTC without it whatever utc says', () => {
+  const evening = [
+    { date: '2026-11-02T20:00Z', v: 1 },
+    { date: '2026-11-03T20:00Z', v: 2 },
+  ];
+  const categories = (xAxis?: object) => (barChart.spec({ data: evening, xAxis }).x as BandAxis).categories;
+  expect(categories(TOKYO)).toEqual(['2026-11-03 05:00', '2026-11-04 05:00']);
+  expect(categories()).toEqual(['2026-11-02 20:00', '2026-11-03 20:00']);
+  expect(categories({ utc: false })).toEqual(categories());
+  expect((barChart.spec({ data: TOKYO_ROWS, xAxis: TOKYO }).x as BandAxis).categories).toEqual(TOKYO_TITLES);
+});
+
+test('xAxis.timeZone reads dashFrom, rules and zones given as strings, and error bars along y follow the dated x', () => {
+  const spec = lineChart.spec({
+    data: TOKYO_ROWS.map(r => ({ ...r, lo: 0, hi: 4 })),
+    x: 'date',
+    y: 'v',
+    xAxis: TOKYO,
+    errorBars: { low: 'lo', high: 'hi' },
+    dashFrom: '2026-11-03',
+    rules: [{ x: '2026-11-03' }, { x: '2026-11-03T00:00Z' }],
+    zones: [{ x: ['2026-11-02', '2026-11-04'] }],
+  });
+  const of = (type: string) =>
+    spec.marks.filter(m => m.type === type).map(m => m.options as Record<string, unknown>);
+  expect(of('line')[0]!.dashFrom).toBe(tokyoDay(3));
+  expect(of('rule').map(o => o.x)).toEqual([tokyoDay(3), Date.UTC(2026, 10, 3)]);
+  expect(of('zone').map(o => [o.x1, o.x2])).toEqual([[tokyoDay(2), tokyoDay(4)]]);
+  expect(Array.from(of('errorBars')[0]!.x as Col)).toEqual([2, 3, 4].map(tokyoDay));
+});
+
+test('an update of xAxis.timeZone reads the rows again and rewrites the ticks and titles', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, onLayout });
+  const shown = () => {
+    const { domain, ticks } = onLayout.mock.lastCall![0].x!;
+    return { domain: [...domain], labels: ticks.map(t => t.label), tip: textsOf(el)[1]!.split(' / ')[0] };
+  };
+  const utc = shown();
+  expect(utc.domain).toEqual([Date.UTC(2026, 10, 2), Date.UTC(2026, 10, 3, 15)]);
+  c.update({ xAxis: TOKYO });
+  const tokyo = shown();
+  expect(tokyo.domain).toEqual([tokyoDay(2), tokyoDay(4)]);
+  expect(TOKYO_TITLES).toContain(tokyo.tip);
+  expect(tokyo.labels).not.toEqual(utc.labels);
+  c.update({ xAxis: {} });
+  expect(shown()).toEqual(utc);
+  expect(() => c.update({ xAxis: { utc: true, timeZone: 'Asia/Tokyo' } })).toThrow(
+    'lineChart: xAxis.utc and timeZone do not go together',
+  );
+  expect(() => c.update({ xAxis: { timeZone: 'Asia/Tokio' } })).toThrow(
+    'lineChart: xAxis.timeZone "Asia/Tokio" is not a time zone',
+  );
+  expect(shown()).toEqual(utc);
 });
 
 test('mount({ locale }) writes a time axis in the locale', () => {

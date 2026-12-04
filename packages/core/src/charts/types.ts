@@ -39,8 +39,10 @@ export type XAxisProps = TurnedAxisProps & {
   fit?: Axis['fit'];
   /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end. */
   domain?: Axis['domain'];
-  /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC. @default true */
+  /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`. @default true */
   utc?: boolean;
+  /** An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws. */
+  timeZone?: string;
   /** Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown. */
   unit?: TimeOptions['unit'];
   /** With `unit`, a tick every this many units. @default 1 */
@@ -593,7 +595,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
 type HistogramBase = Omit<Axes, 'xAxis'> &
   Uncoloured & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
-    xAxis?: false | Omit<XAxisProps, 'utc' | 'unit' | 'every'>;
+    xAxis?: false | Omit<XAxisProps, 'utc' | 'timeZone' | 'unit' | 'every'>;
   };
 export type HistogramRowProps<R> = HistogramBase & {
   /** Row objects; missing, null or empty draws an empty frame. */

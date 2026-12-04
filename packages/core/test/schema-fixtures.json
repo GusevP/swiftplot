@@ -993,6 +993,27 @@
         ],
         "labels": { "visit": "Visit", "other_pay": "Other" }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "day": "2026-11-01T09:00",
+            "api": 1
+          },
+          {
+            "day": "2026-11-02T09:00",
+            "api": 3
+          }
+        ],
+        "x": "day",
+        "y": "api",
+        "xAxis": {
+          "timeZone": "Europe/Paris",
+          "unit": "day"
+        }
+      }
     }
   ],
   "invalid": {
@@ -1232,6 +1253,15 @@
           }
         ],
         "labels": { "a": 1 }
+      }
+    },
+    "timeZone on a histogram": {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2],
+        "xAxis": {
+          "timeZone": "Europe/Paris"
+        }
       }
     }
   }

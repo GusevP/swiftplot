@@ -435,6 +435,8 @@ the fields with their kinds and says which prop to pass.
 | combo | `scale 'log' does not apply, as bars start at zero` | a log scale on an axis with bars | draw lines on that axis |
 | line, area, bar, scatter, combo, histogram, box plot, candlestick | `takes options Intl.NumberFormat accepts` | a `format`, or a bar chart's `text`, of options `Intl.NumberFormat` throws on, such as `style: 'currency'` with no `currency` | pass options it takes, or a function |
 | line, area, bar, scatter, combo, candlestick | `format as options does not apply to` | `format` as options on an axis of dates or categories | pass a function, or leave `format` out |
+| line, area, bar, scatter, combo, candlestick | `utc and timeZone do not go together` | `xAxis.utc` with `xAxis.timeZone`, or `utc` with `timeZone` on `time()` | leave out one |
+| line, area, bar, scatter, combo, candlestick | `is not a time zone` | an `xAxis.timeZone`, or `time()`'s `timeZone`, that is not an IANA name the browser knows | pass an IANA name, such as `'Europe/Paris'` |
 
 The errors of the table before about a missing or text field, columns and accessors apply to these charts too.
 

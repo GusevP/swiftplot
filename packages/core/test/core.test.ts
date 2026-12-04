@@ -67,6 +67,7 @@ import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js'
 import { most } from '../src/chart.js';
 import { scale } from '../src/scale.js';
 import { make } from '../src/scales/time.js';
+import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
@@ -1542,6 +1543,179 @@ test('local time ticks sit on local clock hours', () => {
     const d = new Date(t.value);
     expect([d.getHours() % 3, d.getMinutes()]).toEqual([0, 0]);
   }
+});
+
+test('a named zone gives the fields of an instant and the instant of wall fields, to the millisecond', () => {
+  const berlin = calendar('Europe/Berlin');
+  // Clocks went forward at 01:00 UTC on 2026-03-29 and back at 01:00 UTC on 2026-10-25.
+  expect(berlin.fields(Date.UTC(2026, 2, 29, 0, 59, 59, 999))).toEqual([2026, 2, 29, 1, 59, 59, 999]);
+  expect(berlin.fields(Date.UTC(2026, 2, 29, 1))).toEqual([2026, 2, 29, 3, 0, 0, 0]);
+  expect(berlin.fields(Date.UTC(2026, 9, 25, 0, 30))).toEqual([2026, 9, 25, 2, 30, 0, 0]);
+  expect(berlin.fields(Date.UTC(2026, 9, 25, 1, 30))).toEqual([2026, 9, 25, 2, 30, 0, 0]);
+  expect(berlin.instant([2026, 0, 15, 12, 0, 0, 250])).toBe(Date.UTC(2026, 0, 15, 11, 0, 0, 250));
+  expect(berlin.instant([2026, 6, 15, 12, 0, 0, 250])).toBe(Date.UTC(2026, 6, 15, 10, 0, 0, 250));
+  // A skipped wall time moves forward by the gap, a repeated one is the earlier, as Date does in the system's zone.
+  expect(berlin.instant([2026, 2, 29, 2, 30])).toBe(Date.UTC(2026, 2, 29, 1, 30));
+  expect(berlin.instant([2026, 9, 25, 2, 30])).toBe(Date.UTC(2026, 9, 25, 0, 30));
+  expect(new Date(2026, 2, 8, 2, 30).getTime()).toBe(Date.UTC(2026, 2, 8, 7, 30));
+  expect(new Date(2026, 10, 1, 1, 30).getTime()).toBe(Date.UTC(2026, 10, 1, 5, 30));
+  // Fields overflow as Date's setters do.
+  expect(berlin.instant([2026, 12, 0])).toBe(berlin.instant([2026, 11, 31]));
+
+  const kathmandu = calendar('Asia/Kathmandu');
+  expect(kathmandu.fields(Date.UTC(2026, 0, 1, 0, 0, 0, 1))).toEqual([2026, 0, 1, 5, 45, 0, 1]);
+  expect(kathmandu.instant([2026, 0, 1, 5, 45, 0, 1])).toBe(Date.UTC(2026, 0, 1, 0, 0, 0, 1));
+  expect(kathmandu.offset(0)).toBe(5.5 * 36e5);
+
+  const plus3 = calendar('Etc/GMT-3');
+  const wall = new Date(0).setUTCFullYear(-100, 5, 15) + 45_015_500;
+  expect(plus3.instant([-100, 5, 15, 12, 30, 15, 500])).toBe(wall - 3 * 36e5);
+  expect(plus3.fields(wall - 3 * 36e5)).toEqual([-100, 5, 15, 12, 30, 15, 500]);
+  expect(plus3.fields(new Date(0).setUTCFullYear(0, 11, 31) + 22 * 36e5)).toEqual([1, 0, 1, 1, 0, 0, 0]);
+  expect(plus3.fields(Number.NaN)[0]).toBeNaN();
+  expect(plus3.instant([Number.NaN])).toBeNaN();
+});
+
+test('a zone that changes inside a UTC hour answers both sides of it, whichever is asked first', () => {
+  // Lord Howe goes from +10:30 to +11 at 15:30 UTC, St John's from -3:30 to -2:30 at 05:30 UTC.
+  const cases = [
+    [
+      'Australia/Lord_Howe',
+      Date.UTC(2026, 9, 3, 15, 30),
+      [2026, 9, 4, 1, 59, 59, 999],
+      [2026, 9, 4, 2, 30, 0, 0],
+    ],
+    [
+      'Australia/Lord_Howe',
+      Date.UTC(2027, 9, 2, 15, 30),
+      [2027, 9, 3, 1, 59, 59, 999],
+      [2027, 9, 3, 2, 30, 0, 0],
+    ],
+    ['America/St_Johns', Date.UTC(2026, 2, 8, 5, 30), [2026, 2, 8, 1, 59, 59, 999], [2026, 2, 8, 3, 0, 0, 0]],
+    [
+      'America/St_Johns',
+      Date.UTC(2027, 2, 14, 5, 30),
+      [2027, 2, 14, 1, 59, 59, 999],
+      [2027, 2, 14, 3, 0, 0, 0],
+    ],
+  ] as const;
+  cases.forEach(([zone, change, before, after], i) => {
+    const c = calendar(zone);
+    const asked: [number, readonly number[]][] = [
+      [change - 1, before],
+      [change, after],
+    ];
+    for (const [t, fields] of i % 2 ? asked.toReversed() : asked)
+      expect(c.fields(t), `${zone} ${t}`).toEqual(fields);
+    expect(c.instant(after)).toBe(change);
+    expect(c.instant(before)).toBe(change - 1);
+  });
+});
+
+test('a named zone asks Intl at most twice per UTC hour of ordinary rows; UTC and the system zone never', () => {
+  const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+  onTestFinished(() => spy.mockRestore());
+  const from = Date.UTC(2026, 5, 1);
+  const rows = Array.from({ length: 200_000 }, (_, i) => from + i * 18_000);
+  const hours = Math.floor(rows.at(-1)! / 36e5) - Math.floor(from / 36e5) + 1;
+  const madrid = calendar('Europe/Madrid');
+  const walls = rows.map(t => madrid.fields(t));
+  expect(spy.mock.calls.length).toBeGreaterThan(0);
+  expect(spy.mock.calls.length).toBeLessThanOrEqual(2 * hours);
+  spy.mockClear();
+  const lisbon = calendar('Europe/Lisbon');
+  for (const w of walls) lisbon.instant(w);
+  // An instant reads the offsets a day either side of its wall time as well.
+  expect(spy.mock.calls.length).toBeLessThanOrEqual(2 * (hours + 48));
+  spy.mockClear();
+  for (const c of [calendar(true), calendar('UTC'), calendar(false), calendar('America/New_York')])
+    for (const t of rows.slice(0, 1000)) c.instant(c.fields(t));
+  expect(spy).not.toHaveBeenCalled();
+});
+
+test('time({ timeZone }) puts ticks on the midnights, month starts and hours of the zone across its clock changes', () => {
+  const berlin = calendar('Europe/Berlin');
+  const axis = (unit?: 'month' | 'hour') =>
+    time({ label: '', timeZone: 'Europe/Berlin', ...(unit && { unit }) });
+  const ticks = (a: ReturnType<typeof axis>, domain: [number, number], locale?: string) =>
+    a.scale!(a, () => domain, undefined, undefined, locale).ticks;
+  const days = ticks(axis(), [Date.UTC(2026, 2, 26, 12), Date.UTC(2026, 3, 1, 12)]);
+  expect(days.map(t => t.label)).toEqual(['Mar 27', 'Mar 28', 'Mar 29', 'Mar 30', 'Mar 31', 'Apr 1']);
+  expect(days.map(t => t.value)).toEqual([27, 28, 29, 30, 31, 32].map(d => berlin.instant([2026, 2, d])));
+  const months = ticks(axis('month'), [Date.UTC(2026, 0, 15), Date.UTC(2026, 10, 15)]);
+  expect(months.map(t => t.value)).toEqual(
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(m => berlin.instant([2026, m, 1])),
+  );
+  const back = ticks(axis('hour'), [Date.UTC(2026, 9, 24, 23, 10), Date.UTC(2026, 9, 25, 2, 50)]);
+  expect(back.map(t => [t.label, t.value])).toEqual([
+    ['02:00', Date.UTC(2026, 9, 25, 0)],
+    ['02:00', Date.UTC(2026, 9, 25, 1)],
+    ['03:00', Date.UTC(2026, 9, 25, 2)],
+  ]);
+  const forward = ticks(axis('hour'), [Date.UTC(2026, 2, 29, 0, 10), Date.UTC(2026, 2, 29, 2, 50)]);
+  expect(forward.map(t => [t.label, t.value])).toEqual([
+    ['03:00', Date.UTC(2026, 2, 29, 1)],
+    ['04:00', Date.UTC(2026, 2, 29, 2)],
+  ]);
+  // Santiago's clocks skip midnight on 2026-09-06: that day starts at 01:00 and the next at midnight again.
+  const santiago = calendar('America/Santiago');
+  const skipped = time({ label: '', timeZone: 'America/Santiago', unit: 'day' });
+  const around = ticks(skipped, [santiago.instant([2026, 8, 4, 12]), santiago.instant([2026, 8, 8, 12])]);
+  expect(around.map(t => t.label)).toEqual(['Sep 5', 'Sep 6', 'Sep 7', 'Sep 8']);
+  expect(around.map(t => santiago.fields(t.value)[3])).toEqual([0, 1, 0, 0]);
+});
+
+test('time({ timeZone }) writes its labels in the zone, with and without a locale', () => {
+  const tokyo = time({ label: '', timeZone: 'Asia/Tokyo' });
+  const evening: [number, number] = [Date.UTC(2026, 0, 1, 12), Date.UTC(2026, 0, 1, 18)];
+  const labels = (a: typeof tokyo, domain: [number, number], locale?: string) =>
+    a.scale!(a, () => domain, undefined, undefined, locale).ticks.map(t => t.label);
+  expect(labels(tokyo, evening)).toEqual(['21:00', '22:00', '23:00', 'Jan 2', '01:00', '02:00', '03:00']);
+  expect(labels(tokyo, evening, 'en-US')).toEqual(expect.arrayContaining(['9:00 PM', 'Jan 2', '3:00 AM']));
+  // The era goes by the zone's year: 1 CE starts there three hours before it does in UTC.
+  const plus3 = calendar('Etc/GMT-3');
+  const years = time({ label: '', timeZone: 'Etc/GMT-3', unit: 'year' });
+  const around = (y: number): [number, number] => [
+    plus3.instant([y, 0, 1]) - 864e5,
+    plus3.instant([y, 0, 1]) + 864e5,
+  ];
+  expect(labels(years, around(1), 'en-US')).toEqual(['1']);
+  expect(labels(years, around(0), 'en-US')).toEqual(['1 BC']);
+  expect(labels(years, around(1))).toEqual(['1']);
+});
+
+test("time() with utc true is timeZone 'UTC', and with utc false the system's zone, tick for tick", () => {
+  const domains: [number, number][] = [
+    [Date.UTC(2024, 10, 3, 5, 10), Date.UTC(2024, 10, 3, 6, 40)],
+    [Date.UTC(2024, 10, 1), Date.UTC(2024, 10, 8)],
+    [Date.UTC(2024, 0, 15), Date.UTC(2024, 11, 15)],
+    [Date.UTC(1990, 0, 1), Date.UTC(2030, 0, 1)],
+  ];
+  const ticks = (a: ReturnType<typeof time>, domain: [number, number], locale?: string) =>
+    a.scale!(a, () => domain, undefined, undefined, locale).ticks;
+  for (const domain of domains)
+    for (const locale of [undefined, 'en-US']) {
+      expect(ticks(time({ label: '', timeZone: 'UTC' }), domain, locale)).toEqual(
+        ticks(time({ label: '' }), domain, locale),
+      );
+      // The test browser runs in America/New_York (vitest.config.ts).
+      expect(ticks(time({ label: '', timeZone: 'America/New_York' }), domain, locale)).toEqual(
+        ticks(time({ label: '', utc: false }), domain, locale),
+      );
+    }
+});
+
+test('time() throws for utc with timeZone, and for a zone the browser does not know', () => {
+  for (const utc of [true, false])
+    expect(() => time({ label: '', utc, timeZone: 'Europe/Paris' })).toThrow(
+      'time(): utc and timeZone do not go together',
+    );
+  for (const timeZone of ['Mars/Base', '', 'Europe/Pariss', 5, null])
+    expect(() => time({ label: '', timeZone: timeZone as string })).toThrow(
+      `time(): timeZone ${JSON.stringify(timeZone)} is not a time zone`,
+    );
+  expect(time({ label: '', utc: undefined, timeZone: 'europe/paris' }).timeZone).toBe('Europe/Paris');
+  expect(time({ label: '' })).not.toHaveProperty('timeZone');
 });
 
 const dayTicks = (from: string, to: string, length: number, utc = true) => {

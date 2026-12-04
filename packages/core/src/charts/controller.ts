@@ -6,6 +6,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
+import { systemZone } from '../zone.js';
 
 export type ControllerProps = Omit<Base, 'a11y' | 'table'> &
   Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
@@ -219,6 +220,8 @@ export function create<P extends ControllerProps>(
   let built: Built;
   let sent: Record<string, unknown>;
   let chart: Chart;
+  // A chart in the system's zone reads it at each build; an update after the zone moved builds again.
+  let zone = systemZone();
   try {
     built = build(props, { source: (read = readSource(props)).source, theme, palette, memo });
     refuse(props, built);
@@ -375,11 +378,13 @@ export function create<P extends ControllerProps>(
     update(partial) {
       if (destroyed) return;
       const next = { ...props, ...partial };
-      const changed = Object.keys(partial).some(
-        k => !PASSED.has(k) && props[k as keyof P] !== next[k as keyof P],
-      );
+      const now = systemZone();
+      const changed =
+        now !== zone ||
+        Object.keys(partial).some(k => !PASSED.has(k) && props[k as keyof P] !== next[k as keyof P]);
       const r = readSource(next);
       apply(next, changed || r !== read ? r : undefined);
+      zone = now;
       // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
       if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
     },
