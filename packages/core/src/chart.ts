@@ -897,20 +897,22 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const [a0, b0] = g;
       const pick = (cs: Edge[], hulls: Edge[][], f: (c: Edge) => number) =>
         worst([...cs, ...hulls.flatMap(h => most(h, f) ?? [])], f);
+      // Dots up to Number.MAX_VALUE wide would overflow the sums below to Infinity and then NaN.
+      const fit = (v: number) => Math.min(Math.max(v, -1e300), 1e300);
       for (let pass = 0, was = ''; pass < (lows.length ? 8 : 1) && g.join() !== was; pass++) {
         was = g.join();
         let a = pick(ls, lows, c => leftOf(c, g[1], w));
-        if (free[0] && a) g[0] = Math.max(g[0], leftOf(a, g[1], w));
+        if (free[0] && a) g[0] = fit(Math.max(g[0], leftOf(a, g[1], w)));
         const b = pick(rs, highs, c => rightOf(c, g[0], w));
         if (!free[1] || !b || b.u <= 0) continue;
-        g[1] = Math.max(g[1], rightOf(b, g[0], w));
+        g[1] = fit(Math.max(g[1], rightOf(b, g[0], w)));
         a = pick(ls, lows, c => leftOf(c, g[1], w));
-        if (free[0] && a && a.u < b.u && leftOf(a, g[1], w) > g[0]) g = both(a, b, w);
+        if (free[0] && a && a.u < b.u && leftOf(a, g[1], w) > g[0]) g = both(a, b, w).map(fit) as Span;
       }
       g = [Math.max(g[0], a0), Math.max(g[1], b0)];
       const grown = g[0] - a0 + g[1] - b0;
       const room = lows.length ? Math.max(0, w - a0 - b0) / 2 : Infinity;
-      return grown > room ? [a0 + ((g[0] - a0) * room) / grown, b0 + ((g[1] - b0) * room) / grown] : g;
+      return grown > room ? [a0 + room * ((g[0] - a0) / grown), b0 + room * ((g[1] - b0) / grown)] : g;
     };
     const ls = edges(deg ? wx.ticks : wx.ticks.slice(0, 1), -1);
     const rs = edges(deg ? wx.ticks : wx.ticks.slice(-1), 1);

@@ -7138,6 +7138,39 @@ test('dots wider than the chart take at most half the plot the other margins lea
   expect(at(Infinity).c.margin()).toEqual(plain);
 });
 
+test('dots as wide as a number can be at both ends of a given domain keep finite margins and a plot', () => {
+  const M = Number.MAX_VALUE;
+  for (const size of [100, 300])
+    for (const [x, y] of [
+      [
+        [0, 10],
+        [0.5, 0.5],
+      ],
+      [
+        [5, 5],
+        [0, 1],
+      ],
+      [
+        [0, 10, 0, 10],
+        [0, 0, 1, 1],
+      ],
+    ] as [number[], number[]][]) {
+      const { c, shown } = fitted({
+        width: size,
+        height: size,
+        x: { domain: [0, 10], label: '' },
+        y: { domain: [0, 1], label: '' },
+        marks: [dots({ x, y, r: x.map(() => M), color: RED })],
+      });
+      const m = c.margin();
+      const what = `${size} ${x.join(' ')}`;
+      expect(shown(), what).toBe(true);
+      for (const v of Object.values(m)) expect(Number.isFinite(v), what).toBe(true);
+      expect(size - m.left - m.right, what).toBeGreaterThan(0);
+      expect(size - m.top - m.bottom, what).toBeGreaterThan(0);
+    }
+});
+
 test('two dots off the middle wider than the chart only grow its margins and keep a plot, on each axis', () => {
   for (const size of [100, 150])
     for (const [lo, hi] of [
