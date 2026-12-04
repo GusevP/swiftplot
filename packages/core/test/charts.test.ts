@@ -14147,6 +14147,21 @@ test('compare leaves out a row before the previous period that the spring gap mo
   expect(Array.from(then.y)).toEqual([2, 3]);
 });
 
+test('compare keeps the previous rows after a newest time that falls in the spring gap two days before', () => {
+  const zone = { timeZone: 'America/New_York' };
+  const at = ['2024-03-10T06:00:00Z', '2024-03-10T06:30:00Z', '2024-03-10T07:00:00Z', '2024-03-10T07:30:00Z'];
+  const data = [...at, '2024-03-11T06:30:00Z', '2024-03-11T07:00:00Z', '2024-03-12T06:30:00Z'].map(
+    (t, v) => ({ t, v }),
+  );
+  const then = optionsOf(
+    linesOf(lineChart.spec({ data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone }))[1]!,
+  );
+  expect(Array.from(then.x)).toEqual(
+    ['2024-03-11T07:00:00Z', '2024-03-11T07:30:00Z', '2024-03-12T06:30:00Z'].map(Date.parse),
+  );
+  expect(Array.from(then.y)).toEqual([2, 3, 4]);
+});
+
 test('a compared table sets each earlier row of a day beside the current row on its line, the tooltip the last two', () => {
   const rows = (was: number[], now: number[]) => [
     ...was.map(v => ({ date: '2024-01-01', v })),

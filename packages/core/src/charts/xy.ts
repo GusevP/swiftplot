@@ -178,9 +178,12 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
   if (!after) return { ys: [s] };
   const kept: number[] = [];
   const at: number[] = [];
-  for (let i = upTo(x, shift(cut, -days)); i < after; i++) {
+  const wall = (v: number) => v + clock.offset(v);
+  // The spring gap moves a skipped shifted time forward, so the period a row is in goes by its own wall time.
+  const since = wall(cut) - days * DAY;
+  for (let i = upTo(x, cut - days * DAY - DAY); i < after; i++) {
     const v = shift(x[i]!, days);
-    if (v > cut && v <= newest) at[kept.push(i) - 1] = v;
+    if (v > cut && v <= newest && (daily || wall(x[i]!) > since)) at[kept.push(i) - 1] = v;
   }
   const order = kept.map((_, j) => j).sort((a, b) => at[a]! - at[b]! || a - b);
   const pick = (c: Col) => Float64Array.from(order, j => c[kept[j]!]!);
