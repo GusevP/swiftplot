@@ -52,6 +52,7 @@ import lineLog from './line-log';
 import lineLongData from './line-long-data';
 import lineZoom from './line-zoom';
 import pieDonut from './pie-donut';
+import pieBinary from './pie-binary';
 import pieOutsideLabels from './pie-outside-labels';
 import radar from './radar';
 import radialBars from './radial-bars';
@@ -109,6 +110,7 @@ export const examples = registry([
   pieSweep,
   pieCenter,
   pieOutsideLabels,
+  pieBinary,
   radar,
   radialBars,
   funnel,
