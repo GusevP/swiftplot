@@ -7138,6 +7138,37 @@ test('dots wider than the chart take at most half the plot the other margins lea
   expect(at(Infinity).c.margin()).toEqual(plain);
 });
 
+test('two dots off the middle wider than the chart only grow its margins and keep a plot, on each axis', () => {
+  for (const size of [100, 150])
+    for (const [lo, hi] of [
+      [0.4, 0.6],
+      [0.45, 0.55],
+    ] as const) {
+      const at = (r: number) =>
+        fitted({
+          width: size,
+          height: size,
+          marks: [dots({ x: [10 * lo, 10 * hi], y: [lo, hi], r: [r, r], color: RED })],
+        });
+      const plain = at(1).c.margin();
+      for (const r of [90, 165, 500]) {
+        const { c, shown } = at(r);
+        const m = c.margin();
+        const what = `${size} ${lo} ${r}`;
+        expect(shown(), what).toBe(true);
+        for (const side of ['left', 'right', 'top', 'bottom'] as const)
+          expect(m[side], `${what} ${side}`).toBeGreaterThanOrEqual(plain[side] - 1e-9);
+        for (const [plot, rest] of [
+          [size - m.left - m.right, size - plain.left - plain.right],
+          [size - m.top - m.bottom, size - plain.top - plain.bottom],
+        ]) {
+          expect(plot, what).toBeGreaterThanOrEqual(rest! / 2 - 1e-6);
+          expect(plot, what).toBeLessThan(rest!);
+        }
+      }
+    }
+});
+
 test('dots in a frame without axes leave its margins as they are', () => {
   for (const frame of ['blank', 'polar'] as const)
     expect(fitted({ frame, marks: [cornered(32)] }).c.margin(), frame).toEqual({

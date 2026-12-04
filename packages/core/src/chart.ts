@@ -905,8 +905,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
         if (!free[1] || !b || b.u <= 0) continue;
         g[1] = Math.max(g[1], rightOf(b, g[0], w));
         a = pick(ls, lows, c => leftOf(c, g[1], w));
-        if (free[0] && a && a.u !== b.u && leftOf(a, g[1], w) > g[0]) g = both(a, b, w);
+        if (free[0] && a && a.u < b.u && leftOf(a, g[1], w) > g[0]) g = both(a, b, w);
       }
+      g = [Math.max(g[0], a0), Math.max(g[1], b0)];
       const grown = g[0] - a0 + g[1] - b0;
       const room = lows.length ? Math.max(0, w - a0 - b0) / 2 : Infinity;
       return grown > room ? [a0 + ((g[0] - a0) * room) / grown, b0 + ((g[1] - b0) * room) / grown] : g;
