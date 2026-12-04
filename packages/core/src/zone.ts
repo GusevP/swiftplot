@@ -58,8 +58,8 @@ const local = (zone: string): Calendar => {
       t.setFullYear(y!, mo, d);
       return t.setHours(h, mi, s, ms);
     },
-    // getTimezoneOffset() drops the seconds of an offset such as a local mean time's.
-    offset: t => wall(fields(t)) - t,
+    // getTimezoneOffset() drops the seconds of an offset such as a local mean time's; Date reads t as whole ms.
+    offset: t => wall(fields(t)) - new Date(t).getTime(),
   };
 };
 

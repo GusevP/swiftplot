@@ -12973,6 +12973,41 @@ test('a step or a time unit too fine for the span gives way to the automatic tic
   time({ label: '', every: 3 });
 });
 
+test('a fixed time unit gives way at its 991st aligned tick, counting a step that does not divide its period', () => {
+  const values = (axis: ReturnType<typeof time>, lo: number, hi: number) =>
+    axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value);
+  const auto = time({ label: '' });
+  // Every 59 seconds ticks at :00 and :59 of each minute.
+  const odd = time({ label: '', unit: 'second', every: 59 });
+  const kept = values(odd, 0, 29699e3);
+  expect(kept).toHaveLength(990);
+  expect(kept.at(-1)).toBe(29699e3);
+  for (const hi of [29700e3, 54e6]) expect(values(odd, 0, hi), String(hi)).toEqual(values(auto, 0, hi));
+  const fives = time({ label: '', unit: 'month', every: 5 });
+  const months = values(fives, 0, Date.UTC(2299, 10, 1));
+  expect(months).toHaveLength(990);
+  expect(months.at(-1)).toBe(Date.UTC(2299, 10, 1));
+  const past = Date.UTC(2300, 0, 1);
+  expect(values(fives, 0, past)).toEqual(values(auto, 0, past));
+  // A step of 20 days ticks once a month, so the walk runs past 1000 steps to the end of the domain.
+  const days = values(time({ label: '', unit: 'day', every: 20 }), 0, 19e3 * 864e5);
+  expect(days.at(-1)).toBe(Date.UTC(2022, 0, 1));
+});
+
+test('a fixed step from a fractional timestamp ticks whole seconds on every clock', () => {
+  for (const axis of [
+    time({ label: '', unit: 'second' }),
+    time({ label: '', utc: false, unit: 'second' }),
+    time({ label: '', timeZone: 'America/New_York', unit: 'second' }),
+    time({ label: '', timeZone: 'Asia/Kolkata', unit: 'second' }),
+  ]) {
+    const values = (lo: number, hi: number) => axis.scale!(axis, () => [lo, hi]).ticks.map(t => t.value);
+    expect(values(0.5, 3000.5)).toEqual([1000, 2000, 3000]);
+    expect(values(-2000.5, -0.5)).toEqual([-2000, -1000]);
+    expect(values(-0.5, 2000.25)).toEqual([0, 1000, 2000]);
+  }
+});
+
 test('time() and log() pass fit on to the axis, so a time x holds still and a log y fits the window', () => {
   const series = (label: string, to: number) => line({ x: [0, to], y: [0.5, 0.5], color: RED, label });
   for (const fit of ['all', undefined] as const) {

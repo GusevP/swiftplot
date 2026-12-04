@@ -134,8 +134,9 @@ function stepped(
   const unit = UNITS.indexOf(axis.unit!);
   const n = Math.floor(axis.every ?? 1);
   const every = Number.isSafeInteger(n) && n >= 1 ? n : 1;
-  // A unit too fine for the 1000 ticks counted below would leave ticks at the low end only.
   const fixed = unit >= 0 && span / (every * UNIT_MS[unit]!) < 990;
+  // A step that does not divide its period ticks more often than it says, so a unit gives way at its 991st tick.
+  const cap = fixed ? 991 : 1000;
   const [field, count] = fixed
     ? [unit, every]
     : (STEPS.find(s => span / s[2] <= max) ?? [0, Math.max(1, niceStep(span / Y, max))]);
@@ -143,7 +144,11 @@ function stepped(
   const read = (t: number) => clock.fields(t).slice(0, 6);
   const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field, t, clock, locale);
 
-  const ticks = [];
+  const ticks: Resolved['ticks'] = [];
+  const done = (): ReturnType<typeof stepped> =>
+    fixed && ticks.length === cap
+      ? stepped({ ...axis, unit: undefined }, [lo, hi], locale, room)
+      : { lo, hi, ticks, fixed, keep };
   const from = field === 2 ? 1 : 0;
   // Thinned to every k-th step: within each period of the next larger unit, the multiples of k at least k
   // steps before the next period. When k steps outlast the shortest period, only the first of every m-th
@@ -185,7 +190,7 @@ function stepped(
     };
     let since = lo;
     let w = next(lo + o);
-    while (ticks.length < 1000 && !Number.isNaN(o)) {
+    while (ticks.length < cap && !Number.isNaN(o)) {
       const t = w - o;
       let y = Math.min(t, hi);
       if (clock.offset(y) !== o) {
@@ -205,7 +210,7 @@ function stepped(
       since = t;
       w = next(w + 1);
     }
-    return { lo, hi, ticks, fixed, keep };
+    return done();
   }
 
   // Each step goes through Date, which is what keeps months and leap years right.
@@ -214,7 +219,7 @@ function stepped(
     p[2]! -= (new Date(calendar(true).instant(p)).getUTCDay() + 6) % 7;
     p = read(clock.instant(p));
   }
-  for (let t = clock.instant(p), n = 0; t <= hi && n < 1000; n++) {
+  for (let t = clock.instant(p); t <= hi && ticks.length < cap;) {
     // Steps of days restart with each month and of months with each year, so they stay on the same
     // days and months; a day closer than a step to the next month's first is dropped.
     const monthly = field === 2 && (fixed || count !== 7);
@@ -230,7 +235,7 @@ function stepped(
     if (field === 1 && p[0] !== year) p[1] = 0;
     t = clock.instant(p);
   }
-  return { lo, hi, ticks, fixed, keep };
+  return done();
 }
 
 /** An axis of millisecond timestamps, ticked on calendar boundaries and labelled as dates and times. */
