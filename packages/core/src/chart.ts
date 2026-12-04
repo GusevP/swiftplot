@@ -1368,8 +1368,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
       now?.row === wasRow?.row;
     if (same && (hovered() === wasHovered || !chosen())) return;
     moved = true;
-    if (drawable) paint('focus');
-    moved = false;
+    try {
+      if (drawable) paint('focus');
+    } finally {
+      moved = false;
+    }
   };
 
   // In the marks' space, or with `stored` as o.view keeps it: in real values, a side not proposed as the app gave it.
@@ -1929,21 +1932,24 @@ export function plot(el: HTMLElement, options: Options): Chart {
       // Ticks are DOM and change at once, so a new window must not cross-fade with new marks.
       const shifted = (['x', 'y', 'y2'] as const).some(k => String(o.view?.[k]) !== String(prev.view?.[k]));
       moved = (o.focused ?? null) !== (prev.focused ?? null);
-      if (
-        refresh(
-          data,
-          resized || restyled || (hid && !relaid) || o.grid !== prev.grid || o.valueAxis !== prev.valueAxis
-            ? 'size'
-            : lost || o.dim !== prev.dim || o.selected !== prev.selected || moved
-              ? 'focus'
-              : undefined,
-          restyled,
-          shifted,
+      try {
+        if (
+          refresh(
+            data,
+            resized || restyled || (hid && !relaid) || o.grid !== prev.grid || o.valueAxis !== prev.valueAxis
+              ? 'size'
+              : lost || o.dim !== prev.dim || o.selected !== prev.selected || moved
+                ? 'focus'
+                : undefined,
+            restyled,
+            shifted,
+          )
         )
-      )
-        sync();
-      else aim();
-      moved = false;
+          sync();
+        else aim();
+      } finally {
+        moved = false;
+      }
       if (refonted) reloaded();
       report();
     },

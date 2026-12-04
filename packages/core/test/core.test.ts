@@ -20333,7 +20333,7 @@ test('a paint that throws as a new ease starts resolves whenSettled and leaves t
     }),
   };
   for (const back of [false, true]) {
-    const { chart, internals } = eased({ marks: [...ABC.marks, failing] });
+    const { chart, internals, alpha } = eased({ marks: [...ABC.marks, failing] });
     internals.focus('A');
     if (back) {
       vi.advanceTimersByTime(200);
@@ -20350,6 +20350,11 @@ test('a paint that throws as a new ease starts resolves whenSettled and leaves t
     expect(wait.settled, String(back)).toBe(true);
     expect(internals.shade()[0], String(back)).toBe(back);
     expect(vi.getTimerCount()).toBe(0);
+    expect(internals.shade()[1]).toBe(false);
+    if (!back) {
+      chart.update({ selected: [{ id: 'A', rows: [0] }] });
+      expect(alpha(0.55)).toBe(77);
+    }
     chart.destroy();
   }
 });
