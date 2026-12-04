@@ -13970,6 +13970,31 @@ test('compare draws the newest days as the series and the days before at the sam
     [BLUE, undefined],
   ]);
   expect((named[1]!.options as Dashed).dash).toEqual([6, 6]);
+  const dashOf = (o: Options) => linesOf(o).map(m => (m.options as Dashed).dash);
+  expect(
+    dashOf(
+      lineChart.spec({
+        data,
+        ...COMPARED,
+        dashes: [
+          [2, 2],
+          [8, 4],
+        ],
+      }),
+    ),
+  ).toEqual([
+    [2, 2],
+    [6, 6],
+  ]);
+  expect(dashOf(lineChart.spec({ data, ...COMPARED, dashes: [[2, 2]], dash: [3, 1] }))).toEqual([
+    [2, 2],
+    [3, 1],
+  ]);
+  expect(dashOf(lineChart.spec({ data, ...COMPARED, dashes: [] }))).toEqual([undefined, [6, 6]]);
+  expect(dashOf(lineChart.spec({ data, ...COMPARED, dashes: { previous: [8, 4] } }))).toEqual([
+    undefined,
+    [8, 4],
+  ]);
 
   const el = host();
   const c = lineChart(el, { ...A11Y_BOX, data: daily(60, i => (i < 30 ? i : 100 + i)), ...COMPARED });

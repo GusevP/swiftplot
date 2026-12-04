@@ -649,8 +649,11 @@ export function xy(
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
     const lined = kind === 'line' || combo;
+    const dashed = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const dashes = lined
-      ? bySeries(perSeries(name, 'dashes', p.dashes), ids, i => (prior && i ? (p.dash ?? DASH) : p.dash))
+      ? bySeries(prior && Array.isArray(dashed) ? { [ids[0]!]: dashed[0] } : dashed, ids, i =>
+          prior && i ? (p.dash ?? DASH) : p.dash,
+        )
       : [];
     const labelOf = (r: Series, i: number) =>
       prior && i ? (compare!.label ?? 'Previous') : (r.label ?? r.name);
