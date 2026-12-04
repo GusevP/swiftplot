@@ -1,6 +1,6 @@
 import { closed, niceStep, slot, spaced, thin } from '../scale.js';
 import { dateText, estimated, widest as widestOf, widthIn, type Locale } from '../text.js';
-import { calendar, instants, zoneFrom, type Calendar } from '../zone.js';
+import { calendar, zoneFrom, type Calendar } from '../zone.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
@@ -171,21 +171,40 @@ function stepped(
     return p;
   };
   if (field > 2) {
-    // Walks wall times rather than elapsed steps, and ticks each instant that reads as one: both of a time
-    // the clock repeats, none of one it skips. The start reads lo at the offset a fold within a day drops to.
-    const utc = calendar(true);
-    const top = [24, 60, 60][field - 3]!;
-    const values = new Set<number>();
-    let p = floor(utc.fields(lo + Math.min(clock.offset(lo), clock.offset(lo + D))).slice(0, 6));
-    while (values.size < 1000) {
-      const w = utc.instant(p);
-      if (!(w - Math.max(clock.offset(w - D), clock.offset(w + D)) <= hi)) break;
-      for (const t of instants(clock, p)) if (t >= lo && t <= hi) values.add(t);
-      p[field]! += count;
-      if (p[field]! >= top) p[field]! -= p[field]! % top;
-      p = utc.fields(utc.instant(p)).slice(0, 6);
+    // Each run of one offset ticks the aligned wall times it reaches: both of a time the clock repeats, none
+    // of one it skips. ponytail: two changes between neighbouring ticks read as none.
+    const big = UNIT_MS[field - 1]!;
+    const top = big / UNIT_MS[field]!;
+    const step = count < top ? count * UNIT_MS[field]! : Math.floor(count / top) * big;
+    let o = clock.offset(lo);
+    const anchor = Math.floor((lo + o) / big) * big;
+    const next = (w: number) => {
+      const base = count < top ? Math.floor(w / big) * big : anchor;
+      const v = base + Math.ceil((w - base) / step) * step;
+      return count >= top || v - base < big ? v : base + big;
+    };
+    let since = lo;
+    let w = next(lo + o);
+    while (ticks.length < 1000 && !Number.isNaN(o)) {
+      const t = w - o;
+      let y = Math.min(t, hi);
+      if (clock.offset(y) !== o) {
+        while (y - since > 1) {
+          const m = Math.floor((since + y) / 2);
+          if (clock.offset(m) === o) since = m;
+          else y = m;
+        }
+        since = y;
+        o = clock.offset(y);
+        w = next(y + o);
+        continue;
+      }
+      if (!(t <= hi)) break;
+      const p = read(t);
+      if (!Number.isNaN(p[0])) ticks.push({ value: t, label: text(p, t) });
+      since = t;
+      w = next(w + 1);
     }
-    for (const t of [...values].sort((x, y) => x - y)) ticks.push({ value: t, label: text(read(t), t) });
     return { lo, hi, ticks, fixed, keep };
   }
 

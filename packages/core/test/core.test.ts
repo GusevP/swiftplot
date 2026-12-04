@@ -1550,7 +1550,7 @@ test('fixed steps across a repeated and a skipped hour move on, and tick every a
     ['hour', 2],
     ['hour', 3],
   ] as const;
-  // A day before clocks go back the walk starts an hour of wall time early, which must not use up the 1000 ticks.
+  // A day before clocks go back and right at the change, short and long domains keep every tick.
   const eve = Date.UTC(2026, 9, 31, 12);
   const first = Date.UTC(2026, 10, 1, 5, 59, 55);
   const cases = [
@@ -1583,6 +1583,37 @@ test('fixed steps across a repeated and a skipped hour move on, and tick every a
   const jan = Date.UTC(2026, 0, 1);
   expect(utc.scale!(utc, () => [jan, jan + 6 * 36e5]).ticks.map(t => (t.value - jan) / 36e5)).toEqual([
     0, 2, 4, 6,
+  ]);
+});
+
+test('a fixed step near a clock change outside the domain walks only the ticks it shows', () => {
+  // Clocks go back in New York at 06:00 UTC on 2026-11-01; Apia skipped 30 December 2011 at 10:00 UTC.
+  const apia = Date.UTC(2011, 11, 30, 10) - 4e3;
+  const samoa = time({ label: '', timeZone: 'Pacific/Apia', unit: 'second' });
+  const cases: [ReturnType<typeof time>, number][] = [[samoa, apia]];
+  for (const lo of [Date.UTC(2026, 9, 31, 12), Date.UTC(2026, 10, 1, 12)])
+    for (const axis of [
+      time({ label: '', utc: false, unit: 'second' }),
+      time({ label: '', timeZone: 'America/New_York', unit: 'second' }),
+    ])
+      cases.push([axis, lo]);
+  for (const [axis, lo] of cases) {
+    const calls = vi.spyOn(Date.prototype, 'setUTCFullYear');
+    const { ticks } = axis.scale!(axis, () => [lo, lo + 8e3]);
+    expect(calls.mock.calls.length).toBeLessThan(30);
+    calls.mockRestore();
+    expect(ticks.map(t => t.value)).toEqual(Array.from({ length: 9 }, (_, i) => lo + i * 1e3));
+  }
+  expect(samoa.scale!(samoa, () => [apia, apia + 8e3]).ticks.map(t => t.label)).toEqual([
+    '23:59:56',
+    '23:59:57',
+    '23:59:58',
+    '23:59:59',
+    '00:00:00',
+    '00:00:01',
+    '00:00:02',
+    '00:00:03',
+    '00:00:04',
   ]);
 });
 
