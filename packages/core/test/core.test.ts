@@ -11758,7 +11758,7 @@ test("fit: 'all' fits the tallest stack of a dodge, with a member hidden", () =>
   expect(fitted({ domain: 'data', label: '', fit: 'all' })).toEqual([0, 4]);
 });
 
-test('the same columns dodged or stacked with horizontal draw the upright bars turned onto a band y, twoPlaces at the value end', () => {
+test('the same columns dodged or stacked with horizontal draw the upright bars turned onto a band y, rounded at the value end', () => {
   const [cats, a, b] = [
     [0, 1],
     [0.6, -0.4],
