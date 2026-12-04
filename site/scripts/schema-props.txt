@@ -69,4 +69,5 @@ y2Bars combo
 blend sankey
 source sankey
 target sankey
+order sankey
 shade treemap sunburst

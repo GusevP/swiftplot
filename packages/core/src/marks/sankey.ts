@@ -31,6 +31,8 @@ export type SankeyOptions = {
   blend?: boolean;
   /** Writes the node names beside the nodes, or these strings, one per node in the order of `nodes`. @default true */
   text?: boolean | string[];
+  /** Node names, each put in this order at the top of its column, above the nodes left out; a name no node has does nothing. */
+  order?: readonly string[];
   /** The mark's opacity, from 0 to 1. @default 1 */
   alpha?: number;
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -79,6 +81,11 @@ export function fromLinks(links: { source: string; target: string; value: number
 }
 
 const nameIn = (nodes: string[]) => (i: number) => nodes[i] ?? `#${i}`;
+
+export function checkOrder(order: unknown) {
+  if (order != null && !(Array.isArray(order) && Array.from(order).every(s => typeof s === 'string')))
+    throw new Error('sankey: order takes a list of node names');
+}
 
 export function sankey(o: SankeyOptions): Mark {
   return sankeyOf(o, flowOf(o));
@@ -155,6 +162,10 @@ export function sankeyOf(
   const named = nameIn(nodes);
   if (Array.isArray(o.text) && o.text.length !== n)
     throw new Error(`sankey: text has ${o.text.length} strings, and there are ${n} nodes`);
+  checkOrder(o.order);
+  const pinned = new Map<string, number>();
+  for (const name of o.order ?? []) if (!pinned.has(name)) pinned.set(name, pinned.size);
+  const rank = Int32Array.from(nodes, name => pinned.get(name) ?? pinned.size);
   const columns: number[][] = [];
   for (let i = 0; i < n; i++) (columns[column[i]!] ??= []).push(i);
   // Order within a column: by where a node's neighbours on one side sit, weighted by the flow.
@@ -170,7 +181,7 @@ export function sankeyOf(
       return weight ? sum / weight : place[node]!;
     };
     const pulls = new Map(c.map(node => [node, pull(node)]));
-    c.sort((a, b) => pulls.get(a)! - pulls.get(b)! || a - b);
+    c.sort((a, b) => rank[a]! - rank[b]! || pulls.get(a)! - pulls.get(b)! || a - b);
     settle(c);
   };
   columns.forEach(settle);

@@ -10706,6 +10706,13 @@
               "type": "boolean"
             }
           ]
+        },
+        "order": {
+          "description": "Node names, each put in this order at the top of its column, above the nodes left out, which keep the order their links give them. A name no node has does nothing.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "anyOf": [

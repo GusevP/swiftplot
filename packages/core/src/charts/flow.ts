@@ -1,4 +1,4 @@
-import { flowOf, fromLinks, sankeyOf } from '../marks/sankey.js';
+import { checkOrder, flowOf, fromLinks, sankeyOf } from '../marks/sankey.js';
 import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
@@ -15,7 +15,7 @@ import type { Base, SankeyProps, TreemapProps } from './types.js';
 type LinkFields<R> = { source?: Field<R>; target?: Field<R>; value?: Field<R> };
 type SankeyInput = Base &
   LinkFields<never> &
-  Pick<SankeyProps<undefined>, 'blend' | 'text'> & { data?: unknown };
+  Pick<SankeyProps<undefined>, 'blend' | 'text' | 'order'> & { data?: unknown };
 type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array; rows: number[] };
 type TreeInput = Base & Pick<TreemapProps, 'data' | 'shade' | 'text'>;
 /** tops names the branches that take a colour each: the roots, or the children of a lone root. */
@@ -149,6 +149,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     throw new Error(
       `${SANKEY}: text takes true, false, 'name', 'value', 'share' or a function, not "${p.text}". Pass one of those.`,
     );
+  asChart(SANKEY, () => checkOrder(p.order));
   const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
     links(s, p, p.locale),
   );
@@ -157,7 +158,8 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     typeof p.text === 'function' || p.text === 'value' || p.text === 'share'
       ? p.text
       : hidden(p.text === false ? false : undefined);
-  const marks = memo('marks', [picked, p.blend, writes, String(p.locale), ...colors], (): Mark[] => {
+  const order = JSON.stringify(p.order ?? []);
+  const marks = memo('marks', [picked, p.blend, writes, String(p.locale), order, ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
     return asChart(SANKEY, () => {
@@ -173,6 +175,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
             value,
             colors,
             blend: p.blend,
+            order: p.order ?? undefined,
             text: written(writes, picked, flow, p.locale),
           }),
           flow,

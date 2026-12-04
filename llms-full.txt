@@ -169,7 +169,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
 | `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `group` (with `stack`, stacks of the bars side by side, an object by series id; not with `y2Bars`), `cumulative` (running totals), `dash`, `dashes`, `dashFrom` and `hit` (the lines, as on a line chart; `dashes` by place in the order of `colors`) |
-| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true, the names; `'value'` writes each node's total, `'share'` its total over the first column's, the nodes no link reaches, as a percent, and a function gets `{ name, value, share }`, `share` 1 for the whole first column and undefined when it weighs 0); `colors` as a list colours the nodes in the order the links first name them, as an object by node name. Pointing at a node or a link keeps all that flows into it and out of it, however many nodes away, and dims the rest at `dim`. A link of 0, a negative one or one not a number draws no ribbon, answers no pointer and carries no path |
+| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true, the names; `'value'` writes each node's total, `'share'` its total over the first column's, the nodes no link reaches, as a percent, and a function gets `{ name, value, share }`, `share` 1 for the whole first column and undefined when it weighs 0); `colors` as a list colours the nodes in the order the links first name them, as an object by node name; `order`, a list of node names, puts those nodes in that order at the top of their columns, above the nodes it leaves out. Pointing at a node or a link keeps all that flows into it and out of it, however many nodes away, and dims the rest at `dim`. A link of 0, a negative one or one not a number draws no ribbon, answers no pointer and carries no path |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
 ### Your own DOM over the chart
@@ -423,6 +423,7 @@ the fields with their kinds and says which prop to pass.
 | sankey | `links to itself` | a row with one `source` and `target` | leave such rows out |
 | sankey | `the links go round in a circle through` | links that lead back to a node they left | break the circle |
 | sankey | `text takes true, false, 'name', 'value', 'share' or a function` | another string as `text` on `sankeyChart` | pass one of those |
+| sankey | `order takes a list of node names` | `order` as anything but a list of strings | pass the names in a list, as `['Paid', 'Failed']` |
 | sankey | `strings, and there are` | `sankey()`'s `text` as a list with a string for more or fewer nodes than `nodes` | pass one string per node |
 | treemap, sunburst | `data must be a root { name, value, children } or a list of roots` | flat rows or another shape | nest the rows by parent |
 | treemap, sunburst | `is among its own children` | a node nested inside itself | leave it out |
@@ -756,7 +757,7 @@ arcs({ values, colors, labels })                       // frame: 'polar'; inner:
 radar({ axes, series: [{ values, color, label }] })    // returns several marks: spread it
 radialBars({ values, max, colors, labels })            // frame: 'polar'
 funnel({ values, colors, labels })                     // frame: 'blank'
-sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]
+sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]; order: node names, top first
 treemap({ ...fromTree(tree), colors })                 // frame: 'blank'; tree: { name, value?, children? }
 sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
 rule({ y: 50, color })                                 // a reference line; or { x }

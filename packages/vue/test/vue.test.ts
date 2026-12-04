@@ -629,6 +629,29 @@ test('text reaches the chart as a SankeyChart prop: left out it writes the names
   expect(r.el.textContent).toContain('s=1');
 });
 
+test('order reaches the chart as a SankeyChart prop and re-lays its column', async () => {
+  const order = ref<string[] | undefined>(undefined);
+  const r = mount(SankeyChart, () => ({
+    data: [
+      { from: 'In', to: 'A', n: 1 },
+      { from: 'In', to: 'B', n: 1 },
+    ],
+    width: 300,
+    height: 200,
+    animate: false,
+    order: order.value,
+  }));
+  const second = () =>
+    [...r.el.querySelectorAll('div')]
+      .filter(d => d.textContent === 'A' || d.textContent === 'B')
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map(d => d.textContent);
+  expect(second()).toEqual(['A', 'B']);
+  order.value = ['B'];
+  await nextTick();
+  expect(second()).toEqual(['B', 'A']);
+});
+
 test("an axis label reaches the chart, and false hides the title a series' label gives", async () => {
   const yAxis = ref<{ label: string | false } | undefined>(undefined);
   const r = mount(LineChart, () => ({

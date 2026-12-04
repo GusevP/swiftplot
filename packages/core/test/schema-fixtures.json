@@ -957,6 +957,19 @@
         ],
         "text": "share"
       }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "Visit",
+            "target": "Paid",
+            "value": 96
+          }
+        ],
+        "order": ["Paid", "Failed"]
+      }
     }
   ],
   "invalid": {
@@ -1163,6 +1176,19 @@
           }
         ],
         "text": "percent"
+      }
+    },
+    "order 'Paid' on a sankey": {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "a",
+            "target": "b",
+            "value": 1
+          }
+        ],
+        "order": "Paid"
       }
     }
   }

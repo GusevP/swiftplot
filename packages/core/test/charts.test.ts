@@ -6624,6 +6624,101 @@ test('toBlob draws the shares a sankeyChart writes on its nodes', async () => {
   expect(await inked('share')).toBeGreaterThan(10);
 });
 
+const FUNNEL = [
+  { from: 'Visit', to: 'Failed', n: 20 },
+  { from: 'Visit', to: 'Paid', n: 50 },
+  { from: 'Visit', to: 'Pending', n: 30 },
+  { from: 'Paid', to: 'Done', n: 50 },
+  { from: 'Pending', to: 'Later', n: 30 },
+];
+const TALL = { width: 300, height: 400, margin: ZERO, animate: false };
+/** The node names of a sankey, each column top to bottom, columns left to right. */
+const stackedIn = (el: HTMLElement) => {
+  const placed = [...el.querySelectorAll('div')]
+    .filter(d => d.style.whiteSpace === 'nowrap' && d.style.textAlign === 'center')
+    .map(d => ({ text: d.textContent, box: d.getBoundingClientRect() }));
+  const byColumn = new Map<number, typeof placed>();
+  for (const p of placed) {
+    const x = Math.round((p.box.left + p.box.right) / 2 / 100);
+    byColumn.set(x, [...(byColumn.get(x) ?? []), p]);
+  }
+  return [...byColumn.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([, c]) => c.sort((a, b) => a.box.top - b.box.top).map(p => p.text));
+};
+
+test('sankeyChart order puts the nodes it names at the top of their columns, in its order, and the rest below by their links', () => {
+  const laid = (order?: unknown) => {
+    const el = host();
+    sankeyChart(el, { ...TALL, data: FUNNEL, order: order as string[] });
+    return stackedIn(el);
+  };
+  const plain = laid();
+  expect(plain).toEqual([['Visit'], ['Failed', 'Paid', 'Pending'], ['Done', 'Later']]);
+  expect(laid(['Paid', 'Pending', 'Failed'])).toEqual([
+    ['Visit'],
+    ['Paid', 'Pending', 'Failed'],
+    ['Done', 'Later'],
+  ]);
+  expect(laid(['Failed', 'Pending'])).toEqual([['Visit'], ['Failed', 'Pending', 'Paid'], ['Later', 'Done']]);
+  // Names of two columns each sort their own; Pending, unnamed, rises above Failed as it feeds Later.
+  expect(laid(['Later', 'Paid'])).toEqual([['Visit'], ['Paid', 'Pending', 'Failed'], ['Later', 'Done']]);
+  expect(laid(['Paid', 'Failed', 'Paid'])).toEqual(laid(['Paid', 'Failed']));
+  expect(laid(['Visit', 'Paid', 'Pending', 'Failed', 'Later', 'Done'])).toEqual([
+    ['Visit'],
+    ['Paid', 'Pending', 'Failed'],
+    ['Later', 'Done'],
+  ]);
+  for (const nothing of [[], ['Nobody'], null]) expect(laid(nothing)).toEqual(plain);
+  const rest = (props: object) => linksOf(sankeyChart.spec({ data: FUNNEL, ...props })).rest;
+  expect(rest({ order: ['Paid'] })).toEqual({ key: 'sankey', label: 'n', order: ['Paid'] });
+  expect(rest({ order: null })).toEqual({ key: 'sankey', label: 'n' });
+});
+
+test('sankeyChart order: links stack in the order of their far ends, and hover and colours by name go by node', () => {
+  const el = host();
+  sankeyChart(el, { ...TALL, data: FUNNEL, order: ['Paid', 'Pending', 'Failed'], colors: { Failed: RED } });
+  const seen: string[] = [];
+  for (let y = 1; y < 400; y += 2) {
+    hover(el, 20, y);
+    const link = tipRows(el)?.[0]?.split(':')[0];
+    if (link && seen.at(-1) !== link) seen.push(link);
+  }
+  expect(seen).toEqual(['Visit → Paid', 'Visit → Pending', 'Visit → Failed']);
+  hover(el, 150, 395);
+  expect(tipRows(el)).toEqual(['Failed: 20']);
+  const tint = (order?: string[]) =>
+    linksOf(sankeyChart.spec({ data: FUNNEL, order, colors: { Failed: RED } })).colors;
+  expect(tint(['Paid', 'Failed'])).toEqual(tint());
+  expect(tint()[1]).toBe(RED);
+  expect(shows(el, RED)).toBe(true);
+});
+
+test('sankeyChart refuses an order that is not a list of names, at build and at update, and keeps its chart', () => {
+  const message = 'sankeyChart: order takes a list of node names';
+  for (const order of ['Paid', [1], ['Paid', 2], { Paid: 0 }, Object.assign([], { 1: 'Paid' }), 0])
+    expect(() => sankeyChart.spec({ data: FUNNEL, order: order as string[] })).toThrow(message);
+  expect(() => sankeyChart.spec({ order: 'Paid' as unknown as string[] })).toThrow(message);
+  const el = host();
+  const c = sankeyChart(el, { ...TALL, data: FUNNEL, order: ['Paid'] });
+  const before = stackedIn(el);
+  expect(() => c.update({ order: 'Failed' as unknown as string[] })).toThrow(message);
+  expect(stackedIn(el)).toEqual(before);
+});
+
+test('sankeyChart re-lays for a new order and sends nothing for an equal copy', () => {
+  const el = host();
+  const c = sankeyChart(el, { ...TALL, data: FUNNEL, order: ['Paid', 'Failed'] });
+  const spy = vi.spyOn(c.chart, 'update');
+  c.update({ order: ['Paid', 'Failed'] });
+  expect(spy).not.toHaveBeenCalled();
+  c.update({ order: ['Pending', 'Failed'] });
+  expect(stackedIn(el)[1]).toEqual(['Pending', 'Failed', 'Paid']);
+  c.update({ order: undefined });
+  expect(stackedIn(el)[1]).toEqual(['Failed', 'Paid', 'Pending']);
+  expect(keysOf(spy)).toEqual([['marks'], ['marks']]);
+});
+
 test('sankeyChart errors name the chart, the fields and the props to pass', () => {
   const rows = flows();
   expect(() => sankeyChart.spec({ data: rows.map(({ from, amount }) => ({ from, amount })) })).toThrow(

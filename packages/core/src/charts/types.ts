@@ -834,6 +834,8 @@ type SankeyBase = Unfocused & {
     | 'value'
     | 'share'
     | ((node: { name: string; value: number; share: number | undefined }) => string);
+  /** Node names, each put in this order at the top of its column, above the nodes left out, which keep the order their links give them. A name no node has does nothing. */
+  order?: readonly string[];
   /** Not used: the nodes are named on the chart. */
   legend?: boolean | LegendOptions;
 };

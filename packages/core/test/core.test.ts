@@ -5913,6 +5913,50 @@ test('a sankey writes the strings it is given on its nodes, on the canvas and on
   expect(() => sankey({ ...none, text: ['a'] })).toThrow('text has 1 strings, and there are 0 nodes');
 });
 
+test('a sankey puts the nodes order names at the top of their columns, on the canvas and on WebGL, and refuses another order', () => {
+  const flows = {
+    nodes: ['In', 'B', 'C', 'D'],
+    source: [0, 0, 0],
+    target: [1, 2, 3],
+    value: [1, 1, 1],
+    colors: [RED, BLUE, GREEN, BLUE],
+  };
+  const topDown = (el: HTMLElement) =>
+    labelsOf(el)
+      .map(d => ({ text: d.textContent, top: d.getBoundingClientRect().top }))
+      .sort((a, b) => a.top - b.top)
+      .map(d => d.text)
+      .filter(t => t !== 'In');
+  const laid = (o: object) => {
+    const el = host();
+    plot(el, { ...blank, width: 300, height: 300, marks: [sankey({ ...flows, ...o })] });
+    return el;
+  };
+  expect(topDown(laid({}))).toEqual(['B', 'C', 'D']);
+  const ordered = laid({ order: ['D', 'B'] });
+  expect(topDown(ordered)).toEqual(['D', 'B', 'C']);
+  expect(pixel(ordered, 295, 20)).toEqual([0, 0, 255, 255]);
+  expect(pixel(ordered, 295, 280)).toEqual([0, 255, 0, 255]);
+  // Two nodes of one name are both pinned, in their own order.
+  expect(topDown(laid({ nodes: ['In', 'B', 'D', 'D'], order: ['D'] }))).toEqual(['D', 'D', 'B']);
+
+  const spare = Array.from({ length: 2000 }, () => 0);
+  const gl = laid({
+    source: [0, 0, 0, ...spare],
+    target: [1, 2, 3, ...spare.map(() => 1)],
+    value: [1, 1, 1, ...spare],
+    order: ['D', 'B'],
+  });
+  expect(topDown(gl)).toEqual(['D', 'B', 'C']);
+  expect(pixel(gl, 295, 20, 1)).toEqual(BLUE_PIXEL);
+  expect(pixel(gl, 295, 280, 1)).toEqual(GREEN_PIXEL);
+
+  for (const order of ['D', [3], Object.assign([], { 1: 'D' }), {}])
+    expect(() => sankey({ ...flows, order: order as string[] })).toThrow(
+      'sankey: order takes a list of node names',
+    );
+});
+
 test("the legend shows a heatmap's colours as a strip between the ends of its domain", () => {
   const el = host();
   let chart!: Internals;
