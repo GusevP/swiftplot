@@ -5,7 +5,7 @@
 ### Behaviour that changes
 
 - A scatter of `shape: 'tick'` and error bars answer the pointer: the tooltip, `onHover` and `onClick` reach their rows, with `source` on the charts from data, where they answered nothing. A tick answers within 20 px of its stem, as a dot does. An error bar answers within 4 px of its stem or caps and then wins over the bar or dot it stands on; the tooltip over it writes what it writes over its point, in that point's colour, and the bar or dot under the pointer stays what is focused. Its hit reports the observation it stands for, as `y` upright and `x` lying, with no `value`, and the middle of its ends for a row with none, which the tooltip writes as missing.
-- `bar()` takes `stack` and `dodge` together, where it threw: each stack stands as one place in its dodge beside the dodge's other stacks and bars.
+- `bar()` takes `stack` and `dodge` together, where its type refused them and the stack ignored `dodge`: each stack stands as one place in its dodge beside the dodge's other stacks and bars.
 
 ### Added
 
