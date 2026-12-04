@@ -1,5 +1,5 @@
 import type { Col, Mark } from '../types.js';
-import { base, widthOf } from './common.js';
+import { base, toShown, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { Path } from '../blank.js';
 
@@ -44,12 +44,13 @@ export function ticks(o: TicksOptions): Mark {
         },
         hit(px, py, max) {
           if (!shown(px * dpr, py * dpr)) return null;
+          const across: [number, number] = [left / dpr, (left + wide) / dpr];
+          const down: [number, number] = [top / dpr, (top + height) / dpr];
           let best = Infinity;
           let at = -1;
           for (let i = 0; i < x.length; i++) {
-            const [cx, cy] = [ox + x[i]! * kx, oy - y[i]! * ky];
-            if (!shown(cx, cy)) continue;
-            const d = Math.hypot(cx / dpr - px, Math.max(0, Math.abs(cy / dpr - py) - size));
+            const [cx, cy] = [(ox + x[i]! * kx) / dpr, (oy - y[i]! * ky) / dpr];
+            const d = toShown(py, px, cx, cy - size, cy + size, down, across, width / 2);
             if (d < max && d < best) [best, at] = [d, i];
           }
           return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: best, row: at };

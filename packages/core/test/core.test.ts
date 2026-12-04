@@ -14469,6 +14469,24 @@ test('a tick answers the pointer within reach of its stem, and the row lookup fr
   expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
 });
 
+test('a tick answers where its stroke shows inside the plot, though its centre is outside; the row lookup does not', () => {
+  const { chart } = internalsOf({
+    width: 220,
+    height: 220,
+    margin: { top: 20, right: 0, bottom: 0, left: 20 },
+    marks: [
+      ticks({ x: [5], y: [1.01], size: 10, color: RED }),
+      ticks({ x: [-0.05], y: [0.5], size: 3, width: 4, color: RED }),
+      ticks({ x: [-0.05], y: [0.25], size: 3, color: RED }),
+    ],
+  });
+  expect(chart.hit(120, 25, 20)).toMatchObject({ x: 5, y: 1.01, distance: 0, row: 0 });
+  expect(chart.hit(121, 25, 0)).toBeNull();
+  expect(chart.row(chart.marks()[0]!, 0)).toBeNull();
+  expect(chart.hit(21, 120, 20)).toMatchObject({ x: -0.05, distance: 2 });
+  expect(chart.hit(21, 170, 20)).toBeNull();
+});
+
 test('error bars answer within 4 px of a stem or cap and not at 6, at a reach of 0 only on the stroke, upright and level', () => {
   const { chart } = internalsOf({
     marks: [
@@ -14495,6 +14513,26 @@ test('error bars answer within 4 px of a stem or cap and not at 6, at a reach of
   expect(at(153, 183)).toEqual({ ...level, distance: 2.5 });
   expect(at(156, 180)).toBeNull();
   expect(chart.hit(100, 100, 20)).not.toHaveProperty('value');
+});
+
+test('error bars answer where their strokes show inside the plot, though their centre is outside, on both renderers', () => {
+  for (const column of [(...v: number[]) => v, padded]) {
+    const { chart } = internalsOf({
+      width: 220,
+      height: 220,
+      margin: { top: 20, right: 0, bottom: 0, left: 20 },
+      marks: [
+        errorBars({ x: column(-0.1), y1: column(0.25), y2: column(0.75), color: RED }),
+        errorBars({ x: column(5), y1: column(1.02), y2: column(1.04), color: RED }),
+        errorBars({ y: column(1.01), x1: column(4), x2: column(6), color: RED }),
+      ],
+    });
+    const row = (px: number, py: number) => chart.hit(px, py, 20)?.row ?? null;
+    const at = (px: number, py: number) => chart.hit(px, py, 20)?.x ?? null;
+    expect([at(21, 70), at(21, 170), at(21, 120)]).toEqual([-0.1, -0.1, null]);
+    expect(row(120, 20.5)).toBeNull();
+    expect([at(100, 21), at(140, 21), at(120, 21)]).toEqual([5, 5, null]);
+  }
 });
 
 test('an error bar given only bounds reports their middle, and its point where given, per row in hitColor', () => {

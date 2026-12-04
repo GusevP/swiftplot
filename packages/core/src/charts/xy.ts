@@ -540,6 +540,13 @@ export function xy(
       ...ys.map((_, i) => barred(i)),
     ];
     const tints = (r: Series, i: number) => r.colors?.map(c => c ?? colors[i]!);
+    // A row with no value has its error bar answer at the middle of its ends as written, not of their logarithms.
+    const pointOf = (r: Series, i: number) => {
+      const t = totals[i]!;
+      if (r === t) return r.y;
+      const mid = (r.yAxis ? y2! : y).col!(Float64Array.from(t.y, (_, k) => (t.low![k]! + t.high![k]!) / 2));
+      return Float64Array.from(r.y, (v, k) => (Number.isFinite(v) ? v : mid[k]!));
+    };
     const marks = memo('marks', deps, () => {
       const drawn = ys.map((r, i) => {
         if (scatter) {
@@ -626,8 +633,8 @@ export function xy(
         });
         if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high, point: r.x })];
         const o: Spread = lying
-          ? { ...common, y: r.x, x1: r.low, x2: r.high, point: r.y }
-          : { ...common, x: r.x, y1: r.low, y2: r.high, point: r.y };
+          ? { ...common, y: r.x, x1: r.low, x2: r.high, point: pointOf(r, i) }
+          : { ...common, x: r.x, y1: r.low, y2: r.high, point: pointOf(r, i) };
         return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
       });
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));

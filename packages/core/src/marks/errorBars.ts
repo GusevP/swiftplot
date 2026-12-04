@@ -1,6 +1,6 @@
 import { glLayer } from '../gl.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { base } from './common.js';
+import { base, toShown } from './common.js';
 import type { Common } from './common.js';
 import { gpuRows, type Part } from './rects.js';
 import { Path } from '../blank.js';
@@ -47,6 +47,9 @@ export function errorBars(o: ErrorBarsOptions): Mark {
       if (x < left || x > left + w || y < top || y > top + h) return null;
       // Along the bar is u, across it v, in CSS pixels.
       const [u, v] = upright ? [py, px] : [px, py];
+      const across: [number, number] = [left / dpr, (left + w) / dpr];
+      const down: [number, number] = [top / dpr, (top + h) / dpr];
+      const [us, vs] = upright ? [down, across] : [across, down];
       const along = (c: number) => (upright ? oy - c * ky : ox + c * kx) / dpr;
       // Only this close to its strokes, so a bar or dot it stands on keeps the rest of its body.
       const reach = Math.min(max, 4) + width / 2;
@@ -54,12 +57,10 @@ export function errorBars(o: ErrorBarsOptions): Mark {
       let row = -1;
       for (let i = 0; i < at.length; i++) {
         if (!isWhole(i)) continue;
-        const p = upright ? ox + at[i]! * kx : oy - at[i]! * ky;
-        if (upright ? p < left || p > left + w : p < top || p > top + h) continue;
-        const [s, a, b] = [p / dpr, along(from[i]!), along(to[i]!)];
-        const stem = Math.hypot(v - s, Math.max(0, Math.min(a, b) - u, u - Math.max(a, b)));
-        const capped = (e: number) => Math.hypot(u - e, Math.max(0, Math.abs(v - s) - cap));
-        const d = Math.min(stem, capped(a), capped(b));
+        const s = (upright ? ox + at[i]! * kx : oy - at[i]! * ky) / dpr;
+        const [a, b] = [along(from[i]!), along(to[i]!)];
+        const capped = (e: number) => toShown(v, u, e, s - cap, s + cap, vs, us, width / 2);
+        const d = Math.min(toShown(u, v, s, a, b, us, vs, width / 2), capped(a), capped(b));
         if (d <= reach && d < best) [best, row] = [d, i];
       }
       if (row < 0) return null;

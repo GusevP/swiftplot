@@ -3032,6 +3032,25 @@ test("a bar coloured by color keeps its row's colour in the tooltip over its cap
   expect(tipRows(el)).toEqual(['a · v: –']);
 });
 
+test('on a log y, an error bar with no value answers at the middle of its ends as written', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: [{ x: 5, mean: null, low: 1, high: 9 }],
+    x: 'x',
+    y: 'mean',
+    errorBars: SPREAD,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    yAxis: { scale: 'log', domain: [1, 10] },
+    onHover,
+  });
+  hover(el, 50, 50);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'errorBars' } });
+  expect(lastHit(onHover)!.y).toBeCloseTo(5, 9);
+  expect(tipRows(el)).toEqual(['mean: 5, –']);
+});
+
 test("a lineChart's error bar gives onHover its row and leaves the x-mode tooltip and the focus as they were", () => {
   const onHover = vi.fn();
   const data = [0, 1, 2].flatMap(t => [

@@ -51,6 +51,25 @@ export const inside = (
   return x1 > x0 && y1 > y0 ? { px: (x0 + x1) / 2 / dpr, py: (y0 + y1) / 2 / dpr } : null;
 };
 
+/**
+ * How far (q, r) is from the part of the segment at r = c from q = lo to hi that shows inside the plot,
+ * which spans qs along it and rs across it; its stroke reaches half past c. Infinity where none shows.
+ */
+export const toShown = (
+  q: number,
+  r: number,
+  c: number,
+  lo: number,
+  hi: number,
+  [q0, q1]: readonly [number, number],
+  [r0, r1]: readonly [number, number],
+  half: number,
+) => {
+  const [a, b] = [Math.max(Math.min(lo, hi), q0), Math.min(Math.max(lo, hi), q1)];
+  if (!(a <= b && c >= r0 - half && c <= r1 + half)) return Infinity;
+  return Math.hypot(r - c, Math.max(0, a - q, q - b));
+};
+
 /** A stack's key: one id on the two y axes is two stacks, as values on two scales do not add up. */
 export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }) =>
   `${type}:stack:${o.yAxis ?? 'y'}:${o.stack}`;
