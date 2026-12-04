@@ -4887,6 +4887,130 @@ test('pieChart passes stroke and strokeWidth to its slices; a negative strokeWid
   expect(() => empty.update({ strokeWidth: Infinity })).toThrow('strokeWidth takes 0 or more');
 });
 
+const leadersIn = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'));
+const textsIn = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('div')]
+    .filter(d => !d.children.length && d.style.lineHeight && d.textContent)
+    .map(d => d.textContent);
+const square = { width: 300, height: 300, margin: ZERO, animate: false, legend: false } as const;
+const pieLaid = (props: Record<string, unknown>) => {
+  const el = host();
+  let layout!: Layout;
+  const chart = pieChart(el, { ...square, ...props, onLayout: (l: Layout) => (layout = l) } as never);
+  return { el, chart, circle: () => [layout.cx, layout.cy, layout.r], layout: () => layout };
+};
+
+test("pieChart's text: 'outside' names both slices of a binary pie outside with leaders, the outline-only one too, the shares inside", () => {
+  const { el, circle } = pieLaid({
+    data: [
+      ['Yes', 1],
+      ['No', 7],
+    ],
+    text: 'outside',
+    colors: ['none', '#1f77b4'],
+    stroke: '#444',
+    width: 400,
+  });
+  const [cx, cy, r] = circle() as number[];
+  expect(textsIn(el)).toEqual(['88%', 'No', '13%', 'Yes']);
+  expect(leadersIn(el)).toHaveLength(2);
+  for (const d of el.querySelectorAll<HTMLElement>('div')) {
+    if (d.children.length || !d.style.lineHeight || !d.textContent) continue;
+    const [l, t, w] = [d.style.left, d.style.top, d.style.width].map(parseFloat) as [number, number, number];
+    const far = Math.hypot(l + w / 2 - cx!, t + 8 - cy!);
+    expect(d.textContent!.endsWith('%') ? far < r! : far > r!, d.textContent!).toBe(true);
+  }
+});
+
+test("pieChart's circle gives up the widest label outside on each side, and is as on 0.9.1 with none outside", () => {
+  const two = (a: string, b: string) => [
+    [a, 1],
+    [b, 1],
+  ];
+  expect(pieLaid({ data: two('a', 'b') }).circle()).toEqual([150, 150, 150]);
+  expect(pieLaid({ data: two('a', 'b'), margin: undefined }).circle()).toEqual([150, 150, 142]);
+  const { el, circle } = pieLaid({ data: two('Yes', 'No'), text: 'outside' });
+  const width = (text: string) =>
+    parseFloat([...el.querySelectorAll('div')].find(d => d.textContent === text)!.style.width);
+  const [left, right] = [width('No') + 18, width('Yes') + 18];
+  const [cx, cy, r] = circle() as number[];
+  expect(r).toBeCloseTo((300 - left - right) / 2, 4);
+  expect(cx).toBeCloseTo(left + (300 - left - right) / 2, 4);
+  expect(cy).toBe(150);
+});
+
+test('pieChart keeps a given margin, and a label outside that then leaves the chart drops with its leader', () => {
+  const margin = { top: -150, right: 0, bottom: 0, left: 0 };
+  const { el, layout } = pieLaid({
+    data: [
+      ['first', 1],
+      ['most', 98],
+      ['last', 1],
+    ],
+    text: 'outside',
+    margin,
+  });
+  expect(layout().margin).toEqual(margin);
+  expect(textsIn(el).filter(t => !t!.endsWith('%'))).toEqual(['most']);
+  expect(leadersIn(el)).toHaveLength(1);
+});
+
+test("pieChart fits a donut's centre against the circle that labels outside leave", () => {
+  const props = {
+    data: [
+      ['Yes', 1],
+      ['No', 1],
+    ],
+    inner: 0.25,
+    center: { value: '1', caption: 'c' },
+    width: 200,
+    height: 200,
+  } as const;
+  expect(textsIn(pieLaid(props).el)).toContain('c');
+  const outside = pieLaid({ ...props, text: 'outside' });
+  expect(leadersIn(outside.el)).toHaveLength(2);
+  expect(textsIn(outside.el)).not.toContain('c');
+});
+
+test('an update of pieChart that lets its last label outside fit inside grows the circle back', () => {
+  const { el, chart, circle } = pieLaid({
+    data: [
+      ['a', 98],
+      ['b', 2],
+    ],
+  });
+  expect(circle()[2]).toBeLessThan(150);
+  expect(leadersIn(el)).toHaveLength(1);
+  chart.update({
+    data: [
+      ['a', 1],
+      ['b', 1],
+    ],
+  });
+  expect(circle()).toEqual([150, 150, 150]);
+  expect(leadersIn(el)).toHaveLength(0);
+});
+
+test('pieChart refuses another string as text, at build and at update, and keeps its chart', () => {
+  const message = `pieChart: text takes true, false or 'outside', not "inside"`;
+  const props = { data: visits(), value: 'visits' } as const;
+  expect(() => pieChart.spec({ ...props, text: 'inside' as 'outside' })).toThrow(message);
+  expect(() => pieChart.spec({ text: 'inside' as 'outside' })).toThrow(message);
+  expect(partOf(pieChart.spec({ ...props, text: 'outside' })).rest).toEqual({
+    key: 'pie',
+    label: 'visits',
+    text: true,
+    outside: true,
+  });
+  const el = host();
+  const c = pieChart(el, { ...props, ...square, text: 'outside' });
+  const before = textsIn(el);
+  expect(before).toContain('search');
+  expect(() => c.update({ text: 'inside' as 'outside' })).toThrow(message);
+  expect(textsIn(el)).toEqual(before);
+});
+
 test('types: the part charts check field names and take no axis props', () => {
   const rows = visits();
   const columns = { name: ['a'], n: new Float64Array([1]) };

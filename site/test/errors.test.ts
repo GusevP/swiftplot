@@ -214,6 +214,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'there is no field of text left for <name>': () => ({ data: [{ t: 'a', v: 1 }], target: undefined }),
   'links to itself': () => ({ ...flow('aa'), source: 'source', target: 'target', value: 'value' }),
   "text takes true, false, 'name', 'value', 'share' or a function": () => ({ text: 'percent' }),
+  "text takes true, false or 'outside'": () => ({ text: 'inside' }),
   'order takes a list of node names': () => ({ order: 'Paid' }),
   'labels takes an object of names by node id': () => ({ labels: ['Paid'] }),
   'the links go round in a circle through': () => ({

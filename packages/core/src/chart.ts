@@ -2,7 +2,7 @@ import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
 import { copied, keep, sameData } from './equal.js';
 import { owns, position, presses, released, strayed } from './features/pointer.js';
-import { circleIn, upTo } from './marks/common.js';
+import { circleIn, turnAt, upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
 import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
@@ -346,6 +346,17 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return true;
   };
 
+  // The circle of a polar frame, in CSS pixels: the plot's, unless its mark has moved it.
+  const circle = () => {
+    const [cx, cy, r] =
+      visible
+        .map(k => cache.get(k)?.p.circle)
+        .find(c => c)
+        ?.map(v => v / dpr) ?? [];
+    return r === undefined
+      ? circleIn(m.left, m.top, W - m.left - m.right, H - m.top - m.bottom)
+      : { cx: cx!, cy: cy!, r };
+  };
   // What a reveal has uncovered at a progress, in CSS pixels: the one shape the canvas clip, the
   // WebGL clip and the labels all follow.
   const overhang = () => visible.reduce((most, k) => Math.max(most, k.overhang ?? 0), 0);
@@ -366,16 +377,25 @@ export function plot(el: HTMLElement, options: Options): Chart {
         [x0, y1],
       ];
     }
-    // The centre, twelve o'clock, each corner of the rectangle the sweep has passed, and where
-    // its leading ray leaves the rectangle.
-    const [cx, cy] = [l + w / 2, top + h / 2];
+    // The circle's centre, twelve o'clock, each corner of the rectangle the sweep has passed, and
+    // where its leading ray leaves the rectangle.
+    const { cx, cy } = circle();
     const ray = (turn: number): [number, number] => {
       const [dx, dy] = [Math.sin(turn * 2 * Math.PI), -Math.cos(turn * 2 * Math.PI)];
-      const far = Math.min(w / 2 / Math.abs(dx || 1e-9), h / 2 / Math.abs(dy || 1e-9));
+      const far = Math.min(
+        (dx > 0 ? l + w - cx : cx - l) / Math.abs(dx || 1e-9),
+        (dy > 0 ? top + h - cy : cy - top) / Math.abs(dy || 1e-9),
+      );
       return [cx + dx * far, cy + dy * far];
     };
-    const corner = Math.atan2(w, h) / (2 * Math.PI);
-    const passed = [corner, 0.5 - corner, 0.5 + corner, 1 - corner].filter(turn => turn < t);
+    const passed = [
+      [l + w, top],
+      [l + w, top + h],
+      [l, top + h],
+      [l, top],
+    ]
+      .map(([x, y]) => turnAt(x! - cx, y! - cy))
+      .filter(turn => turn < t);
     return [[cx, cy], ray(0), ...passed.map(ray), ray(t)];
   };
   const inside = (shape: [number, number][], x: number, y: number) => {
@@ -420,10 +440,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
     scale: number;
     color?: string;
     font?: string;
+    leader?: number[];
+    muted?: string;
   };
   let notes: HTMLDivElement | undefined;
   let noted = '[]';
-  let boxes: (Box & { el: HTMLElement })[] = [];
+  let boxes: (Box & { el: HTMLElement; line?: HTMLElement })[] = [];
   const annotate = () => {
     // In the order of the marks, whichever layer each is drawn on: that order settles a tie.
     const wanted = [...new Set(visible)].flatMap(k => cache.get(k)?.p.labels ?? []);
@@ -446,6 +468,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         scale,
         color: color(label.color),
         font: label.font,
+        ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme().muted) }),
       };
       if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
       if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
@@ -460,10 +483,15 @@ export function plot(el: HTMLElement, options: Options): Chart {
       el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
       if (k.color) el.style.color = k.color;
       if (k.font) el.style.fontFamily = k.font;
-      return { ...k, el };
+      if (!k.leader) return { ...k, el };
+      const [x1, y1, x2, y2] = k.leader as [number, number, number, number];
+      const line = doc.createElement('div');
+      const long = Math.hypot(x2 - x1, y2 - y1);
+      line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px solid ${k.muted};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+      return { ...k, el, line };
     });
     notes ??= layer('div', `inset:0;color:${theme().text}`);
-    notes.replaceChildren(...boxes.map(k => k.el));
+    notes.replaceChildren(...boxes.flatMap(k => (k.line ? [k.line, k.el] : k.el)));
     uncover();
   };
 
@@ -513,7 +541,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (notes) {
       notes.style.opacity = opacity === 1 ? '' : String(opacity);
       // A label shows once the whole of its box is uncovered, so it never names what is not there yet.
-      for (const k of boxes) k.el.style.visibility = !shape || uncovered(shape, k) ? '' : 'hidden';
+      for (const k of boxes) {
+        k.el.style.visibility = !shape || uncovered(shape, k) ? '' : 'hidden';
+        if (k.line) k.line.style.visibility = k.el.style.visibility;
+      }
     }
     if (!glCanvas && !lines) return;
     const css = shape
@@ -860,6 +891,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       locale: o.locale,
       font,
       size: [W * dpr, H * dpr],
+      alone: o.frame === 'polar' && new Set(visible).size < 2,
     };
     const ky2 = ys2 ? height / (ys2.hi - ys2.lo) : ky;
     view2 = ys2 ? { ...view, ky: ky2, oy: top + height + ys2.lo * ky2 } : view;
@@ -944,6 +976,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       width,
       height,
       String(o.locale),
+      view.alone,
     ].join();
   };
 
@@ -1152,11 +1185,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const snapshot = (): Layout => {
     const frame = o.frame ?? 'axes';
     const size = { width: W, height: H, margin: Object.freeze({ ...m }), frame };
-    if (frame === 'polar')
-      return Object.freeze({
-        ...size,
-        ...circleIn(m.left, m.top, W - m.left - m.right, H - m.top - m.bottom),
-      });
+    if (frame === 'polar') return Object.freeze({ ...size, ...circle() });
     if (bare(o)) return Object.freeze(size);
     const side = (k: Key, { lo, hi, ticks }: Resolved, at: number, by: number) => {
       const a = axisOf(o, k);

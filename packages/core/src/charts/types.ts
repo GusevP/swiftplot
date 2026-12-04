@@ -465,8 +465,8 @@ export type PartProps<D> = { data?: D | null } & (0 extends 1 & D
 export type PieProps<D> = PartProps<D> & {
   /** The hole's share of the radius, from 0 to 1; above 0 the pie is a donut. @default 0 */
   inner?: number;
-  /** Writes each slice's share on it, where there is room. @default true */
-  text?: boolean;
+  /** Writes each slice's share on it, and outside it at the end of a leader line where it has no room; `'outside'` writes each slice's name outside it, its share staying on it where there is room. The circle gives up the room the labels outside take. @default true */
+  text?: boolean | 'outside';
   /** Each slice starts at this opacity, from 0 to 1, and reaches its full colour at its end; solid when left out. */
   sweep?: number;
   /**

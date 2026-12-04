@@ -21,6 +21,8 @@ export type View = {
   font: Font;
   /** The whole chart's width and height, which labels are kept within. */
   size: readonly [number, number];
+  /** With frame 'polar', whether the mark is the only one drawn, and so may move its circle to make room beside it. */
+  alone?: boolean;
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -59,10 +61,14 @@ export type Label = {
   color?: string;
   /** The higher wins a collision; ties go to the earlier label. */
   priority?: number;
+  /** A line from (x1, y1) to (x2, y2) in the theme's muted colour, shown and left out with the label. */
+  leader?: [x1: number, y1: number, x2: number, y2: number];
 };
 
 export type Prepared = {
   labels?: Label[];
+  /** The circle a polar mark drew in, centre and radius, where it is not the one `Layout` gives by default. */
+  circle?: readonly [cx: number, cy: number, r: number];
   /** Lines across the whole plot at a device pixel, drawn as DOM over every canvas and never dimmed. */
   rules?: { x?: number; y?: number; color: string; width: number; dashed: boolean }[];
   /**
@@ -281,7 +287,8 @@ export type Layout = {
   readonly yValue?: (px: number, axis?: 'y' | 'y2') => number;
   /**
    * Only with frame 'polar': the centre of the plot rectangle and half its shorter side, the circle a pie, radial bars
-   * and a sunburst fill. A radar draws inside it, its rim smaller by the room its spoke names take.
+   * and a sunburst fill. A pie alone in its chart that writes labels outside its slices is smaller, in the room
+   * they leave, and this is its circle. A radar draws inside it, its rim smaller by the room its spoke names take.
    */
   readonly cx?: number;
   readonly cy?: number;

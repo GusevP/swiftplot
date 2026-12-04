@@ -160,7 +160,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true; a share with no room is written outside its slice with a leader line, and `'outside'` writes each slice's name outside too, the circle giving up the room the labels outside take), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
@@ -405,6 +405,7 @@ the fields with their kinds and says which prop to pass.
 | bar | `not CSS colours as text` | a `color` field or accessor of numbers or dates | name a field of CSS colours |
 | histogram, box plot, candlestick, heatmap | `colors by id does not apply` | `colors` as an object on a chart of one colour, or on a heatmap, whose colours come from `color` | pass a list |
 | pie | `strokeWidth takes 0 or more` | a negative or infinite `strokeWidth`, or one that is not a number | pass 0 or more |
+| pie | `text takes true, false or 'outside'` | another string as `text` on `pieChart` | pass one of those |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |
 | heatmap | `a list of numbers or pairs has no cells` | data with no fields to name | pass rows or columns |
 | candlestick | `a list of numbers or pairs has no candles` | data with no fields to name | pass rows or columns |

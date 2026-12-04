@@ -1009,6 +1009,20 @@ test("text in a sankey spec writes each node's share, as sankeyChart does", () =
   expect(inner(el).textContent).toContain('96%');
 });
 
+test("text 'outside' in a pie spec writes the names outside with their leaders, as pieChart does", () => {
+  const el = element();
+  const data = [
+    ['Yes', 1],
+    ['No', 7],
+  ];
+  el.spec = { chart: 'pie', props: { data, animate: false, width: 300, height: 200, text: 'outside' } };
+  expect(inner(el).textContent).toContain('Yes');
+  expect(inner(el).textContent).toContain('No');
+  expect(
+    [...inner(el).querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate')),
+  ).toHaveLength(2);
+});
+
 test('text in a bar spec writes the labels the chart function writes', () => {
   const el = element();
   const props = {

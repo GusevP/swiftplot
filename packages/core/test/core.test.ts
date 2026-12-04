@@ -63,7 +63,7 @@ import type {
   Options,
 } from '../src/index.js';
 import type { GlLayer, Span } from '../src/types.js';
-import { columns, span, type Curve } from '../src/marks/common.js';
+import { columns, span, turnAt, type Curve } from '../src/marks/common.js';
 import { scale } from '../src/scale.js';
 import { make } from '../src/scales/time.js';
 import { fontFrom, textWidth } from '../src/text.js';
@@ -5155,8 +5155,24 @@ const labelsOf = (el: HTMLElement) =>
   [...el.querySelectorAll('div')].filter(
     d => !d.children.length && /%|\w/.test(d.textContent ?? '') && d.style.lineHeight,
   );
+const leadersOf = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'));
+// A leader's two ends, and a label's box, in CSS pixels.
+const endsOf = (d: HTMLElement) => {
+  const [l, t, w] = [d.style.left, d.style.top, d.style.width].map(parseFloat) as [number, number, number];
+  const a = parseFloat(d.style.transform.slice('rotate('.length));
+  const [dx, dy] = [(Math.cos(a) * w) / 2, (Math.sin(a) * w) / 2];
+  return [l + w / 2 - dx, t - dy, l + w / 2 + dx, t + dy] as const;
+};
+const textBox = (d: HTMLElement) => {
+  const [l, t, w, h] = [d.style.left, d.style.top, d.style.width, d.style.lineHeight].map(
+    parseFloat,
+  ) as number[];
+  return { l: l!, t: t!, r: l! + w!, b: t! + h! };
+};
+const labelNamed = (el: HTMLElement, text: string) => labelsOf(el).find(d => d.textContent === text)!;
 
-test('slices carry their share where it fits, and not where it does not', () => {
+test('slices carry their share where it fits, and outside where it does not', () => {
   const el = host();
   plot(el, {
     ...pie,
@@ -5165,7 +5181,8 @@ test('slices carry their share where it fits, and not where it does not', () => 
     marks: [arcs({ values: [70, 28, 2], colors: [RED, BLUE, GREEN], text: true })],
   });
   const labels = labelsOf(el);
-  expect(labels.map(d => d.textContent)).toEqual(['70%', '28%']);
+  expect(labels.map(d => d.textContent)).toEqual(['70%', '28%', '2%']);
+  expect(leadersOf(el)).toHaveLength(1);
   const big = labels[0]!;
   expect(big.style.color).toBe('rgb(255, 255, 255)');
   expect(parseFloat(big.style.left) + parseFloat(big.style.width) / 2).toBeGreaterThan(150);
@@ -5336,15 +5353,19 @@ test('a label waits for the last wedge of a sweep to pass, and one at the edge o
   expect(labelsOf(across)[0]!.style.visibility).toBe('hidden');
 });
 
-test('a ring too thin to hold its label goes without one', () => {
+test('a ring too thin to hold its label writes it outside', () => {
   const el = host();
+  let layout!: Layout;
   plot(el, {
     ...pie,
     width: 300,
     height: 300,
     marks: [arcs({ values: [1], colors: [RED], inner: 0.99, text: true })],
+    onLayout: l => (layout = l),
   });
-  expect(labelsOf(el)).toHaveLength(0);
+  const [thin] = labelsOf(el);
+  expect(thin!.textContent).toBe('100%');
+  expect(textBox(thin!).r).toBeLessThan(layout.cx! - layout.r!);
   const thick = host();
   plot(thick, {
     ...pie,
@@ -5353,6 +5374,255 @@ test('a ring too thin to hold its label goes without one', () => {
     marks: [arcs({ values: [1], colors: [RED], inner: 0.5, text: true })],
   });
   expect(labelsOf(thick).map(d => d.textContent)).toEqual(['100%']);
+});
+
+const circleOf = (l: Layout) => [l.cx!, l.cy!, l.r!] as const;
+const laidPie = (mark: Mark, o: Partial<Options> = {}) => {
+  const el = uiHost();
+  let layout!: Layout;
+  let chart!: Internals;
+  const ref = plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [mark],
+    onLayout: l => (layout = l),
+    use: [c => ((chart = c), { destroy() {} })],
+    ...o,
+  });
+  return { el, ref, chart, circle: () => circleOf(layout), layout: () => layout };
+};
+
+test('a share with no room is written outside its slice on its side, at the end of a leader from the rim', () => {
+  const { el, circle } = laidPie(arcs({ values: [2, 96, 2], colors: [RED, BLUE, GREEN], text: true }));
+  const [cx, cy, r] = circle();
+  expect(r).toBeLessThan(150);
+  const [big, right, left] = labelsOf(el);
+  expect([big, right, left].map(d => d!.textContent)).toEqual(['96%', '2%', '2%']);
+  const inside = textBox(big!);
+  expect(Math.hypot((inside.l + inside.r) / 2 - cx, (inside.t + inside.b) / 2 - cy)).toBeLessThan(r);
+  expect(textBox(right!).l).toBeGreaterThan(cx + r);
+  expect(textBox(left!).r).toBeLessThan(cx - r);
+  const leaders = leadersOf(el).map(endsOf);
+  expect(leaders).toHaveLength(2);
+  for (const [[x1, y1, x2, y2], label] of [
+    [leaders[0]!, textBox(right!)],
+    [leaders[1]!, textBox(left!)],
+  ] as const) {
+    expect(Math.hypot(x1 - cx, y1 - cy)).toBeCloseTo(r, 0);
+    expect(y1).toBeLessThan(cy);
+    expect(y2).toBeCloseTo((label.t + label.b) / 2, 0);
+    expect(Math.min(Math.abs(x2 - label.l), Math.abs(x2 - label.r))).toBeLessThan(5);
+  }
+});
+
+test('thin neighbours written outside stack on their side in slice order, none over another', () => {
+  for (const [values, rows, side] of [
+    [[1, 1, 1, 1, 96], [0, 1, 2, 3], 1],
+    [[96, 1, 1, 1, 1], [4, 3, 2, 1], -1],
+  ] as const) {
+    const { el, circle } = laidPie(
+      arcs({ values: [...values], colors: [RED, BLUE], text: row => `s${row}` }),
+    );
+    const [cx, , r] = circle();
+    const boxes = rows.map(row => textBox(labelNamed(el, `s${row}`)));
+    for (const [i, b] of boxes.entries()) {
+      expect(side > 0 ? b.l > cx + r : b.r < cx - r).toBe(true);
+      if (i) expect(b.t).toBeGreaterThanOrEqual(boxes[i - 1]!.b);
+    }
+    expect(leadersOf(el)).toHaveLength(4);
+  }
+});
+
+test('arcs({ outside }) writes every name outside, a 50/50 pie too, the shares staying inside or dropped', () => {
+  const { el, circle } = laidPie(
+    arcs({ values: [1, 1], colors: [RED, BLUE], labels: ['Yes', 'No'], text: true, outside: true }),
+  );
+  const [cx, cy, r] = circle();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['50%', '50%', 'Yes', 'No']);
+  for (const share of labelsOf(el).slice(0, 2)) {
+    const b = textBox(share);
+    expect(Math.hypot((b.l + b.r) / 2 - cx, (b.t + b.b) / 2 - cy)).toBeLessThan(r);
+  }
+  expect(textBox(labelNamed(el, 'Yes')).l).toBeGreaterThan(cx + r);
+  expect(textBox(labelNamed(el, 'No')).r).toBeLessThan(cx - r);
+  expect(leadersOf(el)).toHaveLength(2);
+
+  const thin = laidPie(
+    arcs({ values: [99, 1], colors: [RED, BLUE], labels: ['a', 'b'], text: true, outside: true }),
+  );
+  expect(labelsOf(thin.el).map(d => d.textContent)).toEqual(['99%', 'a', 'b']);
+  expect(leadersOf(thin.el)).toHaveLength(2);
+});
+
+test('a label outside that leaves the chart is dropped with its leader, and the margin given is kept', () => {
+  const margin = { top: -150, right: 0, bottom: 0, left: 0 };
+  const { el, layout } = laidPie(
+    arcs({ values: [1, 98, 1], colors: [RED, BLUE], labels: ['first', 'most', 'last'], outside: true }),
+    { margin },
+  );
+  expect(layout().margin).toEqual(margin);
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['most']);
+  const [leader] = leadersOf(el);
+  expect(leadersOf(el)).toHaveLength(1);
+  expect(endsOf(leader!)[3]).toBeCloseTo(
+    (textBox(labelNamed(el, 'most')).t + textBox(labelNamed(el, 'most')).b) / 2,
+    0,
+  );
+});
+
+test("a leader is in the theme's muted colour, not cut at the plot's edge, and stays whole through a focus", () => {
+  const { el } = laidPie(
+    arcs({ values: [1, 1], colors: [RED, BLUE], labels: ['Yes', 'No'], outside: true }),
+    { margin: { top: 40, right: 40, bottom: 40, left: 40 }, dim: 0.2 },
+  );
+  const [leader] = leadersOf(el);
+  expect(getComputedStyle(leader!).borderTopColor).toBe('rgb(136, 136, 136)');
+  expect(getComputedStyle(leader!.parentElement!).clipPath).toBe('none');
+  hover(el, 200, 150);
+  for (const d of leadersOf(el)) {
+    expect(getComputedStyle(d).visibility).toBe('visible');
+    expect(getComputedStyle(d.parentElement!).opacity).toBe('1');
+  }
+  expect(leadersOf(el)).toHaveLength(2);
+});
+
+test('a label outside wider than a third of the plot is dropped, and the circle keeps its size', () => {
+  const long = 'a name far wider than a third of this plot';
+  const { el, circle } = laidPie(
+    arcs({ values: [2, 98], colors: [RED, BLUE], text: row => (row ? 'x' : long) }),
+  );
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['x']);
+  expect(leadersOf(el)).toHaveLength(0);
+  expect(circle()).toEqual([150, 150, 150]);
+});
+
+test("a donut's leaders start at its outer rim, and a slice coloured 'none' is named outside too", () => {
+  const { el, circle } = laidPie(
+    arcs({
+      values: [1, 3],
+      colors: ['none', BLUE],
+      stroke: GREEN,
+      labels: ['Yes', 'No'],
+      inner: 0.6,
+      outside: true,
+    }),
+  );
+  const [cx, cy, r] = circle();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['No', 'Yes']);
+  for (const [x1, y1] of leadersOf(el).map(endsOf)) expect(Math.hypot(x1 - cx, y1 - cy)).toBeCloseTo(r, 0);
+  expect(leadersOf(el)).toHaveLength(2);
+});
+
+test('one arcs() in two charts of different sizes gives each its own circle and leaders', () => {
+  const mark = arcs({ values: [1, 1], colors: [RED, BLUE], labels: ['Yes', 'No'], outside: true });
+  const square = laidPie(mark);
+  const wide = laidPie(mark, { width: 400, height: 200 });
+  expect(square.circle()).not.toEqual(wide.circle());
+  for (const { el, circle } of [square, wide]) {
+    const [cx, cy, r] = circle();
+    for (const [x1, y1] of leadersOf(el).map(endsOf)) expect(Math.hypot(x1 - cx, y1 - cy)).toBeCloseTo(r, 0);
+  }
+});
+
+test('a pie under radial bars keeps its circle and writes nothing outside, and gets them back when alone', () => {
+  const mark = arcs({ values: [2, 96, 2], colors: [RED, BLUE], text: true });
+  const bars = radialBars({ values: [1], max: 1, colors: [GREEN], inner: 0.2 });
+  const { el, ref, circle } = laidPie(mark, { marks: [mark, bars] });
+  expect(circle()).toEqual([150, 150, 150]);
+  expect(leadersOf(el)).toHaveLength(0);
+  ref.update({ marks: [mark] });
+  expect(circle()[2]).toBeLessThan(150);
+  expect(leadersOf(el)).toHaveLength(2);
+  ref.update({ marks: [mark, bars] });
+  expect(circle()).toEqual([150, 150, 150]);
+  expect(leadersOf(el)).toHaveLength(0);
+  ref.update({ marks: [mark] });
+  expect(circle()[2]).toBeLessThan(150);
+});
+
+test('hits and the layout are those of the circle drawn, at a fractional density with labels on one side', () => {
+  const was = devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1.5, configurable: true });
+    const { el, chart, circle } = laidPie(
+      arcs({ values: [1, 1, 1, 1, 96], colors: [RED], text: row => `s${row}` }),
+    );
+    const [cx, cy, r] = circle();
+    expect(cx).toBeLessThan(150);
+    expect(cy).toBe(150);
+    const [x, y] = [Math.floor(cx), Math.floor(cy)];
+    expect(pixel(el, Math.ceil(cx + r) - 3, y)).toEqual(RED_PIXEL);
+    expect(pixel(el, Math.ceil(cx + r) + 1, y)[3]).toBe(0);
+    expect(pixel(el, Math.floor(cx - r) + 2, y)).toEqual(RED_PIXEL);
+    expect(pixel(el, Math.floor(cx - r) - 2, y)[3]).toBe(0);
+    expect(pixel(el, x, Math.ceil(cy + r) + 1)[3]).toBe(0);
+    expect(chart.hit(cx + r - 2, cy, 0)).toMatchObject({ row: 4 });
+    expect(chart.hit(cx + r + 2, cy, 0)).toBeNull();
+    expect(chart.hit(cx - r + 2, cy, 0)).toMatchObject({ row: 4 });
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test('the entrance shows a leader with its label, and turns about the circle drawn up to its far side', () => {
+  const { el, chart, circle } = laidPie(
+    arcs({ values: [1, 3], colors: [RED, BLUE], labels: ['Yes', 'No'], outside: true }),
+  );
+  const [cx, cy] = circle();
+  const label = textBox(labelNamed(el, 'Yes'));
+  const leader = leadersOf(el).find(d => Math.abs(endsOf(d)[3] - (label.t + label.b) / 2) < 1)!;
+  const [x1, y1, x2, y2] = endsOf(leader);
+  const led = Math.max(turnAt(x1 - cx, y1 - cy), turnAt(x2 - cx, y2 - cy));
+  const named = Math.max(
+    ...[
+      [label.l, label.t],
+      [label.r, label.t],
+      [label.r, label.b],
+      [label.l, label.b],
+    ].map(([x, y]) => turnAt(x! - cx, y! - cy)),
+  );
+  expect(named - led).toBeGreaterThan(0.01);
+  chart.reveal((led + named) / 2);
+  expect([leader.style.visibility, labelNamed(el, 'Yes').style.visibility]).toEqual(['hidden', 'hidden']);
+  chart.reveal(named + 0.01);
+  expect([leader.style.visibility, labelNamed(el, 'Yes').style.visibility]).toEqual(['', '']);
+  expect(chart.revealed(0.5)[0]).toEqual([cx, cy]);
+  chart.reveal(1);
+
+  fakeClock();
+  const drawn = uiHost();
+  let layout!: Layout;
+  plot(drawn, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [arcs({ values: [1, 1, 1, 1, 96], colors: [RED], text: row => `s${row}` })],
+    onLayout: l => (layout = l),
+    use: [animate({ duration: 600 })],
+  });
+  const [ox, oy, or] = circleOf(layout);
+  const rim = (turn: number) =>
+    [ox + Math.sin(turn * 2 * Math.PI) * (or - 6), oy - Math.cos(turn * 2 * Math.PI) * (or - 6)] as const;
+  vi.advanceTimersByTime(150);
+  expect(pixel(drawn, ...rim(0.5))).toEqual(RED_PIXEL);
+  expect(pixel(drawn, ...rim(0.66))[3]).toBe(0);
+  vi.advanceTimersByTime(250);
+  expect(pixel(drawn, ...rim(0.92))).toEqual(RED_PIXEL);
+  expect(pixel(drawn, ...rim(0.995))[3]).toBe(0);
+});
+
+test('toBlob prints each leader once, with its label', async () => {
+  const { ref, el, circle } = laidPie(
+    arcs({ values: [1, 1], colors: [RED, BLUE], labels: ['Yes', 'No'], outside: true }),
+  );
+  const [cx, cy, r] = circle();
+  const png = await decode(await toBlob(ref, { scale: 1 }));
+  const at = Math.round(cx + r + 8);
+  const column = [-1, 0, 1].map(dy => png.at(at, Math.floor(cy) + dy));
+  expect(column.some(([red, green, blue]) => red === green && green === blue && red! < 230)).toBe(true);
+  expect(png.at(at, Math.floor(cy) - 6)).toEqual(WHITE);
+  expect(leadersOf(el)).toHaveLength(2);
 });
 
 test('a donut holds its own text or one of its total in the centre, and redraws it on update', () => {

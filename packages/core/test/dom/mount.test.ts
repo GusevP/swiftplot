@@ -253,6 +253,64 @@ test('with a 2D context from a canvas mock whenSettled resolves at once for a ch
   ).resolves.toBeUndefined();
 });
 
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      class Context {
+        kept = '#000000';
+        get fillStyle() {
+          return this.kept;
+        }
+        set fillStyle(v: string) {
+          this.kept = v;
+        }
+        get strokeStyle() {
+          return this.kept;
+        }
+        set strokeStyle(v: string) {
+          this.kept = v;
+        }
+      }
+      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context, as vitest-canvas-mock does
+      const mock: any = new Proxy(new Context(), {
+        get: (target, k, me) =>
+          k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
+      });
+      // oxlint-disable-next-line typescript/no-explicit-any -- as above
+      const rest: any = new Proxy(function () {}, {
+        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
+        apply: () => rest,
+        construct: () => rest,
+      });
+      vi.stubGlobal('CanvasRenderingContext2D', Context);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+    },
+  ],
+] as const)("with %s a pie's names outside are written with a leader each", (_, given) => {
+  given();
+  const el = host();
+  const onLayout = vi.fn();
+  pieChart(el, {
+    ...SIZE,
+    data: fruit(),
+    label: 'name',
+    value: 'visits',
+    text: 'outside',
+    animate: false,
+    onLayout,
+  });
+  expect(text(el)).toContain('apples');
+  expect(text(el)).toContain('pears');
+  const leaders = [...el.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'));
+  expect(leaders).toHaveLength(2);
+  for (const d of leaders) expect(parseFloat(d.style.width)).toBeGreaterThan(0);
+  const { cx, r } = onLayout.mock.lastCall![0];
+  expect(cx).toBeGreaterThan(0);
+  expect(r).toBeLessThan(92);
+});
+
 test('onLayout is called with the given size', () => {
   const onLayout = vi.fn();
   lineChart(host(), { ...SIZE, data: ramp(5), onLayout });

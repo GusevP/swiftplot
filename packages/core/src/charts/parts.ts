@@ -119,7 +119,7 @@ function parts<P>(
   };
 }
 
-const shown = (text: boolean | undefined) => (text === false ? undefined : true);
+const shown = (text: boolean | 'outside' | undefined) => (text === false ? undefined : true);
 
 const pieParts = parts(
   'pie',
@@ -130,6 +130,7 @@ const pieParts = parts(
         ...part,
         inner: p.inner,
         text: shown(p.text),
+        outside: p.text === 'outside' || undefined,
         sweep: p.sweep,
         center: p.center,
         stroke: p.stroke,
@@ -141,7 +142,14 @@ const pieParts = parts(
     return row => (ends ??= sliceEnds(values))[row]! - (ends[row - 1] ?? 0);
   },
 );
-export const pieBuild: typeof pieParts = (p, c) => (widthOf('strokeWidth', p.strokeWidth), pieParts(p, c));
+export const pieBuild: typeof pieParts = (p, c) => {
+  widthOf('strokeWidth', p.strokeWidth);
+  if (typeof p.text === 'string' && p.text !== 'outside')
+    throw new Error(
+      `pieChart: text takes true, false or 'outside', not "${String(p.text)}". Pass one of those.`,
+    );
+  return pieParts(p, c);
+};
 export const funnelBuild = parts(
   'funnel',
   'blank',

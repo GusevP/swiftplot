@@ -671,6 +671,27 @@ test('labels reaches the chart as a SankeyChart prop and renames its nodes', asy
   expect(written()).toEqual(['In', 'Out']);
 });
 
+test("text reaches the chart as a PieChart prop: a bare attribute is true, and 'outside' writes the names", async () => {
+  const text = ref<unknown>(undefined);
+  const r = mount(PieChart, () => ({
+    data: [
+      ['Yes', 1],
+      ['No', 7],
+    ],
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false,
+    text: text.value,
+  }));
+  expect(r.el.textContent).toContain('88%');
+  expect(r.el.textContent).not.toContain('Yes');
+  text.value = 'outside';
+  await nextTick();
+  expect(r.el.textContent).toContain('Yes');
+  expect(r.el.textContent).toContain('88%');
+});
+
 test("an axis label reaches the chart, and false hides the title a series' label gives", async () => {
   const yAxis = ref<{ label: string | false } | undefined>(undefined);
   const r = mount(LineChart, () => ({

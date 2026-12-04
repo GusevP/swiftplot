@@ -5,6 +5,7 @@
 ### Behaviour that changes
 
 - A scatter of `shape: 'tick'` and error bars answer the pointer: the tooltip, `onHover` and `onClick` reach their rows, with `source` on the charts from data, where they answered nothing. A tick answers within 20 px of its stem, as a dot does. An error bar answers within 4 px of its stem or caps and then wins over the bar or dot it stands on; the tooltip over it writes what it writes over its point, in that point's colour, and the bar or dot under the pointer stays what is focused. Its hit reports the observation it stands for, as `y` upright and `x` lying, with no `value`, and the middle of its ends for a row with none, which the tooltip writes as missing.
+- A pie's share that does not fit its slice is written outside it at the end of a leader line, where it was dropped, and the circle gives up the room it takes; a pie whose shares all fit is drawn as before. `layout.cx`, `cy` and `r` give the circle drawn. A pie under another polar mark, such as radial bars, keeps its circle and drops what does not fit, as before.
 - `bar()` takes `stack` and `dodge` together, where its type refused them and the stack ignored `dodge`: each stack stands as one place in its dodge beside the dodge's other stacks and bars.
 
 ### Added
@@ -14,6 +15,7 @@
 - `sankeyChart` writes a node's total or its share beside it: `text` takes `'name'`, `'value'` (the total in the `locale`), `'share'` (the total over the first column's, the nodes no link reaches, as a percent) or a function of `{ name, value, share }`; another string throws. `sankey()`'s `text` takes a string per node, and a list of another length throws.
 - `labels` on `sankeyChart`: an object by node id, the name the links give a node, of the name the chart, the tooltip, the live region and the table write for it, so two nodes can show one name; a node left out writes its id, and `colors`, `order` and the links still go by id. Anything but an object of strings throws.
 - `order` on `sankeyChart` and `sankey()`: a list of node names, put in that order at the top of their columns, above the nodes it leaves out, which keep the order their links give them. A name no node has does nothing; anything but a list of strings throws.
+- `pieChart` takes `text: 'outside'`, and `arcs()` `outside: true`: each slice's name is written outside it at the end of a leader line, its share staying inside where it fits. A name wider than a third of the plot is left out; another string as `text` throws. Leaders are DOM beside their labels: they show with them in the entrance, are not dimmed by a focus and are printed by `toBlob`.
 - `errorBars({ point, hitColor })`: the observed value along each bar, which its hit reports, and the colour a hit reports, one for every row or one per row. The stroke keeps `color`.
 
 ## 0.9.1 - 2026-12-03

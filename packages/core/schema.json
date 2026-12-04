@@ -6123,8 +6123,15 @@
           "type": "number"
         },
         "text": {
-          "description": "Writes each slice's share on it, where there is room.",
-          "type": "boolean"
+          "description": "Writes each slice's share on it, and outside it at the end of a leader line where it has no room; `'outside'` writes each slice's name outside it, its share staying on it where there is room. The circle gives up the room the labels outside take.",
+          "anyOf": [
+            {
+              "const": "outside"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "sweep": {
           "description": "Each slice starts at this opacity, from 0 to 1, and reaches its full colour at its end; solid when left out.",

@@ -121,6 +121,9 @@ const hosts = [
   <PieChart :data="rows" label="note" value="api" :inner="0.6" v-model:hidden="hidden" class="c" text />
   <PieChart :data="rows" :label="d => d.note" :value="d => d.api" @click="(hit, at) => at.x" />
   <PieChart :data="[1, 2]" />
+  <PieChart :data="rows" value="api" text="outside" />
+  <!-- @vue-expect-error a pie writes its names outside or nothing new -->
+  <PieChart :data="rows" value="api" text="inside" />
   <!-- @vue-expect-error not a field of the rows -->
   <PieChart :data="rows" label="nope" value="api" />
   <!-- @vue-expect-error a text field is not a value -->

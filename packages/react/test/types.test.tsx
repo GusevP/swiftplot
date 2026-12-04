@@ -211,6 +211,9 @@ test('types: PieChart checks its field names against the data; TreemapChart take
     <PieChart data={rows} label={d => d.note} value={d => d.api} />,
     <PieChart data={[1, 2]} />,
     <PieChart data={rows} value="api" inner={0.6} center="All" />,
+    <PieChart data={rows} value="api" text="outside" />,
+    // @ts-expect-error a pie writes its names outside or nothing new
+    <PieChart data={rows} value="api" text="inside" />,
     <PieChart data={rows} value="api" inner={0.6} center={total => `${total} in all`} />,
     <PieChart
       data={rows}
