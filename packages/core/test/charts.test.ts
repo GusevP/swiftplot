@@ -6795,7 +6795,7 @@ test('sankeyChart labels writes a name per node id, and two ids of one label sta
 test('sankeyChart lays out its marks again for new labels only when the mark writes names', () => {
   const memos = new Map<string, { deps: readonly unknown[]; value: unknown }>();
   let made = 0;
-  const memo = <T,>(name: string, deps: readonly unknown[], make: () => T): T => {
+  const memo = <T>(name: string, deps: readonly unknown[], make: () => T): T => {
     const was = memos.get(name);
     if (was?.deps.length === deps.length && was.deps.every((d, i) => Object.is(d, deps[i])))
       return was.value as T;
