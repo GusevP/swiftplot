@@ -140,13 +140,24 @@ export function line(o: LineOptions): Mark {
                     x0 + t * (x1 - x0) - ax,
                     u * u * u * y0 + 3 * u * t * (u * b + t * d) + t * t * t * y1 - ay,
                   ];
+                  let t0 = 0;
+                  let t1 = 1;
+                  for (const [p, q] of [
+                    [-dx, ax - left],
+                    [dx, left + wide - ax],
+                    [-dy, ay - top],
+                    [dy, top + height - ay],
+                  ] as const)
+                    if (p < 0) t0 = Math.max(t0, q / p);
+                    else if (p > 0) t1 = Math.min(t1, q / p);
+                    else if (q < 0) t1 = -1;
                   const along = Math.max(
-                    0,
-                    Math.min(1, ((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy) || 0),
+                    t0,
+                    Math.min(t1, ((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy) || 0),
                   );
                   const [qx, qy] = [ax + along * dx, ay + along * dy];
                   const e = Math.hypot(X - qx, Y - qy);
-                  if (e <= best && shown(qx, qy))
+                  if (e <= best && t0 <= t1)
                     [best, end] = [
                       e,
                       !step && Math.hypot(X - x1, Y - y1) < Math.hypot(X - x0, Y - y0)
