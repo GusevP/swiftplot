@@ -15,6 +15,7 @@ import {
   inZone,
   titleFrom,
   unfocused,
+  zoneKey,
   zoneOfX,
   type Formatted,
   type Shown,
@@ -24,7 +25,6 @@ import { DAY, namesOf, numbersIn, oneColor, spacing } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
 import type { Axes, Base, CandlestickProps, Following, XAxisProps } from './types.js';
-import { systemZone } from '../zone.js';
 
 const NAME = 'candlestickChart';
 const PRICES = ['open', 'high', 'low', 'close'] as const;
@@ -116,10 +116,8 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
   const zone = zoneOfX(NAME, p.xAxis);
-  const picked = memo(
-    'fields',
-    [s, p.x, ...PRICES.map(k => p[k]), zone || systemZone(), String(p.locale)],
-    () => pick(s, p, zone, p.locale),
+  const picked = memo('fields', [s, p.x, ...PRICES.map(k => p[k]), zoneKey(zone), String(p.locale)], () =>
+    pick(s, p, zone, p.locale),
   );
   if (picked?.categories && p.follow !== undefined)
     throw new Error(`${NAME}: follow does not apply to a text x`);

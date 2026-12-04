@@ -37,9 +37,8 @@ const UTC: Calendar = {
   offset: () => 0,
 };
 
-const local = (zone: string): Calendar => ({
-  zone,
-  fields: t => {
+const local = (zone: string): Calendar => {
+  const fields = (t: number) => {
     const d = new Date(t);
     return [
       d.getFullYear(),
@@ -50,14 +49,19 @@ const local = (zone: string): Calendar => ({
       d.getSeconds(),
       d.getMilliseconds(),
     ];
-  },
-  instant: ([y, mo = 0, d = 1, h = 0, mi = 0, s = 0, ms = 0]) => {
-    const t = new Date(0);
-    t.setFullYear(y!, mo, d);
-    return t.setHours(h, mi, s, ms);
-  },
-  offset: t => -new Date(t).getTimezoneOffset() * 6e4,
-});
+  };
+  return {
+    zone,
+    fields,
+    instant: ([y, mo = 0, d = 1, h = 0, mi = 0, s = 0, ms = 0]) => {
+      const t = new Date(0);
+      t.setFullYear(y!, mo, d);
+      return t.setHours(h, mi, s, ms);
+    },
+    // getTimezoneOffset() drops the seconds of an offset such as a local mean time's.
+    offset: t => wall(fields(t)) - t,
+  };
+};
 
 function zoned(name: string): Calendar {
   const f = new Intl.DateTimeFormat('en-US', {

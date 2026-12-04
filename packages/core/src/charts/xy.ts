@@ -25,6 +25,7 @@ import {
   sizeOf,
   inZone,
   titleFrom,
+  zoneKey,
   zoneOfX,
   type Shown,
 } from './build.js';
@@ -45,7 +46,6 @@ import {
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
-import { systemZone } from '../zone.js';
 import type {
   Axes,
   Base,
@@ -326,7 +326,7 @@ export function xy(
 ): Build<Shown<XyProps>> {
   return (p, { source: s, theme, palette, memo }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
-    const zoneKey = zone || systemZone();
+    const keyed = zoneKey(zone);
     const scatter = kind === 'scatter';
     const rField = typeof p.r === 'number' ? undefined : p.r;
     const ticked = scatter && p.shape === 'tick';
@@ -376,7 +376,7 @@ export function xy(
         p.series,
         rField,
         field,
-        zoneKey,
+        keyed,
         spread?.low,
         spread?.high,
         spread?.axis,
@@ -415,7 +415,7 @@ export function xy(
       );
     const bars =
       kind === 'bar' || (combo && assigned.x.kind === 'text')
-        ? memo('bars', [assigned, zoneKey, String(p.locale)], () =>
+        ? memo('bars', [assigned, keyed, String(p.locale)], () =>
             categorical(assigned, zone, p.series !== undefined, p.locale),
           )
         : undefined;
@@ -685,7 +685,7 @@ export function xy(
 
     const titled =
       !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, zoneKey, String(p.locale)], () =>
+        ? memo('timeTitle', [ys, keyed, String(p.locale)], () =>
             timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale),
           )
         : number;

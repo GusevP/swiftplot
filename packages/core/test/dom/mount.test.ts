@@ -677,6 +677,68 @@ test('a mounted candlestick chart keeps a named zone and follows the system one 
   }
 });
 
+test('a mounted chart moved from the system zone to its name keeps that name when the system zone moves', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const data = [0, 1].map(i => ({
+      x: new Date(Date.UTC(2026, 0, 1, 12 + i)),
+      y: 1,
+      open: 1,
+      high: 2,
+      low: 0,
+      close: 1,
+    }));
+    const line = host();
+    const candles = host();
+    const charts = [
+      lineChart(line, { ...SIZE, data, x: 'x', y: 'y', xAxis: { utc: false }, table: true }),
+      candlestickChart(candles, { ...SIZE, data, x: 'x', xAxis: { utc: false }, table: true }),
+    ];
+    const first = (el: HTMLElement) => {
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      const cell = el.querySelector('tbody tr')!.children[0]!.textContent;
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      return cell;
+    };
+    expect([first(line), first(candles)]).toEqual(['2026-01-01 07:00', '2026-01-01 07:00']);
+    for (const c of charts) c.update({ xAxis: { timeZone: 'America/New_York' } });
+    process.env.TZ = 'Asia/Tokyo';
+    for (const c of charts) c.update({});
+    expect([first(line), first(candles)]).toEqual(['2026-01-01 07:00', '2026-01-01 07:00']);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a candlestick table in local mean time tells apart seconds in the system zone as in its name', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'Europe/Paris';
+    const lmt = Date.UTC(1900, 0, 1);
+    const cells = (xAxis: { timeZone: string } | { utc: false }, ms: number[]) => {
+      const el = host();
+      candlestickChart(el, {
+        ...SIZE,
+        data: ms.map(t => ({ x: new Date(lmt + t), open: 1, high: 2, low: 0, close: 1 })),
+        x: 'x',
+        xAxis,
+        table: true,
+      });
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      return Array.from(el.querySelectorAll('tbody tr'), r => r.children[0]!.textContent);
+    };
+    for (const xAxis of [{ utc: false } as const, { timeZone: 'Europe/Paris' }]) {
+      expect(cells(xAxis, [59e3, 61e3])).toEqual(['1900-01-01 00:10:20', '1900-01-01 00:10:22']);
+      expect(cells(xAxis, [30e3, 45e3])).toEqual(['1900-01-01 00:09', '1900-01-01 00:10']);
+    }
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
 test('a mounted line chart in local time follows a change of the system zone on update()', () => {
   const was = process.env.TZ;
   try {

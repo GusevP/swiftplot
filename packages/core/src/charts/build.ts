@@ -9,7 +9,7 @@ import { zoom } from '../features/zoom.js';
 import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Options } from '../types.js';
-import { calendar, zoneFrom } from '../zone.js';
+import { calendar, systemZone, zoneFrom } from '../zone.js';
 import {
   create,
   PASSED,
@@ -190,6 +190,9 @@ export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): 
   if (bars && a?.timeZone === undefined) return 'UTC';
   return zone === false ? false : calendar(zone).zone;
 };
+
+/** A memo key for a zone: the system's zone, read through Date, is not the same formatter as its name. */
+export const zoneKey = (zone: string | false): string => (zone === false ? `${systemZone()} local` : zone);
 
 export const inZone = (zone: string | false): Zone => (zone === false ? { utc: false } : { timeZone: zone });
 
