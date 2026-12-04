@@ -5497,6 +5497,44 @@ test('a label outside wider than a third of the plot is dropped, and the circle 
   expect(circle()).toEqual([150, 150, 150]);
 });
 
+test('a name outside up to a third of the plot wide is kept, the circle giving up its leader too', () => {
+  const name = 'abcdefghijklmno';
+  const { el, circle } = laidPie(
+    arcs({ values: [1, 1], colors: [RED, BLUE], labels: [name, 'b'], outside: true }),
+  );
+  const [cx, , r] = circle();
+  const box = textBox(labelNamed(el, name));
+  expect(box.r - box.l).toBeGreaterThan(100 - 18);
+  expect(box.r - box.l).toBeLessThanOrEqual(100);
+  expect(leadersOf(el)).toHaveLength(2);
+  expect(box.l).toBeGreaterThanOrEqual(cx + r + 15);
+  expect(box.r).toBeLessThanOrEqual(300.5);
+});
+
+test.each(['a', 'ab', 'abc', 'abcd', 'abcdef', 'abcdefgh'])(
+  'names %s outside a pie 100 px wide leave its circle at least two leaders across',
+  name => {
+    const { circle } = laidPie(
+      arcs({ values: [1, 1], colors: [RED, BLUE], labels: [name, name], outside: true }),
+      { width: 100, height: 100 },
+    );
+    expect(circle()[2]).toBeGreaterThanOrEqual(18);
+  },
+);
+
+test('a text callback is asked once per slice, so the string measured is the one written', () => {
+  const asked: number[] = [];
+  const { el } = laidPie(
+    arcs({
+      values: [1, 1],
+      colors: [RED, BLUE],
+      text: row => (asked.push(row), asked.length > 2 ? 'x'.repeat(400) : String(row)),
+    }),
+  );
+  expect(asked).toEqual([0, 1]);
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['0', '1']);
+});
+
 test("a donut's leaders start at its outer rim, and a slice coloured 'none' is named outside too", () => {
   const { el, circle } = laidPie(
     arcs({
@@ -5637,9 +5675,11 @@ test('the entrance shows a label that comes before its slice in the sweep only w
       ].map(([x, y]) => turnAt(x! - cx, y! - cy)),
     );
     expect(rim - named).toBeGreaterThan(0.02);
-    chart.reveal((named + rim) / 2);
-    expect([leader.style.visibility, label.style.visibility]).toEqual(['hidden', 'hidden']);
-    chart.reveal(rim + 0.005);
+    for (const before of [(named + rim) / 2, rim - 1e-4]) {
+      chart.reveal(before);
+      expect([leader.style.visibility, label.style.visibility]).toEqual(['hidden', 'hidden']);
+    }
+    chart.reveal(rim + 1e-4);
     expect([leader.style.visibility, label.style.visibility]).toEqual(['', '']);
   }
   chart.reveal(1);

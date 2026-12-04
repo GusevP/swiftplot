@@ -111,6 +111,9 @@ export function arcs(o: ArcsOptions): Mark {
     prepare({ ctx, dpr, left, top, width, height, locale, font, theme, size, alone }) {
       const width1 = (i: number) => ends[i]! - (ends[i - 1] ?? 0);
       const said = o.text === true ? (_: number, share: number) => percent(locale)(share) : o.text;
+      // Asked once per slice, so a label is measured and written as one string.
+      const texts: string[] = [];
+      const say = (i: number) => (texts[i] ??= said!(i, width1(i)));
       const ring = (r: number) => r * Math.max(0, Math.min(inner, 1));
       const tall = ((16 * font.size) / 12) * dpr;
       // From the rim to the text of a label outside, its leader stopping a sixth short of the text.
@@ -131,9 +134,9 @@ export function arcs(o: ArcsOptions): Mark {
           tall,
         );
       const right = (i: number) => (ends[i - 1] ?? 0) + ends[i]! < 1;
-      // What is written outside, by slice. The set only grows as the circle shrinks, so the loop ends. A label
-      // wider than a third of the plot is not offered, so the circle keeps a third of the width, nor one past
-      // what a side can stack.
+      // What is written outside, by slice. The set only grows as the circle shrinks, so the loop ends. Text
+      // wider than a third of the plot is not offered, nor any that would leave the circle less than two leaders
+      // across, nor a label past what a side can stack.
       const out = new Map<number, string>();
       let circle = circleIn(left, top, width, height);
       for (let grew = !!alone; grew;) {
@@ -143,12 +146,12 @@ export function arcs(o: ArcsOptions): Mark {
         for (const i of out.keys()) count[+right(i)]! += 1;
         for (let i = 0; i < n; i++) {
           if (out.has(i) || !(width1(i) > 0)) continue;
-          const text = o.outside ? o.labels?.[i] : said?.(i, width1(i));
+          const text = o.outside ? o.labels?.[i] : said && say(i);
           const side = +right(i);
           if (
             text &&
             !(!o.outside && fits(i, text, circle.cx, circle.cy, circle.r)) &&
-            font.width(text) * dpr + reach <= width / 3 &&
+            font.width(text) * dpr <= Math.min(width / 3, width / 2 - 2 * reach) &&
             (count[side]! + 1) * tall <= height
           ) {
             out.set(i, text);
@@ -260,8 +263,7 @@ export function arcs(o: ArcsOptions): Mark {
         ...(!said
           ? []
           : Array.from(ends, (_, i) => {
-              const text =
-                (!o.outside && out.has(i)) || width1(i) * TURN * outer < 7 * dpr ? '' : said(i, width1(i));
+              const text = (!o.outside && out.has(i)) || width1(i) * TURN * outer < 7 * dpr ? '' : say(i);
               if (!text || !fits(i, text, cx, cy, outer)) return undefined;
               const [x, y] = anchor(i);
               return {
