@@ -388,6 +388,8 @@ the fields with their kinds and says which prop to pass.
 | line, area, bar, scatter, combo | `takes x or y` | a rule or a zone with neither | give it `x` or `y` |
 | bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y`, or a category as its `x` | give it a number as `x` |
 | bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
+| bar | `yAxis.reverse applies to horizontal bars` | `yAxis.reverse` on upright bars, with data or without | pass `horizontal: true`, or leave out `reverse` |
+| scatter, heatmap | `yAxis.reverse applies to a text y` | `yAxis.reverse` with a `y` of numbers, or of dates on a heatmap | leave out `reverse`: numbers and dates already run up from the bottom |
 | combo | `horizontal does not apply, as a combo's bars stand upright` | `horizontal` on a combo | leave out `horizontal`, or draw a `barChart` |
 | pie, funnel, radial bars, heatmap, sankey | `there is no field of numbers for value` | no number field; often numbers held as text | convert the values with `Number()`, or name `value` |
 | histogram | `there is no field of numbers for x` | no number field; often numbers held as text | convert the values with `Number()`, or name `x` |

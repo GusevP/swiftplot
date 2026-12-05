@@ -279,6 +279,66 @@
       }
     },
     {
+      "chart": "scatter",
+      "props": {
+        "data": [
+          {
+            "w": 1,
+            "arm": "a"
+          },
+          {
+            "w": 2,
+            "arm": "b"
+          }
+        ],
+        "x": "w",
+        "y": "arm",
+        "yAxis": {
+          "label": "Arm",
+          "reverse": true
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "w": 1,
+            "arm": "a"
+          },
+          {
+            "w": 2,
+            "arm": "b"
+          }
+        ],
+        "x": "arm",
+        "y": "w",
+        "horizontal": true,
+        "yAxis": {
+          "reverse": true
+        }
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          {
+            "day": "mon",
+            "hour": "9",
+            "n": 3
+          }
+        ],
+        "x": "hour",
+        "y": "day",
+        "value": "n",
+        "yAxis": {
+          "reverse": true
+        }
+      }
+    },
+    {
       "chart": "pie",
       "props": {
         "data": [
@@ -1082,6 +1142,33 @@
       "props": {
         "data": [1, 2],
         "tickWidth": 2
+      }
+    },
+    "yAxis.reverse on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "reverse": true
+        }
+      }
+    },
+    "yAxis.reverse on a candlestick": {
+      "chart": "candlestick",
+      "props": {
+        "data": [],
+        "yAxis": {
+          "reverse": true
+        }
+      }
+    },
+    "y2Axis.reverse on a scatter": {
+      "chart": "scatter",
+      "props": {
+        "data": [1, 2],
+        "y2Axis": {
+          "reverse": true
+        }
       }
     },
     "an unknown prop": {

@@ -26,6 +26,10 @@ export type YAxisProps = AxisProps & {
   /** 'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end. @default 'nice' */
   domain?: Axis['domain'];
 };
+type Reversed = {
+  /** Runs the categories of y up from the bottom, the first lowest, where a list of them reads from the top: for an ordered scale such as Low, Medium, High. Horizontal bars' categories and a text y take it; a y of numbers or dates and upright bars throw. @default false */
+  reverse?: boolean;
+};
 type TurnedAxisProps = AxisProps & {
   /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick. @default 0 */
   rotate?: number;
@@ -393,12 +397,12 @@ export type BarProps<D> = Props<D> &
     errorBars?: ErrorBars<SeriesField<D>>;
     /** Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend. */
     color?: ColorField<D>;
-    /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`. @default false */
+    /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, or from the bottom with `yAxis.reverse`, and up and down arrows step the categories the way they point. Not with `y2`. @default false */
     horizontal?: boolean;
     /** Settings for the x axis; which apply depends on whether x is numbers, dates or text. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;
     /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
-    yAxis?: false | YAxisProps;
+    yAxis?: false | (YAxisProps & Reversed);
   };
 /** A field of CSS colours, or an accessor given the row and its index in `data` that returns one. */
 type ColorField<D> = 0 extends 1 & D
@@ -424,7 +428,7 @@ export type ScatterProps<D> = {
   Following &
   ScaledAxes &
   Overlays & {
-    /** The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`. */
+    /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`. */
     y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
     /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
     shape?: 'dot' | 'tick' | DotShape;
@@ -440,6 +444,8 @@ export type ScatterProps<D> = {
     ring?: number;
     /** A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. */
     errorBars?: ErrorBarsOn<SeriesField<D>>;
+    /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
+    yAxis?: false | (ScaledYAxisProps & Reversed);
   };
 
 export type PartRowProps<R> = Unfocused & {
@@ -567,7 +573,7 @@ export type HeatmapRowProps<R> = Uncoloured & {
   data?: readonly R[] | null;
   /** The field whose distinct values are the columns, text in order of first appearance, numbers and dates ascending, by name or as an accessor `(row, index) => value`; the first field of text or dates left when left out. */
   x?: Field<R>;
-  /** The field whose distinct values are the rows of the grid, from the bottom up, text in order of first appearance, numbers and dates ascending, by name or accessor; the next field of text or dates when left out. */
+  /** The field whose distinct values are the rows of the grid, text from the top down in order of first appearance, numbers and dates ascending from the bottom up, by name or accessor; the next field of text or dates when left out. */
   y?: Field<R>;
   /** The field of numbers the cells are coloured by, by name or accessor; the only number field left when left out. */
   value?: YField<R>;
@@ -577,7 +583,7 @@ export type HeatmapColumnProps<C> = Uncoloured & {
   data?: C | null;
   /** The column whose distinct values are the columns of the grid, text in order of first appearance, numbers and dates ascending; the first column of text or dates left when left out. */
   x?: Name<C>;
-  /** The column whose distinct values are the rows of the grid, from the bottom up, text in order of first appearance, numbers and dates ascending; the next column of text or dates when left out. */
+  /** The column whose distinct values are the rows of the grid, text from the top down in order of first appearance, numbers and dates ascending from the bottom up; the next column of text or dates when left out. */
   y?: Name<C>;
   /** The column of numbers the cells are coloured by; the only number column left when left out. */
   value?: NumberColumn<C>;
@@ -608,7 +614,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
     /** The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | TurnedAxisProps;
     /** The y axis, which names every row of the grid. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
-    yAxis?: false | AxisProps;
+    yAxis?: false | (AxisProps & Reversed);
   };
 
 type HistogramBase = Omit<Axes, 'xAxis'> &

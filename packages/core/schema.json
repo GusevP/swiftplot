@@ -3440,6 +3440,10 @@
                       "items": false
                     }
                   ]
+                },
+                "reverse": {
+                  "description": "Runs the categories of y up from the bottom, the first lowest, where a list of them reads from the top: for an ordered scale such as Low, Medium, High. Horizontal bars' categories and a text y take it; a y of numbers or dates and upright bars throw.",
+                  "type": "boolean"
                 }
               },
               "additionalProperties": false
@@ -3924,7 +3928,7 @@
           "type": "boolean"
         },
         "horizontal": {
-          "description": "Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2`.",
+          "description": "Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, or from the bottom with `yAxis.reverse`, and up and down arrows step the categories the way they point. Not with `y2`.",
           "type": "boolean"
         }
       },
@@ -4989,6 +4993,10 @@
                 "scale": {
                   "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
                   "enum": ["linear", "log"]
+                },
+                "reverse": {
+                  "description": "Runs the categories of y up from the bottom, the first lowest, where a list of them reads from the top: for an ordered scale such as Low, Medium, High. Horizontal bars' categories and a text y take it; a y of numbers or dates and upright bars throw.",
+                  "type": "boolean"
                 }
               },
               "additionalProperties": false
@@ -5622,7 +5630,7 @@
               ]
             },
             "y": {
-              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`.",
+              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
               "anyOf": [
                 {
                   "type": "string"
@@ -5914,7 +5922,7 @@
               ]
             },
             "y": {
-              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`.",
+              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
               "anyOf": [
                 {
                   "type": "string"
@@ -7416,6 +7424,10 @@
                       "type": "string"
                     }
                   ]
+                },
+                "reverse": {
+                  "description": "Runs the categories of y up from the bottom, the first lowest, where a list of them reads from the top: for an ordered scale such as Low, Medium, High. Horizontal bars' categories and a text y take it; a y of numbers or dates and upright bars throw.",
+                  "type": "boolean"
                 }
               },
               "additionalProperties": false
@@ -7439,7 +7451,7 @@
               "type": "string"
             },
             "y": {
-              "description": "The field whose distinct values are the rows of the grid, from the bottom up, text in order of first appearance, numbers and dates ascending, by name or accessor; the next field of text or dates when left out.",
+              "description": "The field whose distinct values are the rows of the grid, text from the top down in order of first appearance, numbers and dates ascending from the bottom up, by name or accessor; the next field of text or dates when left out.",
               "type": "string"
             },
             "value": {
@@ -7463,7 +7475,7 @@
               "type": "string"
             },
             "y": {
-              "description": "The column whose distinct values are the rows of the grid, from the bottom up, text in order of first appearance, numbers and dates ascending; the next column of text or dates when left out.",
+              "description": "The column whose distinct values are the rows of the grid, text from the top down in order of first appearance, numbers and dates ascending from the bottom up; the next column of text or dates when left out.",
               "type": "string"
             },
             "value": {

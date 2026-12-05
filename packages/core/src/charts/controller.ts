@@ -43,6 +43,8 @@ export type Built = {
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
+  /** Whether the y band runs top-down, on an easy chart whose y is a band: a window carried as it turns is put in its new order. */
+  down?: boolean;
   /** Points `text` and the features use() made at this build's values: use() calls it, an update that keeps the chart, and a failed update for the build it keeps. */
   adopt?(): void;
 };
@@ -283,8 +285,14 @@ export function create<P extends ControllerProps>(
     // A window kept as bars lie down or stand up is in values the swapped axes do not have.
     const stale =
       b.options.valueAxis === built.options.valueAxis ? [] : (['x', 'y'] as const).filter(k => k in windowed);
-    const carried = (p: P, gone: readonly string[] = []) => {
-      const w = Object.fromEntries(Object.entries(windowed).filter(([k]) => !gone.includes(k)));
+    // An ascending band drops a descending window, where a top-down one takes either order.
+    const turned = b.down !== undefined && built.down !== undefined && b.down !== built.down;
+    const turn = (y: Span): Span => (y[0] > y[1] === b.down ? y : [y[1], y[0]]);
+    const carried = (p: P, gone: readonly string[] = [], into = false) => {
+      const w: typeof windowed = Object.fromEntries(
+        Object.entries(windowed).filter(([k]) => !gone.includes(k)),
+      );
+      if (into && turned && w.y) w.y = turn(w.y);
       return {
         ...(p.view === undefined && Object.keys(w).length && { view: w }),
         ...(p.hidden === undefined && hidden.length && { hidden: [...hidden] }),
@@ -318,13 +326,14 @@ export function create<P extends ControllerProps>(
       }
       sent = s;
       for (const k of stale) delete windowed[k];
+      if (turned && windowed.y && next.view === undefined) windowed.y = turn(windowed.y);
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
     };
     if (!live) uses ??= b.use();
     if (uses) {
       try {
         drop();
-        chart = plot(el, { ...want, ...carried(next, stale), use: [...uses, keep] } as Options);
+        chart = plot(el, { ...want, ...carried(next, stale, true), use: [...uses, keep] } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -349,7 +358,8 @@ export function create<P extends ControllerProps>(
             : equal(was, now);
       if (!same) partial[k] = now;
     }
-    if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
+    if ((stale.length || (turned && windowed.y)) && next.view === undefined)
+      partial.view = carried(next, stale, true).view ?? {};
     const reread = !equal(b.texts, built.texts);
     try {
       b.adopt?.();

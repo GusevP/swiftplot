@@ -45,6 +45,7 @@ import {
   perSeries,
   spacing,
   timeTitle,
+  topDown,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
@@ -88,6 +89,7 @@ type XyProps = Axes &
     shape?: ScatterProps<undefined>['shape'];
     shapes?: ScatterProps<undefined>['shapes'];
     tickWidth?: number;
+    yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -445,6 +447,8 @@ export function xy(
       asChart(name, () => widthOf('tickWidth', p.tickWidth));
     }
     const lying = kind === 'bar' && !!p.horizontal;
+    if (kind === 'bar' && !lying && p.yAxis?.reverse)
+      throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
     if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
@@ -612,10 +616,12 @@ export function xy(
     };
     const numeric = scaled('yAxis', ay);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
+    const down =
+      lying || (scatter && s.length) ? topDown(name, lying || !!ay.categories, ya.reverse) : undefined;
     const y: typeof numeric = lying
-      ? band({ ...named, categories, reverse: true })
+      ? band({ ...named, categories, reverse: down })
       : ay.categories
-        ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories })
+        ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories, reverse: down })
         : numeric;
     const align = p.y2Axis?.align;
     if (align === 'zero' && assigned.y2) {
@@ -1007,6 +1013,7 @@ export function xy(
         ...(y2 && { y2 }),
         marks: under.length || over.length || ends.length ? [...under, ...marks, ...over, ...ends] : marks,
       },
+      ...((lying || ay.categories) && { down }),
       features,
       text: said,
       rowOf: (m, row) => {

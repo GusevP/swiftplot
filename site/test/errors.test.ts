@@ -165,6 +165,11 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes x or y': () => ({ rules: [{}] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
   'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),
+  'yAxis.reverse applies to horizontal bars': () => ({ yAxis: { reverse: true } }),
+  'yAxis.reverse applies to a text y': c => ({
+    ...(c === 'heatmapChart' && { y: 'day' }),
+    yAxis: { reverse: true },
+  }),
   "horizontal does not apply, as a combo's bars stand upright": () => ({ horizontal: true }),
   'there is no field of numbers for value': () => ({ data: [{ t: 'a', s: 'b' }], value: undefined }),
   'there is no field of numbers for x': () => ({ data: [{ t: 'a' }], x: undefined }),

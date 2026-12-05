@@ -168,7 +168,8 @@ export function extract(source: string): Record<ChartName, Entry[]> {
             t => !(ts.isLiteralTypeNode(t) && t.literal.kind === ts.SyntaxKind.FalseKeyword),
           )
         : [m.type!];
-      const own = kept.length === 1 ? kept[0]! : m.type!;
+      const one = kept.length === 1 ? kept[0]! : m.type!;
+      const own = ts.isParenthesizedTypeNode(one) ? one.type : one;
       const nested = isOmit(own) || ts.isIntersectionTypeNode(own) ? own : local(own);
       if (nested && (!ts.isTypeAliasDeclaration(nested) || !nested.typeParameters))
         walk(ts.isTypeAliasDeclaration(nested) ? nested.type : nested, undefined, `${name}.`);

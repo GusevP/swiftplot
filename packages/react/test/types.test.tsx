@@ -162,6 +162,29 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <LineChart data={rows} tickWidth={3} />,
     // @ts-expect-error only a scatter draws ticks
     <BarChart data={rows} tickWidth={3} />,
+    <ScatterChart data={rows} y="note" yAxis={{ label: 'Note', reverse: true }} />,
+    <BarChart data={rows} x="note" y="api" horizontal yAxis={{ reverse: true }} />,
+    <HeatmapChart data={rows} x="date" y="note" value="api" yAxis={{ label: 'Note', reverse: false }} />,
+    // @ts-expect-error a line's y is numbers, which run up
+    <LineChart data={rows} yAxis={{ reverse: true }} />,
+    // @ts-expect-error an area's y is numbers, which run up
+    <AreaChart data={rows} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a histogram's y is counts
+    <HistogramChart data={[1, 2]} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a box plot's y is numbers
+    <BoxPlotChart data={[1, 2]} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a candle's y is prices
+    <CandlestickChart data={[]} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a combo's y is numbers
+    <ComboChart data={rows} x="date" lines="api" yAxis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <ScatterChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <BarChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <LineChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <ComboChart data={rows} x="date" lines="api" y2Lines="api" y2Axis={{ reverse: true }} />,
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
     <SankeyChart data={[]} text="share" />,
     <SankeyChart data={[]} order={['Paid', 'Failed']} />,

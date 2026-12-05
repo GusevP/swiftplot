@@ -32,6 +32,15 @@ describe('extract()', () => {
     expect(names).not.toContain('stack');
   });
 
+  test('lists yAxis.reverse, inside a parenthesised intersection, on bars, a scatter and a heatmap only', () => {
+    for (const chart of chartNames) {
+      const names = reference[chart].map(e => e.name);
+      const own = ['barChart', 'scatterChart', 'heatmapChart'].includes(chart);
+      expect(names.includes('yAxis.reverse'), chart).toBe(own);
+      if (own) expect(names, chart).toContain('yAxis.label');
+    }
+  });
+
   test('reads the declared type, the description and the default', () => {
     expect(entry('lineChart', 'curve')).toEqual({
       name: 'curve',
