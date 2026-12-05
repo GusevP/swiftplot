@@ -10760,6 +10760,8 @@ test.each(['x', 'nearest'] as const)(
       tooltip: tip('p'),
       use: [legend({ toggle: false }), grab],
     });
+    // The legend looks up the entry under the pointer with elementFromPoint, which finds nothing off-screen.
+    el.scrollIntoView();
     const focus = vi.spyOn(grabbed, 'focus');
     hover(el, 100, 50);
     click(el, 100, 50);
