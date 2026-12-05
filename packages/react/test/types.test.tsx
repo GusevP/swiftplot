@@ -251,7 +251,7 @@ test('types: PieChart checks its field names against the data; TreemapChart take
   expectTypeOf<TreemapChartProps>().toEqualTypeOf<CoreTreemapChartProps & HostProps>();
 });
 
-test('types: Plot takes the core options, a11y and table plus the host props and needs marks; the props types are exported', () => {
+test('types: Plot takes the core options, tooltip, a11y and table plus the host props and needs marks; the props types are exported', () => {
   const elements = [
     <Plot
       frame="polar"
@@ -273,6 +273,9 @@ test('types: Plot takes the core options, a11y and table plus the host props and
       table={{ tip: { mode: 'nearest', text: label => label }, label: 'Rows', x: 'day' }}
     />,
     <Plot marks={[]} table={{ mode: 'nearest', text: label => label }} />,
+    <Plot marks={[]} tooltip={{ mode: 'x', title: String, value: String, snap: x => x }} />,
+    // @ts-expect-error tooltip takes a tooltip's text, not a boolean
+    <Plot marks={[]} tooltip />,
     // @ts-expect-error a11y takes a tooltip's text, not a boolean
     <Plot marks={[]} a11y />,
     // @ts-expect-error table takes a tooltip's text, not a boolean
@@ -280,8 +283,11 @@ test('types: Plot takes the core options, a11y and table plus the host props and
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<PlotProps>().toEqualTypeOf<PlotOptions & HostProps>();
-  expectTypeOf<Omit<PlotOptions, 'theme' | 'a11y' | 'table'>>().toEqualTypeOf<Omit<Options, 'theme'>>();
+  expectTypeOf<Omit<PlotOptions, 'theme' | 'tooltip' | 'a11y' | 'table'>>().toEqualTypeOf<
+    Omit<Options, 'theme'>
+  >();
   expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
+  expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | undefined>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();

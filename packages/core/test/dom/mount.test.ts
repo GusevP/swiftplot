@@ -231,6 +231,23 @@ test('mount() given a11y and table props writes the live region and the table', 
   expect(seen).toEqual([]);
 });
 
+test('mount() given tooltip is made, given a new tip, one of the other mode and none, and destroyed without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  const tips = () => [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
+  const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
+  const c = mount(el, { ...SIZE, marks, tooltip: { mode: 'x', title: String, value: String } });
+  expect(tips()).toBe(1);
+  c.update({ tooltip: { mode: 'x', title: x => `t${x}`, value: String } });
+  c.update({ tooltip: { mode: 'nearest', text: label => label } });
+  expect(tips()).toBe(1);
+  c.update({ tooltip: undefined });
+  expect(tips()).toBe(0);
+  c.destroy();
+  expect(el.childElementCount).toBe(0);
+  expect(seen).toEqual([]);
+});
+
 test('toBlob rejects by name, without waiting for an encoder that never answers', async () => {
   const chart = lineChart(host(), { ...SIZE, data: ramp(3) });
   await expect(toBlob(chart)).rejects.toThrow('toBlob: this window has no 2D canvas to draw on');

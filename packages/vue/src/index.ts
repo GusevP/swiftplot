@@ -286,6 +286,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   frame: null,
   marks: null,
   use: null,
+  tooltip: null,
   a11y: null,
   table: null,
   description: null,

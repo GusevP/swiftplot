@@ -10627,6 +10627,152 @@ test('mount() given a11y or table both as a prop and in use installs both', () =
   expect(el.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
 });
 
+const tipEl = (el: HTMLElement) => [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100');
+const dotted = () => [
+  dots({ key: 'a', label: 'a', x: XS, y: HALF, r: new Float64Array(11).fill(3), color: RED }),
+  dots({ key: 'b', label: 'b', x: XS, y: QUARTER, r: new Float64Array(11).fill(3), color: BLUE }),
+];
+const counted = () => {
+  const made = { features: 0, updates: 0 };
+  const probe: Feature = () => (made.features++, { update: () => void made.updates++, destroy() {} });
+  return { made, probe };
+};
+
+test('mount() given tooltip shows its text, and a new tip of one mode is read by the open tooltip and the next on the same chart', () => {
+  const el = host();
+  const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
+  const [chart, canvas] = [m.chart, el.querySelector('canvas')];
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+
+  const sized = (names: string[]) =>
+    ({
+      mode: 'x',
+      title: (x: number) => names[x / DAY]!,
+      value: (y: number) => `${y * 100}%`,
+      snap: (x: number) => Math.floor(x / DAY / 2) * 2 * DAY,
+    }) as const;
+  const names = Array.from({ length: 11 }, (_, i) => `arm ${i}`);
+  m.update({ tooltip: sized(names) });
+  expect(tipRows(el)).toEqual(['arm 4', 'a: 50%']);
+  hover(el, 130, 50);
+  expect(tipRows(el)).toEqual(['arm 6', 'a: 50%']);
+  m.update({ tooltip: sized(names.map(n => n.toUpperCase())) });
+  expect(tipRows(el)).toEqual(['ARM 6', 'a: 50%']);
+  m.update({ tooltip: tipFrom('q') });
+  expect(tipRows(el)).toEqual([`q${6.5 * DAY}`, 'a: q0.5']);
+  expect([m.chart, el.querySelector('canvas')]).toEqual([chart, canvas]);
+
+  const near = (p: string) =>
+    ({ mode: 'nearest', text: (label: string, x: number) => `${p}${label} ${x / DAY}` }) as const;
+  m.update({ tooltip: near('p'), marks: dotted() });
+  const rebuilt = m.chart;
+  expect(rebuilt).not.toBe(chart);
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['pa 5']);
+  m.update({ tooltip: near('q') });
+  expect(tipRows(el)).toEqual(['qa 5']);
+  expect(m.chart).toBe(rebuilt);
+
+  m.update({ tooltip: undefined });
+  expect(tipRows(el)).toBeUndefined();
+  hover(el, 100, 50);
+  expect(tipRows(el)).toBeUndefined();
+});
+
+test('mount() given one tip as tooltip, a11y and table reads a new one in all three, and an equal copy runs no feature update()', () => {
+  const el = host();
+  const { made, probe } = counted();
+  const all = (tip: ReturnType<typeof tipFrom>) => ({ tooltip: tip, a11y: tip, table: tip });
+  const p = tipFrom('p');
+  const m = mount(el, { ...explicit(), ...all(p), use: [probe] });
+  hover(el, 100, 50);
+  viewData(el).click();
+  const updates = made.updates;
+  m.update(all({ ...p }));
+  expect(made).toEqual({ features: 1, updates });
+  m.update(all(tipFrom('q')));
+  expect(made.features).toBe(1);
+  expect(tipRows(el)).toEqual([`q${5 * DAY}`, 'a: q0.5']);
+  expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
+  press(el);
+  expect(said(el)).toEqual(['q0', 'a: q0.5']);
+});
+
+test('mount() given only a11y runs no feature update() for a new tip of the same mode', () => {
+  const { made, probe } = counted();
+  const m = mount(host(), { ...explicit(), a11y: tipFrom('p'), use: [probe] });
+  const updates = made.updates;
+  m.update({ a11y: tipFrom('q') });
+  expect(made).toEqual({ features: 1, updates });
+});
+
+test('mount() keeps the tooltip it drew with when an update with a new tip throws, or its formatter throws on the open tooltip', () => {
+  const el = host();
+  const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
+  expect(() => m.update({ tooltip: tipFrom('q'), grid: 'z' as never })).toThrow();
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+  const failing = () => {
+    throw new Error('no text');
+  };
+  expect(() => m.update({ tooltip: { ...tipFrom('q'), title: failing } })).toThrow('no text');
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+});
+
+test('mount() given tooltip both as a prop and in use installs both', () => {
+  const el = host();
+  mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [tooltip(tipFrom('p'))] });
+  expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(2);
+});
+
+test("mount() puts an app's legend before the tooltip: an entry pointed at focuses its series and hides the tip, which the plot brings back", () => {
+  const el = host();
+  mount(el, {
+    ...explicit(),
+    marks: twoLines(),
+    dim: 0.3,
+    tooltip: tipFrom('p'),
+    use: [legend({ toggle: false }), grab],
+  });
+  const focus = vi.spyOn(grabbed, 'focus');
+  const shown = tipOf(el);
+  hover(el, 100, 50);
+  expect(shown()).toBe(true);
+  const entry = entriesOf(el)[1]!;
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'b']);
+  hover(el, 100, 50);
+  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'a']);
+});
+
+test.each(['x', 'nearest'] as const)(
+  'mount(): a %s tooltip pinned while the pointer is on a legend entry reads a new tip where it is, and the entry keeps the focus',
+  mode => {
+    const el = host();
+    const tip = (p: string) =>
+      mode === 'x' ? tipFrom(p) : ({ mode: 'nearest', text: (label: string) => `${p}${label}` } as const);
+    const m = mount(el, {
+      ...explicit(),
+      marks: mode === 'x' ? twoLines() : dotted(),
+      dim: 0.3,
+      tooltip: tip('p'),
+      use: [legend({ toggle: false }), grab],
+    });
+    const focus = vi.spyOn(grabbed, 'focus');
+    hover(el, 100, 50);
+    click(el, 100, 50);
+    const entry = entriesOf(el)[1]!;
+    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    const [calls, place] = [focus.mock.calls.length, tipEl(el)!.style.transform];
+    expect(focus.mock.lastCall?.[0]).toBe('b');
+    m.update({ tooltip: tip('q') });
+    expect(tipRows(el)).toEqual(mode === 'x' ? [`q${5 * DAY}`, 'a: q0.5', 'b: q0.25'] : ['qa']);
+    expect([tipOf(el)(), tipEl(el)!.style.transform, focus.mock.calls.length]).toEqual([true, place, calls]);
+  },
+);
+
 /** Each kind with table on. */
 const TABLE_KINDS: [string, unknown, object][] = [
   ...LOCALE_KINDS.map(([name, chart, given]): [string, unknown, object] =>

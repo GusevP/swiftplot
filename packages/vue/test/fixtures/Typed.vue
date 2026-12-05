@@ -163,4 +163,7 @@ const hosts = [
   <Plot :marks="pie" :a11y="tip" :table="{ tip, label: 'Rows', x: 'day' }" />
   <!-- @vue-expect-error a11y takes a tooltip's text, not a boolean -->
   <Plot :marks="pie" :a11y="true" />
+  <Plot :marks="pie" :tooltip="tip" />
+  <!-- @vue-expect-error tooltip takes a tooltip's text, not a boolean -->
+  <Plot :marks="pie" :tooltip="true" />
 </template>

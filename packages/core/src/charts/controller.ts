@@ -8,7 +8,7 @@ import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { systemZone } from '../zone.js';
 
-export type ControllerProps = Omit<Base, 'a11y' | 'table'> &
+export type ControllerProps = Omit<Base, 'tooltip' | 'a11y' | 'table'> &
   Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
 export type Context = {
   source: Source<never>;
