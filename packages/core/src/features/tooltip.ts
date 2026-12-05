@@ -1,5 +1,5 @@
 import { NEAREST_PX } from '../chart.js';
-import type { Feature, Mark, Sample } from '../types.js';
+import type { Feature, Hit, Mark, Sample } from '../types.js';
 import { atX, nearest, xsOf, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';
 import { unprinted } from './unprinted.js';
@@ -96,6 +96,8 @@ export function grouped(t: Grouped): Feature {
     let fromApp = false;
     // On another feature's layer, such as a legend, whose focus a tip let go must leave alone.
     let aside = false;
+    // The hit the tip last showed: a pinned tip refreshed under a legend's focus would hit the focused series first.
+    let last: (Hit & { mark: Mark }) | null = null;
     const conceal = () => {
       cross.style.display = tip.style.display = 'none';
     };
@@ -132,6 +134,8 @@ export function grouped(t: Grouped): Feature {
     };
     const place = (quiet = false) => {
       const lose = quiet ? conceal : hide;
+      const pinned = quiet && last && chart.marks().includes(last.mark) ? last : null;
+      last = null;
       const { width, height } = chart.size();
       const key = chart.keyed?.();
       let px: number;
@@ -160,8 +164,9 @@ export function grouped(t: Grouped): Feature {
       if (chart.drag.active || chart.drag.child) return lose();
       if (t.mode === 'nearest') {
         if (py === undefined) return lose();
-        const hit = key ? key.hit : chart.hit(px, py, NEAREST_PX);
+        const hit = key ? key.hit : (pinned ?? chart.hit(px, py, NEAREST_PX));
         if (!hit) return lose();
+        last = hit;
         // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
         const lit = (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, 'errorBars')) || hit;
         if (!quiet)

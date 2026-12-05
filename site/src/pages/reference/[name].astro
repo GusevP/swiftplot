@@ -37,7 +37,7 @@ const returns: Record<Framework, string> = {
 };
 
 const errors = chart ? errorsFor(chart) : [];
-const listsY = chart === 'barChart' || chart === 'scatterChart' || chart === 'heatmapChart';
+const listsY = !!chart && reference[chart].some(e => e.name === 'yAxis.reverse');
 const kept: Record<Framework, string> = {
   js: 'An update that throws leaves the previous chart on screen.',
   react:

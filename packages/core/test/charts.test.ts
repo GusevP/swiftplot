@@ -11291,6 +11291,33 @@ test.each(['x', 'nearest'] as const)(
   },
 );
 
+test('mount(): a nearest tooltip pinned on coincident dots keeps the dot it was pinned on when its text changes under a legend entry of the other series', () => {
+  const el = host();
+  const tip = (p: string) => ({ mode: 'nearest', text: (label: string) => `${p}${label}` }) as const;
+  const r = new Float64Array(11).fill(3);
+  const m = mount(el, {
+    ...explicit(),
+    marks: [
+      dots({ key: 'a', label: 'a', x: XS, y: HALF, r, color: RED }),
+      dots({ key: 'b', label: 'b', x: XS, y: HALF, r, color: BLUE }),
+    ],
+    dim: 0.3,
+    tooltip: tip('p'),
+    use: [legend({ toggle: false }), grab],
+  });
+  el.scrollIntoView();
+  hover(el, 100, 50);
+  click(el, 100, 50);
+  const pinned = tipRows(el)!;
+  expect(pinned).toHaveLength(1);
+  for (const entry of entriesOf(el)) {
+    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    m.update({ tooltip: tip('q') });
+    expect(tipRows(el)).toEqual(pinned.map(r => r.replace('p', 'q')));
+    m.update({ tooltip: tip('p') });
+  }
+});
+
 /** Each kind with table on. */
 const TABLE_KINDS: [string, unknown, object][] = [
   ...LOCALE_KINDS.map(([name, chart, given]): [string, unknown, object] =>
@@ -13978,6 +14005,35 @@ test('a stored y window holds only what the band shows: it turns when the known 
       expect(sorted(internalsOf(kept).view().y)).toEqual([1, 2]);
     }
   }
+});
+
+test('a stored y window survives an empty update that also flips yAxis.reverse, and comes back with the data in a rebuild, on a scatter and lying bars', async () => {
+  const charts = {
+    scatter: (el: HTMLElement, p: object) => scatterChart(el, { ...ABC_PROPS, zoom: true, ...p }),
+    lying: (el: HTMLElement, p: object) =>
+      barChart(el, { ...LYING, data: ABC, x: 'g', y: 'v', horizontal: true, zoom: true, ...p }),
+  };
+  for (const draw of Object.values(charts))
+    for (const start of [undefined, true]) {
+      const el = host();
+      const zoomed = draw(el, { yAxis: { reverse: start } });
+      wheel(el, 50, bandsOf(start)[0]!, -300, { ctrlKey: true });
+      await nextFrame();
+      const released = draw(host(), {
+        yAxis: { reverse: start },
+        view: { y: start ? [-0.5, 0.5] : [0.5, -0.5] },
+      });
+      released.update({ view: undefined });
+      for (const c of [zoomed, released]) {
+        const shown = sorted(internalsOf(c).view().y);
+        narrower(shown, [-0.5, 2.5]);
+        c.update({ data: [], yAxis: { reverse: !start } });
+        c.update({ data: ABC, table: true });
+        expect(sorted(internalsOf(c).view().y)).toEqual(shown);
+        c.update({ yAxis: { reverse: start } });
+        expect(sorted(internalsOf(c).view().y)).toEqual(shown);
+      }
+    }
 });
 
 test('a released descending window with the band swapped to ascending shows the whole domain on mount() and plot(), as before', () => {

@@ -374,7 +374,9 @@ export function create<P extends ControllerProps>(
       fail(e);
     }
     commit(Object.assign(kept, partial));
-    if (partial.view) remember(partial.view as { x?: Span; y?: Span });
+    // A stored window is held only where the band showed it, turned only when its direction flips, and kept through an
+    // empty build, whose placeholder domain it may match: so only the app's own view is checked against the domain.
+    if (next.view && partial.view) remember(partial.view as { x?: Span; y?: Span });
     // The core sees no new hover when the rows only moved within data; their source still changed.
     if (r && shown?.hit && pending.hover === undefined && sourced(shown.hit).source !== told)
       pending.hover = shown;
