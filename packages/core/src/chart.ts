@@ -1251,10 +1251,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
     }
-    if (!onGl.length) return;
+    if (!onGl.length) return annotate();
     gl!.clear();
     // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
-    for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1);
+    for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1, undefined, others);
     if (others !== 1) gl!.fade(dim);
     for (const [k, p] of onGl) {
       if (k === only?.mark) p.paint(1, only.row, dim);
@@ -1264,6 +1264,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) pick(k, p, rows);
     }
+    annotate();
   };
 
   let painter: Painter | undefined;

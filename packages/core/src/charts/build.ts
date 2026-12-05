@@ -8,7 +8,7 @@ import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
-import type { Axis, Feature, Options } from '../types.js';
+import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
 import { systemZone, zoneFrom } from '../zone.js';
 import {
   create,
@@ -74,12 +74,35 @@ export const featuresOf = (p: Base & Pick<Axes, 'zoom'> & Following, listed: num
   animate: on(p.animate ?? true),
 });
 
-export const install = (f: ReturnType<typeof featuresOf>, tip: Grouped): Feature[] =>
+/** The marks with those whose id `order` names moved into its order, the rest in place. */
+const ranked = (marks: readonly Mark[], order: readonly string[] | undefined) => {
+  const at = order ? marks.flatMap((k, i) => (order.includes((k.group ?? k.label)!) ? [i] : [])) : [];
+  const rank = (k: Mark) => order!.indexOf((k.group ?? k.label)!);
+  const moved = at.map(i => marks[i]!).sort((a, b) => rank(a) - rank(b));
+  const all = [...marks];
+  at.forEach((i, j) => (all[i] = moved[j]!));
+  return all;
+};
+
+/** A feature that reads the chart's marks in `order()`'s order, read each time: a legend of lying bars turned over by `yAxis.reverse`. */
+const listedIn = (feature: Feature, order?: () => readonly string[] | undefined): Feature =>
+  order
+    ? chart =>
+        feature(
+          Object.assign(Object.create(chart) as Internals, { listed: () => ranked(chart.listed(), order()) }),
+        )
+    : feature;
+
+export const install = (
+  f: ReturnType<typeof featuresOf>,
+  tip: Grouped,
+  order?: () => readonly string[] | undefined,
+): Feature[] =>
   [
     f.tooltip && grouped(tip),
     f.a11y && accessible(tip),
     f.table && tabled(tip),
-    f.legend && legend(f.legend),
+    f.legend && listedIn(legend(f.legend), order),
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
     f.animate && animate(f.animate),

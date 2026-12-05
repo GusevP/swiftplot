@@ -25,7 +25,7 @@ export default example({
   ],
   notes: [
     'horizontal: true lays the bars down: the first category at the top, the values along the bottom.',
-    'Reversed sets yAxis: { reverse: true }, which puts the first category at the bottom, for an ordered scale read upward; the series inside each category turn over with it.',
+    'Reversed sets yAxis: { reverse: true }, which puts the first category at the bottom, for an ordered scale read upward; the series inside each category turn over with it, and the legend lists them as they then stand from the top.',
     'xAxis then styles the values and yAxis the categories; the up and down arrows step the categories the way they point.',
     'A value is written inside its bar where it fits, else beside it; a stack gets its total beside it, either one inside where beside would leave the plot.',
   ],

@@ -115,6 +115,8 @@ type Text = {
   ends: (id: string, row?: number) => string;
   /** A scatter's error bars lie along x, so each of its rows is a table row of its own, with its interval in the x cell. */
   alongX: boolean;
+  /** The series as the legend lists them, where that is not in their order: lying bars turned over stand bottom-up. */
+  order?: string[];
   onBrush: Overlays['onBrush'];
 };
 
@@ -879,8 +881,15 @@ export function xy(
               : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
           })
         : undefined;
+    const slots = new Map<string, string[]>();
+    if (lying && !down)
+      ids.forEach((id, i) => {
+        const key = stacks?.[i] ?? (stacked ? '' : id);
+        slots.set(key, [...(slots.get(key) ?? []), id]);
+      });
     const text: Text = {
       lying,
+      ...(slots.size && { order: [...slots.values()].reverse().flat() }),
       xLabel: label,
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded || lying ? v => bandTitle(categories, v) : titled,
@@ -1056,7 +1065,7 @@ export function xy(
       adopt,
       use: () => {
         adopt();
-        const drawn = install(features, said);
+        const drawn = install(features, said, () => ref.current!.order);
         if (features.brush)
           drawn.push(
             brush({

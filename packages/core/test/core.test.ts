@@ -18463,6 +18463,54 @@ test('a lying bar at either end of x whose label has no room beside it in the pl
   ]);
 });
 
+/** WCAG's contrast of a CSS rgb() text colour over a pixel, composited on `surface` as the chart's backdrop. */
+const contrastOn = (text: string, [r, g, b, a]: number[], surface: number[]) => {
+  const lum = (c: number[]) =>
+    c
+      .map(v => v / 255)
+      .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const shown = [r!, g!, b!].map((v, i) => (v * a!) / 255 + surface[i]! * (1 - a! / 255));
+  const [p, q] = [lum(text.match(/\d+/g)!.map(Number)), lum(shown)];
+  return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+};
+
+test('a label inside a dimmed bar is inked for the dimmed fill, upright and lying, on the canvas and the WebGL layer', () => {
+  const PALE = '#fde68a';
+  const surface = [0x1a, 0x1a, 0x1a];
+  for (const n of [1, 10_000])
+    for (const lying of [false, true]) {
+      const el = uiHost();
+      const said = { color: PALE, label: 'A', text: () => 'in' };
+      const a = lying
+        ? bar({ ...said, x: [10], y1: [0.3], y2: [0.7] })
+        : bar({ ...said, x1: [4], x2: [6], y: [1] });
+      const zeros = new Float64Array(n);
+      const b = bar({ x1: zeros, x2: zeros.map(() => 0.1), y: zeros, color: BLUE, label: 'B' });
+      const chart = plot(el, { ...frame, theme: dark, dim: 0.3, marks: [a, b] });
+      const nth = n > 1 ? 1 : 0;
+      expect(el.querySelectorAll('canvas')[1]?.style.display ?? 'none', String(n)).toBe(n > 1 ? '' : 'none');
+      const [x, y] = lying ? [80, 50] : [50, 50];
+      const read = () => {
+        const [label] = barLabels(el);
+        return [label!.color, contrastOn(label!.color, pixel(el, x, y, nth), surface)] as const;
+      };
+      const [full, plain] = read();
+      expect(full, `${n} ${lying}`).not.toBe(WHITE_TEXT);
+      expect(plain).toBeGreaterThan(4.5);
+      chart.update({ focused: 'B' });
+      const [dimmed, faint] = read();
+      expect(dimmed, `${n} ${lying}`).toBe(WHITE_TEXT);
+      expect(faint).toBeGreaterThan(4.5);
+      chart.update({ focused: 'A' });
+      expect(read()[0]).toBe(full);
+      chart.update({ focused: 'B', selected: [{ id: 'A', rows: [0] }] });
+      expect(read()[0], 'selected').toBe(full);
+      chart.update({ focused: null, selected: [] });
+      expect(read()).toEqual([full, plain]);
+    }
+});
+
 test('a stack whose shown members are all missing at a category gets no label there', () => {
   const el = host();
   const seen: [number, number][] = [];

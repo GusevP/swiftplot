@@ -13271,6 +13271,52 @@ test('with horizontal, text sits white inside a bar it fits and beside one it do
   expect(below.top).toBeLessThan(short.top);
 });
 
+test('barChart inks a value inside a bar dimmed by a hovered series or bar for the dimmed fill, and again once let go', () => {
+  const PALE = '#fde68a';
+  const inkOf = (el: HTMLElement, t: string) =>
+    [...el.querySelectorAll('div')].find(
+      d => !d.children.length && d.textContent === t && d.style.lineHeight === '16px',
+    )!.style.color;
+  const props = {
+    ...TEXT_BOX,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    text: true,
+    margin: ZERO,
+    theme: dark,
+  } as const;
+  const dodged = host();
+  barChart(dodged, {
+    ...props,
+    data: [
+      { c: 'a', s: 'p', v: 100 },
+      { c: 'a', s: 'q', v: 99 },
+    ],
+    series: 's',
+    colors: [PALE, PALE],
+    xAxis: { domain: [0, 100] },
+  });
+  const one = host();
+  barChart(one, {
+    ...props,
+    data: [
+      { c: 'a', v: 100 },
+      { c: 'b', v: 99 },
+    ],
+    colors: [PALE],
+    xAxis: { domain: [0, 100] },
+  });
+  for (const el of [dodged, one]) {
+    const full = inkOf(el, '100');
+    expect(full).not.toBe('rgb(255, 255, 255)');
+    const root = hover(el, 200, 225);
+    expect([inkOf(el, '100'), inkOf(el, '99')]).toEqual(['rgb(255, 255, 255)', full]);
+    root.dispatchEvent(new PointerEvent('pointerleave'));
+    expect([inkOf(el, '100'), inkOf(el, '99')]).toEqual([full, full]);
+  }
+});
+
 test('barChart and pieChart write inside a light bar or slice in a dark ink and inside a dark one in white', () => {
   const inks = (el: HTMLElement) =>
     [...el.querySelectorAll('div')]
@@ -13649,6 +13695,43 @@ test('horizontal dodged bars and their error bars mirror inside each category wi
     const barred = (y: number) => [-2, -1, 0, 1, 2].some(d => inked(el, 43, y + d));
     expect([barred(q), barred(p)]).toEqual([true, false]);
   }
+});
+
+test('with yAxis.reverse the legend of lying bars lists the series from the top: dodged, stacks in groups, one stack', () => {
+  const data = ['p', 'q', 'r'].map((s, i) => ({ c: 'a', s, v: i + 1 }));
+  const listed = (el: HTMLElement) => entriesOf(el).map(e => e.textContent);
+  const lying = (more: object) => {
+    const el = host();
+    const c = barChart(el, {
+      ...LYING,
+      legend: true,
+      data,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      horizontal: true,
+      ...more,
+    });
+    return [el, c] as const;
+  };
+  const [dodged, chart] = lying({ yAxis: { reverse: true } });
+  expect(listed(dodged)).toEqual(['r', 'q', 'p']);
+  entriesOf(dodged)[0]!.click();
+  expect(entriesOf(dodged).map(e => e.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'true']);
+  entriesOf(dodged)[0]!.click();
+  chart.update({ hidden: ['q'] });
+  expect(listed(dodged)).toEqual(['r', 'q', 'p']);
+  chart.update({ yAxis: { reverse: false } });
+  expect(listed(dodged)).toEqual(['p', 'q', 'r']);
+  chart.update({ yAxis: { reverse: true } });
+  expect(listed(dodged)).toEqual(['r', 'q', 'p']);
+  expect(listed(lying({})[0])).toEqual(['p', 'q', 'r']);
+  const grouped = { stack: true, group: { p: 'g', q: 'g' }, yAxis: { reverse: true } };
+  expect(listed(lying(grouped)[0])).toEqual(['r', 'p', 'q']);
+  expect(listed(lying({ stack: true, yAxis: { reverse: true } })[0])).toEqual(['p', 'q', 'r']);
+  const upright = host();
+  barChart(upright, { ...LYING, legend: true, data, x: 'c', y: 'v', series: 's' });
+  expect(listed(upright)).toEqual(['p', 'q', 'r']);
 });
 
 test('an update of yAxis.reverse redraws on the scatter, the heatmap and horizontal bars, and an equal copy sends nothing', () => {
