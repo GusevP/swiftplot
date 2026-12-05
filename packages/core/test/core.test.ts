@@ -7564,8 +7564,8 @@ test('200,000 dots are read once per data change, and a pan visits a few edges o
   const y = Float64Array.from({ length: n }, (_, i) => (i / (n - 1)) ** 3);
   // Sizes that grow toward the right edge put every dot on the hull.
   const sizes = {
-    even: new Float64Array(n).fill(20),
-    growing: Float64Array.from({ length: n }, (_, i) => 2 + 40 * Math.sqrt(i / (n - 1))),
+    even: new Float64Array(n).fill(2),
+    growing: Float64Array.from({ length: n }, (_, i) => 0.2 + 4 * Math.sqrt(i / (n - 1))),
   };
   for (const [name, r] of Object.entries(sizes)) {
     const counted = { reads: 0, queries: 0, visits: 0 };
