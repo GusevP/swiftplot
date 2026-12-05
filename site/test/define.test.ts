@@ -12,7 +12,7 @@ import {
   type Example,
   type Switch,
 } from '../src/examples/define';
-import { call, col, contents, fn, omit } from '../src/examples/tree';
+import { call, col, contents, fn, omit, type Rows } from '../src/examples/tree';
 import { easyCombo, easyLine, easyLive, easyTree, live } from './plot-definitions';
 
 const rows = [
@@ -68,6 +68,12 @@ describe('example()', () => {
 
   test('rejects a tag that is not a URL slug, as the index filters by space-separated tags', () => {
     expect(() => example({ ...base, tags: ['over time'] })).toThrow(/tag "over time" is not a URL slug/);
+  });
+
+  test("rejects reorder without a locale, as its code orders the rows by the chart's", () => {
+    const reorder = { name: 'same', by: fn('rows => rows', (rows: Rows) => rows) };
+    expect(() => example({ ...base, reorder })).toThrow(/reorder needs a locale/);
+    expect(example({ ...base, reorder, props: { ...base.props, locale: 'en-GB' } }).reorder).toBe(reorder);
   });
 
   test('rejects a tag with no filter label', () => {

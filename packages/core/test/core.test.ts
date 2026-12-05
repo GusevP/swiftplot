@@ -18839,6 +18839,49 @@ test('a label inside a WebGL bar takes the ink of its colour', () => {
   }
 });
 
+test("a stack's total inside a member under the last is inked for that member's dimmed fill, the same box re-inked, on the canvas and the WebGL layer", () => {
+  const surface = [0x1a, 0x1a, 0x1a];
+  for (const n of [1, 10_000]) {
+    const el = uiHost();
+    const member = (label: string, color: string, y: number) =>
+      bar({ x: [5], y: [y], width: 4, stack: 's', color, label, text: () => 'ab' });
+    const zeros = new Float64Array(n);
+    const many = bar({ x1: zeros, x2: zeros.map(() => 0.1), y: zeros, color: BLUE, label: 'C' });
+    const chart = plot(el, {
+      ...frame,
+      y: { domain: [-1, 1], label: '' },
+      theme: dark,
+      dim: 0.3,
+      marks: [member('A', PALE, 1), member('B', NAVY, -0.4), many],
+    });
+    const nth = n > 1 ? 1 : 0;
+    expect(el.querySelectorAll('canvas')[1]?.style.display ?? 'none', String(n)).toBe(n > 1 ? '' : 'none');
+    const read = () => {
+      const [label] = barLabels(el);
+      return [
+        label!.color,
+        contrastOn(label!.color, pixel(el, 50, 10, nth), surface),
+        label!.top,
+        label!.left,
+      ] as const;
+    };
+    const [full, plain, top, left] = read();
+    expect(full, String(n)).toBe(DARK_INK);
+    expect(plain).toBeGreaterThan(4.5);
+    chart.update({ focused: 'B' });
+    const [dimmed, faint, ...at] = read();
+    expect(dimmed, String(n)).toBe(WHITE_TEXT);
+    expect(faint).toBeGreaterThan(4.5);
+    expect(at).toEqual([top, left]);
+    chart.update({ focused: 'A' });
+    expect(read()[0]).toBe(full);
+    chart.update({ focused: 'B', selected: [{ id: 'A', rows: [0] }] });
+    expect(read()[0], 'selected').toBe(full);
+    chart.update({ focused: null, selected: [] });
+    expect(read()).toEqual([full, plain, top, left]);
+  }
+});
+
 test('dodged bars and a stack write inside each bar in the ink of the bar the label ends in', () => {
   const dodged = host();
   plot(dodged, {

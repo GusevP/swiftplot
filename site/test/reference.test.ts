@@ -389,7 +389,11 @@ describe('join()', () => {
       ['funnel', 'funnelChart', ['legend', 'fill']],
       ['radial-bars', 'radialBarChart', ['max', 'legend', 'sweep']],
       ['radar', 'radarChart', ['max', 'legend', 'fill']],
-      ['heatmap', 'heatmapChart', ['x', 'y', 'xAxis.label', 'yAxis.label', 'legend', 'yAxis.reverse']],
+      [
+        'heatmap',
+        'heatmapChart',
+        ['x', 'y', 'xAxis.label', 'yAxis.label', 'locale', 'legend', 'yAxis.reverse'],
+      ],
       ['histogram', 'histogramChart', ['xAxis.label', 'colors', 'bins', 'cumulative']],
       ['box-plot', 'boxPlotChart', ['xAxis.label', 'yAxis.label', 'colors', 'fill']],
       ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down']],

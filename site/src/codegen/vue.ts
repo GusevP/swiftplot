@@ -1,4 +1,4 @@
-import { binding, dataImport, fromSwiftplot, importOf, literal, packages, step } from './js';
+import { dataImport, fromSwiftplot, importOf, literal, ordering, packages, rowsOf, step } from './js';
 import type { Extra, From, Live, Prop } from './js';
 import { indented, keyword, plain, string, type Token } from './tokens';
 
@@ -36,17 +36,19 @@ export function vue(
   component: string,
   data: From | undefined,
   props: readonly Prop[],
-  { imports, live }: Extra = {},
+  extra: Extra = {},
 ): Token[] {
+  const { imports, live, reorder } = extra;
   return [
     ...setup,
     ...importOf(`{ ${component} }`, packages.vue),
     ...fromSwiftplot(imports),
     ...(live ? importOf('{ onMounted, onUnmounted, shallowRef }', 'vue') : []),
     ...dataImport(data),
+    ...(reorder ? [plain('\n'), ...ordering(reorder, true)] : []),
     ...(live ? [plain('\n'), ...step(live, true), ...timer(live)] : []),
     plain(`</script>\n\n<template>\n  <${component}`),
-    ...(data ? [plain(` :data="${live ? 'data' : binding(data)}"`)] : []),
+    ...(data ? [plain(` :data="${rowsOf(data, extra)}"`)] : []),
     ...props.flatMap(attribute),
     plain(' />\n</template>\n'),
   ];
