@@ -470,10 +470,13 @@ test("grid='x' reaches every component with axes and Plot as a string, and a bar
       HeatmapChart,
       {
         data: [
-          { x: 'a', y: 'p', v: 1 },
-          { x: 'b', y: 'p', v: 2 },
-          { x: 'b', y: 'q', v: 3 },
+          { x: 'a', y: 1, v: 1 },
+          { x: 'b', y: 1, v: 2 },
+          { x: 'b', y: 2, v: 3 },
         ],
+        x: 'x',
+        y: 'y',
+        value: 'v',
       },
     ],
     [

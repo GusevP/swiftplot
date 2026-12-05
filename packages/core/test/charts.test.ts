@@ -13482,6 +13482,20 @@ test('after a zoom on y the same categories stay in view when yAxis.reverse flip
     }
 });
 
+test('a y window zoomed on a scatter survives an update to no data and back with yAxis.reverse flipped', async () => {
+  for (const start of [undefined, true]) {
+    const el = host();
+    const c = scatterChart(el, { ...ABC_PROPS, zoom: true, yAxis: { reverse: start } });
+    wheel(el, 50, bandsOf(start)[0]!, -300, { ctrlKey: true });
+    await nextFrame();
+    const shown = sorted(internalsOf(c).view().y);
+    narrower(shown, [-0.5, 2.5]);
+    c.update({ data: [] });
+    c.update({ data: ABC, yAxis: { reverse: !start } });
+    expect(sorted(internalsOf(c).view().y)).toEqual(shown);
+  }
+});
+
 test('a controlled view.y released before yAxis.reverse flips shows the same rows; one kept through the flip is read as given', () => {
   for (const given of [
     [0.5, 2.5],
@@ -13674,7 +13688,9 @@ test('on WebGL a text y has its dots and lying error bars, and horizontal bars t
     expect([-1, 0, 1].some(d => pixel(el, 12, Math.round(rows[0]!) + d, 1)[3]! > 0)).toBe(true);
     expect([-1, 0, 1].some(d => pixel(el, 12, Math.round(rows[2]!) + d, 1)[3]! > 0)).toBe(false);
     hover(el, 12, rows[0]!);
-    expect(lastHit(onHover)).toMatchObject({ y: 0 });
+    expect(lastHit(onHover)).toMatchObject({ y: 0, mark: { type: 'errorBars' } });
+    hover(el, 20, rows[0]! + 8);
+    expect(lastHit(onHover)).toMatchObject({ y: 0, mark: { type: 'dots' } });
 
     const bars = host();
     const onBar = vi.fn();

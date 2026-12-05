@@ -286,7 +286,11 @@ export function create<P extends ControllerProps>(
     const stale =
       b.options.valueAxis === built.options.valueAxis ? [] : (['x', 'y'] as const).filter(k => k in windowed);
     // An ascending band drops a descending window, where a top-down one takes either order.
-    const turned = b.down !== undefined && built.down !== undefined && b.down !== built.down;
+    const turned =
+      b.down !== undefined &&
+      !!windowed.y &&
+      windowed.y[0] !== windowed.y[1] &&
+      windowed.y[0] > windowed.y[1] !== b.down;
     const turn = (y: Span): Span => (y[0] > y[1] === b.down ? y : [y[1], y[0]]);
     const carried = (p: P, gone: readonly string[] = [], into = false) => {
       const w: typeof windowed = Object.fromEntries(
