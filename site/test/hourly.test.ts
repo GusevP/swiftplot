@@ -3,7 +3,11 @@ import { hourly, week } from '../src/examples/data/hourly';
 
 const proto = Intl.Locale.prototype;
 const own = ['getWeekInfo', 'weekInfo'].map(k => [k, Object.getOwnPropertyDescriptor(proto, k)] as const);
-afterEach(() => own.forEach(([k, d]) => d && Object.defineProperty(proto, k, d)));
+afterEach(() =>
+  own.forEach(([k, d]) =>
+    d ? Object.defineProperty(proto, k, d) : delete (proto as unknown as Record<string, unknown>)[k],
+  ),
+);
 
 test("week() starts on the locale's first day, Sunday, Monday or Saturday", () => {
   expect(week('en-US')).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);

@@ -13317,6 +13317,38 @@ test('barChart inks a value inside a bar dimmed by a hovered series or bar for t
   }
 });
 
+test('barChart inks a value inside a bar for its dimmed fill once an eased dim settles, and back once it eases out', async () => {
+  const el = host();
+  const c = barChart(el, {
+    ...TEXT_BOX,
+    animate: true,
+    data: [
+      { c: 'a', v: 100 },
+      { c: 'b', v: 99 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    text: true,
+    margin: ZERO,
+    theme: dark,
+    colors: ['#fde68a'],
+    xAxis: { domain: [0, 100] },
+  });
+  await whenSettled(c);
+  const ink = () =>
+    [...el.querySelectorAll('div')].find(
+      d => !d.children.length && d.textContent === '100' && d.style.lineHeight === '16px',
+    )!.style.color;
+  const full = ink();
+  const root = hover(el, 200, 225);
+  await whenSettled(c);
+  expect(ink()).toBe('rgb(255, 255, 255)');
+  root.dispatchEvent(new PointerEvent('pointerleave'));
+  await whenSettled(c);
+  expect(ink()).toBe(full);
+});
+
 test('barChart and pieChart write inside a light bar or slice in a dark ink and inside a dark one in white', () => {
   const inks = (el: HTMLElement) =>
     [...el.querySelectorAll('div')]
