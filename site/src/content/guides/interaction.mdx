@@ -99,7 +99,12 @@ the tooltip. One tip can serve all three:
 import { mount } from 'swiftplot/charts';
 
 const texts = days => {
-  const tip = { mode: 'x', title: i => days[i], value: v => v.toFixed(0) };
+  const tip = {
+    mode: 'x',
+    snap: x => Math.min(Math.max(Math.round(x), 0), days.length - 1),
+    title: i => days[i] ?? '',
+    value: v => v.toFixed(0),
+  };
   return { tooltip: tip, a11y: tip, table: { tip, x: 'Day' } };
 };
 const chart = mount(el, { x, y, marks, ...texts(days) });

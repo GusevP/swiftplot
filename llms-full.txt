@@ -798,7 +798,8 @@ Rules of the explicit API:
 - **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`. `use`
   is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text;
   `mount()` and `<Plot>` also take them, and `tooltip(tip)`, as the props `tooltip`, `a11y` and `table`, which a new
-  tip updates without a new chart.
+  tip of the same mode, with the same table `label` and `x`, updates without a new chart; another mode, adding or
+  removing one, or a new table `label` or `x` creates the chart again.
   `focused`, `hidden` and `selected` are options.
 - **The tooltip has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
   labelled series at the pointer's x, with a crosshair; for lines and areas; `snap: x => other` reads them
