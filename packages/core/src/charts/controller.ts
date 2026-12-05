@@ -234,6 +234,7 @@ export function create<P extends ControllerProps>(
     throw e;
   }
   if (props.view) remember(props.view);
+  let down = built.down;
   let destroyed = false;
   let live = true;
   let held: readonly string[] = [];
@@ -285,12 +286,9 @@ export function create<P extends ControllerProps>(
     // A window kept as bars lie down or stand up is in values the swapped axes do not have.
     const stale =
       b.options.valueAxis === built.options.valueAxis ? [] : (['x', 'y'] as const).filter(k => k in windowed);
-    // An ascending band drops a descending window, where a top-down one takes either order.
-    const turned =
-      b.down !== undefined &&
-      !!windowed.y &&
-      windowed.y[0] !== windowed.y[1] &&
-      windowed.y[0] > windowed.y[1] !== b.down;
+    // An ascending band drops a descending window, where a top-down one takes either order. A build with no band
+    // direction (no data) leaves the last one standing, so the window turns only when that direction flips.
+    const turned = b.down !== undefined && down !== undefined && b.down !== down && !!windowed.y;
     const turn = (y: Span): Span => (y[0] > y[1] === b.down ? y : [y[1], y[0]]);
     const carried = (p: P, gone: readonly string[] = [], into = false) => {
       const w: typeof windowed = Object.fromEntries(
@@ -329,6 +327,7 @@ export function create<P extends ControllerProps>(
         themed = t;
       }
       sent = s;
+      if (b.down !== undefined) down = b.down;
       for (const k of stale) delete windowed[k];
       if (turned && windowed.y && next.view === undefined) windowed.y = turn(windowed.y);
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];

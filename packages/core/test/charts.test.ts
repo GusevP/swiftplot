@@ -13518,6 +13518,29 @@ test('a controlled view.y released before yAxis.reverse flips shows the same row
   expect(sorted(internalsOf(ascending).view().y)).toEqual([1, 2]);
   const under = scatterChart(host(), { ...ABC_PROPS, yAxis: { reverse: true }, view: { y: [2, 1] } });
   expect(sorted(internalsOf(under).view().y)).toEqual([-0.5, 2.5]);
+  const sentUnder = vi.spyOn(under.chart, 'update');
+  under.update({ view: undefined });
+  expect(sorted(internalsOf(under).view().y)).toEqual([-0.5, 2.5]);
+  under.update({ data: [] });
+  under.update({ data: ABC });
+  expect(sorted(internalsOf(under).view().y)).toEqual([-0.5, 2.5]);
+  expect(sentUnder.mock.calls.some(([p]) => 'view' in p)).toBe(false);
+  const lying = barChart(host(), {
+    ...LYING,
+    data: ABC,
+    x: 'g',
+    y: 'v',
+    horizontal: true,
+    yAxis: { reverse: true },
+    view: { y: [2, 1] },
+  });
+  lying.update({ view: undefined });
+  expect(sorted(internalsOf(lying).view().y)).toEqual([-0.5, 2.5]);
+  const topDown = scatterChart(host(), { ...ABC_PROPS, view: { y: [1, 2] } });
+  const sentTopDown = vi.spyOn(topDown.chart, 'update');
+  topDown.update({ view: undefined });
+  expect(sorted(internalsOf(topDown).view().y)).toEqual([1, 2]);
+  expect(sentTopDown.mock.calls.some(([p]) => 'view' in p)).toBe(false);
 });
 
 test('a released descending window with the band swapped to ascending shows the whole domain on mount() and plot(), as before', () => {
