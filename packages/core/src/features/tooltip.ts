@@ -105,11 +105,21 @@ export function grouped(t: Grouped): Feature {
     };
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
+      const { border } = chart.theme();
       tip.replaceChildren(
         ...rows.map(r => {
           const e = doc.createElement('div');
-          e.textContent = r.text;
-          if (r.color) e.style.color = chart.color(r.color);
+          if (r.color) {
+            // A flex row, as the line may break after an inline swatch and leave it alone above the text.
+            e.style.cssText = 'display:flex;align-items:baseline';
+            const swatch = e.appendChild(doc.createElement('span'));
+            swatch.setAttribute('aria-hidden', 'true');
+            swatch.style.cssText =
+              'flex:none;width:0.6em;height:0.6em;margin-right:0.4em;border-radius:1px;outline:1px solid;outline-offset:-1px;forced-color-adjust:none';
+            swatch.style.backgroundColor = chart.color(r.color);
+            swatch.style.outlineColor = border;
+          }
+          e.append(r.text);
           return e;
         }),
       );

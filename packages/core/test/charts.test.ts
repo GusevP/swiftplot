@@ -97,7 +97,9 @@ import {
   nextFrame,
   pixel,
   tap,
+  swatchOf,
   tipOf,
+  tipRowsOf,
   twoFrames,
   wheel,
 } from './helpers.js';
@@ -3142,10 +3144,7 @@ test("scatterChart shape 'tick' draws ticks r long that answer the tooltip, and 
   expect([67, 75, 83].map(inked)).toEqual([false, true, false]);
 });
 
-const tipColors = (el: HTMLElement) =>
-  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.querySelectorAll('div')].map(
-    d => d.style.color,
-  );
+const tipColors = (el: HTMLElement) => tipRowsOf(el).map(r => swatchOf(r)?.style.backgroundColor);
 const TEN = { yAxis: { domain: [0, 10] as [number, number] } };
 const lastHit = (spy: { mock: { lastCall?: unknown[] } }) => (spy.mock.lastCall![0] as Hover | null)?.hit;
 
@@ -8623,7 +8622,11 @@ test('--swiftplot-color-2 alone colours the second series on the canvas, in the 
   expect([shows(el, palette[0]!), shows(el, '#ff00ff')]).toEqual([true, true]);
   expect(entriesOf(el).map(e => getComputedStyle(e.firstElementChild!).backgroundColor)).toEqual(want);
   hover(el, 150, 100);
-  expect([...tipBox(el).children].slice(1).map(e => getComputedStyle(e).color)).toEqual(want);
+  expect(
+    tipRowsOf(el)
+      .slice(1)
+      .map(r => getComputedStyle(swatchOf(r)!).backgroundColor),
+  ).toEqual(want);
 });
 
 test("a pie's slices take the palette's variables; a heatmap's colour scale and a chart given colors do not", () => {
@@ -13505,8 +13508,7 @@ test('barChart color paints each bar in its colour, a variable resolved, answers
     [0, 255, 0, 255],
   ]);
   hover(el, 83, 95);
-  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
-  expect([...tip.querySelectorAll('div')].map(d => d.style.color)).toContain('rgb(0, 255, 0)');
+  expect(tipRowsOf(el).map(r => swatchOf(r)?.style.backgroundColor)).toContain('rgb(0, 255, 0)');
 });
 
 const followed = [

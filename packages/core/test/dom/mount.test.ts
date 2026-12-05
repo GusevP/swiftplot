@@ -1,7 +1,18 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { band, dots, legend, light, line, plot, time, toBlob, whenSettled } from '../../src/index.js';
+import {
+  band,
+  dots,
+  legend,
+  light,
+  line,
+  plot,
+  time,
+  toBlob,
+  tooltip,
+  whenSettled,
+} from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -245,6 +256,28 @@ test('mount() given tooltip is made, given a new tip, one of the other mode and 
   expect(tips()).toBe(0);
   c.destroy();
   expect(el.childElementCount).toBe(0);
+  expect(seen).toEqual([]);
+});
+
+test('a tooltip row is made with its hidden, empty swatch of its colour without layout or a canvas', () => {
+  const seen = errors();
+  const el = host();
+  plot(el, {
+    ...SIZE,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: 'red', label: 'a' })],
+    pointer: { x: 5, y: 0.5 },
+    use: [tooltip({ mode: 'nearest', text: label => label })],
+  });
+  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  const swatch = tip.firstElementChild!.firstElementChild as HTMLElement;
+  expect([
+    tip.textContent,
+    swatch.getAttribute('aria-hidden'),
+    swatch.textContent,
+    swatch.style.backgroundColor,
+  ]).toEqual(['a', 'true', '', 'red']);
   expect(seen).toEqual([]);
 });
 
