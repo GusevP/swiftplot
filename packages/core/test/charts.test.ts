@@ -3894,7 +3894,7 @@ test("acceptance: ctsim's forest plot is one scatterChart, its rows on the centr
   const page = host();
   page.style.cssText = 'display: grid; grid-template-columns: auto 1fr; align-items: start';
   const rows = page.appendChild(document.createElement('div'));
-  rows.style.cssText = `display: grid; grid-template-rows: repeat(3, ${ROW}px); align-items: center`;
+  rows.style.cssText = `display: grid; grid-template-rows: repeat(3, ${ROW}px); line-height: ${ROW}px`;
   for (const name of ['A', 'B', 'C']) rows.appendChild(document.createElement('div')).textContent = name;
   const el = page.appendChild(document.createElement('div'));
   const onLayout = vi.fn();
@@ -3924,6 +3924,7 @@ test("acceptance: ctsim's forest plot is one scatterChart, its rows on the centr
   const top = el.querySelector('canvas')!.getBoundingClientRect().top;
   const centres = [...rows.children].map(r => {
     const box = r.getBoundingClientRect();
+    expect(box.height).toBe(ROW);
     return box.top + box.height / 2 - top;
   });
   [0, 1, 2].forEach(i => expect(layout.yPx!(i)).toBeCloseTo(centres[i]!, 6));
