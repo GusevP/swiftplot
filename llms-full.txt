@@ -140,6 +140,7 @@ Every chart takes:
 | `alpha` | `number` | scatter only: opacity, 0 to 1 |
 | `ring` | `number` | scatter only: draw rings this many px wide |
 | `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers the tooltip and clicks within 20 px, as a dot does, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
+| `tickWidth` | `number` | scatter only, with `shape: 'tick'`: the tick's width in px (default 1); a given width reaches half itself past the plot's edge, where a tick without one is cut in half. The pointer is answered within 20 px of the centre line, whatever the width |
 | `shapes` | a list of glyphs, or `{ [id]: glyph }` | scatter only: a glyph per series, by place or by series id, as `colors` takes colours; one left out takes `shape` |
 | `dash` | `number[]` | line only, and a combo's lines: dashes every line, lengths of dash and gap in px with round caps, so `[0, 6]` is dots |
 | `dashes` | a list of dashes, or `{ [id]: number[] }` | line only, and a combo's lines: a dash per series, by place or by series id, as `colors` takes colours; one left out takes `dash` |
@@ -378,6 +379,8 @@ the fields with their kinds and says which prop to pass.
 | scatter | `errorBars along x need an x of numbers` | error bars lying down, by `axis: 'x'` or a text `y`, with an x of text or dates | name a number field as `x` |
 | line, bar | `errorBars.axis applies to scatterChart only` | `errorBars.axis` given | leave out `axis` |
 | scatter | `does not apply to shape 'tick'` | `ring`, `shapes` or a field of `r` with ticks | leave the prop out |
+| scatter | `tickWidth applies to shape 'tick' only` | `tickWidth` with another `shape`, or none | pass `shape: 'tick'`, or leave out `tickWidth` |
+| scatter | `tickWidth takes 0 or more` | a negative or infinite `tickWidth`, or one that is not a number | pass 0 or more |
 | scatter | `shape takes 'circle', 'square', 'triangle' or 'star'` | another string as `shape` or in `shapes` | pass one of those, or `'dot'` or `'tick'` as `shape` |
 | line, combo | `dash takes lengths of 0 or more, not all 0` | a `dash`, or one in `dashes`, that is not a list or is empty, a negative or infinite length, or all lengths 0 | pass a list of lengths of 0 or more, one above 0 |
 | line, combo, scatter | `takes a list, or an object by series id` | a `dashes` or `shapes` that is one value, not a list or an object | pass a list, or an object by series id |

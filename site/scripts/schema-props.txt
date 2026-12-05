@@ -48,6 +48,7 @@ shapes scatter
 r scatter
 alpha scatter
 ring scatter
+tickWidth scatter
 label pie funnel radialBar
 value pie funnel radialBar heatmap sankey
 inner pie radialBar

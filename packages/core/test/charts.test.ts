@@ -3144,6 +3144,133 @@ test("scatterChart shape 'tick' draws ticks r long that answer the tooltip, and 
   expect([67, 75, 83].map(inked)).toEqual([false, true, false]);
 });
 
+test('scatterChart tickWidth paints a tick that wide, redraws on update, and an equal value sends nothing', () => {
+  const props = {
+    data: DELIVERIES,
+    x: 'minutes' as const,
+    y: 'late' as const,
+    ...BOX,
+    xAxis: { domain: [0, 10] as [number, number] },
+    yAxis: { domain: [0, 4] as [number, number] },
+    colors: [RED],
+    shape: 'tick' as const,
+    r: 10,
+  };
+  expect(scatterChart.spec({ ...props, tickWidth: 4 }).marks[0]!.options).toMatchObject({ width: 4 });
+  expect(scatterChart.spec(props).marks[0]!.options).not.toHaveProperty('width');
+  const el = host();
+  const c = scatterChart(el, props);
+  const inked = (x: number) => pixel(el, x, 75)[3]! > 0;
+  const across = () => [16, 17, 18, 19, 20, 21, 22, 23].map(inked);
+  expect(across()).toEqual([false, false, false, true, true, false, false, false]);
+  const update = vi.spyOn(c.chart, 'update');
+  c.update({ tickWidth: 4 });
+  expect(keysOf(update)).toEqual([['marks']]);
+  expect(across()).toEqual([false, false, true, true, true, true, false, false]);
+  expect([18, 19, 20, 21].every(x => isRed(el, x, 75))).toBe(true);
+  c.update({ tickWidth: 4 });
+  expect(update).toHaveBeenCalledTimes(1);
+  c.update({ tickWidth: undefined });
+  expect(across()).toEqual([false, false, false, true, true, false, false, false]);
+});
+
+test("scatterChart tickWidth: only a given width reaches past the plot's edge, and the default margins hold a 5 px tick whole", () => {
+  const props = {
+    data: [{ x: 10, y: 1 }],
+    ...BOX,
+    margin: { ...ZERO, right: 10 },
+    xAxis: { domain: [0, 10] as [number, number] },
+    yAxis: { domain: [0, 2] as [number, number] },
+    colors: [RED],
+    shape: 'tick' as const,
+    r: 10,
+  };
+  const el = host();
+  const c = scatterChart(el, props);
+  const inked = (x: number) => pixel(el, x, 50)[3]! > 0;
+  expect([89, 90, 91].map(inked)).toEqual([true, false, false]);
+  c.update({ tickWidth: 1 });
+  expect([89, 90, 91].map(inked)).toEqual([true, true, false]);
+  c.update({ tickWidth: 5 });
+  expect([87, 88, 89, 90, 91, 92, 93].map(inked)).toEqual([true, true, true, true, true, true, false]);
+
+  let layout: Layout | undefined;
+  const own = host();
+  scatterChart(own, {
+    ...props,
+    margin: undefined,
+    tickWidth: 5,
+    onLayout: l => {
+      layout = l;
+    },
+  });
+  const [at, mid] = [layout!.xPx!(10), layout!.yPx!(1)];
+  expect(layout!.margin.right).toBeGreaterThanOrEqual(3);
+  expect([-3, -2, -1, 0, 1, 2].map(d => pixel(own, Math.floor(at) + d, Math.round(mid))[3]! > 0)).toEqual([
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+  ]);
+});
+
+test("scatterChart tickWidth takes shape 'tick' and 0 or more, at build and on update, with data or none", () => {
+  const props = {
+    data: DELIVERIES,
+    x: 'minutes' as const,
+    y: 'late' as const,
+    ...BOX,
+    xAxis: { domain: [0, 10] as [number, number] },
+  } as const;
+  const shapeless = /^scatterChart: tickWidth applies to shape 'tick' only$/;
+  const wide = /^scatterChart: tickWidth takes 0 or more$/;
+  for (const shape of ['dot', 'star', undefined] as const)
+    expect(() => scatterChart.spec({ ...props, shape, tickWidth: 2 })).toThrow(shapeless);
+  for (const data of [DELIVERIES, []])
+    for (const tickWidth of [-1, Number.NaN, Infinity, '2', null])
+      expect(() => scatterChart.spec({ ...props, data, shape: 'tick', tickWidth } as never)).toThrow(wide);
+
+  const el = host();
+  const c = scatterChart(el, { ...props, shape: 'tick', tickWidth: 4 });
+  const before = drawn(el);
+  expect(() => c.update({ shape: 'dot' })).toThrow(shapeless);
+  expect(() => c.update({ tickWidth: -1 })).toThrow(wide);
+  expect(drawn(el)).toBe(before);
+  const dots = scatterChart(host(), props);
+  expect(() => dots.update({ tickWidth: 2 })).toThrow(shapeless);
+  const empty = scatterChart(host(), { ...props, data: [] as typeof DELIVERIES, shape: 'tick' });
+  expect(() => empty.update({ tickWidth: Number.NaN })).toThrow(wide);
+  expect(() =>
+    scatterChart(host(), { ...props, data: [] as typeof DELIVERIES, shape: 'tick', tickWidth: -2 }),
+  ).toThrow(wide);
+});
+
+test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px tick does', () => {
+  const onHover = vi.fn();
+  const props = {
+    data: DELIVERIES,
+    x: 'minutes' as const,
+    y: 'late' as const,
+    ...BOX,
+    xAxis: { domain: [0, 10] as [number, number] },
+    yAxis: { domain: [0, 4] as [number, number] },
+    shape: 'tick' as const,
+    r: 10,
+    onHover,
+  };
+  const hits = (tickWidth?: number) => {
+    const el = host();
+    scatterChart(el, { ...props, tickWidth });
+    hover(el, 21, 75);
+    const { row, distance } = lastHit(onHover)!;
+    return { row, distance, ink: [19, 20].some(x => pixel(el, x, 75)[3]! > 0) };
+  };
+  expect(hits()).toEqual({ row: 0, distance: 1, ink: true });
+  expect(hits(0)).toEqual({ row: 0, distance: 1, ink: false });
+});
+
 const tipColors = (el: HTMLElement) => tipRowsOf(el).map(r => swatchOf(r)?.style.backgroundColor);
 const TEN = { yAxis: { domain: [0, 10] as [number, number] } };
 const lastHit = (spy: { mock: { lastCall?: unknown[] } }) => (spy.mock.lastCall![0] as Hover | null)?.hit;

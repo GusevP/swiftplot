@@ -1364,7 +1364,7 @@ test("BarChart takes color as a prop and redraws each bar in its row's colour", 
   expect(bars.el.querySelector('[color]')).toBeNull();
 });
 
-test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes, and redraw with them', async () => {
+test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
   const data = rows(x => x / 10);
   const lined = ref<Record<string, unknown>>({});
   const shaped = ref<Record<string, unknown>>({});
@@ -1390,9 +1390,17 @@ test('LineChart and ComboChart take dash, dashes and dashFrom as props and Scatt
   shaped.value = { shapes: { a: 'square' } };
   await nextTick();
   expect(canvasOf(dots.el).toDataURL()).not.toBe(round);
+  shaped.value = { shape: 'tick', r: 20 };
+  await nextTick();
+  const thin = canvasOf(dots.el).toDataURL();
+  shaped.value = { shape: 'tick', r: 20, tickWidth: 6 };
+  await nextTick();
+  expect(canvasOf(dots.el).toDataURL()).not.toBe(thin);
   charts.push(dots);
   for (const c of charts)
-    expect(c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes]')).toBeNull();
+    expect(
+      c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes], [tickwidth], [tick-width]'),
+    ).toBeNull();
 });
 
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {

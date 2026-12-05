@@ -5359,6 +5359,10 @@
           "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
           "enum": ["dot", "tick", "circle", "square", "triangle", "star"]
         },
+        "tickWidth": {
+          "description": "The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half.",
+          "type": "number"
+        },
         "shapes": {
           "description": "A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`.",
           "anyOf": [

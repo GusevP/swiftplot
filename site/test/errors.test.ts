@@ -153,6 +153,8 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     y2Axis: { align: 'zero' },
   }),
   "does not apply to shape 'tick'": () => ({ shape: 'tick', ring: 1 }),
+  "tickWidth applies to shape 'tick' only": () => ({ tickWidth: 2 }),
+  'tickWidth takes 0 or more': () => ({ shape: 'tick', tickWidth: -1 }),
   "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
   'dash takes lengths of 0 or more, not all 0': () => ({ dash: [] }),
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),

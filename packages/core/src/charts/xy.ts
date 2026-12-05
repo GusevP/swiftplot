@@ -2,7 +2,7 @@ import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
-import { middle, stackKey, upTo } from '../marks/common.js';
+import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { dots } from '../marks/dots.js';
 import { errorBars } from '../marks/errorBars.js';
 import { DASH, line } from '../marks/line.js';
@@ -87,6 +87,7 @@ type XyProps = Axes &
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
     shapes?: ScatterProps<undefined>['shapes'];
+    tickWidth?: number;
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -439,6 +440,10 @@ export function xy(
       ['shapes', p.shapes !== undefined],
     ] as const)
       if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
+    if (scatter && p.tickWidth !== undefined) {
+      if (!ticked) throw new Error(`${name}: tickWidth applies to shape 'tick' only`);
+      asChart(name, () => widthOf('tickWidth', p.tickWidth));
+    }
     const lying = kind === 'bar' && !!p.horizontal;
     if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
@@ -701,6 +706,7 @@ export function xy(
       p.alpha,
       p.ring,
       p.shape,
+      p.tickWidth,
       ...shapes,
       // An equal copy of a list of numbers keeps the marks; anything else is keyed as itself, so line() still rejects it.
       ...dashes.flatMap((d): unknown[] =>
@@ -743,7 +749,7 @@ export function xy(
             alpha: p.alpha,
           };
           return ticked
-            ? ticks(defined({ ...at, size: radius }))
+            ? ticks(defined({ ...at, size: radius, width: p.tickWidth }))
             : asChart(name, () =>
                 dots(
                   defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }),

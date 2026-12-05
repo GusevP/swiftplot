@@ -259,6 +259,26 @@
       }
     },
     {
+      "chart": "scatter",
+      "props": {
+        "data": [
+          {
+            "w": 1,
+            "arm": "a"
+          },
+          {
+            "w": 2,
+            "arm": "b"
+          }
+        ],
+        "x": "w",
+        "y": "arm",
+        "shape": "tick",
+        "r": 8,
+        "tickWidth": 3
+      }
+    },
+    {
       "chart": "pie",
       "props": {
         "data": [
@@ -1057,6 +1077,13 @@
     }
   ],
   "invalid": {
+    "tickWidth on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "tickWidth": 2
+      }
+    },
     "an unknown prop": {
       "chart": "line",
       "props": {

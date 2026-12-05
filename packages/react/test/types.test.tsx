@@ -157,6 +157,11 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
     // @ts-expect-error a tick is chart-wide, not a glyph of one series
     <ScatterChart data={rows} shapes={['tick']} />,
+    <ScatterChart data={rows} shape="tick" tickWidth={3} />,
+    // @ts-expect-error only a scatter draws ticks
+    <LineChart data={rows} tickWidth={3} />,
+    // @ts-expect-error only a scatter draws ticks
+    <BarChart data={rows} tickWidth={3} />,
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
     <SankeyChart data={[]} text="share" />,
     <SankeyChart data={[]} order={['Paid', 'Failed']} />,
