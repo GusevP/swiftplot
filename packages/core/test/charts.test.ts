@@ -3248,7 +3248,6 @@ test("scatterChart tickWidth takes shape 'tick' and 0 or more, at build and on u
 });
 
 test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px tick does', () => {
-  const onHover = vi.fn();
   const props = {
     data: DELIVERIES,
     x: 'minutes' as const,
@@ -3258,11 +3257,11 @@ test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px t
     yAxis: { domain: [0, 4] as [number, number] },
     shape: 'tick' as const,
     r: 10,
-    onHover,
   };
   const hits = (tickWidth?: number) => {
     const el = host();
-    scatterChart(el, { ...props, tickWidth });
+    const onHover = vi.fn();
+    scatterChart(el, { ...props, tickWidth, onHover });
     hover(el, 21, 75);
     const { row, distance } = lastHit(onHover)!;
     return { row, distance, ink: [19, 20].some(x => pixel(el, x, 75)[3]! > 0) };
