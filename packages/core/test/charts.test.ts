@@ -3888,6 +3888,58 @@ test('error bar ends: a row without its value or an end, or a lying row without 
   expect(shown).toEqual(expect.arrayContaining(['p', 'r']));
 });
 
+test("acceptance: ctsim's forest plot is one scatterChart, its rows on the centres of the HTML rows beside it and the middle study empty", () => {
+  const ROW = 80;
+  const margin = { top: 0, right: 10, bottom: 30, left: 20 };
+  const page = host();
+  page.style.cssText = 'display: grid; grid-template-columns: auto 1fr; align-items: start';
+  const rows = page.appendChild(document.createElement('div'));
+  rows.style.cssText = `display: grid; grid-template-rows: repeat(3, ${ROW}px); align-items: center`;
+  for (const name of ['A', 'B', 'C']) rows.appendChild(document.createElement('div')).textContent = name;
+  const el = page.appendChild(document.createElement('div'));
+  const onLayout = vi.fn();
+  scatterChart(el, {
+    data: [
+      { study: 'A', est: 2, lo: 1, hi: 3 },
+      { study: 'B', est: null, lo: 4, hi: 6 },
+      { study: 'C', est: 8, lo: 7, hi: 9 },
+    ],
+    x: 'est',
+    y: 'study',
+    shape: 'tick',
+    tickWidth: 4,
+    errorBars: ENDS,
+    yAxis: false,
+    xAxis: { domain: [0, 10] },
+    colors: [RED],
+    legend: false,
+    width: 300,
+    height: 3 * ROW + margin.bottom,
+    margin,
+    animate: false,
+    onLayout,
+  });
+  const layout = lastLayout(onLayout);
+  expect(layout.y!.domain).toEqual([2.5, -0.5]);
+  const top = el.querySelector('canvas')!.getBoundingClientRect().top;
+  const centres = [...rows.children].map(r => {
+    const box = r.getBoundingClientRect();
+    return box.top + box.height / 2 - top;
+  });
+  [0, 1, 2].forEach(i => expect(layout.yPx!(i)).toBeCloseTo(centres[i]!, 6));
+  expect(isRed(el, layout.xPx!(2), centres[0]!)).toBe(true);
+  expect(isRed(el, layout.xPx!(8), centres[2]!)).toBe(true);
+  const across = Array.from({ length: 300 - margin.left - margin.right }, (_, i) => margin.left + i);
+  expect(across.filter(x => inked(el, x, centres[1]!))).toEqual([]);
+
+  hover(el, layout.xPx!(5), centres[1]!);
+  expect(tipRows(el) ?? []).toEqual([]);
+  hover(el, layout.xPx!(2), centres[0]!);
+  expect(tipRows(el)).toEqual(['study: 2 (1 – 3), A']);
+  hover(el, layout.xPx!(8), centres[2]!);
+  expect(tipRows(el)).toEqual(['study: 8 (7 – 9), C']);
+});
+
 test('a dashed line and a shaped scatter with errorBars keep their legend swatch; the table and keys read the rows they did', async () => {
   const swatch = (chart: typeof lineChart | typeof scatterChart, props: object) => {
     const el = host();
