@@ -13543,6 +13543,71 @@ test('a controlled view.y released before yAxis.reverse flips shows the same row
   expect(sentTopDown.mock.calls.some(([p]) => 'view' in p)).toBe(false);
 });
 
+test('a stored y window holds only what the band shows: it turns when the known direction flips and is dropped where the ascending band ignored it, on a scatter and lying bars', async () => {
+  const charts = {
+    scatter: (el: HTMLElement, p: object) => scatterChart(el, { ...ABC_PROPS, zoom: true, ...p }),
+    lying: (el: HTMLElement, p: object) =>
+      barChart(el, { ...LYING, data: ABC, x: 'g', y: 'v', horizontal: true, zoom: true, ...p }),
+  };
+  const sent = (c: { chart: { update: (p: object) => void } }) => vi.spyOn(c.chart, 'update');
+  const viewSent = (s: ReturnType<typeof sent>) => s.mock.calls.some(([p]) => 'view' in (p as object));
+  for (const draw of Object.values(charts)) {
+    for (const start of [undefined, true])
+      for (const via of ['empty', 'rebuild', 'in place'] as const) {
+        const el = host();
+        const c = draw(el, { yAxis: { reverse: start } });
+        wheel(el, 50, bandsOf(start)[0]!, -300, { ctrlKey: true });
+        await nextFrame();
+        const shown = sorted(internalsOf(c).view().y);
+        narrower(shown, [-0.5, 2.5]);
+        if (via === 'empty') c.update({ data: [] });
+        c.update({ data: ABC, yAxis: { reverse: !start }, ...(via === 'rebuild' && { table: true }) });
+        expect(sorted(internalsOf(c).view().y)).toEqual(shown);
+        c.update({ yAxis: { reverse: start } });
+        expect(sorted(internalsOf(c).view().y)).toEqual(shown);
+      }
+    for (const rebuild of [false, true]) {
+      const under = draw(host(), { yAxis: { reverse: true }, view: { y: [2, 1] } });
+      expect(sorted(internalsOf(under).view().y)).toEqual([-0.5, 2.5]);
+      const s = sent(under);
+      under.update({ view: undefined });
+      under.update({ data: [] });
+      under.update({ data: ABC });
+      expect(sorted(internalsOf(under).view().y)).toEqual([-0.5, 2.5]);
+      expect(viewSent(s)).toBe(false);
+      under.update({ yAxis: { reverse: undefined }, ...(rebuild && { table: true }) });
+      expect(sorted(internalsOf(under).view().y)).toEqual([-0.5, 2.5]);
+      under.update({ yAxis: { reverse: true } });
+      expect(sorted(internalsOf(under).view().y)).toEqual([-0.5, 2.5]);
+
+      const released = draw(host(), { yAxis: { reverse: true }, view: { y: [2, 1] } });
+      released.update({ view: undefined });
+      released.update({ yAxis: { reverse: undefined }, ...(rebuild && { table: true }) });
+      expect(sorted(internalsOf(released).view().y)).toEqual([-0.5, 2.5]);
+
+      const empty = draw(host(), { data: [], yAxis: { reverse: true }, view: { y: [2, 1] } });
+      empty.update({ view: undefined });
+      empty.update({ data: ABC });
+      expect(sorted(internalsOf(empty).view().y)).toEqual([-0.5, 2.5]);
+      empty.update({ yAxis: { reverse: undefined }, ...(rebuild && { table: true }) });
+      expect(sorted(internalsOf(empty).view().y)).toEqual([-0.5, 2.5]);
+
+      const top = draw(host(), { view: { y: [2, 1] } });
+      top.update({ view: undefined });
+      top.update({ yAxis: { reverse: true }, ...(rebuild && { table: true }) });
+      expect(sorted(internalsOf(top).view().y)).toEqual([1, 2]);
+      top.update({ yAxis: { reverse: undefined } });
+      expect(sorted(internalsOf(top).view().y)).toEqual([1, 2]);
+
+      const kept = draw(host(), { yAxis: { reverse: true }, view: { y: [2, 1] } });
+      kept.update({ yAxis: { reverse: undefined }, ...(rebuild && { table: true }) });
+      expect(sorted(internalsOf(kept).view().y)).toEqual([1, 2]);
+      kept.update({ view: undefined });
+      expect(sorted(internalsOf(kept).view().y)).toEqual([1, 2]);
+    }
+  }
+});
+
 test('a released descending window with the band swapped to ascending shows the whole domain on mount() and plot(), as before', () => {
   const y = (reverse: boolean) => band({ label: '', categories: ['A', 'B', 'C'], reverse });
   const marks = [dots({ x: [1, 2, 3], y: [0, 1, 2], r: [4, 4, 4], color: RED })];

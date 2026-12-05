@@ -286,14 +286,17 @@ export function create<P extends ControllerProps>(
     // A window kept as bars lie down or stand up is in values the swapped axes do not have.
     const stale =
       b.options.valueAxis === built.options.valueAxis ? [] : (['x', 'y'] as const).filter(k => k in windowed);
-    // An ascending band drops a descending window, where a top-down one takes either order. A build with no band
-    // direction (no data) leaves the last one standing, so the window turns only when that direction flips.
-    const turned = b.down !== undefined && down !== undefined && b.down !== down && !!windowed.y;
+    // An ascending band drops a descending window, where a top-down one takes either order. The last known direction
+    // (no data has none) decides: a window turns when it flips, and one the ascending band dropped stays dropped.
+    const flipped = b.down !== undefined && down !== undefined && b.down !== down && !!windowed.y;
+    const dropped = flipped && down === false && windowed.y![0] > windowed.y![1];
+    const turned = flipped && !dropped;
     const turn = (y: Span): Span => (y[0] > y[1] === b.down ? y : [y[1], y[0]]);
     const carried = (p: P, gone: readonly string[] = [], into = false) => {
       const w: typeof windowed = Object.fromEntries(
         Object.entries(windowed).filter(([k]) => !gone.includes(k)),
       );
+      if (into && dropped) delete w.y;
       if (into && turned && w.y) w.y = turn(w.y);
       return {
         ...(p.view === undefined && Object.keys(w).length && { view: w }),
@@ -329,6 +332,7 @@ export function create<P extends ControllerProps>(
       sent = s;
       if (b.down !== undefined) down = b.down;
       for (const k of stale) delete windowed[k];
+      if (dropped && next.view === undefined) delete windowed.y;
       if (turned && windowed.y && next.view === undefined) windowed.y = turn(windowed.y);
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
     };
@@ -361,7 +365,7 @@ export function create<P extends ControllerProps>(
             : equal(was, now);
       if (!same) partial[k] = now;
     }
-    if ((stale.length || (turned && windowed.y)) && next.view === undefined)
+    if ((stale.length || flipped) && next.view === undefined)
       partial.view = carried(next, stale, true).view ?? {};
     const reread = !equal(b.texts, built.texts);
     try {
