@@ -4219,7 +4219,7 @@
               ]
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format.",
               "type": "object",
               "properties": {
                 "low": {
@@ -4534,7 +4534,7 @@
               ]
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format.",
               "type": "object",
               "properties": {
                 "low": {
@@ -5662,7 +5662,7 @@
               ]
             },
             "errorBars": {
-              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without.",
+              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip, the keys and the table write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format; lying, each dot has a table row of its own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -5954,7 +5954,7 @@
               ]
             },
             "errorBars": {
-              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without.",
+              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip, the keys and the table write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format; lying, each dot has a table row of its own.",
               "type": "object",
               "properties": {
                 "low": {

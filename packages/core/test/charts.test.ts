@@ -3311,7 +3311,7 @@ test('errorBars on a scatter answer with the tooltip, the colour and the source 
   });
   hover(el, 50, 30);
   const [text, color] = [tipRows(el), tipColors(el)];
-  expect(text).toEqual(['Mean: some, 7']);
+  expect(text).toEqual(['Mean: some, 7 (5 – 8)']);
   hover(el, 50, 45);
   expect([tipRows(el), tipColors(el)]).toEqual([text, color]);
   const hit = lastHit(onHover)!;
@@ -3333,7 +3333,7 @@ test('errorBars lying on a scatter with a text y or a log y answer x as the obse
   });
   hover(el, 70, 50);
   const text = tipRows(el);
-  expect(text).toEqual(['dose: 7, some']);
+  expect(text).toEqual(['dose: 7 (5 – 8), some']);
   hover(el, 55, 50);
   expect(tipRows(el)).toEqual(text);
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, x: 7, mark: { type: 'errorBars' } });
@@ -3352,7 +3352,7 @@ test('errorBars lying on a scatter with a text y or a log y answer x as the obse
   });
   hover(logged, 70, 10);
   const dot = tipRows(logged);
-  expect(dot).toEqual(['high: 7, 8']);
+  expect(dot).toEqual(['high: 7 (5 – 8), 8']);
   hover(logged, 55, 10);
   expect(tipRows(logged)).toEqual(dot);
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, x: 7, mark: { type: 'errorBars' } });
@@ -3378,7 +3378,7 @@ test('errorBars on dodged bars answer with the tooltip and colour of their bar, 
   });
   hover(el, 30, 60);
   const [text, color] = [tipRows(el), tipColors(el)];
-  expect(text).toEqual(['one · a: 7']);
+  expect(text).toEqual(['one · a: 7 (5 – 8)']);
   hover(el, 30, 25);
   expect([tipRows(el), tipColors(el)]).toEqual([text, color]);
   expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 7, mark: { type: 'errorBars' } });
@@ -3550,8 +3550,342 @@ test("a pointer on dot A's stem, nearer to dot B of another series, names A and 
   const b = pixel(el, 62, 75);
   expect(b).toEqual([0, 0, 255, 255]);
   hover(el, 50, 75);
-  expect(tipRows(el)).toEqual(['a: 5, 5']);
+  expect(tipRows(el)).toEqual(['a: 5, 5 (1 – 9)']);
   expect(pixel(el, 62, 75)).not.toEqual(b);
+});
+
+const ENDS = { low: 'lo', high: 'hi' } as const;
+const usd = (v: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v);
+const USD = { style: 'currency', currency: 'USD' } as const;
+
+test('error bar ends: a scatter writes them after the value it observes, in the format of the axis the bar runs along', () => {
+  const data = [{ x: 5, d: 'p', m: 5, lo: 2, hi: 8.5 }];
+  const tip = (props: object, at: [number, number][]) => {
+    const el = host();
+    (scatterChart as unknown as Loose)(el, { data, ...BOX, ...props });
+    return at.map(([x, y]) => (hover(el, x, y), tipRows(el)));
+  };
+  const hash = { domain: [0, 10] as [number, number], format: (v: number) => `#${v}` };
+  const upright = `Mean: #5, ${usd(5)} (${usd(2)} – ${usd(8.5)})`;
+  expect(
+    tip(
+      {
+        x: 'x',
+        y: { field: 'm', label: 'Mean' },
+        errorBars: ENDS,
+        xAxis: hash,
+        yAxis: { domain: [0, 10], format: USD },
+      },
+      [
+        [50, 50],
+        [50, 25],
+      ],
+    ),
+  ).toEqual([[upright], [upright]]);
+  const across = `Mean: #5 (#2 – #8.5), ${usd(5)}`;
+  expect(
+    tip(
+      {
+        x: 'x',
+        y: { field: 'm', label: 'Mean' },
+        errorBars: { ...ENDS, axis: 'x' },
+        xAxis: hash,
+        yAxis: { domain: [0, 10], format: USD },
+      },
+      [
+        [50, 50],
+        [30, 50],
+      ],
+    ),
+  ).toEqual([[across], [across]]);
+  const text = `d: ${usd(5)} (${usd(2)} – ${usd(8.5)}), p`;
+  expect(
+    tip(
+      {
+        x: 'm',
+        y: 'd',
+        errorBars: ENDS,
+        xAxis: { domain: [0, 10], format: USD },
+        yAxis: { format: () => 'nope' },
+      },
+      [
+        [50, 50],
+        [30, 50],
+      ],
+    ),
+  ).toEqual([[text], [text]]);
+  expect(
+    tip(
+      {
+        data: [{ x: 5, m: 5.5, lo: 2.25, hi: 1234.5 }],
+        x: 'x',
+        y: 'm',
+        errorBars: ENDS,
+        locale: 'de-DE',
+        xAxis: { domain: [0, 10] },
+        yAxis: { domain: [0, 10] },
+      },
+      [[50, 45]],
+    ),
+  ).toEqual([['m: 5, 5,5 (2,25 – 1.234,5)']]);
+});
+
+test('error bar ends: bars alone, dodged and horizontal write them after the value, in the value axis format', () => {
+  const one = [{ c: 'a', v: 5, lo: 2, hi: 8.5 }];
+  const written = `a · v: ${usd(5)} (${usd(2)} – ${usd(8.5)})`;
+  const upright = host();
+  barChart(upright, {
+    data: one,
+    x: 'c',
+    y: 'v',
+    errorBars: ENDS,
+    ...BOX,
+    yAxis: { domain: [0, 10], format: USD },
+  });
+  hover(upright, 50, 80);
+  expect(tipRows(upright)).toEqual([written]);
+  hover(upright, 50, 16);
+  expect(tipRows(upright)).toEqual([written]);
+  const lying = host();
+  barChart(lying, {
+    data: one,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    errorBars: ENDS,
+    ...BOX,
+    xAxis: { domain: [0, 10], format: USD },
+  });
+  hover(lying, 25, 50);
+  expect(tipRows(lying)).toEqual([written]);
+  hover(lying, 84, 50);
+  expect(tipRows(lying)).toEqual([written]);
+  const dodged = host();
+  barChart(dodged, {
+    data: [
+      { q: 'one', s: 'a', v: 7, lo: 5, hi: 8 },
+      { q: 'one', s: 'b', v: 4, lo: 2, hi: 6 },
+    ],
+    x: 'q',
+    y: 'v',
+    series: 's',
+    errorBars: ENDS,
+    ...BOX,
+    ...TEN,
+    legend: false,
+  });
+  hover(dodged, 30, 60);
+  expect(tipRows(dodged)).toEqual(['one · a: 7 (5 – 8)']);
+  hover(dodged, 70, 80);
+  expect(tipRows(dodged)).toEqual(['one · b: 4 (2 – 6)']);
+});
+
+const SPANS2 = [
+  { x: 1, c: 'p', s: 'a', m: 5, lo: 4, hi: 6 },
+  { x: 2, c: 'q', s: 'a', m: 2, lo: 1, hi: 3 },
+  { x: 1, c: 'p', s: 'b', m: 5, lo: 3, hi: 7 },
+];
+const readOut = async (chart: Loose, props: object) => {
+  const el = host();
+  chart(el, { data: SPANS2, series: 's', legend: false, table: true, ...A11Y_BOX, ...props });
+  viewData(el).click();
+  const table = dataOf(el);
+  groupOf(el).focus();
+  await keys('{Home}');
+  return { table, said: said(el) };
+};
+
+test('error bar ends: the live region and the table cell of two series read them, upright and lying', async () => {
+  const scatter = scatterChart as unknown as Loose;
+  const upright = await readOut(scatter, { x: 'x', y: 'm', errorBars: ENDS });
+  expect(upright.table).toMatchObject({
+    head: ['x', 'a', 'b'],
+    body: [
+      ['1', '5 (4 – 6)', '5 (3 – 7)'],
+      ['2', '2 (1 – 3)', ''],
+    ],
+  });
+  expect(upright.said).toEqual(['a: 1, 5 (4 – 6)']);
+  const lying = await readOut(scatter, { x: 'm', y: 'c', errorBars: ENDS });
+  expect(lying.table).toMatchObject({
+    head: ['m', 'a', 'b'],
+    body: [
+      ['5 (4 – 6)', 'p', ''],
+      ['2 (1 – 3)', 'q', ''],
+      ['5 (3 – 7)', '', 'p'],
+    ],
+  });
+  expect(lying.said).toEqual(['a: 5 (4 – 6), p']);
+  for (const horizontal of [false, true]) {
+    const bars = await readOut(barChart as unknown as Loose, { x: 'c', y: 'm', horizontal, errorBars: ENDS });
+    expect(bars.table).toMatchObject({
+      head: ['c', 'a', 'b'],
+      body: [
+        ['p', '5 (4 – 6)', '5 (3 – 7)'],
+        ['q', '2 (1 – 3)', ''],
+      ],
+    });
+    expect(bars.said).toEqual(['p · a: 5 (4 – 6)']);
+  }
+});
+
+test('error bar ends: update() with new ends and the same values rewrites the hovered tooltip, the focused row and the open table', async () => {
+  const data = [
+    { x: 5, s: 'a', m: 5, lo: 4, hi: 6 },
+    { x: 5, s: 'b', m: 2, lo: 1, hi: 3 },
+  ];
+  const props = {
+    data,
+    x: 'x' as const,
+    y: 'm' as const,
+    series: 's' as const,
+    legend: false,
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    ...TEN,
+  };
+  const moved = [
+    { ...data[0]!, lo: 3, hi: 7 },
+    { ...data[1]!, lo: 0.5, hi: 3.5 },
+  ];
+  const hovered = host();
+  const pointed = scatterChart(hovered, { ...props, xAxis: { domain: [0, 10] } });
+  hover(hovered, 50, 50);
+  expect(tipRows(hovered)).toEqual(['a: 5, 5 (4 – 6)']);
+  pointed.update({ data: moved });
+  expect(tipRows(hovered)).toEqual(['a: 5, 5 (3 – 7)']);
+
+  const el = host();
+  const c = scatterChart(el, { ...props, xAxis: { domain: [0, 10] } });
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([['5', '5 (4 – 6)', '2 (1 – 3)']]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['a: 5, 5 (4 – 6)']);
+  c.update({ data: moved });
+  expect(dataOf(el)!.body).toEqual([['5', '5 (3 – 7)', '2 (0.5 – 3.5)']]);
+  expect(said(el)).toEqual(['a: 5, 5 (3 – 7)']);
+});
+
+test('error bar ends: a low end of 0 on a log y is written as 0 over the marker, in the live region and in the table', async () => {
+  const el = host();
+  scatterChart(el, {
+    data: [{ x: 5, m: 5, lo: 0, hi: 9 }],
+    x: 'x',
+    y: 'm',
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    yAxis: { scale: 'log', domain: [1, 10] },
+  });
+  hover(el, 50, 30);
+  expect(tipRows(el)).toEqual(['m: 5, 5 (0 – 9)']);
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([['5', '5 (0 – 9)']]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['m: 5, 5 (0 – 9)']);
+});
+
+test('error bar ends: two series at one x on a lying scatter are table rows of their own, and update() regroups them each way', async () => {
+  const el = host();
+  const props = {
+    data: SPANS2,
+    x: 'm' as const,
+    y: 'x' as const,
+    series: 's' as const,
+    legend: false,
+    table: true,
+    ...BOX,
+    ...TEN,
+    xAxis: { domain: [0, 10] as [number, number] },
+  };
+  const c = scatterChart(el, { ...props, errorBars: { ...ENDS, axis: 'x' } });
+  viewData(el).click();
+  const lying = {
+    head: ['m', 'a', 'b'],
+    body: [
+      ['5 (4 – 6)', '1', ''],
+      ['2 (1 – 3)', '2', ''],
+      ['5 (3 – 7)', '', '1'],
+    ],
+  };
+  expect(dataOf(el)).toMatchObject(lying);
+  c.update({ errorBars: ENDS });
+  const upright = {
+    head: ['m', 'a', 'b'],
+    body: [
+      ['2', '2 (1 – 3)', ''],
+      ['5', '1 (4 – 6)', '1 (3 – 7)'],
+    ],
+  };
+  expect(dataOf(el)).toMatchObject(upright);
+  c.update({ errorBars: { ...ENDS, axis: 'x' } });
+  expect(dataOf(el)).toMatchObject(lying);
+  c.update({ errorBars: undefined });
+  expect(dataOf(el)).toMatchObject({
+    head: ['m', 'a', 'b'],
+    body: [
+      ['2', '2', ''],
+      ['5', '1', '1'],
+    ],
+  });
+});
+
+test('error bar ends: a row without its value or an end, or a lying row without x, writes what it wrote', () => {
+  const lying = host();
+  barChart(lying, {
+    data: [
+      { c: 'a', v: null, lo: 2, hi: 6 },
+      { c: 'b', v: 5, lo: 4, hi: 9 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    errorBars: ENDS,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+  });
+  hover(lying, 40, 25);
+  expect(tipRows(lying)).toEqual(['a · v: –']);
+
+  const half = host();
+  scatterChart(half, {
+    data: [{ x: 5, m: 5, lo: null, hi: 8 }],
+    x: 'x',
+    y: 'm',
+    errorBars: ENDS,
+    ...BOX,
+    ...TEN,
+    xAxis: { domain: [0, 10] },
+  });
+  hover(half, 50, 50);
+  expect(tipRows(half)).toEqual(['m: 5, 5']);
+
+  const props = {
+    data: [
+      { c: 'p', m: 5, lo: 4, hi: 6 },
+      { c: 'q', m: null, lo: 1, hi: 3 },
+      { c: 'r', m: 2, lo: 1, hi: 3 },
+    ],
+    x: 'm' as const,
+    y: 'c' as const,
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    xAxis: { domain: [0, 10] as [number, number] },
+  };
+  expect(scatterChart.spec(props).y).toMatchObject({ categories: ['p', 'q', 'r'] });
+  const el = host();
+  scatterChart(el, props);
+  hover(el, 20, 50);
+  expect(tipRows(el) ?? []).toEqual([]);
+  viewData(el).click();
+  const shown = dataOf(el)!.body.map(r => r[1]);
+  expect(shown).toHaveLength(2);
+  expect(shown).toEqual(expect.arrayContaining(['p', 'r']));
 });
 
 test('a dashed line and a shaped scatter with errorBars keep their legend swatch; the table and keys read the rows they did', async () => {

@@ -48,8 +48,8 @@ export type Grouped =
       text: (label: string, x: number, y: number, row: number | undefined, group: string) => string;
       /** The values the text holds, each under its header, from the same arguments. */
       cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
-      /** In a table, rows of different labels with the same key share a line; without it each row has its own. */
-      key?: (x: number, row: number | undefined) => number;
+      /** In a table, rows of different labels with the same key share a line; without it, or where it answers undefined, each row has its own. */
+      key?: (x: number, row: number | undefined) => number | undefined;
       /** Whether the rows run down the chart, as lying bars' categories do: up and down arrows step them. */
       lying?: () => boolean;
     });

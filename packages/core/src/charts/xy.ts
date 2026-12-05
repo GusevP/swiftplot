@@ -111,6 +111,10 @@ type Text = {
   axis: (id: string) => 'y' | 'y2';
   /** The series' label: error bars carry none. */
   name: (id: string) => string;
+  /** A written row's error bar as ` (low – high)` in the format of the axis it runs along; '' without both ends. */
+  ends: (id: string, row?: number) => string;
+  /** A scatter's error bars lie along x, so each of its rows is a table row of its own, with its interval in the x cell. */
+  alongX: boolean;
   onBrush: Overlays['onBrush'];
 };
 
@@ -942,6 +946,15 @@ export function xy(
         const i = ys.findIndex(r => r.name === id);
         return i < 0 ? id : labelOf(ys[i]!, i);
       },
+      // From the data, not the axis' column: an end a log y cannot plot is still written as the number it is.
+      ends: (id, row) => {
+        const r = totals.find(r => r.name === id);
+        const [lo, hi] = [r?.low?.[row ?? -1], r?.high?.[row ?? -1]];
+        if (!Number.isFinite(text.at(id, row)[0]) || !Number.isFinite(lo) || !Number.isFinite(hi)) return '';
+        const end = assigned.lying ? text.x : formatOn(r!.yAxis);
+        return ` (${end(lo!)} – ${end(hi!)})`;
+      },
+      alongX: !!assigned.lying,
       onBrush: p.onBrush,
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
@@ -967,28 +980,42 @@ export function xy(
         : ref.current!.value(v, ref.current!.axis(id), () => seen);
     };
     const seriesOf = (label: string, id: string) => label || ref.current!.name(id);
+    const dotCells = (label: string, x: number, y: number, row: number | undefined, id: string) => {
+      const { x: at, xLabel, ends, alongX } = ref.current!;
+      const e = ends(id, row);
+      return [
+        { header: xLabel, value: at(x) + (alongX ? e : '') },
+        { header: seriesOf(label, id), value: own(id, y, row) + (alongX ? '' : e) },
+      ];
+    };
+    const barCells = (label: string, v: number, row: number | undefined, id: string) => [
+      { header: ref.current!.xLabel, value: ref.current!.title(row!) },
+      {
+        header: seriesOf(label, id),
+        value:
+          own(id, valueAt(id, row, v), row) +
+          ref.current!.ends(id, row) +
+          (ref.current!.added?.(id, row!) ?? ''),
+      },
+    ];
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
-          text: (label, x, y, row, id) => `${seriesOf(label, id)}: ${ref.current!.x(x)}, ${own(id, y, row)}`,
-          cells: (label, x, y, row, id) => [
-            { header: ref.current!.xLabel, value: ref.current!.x(x) },
-            { header: seriesOf(label, id), value: own(id, y, row) },
-          ],
-          key: x => x,
+          text: (label, x, y, row, id) => {
+            const [at, value] = dotCells(label, x, y, row, id);
+            return `${value!.header}: ${at!.value}, ${value!.value}`;
+          },
+          cells: dotCells,
+          key: x => (ref.current!.alongX ? undefined : x),
         }
       : kind === 'bar'
         ? {
             mode: 'nearest',
-            text: (label, _x, v, row, id) =>
-              `${ref.current!.title(row!)} · ${seriesOf(label, id)}: ${own(id, valueAt(id, row, v), row)}${ref.current!.added?.(id, row!) ?? ''}`,
-            cells: (label, _x, v, row, id) => [
-              { header: ref.current!.xLabel, value: ref.current!.title(row!) },
-              {
-                header: seriesOf(label, id),
-                value: own(id, valueAt(id, row, v), row) + (ref.current!.added?.(id, row!) ?? ''),
-              },
-            ],
+            text: (label, _x, v, row, id) => {
+              const [at, value] = barCells(label, v, row, id);
+              return `${at!.value} · ${value!.header}: ${value!.value}`;
+            },
+            cells: (label, _x, v, row, id) => barCells(label, v, row, id),
             key: (_x, row) => row!,
             lying: () => ref.current!.lying,
           }
