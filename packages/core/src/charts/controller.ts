@@ -132,7 +132,7 @@ export function create<P extends ControllerProps>(
     internals = c;
     return { destroy() {} };
   };
-  const windowed: { x?: Span; y?: Span; y2?: Span } = {};
+  let windowed: { x?: Span; y?: Span; y2?: Span } = {};
   const remember = (v: { x?: Span; y?: Span; y2?: Span }) => {
     const whole = internals!.domain();
     for (const k of ['x', 'y', 'y2'] as const) {
@@ -290,16 +290,14 @@ export function create<P extends ControllerProps>(
     // (no data has none) decides: a window turns when it flips, and one the ascending band dropped stays dropped.
     const flipped = b.down !== undefined && down !== undefined && b.down !== down && !!windowed.y;
     const dropped = flipped && down === false && windowed.y![0] > windowed.y![1];
-    const turned = flipped && !dropped;
-    const turn = (y: Span): Span => (y[0] > y[1] === b.down ? y : [y[1], y[0]]);
-    const carried = (p: P, gone: readonly string[] = [], into = false) => {
-      const w: typeof windowed = Object.fromEntries(
-        Object.entries(windowed).filter(([k]) => !gone.includes(k)),
-      );
-      if (into && dropped) delete w.y;
-      if (into && turned && w.y) w.y = turn(w.y);
+    const dest = { ...windowed };
+    for (const k of stale) delete dest[k];
+    if (next.view === undefined && dropped) delete dest.y;
+    else if (next.view === undefined && flipped && dest.y)
+      dest.y = dest.y[0] > dest.y[1] === b.down ? dest.y : [dest.y[1], dest.y[0]];
+    const carried = (p: P, w: typeof windowed) => {
       return {
-        ...(p.view === undefined && Object.keys(w).length && { view: w }),
+        ...(p.view === undefined && Object.keys(w).length && { view: { ...w } }),
         ...(p.hidden === undefined && hidden.length && { hidden: [...hidden] }),
       };
     };
@@ -308,7 +306,7 @@ export function create<P extends ControllerProps>(
       pending = hovered ? { hover: null } : {};
       held = hidden;
       try {
-        chart = plot(el, { ...sent, ...carried(props), use: [...built.use(), keep] } as Options);
+        chart = plot(el, { ...sent, ...carried(props, windowed), use: [...built.use(), keep] } as Options);
         live = true;
       } catch {}
       throw e;
@@ -331,16 +329,14 @@ export function create<P extends ControllerProps>(
       }
       sent = s;
       if (b.down !== undefined) down = b.down;
-      for (const k of stale) delete windowed[k];
-      if (dropped && next.view === undefined) delete windowed.y;
-      if (turned && windowed.y && next.view === undefined) windowed.y = turn(windowed.y);
+      windowed = dest;
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
     };
     if (!live) uses ??= b.use();
     if (uses) {
       try {
         drop();
-        chart = plot(el, { ...want, ...carried(next, stale, true), use: [...uses, keep] } as Options);
+        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep] } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -365,8 +361,7 @@ export function create<P extends ControllerProps>(
             : equal(was, now);
       if (!same) partial[k] = now;
     }
-    if ((stale.length || flipped) && next.view === undefined)
-      partial.view = carried(next, stale, true).view ?? {};
+    if ((stale.length || flipped) && next.view === undefined) partial.view = { ...dest };
     const reread = !equal(b.texts, built.texts);
     try {
       b.adopt?.();

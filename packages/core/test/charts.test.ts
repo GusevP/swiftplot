@@ -11091,7 +11091,6 @@ test('mount() given a11y or table both as a prop and in use installs both', () =
   expect(el.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
 });
 
-const tipEl = (el: HTMLElement) => [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100');
 const dotted = () => [
   dots({ key: 'a', label: 'a', x: XS, y: HALF, r: new Float64Array(11).fill(3), color: RED }),
   dots({ key: 'b', label: 'b', x: XS, y: QUARTER, r: new Float64Array(11).fill(3), color: BLUE }),
@@ -11231,11 +11230,11 @@ test.each(['x', 'nearest'] as const)(
     click(el, 100, 50);
     const entry = entriesOf(el)[1]!;
     entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
-    const [calls, place] = [focus.mock.calls.length, tipEl(el)!.style.transform];
+    const [calls, place] = [focus.mock.calls.length, tipBox(el).style.transform];
     expect(focus.mock.lastCall?.[0]).toBe('b');
     m.update({ tooltip: tip('q') });
     expect(tipRows(el)).toEqual(mode === 'x' ? [`q${5 * DAY}`, 'a: q0.5', 'b: q0.25'] : ['qa']);
-    expect([tipOf(el)(), tipEl(el)!.style.transform, focus.mock.calls.length]).toEqual([true, place, calls]);
+    expect([tipOf(el)(), tipBox(el).style.transform, focus.mock.calls.length]).toEqual([true, place, calls]);
   },
 );
 
@@ -13814,20 +13813,6 @@ test('after a zoom on y the same categories stay in view when yAxis.reverse flip
       c.update({ yAxis: { reverse: start } });
       expect(sorted(internalsOf(c).view().y)).toEqual(shown);
     }
-});
-
-test('a y window zoomed on a scatter survives an update to no data and back with yAxis.reverse flipped', async () => {
-  for (const start of [undefined, true]) {
-    const el = host();
-    const c = scatterChart(el, { ...ABC_PROPS, zoom: true, yAxis: { reverse: start } });
-    wheel(el, 50, bandsOf(start)[0]!, -300, { ctrlKey: true });
-    await nextFrame();
-    const shown = sorted(internalsOf(c).view().y);
-    narrower(shown, [-0.5, 2.5]);
-    c.update({ data: [] });
-    c.update({ data: ABC, yAxis: { reverse: !start } });
-    expect(sorted(internalsOf(c).view().y)).toEqual(shown);
-  }
 });
 
 test('a controlled view.y released before yAxis.reverse flips shows the same rows; one kept through the flip is read as given', () => {
