@@ -418,6 +418,15 @@ const byWeek: (data: typeof rows, locale: string) => typeof rows = ${byWeek.sour
     expect(print('heatmap-colours')[0]).toContain("const locale = 'en-US';");
     expect(print('heatmap-colours')[0]).toContain('    data: byWeek(rows, locale),\n');
     expect(print('heatmap', { legend: false })[0]).toContain('    legend: false,\n');
+    // Rows given as a data prop are printed as they are, with the locale they were given beside them.
+    const heatmap = examples.get('heatmap') as EasyExample;
+    const given = {
+      ...heatmap,
+      props: { ...heatmap.props, data: [{ day: 'Mon', hour: '00', requests: 1 }] },
+    };
+    const inline = text(code('js', given, {}, defaults(reference.heatmapChart)));
+    expect(inline).toContain("    locale: 'en-US',\n");
+    expect(inline).not.toContain('byWeek');
 
     expect(print('histogram')).toEqual([
       `import { histogramChart } from 'swiftplot/charts';

@@ -78,14 +78,14 @@ export function code(framework: Framework, definition: Example, state: State, de
   const shown = props(definition, state, defaults);
   if (!palette && !shown.some(([name]) => name === 'colors')) shown.push(['colors', siteColors]);
   const { value: print, imports } = printer(data);
-  const order = definition.reorder;
+  const from = shown.some(([name]) => name === 'data') ? undefined : data;
+  const order = from && definition.reorder;
   const printed = shown.map(([name, value]): Prop =>
     order && name === 'locale' ? [name, null, [plain(name)]] : [name, value, print(value)],
   );
   const component = componentOf(chart);
-  const from = shown.some(([name]) => name === 'data') ? undefined : data;
   const locale = shown.find(([name]) => name === 'locale')?.[1];
-  const reorder = order && from && { name: order.name, source: order.by.source, locale: String(locale) };
+  const reorder = order && { name: order.name, source: order.by.source, locale: String(locale) };
   if (framework === 'react') return react(component, from, printed, { imports, live, reorder });
   if (framework === 'vue') return vue(component, from, printed, { imports, live, reorder });
   return js(chart, from, printed, { imports, live, reorder });

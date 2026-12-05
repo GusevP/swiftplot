@@ -242,10 +242,11 @@ export function example(input: Example): Example {
       if (problem) fail(`in ${JSON.stringify(state)}, ${problem}`);
       evaluate(tree, input.data, input.id);
     } else {
-      const { data: _, ...props } = resolved(() => resolve(input, state));
+      const { data, ...props } = resolved(() => resolve(input, state));
       evaluateProps(props, input.data, input.id);
-      if (input.reorder && (typeof props.locale !== 'string' || input.data.kind === 'json' || input.live))
-        fail(`in ${JSON.stringify(state)}, reorder needs a locale and rows that do not step`);
+      const own = data === contents(input.data) && input.data.kind !== 'json' && !input.live;
+      if (input.reorder && (typeof props.locale !== 'string' || !own))
+        fail(`in ${JSON.stringify(state)}, reorder needs a locale and the file's rows, which do not step`);
     }
   }
   return input;

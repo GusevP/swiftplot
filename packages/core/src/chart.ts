@@ -461,10 +461,18 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let notes: HTMLDivElement | undefined;
   let noted = '[]';
   let boxes: (Box & { el: HTMLElement; lines?: HTMLElement[] })[] = [];
+  // The labels the boxes are of, whose colour a paint() may change; where they sit changes only in prepare().
+  let inks: { color?: string }[] = [];
+  const reink = () =>
+    boxes.forEach((k, i) => {
+      const c = color(inks[i]!.color);
+      if (c !== k.color) k.el.style.color = (k.color = c) ?? '';
+    });
   const annotate = () => {
     // In the order of the marks, whichever layer each is drawn on: that order settles a tie.
     const wanted = [...new Set(visible)].flatMap(k => cache.get(k)?.p.labels ?? []);
     const kept: Box[] = [];
+    const from: typeof inks = [];
     for (const label of wanted.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
       const { text, scale = 1 } = label;
       const [x, y, w] = [
@@ -488,7 +496,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
       if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
       kept.push(box);
+      from.push(label);
     }
+    inks = from;
     const key = JSON.stringify(kept);
     if (key === noted) return;
     noted = key;
@@ -1251,7 +1261,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
     }
-    if (!onGl.length) return annotate();
+    if (!onGl.length) return reink();
     gl!.clear();
     // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
     for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1, undefined, others);
@@ -1264,7 +1274,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) pick(k, p, rows);
     }
-    annotate();
+    reink();
   };
 
   let painter: Painter | undefined;

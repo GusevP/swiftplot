@@ -62,7 +62,7 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Span } from '../src/types.js';
+import type { GlLayer, Prepared, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { most } from '../src/chart.js';
 import { scale } from '../src/scale.js';
@@ -18509,6 +18509,36 @@ test('a label inside a dimmed bar is inked for the dimmed fill, upright and lyin
       chart.update({ focused: null, selected: [] });
       expect(read()).toEqual([full, plain]);
     }
+});
+
+test('a paint inks the placed labels again without placing them, on the canvas and the WebGL layer', () => {
+  for (const n of [1, 10_000]) {
+    const el = uiHost();
+    const a = bar({ color: '#fde68a', label: 'A', text: () => 'in', x1: [4], x2: [6], y: [1] });
+    let reads = 0;
+    const counted = (p: Prepared) => {
+      const { labels } = p;
+      return Object.defineProperty(p, 'labels', { get: () => (reads++, labels) });
+    };
+    const [canvas, gl] = [a.prepare.bind(a), a.gl!.prepare.bind(a.gl)];
+    a.prepare = (...args) => counted(canvas(...args));
+    a.gl!.prepare = (...args) => counted(gl(...args));
+    const zeros = new Float64Array(n);
+    const b = bar({ x1: zeros, x2: zeros.map(() => 0.1), y: zeros, color: BLUE, label: 'B' });
+    const chart = plot(el, { ...frame, theme: dark, dim: 0.3, marks: [a, b] });
+    expect(el.querySelectorAll('canvas')[1]?.style.display ?? 'none', String(n)).toBe(n > 1 ? '' : 'none');
+    const [placed] = labelsOf(el);
+    const full = placed!.style.color;
+    reads = 0;
+    chart.update({ focused: 'B' });
+    expect(labelsOf(el)[0], String(n)).toBe(placed);
+    expect(placed!.style.color).toBe(WHITE_TEXT);
+    chart.update({ focused: null });
+    expect(placed!.style.color).toBe(full);
+    expect(reads, String(n)).toBe(0);
+    chart.update({ width: 420 });
+    expect(reads).toBeGreaterThan(0);
+  }
 });
 
 test('a stack whose shown members are all missing at a category gets no label there', () => {

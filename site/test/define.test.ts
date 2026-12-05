@@ -70,10 +70,23 @@ describe('example()', () => {
     expect(() => example({ ...base, tags: ['over time'] })).toThrow(/tag "over time" is not a URL slug/);
   });
 
-  test("rejects reorder without a locale, as its code orders the rows by the chart's", () => {
+  test("rejects reorder without a locale or with rows other than the file's, as its code orders the file's rows by the chart's locale", () => {
     const reorder = { name: 'same', by: fn('rows => rows', (rows: Rows) => rows) };
     expect(() => example({ ...base, reorder })).toThrow(/reorder needs a locale/);
     expect(example({ ...base, reorder, props: { ...base.props, locale: 'en-GB' } }).reorder).toBe(reorder);
+    const switched = (puts: Record<string, unknown>) =>
+      example({
+        ...base,
+        reorder,
+        props: { ...base.props, locale: 'en-GB' },
+        switches: [
+          { prop: 'data', label: 'Rows', kind: 'choice', values: ['file', 'other'], value: 'file', puts },
+        ],
+      });
+    expect(() => switched({ file: rows, other: [...rows] })).toThrow(
+      /"data":"other".*reorder needs .* the file's rows/,
+    );
+    expect(switched({ file: rows, other: rows }).reorder).toBe(reorder);
   });
 
   test('rejects a tag with no filter label', () => {

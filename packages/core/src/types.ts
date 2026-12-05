@@ -74,7 +74,7 @@ export type Prepared = {
   /**
    * With a row, that row is drawn at `alpha` and the mark's other rows at `alpha * rest`.
    * A mark that does not draw one shape per row ignores both. Without a row, `rest` is what the chart fades the
-   * mark by after it is drawn at `alpha`, as on the WebGL layer. `labels` are read again after each paint().
+   * mark by after it is drawn at `alpha`, as on the WebGL layer. Each label's `color` is read again after each paint().
    */
   paint(alpha: number, row?: number, rest?: number): void;
   /** Draws these rows again over what paint() drew, at full strength, outlined inside in `outline`. */
