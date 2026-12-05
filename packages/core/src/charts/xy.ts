@@ -948,9 +948,10 @@ export function xy(
       },
       // From the data, not the axis' column: an end a log y cannot plot is still written as the number it is.
       ends: (id, row) => {
+        if (!spread) return '';
         const r = totals.find(r => r.name === id);
         const [lo, hi] = [r?.low?.[row ?? -1], r?.high?.[row ?? -1]];
-        if (!Number.isFinite(text.at(id, row)[0]) || !Number.isFinite(lo) || !Number.isFinite(hi)) return '';
+        if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(text.at(id, row)[0])) return '';
         const end = assigned.lying ? text.x : formatOn(r!.yAxis);
         return ` (${end(lo!)} – ${end(hi!)})`;
       },
