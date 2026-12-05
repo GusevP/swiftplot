@@ -5697,7 +5697,8 @@ test('thin neighbours written outside stack on their side in slice order, none o
     const boxes = rows.map(row => textBox(labelNamed(el, `s${row}`)));
     for (const [i, b] of boxes.entries()) {
       expect(side > 0 ? b.l > cx + r : b.r < cx - r).toBe(true);
-      if (i) expect(b.t).toBeGreaterThanOrEqual(boxes[i - 1]!.b);
+      // Style values are written to six significant digits, so labels that touch can read 1e-5 px apart either way.
+      if (i) expect(b.t).toBeGreaterThanOrEqual(boxes[i - 1]!.b - 0.001);
     }
     expect(leaderRuns(el)).toHaveLength(4);
   }
@@ -20654,8 +20655,14 @@ test('a line update mid-ease cross-fades pictures at the settled dim, and toBlob
   expect(alpha(0.25)).toBe(255);
   const still = plot(host(), { ...frame, dim: 0.3, focused: 'A', ...ABC });
   const [png, want] = await Promise.all([chart, still].map(async c => decode(await toBlob(c, { scale: 1 }))));
-  expect(png!.at(50, 45)).toEqual(want!.at(50, 45));
-  expect(png!.at(50, 75)).toEqual(want!.at(50, 75));
+  // Two pictures blended rest a colour step off one painted once on some rasterizers; half dimmed is ~90 steps off.
+  for (const [x, y] of [
+    [50, 45],
+    [50, 75],
+  ] as const) {
+    const [got, at] = [png!.at(x, y), want!.at(x, y)];
+    expect(Math.max(...got.map((v, i) => Math.abs(v - at[i]!))), `${x}, ${y}`).toBeLessThanOrEqual(1);
+  }
 });
 
 test('hiding the tab during the wait or the ease ends it and resolves whenSettled', async () => {
