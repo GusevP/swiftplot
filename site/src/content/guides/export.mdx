@@ -77,10 +77,11 @@ const png = () => toBlob(chart.value, { scale: 2 });
 
 ## Before another tool captures the page
 
-`toBlob` takes the picture on screen, which may be a frame of the entrance. To capture the page with another tool, such
+`toBlob` takes the picture on screen, which may be a frame of the entrance; a focus on its way in or out is printed as
+settled, at its final dim and with the series it settles on on top. To capture the page with another tool, such
 as `dom-to-image` or a test's screenshot, await `whenSettled(target)` from `swiftplot` first: it takes what `toBlob`
-takes and resolves once the picture on screen is final, at once when nothing animates, else when the entrance, move or
-cross-fade ends, waiting on a chart rebuilt meanwhile. A repaint put off to the next frame, such as a theme switched on
+takes and resolves once the picture on screen is final, at once when nothing animates, else when the entrance, move,
+cross-fade or the ease of a focus's dim ends, waiting on a chart rebuilt meanwhile. A repaint put off to the next frame, such as a theme switched on
 the page or a wheel zoom, is made at once; it paints nothing else, and a tab hidden meanwhile ends the animation on its
 last frame.
 

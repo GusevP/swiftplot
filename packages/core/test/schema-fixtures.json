@@ -148,6 +148,62 @@
         "data": [
           {
             "c": "a",
+            "p": 1,
+            "q": 2,
+            "r": 3
+          }
+        ],
+        "x": "c",
+        "y": ["p", "q", "r"],
+        "stack": true,
+        "group": {
+          "p": "plan",
+          "q": "plan",
+          "r": "actual"
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "s": "p",
+            "g": "plan",
+            "v": 1
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "stack": true,
+        "group": "g"
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": {
+          "t": ["a", "b"],
+          "v": [3, 1],
+          "w": [2, 2]
+        },
+        "x": "t",
+        "bars": ["v", "w"],
+        "stack": true,
+        "group": {
+          "v": "one",
+          "w": "two"
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
             "v": 2
           },
           {
@@ -253,6 +309,16 @@
           ["b", 2]
         ],
         "text": false
+      }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [
+          ["Yes", 1],
+          ["No", 7]
+        ],
+        "text": "outside"
       }
     },
     {
@@ -766,7 +832,48 @@
           "control": [0, 6]
         },
         "dashFrom": 0.5,
+        "hit": true,
+        "sparkline": {
+          "last": true
+        },
         "focused": "control"
+      }
+    },
+    {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "sparkline": true
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "day": "2026-11-01",
+            "v": 1
+          },
+          {
+            "day": "2026-11-02",
+            "v": 2
+          },
+          {
+            "day": "2026-11-03",
+            "v": 3
+          },
+          {
+            "day": "2026-11-04",
+            "v": 2
+          }
+        ],
+        "x": "day",
+        "y": "v",
+        "compare": {
+          "days": 2,
+          "label": "Day before"
+        },
+        "hidden": ["previous"]
       }
     },
     {
@@ -788,6 +895,7 @@
         "bars": "b",
         "dashes": [[4, 2]],
         "dashFrom": 0,
+        "hit": true,
         "focused": null
       }
     },
@@ -886,6 +994,66 @@
           }
         }
       }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "Visit",
+            "target": "Paid",
+            "value": 96
+          }
+        ],
+        "text": "share"
+      }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "Visit",
+            "target": "Paid",
+            "value": 96
+          }
+        ],
+        "order": ["Paid", "Failed"]
+      }
+    },
+    {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "visit",
+            "target": "other_pay",
+            "value": 20
+          }
+        ],
+        "labels": { "visit": "Visit", "other_pay": "Other" }
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "day": "2026-11-01T09:00",
+            "api": 1
+          },
+          {
+            "day": "2026-11-02T09:00",
+            "api": 3
+          }
+        ],
+        "x": "day",
+        "y": "api",
+        "xAxis": {
+          "timeZone": "Europe/Paris",
+          "unit": "day"
+        }
+      }
     }
   ],
   "invalid": {
@@ -901,6 +1069,47 @@
       "props": {
         "data": [1, 2],
         "follow": true
+      }
+    },
+    "group on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "group": {
+          "a": "b"
+        }
+      }
+    },
+    "sparkline on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "sparkline": true
+      }
+    },
+    "compare on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "compare": {
+          "days": 1
+        }
+      }
+    },
+    "compare without days": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "compare": {
+          "label": "Before"
+        }
+      }
+    },
+    "hit on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "hit": true
       }
     },
     "follow that is not a boolean": {
@@ -1062,6 +1271,61 @@
           "format": {
             "style": "money"
           }
+        }
+      }
+    },
+    "text 'percent' on a sankey": {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "a",
+            "target": "b",
+            "value": 1
+          }
+        ],
+        "text": "percent"
+      }
+    },
+    "text 'inside' on a pie": {
+      "chart": "pie",
+      "props": {
+        "data": [["a", 1]],
+        "text": "inside"
+      }
+    },
+    "order 'Paid' on a sankey": {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "a",
+            "target": "b",
+            "value": 1
+          }
+        ],
+        "order": "Paid"
+      }
+    },
+    "labels with a number on a sankey": {
+      "chart": "sankey",
+      "props": {
+        "data": [
+          {
+            "source": "a",
+            "target": "b",
+            "value": 1
+          }
+        ],
+        "labels": { "a": 1 }
+      }
+    },
+    "timeZone on a histogram": {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2],
+        "xAxis": {
+          "timeZone": "Europe/Paris"
         }
       }
     }

@@ -23,12 +23,14 @@ import scatterGroups from './scatter-groups';
 import scatterShapes from './scatter-shapes';
 import axisTicks from './axis-ticks';
 import barGrouped from './bar-grouped';
+import barGroupedStacked from './bar-grouped-stacked';
 import boxPlot from './box-plot';
 import bubbles from './bubbles';
 import candlesticks from './candlesticks';
 import { registry, type Example, type ScriptedExample } from './define';
 import { scripted } from './scripted/index';
 import errorBars from './error-bars';
+import forestPlot from './forest-plot';
 import funnel from './funnel';
 import guideAnnotated from './guide-annotated';
 import guideFields from './guide-fields';
@@ -43,19 +45,25 @@ import histogram from './histogram';
 import landingFeatures from './landing-features';
 import lineAnnotated from './line-annotated';
 import lineBrush from './line-brush';
+import lineCompare from './line-compare';
 import lineFromRows from './line-from-rows';
 import lineLive from './line-live';
 import lineLog from './line-log';
 import lineLongData from './line-long-data';
 import lineZoom from './line-zoom';
 import pieDonut from './pie-donut';
+import pieBinary from './pie-binary';
+import pieOutsideLabels from './pie-outside-labels';
 import radar from './radar';
 import radialBars from './radial-bars';
 import runningTotal from './running-total';
 import sankey from './sankey';
+import sankeyFunnel from './sankey-funnel';
 import scatterLarge from './scatter-large';
+import sparkline from './sparkline';
 import stripPlot from './strip-plot';
 import sunburst from './sunburst';
+import timeZone from './time-zone';
 import treemap from './treemap';
 import twoYAxes from './two-y-axes';
 
@@ -73,6 +81,9 @@ export const examples = registry([
   lineBrush,
   lineLive,
   runningTotal,
+  lineCompare,
+  sparkline,
+  timeZone,
   twoYAxes,
   areaStacked,
   areaLongData,
@@ -80,6 +91,7 @@ export const examples = registry([
   lineBand,
   barFromRows,
   barGrouped,
+  barGroupedStacked,
   barTimeTarget,
   barNegative,
   barEmpty,
@@ -97,16 +109,20 @@ export const examples = registry([
   pieDonut,
   pieSweep,
   pieCenter,
+  pieOutsideLabels,
+  pieBinary,
   radar,
   radialBars,
   funnel,
   sankey,
+  sankeyFunnel,
   treemap,
   sunburst,
   histogram,
   boxPlot,
   stripPlot,
   errorBars,
+  forestPlot,
   heatmap,
   heatmapColours,
   candlesticks,

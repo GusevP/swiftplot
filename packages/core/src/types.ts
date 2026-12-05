@@ -21,6 +21,8 @@ export type View = {
   font: Font;
   /** The whole chart's width and height, which labels are kept within. */
   size: readonly [number, number];
+  /** With frame 'polar', whether the mark is the only one drawn, and so may move its circle to make room beside it. */
+  alone?: boolean;
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -59,10 +61,14 @@ export type Label = {
   color?: string;
   /** The higher wins a collision; ties go to the earlier label. */
   priority?: number;
+  /** A line through the points (x1, y1), (x2, y2) and any after them, in the theme's muted colour, shown and left out with the label. */
+  leader?: number[];
 };
 
 export type Prepared = {
   labels?: Label[];
+  /** The circle a polar mark drew in, centre and radius, where it is not the one `Layout` gives by default. */
+  circle?: readonly [cx: number, cy: number, r: number];
   /** Lines across the whole plot at a device pixel, drawn as DOM over every canvas and never dimmed. */
   rules?: { x?: number; y?: number; color: string; width: number; dashed: boolean }[];
   /**
@@ -170,6 +176,11 @@ export type Mark = {
    * `row` is the index Internals.row() and hits know row i by, when it is not i.
    */
   rows?: { x: Col; at(i: number): number | Sample | undefined; row?(i: number): number };
+  /**
+   * The tooltip and the live region read the mark at its rows' own x only, where sampleAtX would interpolate between
+   * them: at an x with no row, or a row with no value, they write no line for it.
+   */
+  atRows?: boolean;
   /** A chart has dropped the mark; `layer` is that chart's, so only what was made for it is freed. */
   release?(layer: GlLayer | null): void;
   /**
@@ -184,6 +195,12 @@ export type Mark = {
    * width. Without it a point on the edge of the domain is cut in half.
    */
   overhang?: number;
+  /**
+   * How far the mark's rows reach from their places, for the whole domains the axes give, as the upper hulls of
+   * their edges: on x those below u 1, those above u 0, then the same on y. The margins the chart sizes grow to keep
+   * them whole.
+   */
+  reach?(x: Resolved, y: Resolved): Edge[][];
   /** CSS pixels the mark writes above the plot at a 12px font, which a top margin the chart sizes makes room for at its own size. */
   above?: number;
   /** A reveal uncovers the chart downwards when a mark asks for it; otherwise from the left. */
@@ -259,6 +276,8 @@ export type Axis = {
 };
 export type Margin = { top: number; right: number; bottom: number; left: number };
 export type Span = [number, number];
+/** A thing at fraction u of an axis, 0 at its low end, that reaches half CSS pixels to either side of its place. */
+export type Edge = { u: number; half: number };
 
 /** The geometry of a chart, for an app drawing its own nodes over it; each change gives a new one, never mutated. Pixels are CSS pixels relative to the chart. */
 export type Layout = {
@@ -281,7 +300,8 @@ export type Layout = {
   readonly yValue?: (px: number, axis?: 'y' | 'y2') => number;
   /**
    * Only with frame 'polar': the centre of the plot rectangle and half its shorter side, the circle a pie, radial bars
-   * and a sunburst fill. A radar draws inside it, its rim smaller by the room its spoke names take.
+   * and a sunburst fill. A pie alone in its chart that writes labels outside its slices is smaller, in the room
+   * they leave, and this is its circle. A radar draws inside it, its rim smaller by the room its spoke names take.
    */
   readonly cx?: number;
   readonly cy?: number;
@@ -323,9 +343,15 @@ export type Options = {
   };
   /**
    * Which grid lines to draw: 'x' at the x ticks, 'y' at the y ticks, 'both', `true` those of the value axis (`y`, or `x` when
-   * `valueAxis` is 'x'), `false` none; another string throws. A hidden axis draws none of its own. The tick marks of `x` stay either way. @default true
+   * `valueAxis` is 'x'), `false` none; another string throws. A hidden axis draws none of its own, unless `compact`. The tick marks of `x` stay either way. @default true
    */
   grid?: boolean | 'x' | 'y' | 'both';
+  /**
+   * For a small tile, as an easy chart's `sparkline` sets: each side with no tick text keeps only what the marks
+   * overhang, and the top half a line where a y axis is shown; a side `margin` gives is kept. A hidden axis keeps the
+   * grid lines `grid` asks for. Only with frame 'axes'. @default false
+   */
+  compact?: boolean;
   /** The axis the values run along: with 'x', as for lying bars, the grid lines stand at the x ticks and the description names x by y. @default 'y' */
   valueAxis?: 'x' | 'y';
   /**
@@ -351,7 +377,10 @@ export type Options = {
    * dates with English month names and a 24-hour clock.
    */
   locale?: string | readonly string[];
-  /** Opacity multiplier for every other group while one is focused. @default 1 */
+  /**
+   * Opacity multiplier for every other group while one is focused. Under animate() a change of focus eases to it over
+   * 150 ms, and back 50 ms after focus is lost; an update of `dim` itself is painted at once. @default 1
+   */
   dim?: number;
   /** `light` when left out. Replaced by another object, CSS variables are read again, and the chart is restyled if a colour changed. */
   theme?: Theme;
@@ -407,7 +436,7 @@ export type Options = {
   /**
    * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
    * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
-   * that answers no pointer, such as a line, gives a null hit. Nothing is called twice for the same pointer and hit.
+   * that answers no pointer, such as a line without `hit`, gives a null hit. Nothing is called twice for the same pointer and hit.
    */
   onHover?(hover: Hover | null): void;
 };
@@ -450,6 +479,12 @@ export type Internals = {
    * False, and nothing moves, unless every changed mark can morph and none was added or removed.
    */
   morph(t: number): boolean;
+  /**
+   * Sets how far the dim has come, 0 at full strength to 1 at `dim`, on what is lit or, while nothing is, on what was
+   * lit last; left out, the dim is where focus and selection put it, as without an ease. Gives whether they dim
+   * anything, and whether the paint under way is a change of focus: of the pointer's, the legend's or `focused`.
+   */
+  shade(k?: number): [dimmed: boolean, moved: boolean];
   /**
    * The outline, in CSS pixels, of what a reveal has uncovered at this progress: the plot from
    * the left or from the top, or in a polar frame swept round from twelve o'clock.
@@ -518,7 +553,8 @@ export type Internals = {
   drag: { brush: boolean; pan: 'plain' | 'shift' | false; active: boolean; readonly child: boolean };
   /** Runs every feature's update() and then reports the hover to the app, for a change under a resting pointer that the chart cannot see, such as the end of a drag. */
   sync(): void;
-  hit(px: number, py: number, max: number): (Hit & { mark: Mark }) | null;
+  /** `without` leaves out the marks of that type while the hit is chosen. */
+  hit(px: number, py: number, max: number, without?: string): (Hit & { mark: Mark }) | null;
   /** Row i of a shown mark by index, so rows that share a pixel are each reached; null when it is not drawn. */
   row(mark: Mark, i: number): Placed | null;
   /**

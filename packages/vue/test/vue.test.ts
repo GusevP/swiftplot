@@ -36,6 +36,7 @@ import shipped from '../styles.css?raw';
 import { said } from '../../core/test/keyboard.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
+  AreaChart,
   BarChart,
   BoxPlotChart,
   ComboChart,
@@ -44,6 +45,7 @@ import {
   LineChart,
   PieChart,
   Plot,
+  SankeyChart,
   ScatterChart,
 } from '../src/index.js';
 import {
@@ -258,6 +260,21 @@ test('a bare zoom attribute zooms the real chart and an absent tooltip still sho
   expect(shown()).toBe(true);
 });
 
+test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges with no text, and an object adds the dot', () => {
+  const words = (el: HTMLElement) =>
+    [...el.querySelectorAll('div')].filter(d => !d.children.length && !d.hidden && d.textContent);
+  const data = rows(x => x / 10);
+  const tile = { data, width: 120, height: 32, animate: false, colors: ['#ff0000'] };
+  const line = mount(LineChart, () => ({ ...tile, sparkline: '' }));
+  const area = mount(AreaChart, () => ({ ...tile, sparkline: '' }));
+  const dotted = mount(LineChart, () => ({ ...tile, sparkline: { last: true } }));
+  for (const { el } of [line, area, dotted]) expect(words(el)).toEqual([]);
+  expect(red(pixel(line.el, 119, 0))).toBe(true);
+  expect(red(pixel(area.el, 100, 31))).toBe(true);
+  expect(red(pixel(dotted.el, 117, 3))).toBe(true);
+  expect(red(pixel(line.el, 117, 3))).toBe(false);
+});
+
 test('the declared props must name every chart prop but the callbacks, and nothing else', () => {
   const { mount: chart } = fake<Props & { onClick?: () => void }>();
   // @ts-expect-error -- label is missing
@@ -411,6 +428,28 @@ test('grid reaches the chart on every component with axes and Plot, and an absen
   }
 });
 
+test('compact reaches a Plot: a hidden axis keeps its grid lines, and a change takes them away', async () => {
+  const compact = ref<boolean | undefined>(true);
+  const r = mount(Plot, () => ({
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    y: { domain: [0, 1], label: '', hidden: true },
+    marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })],
+    compact: compact.value,
+  }));
+  const lines = () =>
+    Array.from({ length: 100 }, (_, y) => pixel(r.el, 1, y)).filter(p => String(p) === '229,229,229,255')
+      .length;
+  expect(lines()).toBeGreaterThan(0);
+  compact.value = undefined;
+  await nextTick();
+  expect(lines()).toBe(0);
+  compact.value = true;
+  await nextTick();
+  expect(lines()).toBeGreaterThan(0);
+});
+
 test("grid='x' reaches every component with axes and Plot as a string, and a bare grid is true", () => {
   const sized = { width: 100, height: 100, margin: ZERO, animate: false, legend: false };
   const charts: [Component, Record<string, unknown>][] = [
@@ -532,6 +571,37 @@ test('table reaches the chart as a LineChart prop', async () => {
   expect(r.el.querySelector('button[aria-expanded]')).toBeNull();
 });
 
+test('group reaches the chart as a BarChart prop, and a change of group re-lays the stacks', async () => {
+  const group = ref<Record<string, string>>({ p: 'one', q: 'two' });
+  const r = mount(BarChart, () => ({
+    data: [{ c: 'a', p: 2, q: 2 }],
+    x: 'c',
+    y: ['p', 'q'],
+    stack: true,
+    group: group.value,
+    colors: ['#ff0000', '#0000ff'],
+    width: 100,
+    height: 100,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    animate: false,
+    legend: false,
+    grid: false,
+    xAxis: false,
+    yAxis: { domain: [0, 4] },
+  }));
+  expect([pixel(r.el, 30, 80), pixel(r.el, 70, 80), pixel(r.el, 70, 20)[3]]).toEqual([
+    [255, 0, 0, 255],
+    [0, 0, 255, 255],
+    0,
+  ]);
+  group.value = { p: 'one', q: 'one' };
+  await nextTick();
+  expect([pixel(r.el, 70, 80), pixel(r.el, 70, 20)]).toEqual([
+    [255, 0, 0, 255],
+    [0, 0, 255, 255],
+  ]);
+});
+
 test('horizontal reaches the chart as a BarChart prop, and false stands the bars up again', async () => {
   const horizontal = ref<unknown>('');
   const help = 'Up and down arrows step through the rows.';
@@ -574,6 +644,90 @@ test('text reaches the chart as a BarChart prop: a bare attribute is true, a fun
   text.value = undefined;
   await nextTick();
   expect(r.el.textContent).not.toContain('3');
+});
+
+test('text reaches the chart as a SankeyChart prop: left out it writes the names, false none, and a mode the values', async () => {
+  const text = ref<unknown>(undefined);
+  const r = mount(SankeyChart, () => ({
+    data: [{ from: 'In', to: 'Out', n: 1234 }],
+    width: 300,
+    height: 200,
+    animate: false,
+    text: text.value,
+  }));
+  expect(r.el.textContent).toContain('In');
+  text.value = false;
+  await nextTick();
+  expect(r.el.textContent).not.toContain('In');
+  text.value = 'value';
+  await nextTick();
+  expect(r.el.textContent).toContain('1,234');
+  text.value = ({ share }: { share: number }) => `s=${share}`;
+  await nextTick();
+  expect(r.el.textContent).toContain('s=1');
+});
+
+test('order reaches the chart as a SankeyChart prop and re-lays its column', async () => {
+  const order = ref<string[] | undefined>(undefined);
+  const r = mount(SankeyChart, () => ({
+    data: [
+      { from: 'In', to: 'A', n: 1 },
+      { from: 'In', to: 'B', n: 1 },
+    ],
+    width: 300,
+    height: 200,
+    animate: false,
+    order: order.value,
+  }));
+  const second = () =>
+    [...r.el.querySelectorAll('div')]
+      .filter(d => d.textContent === 'A' || d.textContent === 'B')
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map(d => d.textContent);
+  expect(second()).toEqual(['A', 'B']);
+  order.value = ['B'];
+  await nextTick();
+  expect(second()).toEqual(['B', 'A']);
+});
+
+test('labels reaches the chart as a SankeyChart prop and renames its nodes', async () => {
+  const labels = ref<Record<string, string> | undefined>(undefined);
+  const r = mount(SankeyChart, () => ({
+    data: [{ from: 'in', to: 'out', n: 1 }],
+    width: 300,
+    height: 200,
+    animate: false,
+    labels: labels.value,
+  }));
+  const written = () =>
+    [...r.el.querySelectorAll('div')]
+      .filter(d => d.style.whiteSpace === 'nowrap' && d.style.textAlign === 'center')
+      .map(d => d.textContent);
+  expect(written()).toEqual(['in', 'out']);
+  labels.value = { in: 'In', out: 'Out' };
+  await nextTick();
+  expect(written()).toEqual(['In', 'Out']);
+});
+
+test("text reaches the chart as a PieChart prop: a bare attribute is true, and 'outside' writes the names", async () => {
+  const text = ref<unknown>(undefined);
+  const r = mount(PieChart, () => ({
+    data: [
+      ['Yes', 1],
+      ['No', 7],
+    ],
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false,
+    text: text.value,
+  }));
+  expect(r.el.textContent).toContain('88%');
+  expect(r.el.textContent).not.toContain('Yes');
+  text.value = 'outside';
+  await nextTick();
+  expect(r.el.textContent).toContain('Yes');
+  expect(r.el.textContent).toContain('88%');
 });
 
 test("an axis label reaches the chart, and false hides the title a series' label gives", async () => {
@@ -1979,6 +2133,34 @@ test('a hovered dot shows the slot tooltip at its anchor until the pointer leave
   );
   await point(line.el, 103, 52);
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
+});
+
+test('a LineChart and a ComboChart given hit give the slot the row of their line under the pointer', async () => {
+  const data = rows(() => 0.5);
+  const hit = ref(false);
+  const charts = [
+    slotted(
+      LineChart,
+      () => ({ data, ...size, ...look, hit: hit.value }),
+      () => ({ default: marked }),
+    ),
+    slotted(
+      ComboChart,
+      () => ({ data, x: 'x', lines: 'a', ...size, ...look, hit: hit.value }),
+      () => ({ default: marked }),
+    ),
+  ];
+  await nextTick();
+  for (const { el } of charts) {
+    await point(el, 103, 52);
+    expect(el.querySelector('u')!.textContent).toBe('[103,52,false]');
+  }
+  hit.value = true;
+  await nextTick();
+  for (const { el } of charts) {
+    await point(el, 104, 52);
+    expect(el.querySelector('u')!.textContent).toBe('[104,52,true]');
+  }
 });
 
 test('a hit given to the slot names its row in data, counted with a row the chart drops', async () => {

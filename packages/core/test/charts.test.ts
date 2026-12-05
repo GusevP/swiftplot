@@ -43,7 +43,7 @@ import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
-import { make } from '../src/scales/time.js';
+import { calendar } from '../src/zone.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
@@ -92,6 +92,7 @@ import {
   entriesOf,
   host,
   hover,
+  leaderRuns,
   middleOf,
   nextFrame,
   pixel,
@@ -330,12 +331,18 @@ test('other date-like strings are text; impossible dates are missing', () => {
   expect(source({ t: ['a', '2026-11-22'] }).column('t')).toMatchObject({ kind: 'text', categories: ['a'] });
 });
 
-test('the column cache is per field and zone', () => {
+test('the column cache is per field and keeps dates for the last zone only, numbers and text for every zone', () => {
   const s = source({ t: ['2026-11-22'], n: [1] });
   expect(s.column('t').values).toBe(s.column('t', { utc: true }).values);
   expect(s.column('t', { utc: false }).values).toBe(s.column('t', { utc: false }).values);
   expect(s.column('t', { utc: false }).values).not.toBe(s.column('t').values);
   expect(s.column('n', { utc: false }).values).toBe(s.column('n').values);
+  const zones = ['Europe/Paris', 'Asia/Tokyo', 'America/New_York'].map(timeZone => ({ timeZone }));
+  const first = s.column('t', zones[0]).values;
+  const n = s.column('n', zones[0]).values;
+  for (const zone of zones) expect(s.column('t', zone).values).toBe(s.column('t', zone).values);
+  expect(s.column('t', zones[0]).values).not.toBe(first);
+  expect(s.column('n', zones[2]).values).toBe(n);
 });
 
 test('columns are read lazily and cached', () => {
@@ -880,18 +887,18 @@ test('the number format groups thousands and keeps at most two decimals', () => 
   expect(formatNumber(12)).toBe('12');
 });
 
-test('the time title is a date when every x is at midnight in the zone, else a date and time', () => {
+test('the time title is a date when the rows are a day apart or one, else a date and time', () => {
   const utcDay = Date.UTC(2026, 10, 22);
   const utcTen = Date.UTC(2026, 10, 22, 10);
   expect(timeTitle([[utcDay, NaN, utcDay + 864e5]], true)(utcDay)).toBe('2026-11-22');
   expect(timeTitle([[utcDay, utcTen]], true)(utcTen)).toBe('2026-11-22 10:00');
-  expect(timeTitle([[utcDay]], false)(utcDay)).toBe('2026-11-21 19:00');
+  expect(timeTitle([[utcDay]], false)(utcDay)).toBe('2026-11-21');
   expect(timeTitle([[utcDay], [utcTen]], true)(utcTen)).toBe('2026-11-22 10:00');
   const localDay = new Date(2026, 10, 22).getTime();
   const localTen = new Date(2026, 10, 22, 10).getTime();
   expect(timeTitle([[localDay]], false)(localDay)).toBe('2026-11-22');
   expect(timeTitle([[localDay, localTen]], false)(localTen)).toBe('2026-11-22 10:00');
-  expect(timeTitle([[localDay]], true)(localDay)).toBe('2026-11-22 05:00');
+  expect(timeTitle([[localDay]], true)(localDay)).toBe('2026-11-22');
   const lmtDay = new Date(1850, 0, 1).getTime();
   expect(timeTitle([[lmtDay]], false)(lmtDay)).toBe('1850-01-01');
   const farDay = new Date(10000, 0, 1).getTime();
@@ -906,6 +913,36 @@ test('the time title is a date when every x is at midnight in the zone, else a d
     '2026-11-01 01:30:01 UTC-04:00',
     '2026-11-01 01:30:00 UTC-05:00',
   ]);
+  // Paris kept local mean time, UTC+00:09:21, until 1911: the minutes of the wall clock are not those of UTC.
+  const paris = (ts: number[]) => ts.map(timeTitle([ts], 'Europe/Paris', true));
+  const lmt = Date.UTC(1900, 0, 1);
+  expect(paris([lmt + 59e3, lmt + 61e3])).toEqual(['1900-01-01 00:10:20', '1900-01-01 00:10:22']);
+  expect(paris([lmt + 30e3, lmt + 45e3])).toEqual(['1900-01-01 00:09', '1900-01-01 00:10']);
+});
+
+test('the time title reads no rows when the unit settles it, and stops at the first two that are not daily', () => {
+  const hourly = (n: number) => {
+    const col = { reads: 0, length: n } as { reads: number; length: number; [i: number]: number };
+    const start = Date.UTC(2026, 10, 22);
+    return new Proxy(col, {
+      get: (c, k) =>
+        typeof k === 'string' && /^\d+$/.test(k) ? (c.reads++, start + Number(k) * 36e5) : c[k as 'length'],
+    });
+  };
+  const at = Date.UTC(2026, 10, 22, 10);
+  let col = hourly(1e4);
+  expect(timeTitle([col], true, false, undefined, 'hour')(at)).toBe('2026-11-22 10:00');
+  expect(timeTitle([col], true, false, undefined, 'day')(at)).toBe('2026-11-22');
+  expect(timeTitle([col], 'Europe/Paris', true, undefined, 'month')(at)).toBe('2026-11-22');
+  expect(col.reads).toBe(0);
+  expect(timeTitle([col], true)(at)).toBe('2026-11-22 10:00');
+  expect(col.reads).toBeLessThan(10);
+  col = hourly(3);
+  expect(timeTitle([col], 'Europe/Paris', true, undefined, 'hour')(at)).toBe('2026-11-22 11:00');
+  expect(col.reads).toBeGreaterThanOrEqual(3);
+  const days = [Date.UTC(2026, 10, 22), Date.UTC(2026, 10, 22), NaN, Date.UTC(2026, 10, 23)];
+  expect(timeTitle([days], true)(days[0]!)).toBe('2026-11-22');
+  expect(timeTitle([[], []], true)(days[0]!)).toBe('2026-11-22');
 });
 
 test('the band title rounds to the nearest category and clamps to the ends', () => {
@@ -2307,6 +2344,190 @@ test('barChart draws two y side by side within each category, and stack: true st
   barChart.spec({ data, curve: 'step' });
 });
 
+const GREEN = '#00ff00';
+const YELLOW = '#ffff00';
+const GROUPS = [{ c: 'a', p: 1, q: 2, r: 3, s: 1 }];
+const BARE = {
+  ...BOX,
+  xAxis: false as const,
+  yAxis: { domain: [0, 4] as [number, number] },
+  grid: false,
+  legend: false,
+};
+const stacksOf = (o: Options) => o.marks.map(m => [m.label, barOptions(m).stack, barOptions(m).dodge]);
+
+test('barChart group stands the stacks of its groups side by side, by series id or by a field with series', () => {
+  const wide = { data: GROUPS, x: 'c', y: ['p', 'q', 'r', 's'], stack: true } as const;
+  const el = host();
+  barChart(el, {
+    ...wide,
+    ...BARE,
+    colors: [RED, BLUE, GREEN, YELLOW],
+    group: { p: 'one', q: 'one', r: 'two', s: 'two' },
+  });
+  expect([
+    tallShare(el, 30, RED),
+    tallShare(el, 30, BLUE),
+    tallShare(el, 70, GREEN),
+    tallShare(el, 70, YELLOW),
+  ]).toEqual([0.25, 0.5, 0.75, 0.25]);
+  expect([tallShare(el, 30, GREEN), tallShare(el, 70, BLUE), tallShare(el, 5, RED)]).toEqual([0, 0, 0]);
+  hover(el, 30, 50);
+  expect(tipRows(el)).toEqual(['a · q: 2']);
+  hover(el, 70, 10);
+  expect(tipRows(el)).toEqual(['a · s: 1']);
+
+  expect(stacksOf(barChart.spec({ ...wide, group: { p: 'one', r: 'one', constructor: 'two' } }))).toEqual([
+    ['p', 'group:one', 'dodge'],
+    ['q', 'series:q', 'dodge'],
+    ['r', 'group:one', 'dodge'],
+    ['s', 'series:s', 'dodge'],
+  ]);
+  expect(stacksOf(barChart.spec(wide))).toEqual(['p', 'q', 'r', 's'].map(id => [id, 'stack', undefined]));
+
+  const long = [
+    { c: 'a', s: 'p', g: 'one', v: 1 },
+    { c: 'a', s: 'q', g: 'one', v: 2 },
+    { c: 'b', s: 'r', g: 'two', v: 3 },
+    { c: 'b', s: 'q', g: 'one', v: 2 },
+    { c: 'a', s: 'n', g: null, v: 1 },
+  ];
+  const byField = barChart.spec({ data: long, x: 'c', y: 'v', series: 's', group: 'g', stack: true });
+  expect(stacksOf(byField)).toEqual([
+    ['p', 'group:one', 'dodge'],
+    ['q', 'group:one', 'dodge'],
+    ['r', 'group:two', 'dodge'],
+    ['n', 'series:n', 'dodge'],
+  ]);
+  expect(
+    stacksOf(
+      barChart.spec({ data: long, x: 'c', y: 'v', series: 's', group: { r: 'one', n: 'one' }, stack: true }),
+    ),
+  ).toEqual([
+    ['p', 'series:p', 'dodge'],
+    ['q', 'series:q', 'dodge'],
+    ['r', 'group:one', 'dodge'],
+    ['n', 'group:one', 'dodge'],
+  ]);
+
+  const listed = host();
+  barChart(listed, { ...wide, ...BOX, width: 400, group: { p: 'one', q: 'one', r: 'two', s: 'two' } });
+  expect(entriesOf(listed).map(e => e.textContent)).toEqual(['p', 'q', 'r', 's']);
+});
+
+test('barChart group lies down with horizontal, the tooltip naming the member', () => {
+  const el = host();
+  barChart(el, {
+    data: GROUPS,
+    x: 'c',
+    y: ['p', 'q', 'r', 's'],
+    stack: true,
+    group: { p: 'one', q: 'one', r: 'two', s: 'two' },
+    horizontal: true,
+    ...BOX,
+    legend: false,
+    grid: false,
+    yAxis: false,
+    xAxis: { domain: [0, 4] },
+    colors: [RED, BLUE, GREEN, YELLOW],
+  });
+  hover(el, 50, 30);
+  expect(tipRows(el)).toEqual(['a · q: 2']);
+  hover(el, 90, 70);
+  expect(tipRows(el)).toEqual(['a · s: 1']);
+});
+
+test('barChart group throws without stack, as a field without series, with errorBars, color or y2, and for a series in two groups, on build and on update', () => {
+  const rows = [
+    { c: 'a', s: 'p', g: 'one', v: 1, w: 2, low: 0, high: 2, ink: RED },
+    { c: 'b', s: 'p', g: 'two', v: 1, w: 2, low: 0, high: 2, ink: RED },
+  ];
+  const wide = rows.map(({ c, v, w, low, high }) => ({ c, v, w, low, high }));
+  const ok = { data: wide, x: 'c', y: 'v', stack: true, group: { v: 'one' } } as const;
+  const faults: [Record<string, unknown>, RegExp][] = [
+    [{ stack: undefined }, /^barChart: group needs stack: true\. Pass stack: true, or leave out group\.$/],
+    [
+      { group: 'g' },
+      /^barChart: group as a field needs series\. Pass group as an object by series id, or series\.$/,
+    ],
+    [
+      { errorBars: { low: 'low', high: 'high' } },
+      /^barChart: group does not apply with errorBars\. Leave out group or errorBars\.$/,
+    ],
+    [{ color: 'ink' }, /^barChart: group does not apply with color\. Leave out group or color\.$/],
+    [{ y2: 'w' }, /^barChart: group does not apply with y2\. Leave out group or y2\.$/],
+    [
+      { data: rows, series: 's', group: 'g' },
+      /^barChart: series "p" is in two groups, "one" and "two"\. The fields are .*\. Pass group as a field with one value per series\.$/,
+    ],
+  ];
+  for (const [change, error] of faults) {
+    expect(() => barChart.spec({ ...ok, ...change } as never)).toThrow(error);
+    if (!('series' in change))
+      expect(() => barChart.spec({ ...ok, data: null, ...change } as never)).toThrow(error);
+  }
+  expect(() => barChart.spec(ok)).not.toThrow();
+  expect(() =>
+    barChart.spec({ ...ok, data: rows.slice(0, 1), series: 's', group: 'g' } as never),
+  ).not.toThrow();
+
+  const el = host();
+  const chart = barChart(el, { ...ok, ...BOX });
+  onTestFinished(() => chart.destroy());
+  const before = drawn(el);
+  for (const [change, error] of faults) {
+    expect(() => chart.update(change as never)).toThrow(error);
+    expect(drawn(el)).toBe(before);
+  }
+  chart.update({ y: ['v', 'w'], group: { v: 'one', w: 'two' } });
+  expect(drawn(el)).not.toBe(before);
+});
+
+test('comboChart bars take group; it throws without stack and with y2Bars', () => {
+  const data = [{ c: 'a', p: 1, q: 2, r: 3, l: 1 }];
+  const props = {
+    data,
+    x: 'c',
+    bars: ['p', 'q', 'r'],
+    lines: 'l',
+    stack: true,
+    group: { p: 'one', q: 'two', r: 'one' },
+  } as const;
+  expect(stacksOf(comboChart.spec(props)).filter(([, stack]) => stack)).toEqual([
+    ['p', 'group:one', 'dodge'],
+    ['q', 'group:two', 'dodge'],
+    ['r', 'group:one', 'dodge'],
+  ]);
+  expect(() => comboChart.spec({ ...props, stack: false })).toThrow(/^comboChart: group needs stack: true\./);
+  expect(() => comboChart.spec({ ...props, bars: ['p', 'q'], y2Bars: 'r' })).toThrow(
+    /^comboChart: group does not apply with y2Bars\. Leave out group or y2Bars\.$/,
+  );
+  expect(() => comboChart.spec({ ...props, group: 'c' } as never)).toThrow(
+    /^comboChart: group as a field needs series\. Pass group as an object by series id\.$/,
+  );
+  expect(() => comboChart.spec({ ...props, bars: ['p', 'q'], y2Lines: 'r' })).not.toThrow();
+});
+
+test('barChart group: an equal copy sends nothing, and a change re-lays the bars', () => {
+  const props = () =>
+    ({
+      data: GROUPS,
+      x: 'c',
+      y: ['p', 'q', 'r', 's'],
+      stack: true,
+      group: { p: 'one', q: 'one', r: 'two', s: 'two' },
+    }) as const;
+  const el = host();
+  const c = barChart(el, { ...BARE, ...props(), colors: [RED, BLUE, GREEN, YELLOW] });
+  const update = vi.spyOn(c.chart, 'update');
+  c.update(props());
+  expect(update).not.toHaveBeenCalled();
+  c.update({ group: { p: 'one', q: 'two', r: 'two', s: 'two' } });
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(Object.keys(update.mock.calls[0]![0])).toEqual(['marks']);
+  expect([tallShare(el, 30, RED), tallShare(el, 70, BLUE)]).toEqual([0.25, 0.5]);
+});
+
 test('barChart wide data: one category per row in row order, labelled with the ISO date or the number', () => {
   const categories = (o: Options) => (o.x as BandAxis).categories;
   const dated = barChart.spec({
@@ -2450,6 +2671,36 @@ test('scatterChart draws a dot of radius 4 at each row in row order, both axes l
     expect(isRed(el, x + 5, y)).toBe(false);
   }
   expect(isRed(el, 30, 70)).toBe(false);
+});
+
+test('scatterChart and plot() with dots() fit the same margins to dots at the corners', () => {
+  const data = [0, 10].flatMap(x => [0, 10].map(y => ({ x, y })));
+  const margins = (draw: (el: HTMLElement, onLayout: (l: Layout) => void) => unknown) => {
+    const onLayout = vi.fn<(l: Layout) => void>();
+    draw(host(), onLayout);
+    return onLayout.mock.lastCall![0].margin;
+  };
+  const props = {
+    data,
+    x: 'x',
+    y: 'y',
+    r: 32,
+    ...BOX,
+    ...DOMAINS,
+    margin: undefined,
+    legend: false,
+  } as const;
+  const easy = margins((el, onLayout) => scatterChart(el, { ...props, onLayout }));
+  const spec = scatterChart.spec(props);
+  const own = margins((el, onLayout) =>
+    plot(el, {
+      ...spec,
+      onLayout,
+      marks: [dots({ x: [0, 0, 10, 10], y: [0, 10, 0, 10], r: [32, 32, 32, 32], color: RED })],
+    }),
+  );
+  expect(own).toEqual(easy);
+  expect(Math.min(easy.top, easy.right, easy.bottom, easy.left)).toBeGreaterThanOrEqual(32);
 });
 
 test('scatterChart r: a number, a field or an accessor, per group with series; the constant column is kept', () => {
@@ -2852,7 +3103,7 @@ test('scatterChart errorBars lie down along x with a text y or axis x, and only 
   ).toThrow(/^lineChart: errorBars.axis applies to scatterChart only/);
 });
 
-test("scatterChart shape 'tick' draws ticks r long that answer no tooltip, and an update switches the shape", () => {
+test("scatterChart shape 'tick' draws ticks r long that answer the tooltip, and an update switches the shape", () => {
   const props = {
     data: DELIVERIES,
     x: 'minutes' as const,
@@ -2878,14 +3129,330 @@ test("scatterChart shape 'tick' draws ticks r long that answer no tooltip, and a
   expect(tipRows(el)).toEqual(['courier: 2, North']);
   expect(isRed(el, 26, 75)).toBe(true);
   c.update({ shape: 'tick' });
-  hover(el, 20, 75);
+  hover(el, 35, 45);
   expect(tipOf(el)()).toBe(false);
+  hover(el, 20, 82);
+  expect(tipOf(el)()).toBe(true);
+  expect(tipRows(el)).toEqual(['courier: 2, North']);
   expect(isRed(el, 26, 75)).toBe(false);
   const inked = (y: number) => [19, 20].some(x => pixel(el, x, y)[3]! > 0);
   expect([67, 75, 83].map(inked)).toEqual([true, true, true]);
   expect([61, 88].map(inked)).toEqual([false, false]);
   c.update({ r: 4 });
   expect([67, 75, 83].map(inked)).toEqual([false, true, false]);
+});
+
+const tipColors = (el: HTMLElement) =>
+  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.querySelectorAll('div')].map(
+    d => d.style.color,
+  );
+const TEN = { yAxis: { domain: [0, 10] as [number, number] } };
+const lastHit = (spy: { mock: { lastCall?: unknown[] } }) => (spy.mock.lastCall![0] as Hover | null)?.hit;
+
+test("scatterChart shape 'tick' answers onHover and onClick with the row's source", () => {
+  const [onHover, onClick] = [vi.fn(), vi.fn()];
+  const el = host();
+  scatterChart(el, {
+    data: DELIVERIES,
+    x: 'minutes',
+    y: 'courier',
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    shape: 'tick',
+    onHover,
+    onClick,
+  });
+  hover(el, 21, 75);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, distance: 1 });
+  click(el, 49, 77);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 2, source: 2 });
+  hover(el, 35, 45);
+  expect(lastHit(onHover)).toBeNull();
+});
+
+test('errorBars on a scatter answer with the tooltip, the colour and the source their point has, by the series label', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: spans,
+    x: 'dose',
+    y: { field: 'mean', label: 'Mean' },
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    colors: [RED],
+    onHover,
+  });
+  hover(el, 50, 30);
+  const [text, color] = [tipRows(el), tipColors(el)];
+  expect(text).toEqual(['Mean: some, 7']);
+  hover(el, 50, 45);
+  expect([tipRows(el), tipColors(el)]).toEqual([text, color]);
+  const hit = lastHit(onHover)!;
+  expect(hit).toMatchObject({ row: 1, source: 1, y: 7, mark: { type: 'errorBars' } });
+  expect(hit).not.toHaveProperty('value');
+});
+
+test('errorBars lying on a scatter with a text y or a log y answer x as the observation, as their point', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: spans,
+    x: 'mean',
+    y: 'dose',
+    errorBars: SPREAD,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    onHover,
+  });
+  hover(el, 70, 50);
+  const text = tipRows(el);
+  expect(text).toEqual(['dose: 7, some']);
+  hover(el, 55, 50);
+  expect(tipRows(el)).toEqual(text);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, x: 7, mark: { type: 'errorBars' } });
+  expect(lastHit(onHover)).not.toHaveProperty('value');
+
+  const logged = host();
+  scatterChart(logged, {
+    data: spans,
+    x: 'mean',
+    y: 'high',
+    errorBars: { low: 'low', high: 'high', axis: 'x' },
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    yAxis: { scale: 'log', domain: [1, 10] },
+    onHover,
+  });
+  hover(logged, 70, 10);
+  const dot = tipRows(logged);
+  expect(dot).toEqual(['high: 7, 8']);
+  hover(logged, 55, 10);
+  expect(tipRows(logged)).toEqual(dot);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, x: 7, mark: { type: 'errorBars' } });
+});
+
+test('errorBars on dodged bars answer with the tooltip and colour of their bar, y the observation, and the source', () => {
+  const onHover = vi.fn();
+  const el = host();
+  barChart(el, {
+    data: [
+      { q: 'one', s: 'a', v: 7, low: 5, high: 8 },
+      { q: 'one', s: 'b', v: 4, low: 2, high: 6 },
+    ],
+    y: 'v',
+    series: 's',
+    x: 'q',
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    legend: false,
+    colors: [RED, BLUE],
+    onHover,
+  });
+  hover(el, 30, 60);
+  const [text, color] = [tipRows(el), tipColors(el)];
+  expect(text).toEqual(['one · a: 7']);
+  hover(el, 30, 25);
+  expect([tipRows(el), tipColors(el)]).toEqual([text, color]);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 7, mark: { type: 'errorBars' } });
+  expect(lastHit(onHover)).not.toHaveProperty('value');
+});
+
+test("a bar coloured by color keeps its row's colour in the tooltip over its cap, and a row with no value answers at the middle of its ends", () => {
+  const onHover = vi.fn();
+  const el = host();
+  barChart(el, {
+    data: [
+      { c: 'a', v: null, low: 2, high: 6, ink: RED },
+      { c: 'b', v: 5, low: 4, high: 9, ink: '#00ff00' },
+    ],
+    x: 'c',
+    y: 'v',
+    color: 'ink',
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    onHover,
+  });
+  hover(el, 77, 10);
+  expect(tipColors(el)).toEqual(['rgb(0, 255, 0)']);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'errorBars' } });
+  hover(el, 25, 60);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 4, mark: { type: 'errorBars' } });
+  expect(tipRows(el)).toEqual(['a · v: –']);
+});
+
+test('on a log y, an error bar with no value answers at the middle of its ends as written', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: [{ x: 5, mean: null, low: 1, high: 9 }],
+    x: 'x',
+    y: 'mean',
+    errorBars: SPREAD,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    yAxis: { scale: 'log', domain: [1, 10] },
+    onHover,
+  });
+  hover(el, 50, 50);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'errorBars' } });
+  expect(lastHit(onHover)!.y).toBeCloseTo(5, 9);
+  expect(tipRows(el)).toEqual(['mean: 5, –']);
+});
+
+test('on a log y, an error bar over a value the axis cannot plot shows its value as a gap', () => {
+  for (const mean of [0, -3]) {
+    const onHover = vi.fn();
+    const el = host();
+    scatterChart(el, {
+      data: [{ x: 5, mean, low: 1, high: 9 }],
+      x: 'x',
+      y: 'mean',
+      errorBars: SPREAD,
+      ...BOX,
+      xAxis: { domain: [0, 10] },
+      yAxis: { scale: 'log', domain: [1, 10] },
+      onHover,
+    });
+    hover(el, 50, 50);
+    expect(lastHit(onHover)!.y).toBeCloseTo(5, 9);
+    expect(tipRows(el)).toEqual(['mean: 5, –']);
+  }
+});
+
+test('an error bar with no value between ends near the largest double answers at their middle, not Infinity', () => {
+  const onHover = vi.fn();
+  const el = host();
+  scatterChart(el, {
+    data: [{ x: 5, mean: null, low: 1e308, high: 1.6e308 }],
+    x: 'x',
+    y: 'mean',
+    errorBars: SPREAD,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    yAxis: { scale: 'log', domain: [1e308, 1.7e308] },
+    onHover,
+  });
+  hover(el, 50, 50);
+  expect(lastHit(onHover)!.y / 1.3e308).toBeCloseTo(1, 9);
+});
+
+test("a lineChart's error bar gives onHover its row and leaves the x-mode tooltip and the focus as they were", () => {
+  const onHover = vi.fn();
+  const data = [0, 1, 2].flatMap(t => [
+    { t, s: 'a', v: 2, low: 1, high: 5.5 },
+    { t, s: 'b', v: 9.5, low: null, high: null },
+  ]);
+  const shown = (errorBars?: typeof SPREAD) => {
+    const el = host();
+    lineChart(el, {
+      data,
+      x: 't',
+      y: 'v',
+      series: 's',
+      errorBars,
+      ...BOX,
+      ...TEN,
+      xAxis: { domain: [0, 2] },
+      colors: [RED, BLUE],
+      legend: false,
+      onHover,
+    });
+    hover(el, 52, 45);
+    return { tip: tipRows(el), b: pixel(el, 10, 5) };
+  };
+  const plain = shown();
+  expect(lastHit(onHover)).toBeNull();
+  expect(shown(SPREAD)).toEqual(plain);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2, y: 2, mark: { type: 'errorBars' } });
+});
+
+test("a red line's error bars are still red, and a bar chart's take the text colour", () => {
+  const el = host();
+  lineChart(el, {
+    data: spans,
+    y: 'mean',
+    errorBars: { ...SPREAD, width: 2 },
+    colors: [RED],
+    ...BOX,
+    ...TEN,
+  });
+  expect(isRed(el, 50, 45)).toBe(true);
+  const spec = barChart.spec({ data: spans, errorBars: SPREAD, colors: [RED] });
+  expect(spec.marks[1]!.color).toBe(light.text);
+});
+
+test('on one series, a pointer on the stem inside a bar or dot dims the other rows as over its body', () => {
+  const bars = host();
+  barChart(bars, { data: spans, errorBars: SPREAD, ...BOX, ...TEN });
+  const lit = pixel(bars, 16, 80);
+  hover(bars, 55, 70);
+  const body = pixel(bars, 16, 80);
+  expect(body).not.toEqual(lit);
+  hover(bars, 50, 40);
+  expect(pixel(bars, 16, 80)).toEqual(body);
+
+  const dotted = host();
+  scatterChart(dotted, { data: spans, x: 'dose', r: 10, errorBars: SPREAD, ...BOX, ...TEN });
+  const full = pixel(dotted, 12, 50);
+  hover(dotted, 56, 30);
+  const dot = pixel(dotted, 12, 50);
+  expect(dot).not.toEqual(full);
+  hover(dotted, 50, 36);
+  expect(pixel(dotted, 12, 50)).toEqual(dot);
+});
+
+test("a pointer on dot A's stem, nearer to dot B of another series, names A and dims B", () => {
+  const el = host();
+  scatterChart(el, {
+    data: [
+      { x: 5, y: 5, s: 'a', low: 1, high: 9 },
+      { x: 6.2, y: 2.5, s: 'b', low: null, high: null },
+    ],
+    x: 'x',
+    y: 'y',
+    series: 's',
+    errorBars: SPREAD,
+    ...BOX,
+    ...TEN,
+    xAxis: { domain: [0, 10] },
+    colors: [RED, BLUE],
+    legend: false,
+  });
+  const b = pixel(el, 62, 75);
+  expect(b).toEqual([0, 0, 255, 255]);
+  hover(el, 50, 75);
+  expect(tipRows(el)).toEqual(['a: 5, 5']);
+  expect(pixel(el, 62, 75)).not.toEqual(b);
+});
+
+test('a dashed line and a shaped scatter with errorBars keep their legend swatch; the table and keys read the rows they did', async () => {
+  const swatch = (chart: typeof lineChart | typeof scatterChart, props: object) => {
+    const el = host();
+    const data = ['a', 'b'].flatMap(s => spans.map(r => ({ ...r, s })));
+    (chart as unknown as Loose)(el, { data, series: 's', ...A11Y_BOX, ...props });
+    return entriesOf(el)[0]!.innerHTML;
+  };
+  for (const [chart, props] of [
+    [lineChart, { y: 'mean', dash: [4, 4] }],
+    [scatterChart, { x: 'dose', shape: 'star' }],
+  ] as const)
+    expect(swatch(chart, { ...props, errorBars: SPREAD })).toBe(swatch(chart, props));
+
+  const read = async (errorBars?: typeof SPREAD) => {
+    const el = host();
+    lineChart(el, { data: spans, y: 'mean', errorBars, table: true, ...A11Y_BOX });
+    viewData(el).click();
+    const table = dataOf(el);
+    groupOf(el).focus();
+    await keys('{Home}');
+    const first = said(el);
+    await keys('{ArrowRight}');
+    return [table, first, said(el)];
+  };
+  expect(await read(SPREAD)).toEqual(await read());
 });
 
 test('types: errorBars check field names, and alpha and ring are for scatter', () => {
@@ -4387,6 +4954,130 @@ test('pieChart passes stroke and strokeWidth to its slices; a negative strokeWid
   expect(() => empty.update({ strokeWidth: Infinity })).toThrow('strokeWidth takes 0 or more');
 });
 
+const leadersIn = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'));
+const textsIn = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('div')]
+    .filter(d => !d.children.length && d.style.lineHeight && d.textContent)
+    .map(d => d.textContent);
+const square = { width: 300, height: 300, margin: ZERO, animate: false, legend: false } as const;
+const pieLaid = (props: Record<string, unknown>) => {
+  const el = host();
+  let layout!: Layout;
+  const chart = pieChart(el, { ...square, ...props, onLayout: (l: Layout) => (layout = l) } as never);
+  return { el, chart, circle: () => [layout.cx, layout.cy, layout.r], layout: () => layout };
+};
+
+test("pieChart's text: 'outside' names both slices of a binary pie outside with leaders, the outline-only one too, the shares inside", () => {
+  const { el, circle } = pieLaid({
+    data: [
+      ['Yes', 1],
+      ['No', 7],
+    ],
+    text: 'outside',
+    colors: ['none', '#1f77b4'],
+    stroke: '#444',
+    width: 400,
+  });
+  const [cx, cy, r] = circle() as number[];
+  expect(textsIn(el)).toEqual(['88%', 'No', '13%', 'Yes']);
+  expect(leadersIn(el)).toHaveLength(2);
+  for (const d of el.querySelectorAll<HTMLElement>('div')) {
+    if (d.children.length || !d.style.lineHeight || !d.textContent) continue;
+    const [l, t, w] = [d.style.left, d.style.top, d.style.width].map(parseFloat) as [number, number, number];
+    const far = Math.hypot(l + w / 2 - cx!, t + 8 - cy!);
+    expect(d.textContent!.endsWith('%') ? far < r! : far > r!, d.textContent!).toBe(true);
+  }
+});
+
+test("pieChart's circle gives up the widest label outside on each side, and is as on 0.9.1 with none outside", () => {
+  const two = (a: string, b: string) => [
+    [a, 1],
+    [b, 1],
+  ];
+  expect(pieLaid({ data: two('a', 'b') }).circle()).toEqual([150, 150, 150]);
+  expect(pieLaid({ data: two('a', 'b'), margin: undefined }).circle()).toEqual([150, 150, 142]);
+  const { el, circle } = pieLaid({ data: two('Yes', 'No'), text: 'outside' });
+  const width = (text: string) =>
+    parseFloat([...el.querySelectorAll('div')].find(d => d.textContent === text)!.style.width);
+  const [left, right] = [width('No') + 18, width('Yes') + 18];
+  const [cx, cy, r] = circle() as number[];
+  expect(r).toBeCloseTo((300 - left - right) / 2, 4);
+  expect(cx).toBeCloseTo(left + (300 - left - right) / 2, 4);
+  expect(cy).toBe(150);
+});
+
+test('pieChart keeps a given margin, and a label outside that then leaves the chart drops with its leader', () => {
+  const margin = { top: -150, right: 0, bottom: 0, left: 0 };
+  const { el, layout } = pieLaid({
+    data: [
+      ['first', 1],
+      ['most', 98],
+      ['last', 1],
+    ],
+    text: 'outside',
+    margin,
+  });
+  expect(layout().margin).toEqual(margin);
+  expect(textsIn(el).filter(t => !t!.endsWith('%'))).toEqual(['most']);
+  expect(leaderRuns(el)).toHaveLength(1);
+});
+
+test("pieChart fits a donut's centre against the circle that labels outside leave", () => {
+  const props = {
+    data: [
+      ['Yes', 1],
+      ['No', 1],
+    ],
+    inner: 0.25,
+    center: { value: '1', caption: 'c' },
+    width: 200,
+    height: 200,
+  } as const;
+  expect(textsIn(pieLaid(props).el)).toContain('c');
+  const outside = pieLaid({ ...props, text: 'outside' });
+  expect(leadersIn(outside.el)).toHaveLength(2);
+  expect(textsIn(outside.el)).not.toContain('c');
+});
+
+test('an update of pieChart that lets its last label outside fit inside grows the circle back', () => {
+  const { el, chart, circle } = pieLaid({
+    data: [
+      ['a', 98],
+      ['b', 2],
+    ],
+  });
+  expect(circle()[2]).toBeLessThan(150);
+  expect(leadersIn(el)).toHaveLength(1);
+  chart.update({
+    data: [
+      ['a', 1],
+      ['b', 1],
+    ],
+  });
+  expect(circle()).toEqual([150, 150, 150]);
+  expect(leadersIn(el)).toHaveLength(0);
+});
+
+test('pieChart refuses another string as text, at build and at update, and keeps its chart', () => {
+  const message = `pieChart: text takes true, false or 'outside', not "inside"`;
+  const props = { data: visits(), value: 'visits' } as const;
+  expect(() => pieChart.spec({ ...props, text: 'inside' as 'outside' })).toThrow(message);
+  expect(() => pieChart.spec({ text: 'inside' as 'outside' })).toThrow(message);
+  expect(partOf(pieChart.spec({ ...props, text: 'outside' })).rest).toEqual({
+    key: 'pie',
+    label: 'visits',
+    text: true,
+    outside: true,
+  });
+  const el = host();
+  const c = pieChart(el, { ...props, ...square, text: 'outside' });
+  const before = textsIn(el);
+  expect(before).toContain('search');
+  expect(() => c.update({ text: 'inside' as 'outside' })).toThrow(message);
+  expect(textsIn(el)).toEqual(before);
+});
+
 test('types: the part charts check field names and take no axis props', () => {
   const rows = visits();
   const columns = { name: ['a'], n: new Float64Array([1]) };
@@ -5549,6 +6240,8 @@ test('types: histogramChart and boxPlotChart check field names and props', () =>
     histogramChart.spec({ xAxis: { unit: 'day' } });
     // @ts-expect-error the values are never dates
     later.update({ xAxis: { utc: false } });
+    // @ts-expect-error the values are never dates
+    histogramChart.spec({ data: [1, 2], xAxis: { timeZone: 'Asia/Tokyo' } });
     // @ts-expect-error not a field of the rows
     histogramChart.spec({ data: rows, x: 'nope' });
     // @ts-expect-error a text field is not counted
@@ -5955,6 +6648,453 @@ test('sankeyChart drops a link without an end and passes blend and text to the m
   expect(rest({})).toEqual({ key: 'sankey', label: 'amount' });
   expect(rest({ text: true, blend: true })).toEqual({ key: 'sankey', label: 'amount', blend: true });
   expect(rest({ text: false })).toEqual({ key: 'sankey', label: 'amount', text: false });
+});
+
+const NODES = { width: 300, height: 200, animate: false };
+/** The node labels a sankey writes, top to bottom. */
+const nodeTexts = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')]
+    .filter(d => d.style.whiteSpace === 'nowrap' && d.style.textAlign === 'center')
+    .map(d => d.textContent);
+
+test("sankeyChart text writes each node's total in the locale, its share of the first column, or what a function returns", () => {
+  const written = (props: object) =>
+    (linksOf(sankeyChart.spec({ data: flows(), ...props })).rest as { text?: unknown }).text;
+  expect(written({ text: 'value' })).toEqual(['4,200', '5,000', '800', '3,000']);
+  expect(written({ text: 'value', locale: 'de-DE' })).toEqual(['4.200', '5.000', '800', '3.000']);
+  expect(written({ text: 'share' })).toEqual(['84%', '100%', '16%', '60%']);
+  expect(written({ text: 'share', locale: 'de-DE' })).toEqual(
+    ['84', '100', '16', '60'].map(s => nb(`${s}_%`)),
+  );
+  const seen: unknown[] = [];
+  expect(written({ text: (node: object) => (seen.push(node), 'n') })).toEqual(['n', 'n', 'n', 'n']);
+  expect(seen).toEqual([
+    { name: 'Salary', value: 4200, share: 0.84 },
+    { name: 'Budget', value: 5000, share: 1 },
+    { name: 'Freelance', value: 800, share: 0.16 },
+    { name: 'Home', value: 3000, share: 0.6 },
+  ]);
+  expect(linksOf(sankeyChart.spec({ data: flows(), text: 'name' })).rest).toEqual({
+    key: 'sankey',
+    label: 'amount',
+  });
+  const el = host();
+  sankeyChart(el, { ...NODES, data: flows(), text: 'share' });
+  expect(nodeTexts(el).sort()).toEqual(['100%', '16%', '60%', '84%']);
+  const names = host();
+  sankeyChart(names, { ...NODES, data: flows(), text: 'name' });
+  expect(nodeTexts(names).sort()).toEqual(['Budget', 'Freelance', 'Home', 'Salary']);
+});
+
+test('sankeyChart text: a total past the largest number, a first column of 0, and a tie rounded alike with and without a locale', () => {
+  const written = (data: object[], props: object) =>
+    (linksOf(sankeyChart.spec({ data, ...props })).rest as { text?: unknown }).text;
+  const huge = [
+    { from: 'A', to: 'B', n: 1e308 },
+    { from: 'A', to: 'C', n: 1e308 },
+  ];
+  expect(written(huge, { text: 'share' })).toEqual(['100%', '50%', '50%']);
+  expect((written(huge, { text: 'value' }) as string[])[0]).toBe('over 1.79e+308');
+  const nothing = [{ from: 'A', to: 'B', n: 0 }];
+  expect(written(nothing, { text: 'share' })).toEqual(['', '']);
+  expect(written(nothing, { text: 'value' })).toEqual(['0', '0']);
+  const shares: unknown[] = [];
+  written(nothing, { text: ({ share }: { share?: number }) => (shares.push(share), '') });
+  expect(shares).toEqual([undefined, undefined]);
+  const el = host();
+  sankeyChart(el, { ...NODES, data: nothing, text: 'share' });
+  expect(nodeTexts(el)).toEqual([]);
+  // A first column of 8 (1 + 3 + 4) gives A 12.5% and C 37.5%, both on the tie.
+  const ties = [
+    { from: 'A', to: 'X', n: 1 },
+    { from: 'C', to: 'X', n: 3 },
+    { from: 'D', to: 'X', n: 4 },
+  ];
+  expect(written(ties, { text: 'share' })).toEqual(['13%', '100%', '38%', '50%']);
+  expect(written(ties, { text: 'share', locale: 'en-US' })).toEqual(written(ties, { text: 'share' }));
+  // 3 and 5 over the largest, 5, would give 0.6 / 1.6, a hair under 0.375.
+  const inexact = [
+    { from: 'A', to: 'X', n: 3 },
+    { from: 'C', to: 'X', n: 5 },
+  ];
+  expect(written(inexact, { text: 'share' })).toEqual(['38%', '100%', '63%']);
+  expect(written(inexact, { text: 'share', locale: 'en-US' })).toEqual(['38%', '100%', '63%']);
+});
+
+test('sankeyChart text share is the exact ratio of the totals, past the largest number and below the smallest', () => {
+  const shares = (data: object[]) => {
+    const seen: unknown[] = [];
+    sankeyChart.spec({ data, text: ({ share }: { share?: number }) => (seen.push(share), '') });
+    return seen;
+  };
+  const written = (data: object[]) =>
+    (linksOf(sankeyChart.spec({ data, text: 'share' })).rest as { text?: unknown }).text;
+  const near = [
+    { from: 'A', to: 'X', n: 3749999999999 },
+    { from: 'C', to: 'X', n: 6250000000001 },
+  ];
+  expect(shares(near)).toEqual([0.3749999999999, 1, 0.6250000000001]);
+  expect(written(near)).toEqual(['37%', '100%', '63%']);
+  const apart = [
+    { from: 'A', to: 'B', n: 1e-300 },
+    { from: 'B', to: 'C', n: 1e300 },
+  ];
+  expect(shares(apart)).toEqual([1, Infinity, Infinity]);
+  expect((written(apart) as string[])[0]).toBe('100%');
+  const split = [
+    { from: 'A', to: 'B', n: 1e308 },
+    { from: 'B', to: 'C', n: 1e308 },
+    { from: 'B', to: 'D', n: 1e308 },
+  ];
+  expect(shares(split)).toEqual([1, 2, 1, 1]);
+  const tiny = [
+    { from: 'A', to: 'B', n: 1e-320 },
+    { from: 'B', to: 'C', n: 1e308 },
+    { from: 'B', to: 'D', n: 1e308 },
+  ];
+  expect(shares(tiny)).toEqual([1, Infinity, Infinity, Infinity]);
+  const over = [
+    { from: 'A', to: 'C', n: 1.5e308 },
+    { from: 'B', to: 'C', n: 1.5e308 },
+  ];
+  expect(shares(over)).toEqual([0.5, 1, 0.5]);
+});
+
+test('sankeyChart drops a node text too wide for the chart whole, as it drops a name', () => {
+  const el = host();
+  const long = 'w'.repeat(120);
+  sankeyChart(el, { ...NODES, data: flows(), text: ({ name }) => (name === 'Salary' ? long : name) });
+  expect(nodeTexts(el).sort()).toEqual(['Budget', 'Freelance', 'Home']);
+});
+
+test('sankeyChart refuses another string as text, at build and at update, and keeps its chart', () => {
+  const message = `sankeyChart: text takes true, false, 'name', 'value', 'share' or a function, not "percent"`;
+  expect(() => sankeyChart.spec({ data: flows(), text: 'percent' as 'share' })).toThrow(message);
+  expect(() => sankeyChart.spec({ text: 'percent' as 'share' })).toThrow(message);
+  const el = host();
+  const c = sankeyChart(el, { ...NODES, data: flows(), text: 'value' });
+  const before = nodeTexts(el);
+  expect(() => c.update({ text: 'percent' as 'share' })).toThrow(message);
+  expect(nodeTexts(el)).toEqual(before);
+});
+
+test('sankeyChart rewrites its values when the locale changes, and its text leaves the tooltip, live region and table as they were', async () => {
+  const el = host();
+  const c = sankeyChart(el, { ...NODES, data: flows(), text: 'value' });
+  expect(nodeTexts(el).sort()).toEqual(['3,000', '4,200', '5,000', '800']);
+  c.update({ locale: 'de-DE' });
+  expect(nodeTexts(el).sort()).toEqual(['3.000', '4.200', '5.000', '800']);
+
+  const read = async (text?: 'value' | 'share') => {
+    const at = host();
+    sankeyChart(at, { ...NODES, data: flows(), text, table: true });
+    hover(at, 3, 100);
+    const tip = tipRows(at);
+    hover(at, -50, -50);
+    viewData(at).click();
+    const table = dataOf(at);
+    groupOf(at).focus();
+    await keys('{Home}');
+    return [tip, table, said(at)];
+  };
+  const plain = await read();
+  expect(plain[0]).toBeDefined();
+  expect(await read('value')).toEqual(plain);
+  expect(await read('share')).toEqual(plain);
+});
+
+test('toBlob draws the shares a sankeyChart writes on its nodes', async () => {
+  const inked = async (text: 'share' | false) => {
+    const el = host();
+    const c = sankeyChart(el, { ...NODES, data: flows(), text, theme: 'light' });
+    const png = await decode(await toBlob(c, { scale: 1 }));
+    let dark = 0;
+    // Right of the first column's nodes, where their labels start.
+    for (let y = 0; y < 200; y++) for (let x = 20; x < 60; x++) if (png.at(x, y)[0]! < 128) dark++;
+    return dark;
+  };
+  expect(await inked(false)).toBe(0);
+  expect(await inked('share')).toBeGreaterThan(10);
+});
+
+const FUNNEL = [
+  { from: 'Visit', to: 'Failed', n: 20 },
+  { from: 'Visit', to: 'Paid', n: 50 },
+  { from: 'Visit', to: 'Pending', n: 30 },
+  { from: 'Paid', to: 'Done', n: 50 },
+  { from: 'Pending', to: 'Later', n: 30 },
+];
+const TALL = { width: 300, height: 400, margin: ZERO, animate: false };
+/** The node names of a sankey, each column top to bottom, columns left to right. */
+const stackedIn = (el: HTMLElement) => {
+  const placed = [...el.querySelectorAll('div')]
+    .filter(d => d.style.whiteSpace === 'nowrap' && d.style.textAlign === 'center')
+    .map(d => ({ text: d.textContent, box: d.getBoundingClientRect() }));
+  const byColumn = new Map<number, typeof placed>();
+  for (const p of placed) {
+    const x = Math.round((p.box.left + p.box.right) / 2 / 100);
+    byColumn.set(x, [...(byColumn.get(x) ?? []), p]);
+  }
+  return [...byColumn.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([, c]) => c.sort((a, b) => a.box.top - b.box.top).map(p => p.text));
+};
+
+test('sankeyChart order puts the nodes it names at the top of their columns, in its order, and the rest below by their links', () => {
+  const laid = (order?: unknown) => {
+    const el = host();
+    sankeyChart(el, { ...TALL, data: FUNNEL, order: order as string[] });
+    return stackedIn(el);
+  };
+  const plain = laid();
+  expect(plain).toEqual([['Visit'], ['Failed', 'Paid', 'Pending'], ['Done', 'Later']]);
+  expect(laid(['Paid', 'Pending', 'Failed'])).toEqual([
+    ['Visit'],
+    ['Paid', 'Pending', 'Failed'],
+    ['Done', 'Later'],
+  ]);
+  expect(laid(['Failed', 'Pending'])).toEqual([['Visit'], ['Failed', 'Pending', 'Paid'], ['Done', 'Later']]);
+  expect(laid(['Later', 'Paid'])).toEqual([['Visit'], ['Paid', 'Failed', 'Pending'], ['Later', 'Done']]);
+  expect(laid(['Paid', 'Failed', 'Paid'])).toEqual(laid(['Paid', 'Failed']));
+  expect(laid(['Visit', 'Paid', 'Pending', 'Failed', 'Later', 'Done'])).toEqual([
+    ['Visit'],
+    ['Paid', 'Pending', 'Failed'],
+    ['Later', 'Done'],
+  ]);
+  for (const nothing of [[], ['Nobody'], null]) expect(laid(nothing)).toEqual(plain);
+  const rest = (props: object) => linksOf(sankeyChart.spec({ data: FUNNEL, ...props })).rest;
+  expect(rest({ order: ['Paid'] })).toEqual({ key: 'sankey', label: 'n', order: ['Paid'] });
+  expect(rest({ order: null })).toEqual({ key: 'sankey', label: 'n' });
+});
+
+test('sankeyChart order: links stack in the order of their far ends, and hover and colours by name go by node', () => {
+  const el = host();
+  sankeyChart(el, { ...TALL, data: FUNNEL, order: ['Paid', 'Pending', 'Failed'], colors: { Failed: RED } });
+  const seen: string[] = [];
+  for (let y = 1; y < 400; y += 2) {
+    hover(el, 20, y);
+    const link = tipRows(el)?.[0]?.split(':')[0];
+    if (link && seen.at(-1) !== link) seen.push(link);
+  }
+  expect(seen).toEqual(['Visit → Paid', 'Visit → Pending', 'Visit → Failed']);
+  hover(el, 150, 395);
+  expect(tipRows(el)).toEqual(['Failed: 20']);
+  const tint = (order?: string[]) =>
+    linksOf(sankeyChart.spec({ data: FUNNEL, order, colors: { Failed: RED } })).colors;
+  expect(tint(['Paid', 'Failed'])).toEqual(tint());
+  expect(tint()[1]).toBe(RED);
+  expect(shows(el, RED)).toBe(true);
+});
+
+test('sankeyChart refuses an order that is not a list of names, at build and at update, and keeps its chart', () => {
+  const message = 'sankeyChart: order takes a list of node names';
+  for (const order of ['Paid', [1], ['Paid', 2], { Paid: 0 }, Object.assign([], { 1: 'Paid' }), 0])
+    expect(() => sankeyChart.spec({ data: FUNNEL, order: order as string[] })).toThrow(message);
+  expect(() => sankeyChart.spec({ order: 'Paid' as unknown as string[] })).toThrow(message);
+  const el = host();
+  const c = sankeyChart(el, { ...TALL, data: FUNNEL, order: ['Paid'] });
+  const before = stackedIn(el);
+  expect(() => c.update({ order: 'Failed' as unknown as string[] })).toThrow(message);
+  expect(stackedIn(el)).toEqual(before);
+});
+
+test('sankeyChart re-lays for a new order and sends nothing for an equal copy', () => {
+  const el = host();
+  const c = sankeyChart(el, { ...TALL, data: FUNNEL, order: ['Paid', 'Failed'] });
+  const spy = vi.spyOn(c.chart, 'update');
+  c.update({ order: ['Paid', 'Failed'] });
+  expect(spy).not.toHaveBeenCalled();
+  c.update({ order: ['Pending', 'Failed'] });
+  expect(stackedIn(el)[1]).toEqual(['Pending', 'Failed', 'Paid']);
+  c.update({ order: undefined });
+  expect(stackedIn(el)[1]).toEqual(['Failed', 'Paid', 'Pending']);
+  expect(keysOf(spy)).toEqual([['marks'], ['marks']]);
+});
+
+const SHOP = [
+  { from: 'visit', to: 'other_pay', n: 20 },
+  { from: 'visit', to: 'paid', n: 50 },
+  { from: 'paid', to: 'other_ship', n: 10 },
+  { from: 'paid', to: 'done', n: 40 },
+];
+const sankeyText = (o: Options) => linksOf(o) as ReturnType<typeof linksOf> & { rest: { text?: unknown } };
+const SHOP_LABELS = {
+  visit: 'Visit',
+  other_pay: 'Other',
+  paid: 'Paid',
+  other_ship: 'Other',
+  nobody: 'Nobody',
+};
+/** What a sankey's tooltip says, the pointer swept down each of its columns and between them. */
+const tipsOf = (el: HTMLElement) => {
+  const seen = new Set<string>();
+  for (const x of [3, 50, 150, 250, 297])
+    for (let y = 1; y < 400; y += 2) {
+      hover(el, x, y);
+      for (const row of tipRows(el) ?? []) seen.add(row);
+    }
+  return [...seen].sort();
+};
+
+test('sankeyChart labels writes a name per node id, and two ids of one label stay two nodes, coloured and ordered by id', () => {
+  const spec = (props: object) => sankeyText(sankeyChart.spec({ data: SHOP, ...props }));
+  const named = spec({ labels: SHOP_LABELS, colors: { other_pay: RED }, order: ['other_ship'] });
+  expect(named.links.nodes).toEqual(['visit', 'other_pay', 'paid', 'other_ship', 'done']);
+  expect(named.rest).toEqual({
+    key: 'sankey',
+    label: 'n',
+    order: ['other_ship'],
+    text: ['Visit', 'Other', 'Paid', 'Other', 'done'],
+  });
+  expect(named.colors).toEqual([palette[0], RED, palette[2], palette[3], palette[4]]);
+  expect(spec({ labels: { paid: 'Paid' }, text: 'name' }).rest.text).toEqual([
+    'visit',
+    'other_pay',
+    'Paid',
+    'other_ship',
+    'done',
+  ]);
+  for (const labels of [undefined, null])
+    expect(spec({ labels }).rest).toEqual({ key: 'sankey', label: 'n' });
+  expect(spec({ labels: SHOP_LABELS, text: false }).rest).toEqual({ key: 'sankey', label: 'n', text: false });
+  expect(spec({ labels: SHOP_LABELS, text: 'value' }).rest.text).toEqual(spec({ text: 'value' }).rest.text);
+  const seen: unknown[] = [];
+  spec({ labels: SHOP_LABELS, text: (node: { name: string }) => (seen.push(node.name), node.name) });
+  expect(seen).toEqual(['Visit', 'Other', 'Paid', 'Other', 'done']);
+
+  const el = host();
+  sankeyChart(el, { ...TALL, data: SHOP, labels: SHOP_LABELS, order: ['other_ship'] });
+  expect(stackedIn(el)).toEqual([['Visit'], ['Other', 'Paid'], ['Other', 'done']]);
+  const moved = host();
+  sankeyChart(moved, { ...TALL, data: SHOP, labels: SHOP_LABELS, order: ['done'] });
+  expect(stackedIn(moved)[2]).toEqual(['done', 'Other']);
+  // An id an object would inherit a name from is still an id the labels leave out.
+  const odd = sankeyText(sankeyChart.spec({ data: [{ a: 'constructor', b: 'toString', n: 1 }], labels: {} }));
+  expect(odd.rest.text).toEqual(['constructor', 'toString']);
+  const numbered = sankeyChart.spec({
+    data: [{ a: 1, b: 2, n: 5 }],
+    source: 'a',
+    target: 'b',
+    labels: { 2: '' },
+  });
+  expect(sankeyText(numbered).rest.text).toEqual(['1', '']);
+  for (const labels of [
+    Object.assign(Object.create(null) as object, { paid: 'Paid' }),
+    Object.defineProperty({}, 'paid', { value: 'Paid' }),
+  ])
+    expect(spec({ labels }).rest.text).toEqual(['visit', 'other_pay', 'Paid', 'other_ship', 'done']);
+});
+
+test('sankeyChart lays out its marks again for new labels only when the mark writes names', () => {
+  const memos = new Map<string, { deps: readonly unknown[]; value: unknown }>();
+  let made = 0;
+  const memo = <T>(name: string, deps: readonly unknown[], make: () => T): T => {
+    const was = memos.get(name);
+    if (was?.deps.length === deps.length && was.deps.every((d, i) => Object.is(d, deps[i])))
+      return was.value as T;
+    if (name === 'marks') made++;
+    const value = make();
+    memos.set(name, { deps, value });
+    return value;
+  };
+  const data = source(SHOP) as Source<never>;
+  const remakes = (text: unknown) => {
+    memos.clear();
+    made = 0;
+    for (const labels of [{ visit: 'Visit' }, { visit: 'Start' }, undefined])
+      sankeyBuild({ data: SHOP, text, labels } as never, { source: data, theme: light, memo });
+    return made - 1;
+  };
+  for (const text of [false, 'value', 'share']) expect(remakes(text), String(text)).toBe(0);
+  for (const text of [true, 'name', String]) expect(remakes(text), String(text)).toBe(2);
+});
+
+test('sankeyChart labels is what the tooltip of a node and a link, the live region and the table write', async () => {
+  const read = async (labels?: Record<string, string>) => {
+    const el = host();
+    sankeyChart(el, { ...TALL, data: SHOP, labels, table: true });
+    const tips = tipsOf(el);
+    hover(el, -50, -50);
+    viewData(el).click();
+    const table = dataOf(el)!.body;
+    groupOf(el).focus();
+    await keys('{Home}');
+    return { tips, table, said: said(el).join(' ') };
+  };
+  const ids = await read();
+  expect(ids.tips).toContain('visit → other_pay: 20');
+  const named = await read(SHOP_LABELS);
+  expect(named.tips).toEqual(
+    [
+      'Visit: 70',
+      'Other: 20',
+      'Paid: 50',
+      'Other: 10',
+      'done: 40',
+      'Visit → Other: 20',
+      'Visit → Paid: 50',
+      'Paid → Other: 10',
+      'Paid → done: 40',
+    ].sort(),
+  );
+  expect(named.table).toEqual([
+    ['Visit', '70', '', ''],
+    ['Other', '20', '', ''],
+    ['Paid', '50', '', ''],
+    ['Other', '10', '', ''],
+    ['done', '40', '', ''],
+    ['', '20', 'Visit', 'Other'],
+    ['', '50', 'Visit', 'Paid'],
+    ['', '10', 'Paid', 'Other'],
+    ['', '40', 'Paid', 'done'],
+  ]);
+  expect(named.said).toContain('Visit: 70');
+  expect(named.said).not.toContain('visit');
+});
+
+test('sankeyChart with text: false renames its open table for new labels, and sends nothing for an equal copy', () => {
+  for (const text of [false, 'value', true] as const) {
+    const el = host();
+    const c = sankeyChart(el, { ...TALL, data: SHOP, text, table: true, labels: { visit: 'Visit' } });
+    viewData(el).click();
+    const spy = vi.spyOn(c.chart, 'update');
+    const first = () => dataOf(el)!.body[0]![0];
+    expect(first()).toBe('Visit');
+    c.update({ labels: { visit: 'Visit' } });
+    expect(spy).not.toHaveBeenCalled();
+    c.update({ labels: { visit: 'Start' } });
+    expect(first(), String(text)).toBe('Start');
+    c.update({ labels: undefined });
+    expect(first(), String(text)).toBe('visit');
+    expect(keysOf(spy), String(text)).toEqual(text === true ? [['marks'], ['marks']] : []);
+  }
+});
+
+test('sankeyChart refuses labels that are not an object of names, at build and at update, and keeps its chart', () => {
+  const message = 'sankeyChart: labels takes an object of names by node id';
+  for (const labels of [
+    'Visit',
+    ['Visit'],
+    { visit: 1 },
+    { visit: null },
+    { visit: 'Visit', paid: 2 },
+    Object.defineProperty({ visit: 'Visit' }, 'paid', { value: 7 }),
+    new Map([['visit', 'Visit']]),
+    new (class {
+      visit = 'Visit';
+    })(),
+    0,
+    true,
+  ])
+    for (const data of [SHOP, undefined])
+      expect(() => sankeyChart.spec({ data, labels: labels as unknown as Record<string, string> })).toThrow(
+        message,
+      );
+  const el = host();
+  const c = sankeyChart(el, { ...TALL, data: SHOP, labels: { visit: 'Visit' } });
+  const before = stackedIn(el);
+  expect(() => c.update({ labels: ['Visit'] as unknown as Record<string, string> })).toThrow(message);
+  expect(stackedIn(el)).toEqual(before);
 });
 
 test('sankeyChart errors name the chart, the fields and the props to pass', () => {
@@ -8015,12 +9155,280 @@ test('dates a locale would write alike stay apart, by milliseconds and across a 
   expect(timeTitle([[NaN, 9e15]], true, true, 'ru-RU')(9e15)).toBe('');
   expect(timeTitle([[NaN]], true, true, 'ru-RU')(NaN)).toBe('');
   for (const utc of [true, false]) {
-    const years = [-1, 0, 1, 2].map(y => make([y, 0, 1, 0, 0, 0], utc));
+    const years = [-1, 0, 1, 2].map(y => calendar(utc).instant([y, 0, 1]));
     const named = titles(years, utc);
     expect(new Set(named).size).toBe(4);
     expect(named.slice(2)).toEqual(years.slice(2).map(inRu(DATE, utc)));
     expect(named.slice(0, 2)).toEqual(years.slice(0, 2).map(inRu({ ...DATE, era: 'short' }, utc)));
   }
+});
+
+const TOKYO = { timeZone: 'Asia/Tokyo' } as const;
+const tokyoDay = (d: number) => calendar('Asia/Tokyo').instant([2026, 10, d]);
+// Tokyo's midnights of 2026-11-02, -03 and -04, without an offset, with one, and in UTC.
+const TOKYO_ROWS = [
+  { date: '2026-11-02', v: 1 },
+  { date: '2026-11-03T00:00+09:00', v: 3 },
+  { date: '2026-11-03T15:00Z', v: 2 },
+];
+const TOKYO_TITLES = ['2026-11-02', '2026-11-03', '2026-11-04'];
+
+test('lineChart with xAxis.timeZone reads dates without an offset in it and writes ticks, title, live region and table in it', async () => {
+  expect(Array.from(optionsOf(lineChart.spec({ data: TOKYO_ROWS, xAxis: TOKYO }).marks[0]!).x)).toEqual(
+    [2, 3, 4].map(tokyoDay),
+  );
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, table: true, xAxis: TOKYO, onLayout });
+  const { ticks } = onLayout.mock.lastCall![0].x!;
+  expect(ticks.map(t => t.label)).toContain('Nov 3');
+  expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
+  const [, tip] = textsOf(el);
+  expect(TOKYO_TITLES).toContain(tip!.split(' / ')[0]);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(TOKYO_TITLES.some(t => said(el)[0]!.startsWith(t))).toBe(true);
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r[0])).toEqual(TOKYO_TITLES);
+});
+
+test.each([
+  ['areaChart', areaChart, { data: TOKYO_ROWS }],
+  ['comboChart', comboChart, { data: TOKYO_ROWS, bars: 'v' }],
+  ['scatterChart', scatterChart, { data: TOKYO_ROWS, x: 'date', y: 'v' }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    { data: TOKYO_ROWS.map(r => ({ day: r.date, open: 1, high: 3, low: 0, close: r.v })) },
+  ],
+] as const)('%s with xAxis.timeZone writes its ticks and tooltip title in the zone', (_, chart, props) => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis: TOKYO, onLayout });
+  const { domain, ticks } = onLayout.mock.lastCall![0].x!;
+  expect(domain[0]).toBeLessThanOrEqual(tokyoDay(2));
+  expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
+  const [, tip] = textsOf(el);
+  expect(TOKYO_TITLES.some(t => tip!.includes(t))).toBe(true);
+  expect(tip).not.toMatch(/\d\d:\d\d/);
+});
+
+test('barChart names date categories in xAxis.timeZone, and in UTC without it whatever utc says', () => {
+  const evening = [
+    { date: '2026-11-02T20:00Z', v: 1 },
+    { date: '2026-11-03T20:00Z', v: 2 },
+  ];
+  const categories = (xAxis?: object) => (barChart.spec({ data: evening, xAxis }).x as BandAxis).categories;
+  expect(categories(TOKYO)).toEqual(['2026-11-03 05:00', '2026-11-04 05:00']);
+  expect(categories()).toEqual(['2026-11-02 20:00', '2026-11-03 20:00']);
+  expect(categories({ utc: false })).toEqual(categories());
+  expect((barChart.spec({ data: TOKYO_ROWS, xAxis: TOKYO }).x as BandAxis).categories).toEqual(TOKYO_TITLES);
+});
+
+// America/New_York (vitest.config.ts) leaves summer time on 2026-11-01, between the second and the third of these.
+const FALL = [30, 31, 32, 33].map(d => Date.UTC(2026, 9, d, 14, 4));
+const FALL_DATES = ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'];
+const FALL_ROWS = FALL.map((t, i) => ({ date: new Date(t), v: i + 1 }));
+const NY = 'America/New_York';
+
+test('a time title drops the time of day for rows a day apart, by the clock or by the wall clock, and keeps it otherwise', () => {
+  const titles = (ts: number[], zone: boolean | string, ...rest: [boolean?, string?, XAxisProps['unit']?]) =>
+    ts.map(timeTitle([ts], zone, ...rest));
+  for (const zone of [true, false, NY]) {
+    expect(titles(FALL, zone)).toEqual(FALL_DATES);
+    expect(titles(FALL, zone, false, 'en-US')).toEqual([
+      'Oct 30, 2026',
+      'Oct 31, 2026',
+      'Nov 1, 2026',
+      'Nov 2, 2026',
+    ]);
+    expect(timeTitle([FALL, FALL], zone)(FALL[0]!)).toBe('2026-10-30');
+    expect(titles([FALL[0]!, FALL[1]!, FALL[2]! + 6e4], zone)[2]).toMatch(/^2026-11-01 \d\d:05$/);
+    expect(titles([FALL[0]!, FALL[0]! + 36e5], zone)[1]).toMatch(/^2026-10-30 \d\d:04$/);
+  }
+  const nine = [31, 32, 33].map(d => calendar(NY).instant([2026, 9, d, 9]));
+  for (const zone of [false, NY]) expect(titles(nine, zone)).toEqual(FALL_DATES.slice(1));
+  expect(titles(nine, true)).toEqual(['2026-10-31 13:00', '2026-11-01 14:00', '2026-11-02 14:00']);
+  const fold = [Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 1, 6, 30)];
+  const late = [Date.UTC(2026, 10, 1, 4, 30), Date.UTC(2026, 10, 2, 4, 30)];
+  for (const zone of [false, NY]) {
+    expect(titles(fold, zone)).toEqual(['2026-11-01 01:30', '2026-11-01 01:30']);
+    expect(titles(fold, zone, false, 'en-US')).toEqual(['Nov 1, 2026, 01:30 AM', 'Nov 1, 2026, 01:30 AM']);
+    expect(titles(late, zone)).toEqual(['2026-11-01 00:30', '2026-11-01 23:30']);
+  }
+  expect(titles(late, true)).toEqual(['2026-11-01', '2026-11-02']);
+  const before = [Date.UTC(1960, 0, 1, 14, 4), Date.UTC(1960, 0, 2, 14, 4)];
+  expect(titles(before, true)).toEqual(['1960-01-01', '1960-01-02']);
+  expect(timeTitle([[]], true)).toBeTypeOf('function');
+  expect(titles(NOV_DAYS, true)).toEqual(NOV.map(r => r.date));
+});
+
+test('xAxis.unit of a day or coarser writes dates alone whatever the rows, and an hour or finer keeps the time on daily rows', () => {
+  const hourly = [0, 1, 2].map(h => Date.UTC(2026, 10, 2, h));
+  for (const unit of ['day', 'month', 'year'] as const) {
+    expect(hourly.map(timeTitle([hourly], true, false, undefined, unit))).toEqual(
+      Array(3).fill('2026-11-02'),
+    );
+    expect(hourly.map(timeTitle([hourly], true, true, 'en-US', unit))).toEqual(Array(3).fill('Nov 2, 2026'));
+  }
+  for (const unit of ['hour', 'minute', 'second'] as const)
+    expect(FALL.map(timeTitle([FALL], true, false, undefined, unit))).toEqual(
+      FALL_DATES.map(d => `${d} 14:04`),
+    );
+  expect(NOV_DAYS.map(timeTitle([NOV_DAYS], true, false, undefined, 'hour'))).toEqual(
+    NOV.map(r => `${r.date} 00:00`),
+  );
+  // Two offsets on one date would mark the times apart; written as dates, they are alike.
+  const fold = [Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 1, 6, 30)];
+  for (const zone of [false, NY]) {
+    expect(fold.map(timeTitle([fold], zone, true, undefined, 'day'))).toEqual(['2026-11-01', '2026-11-01']);
+    expect(fold.map(timeTitle([fold], zone, true, 'en-US', 'day'))).toEqual(['Nov 1, 2026', 'Nov 1, 2026']);
+  }
+});
+
+test('lineChart writes daily rows stamped at one time as dates in its tooltip title, live region and table, with and without a locale', async () => {
+  const english = ['Oct 30, 2026', 'Oct 31, 2026', 'Nov 1, 2026', 'Nov 2, 2026'];
+  for (const [xAxis, locale, want] of [
+    [{}, undefined, FALL_DATES],
+    [{ utc: false }, undefined, FALL_DATES],
+    [{ timeZone: NY }, undefined, FALL_DATES],
+    [{}, 'en-US', english],
+    [{ timeZone: NY }, 'en-US', english],
+  ] as const) {
+    const el = host();
+    lineChart(el, { ...A11Y_BOX, data: FALL_ROWS, x: 'date', y: 'v', xAxis, locale, table: true });
+    const [, tip] = textsOf(el);
+    expect(want).toContain(tip!.split(' / ')[0]);
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(want).toContain(said(el)[0]);
+    viewData(el).click();
+    expect(dataOf(el)!.body.map(r => r[0])).toEqual(want);
+  }
+});
+
+test('lineChart with two series on the same daily times writes dates, and its titles follow xAxis.unit on update()', () => {
+  const el = host();
+  const data = FALL_ROWS.flatMap(r => [
+    { ...r, s: 'a' },
+    { ...r, s: 'b' },
+  ]);
+  const c = lineChart(el, { ...A11Y_BOX, data, x: 'date', y: 'v', series: 's', table: true });
+  const table = () => {
+    viewData(el).click();
+    const cells = dataOf(el)!.body.map(r => r[0]);
+    viewData(el).click();
+    return cells;
+  };
+  expect(table()).toEqual(FALL_DATES);
+  c.update({ xAxis: { unit: 'hour' } });
+  expect(table()).toEqual(FALL_DATES.map(d => `${d} 14:04`));
+  c.update({ data: data.map(r => ({ ...r, date: new Date(+r.date + (r.v === 4 ? 6e4 : 0)) })), xAxis: {} });
+  expect(table().at(-1)).toBe('2026-11-02 14:05');
+  c.update({ xAxis: { unit: 'day' } });
+  expect(table().at(-1)).toBe('2026-11-02');
+});
+
+test.each([
+  ['areaChart', areaChart, { data: FALL_ROWS }],
+  ['comboChart', comboChart, { data: FALL_ROWS, bars: 'v' }],
+  ['scatterChart', scatterChart, { data: FALL_ROWS, x: 'date', y: 'v' }],
+  [
+    'candlestickChart',
+    candlestickChart,
+    { data: FALL_ROWS.map(r => ({ day: r.date, open: 1, high: 3, low: 0, close: r.v })) },
+  ],
+] as const)(
+  '%s writes daily rows as dates in its tooltip title, and with the time under xAxis.unit hour',
+  (_, chart, props) => {
+    for (const [xAxis, timed] of [
+      [{ timeZone: NY }, false],
+      [{ utc: false, unit: 'hour' }, true],
+    ] as const) {
+      const el = host();
+      (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis });
+      const [, tip] = textsOf(el);
+      expect(FALL_DATES.some(t => tip!.includes(t))).toBe(true);
+      expect(/\d\d:\d\d/.test(tip!)).toBe(timed);
+    }
+  },
+);
+
+test("a candlestick's open table goes from dates to times as xAxis.unit goes from day to hour, and keeps seconds apart", () => {
+  const candle = (t: number) => ({ day: new Date(t), open: 1, high: 3, low: 0, close: 2 });
+  const el = host();
+  const c = candlestickChart(el, {
+    ...A11Y_BOX,
+    data: FALL.map(candle),
+    xAxis: { unit: 'day' },
+    table: true,
+  });
+  viewData(el).click();
+  const shown = () => dataOf(el)!.body.map(r => r[0]);
+  expect(shown()).toEqual(FALL_DATES);
+  c.update({ xAxis: { unit: 'hour' } });
+  expect(shown()).toEqual(FALL_DATES.map(d => `${d} 14:04`));
+  c.update({ data: [0, 1e3, 2e3].map(s => candle(FALL[0]! + s)), xAxis: {} });
+  expect(shown()).toEqual(['2026-10-30 14:04:00', '2026-10-30 14:04:01', '2026-10-30 14:04:02']);
+});
+
+test("daily dates keep their time in a bar's category names and a sankey's node names, so colours by name match", () => {
+  const names = FALL_DATES.map(d => `${d} 14:04`);
+  expect((barChart.spec({ data: FALL_ROWS, x: 'date', y: 'v' }).x as BandAxis).categories).toEqual(names);
+  const spec = sankeyChart.spec({
+    data: FALL_ROWS.map(r => ({ from: r.date, to: 'b', v: r.v })),
+    source: 'from',
+    target: 'to',
+    value: 'v',
+    colors: { [names[0]!]: RED },
+  });
+  expect(linksOf(spec).links.nodes).toEqual([names[0], 'b', ...names.slice(1)]);
+  expect(linksOf(spec).colors[0]).toBe(RED);
+});
+
+test('xAxis.timeZone reads dashFrom, rules and zones given as strings, and error bars along y follow the dated x', () => {
+  const spec = lineChart.spec({
+    data: TOKYO_ROWS.map(r => ({ ...r, lo: 0, hi: 4 })),
+    x: 'date',
+    y: 'v',
+    xAxis: TOKYO,
+    errorBars: { low: 'lo', high: 'hi' },
+    dashFrom: '2026-11-03',
+    rules: [{ x: '2026-11-03' }, { x: '2026-11-03T00:00Z' }],
+    zones: [{ x: ['2026-11-02', '2026-11-04'] }],
+  });
+  const of = (type: string) =>
+    spec.marks.filter(m => m.type === type).map(m => m.options as Record<string, unknown>);
+  expect(of('line')[0]!.dashFrom).toBe(tokyoDay(3));
+  expect(of('rule').map(o => o.x)).toEqual([tokyoDay(3), Date.UTC(2026, 10, 3)]);
+  expect(of('zone').map(o => [o.x1, o.x2])).toEqual([[tokyoDay(2), tokyoDay(4)]]);
+  expect(Array.from(of('errorBars')[0]!.x as Col)).toEqual([2, 3, 4].map(tokyoDay));
+});
+
+test('an update of xAxis.timeZone reads the rows again and rewrites the ticks and titles', () => {
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, onLayout });
+  const shown = () => {
+    const { domain, ticks } = onLayout.mock.lastCall![0].x!;
+    return { domain: [...domain], labels: ticks.map(t => t.label), tip: textsOf(el)[1]!.split(' / ')[0] };
+  };
+  const utc = shown();
+  expect(utc.domain).toEqual([Date.UTC(2026, 10, 2), Date.UTC(2026, 10, 3, 15)]);
+  c.update({ xAxis: TOKYO });
+  const tokyo = shown();
+  expect(tokyo.domain).toEqual([tokyoDay(2), tokyoDay(4)]);
+  expect(TOKYO_TITLES).toContain(tokyo.tip);
+  expect(tokyo.labels).not.toEqual(utc.labels);
+  c.update({ xAxis: {} });
+  expect(shown()).toEqual(utc);
+  expect(() => c.update({ xAxis: { utc: true, timeZone: 'Asia/Tokyo' } })).toThrow(
+    'lineChart: xAxis.utc and timeZone do not go together',
+  );
+  expect(() => c.update({ xAxis: { timeZone: 'Asia/Tokio' } })).toThrow(
+    'lineChart: xAxis.timeZone "Asia/Tokio" is not a time zone',
+  );
+  expect(shown()).toEqual(utc);
 });
 
 test('mount({ locale }) writes a time axis in the locale', () => {
@@ -12105,4 +13513,1045 @@ test('follow throws on charts with no newest x along their axis and on those wit
   const c = barChart(host(), { data: rows.map(({ t, v }) => ({ t, v })) });
   expect(() => c.update({ follow: true } as never)).toThrow('barChart: follow does not apply to bars');
   c.destroy();
+});
+
+test('lineChart hit gives onHover and onClick the row of the line with its source, and keeps the x tooltip', () => {
+  const data = [
+    { t: 6, v: 2 },
+    { t: 2, v: 8 },
+    { t: 4, v: 5 },
+  ];
+  const tips: unknown[] = [];
+  for (const hit of [false, true]) {
+    const [onHover, onClick] = [vi.fn(), vi.fn()];
+    const el = host();
+    lineChart(el, { data, x: 't', y: 'v', hit, ...BOX, ...DOMAINS, onHover, onClick });
+    hover(el, 21, 23);
+    tips.push(tipRows(el));
+    click(el, 21, 23);
+    if (!hit) {
+      expect([lastHit(onHover), onClick.mock.lastCall![0]]).toEqual([null, null]);
+      continue;
+    }
+    expect(lastHit(onHover)).toMatchObject({ row: 0, source: 1, x: 2, y: 8, mark: { type: 'line' } });
+    expect(onClick.mock.lastCall![0]).toMatchObject({ row: 0, source: 1 });
+    hover(el, 50, 50);
+    expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2 });
+  }
+  expect(tips[1]).toEqual(tips[0]);
+});
+
+test('lineChart hit answers by series and by y with the source of the row', () => {
+  const [bySeries, byY] = [vi.fn(), vi.fn()];
+  const long = host();
+  lineChart(long, {
+    data: [
+      { t: 2, v: 8, s: 'a' },
+      { t: 2, v: 1, s: 'b' },
+      { t: 6, v: 2, s: 'a' },
+      { t: 6, v: 3, s: 'b' },
+    ],
+    x: 't',
+    y: 'v',
+    series: 's',
+    hit: true,
+    ...BOX,
+    ...DOMAINS,
+    onHover: bySeries,
+  });
+  const el = host();
+  lineChart(el, {
+    data: [
+      { t: 2, a: 8, b: 1 },
+      { t: 6, a: 2, b: 3 },
+    ],
+    x: 't',
+    y: ['a', 'b'],
+    hit: true,
+    ...BOX,
+    ...DOMAINS,
+    onHover: byY,
+  });
+  hover(long, 21, 89);
+  expect(lastHit(bySeries)).toMatchObject({ row: 0, source: 1, mark: { key: 'series:b' } });
+  hover(el, 59, 71);
+  expect(lastHit(byY)).toMatchObject({ row: 1, source: 1, mark: { key: 'series:b' } });
+});
+
+test("lineChart hit's keys report the row to onHover at its point", async () => {
+  const onHover = vi.fn();
+  const el = host();
+  lineChart(el, {
+    data: [
+      { t: 6, v: 2 },
+      { t: 2, v: 8 },
+    ],
+    x: 't',
+    y: 'v',
+    hit: true,
+    ...A11Y_BOX,
+    onHover,
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  const first = onHover.mock.lastCall![0] as Hover;
+  expect(first.hit).toMatchObject({ row: 0, source: 1, x: 2, y: 8 });
+  expect([first.hit!.px, first.hit!.py]).toEqual([first.px, first.py]);
+  await keys('{ArrowRight}');
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 0 });
+});
+
+test("comboChart's lines take hit, and its bars still answer first", () => {
+  const onHover = vi.fn();
+  const el = host();
+  comboChart(el, {
+    data: [
+      { x: 2, a: 9, b: 4 },
+      { x: 8, a: 1, b: 4 },
+    ],
+    x: 'x',
+    lines: 'a',
+    bars: 'b',
+    hit: true,
+    ...BOX,
+    ...DOMAINS,
+    onHover,
+  });
+  hover(el, 50, 50);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'line' } });
+  hover(el, 80, 88);
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'bar' } });
+});
+
+test('types: hit is for lines and a combo, not areas', () => {
+  lineChart.spec({ data: [1, 2], hit: true });
+  comboChart.spec({ data: [{ x: 1, a: 1 }], x: 'x', lines: 'a', hit: true });
+  // @ts-expect-error an area answers no pointer
+  areaChart.spec({ data: [1, 2], hit: true });
+});
+
+/** The device pixels the first canvas inks, as [left, top, right, bottom], and its size. */
+const inkOf = (el: HTMLElement) => {
+  const c = el.querySelector('canvas')!;
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  const box = [Infinity, Infinity, -1, -1];
+  for (let y = 0; y < c.height; y++)
+    for (let x = 0; x < c.width; x++)
+      if (d[(y * c.width + x) * 4 + 3]! > 0)
+        [box[0], box[1], box[2], box[3]] = [
+          Math.min(box[0]!, x),
+          Math.min(box[1]!, y),
+          Math.max(box[2]!, x),
+          y,
+        ];
+  return { box, edges: [0, 0, c.width - 1, c.height - 1] };
+};
+const wordsOf = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => !d.children.length && !d.hidden && d.textContent);
+/** Whether every text the chart writes lies whole inside it. */
+const whole = (el: HTMLElement) => {
+  const r = el.querySelector('canvas')!.getBoundingClientRect();
+  return wordsOf(el).every(d => {
+    const t = d.getBoundingClientRect();
+    return (
+      t.left >= r.left - 0.5 && t.right <= r.right + 0.5 && t.top >= r.top - 0.5 && t.bottom <= r.bottom + 0.5
+    );
+  });
+};
+const SPARK = [
+  { x: 0.3, a: 1, b: 3 },
+  { x: 4, a: 5, b: 2 },
+  { x: 9.7, a: 2, b: 6 },
+];
+const TILE = { width: 120, height: 32, animate: false } as const;
+
+test.each([24, 32, 40])(
+  'a sparkline lineChart %i px tall draws to the edges with no axis, grid, legend or title, and keeps the tooltip and the live region',
+  async height => {
+    const el = host();
+    lineChart(el, { ...TILE, height, data: SPARK, x: 'x', y: ['a', 'b'], sparkline: true });
+    const { box, edges } = inkOf(el);
+    expect(box).toEqual(edges);
+    expect(wordsOf(el)).toEqual([]);
+    expect(entriesOf(el)).toEqual([]);
+    const spec = lineChart.spec({ data: SPARK, x: 'x', y: ['a', 'b'], sparkline: true });
+    expect(spec).toMatchObject({
+      x: { domain: 'data', hidden: true },
+      y: { domain: 'data', hidden: true },
+      grid: false,
+    });
+    hover(el, 60, height / 2);
+    expect(tipRows(el)).toHaveLength(3);
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el)).toEqual(['0.3', 'a: 1', 'b: 3']);
+  },
+);
+
+test('a sparkline areaChart fills from its top edge to the bottom one, edge to edge, for positive values', () => {
+  const el = host();
+  areaChart(el, { ...TILE, data: [2, 5, 3], sparkline: true });
+  const { box, edges } = inkOf(el);
+  expect(box).toEqual(edges);
+  expect(pixel(el, 60, 31)[3]).toBeGreaterThan(0);
+  expect(wordsOf(el)).toEqual([]);
+});
+
+test('a sparkline of a constant series draws one level line in the middle', () => {
+  const el = host();
+  lineChart(el, { ...TILE, data: [3, 3, 3], sparkline: true });
+  const { box, edges } = inkOf(el);
+  expect([box[0], box[2]]).toEqual([edges[0], edges[2]]);
+  expect(box[1]).toBeGreaterThanOrEqual(14 * devicePixelRatio);
+  expect(box[3]).toBeLessThanOrEqual(18 * devicePixelRatio);
+});
+
+test('sparkline last puts a dot on the last point with a value, whole inside the chart, which answers no pointer', () => {
+  const data = [
+    { x: 0, a: 1 },
+    { x: 1, a: 2 },
+    { x: 2, a: 4 },
+    { x: 3, a: null },
+  ];
+  const spec = lineChart.spec({ data, x: 'x', y: 'a', sparkline: { last: true } });
+  expect(spec.marks.map(m => [m.type, m.channels.x, m.channels.y])).toEqual([
+    ['line', [Float64Array.from([0, 1, 2, 3])], [Float64Array.from([1, 2, 4, NaN])]],
+    ['dots', [[2]], [[4]]],
+  ]);
+  const el = host();
+  const onHover = vi.fn();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, {
+    ...TILE,
+    data,
+    x: 'x',
+    y: 'a',
+    colors: [RED],
+    sparkline: { last: true },
+    onHover,
+    onLayout,
+  });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 3, right: 3, bottom: 3, left: 3 });
+  const i = internalsOf(c);
+  const [cx, cy] = [i.xPx(2), i.yPx(4)];
+  expect(cy).toBe(3);
+  expect(isColor(pixel(el, cx, cy), RED)).toBe(true);
+  expect(wordsOf(el)).toEqual([]);
+  hover(el, cx, cy);
+  expect(onHover.mock.lastCall![0].hit).toBeNull();
+});
+
+test.each([
+  ['lineChart', lineChart],
+  ['areaChart', areaChart],
+] as const)(
+  '%s sparkline last stays dimmed beside a selected row of its series, as for any other row',
+  (_, chart) => {
+    const data = [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+      { x: 2, a: 4 },
+    ];
+    const drawn = (rows: number[]) => {
+      const el = host();
+      const c = chart(el, {
+        ...TILE,
+        data,
+        x: 'x',
+        y: 'a',
+        colors: [RED],
+        sparkline: { last: true },
+        selected: [{ id: 'a', rows }],
+      });
+      const i = internalsOf(c);
+      const [cx, cy] = [i.xPx(2), i.yPx(4)];
+      return [pixel(el, cx, cy), pixel(el, cx + 3, cy)];
+    };
+    const first = drawn([0]);
+    expect(isColor(first[0]!, RED)).toBe(false);
+    expect(first).toEqual(drawn([1]));
+    expect(isColor(drawn([9])[0]!, RED)).toBe(true);
+  },
+);
+
+test('a sparkline with no rows writes empty, and with one row draws its last dot whole', () => {
+  const el = host();
+  const c = lineChart(el, { ...TILE, data: [] as number[], sparkline: { last: true }, empty: 'No data' });
+  expect(wordsOf(el).map(d => d.textContent)).toEqual(['No data']);
+  c.update({ data: [5] });
+  expect(wordsOf(el)).toEqual([]);
+  const { box, edges } = inkOf(el);
+  expect(box[2]).toBeGreaterThan(0);
+  expect(box[0]! > edges[0]! && box[1]! > edges[1]! && box[2]! < edges[2]! && box[3]! < edges[3]!).toBe(true);
+});
+
+test('sparkline last on stacked areas sits on the top of each layer, also with one hidden', () => {
+  const data = [
+    { a: 1, b: 2 },
+    { a: 2, b: 3 },
+  ];
+  const tops = (props: object) => {
+    const c = areaChart(host(), {
+      ...TILE,
+      data,
+      y: ['a', 'b'],
+      stack: true,
+      sparkline: { last: true },
+      ...props,
+    });
+    return internalsOf(c)
+      .marks()
+      .filter(m => m.type === 'dots')
+      .map(m => [m.group, m.channels.y[0]![0]]);
+  };
+  expect(tops({})).toEqual([
+    ['a', 2],
+    ['b', 5],
+  ]);
+  expect(tops({ hidden: ['a'] })).toEqual([['b', 3]]);
+});
+
+test('sparkline last on stacked areas follows stack turned on and off by update', () => {
+  const c = areaChart(host(), {
+    ...TILE,
+    data: [
+      { x: 0, a: 1, b: 1 },
+      { x: 1, a: 2, b: 3 },
+    ],
+    x: 'x',
+    y: ['a', 'b'],
+    sparkline: { last: true },
+  });
+  const tops = () =>
+    internalsOf(c)
+      .marks()
+      .filter(m => m.type === 'dots')
+      .map(m => m.channels.y[0]![0]);
+  expect(tops()).toEqual([2, 3]);
+  c.update({ stack: true });
+  expect(tops()).toEqual([2, 5]);
+  c.update({ stack: false });
+  expect(tops()).toEqual([2, 3]);
+});
+
+test.each(['x', 'y', 'both', true] as const)(
+  'a sparkline given grid %s draws its lines with no axis text or tick marks; a hidden axis elsewhere still takes them',
+  grid => {
+    const css = '--swiftplot-muted: #ff00ff; --swiftplot-grid: #00ff00';
+    const el = under(css);
+    lineChart(el, { ...TILE, height: 64, data: SPARK, x: 'x', y: 'a', colors: [RED], sparkline: true, grid });
+    expect([shows(el, '#00ff00'), shows(el, '#ff00ff')]).toEqual([true, false]);
+    expect(wordsOf(el)).toEqual([]);
+    const plain = under(css);
+    lineChart(plain, { ...TILE, height: 64, data: SPARK, x: 'x', y: 'a', colors: [RED], sparkline: true });
+    expect(shows(plain, '#00ff00')).toBe(false);
+    const hidden = under(css);
+    lineChart(hidden, {
+      ...TILE,
+      data: SPARK,
+      x: 'x',
+      y: 'a',
+      colors: [RED],
+      xAxis: false,
+      yAxis: false,
+      grid,
+    });
+    expect(shows(hidden, '#00ff00')).toBe(false);
+  },
+);
+
+test('sparkline beside xAxis shows that axis with its end labels whole', () => {
+  const el = host();
+  lineChart(el, { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, xAxis: {} });
+  expect(axisTextOf(el).xTicks.length).toBeGreaterThan(1);
+  expect(axisTextOf(el).yTicks).toEqual([]);
+  expect(inkOf(el).box[2]).toBeGreaterThan(0);
+  expect(whole(el)).toBe(true);
+});
+
+test.each([
+  ['yAxis', { y: 'a', yAxis: {} }],
+  ['y2Axis', { y: 'b', y2: 'a', y2Axis: {} }],
+] as const)(
+  'sparkline beside %s draws a 32 px tile with every label whole, and a 64 px one with two',
+  (_, props) => {
+    for (const height of [32, 64]) {
+      const el = host();
+      lineChart(el, { ...TILE, height, data: SPARK, x: 'x', sparkline: true, ...props });
+      expect(inkOf(el).box[2]).toBeGreaterThan(0);
+      expect(whole(el)).toBe(true);
+      expect(wordsOf(el).length).toBeGreaterThanOrEqual(height === 64 ? 2 : 0);
+    }
+  },
+);
+
+test('sparkline hides the axis of a y2 series unless given y2Axis, and keeps a domain and a margin given', () => {
+  const spec = lineChart.spec({ data: SPARK, x: 'x', y: 'a', y2: 'b', sparkline: true });
+  expect(spec.y2).toMatchObject({ domain: 'data', hidden: true });
+  const el = host();
+  lineChart(el, { ...TILE, data: SPARK, x: 'x', y: 'a', y2: 'b', sparkline: true });
+  expect(wordsOf(el)).toEqual([]);
+
+  const kept = lineChart.spec({ data: SPARK, x: 'x', y: 'a', sparkline: true, yAxis: { domain: [0, 10] } });
+  expect(kept.y).toMatchObject({ domain: [0, 10] });
+  expect(kept.y!.hidden).toBeUndefined();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  lineChart(host(), { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, margin: { top: 5 }, onLayout });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 5, right: 0.75, bottom: 0.75, left: 0.75 });
+});
+
+test('sparkline false or left out builds as before; turned on and off by update; an equal copy of last sends nothing', () => {
+  const props = { data: SPARK, x: 'x', y: ['a', 'b'] } as const;
+  const plain = (o: Options) => JSON.stringify({ ...o, use: undefined });
+  expect(plain(lineChart.spec({ ...props, sparkline: false }))).toEqual(plain(lineChart.spec(props)));
+  expect(plain(areaChart.spec({ ...props, sparkline: false }))).toEqual(plain(areaChart.spec(props)));
+  expect('compact' in lineChart.spec(props)).toBe(false);
+
+  const el = host();
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(el, { ...TILE, height: 100, ...props, onLayout });
+  const before = { margin: onLayout.mock.lastCall![0].margin, texts: wordsOf(el).length };
+  expect(before.texts).toBeGreaterThan(0);
+  c.update({ sparkline: { last: true } });
+  expect(wordsOf(el)).toEqual([]);
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 3, right: 3, bottom: 3, left: 3 });
+  const spy = vi.spyOn(c.chart, 'update');
+  c.update({ sparkline: { last: true } });
+  expect(spy).not.toHaveBeenCalled();
+  c.update({ sparkline: false });
+  expect(onLayout.mock.lastCall![0].margin).toEqual(before.margin);
+  expect(wordsOf(el).length).toBe(before.texts);
+});
+
+test("a sparkline's spec draws through plot() with the same layout, and plot() takes compact on its own and by update", () => {
+  const margins = (draw: (el: HTMLElement, onLayout: (l: Layout) => void) => void) => {
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    draw(host(), onLayout);
+    const { margin, x, y } = onLayout.mock.lastCall![0];
+    return { margin, x: x!.domain, y: y!.domain };
+  };
+  for (const extra of [
+    { sparkline: true },
+    { sparkline: { last: true } },
+    { sparkline: true, yAxis: {}, grid: true },
+  ] as const) {
+    const props = { ...TILE, data: SPARK, x: 'x', y: ['a', 'b'], ...extra } as const;
+    const spec = lineChart.spec(props);
+    expect(spec.compact).toBe(true);
+    expect(margins((el, onLayout) => plot(el, { ...spec, onLayout }))).toEqual(
+      margins((el, onLayout) => lineChart(el, { ...props, onLayout })),
+    );
+  }
+
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const hidden = { domain: 'data', label: '', hidden: true } as const;
+  const options = {
+    ...TILE,
+    height: 100,
+    x: hidden,
+    y: hidden,
+    marks: [line({ x: [0, 1], y: [0, 1], color: RED })],
+    onLayout,
+  };
+  const c = plot(host(), options);
+  const full = onLayout.mock.lastCall![0].margin;
+  c.update({ compact: true });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 });
+  c.update({ compact: false });
+  expect(onLayout.mock.lastCall![0].margin).toEqual(full);
+  expect(full).not.toEqual({ top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 });
+  plot(host(), { ...options, compact: true, frame: 'blank', onLayout });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 8, right: 8, bottom: 8, left: 8 });
+  expectTypeOf({ compact: true, marks: [] } satisfies Options).toMatchTypeOf<Options>();
+});
+
+test('types: sparkline is for lines and areas, and other kinds build as without it', () => {
+  lineChart.spec({ data: [1, 2], sparkline: { last: true } });
+  areaChart.spec({ data: [1, 2], sparkline: true });
+  const data = [{ x: 'a', v: 1 }];
+  expect(JSON.stringify({ ...barChart.spec({ data, sparkline: true } as never), use: 0 })).toBe(
+    JSON.stringify({ ...barChart.spec({ data }), use: 0 }),
+  );
+  // @ts-expect-error bars take no sparkline
+  barChart.spec({ data, sparkline: true });
+});
+
+const DAY_MS = 864e5;
+/** n daily rows from 2024-01-01, written as dates. */
+const daily = (n: number, f: (i: number) => number | null, from = Date.UTC(2024, 0, 1)) =>
+  Array.from({ length: n }, (_, i) => ({
+    date: new Date(from + i * DAY_MS).toISOString().slice(0, 10),
+    v: f(i),
+  }));
+const dayOf = (iso: string) => Date.parse(iso);
+const COMPARED = { x: 'date', y: 'v', compare: { days: 30 } } as const;
+/** 100 on the earlier days and 127 on the current ones. */
+const GROWN = daily(60, i => (i < 30 ? 100 : 127));
+const linesOf = (o: Options) => o.marks.filter(m => m.type === 'line');
+const alphaOf = (m: Mark) => (m.options as { alpha?: number }).alpha;
+
+test('compare draws the newest days as the series and the days before at the same x, dashed and faded in its colour', () => {
+  const data = daily(60, i => i);
+  const spec = lineChart.spec({ data, ...COMPARED });
+  const [now, then] = linesOf(spec);
+  expect([now!.key, then!.key, now!.label, then!.label]).toEqual([
+    'series:v',
+    'series:previous',
+    'v',
+    'Previous',
+  ]);
+  expect(Array.from(optionsOf(now!).y)).toEqual(Array.from({ length: 30 }, (_, i) => 30 + i));
+  expect(Array.from(optionsOf(then!).y)).toEqual(Array.from({ length: 30 }, (_, i) => i));
+  expect(Array.from(optionsOf(then!).x)).toEqual(Array.from(optionsOf(now!).x));
+  expect(then!.options).toMatchObject({ color: palette[0], alpha: 0.5, dash: [6, 6] });
+  expect(now!.options).not.toHaveProperty('dash');
+  expect(now!.options).not.toHaveProperty('alpha');
+  expect(then!.group).toBe('previous');
+  const listed = linesOf(lineChart.spec({ data, ...COMPARED, colors: [RED, BLUE] }));
+  expect(listed.map(m => [m.color, alphaOf(m)])).toEqual([
+    [RED, undefined],
+    [RED, 0.5],
+  ]);
+  const named = linesOf(lineChart.spec({ data, ...COMPARED, colors: { v: RED, previous: BLUE } }));
+  expect(named.map(m => [m.color, alphaOf(m)])).toEqual([
+    [RED, undefined],
+    [BLUE, undefined],
+  ]);
+  expect((named[1]!.options as Dashed).dash).toEqual([6, 6]);
+  const dashOf = (o: Options) => linesOf(o).map(m => (m.options as Dashed).dash);
+  expect(
+    dashOf(
+      lineChart.spec({
+        data,
+        ...COMPARED,
+        dashes: [
+          [2, 2],
+          [8, 4],
+        ],
+      }),
+    ),
+  ).toEqual([
+    [2, 2],
+    [6, 6],
+  ]);
+  expect(dashOf(lineChart.spec({ data, ...COMPARED, dashes: [[2, 2]], dash: [3, 1] }))).toEqual([
+    [2, 2],
+    [3, 1],
+  ]);
+  expect(dashOf(lineChart.spec({ data, ...COMPARED, dashes: [] }))).toEqual([undefined, [6, 6]]);
+  expect(dashOf(lineChart.spec({ data, ...COMPARED, dashes: { previous: [8, 4] } }))).toEqual([
+    undefined,
+    [8, 4],
+  ]);
+
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, data: daily(60, i => (i < 30 ? i : 100 + i)), ...COMPARED });
+  const view = internalsOf(c).view();
+  expect(view.x).toEqual([dayOf('2024-01-31'), dayOf('2024-02-29')]);
+  expect(view.y[0]).toBeLessThanOrEqual(0);
+  expect(view.y[1]).toBeGreaterThanOrEqual(159);
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Previous']);
+  c.update({ compare: { days: 30, label: 'Last month' } });
+  expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Last month']);
+});
+
+test('a new compare label keeps the id and the shifted rows', () => {
+  const { c, seen } = builds_({ data: GROWN, ...COMPARED } as never);
+  const before = linesOf(seen.at(-1)!)[1]!;
+  c.update({ compare: { days: 30, label: 'Before' } } as never);
+  const after = linesOf(seen.at(-1)!)[1]!;
+  expect([after.key, after.group, after.label]).toEqual(['series:previous', 'previous', 'Before']);
+  expect(optionsOf(after).x).toBe(optionsOf(before).x);
+  expect(optionsOf(after).y).toBe(optionsOf(before).y);
+});
+
+test('a compared tooltip snaps to a day and adds the earlier date and the change, as the live region and the table do', async () => {
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, data: GROWN, ...COMPARED, table: true });
+  hover(el, internalsOf(c).xPx(dayOf('2024-02-14')) + 1, 100);
+  expect(tipRows(el)).toEqual(['2024-02-14', 'v: 127', 'Previous: 100 (2024-01-15, +27%)']);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['2024-01-31', 'v: 127', 'Previous: 100 (2024-01-01, +27%)']);
+  viewData(el).click();
+  const body = dataOf(el)!.body;
+  expect(body).toHaveLength(30);
+  expect(body[14]).toEqual(['2024-02-14', '127', '100 (2024-01-15, +27%)']);
+
+  const de = host();
+  const d = lineChart(de, {
+    ...A11Y_BOX,
+    data: GROWN,
+    ...COMPARED,
+    locale: 'de-DE',
+    yAxis: { format: v => `${v} €` },
+  });
+  hover(de, internalsOf(d).xPx(dayOf('2024-02-14')), 100);
+  const rows = tipRows(de)!;
+  expect(rows[1]).toBe('v: 127 €');
+  expect(rows[2]).toMatch(/^Previous: 100 € \(.+, \+27\xa0%\)$/);
+});
+
+test('compare with hit: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
+  const onHover = vi.fn();
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    data: GROWN,
+    ...COMPARED,
+    hit: true,
+    onHover,
+    yAxis: { domain: [90, 140] },
+  });
+  const i = internalsOf(c);
+  hover(el, i.xPx(dayOf('2024-02-10')), i.yPx(100, 'y'));
+  const hit = lastHit(onHover)!;
+  expect(hit.mark.key).toBe('series:previous');
+  expect(hit.source).toBe(10);
+  expect(dayOf(GROWN[hit.source!]!.date)).toBe(hit.x - 30 * DAY_MS);
+});
+
+test('compare with errorBars draws the earlier bounds on the earlier rows, faded in its colour', () => {
+  const data = daily(60, i => i)
+    .map((r, i) => ({ ...r, lo: i - 1, hi: i + 2 }))
+    .reverse();
+  const spec = lineChart.spec({ data, ...COMPARED, errorBars: { low: 'lo', high: 'hi' } });
+  const [now, then] = spec.marks.filter(m => m.type === 'errorBars');
+  const earlier = Array.from({ length: 30 }, (_, i) => i);
+  expect(errorsOf(spec)).toEqual([
+    ['v', numbers(optionsOf(linesOf(spec)[0]!).x), earlier.map(i => i + 29), earlier.map(i => i + 32)],
+    ['previous', numbers(optionsOf(linesOf(spec)[0]!).x), earlier.map(i => i - 1), earlier.map(i => i + 2)],
+  ]);
+  expect(then!.options).toMatchObject({ color: palette[0], alpha: 0.5 });
+  expect(now!.options).not.toHaveProperty('alpha');
+
+  const onHover = vi.fn();
+  const el = host();
+  const rows = GROWN.map(r => ({ ...r, lo: r.v! - 5, hi: r.v! + 5 }));
+  const c = lineChart(el, { ...BOX, data: rows, ...COMPARED, errorBars: { low: 'lo', high: 'hi' }, onHover });
+  const i = internalsOf(c);
+  hover(el, i.xPx(dayOf('2024-02-10')), i.yPx(104, 'y'));
+  const hit = lastHit(onHover)!;
+  expect(hit.mark.type).toBe('errorBars');
+  expect(hit.mark.group).toBe('previous');
+  expect(hit.source).toBe(10);
+});
+
+test('compare reads each series at its own rows: a missing earlier day or value writes no Previous row, and a missing current day is not snapped to', () => {
+  const values = GROWN.map(r => ({ ...r }));
+  values[12]!.v = null;
+  const data = values.filter((_, i) => i !== 10 && i !== 11 && i !== 45);
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: [...data].reverse(), ...COMPARED, join: true });
+  const [now, then] = linesOf(lineChart.spec({ data: [...data].reverse(), ...COMPARED }));
+  expect(optionsOf(then!).x).toHaveLength(28);
+  expect(optionsOf(now!).x).toHaveLength(29);
+  const at = (iso: string) => internalsOf(c).xPx(dayOf(iso));
+  for (const iso of ['2024-02-10', '2024-02-11', '2024-02-12']) {
+    hover(el, at(iso), 50);
+    expect(tipRows(el)).toEqual([iso, 'v: 127']);
+  }
+  hover(el, at('2024-02-15'), 50);
+  expect(tipRows(el)![0]).not.toBe('2024-02-15');
+  expect(tipRows(el)![1]).toBe('v: 127');
+  hover(el, at('2024-02-13'), 50);
+  expect(tipRows(el)).toEqual(['2024-02-13', 'v: 127', 'Previous: 100 (2024-01-14, +27%)']);
+});
+
+test('compare: an earlier 0 shows no percent, a negative one a change over its magnitude; dashFrom leaves the earlier line dashed', () => {
+  const el = host();
+  const data = daily(4, i => [0, -100, 5, 50][i]!);
+  lineChart(el, { ...A11Y_BOX, data, x: 'date', y: 'v', compare: { days: 2 }, table: true });
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([
+    ['2024-01-03', '5', '0 (2024-01-01)'],
+    ['2024-01-04', '50', '-100 (2024-01-02, +150%)'],
+  ]);
+  const falls = host();
+  const fell = daily(2, i => [200, 50][i]!);
+  lineChart(falls, { ...A11Y_BOX, data: fell, x: 'date', y: 'v', compare: { days: 1 }, table: true });
+  viewData(falls).click();
+  expect(dataOf(falls)!.body).toEqual([['2024-01-02', '50', '200 (2024-01-01, -75%)']]);
+  const past = byGroup(lineChart.spec({ data: GROWN, ...COMPARED, dashFrom: '2025-01-01' }));
+  expect(past.v!.dashFrom).toBe(dayOf('2025-01-01'));
+  expect(past.previous).toMatchObject({ dash: [6, 6] });
+  expect(past.previous).not.toHaveProperty('dashFrom');
+});
+
+test('compare draws only the last two periods, and no earlier line from fewer rows than a period', () => {
+  const [now, then] = linesOf(lineChart.spec({ data: daily(90, i => i), ...COMPARED }));
+  expect(Array.from(optionsOf(now!).y)).toEqual(Array.from({ length: 30 }, (_, i) => 60 + i));
+  expect(Array.from(optionsOf(then!).y)).toEqual(Array.from({ length: 30 }, (_, i) => 30 + i));
+  const short = linesOf(lineChart.spec({ data: daily(20, i => i), ...COMPARED }));
+  expect(short.map(m => m.key)).toEqual(['series:v']);
+  expect(optionsOf(short[0]!).y).toHaveLength(20);
+});
+
+test('compare moves half-hourly rows by a calendar day in the zone and keeps them ascending across a spring gap', () => {
+  const start = Date.UTC(2024, 2, 8, 5);
+  const data = Array.from({ length: 142 }, (_, i) => ({ t: new Date(start + i * 18e5).toISOString(), v: i }));
+  const zone = { timeZone: 'America/New_York' };
+  const then = optionsOf(
+    linesOf(lineChart.spec({ data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone }))[1]!,
+  );
+  const xs = Array.from(then.x);
+  expect(xs.every((v, i) => !i || v >= xs[i - 1]!)).toBe(true);
+  const noon = data.findIndex(r => r.t === '2024-03-09T17:00:00.000Z');
+  expect(then.y[xs.indexOf(Date.parse('2024-03-10T16:00:00.000Z'))]).toBe(noon);
+  const gap = data.findIndex(r => r.t === '2024-03-09T07:30:00.000Z');
+  expect(then.y[xs.indexOf(Date.parse('2024-03-10T07:30:00.000Z'))]).toBe(gap);
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone });
+  hover(el, internalsOf(c).xPx(Date.parse('2024-03-10T07:30:00.000Z')), 100);
+  const later = data.findIndex(r => r.t === '2024-03-09T08:30:00.000Z');
+  expect(tipRows(el)![2]).toMatch(new RegExp(`^Previous: ${later} \\(`));
+});
+
+test('compare leaves out a row before the previous period that the spring gap moves into the window', () => {
+  const zone = { timeZone: 'America/New_York' };
+  const at = ['2024-03-09T07:30:00Z', '2024-03-09T08:00:00Z', '2024-03-09T08:30:00Z', '2024-03-09T17:00:00Z'];
+  const data = [...at, '2024-03-10T16:00:00Z', '2024-03-11T07:00:00Z'].map((t, v) => ({ t, v }));
+  const then = optionsOf(
+    linesOf(lineChart.spec({ data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone }))[1]!,
+  );
+  expect(Array.from(then.x)).toEqual([
+    Date.parse('2024-03-10T07:30:00Z'),
+    Date.parse('2024-03-10T16:00:00Z'),
+  ]);
+  expect(Array.from(then.y)).toEqual([2, 3]);
+});
+
+test('compare keeps the previous rows after a newest time that falls in the spring gap two days before', () => {
+  const zone = { timeZone: 'America/New_York' };
+  const at = ['2024-03-10T06:00:00Z', '2024-03-10T06:30:00Z', '2024-03-10T07:00:00Z', '2024-03-10T07:30:00Z'];
+  const data = [...at, '2024-03-11T06:30:00Z', '2024-03-11T07:00:00Z', '2024-03-12T06:30:00Z'].map(
+    (t, v) => ({ t, v }),
+  );
+  const then = optionsOf(
+    linesOf(lineChart.spec({ data, x: 't', y: 'v', compare: { days: 1 }, xAxis: zone }))[1]!,
+  );
+  expect(Array.from(then.x)).toEqual(
+    ['2024-03-11T07:00:00Z', '2024-03-11T07:30:00Z', '2024-03-12T06:30:00Z'].map(Date.parse),
+  );
+  expect(Array.from(then.y)).toEqual([2, 3, 4]);
+});
+
+/** Rows every step ms from from to to, each valued by its index, compared in New York. */
+const nyCompared = (from: string, to: string, step: number, days: number) => {
+  const data: { t: string; v: number }[] = [];
+  for (let t = Date.parse(from); t <= Date.parse(to); t += step)
+    data.push({ t: new Date(t).toISOString(), v: data.length });
+  const spec = lineChart.spec({
+    data,
+    x: 't',
+    y: 'v',
+    compare: { days },
+    xAxis: { timeZone: 'America/New_York' },
+  });
+  const [now, then] = linesOf(spec).map(m => optionsOf(m));
+  const wall = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/New_York',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  const walls = data.map(r => wall.format(Date.parse(r.t)));
+  return {
+    now: Array.from(now!.y),
+    was: Array.from(then!.y),
+    wasX: Array.from(then!.x),
+    index: (t: string) => data.findIndex(r => Date.parse(r.t) === Date.parse(t)),
+    /** The rows whose wall time is after lo and, given, not after hi. */
+    within: (lo: string, hi = '9') => walls.flatMap((w, i) => (w > lo && w <= hi ? [i] : [])),
+  };
+};
+
+test.each([
+  [
+    'newest at 02:00 the day after the spring gap',
+    '2024-03-09T05:00:00Z',
+    '2024-03-11T06:00:00Z',
+    36e5,
+    1,
+    '2024-03-11 02:00',
+  ],
+  [
+    'newest a day after the gap, cut on its first time',
+    '2024-03-09T05:00:00Z',
+    '2024-03-11T07:00:00Z',
+    18e5,
+    1,
+    '2024-03-11 03:00',
+  ],
+  [
+    'newest a day after the gap, cut just before it',
+    '2024-03-09T05:00:00Z',
+    '2024-03-11T05:30:00Z',
+    18e5,
+    1,
+    '2024-03-11 01:30',
+  ],
+  [
+    'newest whose 2 × days back is in the spring gap',
+    '2024-03-09T05:00:00Z',
+    '2024-03-14T06:30:00Z',
+    18e5,
+    2,
+    '2024-03-14 02:30',
+  ],
+  [
+    'newest in the repeated autumn hour',
+    '2024-11-01T04:00:00Z',
+    '2024-11-03T06:15:00Z',
+    9e5,
+    1,
+    '2024-11-03 01:15',
+  ],
+  [
+    'cut in the repeated autumn hour',
+    '2024-11-02T04:00:00Z',
+    '2024-11-04T06:15:00Z',
+    9e5,
+    1,
+    '2024-11-04 01:15',
+  ],
+])('compare puts a row by its wall time in exactly one period: %s', (_, from, to, step, days, newest) => {
+  const c = nyCompared(from, to, step, days);
+  const back = (n: number) => {
+    const [d, time] = newest.split(' ');
+    return `${new Date(Date.parse(d!) - n * days * DAY_MS).toISOString().slice(0, 10)} ${time}`;
+  };
+  expect(c.now).toEqual(c.within(back(1)));
+  expect([...c.was].sort((a, b) => a - b)).toEqual(c.within(back(2), back(1)));
+  expect(c.wasX.every((v, i) => !i || v >= c.wasX[i - 1]!)).toBe(true);
+});
+
+test('compare keeps the 03:00 row of the spring gap day in the current series when the newest row is 02:00 the day after', () => {
+  const c = nyCompared('2024-03-09T05:00:00Z', '2024-03-11T06:00:00Z', 36e5, 1);
+  expect(c.now[0]).toBe(c.index('2024-03-10T07:00:00Z'));
+  expect(c.now).toHaveLength(24);
+  expect(c.was).toEqual(Array.from({ length: 23 }, (_, i) => 3 + i));
+  expect(c.wasX[0]).toBe(Date.parse('2024-03-10T07:00:00Z'));
+});
+
+test('compare leaves out a previous row the spring gap moves past the newest one, so x ends at the newest row', () => {
+  const [from, to] = ['2024-03-08T05:00:00Z', '2024-03-10T07:00:00Z'];
+  const c = nyCompared(from, to, 18e5, 1);
+  expect(c.was).not.toContain(c.index('2024-03-09T07:30:00Z'));
+  expect(c.was.at(-1)).toBe(c.index('2024-03-09T08:00:00Z'));
+  expect(c.wasX.at(-1)).toBe(Date.parse(to));
+  const data: { t: string; v: number }[] = [];
+  for (let t = Date.parse(from); t <= Date.parse(to); t += 18e5)
+    data.push({ t: new Date(t).toISOString(), v: data.length });
+  const chart = lineChart(host(), {
+    ...BOX,
+    data,
+    x: 't',
+    y: 'v',
+    compare: { days: 1 },
+    xAxis: { timeZone: 'America/New_York' },
+  });
+  expect(internalsOf(chart).view().x[1]).toBe(Date.parse(to));
+});
+
+test('a compared table sets each earlier row of a day beside the current row on its line, the tooltip the last two', () => {
+  const rows = (was: number[], now: number[]) => [
+    ...was.map(v => ({ date: '2024-01-01', v })),
+    ...now.map(v => ({ date: '2024-01-02', v })),
+  ];
+  const tableOf = (was: number[], now: number[]) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...A11Y_BOX,
+      data: rows(was, now),
+      x: 'date',
+      y: 'v',
+      compare: { days: 1 },
+      table: true,
+    });
+    viewData(el).click();
+    return { el, c, body: dataOf(el)!.body };
+  };
+  expect(tableOf([10, 20], [15, 40]).body).toEqual([
+    ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
+    ['2024-01-02', '40', '20 (2024-01-01, +100%)'],
+  ]);
+  const more = tableOf([10, 20, 30], [15, 40]);
+  expect(more.body).toEqual([
+    ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
+    ['2024-01-02', '40', '20 (2024-01-01, +100%)'],
+    ['2024-01-02', '', '30 (2024-01-01)'],
+  ]);
+  hover(more.el, internalsOf(more.c).xPx(dayOf('2024-01-02')), 100);
+  expect(tipRows(more.el)).toEqual(['2024-01-02', 'v: 40', 'Previous: 30 (2024-01-01, +33%)']);
+  expect(tableOf([10], [15, 40]).body).toEqual([
+    ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
+    ['2024-01-02', '40', ''],
+  ]);
+});
+
+test('a focused current row is compared with the earlier row shown beside it, the pointer with the last', async () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...A11Y_BOX,
+    data: [10, 20, 15, 40].map((v, i) => ({ date: i < 2 ? '2024-01-01' : '2024-01-02', v })),
+    x: 'date',
+    y: 'v',
+    compare: { days: 1 },
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  const first = ['2024-01-02', 'v: 15', 'Previous: 20 (2024-01-01, -25%)'];
+  expect(said(el)).toEqual(first);
+  expect(tipRows(el)).toEqual(first);
+  await keys('{ArrowRight}');
+  const last = ['2024-01-02', 'v: 40', 'Previous: 20 (2024-01-01, +100%)'];
+  expect(said(el)).toEqual(last);
+  expect(tipRows(el)).toEqual(last);
+  groupOf(el).blur();
+  hover(el, internalsOf(c).xPx(dayOf('2024-01-02')), 100);
+  expect(tipRows(el)).toEqual(last);
+});
+
+test.each(['2024-10-01T00:00:00Z', '2024-10-01T04:30:00Z'])(
+  'daily rows stamped at %s are compared on every day in New York, across the change of offset',
+  stamp => {
+    const data = Array.from({ length: 60 }, (_, i) => ({
+      date: new Date(Date.parse(stamp) + i * DAY_MS).toISOString(),
+      v: i < 30 ? 100 : 127,
+    }));
+    const el = host();
+    lineChart(el, { ...A11Y_BOX, data, ...COMPARED, table: true, xAxis: { timeZone: 'America/New_York' } });
+    viewData(el).click();
+    const body = dataOf(el)!.body;
+    expect(body).toHaveLength(30);
+    for (const row of body) expect(row[2]).toMatch(/, \+27%\)$/);
+  },
+);
+
+test("compare: zoomed between two days, yAxis.fit 'window' fits the lines crossing the window", () => {
+  const c = lineChart(host(), {
+    ...BOX,
+    data: daily(60, i => (i < 30 ? 2 * i : 10)),
+    ...COMPARED,
+    zoom: true,
+    yAxis: { fit: 'window' },
+    view: { x: [dayOf('2024-02-10') + DAY_MS / 2, dayOf('2024-02-12') + DAY_MS / 2] },
+  });
+  const [lo, hi] = internalsOf(c).view().y;
+  expect(lo).toBeLessThanOrEqual(10);
+  expect(hi).toBeGreaterThanOrEqual(25);
+  expect(hi).toBeLessThan(58);
+});
+
+test('compare on a log y, beside sparkline, and over no rows, then rows, then none', () => {
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: GROWN, ...COMPARED, yAxis: { scale: 'log' } });
+  hover(el, internalsOf(c).xPx(dayOf('2024-02-14')), 50);
+  expect(tipRows(el)).toEqual(['2024-02-14', 'v: 127', 'Previous: 100 (2024-01-15, +27%)']);
+  const spark = lineChart.spec({ data: GROWN, ...COMPARED, sparkline: { last: true } });
+  expect(spark.marks.map(m => m.key)).toEqual(['series:v', 'series:previous', 'last:v']);
+  const e = lineChart(host(), { ...BOX, data: [] as typeof GROWN, ...COMPARED });
+  e.update({ data: GROWN });
+  expect(
+    internalsOf(e)
+      .marks()
+      .map(m => m.key),
+  ).toEqual(['series:v', 'series:previous']);
+  e.update({ data: [] });
+  expect(internalsOf(e).marks()).toEqual([]);
+});
+
+test('compare refuses days that are not a positive whole number, and with rows what it cannot compare, at build and at update', () => {
+  const rows = daily(4, i => i).map(r => ({ ...r, w: 1, n: 1, previous: 1 }));
+  const ok = { data: rows, x: 'date', y: 'v', compare: { days: 2 } } as const;
+  const faults: [object, RegExp][] = [
+    ...[0, -1, 1.5, '2', Number.NaN, undefined].map((days): [object, RegExp] => [
+      { compare: { days } },
+      /^lineChart: compare\.days takes a whole number of days above 0/,
+    ]),
+    [{ x: 'n' }, /^lineChart: compare needs dates on x/],
+    [{ y: ['v', 'w'] }, /^lineChart: compare takes one y, not named previous/],
+    [{ y: 'previous' }, /^lineChart: compare takes one y, not named previous/],
+    [{ series: 's' }, /^lineChart: compare does not apply with series\. Leave out compare or series\.$/],
+    [{ stack: true }, /^lineChart: compare does not apply with stack\./],
+    [{ y2: 'w' }, /^lineChart: compare does not apply with y2\./],
+    [{ cumulative: true }, /^lineChart: compare does not apply with cumulative\./],
+  ];
+  for (const [change, error] of faults)
+    expect(() => lineChart.spec({ ...ok, ...change } as never)).toThrow(error);
+  for (const days of [0, 1.5])
+    expect(() => lineChart.spec({ ...ok, data: [], compare: { days } } as never)).toThrow(/compare\.days/);
+  expect(() => lineChart.spec({ ...ok, data: [], x: 'n' } as never)).not.toThrow();
+
+  const el = host();
+  const chart = lineChart(el, { ...ok, ...BOX });
+  onTestFinished(() => chart.destroy());
+  const before = drawn(el);
+  for (const [change, error] of faults) {
+    expect(() => chart.update(change as never)).toThrow(error);
+    expect(drawn(el)).toBe(before);
+  }
+  // @ts-expect-error areas take no compare
+  areaChart.spec({ data: daily(4, i => i), compare: { days: 2 } });
+});
+
+test('hidden and focused take previous; compare, the data and the zone rebuild it, and an equal copy sends nothing', () => {
+  const { c, seen } = builds_({
+    ...BOX,
+    data: GROWN,
+    ...COMPARED,
+    hidden: ['previous'],
+    focused: 'previous',
+  } as never);
+  expect(internalsOf(c).hidden()).toEqual(['previous']);
+  const earlier = () => optionsOf(linesOf(seen.at(-1)!)[1]!).x;
+  const update = vi.spyOn(c.chart, 'update');
+  c.update({ compare: { days: 30 } } as never);
+  expect(update).not.toHaveBeenCalled();
+  for (const change of [
+    { compare: { days: 20 } },
+    { data: daily(60, i => i) },
+    { xAxis: { timeZone: 'America/New_York' } },
+  ]) {
+    const was = earlier();
+    c.update(change as never);
+    expect(earlier()).not.toBe(was);
+  }
+});
+
+test('an easy chart eases the dim of a focus by default, and with animate: false dims at once', () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],
+  });
+  const data = days(5, () => ({ api: 0.25, web: 0.55 }));
+  const shown = (animate?: boolean) => {
+    const el = host();
+    const props = {
+      data,
+      ...SIZE,
+      animate,
+      legend: false,
+      colors: [RED, BLUE],
+      yAxis: { domain: [0, 1] as [number, number] },
+    };
+    const c = lineChart(el, props);
+    vi.advanceTimersByTime(700);
+    const y = Math.round(internalsOf(c).yPx(0.55));
+    c.update({ ...props, focused: 'api' });
+    const web = () => {
+      return Math.max(...[-2, -1, 0, 1, 2].map(d => pixel(el, 50, y + d)[3]!));
+    };
+    const at = [web()];
+    vi.advanceTimersByTime(60);
+    at.push(web());
+    vi.advanceTimersByTime(150);
+    return [...at, web()];
+  };
+  const [first, partway, last] = shown();
+  expect(first).toBeGreaterThan(150);
+  expect(Math.abs(last! - first! * 0.3)).toBeLessThanOrEqual(1);
+  expect(partway).toBeGreaterThan(last! + 10);
+  expect(partway).toBeLessThan(first! - 10);
+  expect(shown(false)).toEqual([last, last, last]);
 });

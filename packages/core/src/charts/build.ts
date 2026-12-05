@@ -6,9 +6,10 @@ import { legend } from '../features/legend.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { time, type TimeOptions } from '../scales/time.js';
+import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Options } from '../types.js';
+import { systemZone, zoneFrom } from '../zone.js';
 import {
   create,
   PASSED,
@@ -20,7 +21,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { source, type Data, type Source } from './source.js';
+import { source, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
   Axes,
@@ -40,6 +41,7 @@ import type {
   RadialBarProps,
   SankeyProps,
   ScatterProps,
+  SecondAxis,
   SunburstProps,
   TreemapProps,
   XAxisProps,
@@ -120,15 +122,23 @@ export type Shown<P> = P extends unknown
   : never;
 
 const SHOWN = Object.freeze({});
+const FITTED = Object.freeze({ domain: 'data' });
 const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
 const withAxes =
-  <P extends ControllerProps>(name: string, build: Build<Shown<P>>): Build<P> =>
+  <P extends ControllerProps>(name: string, build: Build<Shown<P>>, sparks: boolean): Build<P> =>
   (p, context) => {
-    const { xAxis, yAxis, grid } = p as Axes;
+    const { xAxis, yAxis, y2Axis, grid, legend, sparkline } = p as Axes & SecondAxis & LineProps<never>;
+    const spark = sparks && !!sparkline;
+    // A sparkline fits the axes the app does not give to the data and hides them.
+    const off = (a: unknown) => (spark ? !a : a === false);
     const shown: Record<string, unknown> = {
       ...p,
       ...(xAxis === false && { xAxis: SHOWN }),
       ...(yAxis === false && { yAxis: SHOWN }),
+      ...(spark && {
+        ...Object.fromEntries(ROLES.filter(k => !p[k as keyof P]).map(k => [k, FITTED])),
+        legend: legend ?? false,
+      }),
     };
     const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
     for (const k of optioned) {
@@ -144,16 +154,18 @@ const withAxes =
         );
     }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
-    const { y } = b.options;
+    const { y, y2 } = b.options;
     const rotate = xAxis ? xAxis.rotate : undefined;
     const x = b.options.x && rotate !== undefined ? { ...b.options.x, rotate } : b.options.x;
     return {
       ...b,
       options: defined({
         ...b.options,
-        x: hide(x, xAxis === false),
-        y: hide(y, yAxis === false),
-        grid: gridChecked(grid),
+        x: hide(x, off(xAxis)),
+        y: hide(y, off(yAxis)),
+        y2: hide(y2, spark && !y2Axis),
+        grid: gridChecked(spark ? (grid ?? false) : grid),
+        ...(spark && { compact: true }),
       }),
     };
   };
@@ -180,19 +192,35 @@ export const linear = (a: Formatted<YAxisProps> | undefined, name: string, own =
     fit: a?.fit,
   });
 
-export const dates = (a: Formatted<XAxisProps> | undefined, name: string, utc: boolean): Axis => {
+/**
+ * The zone of an easy chart's dates: a name, or `false` for the system's zone, read at each build; bars' date
+ * categories are UTC unless given `timeZone`.
+ */
+export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): string | false => {
+  const zone = zoneFrom(`${name}: xAxis.`, a?.utc, a?.timeZone);
+  if (bars && a?.timeZone === undefined) return 'UTC';
+  return zone === true ? 'UTC' : zone;
+};
+
+/** A memo key for a zone: the system's zone, read through Date, is not the same formatter as its name. */
+export const zoneKey = (zone: string | false): string => (zone === false ? `${systemZone()} local` : zone);
+
+export const inZone = (zone: string | false): Zone => (zone === false ? { utc: false } : { timeZone: zone });
+
+export const dates = (a: Formatted<XAxisProps> | undefined, name: string, zone: string | false): Axis => {
   const t = titleFrom(a?.label, name);
-  return {
+  const axis: TimeAxis = {
     ...time({
       label: t.label,
-      utc,
+      ...inZone(zone),
       format: a?.format,
       fit: a?.fit,
       ...(Array.isArray(a?.domain) && { domain: a.domain }),
       ...(a?.unit && { unit: a.unit, every: a.every }),
     } as TimeOptions),
-    ...t,
+    utc: a?.utc ?? zone === 'UTC',
   };
+  return { ...axis, ...t };
 };
 
 export const given = (p: object, k: string) => (p as Record<string, unknown>)[k] !== undefined;
@@ -254,7 +282,7 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
   : EasyChart<Kinds<D>[K]>;
 
 export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
-  const build = withEmpty(withAxes(`${kind}Chart`, drawn as never));
+  const build = withEmpty(withAxes(`${kind}Chart`, drawn as never, kind === 'line' || kind === 'area'));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
       create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,

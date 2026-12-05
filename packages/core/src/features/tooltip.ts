@@ -29,8 +29,18 @@ type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 /** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
 export type Grouped =
   | (Omit<Mode<'x'>, 'value'> & {
-      /** row is the mark's row read, when one row is; -1 when the value is no one row's. */
-      value: (y: number, axis: 'y' | 'y2', label: string, group: string, row?: number) => string;
+      /**
+       * row is the mark's row read, when one row is; -1 when the value is no one row's. In a table, or at a focused row,
+       * paired gives the row each mark of a group shows on the same line, -1 where it shows none, and undefined for a mark not there.
+       */
+      value: (
+        y: number,
+        axis: 'y' | 'y2',
+        label: string,
+        group: string,
+        row?: number,
+        paired?: (group: string) => number | undefined,
+      ) => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;
     })
@@ -141,9 +151,11 @@ export function grouped(t: Grouped): Feature {
         if (py === undefined) return hide();
         const hit = key ? key.hit : chart.hit(px, py, NEAREST_PX);
         if (!hit) return hide();
+        // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
+        const lit = (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, 'errorBars')) || hit;
         chart.focus(
-          hit.mark.group ?? null,
-          hit.row === undefined ? undefined : { mark: hit.mark, row: hit.row },
+          lit.mark.group ?? null,
+          lit.row === undefined ? undefined : { mark: lit.mark, row: lit.row },
         );
         const { text, color } = nearest(chart, t, hit);
         show(chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark)), [{ text, color }]);
@@ -183,7 +195,10 @@ export function grouped(t: Grouped): Feature {
       // A mark that answers the pointer where it is, such as a bar, is focused where neither applies.
       const group = key
         ? (key.mark.group ?? null)
-        : (line ?? fill ?? (py === undefined ? undefined : chart.hit(px, py, 0)?.mark.group) ?? null);
+        : (line ??
+          fill ??
+          (py === undefined ? undefined : chart.hit(px, py, 0, 'errorBars')?.mark.group) ??
+          null);
       cross.style.display = '';
       cross.style.left = `${px}px`;
       cross.style.top = `${m.top}px`;

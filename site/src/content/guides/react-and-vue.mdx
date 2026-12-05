@@ -261,7 +261,7 @@ axes, legend, labels and live region and draws nothing. [Testing](/guides/testin
 ## Keep renders cheap
 
 - Each render compares the props by identity, and the chart then compares them by value, so an inline object such as
-  `xAxis={{ label: 'Day' }}` costs little.
+  `xAxis={{ label: 'Day' }}`, `compare={{ days: 30 }}` or `order={['Paid', 'Failed']}` costs little.
 - `theme` is the exception: replacing it reads the [CSS variables](/guides/themes-and-colours#css-variables) again, as
   `refresh()` on the ref does, so an inline theme object has the variables read on each render. Keep it outside the
   component.

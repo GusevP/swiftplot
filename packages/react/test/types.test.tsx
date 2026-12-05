@@ -133,11 +133,41 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <AreaChart data={rows} dash={[4, 2]} />,
     // @ts-expect-error an area draws no line to dash
     <AreaChart data={rows} dashes={[[4, 2]]} />,
+    <LineChart data={rows} hit />,
+    <ComboChart data={rows} x="date" lines="api" hit={false} />,
+    // @ts-expect-error an area answers no pointer
+    <AreaChart data={rows} hit />,
+    <LineChart data={rows} sparkline={{ last: true }} />,
+    <AreaChart data={rows} sparkline />,
+    // @ts-expect-error bars take no sparkline
+    <BarChart data={rows} x="date" y="api" sparkline />,
+    <LineChart data={rows} x="date" y="api" compare={{ days: 30, label: 'Last month' }} />,
+    // @ts-expect-error areas take no compare
+    <AreaChart data={rows} x="date" y="api" compare={{ days: 30 }} />,
+    <BarChart data={rows} x="date" y="api" stack group={{ api: 'plan' }} />,
+    <BarChart data={rows} x="date" y="api" series="note" stack group="note" />,
+    // @ts-expect-error group names a field of the rows
+    <BarChart data={rows} x="date" y="api" series="note" stack group="nope" />,
+    <ComboChart data={rows} x="date" bars="api" stack group={{ api: 'plan' }} />,
+    // @ts-expect-error a combo groups by series id only
+    <ComboChart data={rows} x="date" bars="api" stack group="note" />,
+    // @ts-expect-error an area has no groups
+    <AreaChart data={rows} stack group={{ api: 'plan' }} />,
     <ScatterChart data={rows} shape="star" shapes={{ api: 'square' }} />,
     <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
     // @ts-expect-error a tick is chart-wide, not a glyph of one series
     <ScatterChart data={rows} shapes={['tick']} />,
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
+    <SankeyChart data={[]} text="share" />,
+    <SankeyChart data={[]} order={['Paid', 'Failed']} />,
+    // @ts-expect-error order is a list of node names
+    <SankeyChart data={[]} order="Paid" />,
+    <SankeyChart data={[]} labels={{ other_pay: 'Other' }} />,
+    // @ts-expect-error labels is an object of names by node id
+    <SankeyChart data={[]} labels={{ other_pay: 1 }} />,
+    <SankeyChart data={[]} text={node => `${node.value} · ${node.share ?? 0}`} />,
+    // @ts-expect-error a node writes its name, value or share
+    <SankeyChart data={[]} text="percent" />,
     // @ts-expect-error a histogram has one colour
     <HistogramChart data={[1, 2]} colors={{ a: '#f00' }} />,
     // @ts-expect-error a chart of a single mark takes no focused
@@ -188,6 +218,9 @@ test('types: PieChart checks its field names against the data; TreemapChart take
     <PieChart data={rows} label={d => d.note} value={d => d.api} />,
     <PieChart data={[1, 2]} />,
     <PieChart data={rows} value="api" inner={0.6} center="All" />,
+    <PieChart data={rows} value="api" text="outside" />,
+    // @ts-expect-error a pie writes its names outside or nothing new
+    <PieChart data={rows} value="api" text="inside" />,
     <PieChart data={rows} value="api" inner={0.6} center={total => `${total} in all`} />,
     <PieChart
       data={rows}

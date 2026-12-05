@@ -395,11 +395,15 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
                 },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
+                },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -699,7 +703,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -721,7 +725,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -1010,6 +1014,41 @@
               "type": "number"
             }
           ]
+        },
+        "hit": {
+          "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
+          "type": "boolean"
+        },
+        "sparkline": {
+          "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "last": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "compare": {
+          "description": "Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else \"Previous\".",
+          "type": "object",
+          "properties": {
+            "days": {
+              "type": "number"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": ["days"],
+          "additionalProperties": false
         },
         "fill": {
           "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient.",
@@ -1865,11 +1904,15 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
                 },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
+                },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -2165,7 +2208,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -2187,7 +2230,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -2434,6 +2477,23 @@
         "join": {
           "description": "Draws straight across a missing value instead of leaving a gap.",
           "type": "boolean"
+        },
+        "sparkline": {
+          "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "last": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "stack": {
           "description": "Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent.",
@@ -3199,11 +3259,15 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
                 },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
+                },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -3499,7 +3563,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -3521,7 +3585,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -4135,6 +4199,21 @@
               "description": "For long data, the field whose distinct values each give a series.",
               "type": "string"
             },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
             "errorBars": {
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
               "type": "object",
@@ -4435,6 +4514,21 @@
               "description": "For long data, the column whose distinct values each give a series.",
               "type": "string"
             },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
             "errorBars": {
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series.",
               "type": "object",
@@ -4474,6 +4568,14 @@
               "items": {
                 "type": ["number", "null"]
               }
+            },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
+              }
             }
           }
         },
@@ -4487,6 +4589,14 @@
                 "type": "array",
                 "minItems": 2,
                 "maxItems": 2
+              }
+            },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "type": "string"
               }
             }
           }
@@ -4694,11 +4804,15 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
                 },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
+                },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -4998,7 +5112,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -5020,7 +5134,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -5242,7 +5356,7 @@
           ]
         },
         "shape": {
-          "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers no tooltip, click or selection, and takes no `ring`, no `shapes` and no field of `r`.",
+          "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
           "enum": ["dot", "tick", "circle", "square", "triangle", "star"]
         },
         "shapes": {
@@ -5285,6 +5399,10 @@
             },
             "x": {
               "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
+              "type": "string"
+            },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
               "type": "string"
             },
             "y2Axis": {
@@ -5499,10 +5617,6 @@
                 }
               ]
             },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
-            },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`.",
               "anyOf": [
@@ -5577,6 +5691,10 @@
             },
             "x": {
               "description": "The x column, by name; guessed when left out.",
+              "type": "string"
+            },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
               "type": "string"
             },
             "y2Axis": {
@@ -5791,10 +5909,6 @@
                 }
               ]
             },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
-            },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`.",
               "anyOf": [
@@ -5999,7 +6113,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6021,7 +6135,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -6073,8 +6187,15 @@
           "type": "number"
         },
         "text": {
-          "description": "Writes each slice's share on it, where there is room.",
-          "type": "boolean"
+          "description": "Writes each slice's share on it, and outside it at the end of a leader line where it has no room; `'outside'` writes each slice's name outside it, its share staying on it where there is room. The circle gives up the room the labels outside take.",
+          "anyOf": [
+            {
+              "const": "outside"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
         },
         "sweep": {
           "description": "Each slice starts at this opacity, from 0 to 1, and reaches its full colour at its end; solid when left out.",
@@ -6293,7 +6414,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6315,7 +6436,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -6573,7 +6694,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6595,7 +6716,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -6811,7 +6932,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6833,7 +6954,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -7156,7 +7277,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -7178,7 +7299,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -7649,7 +7770,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -7671,7 +7792,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -8057,7 +8178,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -8079,7 +8200,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -8644,11 +8765,15 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
                 },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
+                },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -8949,7 +9074,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -8971,7 +9096,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -9283,11 +9408,15 @@
                   ]
                 },
                 "utc": {
-                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC.",
+                  "description": "Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`.",
                   "type": "boolean"
                 },
+                "timeZone": {
+                  "description": "An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws.",
+                  "type": "string"
+                },
                 "unit": {
-                  "description": "Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown.",
+                  "description": "Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too.",
                   "enum": ["year", "month", "day", "hour", "minute", "second"]
                 },
                 "every": {
@@ -9918,7 +10047,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -9940,7 +10069,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -10059,9 +10188,21 @@
             }
           ]
         },
+        "hit": {
+          "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
+          "type": "boolean"
+        },
         "stack": {
           "description": "Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side.",
           "type": "boolean"
+        },
+        "group": {
+          "description": "Stands stacks of bars side by side, one per group at each x: an object from series id to group name. A series in no group stacks alone. Needs `stack`; not with `y2Bars`.",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "cumulative": {
           "description": "Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value.",
@@ -10561,7 +10702,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -10583,7 +10724,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -10635,8 +10776,30 @@
           "type": "boolean"
         },
         "text": {
-          "description": "Writes the node names beside the nodes.",
-          "type": "boolean"
+          "description": "Writes beside each node its name (`true` or `'name'`), its total in the `locale` (`'value'`), its share as a percent (`'share'`), or what a function of `{ name, value, share }` returns. A share is the node's total over the total of the first column, the nodes no link reaches, 1 for the whole; with a first column of 0 it is undefined, and `'share'` writes nothing.",
+          "anyOf": [
+            {
+              "enum": ["name", "share", "value"]
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "order": {
+          "description": "Node names, each put in this order at the top of its column, above the nodes left out, which keep the order their links give them. A name no node has does nothing.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "labels": {
+          "description": "Names the chart, the tooltip and the table write for the nodes, by node id, the name the links give a node; a node left out writes its id. `colors` and `order` still go by id.",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          }
         }
       },
       "anyOf": [
@@ -10820,7 +10983,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -10842,7 +11005,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false
@@ -11046,7 +11209,7 @@
           ]
         },
         "animate": {
-          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes.",
+          "description": "Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and the dim of a focus eases in and out.",
           "anyOf": [
             {
               "type": "boolean"
@@ -11068,7 +11231,7 @@
           ]
         },
         "dim": {
-          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is.",
+          "description": "The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms under `animate`; `false` leaves it as it is.",
           "anyOf": [
             {
               "const": false

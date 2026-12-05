@@ -79,6 +79,20 @@ export const scripted: readonly ScriptedExample[] = [
     ],
   },
   {
+    kind: 'scripted',
+    group: 'Line',
+    tags: ['click'],
+    id: 'line-hit',
+    title: 'Rows from a step line under the pointer',
+    summary:
+      'Made-up Kaplan–Meier curves of two arms of a trial: point at a step to read its month, its share event-free and how many were at risk.',
+    notes: [
+      "hit: true lets a line answer the pointer: onHover and onClick get the row of the line within 20 px, and its mark's label names the line.",
+      'On a step line the row is the one whose level the step holds there, so the text matches the plateau pointed at; source is its index in data, to read the other columns by.',
+      'A line without hit answers nothing, and the tooltip, here turned off, still reads at the pointer’s x.',
+    ],
+  },
+  {
     ...page,
     id: 'overlay-tooltip',
     title: 'Your own markers and tooltip',

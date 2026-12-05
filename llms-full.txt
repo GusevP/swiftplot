@@ -84,7 +84,7 @@ Every chart takes:
 | `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update`. Except with a `Theme` object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` replace those colours |
 | `tooltip` | `boolean` | default on |
 | `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
-| `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes. `false` draws at once |
+| `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes, and the `dim` of a focus eases in over 150 ms and back after a 50 ms wait. `false` draws at once |
 | `dim` | `number \| false` | default `0.3`: the opacity of everything else while one series, or one part of a single series, is pointed at. `false` leaves it |
 | `a11y` | `boolean` | default on: Tab focuses the plot, the arrow keys step through the points and a live region reads the tooltip's text (see Keyboard and screen readers) |
 | `table` | `boolean` | default off: a View data button, hidden until it has focus, that shows the values as a table |
@@ -100,14 +100,14 @@ Every chart takes:
 | `onClick` | `(hit, at) => void` | `hit` is `{ x, y, distance, value?, row?, source?, color?, mark }` or `null`; `row` is the row's place in its mark, which `selected` takes, and `source` the index in `data` (for columns, into the columns) of the one row that was hit, `undefined` where what was hit stands for no single row, such as a histogram bin or a stack's total |
 | `pointer`, `onPointerChange` | `{ x, y? } \| null` | show a tooltip from code; link two charts |
 | `onLayout` | `(layout) => void` | the chart's geometry, after the first paint and whenever it changes, for your own nodes over the chart: `{ width, height, margin, frame }`, and with axes `x`, `y`, `y2` as `{ domain, ticks }` and `xPx(x)`, `yPx(y, axis?)`, `xValue(px)`, `yValue(px, axis?)`. Values are real ones, pixels are CSS pixels relative to the chart, and the layout is frozen. On a pie, radial bars or a sunburst, `cx`, `cy` and `r` are the centre and radius of the circle they fill (a radar draws inside it, smaller by its spoke names) |
-| `onHover` | `(hover \| null) => void` | the user's pointer over the plot in CSS pixels and what is under it: `{ px, py, hit }`, where `hit` is the one `onClick` gets plus its anchor `px`, `py` (a dot's centre), or `null` with nothing within 20 px and no dot the pointer is inside (a line answers no pointer). Again when a zoom, new data or a resize changes what is under a resting pointer; `null` once as it leaves the plot or a drag starts |
+| `onHover` | `(hover \| null) => void` | the user's pointer over the plot in CSS pixels and what is under it: `{ px, py, hit }`, where `hit` is the one `onClick` gets plus its anchor `px`, `py` (a dot's centre), or `null` with nothing within 20 px and no dot the pointer is inside (a line answers only with `hit`, and only where no other mark does). Again when a zoom, new data or a resize changes what is under a resting pointer; `null` once as it leaves the plot or a drag starts |
 
 `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart` and
 `comboChart` also take:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `xAxis` | `false \| { label, domain, step, format, fit, utc, unit, every, rotate }` | axis settings go here, not in `x`. `label` is the axis title; left out there is none and the axis is named by its field in the description, tooltip and table, and `label: false` hides the title and keeps that name. The same holds for `yAxis` and `y2Axis`. A histogram's takes no `utc`, `unit` or `every`. On numbers `format` takes options as on `yAxis`; on dates or categories options throw. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
+| `xAxis` | `false \| { label, domain, step, format, fit, utc, timeZone, unit, every, rotate }` | axis settings go here, not in `x`. `label` is the axis title; left out there is none and the axis is named by its field in the description, tooltip and table, and `label: false` hides the title and keeps that name. The same holds for `yAxis` and `y2Axis`. A histogram's takes no `utc`, `timeZone`, `unit` or `every`. `timeZone` is an IANA zone, such as `'Europe/Paris'`, in place of `utc`: a date with no offset is read as a time there, and the ticks, tooltip title, live region and table are written there; not with `utc`. `unit` also writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time; left out, they are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too. On numbers `format` takes options as on `yAxis`; on dates or categories options throw. `rotate` turns the tick text by -90 to 90 degrees, each label ending at its tick (another value throws), so long names can all show where the turned names fit the plot's width; where they do not, some are still dropped. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side |
 | `yAxis` | `false \| { label, domain, step, format, fit }` | `format` is a function, or `Intl.NumberFormatOptions` such as `{ style: 'currency', currency: 'EUR' }`, written in the `locale`, else in en-US, for the ticks, tooltip, live region and table; options on categories throw. `domain: [0, 'nice']` fixes one end and fits the other; and `scale: 'log'` on line, scatter and combo: a value at or below zero is then a gap, and `step` does not apply. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side |
 | `grid` | `boolean \| 'x' \| 'y' \| 'both'` | default `true`: the grid lines of the value axis, y or on horizontal bars x; `'x'` draws the vertical lines at the x ticks, `'y'` the horizontal ones at the y ticks, `'both'` both, and another string throws; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
@@ -130,19 +130,23 @@ Every chart takes:
 | `join` | `boolean` | line and area only: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
+| `group` | `{ [seriesId]: string }`, or with `series` a field name | bar only, with `stack`: the stacks of the groups stand side by side in each category, one per group; a series in no group stacks alone. Not with `errorBars`, `color` or `y2`; a series whose rows name two groups throws |
 | `text` | `boolean \| (value, source) => string \| Intl.NumberFormatOptions` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; options write the value in the `locale`, else in en-US |
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. With one `y`, no `y2`, `series` or `stack`; adds nothing to the legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, and up and down arrows step the categories. Not with `y2` |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
-| `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it |
+| `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it. An error bar answers the pointer within 4 px of its stem or caps with its row, as its point does |
 | `r` | `number` or a field | scatter only: radius in px (default 4) |
 | `alpha` | `number` | scatter only: opacity, 0 to 1 |
 | `ring` | `number` | scatter only: draw rings this many px wide |
-| `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers no tooltip or click, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
+| `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers the tooltip and clicks within 20 px, as a dot does, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
 | `shapes` | a list of glyphs, or `{ [id]: glyph }` | scatter only: a glyph per series, by place or by series id, as `colors` takes colours; one left out takes `shape` |
 | `dash` | `number[]` | line only, and a combo's lines: dashes every line, lengths of dash and gap in px with round caps, so `[0, 6]` is dots |
 | `dashes` | a list of dashes, or `{ [id]: number[] }` | line only, and a combo's lines: a dash per series, by place or by series id, as `colors` takes colours; one left out takes `dash` |
 | `dashFrom` | an x value | line only, and a combo's lines: each line solid where x is below it and dashed above it, in its dash or else `[6, 6]` |
+| `hit` | `boolean` | line only, and a combo's lines: `onHover`, `onClick` and the cursor get the row of a line within 20 px of the pointer where no other mark answers, a step's being the row whose level it holds there and another line's the nearer end of the segment; the tooltip still reads at the pointer's x. Default `false` |
+| `sparkline` | `boolean \| { last?: boolean }` | line and area only: a chart for a small tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `last: true` puts a dot on each series' last point with a value, which answers no pointer. Default `false` |
+| `compare` | `{ days: number, label?: string }` | line only: the `days` before the newest `days` drawn under them as the series `previous`, each earlier row moved forward by `days`, dashed and in the series' colour faded unless `colors` names `previous`; the x axis shows the newest `days`, and the tooltip, the live region and the table add the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it, else "Previous" |
 
 The same four and `comboChart`:
 
@@ -158,7 +162,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true; a share with no room is written outside its slice with a leader line, and `'outside'` writes each slice's name outside too, the circle giving up the room the labels outside take), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
@@ -166,8 +170,8 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 | `histogramChart` | `x` (the values counted) | the only number field | `bins` (a count, or ascending edges), `cumulative` (`true` for running counts, `'share'` for their share from 0 to 1) |
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
-| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `cumulative` (running totals), `dash`, `dashes` and `dashFrom` (the lines, as on a line chart; `dashes` by place in the order of `colors`) |
-| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true); `colors` as a list colours the nodes in the order the links first name them, as an object by node name. Pointing at a node or a link keeps all that flows into it and out of it, however many nodes away, and dims the rest at `dim`. A link of 0, a negative one or one not a number draws no ribbon, answers no pointer and carries no path |
+| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `group` (with `stack`, stacks of the bars side by side, an object by series id; not with `y2Bars`), `cumulative` (running totals), `dash`, `dashes`, `dashFrom` and `hit` (the lines, as on a line chart; `dashes` by place in the order of `colors`) |
+| `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true, the names; `'value'` writes each node's total, `'share'` its total over the first column's, the nodes no link reaches, as a percent, and a function gets `{ name, value, share }`, `share` 1 for the whole first column and undefined when it weighs 0); `colors` as a list colours the nodes in the order the links first name them, as an object by node name; `order`, a list of node names, puts those nodes in that order at the top of their columns, above the nodes it leaves out; `labels`, an object by node id (the name the links give a node), writes another name for that node on the chart, in the tooltip and the table, so two nodes can show one name; `colors` and `order` still go by id. Pointing at a node or a link keeps all that flows into it and out of it, however many nodes away, and dims the rest at `dim`. A link of 0, a negative one or one not a number draws no ribbon, answers no pointer and carries no path |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
 ### Your own DOM over the chart
@@ -358,7 +362,13 @@ the fields with their kinds and says which prop to pass.
 | line, area, bar, scatter | `is named in both y and y2`, `is named twice in y2` | one field named twice | name it once |
 | bar | `errorBars do not apply to stacked bars` | `stack` with `errorBars` | leave out one |
 | line, bar | `errorBars do not apply to running totals` | `cumulative` with `errorBars` | leave out one |
+| line | `compare.days takes a whole number of days above 0` | a `days` of 0 or less, a fraction, or not a number, with rows or without | pass a whole number of days, such as 30 |
+| line | `compare does not apply with` | `compare` with `series`, `y2` or `cumulative` | leave out one |
+| line | `compare needs dates on x`, `compare takes one y, not named previous` | an x of numbers or text, several `y`, or a `y` called `previous`, the earlier series' id | pass dates as `x` and one other field as `y` |
 | bar | `stack does not apply to bars on both y and y2` | `stack` with `y2` | leave out one |
+| bar, combo | `group needs stack: true`, `group as a field needs series` | `group` without `stack`, or a field name without `series` | pass `stack: true`, or `series` with a field |
+| bar, combo | `group does not apply with` | `group` with `errorBars`, `color` or `y2` (`y2Bars` on a combo) | leave out one |
+| bar | `is in two groups` | a series whose rows name two groups in the field `group` | give each series one group |
 | area, bar | `scale 'log' does not apply, as` | a log scale where marks start at zero | draw lines or dots |
 | line, scatter, combo | `step does not apply to a log scale` | `step` with `scale: 'log'` | leave out `step` |
 | line, scatter, combo | `domain must be above zero and finite on a log scale` | a `domain` that reaches zero or below, or is not finite | pass two finite numbers above zero |
@@ -386,7 +396,7 @@ the fields with their kinds and says which prop to pass.
 | heatmap | `use x, y and value, not label and value` | a prop of another chart | use the props named in the message |
 | histogram | `use x for the values counted, not <name>` | a prop of another chart | use the props named in the message |
 | candlestick | `use x, open, high, low and close, not <name>` | a prop of another chart | use the props named in the message |
-| sankey | `use source, target and value, not <name>` | a prop of another chart | use the props named in the message |
+| sankey | `use source, target and value, not <name>` | a prop of another chart | use the props named in the message; to name the nodes, `labels` |
 | combo | `use lines, bars, y2Lines and y2Bars, not <name>` | a prop of another chart | use the props named in the message |
 | treemap, sunburst | `<name> does not apply, as data is a tree` | a field prop | leave the prop out |
 | charts without axes | `<name> does not apply, as there are no axes` | `xAxis`, `yAxis`, `zoom` or `follow` | leave the prop out |
@@ -400,6 +410,7 @@ the fields with their kinds and says which prop to pass.
 | bar | `not CSS colours as text` | a `color` field or accessor of numbers or dates | name a field of CSS colours |
 | histogram, box plot, candlestick, heatmap | `colors by id does not apply` | `colors` as an object on a chart of one colour, or on a heatmap, whose colours come from `color` | pass a list |
 | pie | `strokeWidth takes 0 or more` | a negative or infinite `strokeWidth`, or one that is not a number | pass 0 or more |
+| pie | `text takes true, false or 'outside'` | another string as `text` on `pieChart` | pass one of those |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |
 | heatmap | `a list of numbers or pairs has no cells` | data with no fields to name | pass rows or columns |
 | candlestick | `a list of numbers or pairs has no candles` | data with no fields to name | pass rows or columns |
@@ -417,6 +428,10 @@ the fields with their kinds and says which prop to pass.
 | sankey | `there is no field of text left for <name>` | fewer than two text fields | pass `source` and `target` |
 | sankey | `links to itself` | a row with one `source` and `target` | leave such rows out |
 | sankey | `the links go round in a circle through` | links that lead back to a node they left | break the circle |
+| sankey | `text takes true, false, 'name', 'value', 'share' or a function` | another string as `text` on `sankeyChart` | pass one of those |
+| sankey | `order takes a list of node names` | `order` as anything but a list of strings | pass the names in a list, as `['Paid', 'Failed']` |
+| sankey | `labels takes an object of names by node id` | `labels` as anything but an object of strings | pass `{ other_pay: 'Other' }` |
+| sankey | `strings, and there are` | `sankey()`'s `text` as a list with a string for more or fewer nodes than `nodes` | pass one string per node |
 | treemap, sunburst | `data must be a root { name, value, children } or a list of roots` | flat rows or another shape | nest the rows by parent |
 | treemap, sunburst | `is among its own children` | a node nested inside itself | leave it out |
 | combo | `none of lines, bars, y2Lines and y2Bars is given` | nothing is guessed | pass at least one |
@@ -425,6 +440,8 @@ the fields with their kinds and says which prop to pass.
 | combo | `scale 'log' does not apply, as bars start at zero` | a log scale on an axis with bars | draw lines on that axis |
 | line, area, bar, scatter, combo, histogram, box plot, candlestick | `takes options Intl.NumberFormat accepts` | a `format`, or a bar chart's `text`, of options `Intl.NumberFormat` throws on, such as `style: 'currency'` with no `currency` | pass options it takes, or a function |
 | line, area, bar, scatter, combo, candlestick | `format as options does not apply to` | `format` as options on an axis of dates or categories | pass a function, or leave `format` out |
+| line, area, bar, scatter, combo, candlestick | `utc and timeZone do not go together` | `xAxis.utc` with `xAxis.timeZone`, or `utc` with `timeZone` on `time()` | leave out one |
+| line, area, bar, scatter, combo, candlestick | `is not a time zone` | an `xAxis.timeZone`, or `time()`'s `timeZone`, that is not an IANA name the browser knows | pass an IANA name, such as `'Europe/Paris'` |
 
 The errors of the table before about a missing or text field, columns and accessors apply to these charts too.
 
@@ -454,6 +471,55 @@ const tree = { name: 'disk', children: [{ name: 'photos', value: 60 }, { name: '
 treemapChart(el, { data: tree });
 sunburstChart(el, { data: tree });
 ```
+
+### A survival curve's tooltip
+
+A Kaplan–Meier curve is a step line. `hit: true` lets the line answer the pointer, so `onHover` gets the row of the
+step under it, the one whose level the step holds there, and `hit.mark.label` names the line; `source` is the row's
+index in `data`, to read columns the chart does not draw, such as the number at risk:
+
+```ts
+const chart = lineChart(el, {
+  data: months, // { month, treated, control, treatedAtRisk, controlAtRisk }[]
+  x: 'month',
+  y: [
+    { field: 'treated', label: 'Treated' },
+    { field: 'control', label: 'Control' },
+  ],
+  curve: 'step',
+  hit: true,
+  tooltip: false,
+  yAxis: { domain: [0, 1] },
+  onHover: hover => {
+    const row = hover?.hit?.source === undefined ? undefined : months[hover.hit.source];
+    const treated = hover?.hit?.mark.label === 'Treated';
+    note.textContent = row ? `${row.month}: ${treated ? row.treatedAtRisk : row.controlAtRisk} at risk` : '';
+  },
+});
+```
+
+A line answers within 20 px, and only where no other mark does; `onClick` gets the same row. Without `hit` a line
+answers nothing, and the built-in tooltip reads at the pointer's x either way. Error bars and `shape: 'tick'` answer
+with their rows too, so a forest plot's interval and its marker both reach `onHover`.
+
+### Compare with the previous period
+
+Pass both periods in one series of dated rows, and `compare` draws the newest `days` with the `days` before them
+under them, each earlier row moved forward by `days`:
+
+```ts
+lineChart(el, {
+  data: days, // { date: '2026-10-05', revenue: 2410 }, … sixty days
+  x: 'date',
+  y: 'revenue',
+  compare: { days: 30, label: 'Previous 30 days' },
+  colors: { revenue: '#2563eb', previous: '#94a3b8' },
+});
+```
+
+The earlier line is the series `previous`: `colors`, `hidden` and `focused` take it by that id. The tooltip, the
+live region and the table add the earlier row's date and the change in percent. Data holding only the current period
+draws no earlier line; do not shift the rows yourself or add a `previous` field.
 
 ### Updating
 
@@ -536,7 +602,7 @@ by another copy: import `toBlob` from the copy that made the chart). For a fixed
 with `width`, `height` and `animate: false`, export it, and destroy it.
 
 `await whenSettled(target)` (from `swiftplot`, same targets, or any element with charts under it) resolves once the picture on screen is final: at once
-when nothing animates, else when the entrance, move or cross-fade ends, waiting on a chart rebuilt meanwhile. A repaint
+when nothing animates, else when the entrance, move, cross-fade or the ease of a focus's dim ends, waiting on a chart rebuilt meanwhile. A repaint
 put off to the next frame (a theme switched on the page, a wheel zoom) is made at once; it paints nothing else, and a
 tab hidden meanwhile ends the animation on its last frame. Await it before capturing the page with another
 tool. It rejects as `toBlob` does, by its own name (`whenSettled: no chart is mounted`, `... not registered ...`,
@@ -615,25 +681,32 @@ export function Requests({ rows }: { rows: Row[] }) {
 ### A dashboard in Next.js
 
 A client component (the App Router's server page loads the rows and passes them in); each chart renders an empty `div`
-on the server, sized by its `className`, and colours come from the app's CSS variables:
+on the server, sized by its `className`, and colours come from the app's CSS variables. The rows hold sixty days, and
+`compare` draws the newest thirty over the thirty before; a `sparkline` fills a tile 32 px tall:
 
 ```tsx
 'use client';
+import { useMemo } from 'react';
 import { BarChart, LineChart, SankeyChart } from '@swiftplot/react';
 
-type Day = { date: string; revenue: number; previous: number; orders: number };
+type Day = { date: string; revenue: number; orders: number };
 type Flow = { from: string; to: string; orders: number };
 const money = { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 } as const;
+const top = ['Paid', 'Failed'];
+const countAndShare = ({ value, share }: { value: number; share: number | undefined }) =>
+  share === undefined ? String(value) : `${value} · ${Math.round(share * 100)}%`;
 
 export function Dashboard({ days, flows }: { days: Day[]; flows: Flow[] }) {
+  const month = useMemo(() => days.slice(-30), [days]); // not a new array on every render
   return (
     <>
-      {/* the previous period is a second series of the same rows */}
-      <LineChart className="chart" data={days} x="date" y={['revenue', 'previous']} dashes={{ previous: [6, 4] }}
+      <LineChart className="tile" data={month} x="date" y="orders" sparkline={{ last: true }} />
+      <LineChart className="chart" data={days} x="date" y="revenue" compare={{ days: 30 }}
         colors={{ revenue: 'var(--brand)', previous: 'var(--muted-line)' }} yAxis={{ format: money }} locale="de-DE" />
-      <BarChart className="chart" data={days} x="date" y="orders" colors={['var(--brand)']} locale="de-DE" />
-      <SankeyChart className="chart" data={flows} source="from" target="to" value="orders"
-        colors={{ Paid: 'var(--ok)', Cancelled: 'var(--danger)' }} />
+      <BarChart className="chart" data={month} x="date" y="orders" colors={['var(--brand)']} locale="de-DE" />
+      {/* 96 · 100% on each node; Paid above Failed in their column */}
+      <SankeyChart className="chart" data={flows} source="from" target="to" value="orders" text={countAndShare}
+        order={top} colors={{ Paid: 'var(--ok)', Failed: 'var(--danger)' }} />
     </>
   );
 }
@@ -722,6 +795,9 @@ Rules of the explicit API:
 - **Your own DOM**: `plot()`, `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2).
   `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
+- **A sparkline**: `compact: true` gives each side with no tick text only what the marks overhang, and keeps the
+  grid lines of a hidden axis; hide the axes with `hidden: true` and fit them with `domain: 'data'`. A side `margin` gives
+  is kept. An easy chart's `spec()` with `sparkline` passes it on.
 - **Frames**: `'axes'` (default), `'polar'` (pie, donut, radar, radial bars, sunburst), `'blank'`
   (funnel, sankey, treemap).
 - **The container must have a height**, or pass `width` and `height`. `plot()` draws in a browser; in jsdom and happy-dom it mounts and draws nothing (section 7).
@@ -737,19 +813,19 @@ Rules of the explicit API:
 Marks, each with its smallest call:
 
 ```ts
-line({ x, y, color })                                  // curve: 'step' | 'smooth', join, fill; dash: [4, 4], dashFrom: x
+line({ x, y, color })                                  // curve: 'step' | 'smooth', join, fill; dash: [4, 4], dashFrom: x; hit: true
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
-bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id', and width (in x, default 0.8); colors: a colour per row
+bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
-errorBars({ x, y1, y2, color })
+errorBars({ x, y1, y2, color })                        // point: the observation its hit reports; hitColor: the hit's colour, or one per row
 box({ x, ...fiveNumbers(groups), color })
 candlestick({ x, open, high, low, close, color, up, down, width? })   // up: close >= open
 heatmap({ values, columns })                           // color: sequential({ stops })
-arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it; stroke, strokeWidth
+arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it; stroke, strokeWidth; outside: true for names outside on leader lines
 radar({ axes, series: [{ values, color, label }] })    // returns several marks: spread it
 radialBars({ values, max, colors, labels })            // frame: 'polar'
 funnel({ values, colors, labels })                     // frame: 'blank'
-sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]
+sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]; order: node names, top first; text: a string per node
 treemap({ ...fromTree(tree), colors })                 // frame: 'blank'; tree: { name, value?, children? }
 sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
 rule({ y: 50, color })                                 // a reference line; or { x }
@@ -764,7 +840,7 @@ mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align:
 Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2Bars` on `comboChart`.
 
 Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
-unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`. `rotate` on `x`, on any
+timeZone?, unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`. `rotate` on `x`, on any
 scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal or not finite
 runs one unit up from its finite end, or from 0 when neither is, on `bare()` as on a linear axis: `[0, 0]` and
 `[0, Math.max()]` give `[0, 1]` and `[5, 5]` gives `[5, 6]`; an end that adding one does not change, such as `1e300`,

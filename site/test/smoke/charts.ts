@@ -106,6 +106,8 @@ export async function expectChartDrawn(page: Page, chart: Locator, { scroll = tr
 /** The chart's screenshot once two in a row are the same, with the pointer moved off it. */
 export async function settled(chart: Locator) {
   await chart.page().mouse.move(0, 0);
+  // The dim of a focus waits 50 ms before it eases back over 150 ms, which two quick screenshots can both fall inside.
+  await chart.page().waitForTimeout(250);
   let last = await chart.screenshot();
   await expect
     .poll(async () => {

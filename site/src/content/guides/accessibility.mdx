@@ -22,6 +22,7 @@ The keys step through what is drawn:
 Charts drawn a shape per row, such as bars, slices, cells or nodes, step through their shapes in the order drawn.
 On bars lying down, `horizontal: true` on `barChart`, up and down arrows step through the categories and left and right
 change series, and the help text says so.
+In the nearest mode of `plot()` a line with `hit: true` is stepped row by row as well, and a nearest table lists its rows.
 A ring marks the point, the tooltip shows there as if the pointer were on it, the other series dim, and `onHover`
 gets it, until the pointer moves again. Only those keys, and only while the plot has focus, are taken from the page.
 
@@ -34,6 +35,9 @@ with its label and value, written as the tooltip writes them, so `locale` and a 
 nearest mode it reads the text of the shape. When a step passes over rows closer than a pixel, a last line gives the
 least and the greatest of their values, `api, passed over: 120 to 164`, so a spike the line shows is heard. Moving to
 another series starts with its name.
+
+Dates are read as the tooltip's title writes them: daily rows, those sent as timestamps too, as dates with no time
+of day, `xAxis.unit` deciding instead where it is given, and in the zone of `xAxis.timeZone` where there is one. With `compare`, a row adds the earlier row's date and the change in percent.
 
 ## The props, and the table
 

@@ -32,6 +32,9 @@ import elementJs from './custom-element/chart.js?raw';
 import dashedReact from './line-dashed/Chart.tsx?raw';
 import dashedVue from './line-dashed/Chart.vue?raw';
 import dashedJs from './line-dashed/chart.js?raw';
+import hitReact from './line-hit/Chart.tsx?raw';
+import hitVue from './line-hit/Chart.vue?raw';
+import hitJs from './line-hit/chart.js?raw';
 
 /** The files of each hand-written example, as the page shows them. */
 export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, string>>>> = {
@@ -46,4 +49,5 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'download-png': { js: downloadJs, react: downloadReact, vue: downloadVue },
   'custom-element': { js: elementJs, react: elementReact, vue: elementVue },
   'line-dashed': { js: dashedJs, react: dashedReact, vue: dashedVue },
+  'line-hit': { js: hitJs, react: hitReact, vue: hitVue },
 };

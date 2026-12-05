@@ -1,4 +1,4 @@
-import { plot } from 'swiftplot';
+import { plot, sankey } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -130,6 +130,16 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     errorBars: spread,
   }),
   'errorBars do not apply to running totals': () => ({ errorBars: spread, cumulative: true }),
+  'compare.days takes a whole number of days above 0': () => ({ compare: { days: 0 } }),
+  'compare does not apply with': () => ({ compare: { days: 1 } }),
+  'compare needs dates on x': () => ({ data: [{ t: 'a', v: 1 }], series: undefined, compare: { days: 1 } }),
+  'compare takes one y, not named previous': () => ({
+    data: [{ day: row.day, v: 1, close: 1 }],
+    x: 'day',
+    y: ['v', 'close'],
+    series: undefined,
+    compare: { days: 1 },
+  }),
   "scale 'log' does not apply, as": () => ({ yAxis: { scale: 'log' } }),
   'errorBars along y do not apply to a text y': () => ({ y: 't', errorBars: { ...spread, axis: 'y' } }),
   'errorBars along x need an x of numbers': () => ({ x: 't', errorBars: { ...spread, axis: 'x' } }),
@@ -213,6 +223,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   }),
   'there is no field of text left for <name>': () => ({ data: [{ t: 'a', v: 1 }], target: undefined }),
   'links to itself': () => ({ ...flow('aa'), source: 'source', target: 'target', value: 'value' }),
+  "text takes true, false, 'name', 'value', 'share' or a function": () => ({ text: 'percent' }),
+  "text takes true, false or 'outside'": () => ({ text: 'inside' }),
+  'order takes a list of node names': () => ({ order: 'Paid' }),
+  'labels takes an object of names by node id': () => ({ labels: ['Paid'] }),
   'the links go round in a circle through': () => ({
     ...flow('ab', 'ba'),
     source: 'source',
@@ -224,6 +238,14 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'none of lines, bars, y2Lines and y2Bars is given': () => ({ lines: undefined }),
   'is named twice in <name>': () => ({ lines: ['v', 'v'] }),
   'is named in both': () => ({ bars: 'v' }),
+  'group needs stack: true': () => ({ group: { v: 'a' } }),
+  'group as a field needs series': c =>
+    c === 'barChart' ? { series: undefined, stack: true, group: 't' } : { stack: true, group: 't' },
+  'group does not apply with': c =>
+    c === 'barChart'
+      ? { stack: true, group: { v: 'a' }, series: undefined, errorBars: spread }
+      : { stack: true, group: { v: 'a' }, bars: 'open', y2Bars: 'high' },
+  'is in two groups': () => ({ data: [row, { ...row, t: 'c' }], stack: true, group: 't' }),
   'stack does not apply to bars on both y and y2': c =>
     c === 'barChart'
       ? { series: undefined, y2: 'open', stack: true }
@@ -243,11 +265,19 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'format as options does not apply to': c =>
     c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
+  'utc and timeZone do not go together': () => ({ xAxis: { utc: true, timeZone: 'Europe/Paris' } }),
+  'is not a time zone': () => ({ xAxis: { timeZone: 'Mars/Base' } }),
   "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
   'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
+
+// A mark's own error, which no chart's props can reach.
+const marks: Record<string, () => unknown> = {
+  'strings, and there are': () =>
+    sankey({ nodes: ['a', 'b'], source: [0], target: [1], value: [1], colors: [], text: ['a'] }),
+};
 
 const names: Record<string, string> = {
   'no value of "<name>" repeats, so every box would hold one row': 't',
@@ -306,9 +336,11 @@ describe('the errors of each chart', () => {
     ),
   )('%s throws %s', (chart, message) => {
     const data = ['treemapChart', 'sunburstChart'].includes(chart) ? root : [row];
-    const props = { data, ...fine[chart].props, ...faults[message]!(chart) };
+    const props = { data, ...fine[chart].props, ...faults[message]?.(chart) };
     const { spec } = charts[chart] as unknown as { spec: (p: Given) => unknown };
-    const made = () => (drawn.has(message) ? plot({} as HTMLElement, spec(props) as never) : spec(props));
+    const made =
+      marks[message] ??
+      (() => (drawn.has(message) ? plot({} as HTMLElement, spec(props) as never) : spec(props)));
     expect(made).toThrow(message.replace('<name>', names[message] ?? 'value').replace('Row N', 'Row 1'));
     expect(() => spec({ data, ...fine[chart].props })).not.toThrow();
   });

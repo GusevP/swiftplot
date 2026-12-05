@@ -139,14 +139,19 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       const { marks, xs, at } = rows!;
       const body: string[][] = [];
       if (t.mode === 'x') {
-        for (let r = from; r < to; r++)
+        for (let r = from; r < to; r++) {
+          const paired = (id: string) => {
+            const j = marks.findIndex(k => series(k) === id);
+            return j < 0 ? undefined : at[r * marks.length + j];
+          };
           body.push([
             t.title(chart.real('x', xs[r]!)),
             ...marks.map((k, j) => {
               const i = at[r * marks.length + j]!;
-              return i < 0 ? '' : lineOf(chart, t, k, sampleOf(k, i), i).value;
+              return i < 0 ? '' : lineOf(chart, t, k, sampleOf(k, i), i, paired).value;
             }),
           ]);
+        }
         return [[t.xLabel?.() ?? '', ...marks.map(k => k.label!)], body];
       }
       // Columns by header, a header met twice in one row taking a second column and a series' own value (its last

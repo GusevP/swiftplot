@@ -17,7 +17,9 @@ type ComboInput = Axes &
   Overlays &
   Base &
   ComboFields<never> &
-  Pick<ComboProps<undefined>, 'stack' | 'cumulative' | 'dash' | 'dashes' | 'dashFrom'> & { data?: unknown };
+  Pick<ComboProps<undefined>, 'stack' | 'group' | 'cumulative' | 'dash' | 'dashes' | 'dashFrom' | 'hit'> & {
+    data?: unknown;
+  };
 
 function check<R>(s: Source<R>, p: ComboFields<R>) {
   if (!s.length) return;

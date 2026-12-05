@@ -39,9 +39,11 @@ export type XAxisProps = TurnedAxisProps & {
   fit?: Axis['fit'];
   /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end. */
   domain?: Axis['domain'];
-  /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are always UTC. @default true */
+  /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`. @default true */
   utc?: boolean;
-  /** Puts date ticks on the boundaries of this unit; left out, the step is chosen for the span shown. */
+  /** An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws. */
+  timeZone?: string;
+  /** Puts date ticks on the boundaries of this unit, and writes the tooltip title, live region and table to it: `'day'` or coarser as dates, finer with the time. Left out, the step is chosen for the span shown, and titles are dates when no two different times fall on one date in the zone, and they are either at one time of day there or a whole number of days apart; a single row too. */
   unit?: TimeOptions['unit'];
   /** With `unit`, a tick every this many units. @default 1 */
   every?: number;
@@ -170,9 +172,15 @@ export type Base = {
   table?: boolean;
   /** The legend, which hides and shows series, or its options; shown with two or more series. @default true */
   legend?: boolean | LegendOptions;
-  /** Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes. @default true */
+  /**
+   * Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and
+   * the dim of a focus eases in and out. @default true
+   */
   animate?: boolean | AnimateOptions;
-  /** The opacity of everything else while one series, or one part of a single series, is pointed at; `false` leaves it as it is. @default 0.3 */
+  /**
+   * The opacity of everything else while one series, or one part of a single series, is pointed at, eased to over 150 ms
+   * under `animate`; `false` leaves it as it is. @default 0.3
+   */
   dim?: number | false;
   /** Width in CSS pixels; the chart follows its container when it is left out. */
   width?: number;
@@ -314,6 +322,18 @@ type Dashed = {
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
 };
+type Sparkline = {
+  /** A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer. @default false */
+  sparkline?: boolean | { last?: boolean };
+};
+type Compare = {
+  /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
+  compare?: { days: number; label?: string };
+};
+type LineHit = {
+  /** Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. @default false */
+  hit?: boolean;
+};
 export type ErrorBars<F> = {
   /** The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar. */
   low: F;
@@ -335,7 +355,10 @@ export type LineProps<D> = Props<D> &
   ScaledAxes &
   Overlays &
   Curve &
-  Dashed & {
+  Dashed &
+  LineHit &
+  Sparkline &
+  Compare & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
@@ -346,16 +369,22 @@ export type LineProps<D> = Props<D> &
 export type AreaProps<D> = Props<D> &
   Following &
   Overlays &
-  Curve & {
+  Curve &
+  Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
     stack?: boolean;
     /** Draws each series as its running total in x order, a missing value adding zero, before stack lays them on each other; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
   };
+type GroupField<D> =
+  | Exclude<NonNullable<Props<D>['series']>, (...args: never[]) => unknown>
+  | Readonly<Record<string, string>>;
 export type BarProps<D> = Props<D> &
   Overlays & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
+    /** Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`. */
+    group?: GroupField<D>;
     /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; number format options write the value in the `locale`, else in en-US. @default false */
     text?: boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions;
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
@@ -397,7 +426,7 @@ export type ScatterProps<D> = {
   Overlays & {
     /** The one y field, of numbers, or of text for a band per category in order of first appearance, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` from `yAxis`. */
     y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
-    /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers no tooltip, click or selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
+    /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
     shape?: 'dot' | 'tick' | DotShape;
     /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. */
     shapes?: PerSeries<DotShape>;
@@ -455,8 +484,8 @@ export type PartProps<D> = { data?: D | null } & (0 extends 1 & D
 export type PieProps<D> = PartProps<D> & {
   /** The hole's share of the radius, from 0 to 1; above 0 the pie is a donut. @default 0 */
   inner?: number;
-  /** Writes each slice's share on it, where there is room. @default true */
-  text?: boolean;
+  /** Writes each slice's share on it, and outside it at the end of a leader line where it has no room; `'outside'` writes each slice's name outside it, its share staying on it where there is room. The circle gives up the room the labels outside take. @default true */
+  text?: boolean | 'outside';
   /** Each slice starts at this opacity, from 0 to 1, and reaches its full colour at its end; solid when left out. */
   sweep?: number;
   /**
@@ -583,7 +612,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
 type HistogramBase = Omit<Axes, 'xAxis'> &
   Uncoloured & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
-    xAxis?: false | Omit<XAxisProps, 'utc' | 'unit' | 'every'>;
+    xAxis?: false | Omit<XAxisProps, 'utc' | 'timeZone' | 'unit' | 'every'>;
   };
 export type HistogramRowProps<R> = HistogramBase & {
   /** Row objects; missing, null or empty draws an empty frame. */
@@ -742,11 +771,14 @@ type ComboBase = Axes &
   ScaledAxes &
   Overlays &
   Base &
-  Dashed & {
+  Dashed &
+  LineHit & {
     /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
     colors?: PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */
     stack?: boolean;
+    /** Stands stacks of bars side by side, one per group at each x: an object from series id to group name. A series in no group stacks alone. Needs `stack`; not with `y2Bars`. */
+    group?: Readonly<Record<string, string>>;
     /** Draws each series as its running total in x order, or in the order of the categories for a text x, a missing value adding zero, before stack lays the bars on each other; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** Settings for the x axis: a category per row for text, else a scale of dates or numbers, on which the bars of one x take 0.6 of the smallest gap. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
@@ -808,8 +840,23 @@ type SankeyBase = Unfocused & {
   colors?: PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
   blend?: boolean;
-  /** Writes the node names beside the nodes. @default true */
-  text?: boolean;
+  /**
+   * Writes beside each node its name (`true` or `'name'`), its total in the `locale` (`'value'`), its share as a percent
+   * (`'share'`), or what a function of `{ name, value, share }` returns. A share is the node's total over the total of
+   * the first column, the nodes no link reaches, 1 for the whole; with a first column of 0 it is undefined, and `'share'`
+   * writes nothing.
+   * @default true
+   */
+  text?:
+    | boolean
+    | 'name'
+    | 'value'
+    | 'share'
+    | ((node: { name: string; value: number; share: number | undefined }) => string);
+  /** Node names, each put in this order at the top of its column, above the nodes left out, which keep the order their links give them. A name no node has does nothing. */
+  order?: readonly string[];
+  /** Names the chart, the tooltip and the table write for the nodes, by node id, the name the links give a node; a node left out writes its id. `colors` and `order` still go by id. */
+  labels?: Readonly<Record<string, string>>;
   /** Not used: the nodes are named on the chart. */
   legend?: boolean | LegendOptions;
 };

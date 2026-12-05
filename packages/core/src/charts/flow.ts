@@ -1,12 +1,15 @@
-import { fromLinks, sankey } from '../marks/sankey.js';
+import { worth } from '../marks/common.js';
+import { checkOrder, flowOf, fromLinks, sankeyOf } from '../marks/sankey.js';
 import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
+import { plain } from '../equal.js';
+import { percent } from '../text.js';
 import type { Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
 import type { Build } from './controller.js';
-import { asChart, colorsFor, namesOf, numbersIn } from './defaults.js';
+import { asChart, bySeries, colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, SankeyProps, TreemapProps } from './types.js';
@@ -14,7 +17,7 @@ import type { Base, SankeyProps, TreemapProps } from './types.js';
 type LinkFields<R> = { source?: Field<R>; target?: Field<R>; value?: Field<R> };
 type SankeyInput = Base &
   LinkFields<never> &
-  Pick<SankeyProps<undefined>, 'blend' | 'text'> & { data?: unknown };
+  Pick<SankeyProps<undefined>, 'blend' | 'text' | 'order' | 'labels'> & { data?: unknown };
 type Links = ReturnType<typeof fromLinks> & { label: string; totals: Float64Array; rows: number[] };
 type TreeInput = Base & Pick<TreemapProps, 'data' | 'shade' | 'text'>;
 /** tops names the branches that take a colour each: the roots, or the children of a lone root. */
@@ -22,7 +25,6 @@ type Tree = TreeColumns & { tops: string[]; totals: Float64Array };
 
 const SANKEY = 'sankeyChart';
 
-const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
 // Only finite sizes are added up, so a total that is not finite is a sum past the largest number.
 const formatTotal = (
   v: number,
@@ -34,7 +36,53 @@ const formatTotal = (
     : '1.79e+308';
   return `over ${most}`;
 };
+/** Each node's larger of its sums in and out, every value taken times scale. */
+const totalsOf = ({ nodes, source, target, value }: ReturnType<typeof fromLinks>, scale = 1) => {
+  const [out, into] = [new Float64Array(nodes.length), new Float64Array(nodes.length)];
+  value.forEach((v, i) => {
+    out[source[i]!]! += worth(v) * scale;
+    into[target[i]!]! += worth(v) * scale;
+  });
+  return out.map((v, i) => Math.max(v, into[i]!));
+};
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
+const MODES = ['name', 'value', 'share'];
+
+/** What the mark writes on each node: the ids as `true` does, none, or a string per node. */
+function written(
+  text: Exclude<SankeyInput['text'], true | 'name'>,
+  picked: Links,
+  names: string[],
+  { column }: ReturnType<typeof flowOf>,
+  locale: Base['locale'],
+) {
+  if (typeof text !== 'function' && text !== 'value' && text !== 'share')
+    return text ?? (names === picked.nodes ? undefined : names);
+  const { totals } = picked;
+  if (text === 'value') {
+    const number = numbersIn(locale);
+    return Array.from(totals, v => formatTotal(v, { number, locale }));
+  }
+  const share = percent(locale || undefined);
+  const firstOf = (sums: Float64Array) => sums.reduce((sum, s, i) => (column[i] ? sum : sum + s), 0);
+  const first = firstOf(totals);
+  let scaled: Float64Array | undefined;
+  let ofScaled = 0;
+  const ratio = (i: number) => {
+    if (Number.isFinite(first) && Number.isFinite(totals[i])) return totals[i]! / first;
+    if (!scaled) {
+      // A power of two scales exactly, so a sum past the largest number divides as it would unscaled.
+      scaled = totalsOf(picked, 2 ** -64);
+      ofScaled = firstOf(scaled);
+    }
+    return scaled[i]! / ofScaled;
+  };
+  return names.map((name, i) => {
+    const part = first ? ratio(i) : undefined;
+    if (text === 'share') return part === undefined ? '' : share(part);
+    return text({ name, value: totals[i]!, share: part });
+  });
+}
 
 function links<R>(s: Source<R>, p: LinkFields<R>, locale: SankeyInput['locale']): Links | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, SANKEY);
@@ -86,15 +134,10 @@ function links<R>(s: Source<R>, p: LinkFields<R>, locale: SankeyInput['locale'])
     }
   }
   const flow = fromLinks(list);
-  const [out, into] = [new Float64Array(flow.nodes.length), new Float64Array(flow.nodes.length)];
-  flow.value.forEach((v, i) => {
-    out[flow.source[i]!]! += worth(v);
-    into[flow.target[i]!]! += worth(v);
-  });
   return {
     ...flow,
     label: typeof value === 'string' ? value : 'value',
-    totals: out.map((v, i) => Math.max(v, into[i]!)),
+    totals: totalsOf(flow),
     rows,
   };
 }
@@ -105,41 +148,68 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       if (given(p, k)) throw new Error(`${SANKEY}: use source, target and value, not ${k}`);
     noAxes(p, SANKEY);
   }
+  if (typeof p.text === 'string' && !MODES.includes(p.text))
+    throw new Error(
+      `${SANKEY}: text takes true, false, 'name', 'value', 'share' or a function, not "${p.text}". Pass one of those.`,
+    );
+  asChart(SANKEY, () => checkOrder(p.order));
+  const { labels } = p;
+  if (
+    labels != null &&
+    (!plain(labels) ||
+      Array.isArray(labels) ||
+      Object.getOwnPropertyNames(labels).some(k => typeof labels[k] !== 'string'))
+  )
+    throw new Error(`${SANKEY}: labels takes an object of names by node id`);
   const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
     links(s, p, p.locale),
   );
   const colors = colorsFor(theme, p.colors, picked?.nodes ?? 0, palette);
-  const marks = memo('marks', [picked, p.blend, hidden(p.text), ...colors], (): Mark[] => {
+  const writes =
+    typeof p.text === 'function' || p.text === 'value' || p.text === 'share'
+      ? p.text
+      : p.text === false
+        ? false
+        : undefined;
+  const names = picked && (labels ? bySeries(labels, picked.nodes, i => picked.nodes[i]!) : picked.nodes);
+  const named = labels && (writes === undefined || typeof writes === 'function');
+  const laid = JSON.stringify([p.order ?? [], named ? names : []]);
+  const marks = memo('marks', [picked, p.blend, writes, String(p.locale), laid, ...colors], (): Mark[] => {
     if (!picked) return [];
     const { nodes, source, target, value, label } = picked;
-    return asChart(SANKEY, () => [
-      sankey(
-        defined({
-          key: 'sankey',
-          label,
-          nodes,
-          source,
-          target,
-          value,
-          colors,
-          blend: p.blend,
-          text: hidden(p.text),
-        }),
-      ),
-    ]);
+    return asChart(SANKEY, () => {
+      const flow = flowOf(picked);
+      return [
+        sankeyOf(
+          defined({
+            key: 'sankey',
+            label,
+            nodes,
+            source,
+            target,
+            value,
+            colors,
+            blend: p.blend,
+            order: p.order ?? undefined,
+            text: written(writes, picked, names!, flow, p.locale),
+          }),
+          flow,
+        ),
+      ];
+    });
   });
   const features = featuresOf({ ...p, zoom: false }, 0);
-  const shown = picked && { ...picked, number: numbersIn(p.locale), locale: p.locale };
+  const shown = picked && { ...picked, names: names!, number: numbersIn(p.locale), locale: p.locale };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = shown);
   // A node's name and total, or a link's two ends and its value.
   const parts = (row: number) => {
     const now = ref.current!;
-    const { nodes, source, target, value, totals, number } = now;
-    const link = row - nodes.length;
+    const { names, source, target, value, totals, number } = now;
+    const link = row - names.length;
     return link < 0
-      ? [nodes[row]!, formatTotal(totals[row]!, now)]
-      : [nodes[source[link]!]!, nodes[target[link]!]!, number(worth(value[link]!))];
+      ? [names[row]!, formatTotal(totals[row]!, now)]
+      : [names[source[link]!]!, names[target[link]!]!, number(worth(value[link]!))];
   };
   const text: Grouped = {
     mode: 'nearest',
@@ -156,6 +226,8 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   return {
     options: { ...sizeOf(p), theme, frame: 'blank', marks },
     features,
+    // With text: false or a mode, a change of labels leaves the mark as it was.
+    texts: labels ? names : undefined,
     text,
     // A link's row follows the nodes' rows; a node stands for no one row.
     rowOf: (_, row) => picked?.rows[row - picked.nodes.length],

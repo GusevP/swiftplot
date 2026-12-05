@@ -31,6 +31,7 @@ export default example({
     'x and y are the first two columns of numbers, as neither is named.',
     'r names a column of radii in CSS pixels; the data holds it ready, the square root of the staff times five, so a bubble’s area grows with the staff.',
     'ring draws each bubble as a ring that many pixels wide, which keeps overlapping bubbles readable.',
+    'The margins grow to hold the bubbles at the edges of the domain whole, so the plot is a little smaller and the domain stays put.',
     'The data is random, made up for this page.',
   ],
 });

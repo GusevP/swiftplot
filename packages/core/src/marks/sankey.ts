@@ -1,6 +1,6 @@
 import { glLayer, program, rgba, stop } from '../gl.js';
 import type { Col, GlLayer, Label, Mark, Prepared, View } from '../types.js';
-import type { Built } from './common.js';
+import { worth, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -29,8 +29,10 @@ export type SankeyOptions = {
   colors: string[];
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. */
   blend?: boolean;
-  /** Writes the node names beside the nodes. @default true */
-  text?: boolean;
+  /** Writes the node names beside the nodes, or these strings, one per node in the order of `nodes`. @default true */
+  text?: boolean | string[];
+  /** Node names, each put in this order at the top of its column, above the nodes left out; a name no node has does nothing. */
+  order?: readonly string[];
   /** The mark's opacity, from 0 to 1. @default 1 */
   alpha?: number;
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -78,10 +80,26 @@ export function fromLinks(links: { source: string; target: string; value: number
   return { nodes: [...place.keys()], source: source!, target: target!, value: value! };
 }
 
+const nameIn = (nodes: string[]) => (i: number) => nodes[i] ?? `#${i}`;
+
+export function checkOrder(order: unknown) {
+  if (order != null && !(Array.isArray(order) && Array.from(order).every(s => typeof s === 'string')))
+    throw new Error('sankey: order takes a list of node names');
+}
+
 export function sankey(o: SankeyOptions): Mark {
-  const { nodes, source, target, colors, alpha = 1 } = o;
+  return sankeyOf(o, flowOf(o));
+}
+
+/** Each link's weight, each node's links, column and size, for sankeyOf() and sankeyChart. */
+export function flowOf({
+  nodes,
+  source,
+  target,
+  value: given,
+}: Pick<SankeyOptions, 'nodes' | 'source' | 'target' | 'value'>) {
   const [n, links] = [nodes.length, source.length];
-  const named = (i: number) => nodes[i] ?? `#${i}`;
+  const named = nameIn(nodes);
   for (let i = 0; i < links; i++) {
     for (const end of [source[i]!, target[i]!]) {
       if (!Number.isInteger(end) || end < 0 || end >= n)
@@ -91,9 +109,8 @@ export function sankey(o: SankeyOptions): Mark {
   }
   // Values are taken as shares of the largest, so that sums of them cannot overflow.
   let most = 0;
-  const worth = (i: number) => (o.value[i]! > 0 && Number.isFinite(o.value[i]) ? o.value[i]! : 0);
-  for (let i = 0; i < links; i++) most = Math.max(most, worth(i));
-  const value = Float64Array.from({ length: links }, (_, i) => worth(i) / (most || 1));
+  for (let i = 0; i < links; i++) most = Math.max(most, worth(given[i]!));
+  const value = Float64Array.from({ length: links }, (_, i) => worth(given[i]!) / (most || 1));
 
   // Each node's links, listed once, so that nothing below looks through all links per node.
   const [into, outOf] = [nodes.map((): number[] => []), nodes.map((): number[] => [])];
@@ -132,6 +149,19 @@ export function sankey(o: SankeyOptions): Mark {
     const total = (list: number[]) => list.reduce((sum, link) => sum + value[link]!, 0);
     size[i] = Math.max(total(into[i]!), total(outOf[i]!));
   }
+  return { value, into, outOf, column, size };
+}
+
+export function sankeyOf(
+  o: SankeyOptions,
+  { value, into, outOf, column, size }: ReturnType<typeof flowOf>,
+): Mark {
+  const { nodes, source, target, colors, alpha = 1 } = o;
+  const [n, links] = [nodes.length, source.length];
+  const named = nameIn(nodes);
+  if (Array.isArray(o.text) && o.text.length !== n)
+    throw new Error(`sankey: text has ${o.text.length} strings, and there are ${n} nodes`);
+  checkOrder(o.order);
   const columns: number[][] = [];
   for (let i = 0; i < n; i++) (columns[column[i]!] ??= []).push(i);
   // Order within a column: by where a node's neighbours on one side sit, weighted by the flow.
@@ -153,6 +183,12 @@ export function sankey(o: SankeyOptions): Mark {
   columns.forEach(settle);
   for (const c of columns) order(c, into, source);
   for (const c of [...columns].reverse()) order(c, outOf, target);
+  if (o.order?.length) {
+    const pinned = new Map<string, number>();
+    for (const name of o.order) if (!pinned.has(name)) pinned.set(name, pinned.size);
+    const rank = Int32Array.from(nodes, name => pinned.get(name) ?? pinned.size);
+    for (const c of columns) c.sort((a, b) => rank[a]! - rank[b]!);
+  }
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
   const holds = new WeakMap<
     WebGL2RenderingContext,
@@ -237,11 +273,13 @@ export function sankey(o: SankeyOptions): Mark {
     const labels: Label[] = [];
     const pad = ((6 * font.size) / 12) * dpr;
     for (let i = 0; o.text !== false && i < n; i++) {
+      const said = Array.isArray(o.text) ? o.text[i]! : named(i);
+      if (Array.isArray(o.text) && !said) continue;
       const last = column[i] === columns.length - 1 && columns.length > 1;
       labels.push({
         x: last ? x[i]! - pad : x[i]! + thick + pad,
         y: y[i]! + (size[i]! * scale) / 2,
-        text: named(i),
+        text: said,
         align: last ? 'end' : 'start',
         priority: size[i],
       });

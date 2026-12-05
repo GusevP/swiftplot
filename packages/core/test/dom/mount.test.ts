@@ -98,6 +98,24 @@ test.each([
 });
 
 test.each([
+  ['lineChart', lineChart],
+  ['areaChart', areaChart],
+] as const)(
+  'a sparkline %s with its last dot is made, turned off and on, and destroyed without a canvas',
+  (_, chart) => {
+    const seen = errors();
+    const el = host();
+    const given = { data: ramp(5), y: ['a', 'b'], sparkline: { last: true } };
+    const c = (chart as unknown as Loose)(el, { ...SIZE, height: 32, ...given });
+    c.update({ sparkline: false });
+    c.update({ sparkline: true, yAxis: {} });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
   ...KINDS,
   ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })] }],
 ] as const)('%s writes its text in --swiftplot-text set on its element', (_, chart, given) => {
@@ -253,11 +271,79 @@ test('with a 2D context from a canvas mock whenSettled resolves at once for a ch
   ).resolves.toBeUndefined();
 });
 
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      class Context {
+        kept = '#000000';
+        get fillStyle() {
+          return this.kept;
+        }
+        set fillStyle(v: string) {
+          this.kept = v;
+        }
+        get strokeStyle() {
+          return this.kept;
+        }
+        set strokeStyle(v: string) {
+          this.kept = v;
+        }
+      }
+      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context, as vitest-canvas-mock does
+      const mock: any = new Proxy(new Context(), {
+        get: (target, k, me) =>
+          k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
+      });
+      // oxlint-disable-next-line typescript/no-explicit-any -- as above
+      const rest: any = new Proxy(function () {}, {
+        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
+        apply: () => rest,
+        construct: () => rest,
+      });
+      vi.stubGlobal('CanvasRenderingContext2D', Context);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+    },
+  ],
+] as const)("with %s a pie's names outside are written with a leader each", (_, given) => {
+  given();
+  const el = host();
+  const onLayout = vi.fn();
+  pieChart(el, {
+    ...SIZE,
+    data: fruit(),
+    label: 'name',
+    value: 'visits',
+    text: 'outside',
+    animate: false,
+    onLayout,
+  });
+  expect(text(el)).toContain('apples');
+  expect(text(el)).toContain('pears');
+  const leaders = [...el.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'));
+  expect(leaders).toHaveLength(2);
+  for (const d of leaders) expect(parseFloat(d.style.width)).toBeGreaterThan(0);
+  const { cx, r } = onLayout.mock.lastCall![0];
+  expect(cx).toBeGreaterThan(0);
+  expect(r).toBeLessThan(92);
+});
+
 test('onLayout is called with the given size', () => {
   const onLayout = vi.fn();
   lineChart(host(), { ...SIZE, data: ramp(5), onLayout });
   expect(onLayout).toHaveBeenCalledTimes(1);
   expect(onLayout.mock.calls[0]![0]).toMatchObject(SIZE);
+});
+
+test('dots wider than the chart lay out without a canvas, their margins finite and the plot kept', () => {
+  const onLayout = vi.fn();
+  const data = [0, 10].map(v => ({ x: v, y: v }));
+  scatterChart(host(), { ...SIZE, data, x: 'x', y: 'y', r: 400, onLayout });
+  const { margin, width, height } = onLayout.mock.lastCall![0];
+  for (const side of Object.values(margin)) expect(Number.isFinite(side)).toBe(true);
+  expect(width - margin.left - margin.right).toBeGreaterThan(0);
+  expect(height - margin.top - margin.bottom).toBeGreaterThan(0);
 });
 
 test('with CanvasRenderingContext2D but no context from getContext the chart is the same', () => {
@@ -528,9 +614,194 @@ test('a local-time chart with a locale writes its ticks and titles in the zone i
     expect(inZone('UTC', ticks)).toEqual(expect.arrayContaining(['Jan 2', '1:00 AM']));
     expect(inZone('America/Los_Angeles', ticks)).toEqual(expect.arrayContaining(['4:00 PM', '5:00 PM']));
     expect(inZone('UTC', title)).toBe('Jan 2, 2026');
-    expect(inZone('America/Los_Angeles', title)).toBe('Jan 1, 2026, 04:00 PM');
+    expect(inZone('America/Los_Angeles', title)).toBe('Jan 1, 2026');
     expect(inZone('UTC', table)).toBe('Jan 2, 2026, 12:00 AM');
     expect(inZone('America/Los_Angeles', table)).toBe('Jan 1, 2026, 04:00 PM');
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a mounted line chart in a named zone keeps it when the system zone moves away from it', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const el = host();
+    const c = lineChart(el, {
+      ...SIZE,
+      data: [
+        { x: new Date(Date.UTC(2026, 0, 1, 12)), y: 1 },
+        { x: new Date(Date.UTC(2026, 0, 1, 13)), y: 2 },
+      ],
+      x: 'x',
+      y: 'y',
+      xAxis: { timeZone: 'America/New_York' },
+      table: true,
+    });
+    const first = () => {
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      const cell = el.querySelector('tbody tr')!.children[0]!.textContent;
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      return cell;
+    };
+    expect(first()).toBe('2026-01-01 07:00');
+    process.env.TZ = 'Asia/Tokyo';
+    c.update({});
+    expect(first()).toBe('2026-01-01 07:00');
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a mounted candlestick chart keeps a named zone and follows the system one when the system zone moves', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const candles = (xAxis: { timeZone: string } | { utc: false }) => {
+      const el = host();
+      const c = candlestickChart(el, {
+        ...SIZE,
+        data: [0, 1].map(i => ({
+          x: new Date(Date.UTC(2026, 0, 1, 12 + i)),
+          open: 1,
+          high: 2,
+          low: 0,
+          close: 1,
+        })),
+        x: 'x',
+        xAxis,
+        table: true,
+      });
+      const first = () => {
+        el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+        const cell = el.querySelector('tbody tr')!.children[0]!.textContent;
+        el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+        return cell;
+      };
+      return { c, first };
+    };
+    const named = candles({ timeZone: 'America/New_York' });
+    const local = candles({ utc: false });
+    expect([named.first(), local.first()]).toEqual(['2026-01-01 07:00', '2026-01-01 07:00']);
+    process.env.TZ = 'Asia/Tokyo';
+    named.c.update({});
+    local.c.update({});
+    expect([named.first(), local.first()]).toEqual(['2026-01-01 07:00', '2026-01-01 21:00']);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a mounted chart moved from the system zone to its name keeps that name when the system zone moves', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const data = [0, 1].map(i => ({
+      x: new Date(Date.UTC(2026, 0, 1, 12 + i)),
+      y: 1,
+      open: 1,
+      high: 2,
+      low: 0,
+      close: 1,
+    }));
+    const line = host();
+    const candles = host();
+    const charts = [
+      lineChart(line, { ...SIZE, data, x: 'x', y: 'y', xAxis: { utc: false }, table: true }),
+      candlestickChart(candles, { ...SIZE, data, x: 'x', xAxis: { utc: false }, table: true }),
+    ];
+    const first = (el: HTMLElement) => {
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      const cell = el.querySelector('tbody tr')!.children[0]!.textContent;
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      return cell;
+    };
+    expect([first(line), first(candles)]).toEqual(['2026-01-01 07:00', '2026-01-01 07:00']);
+    for (const c of charts) c.update({ xAxis: { timeZone: 'America/New_York' } });
+    process.env.TZ = 'Asia/Tokyo';
+    for (const c of charts) c.update({});
+    expect([first(line), first(candles)]).toEqual(['2026-01-01 07:00', '2026-01-01 07:00']);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a candlestick table in local mean time tells apart seconds in the system zone as in its name', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'Europe/Paris';
+    const lmt = Date.UTC(1900, 0, 1);
+    const cells = (xAxis: { timeZone: string } | { utc: false }, ms: number[]) => {
+      const el = host();
+      candlestickChart(el, {
+        ...SIZE,
+        data: ms.map(t => ({ x: new Date(lmt + t), open: 1, high: 2, low: 0, close: 1 })),
+        x: 'x',
+        xAxis,
+        table: true,
+      });
+      el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      return Array.from(el.querySelectorAll('tbody tr'), r => r.children[0]!.textContent);
+    };
+    for (const xAxis of [{ utc: false } as const, { timeZone: 'Europe/Paris' }]) {
+      expect(cells(xAxis, [59e3, 61e3])).toEqual(['1900-01-01 00:10:20', '1900-01-01 00:10:22']);
+      expect(cells(xAxis, [30e3, 45e3])).toEqual(['1900-01-01 00:09', '1900-01-01 00:10']);
+    }
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a mounted line chart in local time follows a change of the system zone on update()', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const onLayout = vi.fn<(layout: { x?: { domain: readonly number[] } }) => void>();
+    const parsed = host();
+    const c = lineChart(parsed, {
+      ...SIZE,
+      data: [
+        { x: '2026-01-02', y: 1 },
+        { x: '2026-01-03', y: 2 },
+      ],
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      onLayout,
+    });
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual([Date.UTC(2026, 0, 2), Date.UTC(2026, 0, 3)]);
+    const dated = host();
+    const d = lineChart(dated, {
+      ...SIZE,
+      data: [
+        { x: new Date(Date.UTC(2026, 0, 1, 18)), y: 1 },
+        { x: new Date(Date.UTC(2026, 0, 2, 18)), y: 2 },
+      ],
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      table: true,
+    });
+    const first = () => {
+      dated.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      const cell = dated.querySelector('tbody tr')!.children[0]!.textContent;
+      dated.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      return cell;
+    };
+    expect(first()).toBe('2026-01-01');
+    process.env.TZ = 'Asia/Tokyo';
+    c.update({});
+    d.update({});
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual([
+      Date.UTC(2026, 0, 1, 15),
+      Date.UTC(2026, 0, 2, 15),
+    ]);
+    expect(first()).toBe('2026-01-02');
   } finally {
     if (was === undefined) delete process.env.TZ;
     else process.env.TZ = was;

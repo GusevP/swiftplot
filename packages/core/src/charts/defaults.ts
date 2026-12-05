@@ -2,12 +2,13 @@ import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
-import { dateText, styleOf, zoneOf } from '../text.js';
+import { dateText, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
+import { calendar, type Calendar } from '../zone.js';
 import type { Col, Span } from '../types.js';
 import type { Context } from './controller.js';
 import type { Kind } from './source.js';
-import type { Base, PerSeries } from './types.js';
+import type { Base, PerSeries, XAxisProps } from './types.js';
 
 export const DAY = 864e5;
 
@@ -54,63 +55,74 @@ export function formatter(
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
+/** Whether f holds for every finite time of the columns, stopping at the first that fails. */
+function every(columns: readonly Col[], f: (t: number) => boolean): boolean {
+  for (const xs of columns)
+    for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i]) && !f(xs[i]!)) return false;
+  return true;
+}
+
+/** No two instants on one date in the zone, and either one wall clock or whole days apart in time. */
+function daily(columns: readonly Col[], clock: Calendar): boolean {
+  let t0: number | undefined;
+  let w0 = 0;
+  let byTime = true;
+  let byWall = true;
+  const dates = new Map<number, number>();
+  return every(columns, t => {
+    const w = t + clock.offset(t);
+    if (t0 === undefined) [t0, w0] = [t, w];
+    byTime &&= (t - t0) % DAY === 0;
+    byWall &&= (w - w0) % DAY === 0;
+    const date = Math.floor(w / DAY);
+    if (!(byTime || byWall) || (dates.get(date) ?? t) !== t) return false;
+    dates.set(date, t);
+    return true;
+  });
+}
+
+const DATES = new Set(['year', 'month', 'day']);
+
+/**
+ * A title for each time of the columns: a date alone when they are daily, or when `step` is a day or coarser,
+ * else with the time; `'midnight'` writes a date alone only when every time is at midnight, as names do.
+ */
 export function timeTitle(
   columns: readonly Col[],
-  utc: boolean,
+  zone: boolean | string,
   distinct = false,
   locale?: Base['locale'],
+  step?: XAxisProps['unit'] | 'midnight',
 ): (t: number) => string {
-  const parts = (t: number) => {
-    const d = new Date(t);
-    return utc
-      ? [
-          d.getUTCFullYear(),
-          d.getUTCMonth() + 1,
-          d.getUTCDate(),
-          d.getUTCHours(),
-          d.getUTCMinutes(),
-          d.getUTCSeconds(),
-          d.getUTCMilliseconds(),
-        ]
-      : [
-          d.getFullYear(),
-          d.getMonth() + 1,
-          d.getDate(),
-          d.getHours(),
-          d.getMinutes(),
-          d.getSeconds(),
-          d.getMilliseconds(),
-        ];
-  };
+  const clock = calendar(zone);
+  const utc = clock.zone === 'UTC';
   const midnight = (t: number) => {
-    const d = new Date(t);
-    return utc
-      ? t % DAY === 0
-      : d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0 && d.getMilliseconds() === 0;
+    if (utc) return t % DAY === 0;
+    const [, , , h, mi, s, ms] = clock.fields(t);
+    return !h && !mi && !s && !ms;
   };
-  let dateOnly = true;
-  for (const xs of columns)
-    for (let i = 0; i < xs.length && dateOnly; i++) {
-      if (Number.isFinite(xs[i])) dateOnly = midnight(xs[i]!);
-    }
+  const dateOnly =
+    step === 'midnight' ? every(columns, midnight) : step ? DATES.has(step) : daily(columns, clock);
   const times = new Set<number>();
-  if (distinct && !(dateOnly && utc))
-    for (const xs of columns)
-      for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i])) times.add(xs[i]!);
-  const collide = (unit: number) => new Set(Array.from(times, t => Math.floor(t / unit))).size < times.size;
+  // A unit of a day or more writes several times of one date alike, whatever their offsets.
+  const byDate = dateOnly && (utc || step !== 'midnight');
+  if (distinct && !byDate) every(columns, t => !!times.add(t));
+  const offsets = Array.from(times, t => [t, clock.offset(t)] as const);
+  // A fold's two times share a wall time; their offsets tell them apart.
+  const collide = (unit: number) =>
+    new Set(offsets.map(([t, o]) => `${Math.floor((t + o) / unit)} ${o}`)).size < times.size;
   const width = !collide(6e4) ? 5 : !collide(1e3) ? 8 : 12;
   const unit = dateOnly ? DAY : width === 5 ? 6e4 : width === 8 ? 1e3 : 1;
   const walls = new Map<number, number>();
   let zoned = false;
-  if (!utc)
-    for (const t of times) {
-      const offset = new Date(t).getTimezoneOffset();
-      const wall = Math.floor((t - offset * 6e4) / unit);
+  if (!utc && !byDate)
+    for (const [t, offset] of offsets) {
+      const wall = Math.floor((t + offset) / unit);
       zoned ||= (walls.get(wall) ?? offset) !== offset;
       walls.set(wall, offset);
     }
   if (locale !== undefined) {
-    return dateText(locale, zoneOf(utc), {
+    return dateText(locale, clock, {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -120,17 +132,25 @@ export function timeTitle(
       ...(zoned && { timeZoneName: 'shortOffset' }),
     });
   }
-  const zone = (t: number) => {
+  const suffix = (t: number) => {
     if (!zoned) return '';
-    const offset = -new Date(t).getTimezoneOffset();
+    const offset = clock.offset(t) / 6e4;
     const size = Math.abs(offset);
     return ` UTC${offset < 0 ? '-' : '+'}${pad(Math.floor(size / 60))}:${pad(Math.floor(size % 60))}`;
   };
   return t => {
-    const [y, mo, day, h, mi, s, ms] = parts(t) as [number, number, number, number, number, number, number];
-    const date = `${y < 0 ? '-' : ''}${pad(Math.abs(y), 4)}-${pad(mo)}-${pad(day)}`;
-    const clock = dateOnly ? '' : ` ${`${pad(h)}:${pad(mi)}:${pad(s)}.${pad(ms, 3)}`.slice(0, width)}`;
-    return `${date}${clock}${zone(t)}`;
+    const [y, mo, day, h, mi, s, ms] = clock.fields(t) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    const date = `${y < 0 ? '-' : ''}${pad(Math.abs(y), 4)}-${pad(mo + 1)}-${pad(day)}`;
+    const time = dateOnly ? '' : ` ${`${pad(h)}:${pad(mi)}:${pad(s)}.${pad(ms, 3)}`.slice(0, width)}`;
+    return `${date}${time}${suffix(t)}`;
   };
 }
 
@@ -138,10 +158,14 @@ export const namesOf = (
   kind: Kind | 'index',
   categories: readonly string[] | undefined,
   columns: readonly Col[],
-  utc: boolean,
+  zone: boolean | string,
   locale: Base['locale'],
 ): ((v: number) => string) =>
-  kind === 'text' ? v => categories![v]! : kind === 'time' ? timeTitle(columns, utc, true, locale) : String;
+  kind === 'text'
+    ? v => categories![v]!
+    : kind === 'time'
+      ? timeTitle(columns, zone, true, locale, 'midnight')
+      : String;
 
 export const bandTitle = (categories: readonly string[], x: number) =>
   categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;

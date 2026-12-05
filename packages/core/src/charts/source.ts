@@ -1,10 +1,11 @@
-import { make as moment } from '../scales/time.js';
+import { calendar, type Calendar } from '../zone.js';
 import type { Col } from '../types.js';
 
 export type Kind = 'number' | 'time' | 'text';
 export type Column = { kind: Kind; values: Col; categories?: string[] };
 export type Accessor<R> = (row: R, index: number) => unknown;
-export type Zone = { utc: boolean };
+/** UTC unless utc is false; timeZone, an IANA name, in place of utc. */
+export type Zone = { utc?: boolean; timeZone?: string };
 export type Source<R = unknown> = {
   length: number;
   fields(): string[];
@@ -43,7 +44,7 @@ const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const leap = (y: number) => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
 
 /** undefined when s is not ISO 8601, NaN when it names an impossible date */
-function iso(s: string, utc: boolean): number | undefined {
+function iso(s: string, clock: Calendar): number | undefined {
   const m = ISO.exec(s);
   if (!m) return undefined;
   const [y, mo, d, h, mi, sec] = [+m[1]!, +m[2]!, +m[3]!, +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0)];
@@ -59,7 +60,7 @@ function iso(s: string, utc: boolean): number | undefined {
   )
     return Number.NaN;
   const zone = m[8];
-  if (!zone && !utc) return moment([y, mo - 1, d, h, mi, sec], false) + ms;
+  if (!zone && clock.zone !== 'UTC') return clock.instant([y, mo - 1, d, h, mi, sec]) + ms;
   const t = new Date(0).setUTCFullYear(y, mo - 1, d) + ((h * 60 + mi) * 60 + sec) * 1000 + ms;
   if (zone === 'Z' || !zone) return t;
   const [oh, om] = [Number(zone.slice(1, 3)), Number(zone.slice(4))];
@@ -72,7 +73,7 @@ function kindOf(v: unknown): Kind | 'unplottable' | undefined {
   if (missing(v)) return undefined;
   if (typeof v === 'number') return 'number';
   if (typeof v === 'string') {
-    const t = iso(v, true);
+    const t = iso(v, calendar(true));
     return t === undefined ? 'text' : Number.isNaN(t) ? undefined : 'time';
   }
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : 'time';
@@ -188,7 +189,7 @@ function make<R>(
   borrow: (field: string) => Col | undefined = () => undefined,
   fresh = false,
 ): Source<R> {
-  const cache = new Map<string, { utc?: Column; local?: Column }>();
+  const cache = new Map<string, [zone: string, column: Column]>();
   const scan = (read: Read) => {
     for (let i = 0; i < length; i++) {
       const k = kindOf(read(i));
@@ -204,20 +205,17 @@ function make<R>(
       return k === 'unplottable' ? undefined : k;
     },
     column(field, zone) {
-      const utc = zone?.utc ?? true;
-      const at = (typeof field === 'string' && cache.get(field)) || {};
-      const hit = utc ? at.utc : at.local;
-      if (hit) return hit;
+      const clock = calendar(zone?.timeZone ?? zone?.utc ?? true);
+      const [zone0, hit] = (typeof field === 'string' && cache.get(field)) || [];
+      if (hit && (zone0 === clock.zone || zone0 === '')) return hit;
       const own = typeof field === 'string' ? borrow(field) : undefined;
       const usable = own && !infinite(own);
       const c: Column = usable
         ? { kind: 'number', values: fresh ? (own as Float64Array).subarray(0) : own }
-        : convert(field, reader(field), length, scan, utc);
-      if (c.kind !== 'time') at.utc = at.local = c;
-      else if (utc) at.utc = c;
-      else at.local = c;
+        : convert(field, reader(field), length, scan, clock);
       // an accessor is often a new inline function on each update, so caching it by identity would leak
-      if (typeof field === 'string') cache.set(field, at);
+      // A column of numbers or text reads the same in every zone, kept under ''; one of dates, for the last zone only.
+      if (typeof field === 'string') cache.set(field, [c.kind === 'time' ? clock.zone : '', c]);
       return c;
     },
   };
@@ -228,7 +226,7 @@ function convert<R>(
   read: Read,
   length: number,
   scan: (read: Read) => Kind | 'unplottable' | undefined,
-  utc: boolean,
+  clock: Calendar,
 ): Column {
   const raw = Array.from({ length }, (_, i) => read(i));
   const kind = scan(i => raw[i]) ?? 'number';
@@ -251,7 +249,7 @@ function convert<R>(
     if (kind === 'number') {
       if (typeof v === 'number' && Number.isFinite(v)) values[i] = v;
     } else if (v instanceof Date) values[i] = v.getTime();
-    else if (typeof v === 'string') values[i] = iso(v, utc) ?? Number.NaN;
+    else if (typeof v === 'string') values[i] = iso(v, clock) ?? Number.NaN;
   });
   return { kind, values };
 }

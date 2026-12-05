@@ -1,4 +1,4 @@
-import type { Col, DotShape, Mark, View } from '../types.js';
+import type { Col, DotShape, Edge, Mark, View } from '../types.js';
 
 export type Common = {
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -19,6 +19,59 @@ export type Common = {
 };
 
 export type Built = Mark & { places: Col[] };
+
+/**
+ * The upper hull by u of the edges at us[i] reaching hs[i], of those with hs[i] above 0 and a u that passes keep:
+ * no other edge can be the first a margin cuts.
+ */
+export const hull = (us: ArrayLike<number>, hs: ArrayLike<number>, keep: (u: number) => boolean) => {
+  const ids: number[] = [];
+  let [a, c, ordered] = [-1, -1, true];
+  for (let i = 0; i < us.length; i++) {
+    const [u, h] = [us[i]!, hs[i]!];
+    if (!(h > 0) || !keep(u)) continue;
+    const last = ids.at(-1);
+    if (last !== undefined && (u < us[last]! || (u === us[last] && h < hs[last]!))) ordered = false;
+    ids.push(i);
+    if (a < 0 || u < us[a]! || (u === us[a] && h > hs[a]!)) a = i;
+    if (c < 0 || u > us[c]! || (u === us[c] && h > hs[c]!)) c = i;
+  }
+  const edge = (i: number): Edge => ({ u: us[i]!, half: hs[i]! });
+  // How far edge i is above the line from p to q, times its length.
+  const above = (p: number, q: number, i: number) =>
+    (us[q]! - us[p]!) * (hs[i]! - hs[p]!) - (hs[q]! - hs[p]!) * (us[i]! - us[p]!);
+  if (ordered) {
+    const h: number[] = [];
+    for (const i of ids) {
+      while (h.length > 1 && above(h.at(-2)!, i, h.at(-1)!) <= 0) h.pop();
+      h.push(i);
+    }
+    return h.map(edge);
+  }
+  // Quickhull, in order: the edge furthest above a chord is on the hull, and only those above its two new chords may be.
+  const out: Edge[] = [];
+  const todo: (number | [number, number, number[]])[] = a === c ? [a] : [c, [a, c, ids], a];
+  while (todo.length) {
+    const t = todo.pop()!;
+    if (typeof t === 'number') {
+      out.push(edge(t));
+      continue;
+    }
+    const [p, q, set] = t;
+    let [far, most] = [-1, 0];
+    for (const i of set) {
+      const d = above(p, q, i);
+      if (d > most) [far, most] = [i, d];
+    }
+    if (far >= 0)
+      todo.push([far, q, set.filter(i => above(far, q, i) > 0)], far, [
+        p,
+        far,
+        set.filter(i => above(p, far, i) > 0),
+      ]);
+  }
+  return out;
+};
 
 export const base = (type: string, o: Common, x: Col[], y: Col[], places: Col[]) =>
   ({
@@ -50,6 +103,28 @@ export const inside = (
   ];
   return x1 > x0 && y1 > y0 ? { px: (x0 + x1) / 2 / dpr, py: (y0 + y1) / 2 / dpr } : null;
 };
+
+/**
+ * How far (q, r) is from the part of the segment at r = c from q = lo to hi that shows inside the plot,
+ * which spans qs along it and rs across it; its stroke reaches half past c. Infinity where none shows.
+ */
+export const toShown = (
+  q: number,
+  r: number,
+  c: number,
+  lo: number,
+  hi: number,
+  [q0, q1]: readonly [number, number],
+  [r0, r1]: readonly [number, number],
+  half: number,
+) => {
+  const [a, b] = [Math.max(Math.min(lo, hi), q0), Math.min(Math.max(lo, hi), q1)];
+  if (!(a <= b && c >= r0 - half && c <= r1 + half)) return Infinity;
+  return Math.hypot(r - c, Math.max(0, a - q, q - b));
+};
+
+// Halved before adding, so two ends near the largest double do not overflow to Infinity.
+export const middle = (a: number, b: number) => a / 2 + b / 2;
 
 /** A stack's key: one id on the two y axes is two stacks, as values on two scales do not add up. */
 export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }) =>
@@ -95,6 +170,8 @@ export function widthOf(name: string, width = 1) {
 
 export const TURN = 2 * Math.PI;
 
+export const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
+
 /** The centre of a rectangle and half its shorter side: the circle a pie, radial bars and a sunburst fill. */
 export const circleIn = (left: number, top: number, width: number, height: number) => ({
   cx: left + width / 2,
@@ -102,7 +179,6 @@ export const circleIn = (left: number, top: number, width: number, height: numbe
   r: Math.max(0, Math.min(width, height) / 2),
 });
 
-/** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */
 /**
  * Whether level text w by h, centred at (x, y), lies inside the part of a ring round (cx, cy)
  * between two radii and two shares of the turn: its nearest and furthest points between the
@@ -131,6 +207,7 @@ export function inRing(
   });
 }
 
+/** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */
 export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN / 4) / TURN) % 1) + 1) % 1;
 
 /**
@@ -140,7 +217,8 @@ export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN 
  * A y that is not finite once projected, or a value of `also` at the same row that is not, ends a
  * run: `runs` holds each run's first column, the column after its last and how many values it
  * kept, and a pixel column a run ends in is split. A run also ends after a row in `cuts`, and is
- * marked as following one when nothing else broke it since.
+ * marked as following one when nothing else broke it since. With `tracked`, `rows` holds each column's rows of
+ * its first, lo, hi and last value, the earlier on a tie.
  */
 export function columns(
   x: Col,
@@ -153,8 +231,12 @@ export function columns(
   also?: Col,
   [from, to] = [0, x.length],
   cuts?: Set<number>,
+  tracked = false,
 ) {
   const n = to - from;
+  const rows = tracked
+    ? ([0, 0, 0, 0].map(() => new Int32Array(n)) as [Int32Array, Int32Array, Int32Array, Int32Array])
+    : undefined;
   const col = new Int32Array(n);
   const lo = new Float64Array(n);
   const hi = new Float64Array(n);
@@ -184,12 +266,19 @@ export function columns(
       col[k] = c;
       at[k] = p;
       first[k] = lo[k] = hi[k] = v;
-    } else if (v < lo[k]!) lo[k] = v;
-    else if (v > hi[k]!) hi[k] = v;
+      rows?.forEach(r => (r[k] = i));
+    } else if (v < lo[k]!) {
+      lo[k] = v;
+      if (rows) rows[1][k] = i;
+    } else if (v > hi[k]!) {
+      hi[k] = v;
+      if (rows) rows[2][k] = i;
+    }
     last[k] = v;
+    if (rows) rows[3][k] = i;
     if (cuts?.has(i)) cut = bridged = true;
   }
-  return { n: k + 1, col, lo, hi, last, first, at, runs };
+  return { n: k + 1, col, lo, hi, last, first, at, runs, rows };
 }
 
 /** Runs of columns() put together where each follows a cut, for `join` to draw as one. */
@@ -203,17 +292,17 @@ export function chains<T extends [number, number, number, boolean]>(runs: T[]) {
 }
 
 /**
- * x and ys cut to the rows where every y is finite, and the kept rows a gap follows: the curve is
- * drawn straight from each of those to the next.
+ * x and ys cut to the rows where every y is finite, the kept rows a gap follows: the curve is
+ * drawn straight from each of those to the next; and, where rows were cut, the input row of each kept one.
  */
-export function joined<T extends Col[]>(x: Col, ...ys: T): [[Col, ...T], Set<number>] {
+export function joined<T extends Col[]>(x: Col, ...ys: T): [[Col, ...T], Set<number>, number[]?] {
   const keep: number[] = [];
   for (let i = 0; i < x.length; i++) if (ys.every(y => Number.isFinite(y[i]!))) keep.push(i);
   const cuts = new Set<number>();
   for (let k = 1; k < keep.length; k++) if (keep[k] !== keep[k - 1]! + 1) cuts.add(k - 1);
   if (keep.length === x.length) return [[x, ...ys], cuts];
   const cut = (c: Col) => Float64Array.from(keep, i => c[i]!);
-  return [[cut(x), ...ys.map(cut)] as unknown as [Col, ...T], cuts];
+  return [[cut(x), ...ys.map(cut)] as unknown as [Col, ...T], cuts, keep];
 }
 
 /** How many rows of an ascending x are at or below v. */

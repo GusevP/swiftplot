@@ -6,9 +6,11 @@ import {
   AreaChart,
   BarChart,
   CandlestickChart,
+  ComboChart,
   LineChart,
   PieChart,
   Plot,
+  SankeyChart,
   ScatterChart,
   SunburstChart,
   TreemapChart,
@@ -69,6 +71,17 @@ const hosts = [
   <Plot ref="chart" :marks="pie" @click="plain" />
   <AreaChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
+  <BarChart :data="rows" x="date" y="api" series="note" stack group="note" />
+  <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
+  <SankeyChart :data="[]" text="share" />
+  <SankeyChart :data="[]" :order="['Paid', 'Failed']" />
+  <!-- @vue-expect-error order is a list of node names -->
+  <SankeyChart :data="[]" order="Paid" />
+  <SankeyChart :data="[]" :labels="{ other_pay: 'Other' }" />
+  <!-- @vue-expect-error labels is an object of names by node id -->
+  <SankeyChart :data="[]" :labels="['Other']" />
+  <!-- @vue-expect-error a node writes its name, value or share -->
+  <SankeyChart :data="[]" text="percent" />
   <ScatterChart :data="rows" x="date" y="api" v-model:view="view" r="api" />
   <LineChart
     :data="rows"
@@ -108,6 +121,9 @@ const hosts = [
   <PieChart :data="rows" label="note" value="api" :inner="0.6" v-model:hidden="hidden" class="c" text />
   <PieChart :data="rows" :label="d => d.note" :value="d => d.api" @click="(hit, at) => at.x" />
   <PieChart :data="[1, 2]" />
+  <PieChart :data="rows" value="api" text="outside" />
+  <!-- @vue-expect-error a pie writes its names outside or nothing new -->
+  <PieChart :data="rows" value="api" text="inside" />
   <!-- @vue-expect-error not a field of the rows -->
   <PieChart :data="rows" label="nope" value="api" />
   <!-- @vue-expect-error a text field is not a value -->

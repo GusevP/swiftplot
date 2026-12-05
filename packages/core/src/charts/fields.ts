@@ -1,5 +1,5 @@
 import type { Col } from '../types.js';
-import type { Accessor, Column, Kind, Source } from './source.js';
+import type { Accessor, Column, Kind, Source, Zone } from './source.js';
 import type { Labelled } from './types.js';
 
 export type Field<R> = string | Accessor<R>;
@@ -8,11 +8,13 @@ export type FieldProps<R> = {
   y?: Labelled<Field<R>> | readonly Labelled<Field<R>>[];
   y2?: Labelled<Field<R>> | readonly Labelled<Field<R>>[];
   series?: Field<R>;
+  /** With series, the field that gives each series its group. */
+  group?: string;
   r?: number | Field<R>;
   errorBars?: { low: Field<R>; high: Field<R>; axis?: 'x' | 'y' };
   /** A bar's colour per row: a field of CSS colours, or an accessor that returns one. */
   color?: Field<R>;
-  xAxis?: false | { utc?: boolean };
+  xAxis?: false | Zone;
   /** The prop each field of y and then of y2 came from, where it is not those; nothing is then guessed for y. */
   roles?: readonly string[];
 };
@@ -29,6 +31,8 @@ export type Series = {
   /** Each row's own colour, where it has one. */
   colors?: (string | undefined)[];
   yAxis?: 'y2';
+  /** The group its stack stands in, read from a field of the data. */
+  inGroup?: string;
   /** The row of the data each row comes from; NaN where none does. */
   rows: Col;
 };
@@ -155,7 +159,7 @@ export function reader<R>(s: Source<R>, name: string) {
       );
     return numbers[0] ?? noNumbers(role);
   };
-  const read = (f: Field<R>, what: string, role: string, zone?: { utc: boolean }): Column => {
+  const read = (f: Field<R>, what: string, role: string, zone?: Zone): Column => {
     if (typeof f === 'string') return own(() => s.column(f, zone));
     try {
       return s.column(f, zone);
@@ -222,6 +226,7 @@ export function assign<R>(
     ...named.map((f, i) => [role(i, 'y'), f] as [string, Field<R>]),
     ...named2.map((f, i) => [role(named.length + i, 'y2'), f] as [string, Field<R>]),
     ['series', p.series],
+    ['group', p.group],
     ['r', r],
     ['errorBars.low', p.errorBars?.low],
     ['errorBars.high', p.errorBars?.high],
@@ -303,8 +308,7 @@ export function assign<R>(
       `${typeof p.color === 'string' ? `color ${quote(p.color)}` : 'the accessor color'} is ${paint.kind}, not CSS colours as text`,
       'color as a field of CSS colours',
     );
-  const xColumn =
-    x === undefined ? undefined : read(xField!, 'the accessor x', 'x', { utc: (p.xAxis || {}).utc ?? true });
+  const xColumn = x === undefined ? undefined : read(xField!, 'the accessor x', 'x', p.xAxis || undefined);
   if (along === 'x' && xColumn?.kind !== 'number')
     fail('errorBars along x need an x of numbers', 'x as a field of numbers, or leave out errorBars');
   const xs = xColumn?.values ?? Float64Array.from({ length: s.length }, (_, i) => i);
@@ -333,6 +337,7 @@ export function assign<R>(
     }));
   else {
     const by = read(p.series, 'the accessor series', 'series');
+    const sort = p.group === undefined ? undefined : read(p.group, 'the accessor group', 'group');
     const groups = new Map<number, number[]>();
     if (firstSeen) order = new Set();
     for (const i of kept) {
@@ -343,7 +348,23 @@ export function assign<R>(
       if (rows) rows.push(i);
       else groups.set(v, [i]);
     }
-    out = [...groups].map(([v, rows]) => series(by.categories?.[v] ?? String(v), rows, yColumns[0]!.values));
+    out = [...groups].map(([v, rows]) => {
+      const id = by.categories?.[v] ?? String(v);
+      const own = series(id, rows, yColumns[0]!.values);
+      if (!sort) return own;
+      const names = new Set<string>();
+      for (const i of rows) {
+        const g = sort.values[i];
+        if (g !== undefined && !Number.isNaN(g)) names.add(sort.categories?.[g] ?? String(g));
+      }
+      const [inGroup, other] = names;
+      if (other !== undefined)
+        fail(
+          `series ${quote(id)} is in two groups, ${quote(inGroup!)} and ${quote(other)}`,
+          'group as a field with one value per series',
+        );
+      return inGroup === undefined ? own : { ...own, inGroup };
+    });
   }
   return {
     x: {

@@ -36,7 +36,7 @@ import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { said } from '../../core/test/keyboard.js';
 import { bind } from '../src/bind.js';
-import { BarChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
+import { BarChart, ComboChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
 import {
   act,
   callsWith,
@@ -1341,6 +1341,33 @@ test('a hovered dot shows the overlay tooltip at its anchor until the pointer le
   );
   point(line.el, 103, 52);
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
+});
+
+test('a LineChart and a ComboChart with hit give children the row of their line under the pointer', () => {
+  for (const chart of [
+    h(LineChart<Row[]>, {
+      data: rows(() => 0.5),
+      hit: true,
+      width: 200,
+      height: 100,
+      ...look,
+      children: marked,
+    }),
+    h(ComboChart<Row[]>, {
+      data: rows(() => 0.5),
+      x: 'x',
+      lines: 'a',
+      hit: true,
+      width: 200,
+      height: 100,
+      ...look,
+      children: marked,
+    }),
+  ]) {
+    const { el } = mount(chart);
+    point(el, 103, 52);
+    expect(el.querySelector('u')!.textContent).toBe('[103,52,true]');
+  }
 });
 
 test('a hit given to children names its row in data, counted with a row the chart drops', () => {

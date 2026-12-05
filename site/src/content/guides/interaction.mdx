@@ -163,6 +163,17 @@ index in `data` (for columns, into the columns) of the one row that was hit, to 
 where what was hit stands for no single row, such as a histogram bin or a stack's total, and `plot()` and `mount()`
 leave it out. [Click to pin](/examples/click-pin) names each cafe by `source` and picks it out by `row`.
 
+A line answers the pointer only when asked: `hit: true` on `lineChart` and on `comboChart`'s lines, or
+`line({ hit: true })`, gives `onHover`, `onClick` and the cursor the row of the line within 20 px, wherever no other mark
+answers. On a step line that is the row whose level the step holds there, on another line the nearer end of the
+segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still reads at the pointer's x. In
+[Rows from a step line under the pointer](/examples/line-hit) a Kaplan–Meier step gives its month, its share and the
+number at risk.
+
+Error bars answer within 4 px of their stem or caps, ahead of the bar or dot they stand on, and a scatter's
+`shape: 'tick'` within 20 px, as a dot does; both give the row they stand for, so in
+[A forest plot](/examples/forest-plot) a study's interval and its marker reach `onHover` with the same row.
+
 `pointer: { x, y }` makes `tooltip()` show as if the user's pointer were there, and `onPointerChange` reports the
 user's, with `null` as it leaves. Two charts can follow each other that way:
 

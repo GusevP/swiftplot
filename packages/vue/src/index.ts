@@ -127,6 +127,9 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
   dash: null,
   dashes: null,
   dashFrom: null,
+  hit: bool,
+  sparkline: flag,
+  compare: null,
 })) as unknown as <D = undefined>(props: LineChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
@@ -135,10 +138,12 @@ export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown
   join: bool,
   stack: bool,
   cumulative: bool,
+  sparkline: flag,
 })) as unknown as <D = undefined>(props: AreaChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>, () => ({
   ...xy,
   stack: bool,
+  group: null,
   cumulative: bool,
   errorBars: null,
   text: { type: [Boolean, Function, Object], default: undefined },
@@ -160,7 +165,7 @@ export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>,
   label: null,
   value: null,
   inner: null,
-  text: bool,
+  text: { type: [Boolean, String], default: undefined },
   sweep: null,
   center: null,
   stroke: null,
@@ -241,10 +246,12 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   y2Lines: null,
   y2Bars: null,
   stack: bool,
+  group: null,
   cumulative: bool,
   dash: null,
   dashes: null,
   dashFrom: null,
+  hit: bool,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<unknown>>, () => ({
   ...oneMark,
@@ -252,7 +259,9 @@ export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<u
   target: null,
   value: null,
   blend: bool,
-  text: bool,
+  text: { type: [Boolean, String, Function], default: undefined },
+  order: null,
+  labels: null,
 })) as unknown as <D = undefined>(props: SankeyChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const TreemapChart = /*#__PURE__*/ bind(treemapChart as Mount<TreemapProps>, () => ({
   ...oneMark,
@@ -272,6 +281,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   y: null,
   y2: null,
   grid: choice,
+  compact: bool,
   valueAxis: null,
   frame: null,
   marks: null,

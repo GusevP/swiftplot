@@ -1,11 +1,14 @@
 import { closed, niceStep, slot, spaced, thin } from '../scale.js';
-import { dateText, estimated, widest as widestOf, widthIn, zoneOf, type Locale } from '../text.js';
+import { dateText, estimated, widest as widestOf, widthIn, type Locale } from '../text.js';
+import { calendar, hourly, instants, zoneFrom, type Calendar } from '../zone.js';
 import type { Axis, Resolved, Room } from '../types.js';
 
 const UNITS = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
 export type TimeAxis = Axis & {
-  /** Whether tick boundaries and labels are in UTC rather than the browser's zone. */
+  /** Whether tick boundaries and labels are in UTC rather than the browser's zone; `timeZone`, where set, decides instead. */
   utc: boolean;
+  /** The IANA zone of tick boundaries and labels. */
+  timeZone?: string;
   /** Ticks every this many units. */
   every?: number;
   /** The unit whose boundaries the ticks fall on. */
@@ -18,6 +21,8 @@ export type TimeOptions = {
   domain?: [number, number];
   /** Tick boundaries and labels in UTC (the default) or in the browser's zone. */
   utc?: boolean;
+  /** Tick boundaries and labels in this IANA zone, such as `'Europe/Paris'`, in place of `utc`; both given, or a name the browser does not know, throws. */
+  timeZone?: string;
   /** The text of each tick, from its timestamp; left out, the chart's `locale`, else English month names and a 24-hour clock. */
   format?: Axis['format'];
   /** Which marks the extent is taken from, as on any axis. @default 'shown' */
@@ -65,31 +70,6 @@ const STEPS = [
   [1, 6, 182 * D],
 ] as const;
 
-const read = (t: number, utc: boolean) => {
-  const d = new Date(t);
-  return utc
-    ? [
-        d.getUTCFullYear(),
-        d.getUTCMonth(),
-        d.getUTCDate(),
-        d.getUTCHours(),
-        d.getUTCMinutes(),
-        d.getUTCSeconds(),
-      ]
-    : [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
-};
-// Date.UTC and new Date(y, ...) read the years 0 to 99 as 1900 to 1999; the setters do not.
-export const make = ([y, mo, d, h, mi, s]: number[], utc: boolean) => {
-  const t = new Date(0);
-  if (utc) {
-    t.setUTCFullYear(y!, mo, d);
-    t.setUTCHours(h!, mi, s, 0);
-  } else {
-    t.setFullYear(y!, mo, d);
-    t.setHours(h!, mi, s, 0);
-  }
-  return t.getTime();
-};
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const CLOCK = { hour: 'numeric', minute: '2-digit' } as const;
@@ -104,10 +84,10 @@ const FIELDS: Intl.DateTimeFormatOptions[] = [
 ];
 
 // English month names and a 24-hour clock unless the axis has a format or the chart a locale.
-function label(p: number[], field: number, t: number, zone: string, locale: Locale) {
+function label(p: number[], field: number, t: number, clock: Calendar, locale: Locale) {
   const [y, mo, d, h, mi, s] = p;
   if (locale !== undefined)
-    return dateText(locale, zone, field === 3 || field === 4 ? (h || mi ? CLOCK : DAY) : FIELDS[field]!)(t);
+    return dateText(locale, clock, field === 3 || field === 4 ? (h || mi ? CLOCK : DAY) : FIELDS[field]!)(t);
   const day = `${MONTHS[mo!]} ${d}`;
   if (field === 0) return String(y);
   if (field === 1) return mo ? MONTHS[mo]! : String(y);
@@ -154,16 +134,24 @@ function stepped(
   const unit = UNITS.indexOf(axis.unit!);
   const n = Math.floor(axis.every ?? 1);
   const every = Number.isSafeInteger(n) && n >= 1 ? n : 1;
-  // A unit too fine for the 1000 ticks counted below would leave ticks at the low end only.
   const fixed = unit >= 0 && span / (every * UNIT_MS[unit]!) < 990;
+  // A step that does not divide its period ticks more often than it says, so a unit gives way at its 991st tick.
+  const cap = fixed ? 991 : 1000;
   const [field, count] = fixed
     ? [unit, every]
     : (STEPS.find(s => span / s[2] <= max) ?? [0, Math.max(1, niceStep(span / Y, max))]);
-  const { utc } = axis;
-  const zone = locale === undefined ? '' : zoneOf(utc);
-  const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field, t, zone, locale);
+  const clock = calendar(axis.timeZone ?? axis.utc);
+  const read = (t: number) => clock.fields(t).slice(0, 6);
+  const text = (p: number[], t: number) => axis.format?.(t) ?? label(p, field, t, clock, locale);
 
-  const ticks = [];
+  const ticks: Resolved['ticks'] = [];
+  const done = (): ReturnType<typeof stepped> =>
+    fixed && ticks.length === cap
+      ? stepped({ ...axis, unit: undefined }, [lo, hi], locale, room)
+      : { lo, hi, ticks, fixed, keep };
+  // Date holds instants within 8.64e15 ms of 1970, so ticks are looked for only there.
+  const start = Math.max(lo, -8.64e15);
+  const stop = Math.min(hi, 8.64e15);
   const from = field === 2 ? 1 : 0;
   // Thinned to every k-th step: within each period of the next larger unit, the multiples of k at least k
   // steps before the next period. When k steps outlast the shortest period, only the first of every m-th
@@ -171,16 +159,16 @@ function stepped(
   const shortest = [Infinity, 12, 28, 24, 60, 60][field]!;
   const keep = (t: number, k: number) => {
     if (k === 1) return true;
-    const p = read(t, utc);
+    const p = read(t);
     const index = (p[field]! - from) / count;
     if (k * count > shortest) {
-      const day = make([p[0]!, p[1]!, p[2]!, 0, 0, 0], true) / D;
+      const day = calendar(true).instant([p[0]!, p[1]!, p[2]!]) / D;
       const period = [0, p[0]!, p[0]! * 12 + p[1]!, day, day * 24 + p[3]!, (day * 24 + p[3]!) * 60 + p[4]!][
         field
       ]!;
       return index === 0 && period % Math.ceil((k * count) / shortest) === 0;
     }
-    const end = [Infinity, 12, read(make([p[0]!, p[1]! + 1, 0, 0, 0, 0], utc), utc)[2]! + 1, 24, 60, 60][
+    const end = [Infinity, 12, read(clock.instant([p[0]!, p[1]! + 1, 0, 0, 0, 0]))[2]! + 1, 24, 60, 60][
       field
     ]!;
     return index % k === 0 && end - p[field]! >= k * count;
@@ -190,59 +178,79 @@ function stepped(
     p[field] = from + Math.floor((p[field]! - from) / count) * count;
     return p;
   };
+  if (!(start <= stop)) return done();
   if (field > 2) {
-    // Fixed steps from a boundary of the local clock, so the hour a clock change repeats keeps both
-    // of its occurrences; a step that lands off a boundary has crossed a change and is realigned.
-    const step = count * [H, MIN, S][field - 3]!;
-    let t = make(floor(read(lo, utc)), utc);
-    if (lo - t >= step) t += Math.floor((lo - t) / step) * step;
-    const aligned = (p: number[]) => p[field]! % count === 0 && p.every((v, i) => i <= field || !v);
-    for (let n = 0; t <= hi && n < 1000; n++) {
-      // A boundary the clock skips comes back from make() moved off it, and is not a tick.
-      const here = read(t, utc);
-      if (t >= lo && aligned(here)) ticks.push({ value: t, label: text(here, t) });
-      const p = read(t + step, utc);
-      let next = aligned(p) ? t + step : make(floor(p), utc);
-      if (next <= t) {
-        p[field]! += count;
-        next = make(p, utc);
+    // Ticks are the instants in [lo, hi] that read as an aligned wall time; at offset o they read inside
+    // [lo + o, hi + o]. Offsets a day in from each end catch a change whose other offset is seen at neither.
+    const big = UNIT_MS[field - 1]!;
+    const top = big / UNIT_MS[field]!;
+    const step = count < top ? count * UNIT_MS[field]! : Math.floor(count / top) * big;
+    // The system zone's clock reads Date at every call; a walk asks the same hours many times.
+    const offset = hourly(t => clock.offset(t));
+    const anchor = Math.floor((start + offset(start)) / big) * big;
+    const next = (w: number) => {
+      const base = count < top ? Math.floor(w / big) * big : anchor;
+      const v = base + Math.ceil((w - base) / step) * step;
+      return count >= top || v - base < big ? v : base + big;
+    };
+    const offsets = new Set([start, Math.min(stop, start + D), Math.max(start, stop - D), stop].map(offset));
+    const values = new Set<number>();
+    let w = -Infinity;
+    for (const o of [...offsets].filter(o => !Number.isNaN(o)).sort((a, b) => a - b))
+      for (w = next(Math.max(w, start + o)); w <= stop + o && values.size < cap;) {
+        for (const t of instants({ offset }, w)) if (t >= start && t <= stop) values.add(t);
+        const v = next(w + 1);
+        if (!(v > w)) break;
+        w = v;
       }
-      t = next;
+    for (const t of [...values].sort((a, b) => a - b).slice(0, cap)) {
+      const p = read(t);
+      if (p.every(Number.isFinite)) ticks.push({ value: t, label: text(p, t) });
     }
-    return { lo, hi, ticks, fixed, keep };
+    return done();
   }
 
   // Each step goes through Date, which is what keeps months and leap years right.
-  let p = floor(read(lo, utc));
+  let p = floor(read(start));
   if (field === 2 && count === 7 && !fixed) {
-    const d = new Date(make(p, utc));
-    p[2]! -= ((utc ? d.getUTCDay() : d.getDay()) + 6) % 7;
-    p = read(make(p, utc), utc);
+    p[2]! -= (new Date(calendar(true).instant(p)).getUTCDay() + 6) % 7;
+    p = read(clock.instant(p));
   }
-  for (let t = make(p, utc), n = 0; t <= hi && n < 1000; n++) {
+  for (let t = clock.instant(p); t <= stop && ticks.length < cap;) {
     // Steps of days restart with each month and of months with each year, so they stay on the same
     // days and months; a day closer than a step to the next month's first is dropped.
     const monthly = field === 2 && (fixed || count !== 7);
     const [year, month] = p;
     const ahead = [...p];
     ahead[field]! += count;
-    const next = make(ahead, utc);
-    const first = monthly ? make([year!, month! + 1, 1, 0, 0, 0], utc) : Infinity;
-    if (t >= lo && !(p[2] !== 1 && next > first)) ticks.push({ value: t, label: text(p, t) });
-    p = read(Math.min(next, first), utc);
+    const next = clock.instant(ahead);
+    const first = monthly ? clock.instant([year!, month! + 1, 1, 0, 0, 0]) : Infinity;
+    if (t >= start && !(p[2] !== 1 && next > first)) ticks.push({ value: t, label: text(p, t) });
+    p = read(Math.min(next, first));
     // Where a zone skips midnight the boundary lands at 01:00; the next one must not inherit that hour.
     p[3] = p[4] = p[5] = 0;
     if (field === 1 && p[0] !== year) p[1] = 0;
-    t = make(p, utc);
+    t = clock.instant(p);
   }
-  return { lo, hi, ticks, fixed, keep };
+  return done();
 }
 
 /** An axis of millisecond timestamps, ticked on calendar boundaries and labelled as dates and times. */
-export const time = ({ label, domain, utc = true, every, unit, format, fit }: TimeOptions): TimeAxis => ({
+export const time = ({
+  label,
+  domain,
+  utc = true,
+  utc: given,
+  timeZone,
+  every,
+  unit,
+  format,
+  fit,
+}: TimeOptions): TimeAxis => ({
   domain: domain ?? 'data',
   label,
   utc,
+  ...(timeZone !== undefined && { timeZone: zoneFrom('time(): ', given, timeZone) as string }),
   every,
   unit,
   format,
