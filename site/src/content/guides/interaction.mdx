@@ -21,7 +21,8 @@ plot(el, {
 
 `use` is read once, when the chart is created. `update()` does not take it: to add or drop a feature, create the
 chart again, or in React and Vue change the component's `key`.
-[Updates and animation](/guides/updates-and-animation#change-the-features) shows how.
+[Updates and animation](/guides/updates-and-animation#change-the-features) shows how. `mount()` and `<Plot>` take the
+tooltip as a prop instead, which follows an update: see [The tooltip as a prop](#the-tooltip-as-a-prop).
 
 In Vue, `onHiddenChange`, `onViewChange` and `onPointerChange` below arrive as the `update:hidden`, `update:view` and
 `update:pointer` events, so `v-model:hidden` and the like work, and `onClick`, `onLayout` and `onHover` as `click`,
@@ -69,6 +70,10 @@ below; a series read by an accessor goes by its label. See [Series named apart f
 - `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x, under a crosshair.
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
 
+Each row is written in the theme's `text` colour after a small swatch of its series' colour, so a pale series stays
+readable on the tooltip's box; the title line of the x mode has none. The swatch is outlined in the theme's `border`,
+keeps its colour in forced-colours mode and is hidden from screen readers, which read the row's text.
+
 The candlesticks below are a `candlestickChart`, which comes with a tooltip in the nearest mode: it writes the date of the
 candle and its four prices. A pointer anywhere on a candle hits it, and a nearest tooltip in `plot()` gets its row, to
 read the four values from your own columns.
@@ -82,6 +87,28 @@ A pen behaves as a mouse.
 
 The keyboard moves a point of its own: with [`a11y`](/guides/accessibility) the arrow keys show the tooltip, the
 crosshair and `onHover` at the point they step to, until the pointer moves again.
+
+### The tooltip as a prop
+
+`mount()` and `<Plot>` take `tooltip` as a prop beside `a11y` and `table`, given the tooltip's options. A `text` or a
+`title` that closes over the data then follows it: a new tip of the same mode is read from then on, the open tooltip
+writes the new text and the chart stays; a tip of the other mode makes the features again, and `undefined` removes
+the tooltip. One tip can serve all three:
+
+```js
+import { mount } from 'swiftplot/charts';
+
+const texts = days => {
+  const tip = { mode: 'x', title: i => days[i], value: v => v.toFixed(0) };
+  return { tooltip: tip, a11y: tip, table: { tip, x: 'Day' } };
+};
+const chart = mount(el, { x, y, marks, ...texts(days) });
+chart.update({ marks: newMarks, ...texts(newDays) }); // the same mode: the chart stays, the text follows
+```
+
+`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and with the prop as well the chart has
+two tooltips. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip.
+[React and Vue](/guides/react-and-vue#plot) has the same as props of `<Plot>`.
 
 ## Numbers in a locale
 
@@ -111,7 +138,7 @@ or a double tap shows the whole domain again. On a touch screen two fingers pinc
   [Candlesticks with zoom](/examples/candlesticks-zoom) zooms in to three days at most.
 
 On bars lying down, `horizontal: true` on `barChart`, zoom and brush act on y, the axis of the categories, where
-category `i` sits at `i` counting from the top.
+category `i` sits at `i` counting from the top, or from the bottom with `yAxis: { reverse: true }`.
 
 A mouse drag with `axes: 'xy'` pans x alone until it has moved 8 px up or down, so panning level keeps a y axis
 with `fit: 'window'` fitting. Panning up or down, or zooming y, gives both y axes a window of their own, which stops the

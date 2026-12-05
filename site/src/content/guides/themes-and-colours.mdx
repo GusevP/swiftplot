@@ -82,7 +82,8 @@ A theme holds the chart's own colours, not the data's:
 - `text` for the axis text and the legend;
 - `muted` for the tick marks;
 - `grid` for the grid lines;
-- `surface` and `border` for the tooltip's box. `surface` is also the middle of a ringed point.
+- `surface` and `border` for the tooltip's box, `border` also outlining the swatch of a series' colour before each of
+  its rows, which are written in `text`. `surface` is also the middle of a ringed point.
 
 `swiftplot` exports two, `light` and `dark`. `plot()` takes `light` unless its `theme` is given, and never guesses dark
 mode: the app picks the theme. Series colours belong to the marks, so the app picks those too. `paletteDark` has the

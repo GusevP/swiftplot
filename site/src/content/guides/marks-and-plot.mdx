@@ -131,10 +131,11 @@ barChart(el, {
 ## Bars lying down
 
 `horizontal: true` on `barChart` lays the bars down: the categories of `x` run down the left, the first at the top,
-and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories. Dodged and
+and the values of `y` along the bottom; `yAxis: { reverse: true }` puts the first at the bottom, and the dodged series
+inside each category turn over with it ([Categories on y](#categories-on-y)). `xAxis` then styles the values and `yAxis` the categories. Dodged and
 stacked series lie down as they stand; with `text`, a value is written inside its bar where it fits and beside it where
 not, and a stack's total beside it, either one inside where beside would leave the plot. Rules and zones take a number as `x`, and zoom and brush act on y, where category
-`i` sits at `i` counting from the top. It does not go with `y2`. In `plot()` the same is `band({ label, categories,
+`i` sits at `i` counting from the top, or from the bottom under `reverse`. It does not go with `y2`. In `plot()` the same is `band({ label, categories,
 reverse: true })` as `y`, `bar({ y1, y2, x })` with its bounds from `bands(n)`, and `horizontal: true` on `bar()` for
 stacked or dodged series, with `valueAxis: 'x'` so the grid lines stand at the value ticks and the chart's description
 names the values by the categories. See
@@ -143,6 +144,24 @@ names the values by the categories. See
 ```js
 barChart(el, { data: rows, horizontal: true, text: true });
 ```
+
+## Categories on y
+
+A text y is a list, and a list reads from the top. On the charts from data:
+
+- Bars lying down list their categories from the top, whatever `x` holds: text, dates or numbers.
+- A `scatterChart` with a `y` of text and a `heatmapChart` whose `y` is text put the first category at the top, in the
+  order the categories first appear, as the rows of a table beside the chart.
+- A heatmap's `y` of numbers or dates is laid ascending and grows upward, as a scatter's number `y` does.
+
+`yAxis: { reverse: true }` turns a text y over, the first category lowest, for an ordered scale such as Low, Medium,
+High that reads upward. Lying bars and a scatter's or a heatmap's text `y` take it; a `y` of numbers or dates, and
+upright bars, throw. It moves the rows on the screen and what stands on them, and the up and down arrows of lying
+bars move the way they point; the table's order and the order the keys step a scatter's or a heatmap's marks stay.
+`layout.y.domain` of a top-down band runs from the last slot to the first, `[2.5, -0.5]` for three categories, and
+`onViewChange` reports a y window in that order; `view.y` is taken in either. In `plot()` a `band()` runs upward
+unless given `reverse: true`. [A forest plot](/examples/forest-plot) lists its studies from the top, and the Reversed
+switch of [Heatmap](/examples/heatmap) turns its days over.
 
 ## Stacks side by side
 
@@ -196,6 +215,11 @@ scatterChart(el, {
   colors: { 'A control': '#0891b2', 'A treated': '#2563eb', 'B control': '#0891b2', 'B treated': '#2563eb' },
 });
 ```
+
+`shape: 'tick'` draws an upright tick at each point instead, `r` CSS pixels up and down, and `tickWidth` gives its
+width, 1 px when left out. A given width reaches half itself past the plot's edge, where a tick without one is cut in
+half. A tick answers the pointer within 20 px of its centre line, whatever its width. `plot()` takes it as
+`ticks({ width })`. Wide tick in [A forest plot](/examples/forest-plot) sets `tickWidth: 4`.
 
 `color` on `barChart` gives each bar a colour of its own in place of its series': the name of a field of CSS colours,
 or `(row, index) => string`. It takes one `y`, and no `y2`, `series` or `stack`; a row without one keeps the

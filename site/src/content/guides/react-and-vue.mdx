@@ -43,8 +43,22 @@ options in `<script setup>`, typed `PlotProps` from `@swiftplot/vue`, and binds 
 
 `use` is read when the chart mounts, as in `plot()`, so to change the features, change the component's `key`. The code
 for the radar below gives `Plot` a key that differs with Legend, so turning the legend off or on mounts a new chart.
-Keyboard access and the data table are props as well, `a11y={tip}` and `table={{ tip, x: 'Date' }}`, given the
-tooltip's options: a new tip of the same mode keeps the chart ([Accessibility](/guides/accessibility#in-plot)).
+The tooltip, keyboard access and the data table are props as well, `tooltip={tip}`, `a11y={tip}` and
+`table={{ tip, x: 'Date' }}`, given the tooltip's options: a new tip of the same mode is read from then on and keeps
+the chart, so a tooltip whose text closes over the data follows it on a re-render with no `key`
+([Interaction](/guides/interaction#the-tooltip-as-a-prop)). Give the tooltip there or in `use`, not both.
+
+```tsx
+const tip = useMemo(
+  () => ({ mode: 'x' as const, title: (i: number) => days[i]!, value: (v: number) => v.toFixed(0) }),
+  [days],
+);
+return <Plot y={y} marks={marks} tooltip={tip} a11y={tip} table={{ tip, x: 'Day' }} />;
+```
+
+```vue
+<Plot v-bind="options" :tooltip="tip" :a11y="tip" :table="{ tip, x: 'Day' }" />
+```
 
 <GuideExample id="guide-plot" />
 

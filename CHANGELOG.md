@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- A tooltip row is written in the theme's text colour after a small swatch of its series' colour, where the row's text was in that colour, so a pale series such as `#fde68a` stays readable on the box. The text is the same string; the title line of an x-mode tooltip has no swatch. The swatch is the colour as given, outlined in the theme's `border`, hidden from screen readers and kept in forced-colours mode.
+- A `scatterChart` with a text y and a `heatmapChart` whose y is text put the first category at the top, where it was at the bottom, as lying bars have it; lying error bars, rules and zones at a slot, the tooltip and the focused cell follow. A heatmap whose y is numbers or dates keeps them ascending upward, a number y is untouched, and lying bars do not move. `layout.y.domain` of such a y runs from the last slot to the first, `[2.5, -0.5]` for three categories where it was `[-0.5, 2.5]`, and a scatter's `onViewChange` reports a y window in that order, as lying bars report theirs; `view.y` is taken in either order, and a brush's selection stays ascending. The table's order and the order the keys step a scatter's or a heatmap's marks do not change.
+- A `scatterChart` or `barChart` with `errorBars` writes the ends of a bar after its value in the tooltip, the live region and that value's cell of the table, as `7 (5 – 8)`, each end in the format and locale of the axis the bar runs along: `Mean: some, 7 (5 – 8)` upright, `dose: 7 (5 – 8), some` lying, `one · a: 7 (5 – 8)` on bars. A row whose value is missing or a gap, or that lacks an end, writes what it wrote, and so does a `lineChart`. On a scatter whose error bars lie along x the table has one row per point, series after series and each in its data's order, where rows of different series at one x shared a row.
+- `PlotOptions` has `tooltip` (below), so its difference from `Options` has one more key.
+
+### Added
+
+- `tooltip` on `<Plot>` and `mount()`: the tooltip's options, kept as `a11y` and `table` are, so a `text` or `title` that closes over the data follows it with no re-key. A new tip of the same mode is read from then on, rewrites an open tooltip, a pinned one in place, and keeps the chart; a tip of the other mode makes the features again, and `undefined` removes it. One tip can be given to `tooltip`, `a11y` and `table`, and an equal copy on a re-render sends nothing. `use` is still read once, and `use: [tooltip(tip)]` with the prop installs two. Vue's `<Plot>` lists it.
+- `tickWidth` on `scatterChart` with `shape: 'tick'`: the tick's width in CSS pixels, 1 when left out. A given width reaches half itself past the plot's edge, where a tick without one is cut in half there; a tick answers the pointer within 20 px of its centre line, whatever its width. With another shape it throws `tickWidth applies to shape 'tick' only`, and a negative, infinite or non-number width throws `tickWidth takes 0 or more`, at build and on update, with data or without.
+- `yAxis: { reverse: true }` on `barChart` with `horizontal`, `scatterChart` and `heatmapChart`: a text y runs up from the bottom, the first category lowest, for an ordered scale such as Low, Medium, High. On lying bars the dodged series and their error bars turn over too, and Up, Down, Page Up and Page Down move the way they point. A zoomed y window keeps the same categories in view when `reverse` flips. A scatter's or a heatmap's y of numbers, or a heatmap's of dates, throws `yAxis.reverse applies to a text y`, and upright bars throw `yAxis.reverse applies to horizontal bars`; `reverse: false` throws nowhere. Other kinds and `y2Axis` refuse it in their types and in the schema.
+
+### Docs
+
+- The forest plot example's Marker switch has a wide tick, and its notes say the first study is at the top and the tooltip writes the interval; the heatmap and lying bars examples have a Reversed switch. The guides state the rule for a text y once, in Marks and plot, linked from the bar, scatter and heatmap reference pages, and show `tooltip` as a prop of `<Plot>` and `mount()` in JavaScript, React and Vue.
+
 ## 0.10.0 - 2026-12-05
 
 ### Behaviour that changes

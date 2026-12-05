@@ -34,7 +34,8 @@ A polite live region reads what the tooltip shows at the point: the title, such 
 with its label and value, written as the tooltip writes them, so `locale` and a `format` reach it too. In the
 nearest mode it reads the text of the shape. When a step passes over rows closer than a pixel, a last line gives the
 least and the greatest of their values, `api, passed over: 120 to 164`, so a spike the line shows is heard. Moving to
-another series starts with its name.
+another series starts with its name. On a scatter or a bar chart with `errorBars`, a value is followed by the ends
+of its bar, in the format of the axis the bar runs along: `Mean: some, 7 (5 – 8)`.
 
 Dates are read as the tooltip's title writes them: daily rows, those sent as timestamps too, as dates with no time
 of day, `xAxis.unit` deciding instead where it is given, and in the zone of `xAxis.timeZone` where there is one. With `compare`, a row adds the earlier row's date and the change in percent.
@@ -46,7 +47,8 @@ label. `table: true` adds a View data button, hidden until Tab reaches it, that 
 over the plot: a column for x and one per series, a row per x of the window shown, 100 rows a page. A chart drawn a
 shape per row heads its columns with the names its tooltip gives, such as a slice's name, value and share, and gives a
 row per shape, except where series share a place: a bar chart's category, a radar's spoke or a scatter's x is one row,
-each series in its own column.
+each series in its own column. A scatter whose error bars lie along x has a row per point, series after series. The
+cell of a value with an error bar holds its ends too, `7 (5 – 8)`, as the tooltip writes them.
 Escape closes it. The button and the table are left out of an exported picture.
 
 ## In plot()
@@ -71,22 +73,23 @@ plot(el, {
 See [`a11y()`](/reference/a11y) and [`table()`](/reference/table).
 
 `mount()` and `<Plot>` take them as features in `use` too, but `use` is read once, when the chart is made. As props,
-`a11y` takes the tooltip's options and `table` the same or `{ tip, label, x }`; a new tip of the same mode is read
+`tooltip` and `a11y` take the tooltip's options and `table` the same or `{ tip, label, x }`; a new tip of the same mode is read
 from then on and keeps the chart, while turning one on or off, or a new `label` or `x`, makes the chart again. Give
 each in one place, not both, which installs it twice:
 
 ```js
-import { line, time, tooltip } from 'swiftplot';
+import { line, time } from 'swiftplot';
 import { mount } from 'swiftplot/charts';
 
 const chart = mount(el, {
   x: time({ label: 'Date' }),
   marks: [line({ x, y, color: '#2563eb', label: 'api' })],
-  use: [tooltip(tip)],
+  tooltip: tip,
   a11y: tip,
   table: { tip, x: 'Date' },
 });
-chart.update({ a11y: { ...tip, value: v => `${v.toFixed(0)} requests` } }); // the same mode: the chart stays
+const counted = { ...tip, value: v => `${v.toFixed(0)} requests` };
+chart.update({ tooltip: counted, a11y: counted, table: { tip: counted, x: 'Date' } }); // the same mode: the chart stays
 ```
 
 On `<Plot>` they are the props of the same names.
