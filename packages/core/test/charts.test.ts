@@ -15059,7 +15059,9 @@ test("barChart color gives a series' legend swatch the colour more than half of 
   const missing = draw(rows({ p: [GREEN, RED, RED], q: [null] }, i => (i ? null : 1)));
   expect(swatches(missing.el)).toEqual([green, blue]);
   const undrawn = draw(rows({ p: [GREEN], q: [YELLOW] }, () => null));
-  expect(swatches(undrawn.el)).toEqual([red, blue]);
+  expect(swatches(undrawn.el)).toEqual([empty, empty]);
+  const beside = draw([...rows({ p: [GREEN, GREEN] }, () => null), ...rows({ q: [YELLOW, YELLOW] })]);
+  expect(swatches(beside.el)).toEqual([empty, 'rgb(255, 255, 0)']);
 
   all.chart.update({ data: rows({ p: [GREEN, YELLOW], q: [YELLOW, YELLOW] }) });
   expect(swatches(all.el)).toEqual([empty, 'rgb(255, 255, 0)']);
@@ -15077,6 +15079,49 @@ test("barChart color gives a series' legend swatch the colour more than half of 
   const single = host();
   barChart(single, { ...A11Y_BOX, data: [{ c: 'a', v: 1, ink: RED }], x: 'c', y: 'v', color: 'ink' });
   expect(entriesOf(single)).toEqual([]);
+});
+
+test("barChart color keeps each mark's palette colour, and a hit speaks in its row's colour beside it", async () => {
+  const data = [
+    { c: 'a', s: 'p', v: 1, ink: RED },
+    { c: 'b', s: 'p', v: 2, ink: RED },
+    { c: 'c', s: 'p', v: 3, ink: GREEN },
+    { c: 'a', s: 'q', v: 1, ink: BLUE },
+  ];
+  const single = data.slice(0, 3).map(({ c, v, ink }) => ({ c, v, ink }));
+  const one = barChart.spec({ data: single, x: 'c', y: 'v', color: 'ink' });
+  expect(one.marks[0]!.color).toBe(palette[0]);
+  expect(one.marks[0]!.swatch).toBeUndefined();
+  const both = barChart.spec({ data, x: 'c', y: 'v', series: 's', color: 'ink' });
+  expect(both.marks.slice(0, 2).map(k => [k.color, k.swatch])).toEqual([
+    [palette[0], { fill: RED }],
+    [palette[1], { fill: BLUE }],
+  ]);
+
+  const el = host();
+  const onHover = vi.fn();
+  const chart = barChart(el, { ...A11Y_BOX, data: single, x: 'c', y: 'v', color: 'ink', onHover });
+  onTestFinished(() => chart.destroy());
+  groupOf(el).focus();
+  await userEvent.keyboard('{End}');
+  const { hit } = onHover.mock.lastCall![0]!;
+  expect([hit!.color, hit!.mark.color]).toEqual([GREEN, palette[0]]);
+});
+
+test("barChart color's empty legend swatch is outlined in the theme's muted colour after an update() that changes only muted", () => {
+  const el = host();
+  const data = [
+    { c: 'a', s: 'p', v: 1, ink: RED },
+    { c: 'b', s: 'p', v: 1, ink: GREEN },
+    { c: 'a', s: 'q', v: 1, ink: BLUE },
+  ];
+  const props = { ...A11Y_BOX, data, x: 'c', y: 'v', series: 's', color: 'ink' } as const;
+  const chart = barChart(el, { ...props, theme: { ...light, muted: '#102030' } });
+  onTestFinished(() => chart.destroy());
+  const border = () => getComputedStyle(entriesOf(el)[0]!.firstElementChild!).borderTopColor;
+  expect(border()).toBe('rgb(16, 32, 48)');
+  chart.update({ ...props, theme: { ...light, muted: '#405060' } });
+  expect(border()).toBe('rgb(64, 80, 96)');
 });
 
 test('barChart color throws for several y stacked, at build and on update, and leaves the chart as it was', () => {

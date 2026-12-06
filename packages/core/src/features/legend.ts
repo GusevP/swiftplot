@@ -64,7 +64,10 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       const ramps: { label?: string; table: Uint32Array; lo: number; hi: number }[] = [];
       const listed = new Set<string>();
       const hidden = chart.hidden();
-      const drawn = (s: Swatch | undefined) => s && { ...s, outline: s.outline && chart.color(s.outline) };
+      const drawn = (s: Swatch | undefined) => {
+        const outline = s?.outline ?? (s?.fill === 'none' ? chart.theme().muted : undefined);
+        return s && { ...s, outline: outline && chart.color(outline) };
+      };
       chart.listed().forEach((k, at) => {
         const id = k.group ?? k.label;
         k.entries?.forEach((e, row) =>

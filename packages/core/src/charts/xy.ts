@@ -339,8 +339,8 @@ type Spread = {
   hitColor?: string | readonly string[];
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
 
-/** The colour more than half of the drawn bars show, null where none does; undefined where none is drawn. */
-function majority(y: Col, colors: readonly string[]): string | null | undefined {
+/** The colour more than half of the drawn bars show, null where none does. */
+function majority(y: Col, colors: readonly string[]): string | null {
   const counts = new Map<string, number>();
   let drawn = 0;
   for (let i = 0; i < y.length; i++)
@@ -348,7 +348,6 @@ function majority(y: Col, colors: readonly string[]): string | null | undefined 
       drawn++;
       counts.set(colors[i]!, (counts.get(colors[i]!) ?? 0) + 1);
     }
-  if (!drawn) return undefined;
   for (const [c, n] of counts) if (2 * n > drawn) return c;
   return null;
 }
@@ -748,7 +747,6 @@ export function xy(
       ...(labels ? [valued.format, p.y2Axis?.format, p.locale] : []),
       ...colors,
       ...ys.map((_, i) => barred(i)),
-      color !== undefined && theme.muted,
     ];
     // A row with no value has its error bar answer at the middle of its ends as written, not of their logarithms.
     const pointOf = (r: Series, i: number) => {
@@ -800,13 +798,12 @@ export function xy(
               )
             : r;
           const tint = tints[i];
-          const most = tint && majority(r.y, tint);
           const drawn = bar({
             key: `series:${r.name}`,
             label: r.label ?? r.name,
             group: r.name,
             ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
-            color: most ?? colors[i]!,
+            color: colors[i]!,
             ...(tint && { colors: tint }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
@@ -824,7 +821,9 @@ export function xy(
             }),
           });
           if (!combo)
-            return most === null ? { ...drawn, swatch: { fill: 'none', outline: theme.muted } } : drawn;
+            return tint && ys.length > 1
+              ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } }
+              : drawn;
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }

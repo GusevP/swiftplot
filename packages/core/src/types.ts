@@ -122,7 +122,7 @@ export type Swatch = {
   dash?: number[];
   /** A dot's glyph, filled in the mark's colour. */
   shape?: DotShape;
-  /** A CSS colour the swatch is filled with in place of the mark's; `'none'` leaves it empty. */
+  /** A CSS colour the swatch is filled with in place of the mark's; `'none'` leaves it empty, outlined in the theme's muted colour unless `outline` is given. */
   fill?: string;
 };
 
