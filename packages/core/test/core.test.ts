@@ -21190,6 +21190,36 @@ test('a capped bar shared by two WebGL plots of different widths repaints the fi
   ]);
 });
 
+test('WebGL bars resolve a translucent outline once per selection, however many rows are selected', () => {
+  const el = host();
+  const shared = bar({ x1: padded(1, 5), x2: padded(2, 6), y: padded(0.5, 1), color: BLUE, label: 'a' });
+  const chart = plot(el, { ...frame, theme: { ...light, text: 'rgba(255, 0, 0, 0.5)' }, marks: [shared] });
+  plot(host(), { ...frame, width: 200, marks: [shared] });
+  const Real = OffscreenCanvas;
+  let made = 0;
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class extends Real {
+      constructor(w: number, h: number) {
+        super(w, h);
+        made++;
+      }
+    },
+  );
+  const upload = vi.spyOn(WebGL2RenderingContext.prototype, 'bufferData');
+  const count = (rows: number[]) => {
+    made = 0;
+    upload.mockClear();
+    chart.update({ selected: [{ id: 'a', rows }] });
+    return [made, upload.mock.calls.length];
+  };
+  expect(count([])).toEqual([0, 0]);
+  expect(count([0])).toEqual([1, 0]);
+  expect(count([...Array(1_000).keys()])).toEqual([1, 0]);
+  const ring = pixel(el, 50, 50, 1);
+  expect([ring[0]! > ring[2]!, ring[3]]).toEqual([true, 255]);
+});
+
 test('bar() marks of one dodge or stack with different caps all take the least, also after one is hidden', () => {
   const one = (label: string, color: string, o: object) =>
     bar({ x: [0], y: [0.5], color, label, ...o } as BarOptions);

@@ -1,4 +1,4 @@
-import { glLayer } from '../gl.js';
+import { glLayer, rgba } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
@@ -616,13 +616,14 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           // and its ring, at its own depth, keeps out of its inset fill.
           select(chosen, outline) {
             drawn.select(chosen);
+            const ring = rgba(view.ctx, outline);
             const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
             once(() => {
               chosen.forEach((i, k) => {
                 const [z] = depth(k);
                 gl.depthRange(z, z);
                 pens.get(shade(i))!.draw(inset as Part, alpha, i, 1);
-                plain.draw(part as Part, 1, i, 1, outline);
+                plain.draw(part as Part, 1, i, 1, ring);
               });
               gl.depthRange(0, 1);
             });
