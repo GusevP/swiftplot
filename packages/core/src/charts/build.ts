@@ -6,7 +6,7 @@ import { legend } from '../features/legend.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { tickedAs } from '../scales/ticked.js';
+import { stepless, tickedAs } from '../scales/ticked.js';
 import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
@@ -187,9 +187,17 @@ const withAxes =
       if ('categories' in a) throw new Error(`${name}: ${k}.ticks applies to numbers and dates`);
       if (k !== 'xAxis' && options.y2?.align === 'zero')
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
+      stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
       const zone =
-        'utc' in a ? ((a as TimeAxis).timeZone ?? ((a as TimeAxis).utc ? 'UTC' : false)) : undefined;
-      const values = zone === undefined || !Array.isArray(list) ? list : list.map(v => dateIn(v, zone));
+        'utc' in a
+          ? ((a as TimeAxis).timeZone ?? ((a as TimeAxis).utc ? 'UTC' : false))
+          : k === 'xAxis'
+            ? zoneOfX(name, shown.xAxis as XAxisProps | undefined)
+            : undefined;
+      const values =
+        zone === undefined || !Array.isArray(list)
+          ? list
+          : list.map(v => (typeof v === 'number' ? v : dateIn(v, zone)));
       options[at] = tickedAs(`${name}: ${k}.ticks`, a, values as number[]);
     }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);

@@ -21410,6 +21410,29 @@ test("ticked(time()) writes dates with no time at midnights in the axis' zone, t
   expect(tickedAt(formatted, [day, day + 864e5]).map(t => t.label)).toEqual(['2026-01-01']);
 });
 
+test('ticked() hands format only its own values on time() and log(), and writes a tick 1 ms past midnight with its time', () => {
+  const only = (want: number, label: string) => (v: number) => {
+    if (v !== want) throw new Error(`format got ${v}`);
+    return label;
+  };
+  const dated = ticked(time({ label: '', domain: [0, 864e5], format: only(1, 'one') }), [1]);
+  expect(tickedAt(dated, [0, 864e5])).toEqual([{ value: 1, label: 'one' }]);
+  const logged = ticked(log({ label: '', domain: [1, 100], format: only(10, 'ten') }), [10]);
+  expect(tickedAt(logged, [1, 100])).toEqual([{ value: 1, label: 'ten' }]);
+  const past = ticked(time({ label: '' }), [0, 1]);
+  expect(tickedAt(past, [0, 864e5]).map(t => t.label)).toEqual(['Jan 1, 1970 00:00', 'Jan 1, 1970 00:00']);
+  expect(tickedAt(ticked(time({ label: '' }), [0]), [0, 864e5]).map(t => t.label)).toEqual(['Jan 1, 1970']);
+  const de = new Intl.DateTimeFormat('de', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
+  expect(tickedAt(past, [0, 864e5], 'de').map(t => t.label)).toEqual([de.format(0), de.format(1)]);
+});
+
 test('ticked() of a ticked axis draws its own list alone and does not recurse', () => {
   const axis: Axis = { domain: [0, 10], label: '' };
   const twice = ticked(ticked(axis, [1]), [2]);

@@ -17498,6 +17498,14 @@ test("xAxis.ticks in dates takes a Date, ms and ISO text, read in xAxis.timeZone
   expect(ticksOn(spec({}).x, [at(1), at(5)])).toEqual([at(2), at(3), at(4)]);
   const paris = spec({ timeZone: 'Europe/Paris' }).x;
   expect(ticksOn(paris, [at(1), at(5)])).toEqual([at(2), at(3), at(4) - 36e5]);
+  const listed = (a: Axis | undefined) => (a as { tickList?: string }).tickList;
+  const ticks = [new Date(at(2)), at(3), '2024-01-04'];
+  expect(listed(lineChart.spec({ data: [], xAxis: { ticks } }).x)).toBe(`${at(2)},${at(3)},${at(4)}`);
+  expect(listed(lineChart.spec({ xAxis: { ticks } }).x)).toBe(`${at(2)},${at(3)},${at(4)}`);
+  expect(listed(lineChart.spec({ xAxis: { timeZone: 'Europe/Paris', ticks: ['2024-01-04'] } }).x)).toBe(
+    String(at(4) - 36e5),
+  );
+  expect(listed(candlestickChart.spec({ data: [], xAxis: { ticks: ['2024-01-02'] } }).x)).toBe(String(at(2)));
   const logged = lineChart.spec({ data: rows, yAxis: { scale: 'log', ticks: [1, 100, 3] } });
   expect(ticksOn(logged.y, [0, 4])).toEqual([0, Math.log10(3), 2]);
   const second = comboChart.spec({
@@ -17588,6 +17596,10 @@ test("ticks throw where the axis is text, on bars' categories, beside y2Axis.ali
     ],
     [
       () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', xAxis: { ticks: [1], step: 2 } }),
+      'lineChart: xAxis.ticks does not apply with step',
+    ],
+    [
+      () => lineChart.spec({ data: days(2, i => ({ v: i })), xAxis: { ticks: [0], step: 1 } }),
       'lineChart: xAxis.ticks does not apply with step',
     ],
     [

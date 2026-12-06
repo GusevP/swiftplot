@@ -11,7 +11,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 function dates(axis: TimeAxis, values: number[], locale: Locale): (t: number) => string {
   const clock = calendar(axis.timeZone ?? axis.utc);
-  const timed = values.some(t => clock.fields(t).slice(3, 6).some(Boolean));
+  const timed = values.some(t => clock.fields(t).slice(3).some(Boolean));
   const seconds = values.some(t => clock.fields(t)[5]);
   if (locale !== undefined)
     return dateText(locale, clock, {
@@ -36,7 +36,7 @@ function resolve(
   locale?: Locale,
 ): Resolved {
   const { tickList, wrapped } = axis as Ticked;
-  const { lo, hi } = wrapped(axis, extent, room, number, locale);
+  const { lo, hi } = wrapped({ ...axis, format: undefined }, extent, room, number, locale);
   const values = tickList ? tickList.split(',').map(Number) : [];
   const format =
     axis.format ?? ('utc' in axis ? dates(axis as TimeAxis, values, locale) : (number ?? String));
@@ -49,12 +49,16 @@ function resolve(
   return { lo, hi, ticks: ticks.sort((p, q) => (lo <= hi ? p.value - q.value : q.value - p.value)) };
 }
 
+export function stepless(who: string, axis: object | undefined): void {
+  for (const k of ['step', 'unit', 'every'])
+    if ((axis as Record<string, unknown> | undefined)?.[k] !== undefined)
+      throw new Error(`${who} does not apply with ${k}`);
+}
+
 /** ticked(), its throws starting with `who`, as an easy chart names its prop. */
 export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly number[]): A {
   if ('categories' in axis) throw new Error(`${who} does not apply to categories`);
-  for (const k of ['step', 'unit', 'every'])
-    if ((axis as Record<string, unknown>)[k] !== undefined)
-      throw new Error(`${who} does not apply with ${k}`);
+  stepless(who, axis);
   const finite = (v: unknown) =>
     Number.isFinite(v) && (!axis.to || Number.isFinite(axis.to(v as number, axis)));
   if (!Array.isArray(list) || Array.from(list, finite).includes(false))
