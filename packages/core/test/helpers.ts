@@ -38,12 +38,34 @@ export function pixel(el: HTMLElement, x: number, y: number, nth = 0) {
   return [...copy.getImageData(0, 0, 1, 1).data];
 }
 
+/** One readback of the nth canvas: RGBA of a CSS pixel (x, y), for scans too long for pixel() per point. */
+export function snapshot(el: HTMLElement, nth = 0) {
+  const source = el.querySelectorAll('canvas')[nth]!;
+  const copy = document.createElement('canvas');
+  [copy.width, copy.height] = [source.width, source.height];
+  const context = copy.getContext('2d')!;
+  context.drawImage(source, 0, 0);
+  const { data } = context.getImageData(0, 0, source.width, source.height);
+  return (x: number, y: number) => {
+    const i = (Math.round(y * devicePixelRatio) * source.width + Math.round(x * devicePixelRatio)) * 4;
+    return [...data.subarray(i, i + 4)];
+  };
+}
+
 export const reddish = (p: number[]) => p[0]! > 128 && p[2]! < 128 && p[3]! > 128;
 export const bluish = (p: number[]) => p[2]! > 128 && p[0]! < 128 && p[3]! > 128;
 
-/** The run of CSS pixels `is` picks along a row of the nth canvas, or down a column: its first and the one past its last. */
-export function runOf(el: HTMLElement, at: number, nth = 0, is = reddish, down = false, length = 100) {
-  const on = Array.from({ length }, (_, v) => is(pixel(el, down ? at : v, down ? v : at, nth)));
+/** The run of CSS pixels `is` picks along a row of the nth canvas (or of a snapshot()), or down a column: its first and the one past its last. */
+export function runOf(
+  el: HTMLElement | ReturnType<typeof snapshot>,
+  at: number,
+  nth = 0,
+  is = reddish,
+  down = false,
+  length = 100,
+) {
+  const read = typeof el === 'function' ? el : (x: number, y: number) => pixel(el, x, y, nth);
+  const on = Array.from({ length }, (_, v) => is(read(down ? at : v, down ? v : at)));
   return [on.indexOf(true), on.lastIndexOf(true) + 1];
 }
 

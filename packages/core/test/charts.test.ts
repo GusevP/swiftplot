@@ -104,6 +104,7 @@ import {
   reddish,
   bluish,
   runOf,
+  snapshot,
   tipOf,
   tipRowsOf,
   twoFrames,
@@ -17785,17 +17786,17 @@ test("acceptance: ctsim's grouped bars coloured by arm are one barChart with ser
   const el = host();
   barChart(el, { ...props, maxBarWidth: 100, onLayout });
   const l = lastLayout(onLayout);
+  const read = snapshot(el);
   const run = (y: number, ink: string) => {
-    const on = Array.from({ length: 1200 }, (_, x) => isColor(pixel(el, x, Math.round(y)), ink));
-    const [from, to] = [on.indexOf(true), on.lastIndexOf(true) + 1];
-    const solid = Array.from({ length: to - from }, (_, k) => pixel(el, from + k, Math.round(y))[3]! > 128);
+    const [from, to] = runOf(read, Math.round(y), 0, p => isColor(p, ink), false, 1200);
+    const solid = Array.from({ length: to! - from! }, (_, k) => read(from! + k, Math.round(y))[3]! > 128);
     return [from, to, solid.filter(Boolean).length];
   };
   (['A', 'B', 'C'] as const).forEach((arm, i) => {
     const mid = Math.round(l.xPx!(i));
     expect(run(l.yPx!(2), ARM_INKS[arm]), arm).toEqual([mid - 100, mid + 100, 200]);
     expect(run(l.yPx!(5), ARM_INKS[arm]), arm).toEqual([mid, mid + 100, 100]);
-    const green = (x: number) => isColor(pixel(el, x, Math.round(l.yPx!(8))), PURE);
+    const green = (x: number) => isColor(read(x, Math.round(l.yPx!(8))), PURE);
     expect(
       [-75, -50, -25, 0, 25, 50, 75].map(d => green(mid + d)),
       arm,
