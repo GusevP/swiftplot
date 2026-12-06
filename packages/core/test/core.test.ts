@@ -21159,10 +21159,17 @@ test('a bar morphs between two caps on the canvas, and past MORPH_MAX or on WebG
 });
 
 test('a capped bar shared by two WebGL plots of different widths repaints the first where its hit is', () => {
-  const shared = bar({ x1: padded(1, 6), x2: padded(4, 9), y: padded(1, 1), color: BLUE, maxWidth: 20 });
+  const shared = bar({
+    x1: padded(1, 6),
+    x2: padded(4, 9),
+    y: padded(1, 1),
+    color: BLUE,
+    maxWidth: 20,
+    label: 'a',
+  });
   const [el, wide] = [host(), host()];
   const onHover = vi.fn<(h: Hover | null) => void>();
-  plot(el, {
+  const chart = plot(el, {
     ...frame,
     dim: 0.2,
     marks: [shared],
@@ -21174,6 +21181,13 @@ test('a capped bar shared by two WebGL plots of different widths repaints the fi
   hover(el, 16, 50);
   expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0 });
   expect([runOf(el, 50, 1, bluish), pixel(el, 75, 50, 1)[3]]).toEqual([[15, 35], 51]);
+  leave(el);
+  chart.update({ selected: [{ id: 'a', rows: [0] }] });
+  expect([runOf(el, 50, 1, bluish), pixel(el, 15, 50, 1), pixel(el, 25, 50, 1)]).toEqual([
+    [16, 34],
+    INK,
+    BLUE_PIXEL,
+  ]);
 });
 
 test('bar() marks of one dodge or stack with different caps all take the least, also after one is hidden', () => {

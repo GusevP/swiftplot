@@ -565,7 +565,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             return [c, rows.on(view, gl, typeof o.fill === 'string' ? o.fill : c, 0, blend)];
           }),
         );
-        const { once } = pens.values().next().value ?? rows.on(view, gl, color);
+        const plain = rows.on(view, gl, color);
+        const { once } = pens.values().next().value ?? plain;
         const drawn = drawing(o, n);
         let box: Float64Array | undefined;
         // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.
@@ -615,14 +616,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           // and its ring, at its own depth, keeps out of its inset fill.
           select(chosen, outline) {
             drawn.select(chosen);
-            const ring = rows.on(view, gl, outline).draw;
             const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
             once(() => {
               chosen.forEach((i, k) => {
                 const [z] = depth(k);
                 gl.depthRange(z, z);
                 pens.get(shade(i))!.draw(inset as Part, alpha, i, 1);
-                ring(part as Part, 1, i, 1);
+                plain.draw(part as Part, 1, i, 1, outline);
               });
               gl.depthRange(0, 1);
             });

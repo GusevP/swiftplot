@@ -123,7 +123,7 @@ export function gpuRows(
       holds.delete(gl);
     },
     /**
-     * A painter for one view. draw(part, strength, from, count) fills `count` rows from `from`;
+     * A painter for one view. draw(part, strength, from, count, ink) fills `count` rows from `from`, in `ink` if given;
      * once(draws) runs draws so that a pixel takes only the first rectangle to reach it, as one
      * filled path would, and nothing shows further than `overhang` CSS pixels past the plot area.
      */
@@ -159,9 +159,10 @@ export function gpuRows(
       const { vao, buffer } = held;
       // A later put() for another view must not move what this painter draws from the buffer it has.
       const [laid, rows, ex, ey] = [kept, n, x0, y0];
-      const [red, green, blue, opacity = 1] = rgba(ctx, color);
-      const draw = (part: Part, strength: number, from = 0, count = rows) => {
+      const own = rgba(ctx, color);
+      const draw = (part: Part, strength: number, from = 0, count = rows, ink?: string) => {
         if (count <= 0) return;
+        const [red, green, blue, opacity = 1] = ink ? rgba(ctx, ink) : own;
         gl.useProgram(u.p);
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
