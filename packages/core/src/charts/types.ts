@@ -351,7 +351,7 @@ type Sparkline = {
   sparkline?: boolean | { last?: boolean };
 };
 type Points = {
-  /** A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws. @default false */
+  /** A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws. @default false */
   points?: boolean | { r?: number; shape?: DotShape };
 };
 type LineWidth = {

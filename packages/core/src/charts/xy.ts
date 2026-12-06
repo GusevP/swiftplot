@@ -6,7 +6,7 @@ import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
 import { DASH, line } from '../marks/line.js';
-import { capped } from '../marks/rects.js';
+import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
 import { closed } from '../scale.js';
@@ -383,14 +383,8 @@ const dodged = (o: Spread): Mark => {
           const slot = { at, slot: i, of: members.length };
           const [from, to] = bands(at, slot);
           const mid = from.map((v, j) => (v + to[j]!) / 2);
-          let fit: [k: number, dpr: number, Col] | undefined;
-          // On the middle of its bar as drawn, which a cap shrinks towards the category's.
-          const place = ({ kx, ky, dpr }: View) => {
-            const k = lying ? ky : kx;
-            if (fit?.[0] === k && fit[1] === dpr) return fit[2];
-            const [a, b] = capped(from, to, own.maxWidth, k, dpr, slot);
-            return (fit = [k, dpr, b === to ? mid : Float64Array.from(b, (v, j) => (v + a![j]!) / 2)])[2];
-          };
+          // On the middle of its bar as drawn, which a cap moves towards the category's.
+          const place = ({ kx, ky, dpr }: View) => slid(own.maxWidth, lying ? ky : kx, dpr, slot);
           return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
         }),
     },

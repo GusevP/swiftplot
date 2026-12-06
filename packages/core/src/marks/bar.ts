@@ -4,7 +4,7 @@ import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, stackKey, widthOf } from './common.js';
 import type { Common } from './common.js';
-import { capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
+import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
 import { Path } from '../blank.js';
 
 /**
@@ -316,7 +316,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     return flat ? [0, g] : [g, 0];
   };
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
-  // Kept while the view's scale across the bars is, so the WebGL rows are written again only when it changes.
+  // Kept while the view's scale across the bars is, so a pan does not cut them again.
   let fit: [k: number, dpr: number, Bounds] | undefined;
   const fitted = (view: View) => {
     const k = flat ? view.ky : view.kx;
@@ -426,7 +426,6 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
   const upright = blended?.toward === 'down' || blended?.toward === 'up';
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
-  let written = own;
   // ponytail: linear scan per pointer move. The value end is y2, or x2 for a bar given as a
   // single x or laid down with `horizontal`.
   // The middle across is that of the bar as drawn, within its cap.
@@ -549,11 +548,6 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       layer: glLayer,
       under: true,
       prepare(view, { gl }) {
-        const at = fitted(view);
-        if (at !== written) {
-          rows.put([at.x1, at.x2], [at.y1, at.y2]);
-          written = at;
-        }
         const based = upright && 'y' in o;
         const pens = new Map(
           [...hues].map(c => {
@@ -569,16 +563,15 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const { once } = plain;
         const drawn = drawing(o, n);
         let box: Float64Array | undefined;
-        // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.
-        const [gx, gy] = gaps(view.dpr);
-        const part = {
+        const [l, s] = across(o.maxWidth, flat ? -view.ky : view.kx, view.dpr, (o as Laid).slot);
+        const part: Part = {
           xa: 0,
           xb: 1,
           ya: 2,
           yb: 3,
           snap: true,
-          shift: [-gx / 2, -gy / 2],
-          pad: [-gx / 2, -gy / 2],
+          gap: gaps(view.dpr),
+          cap: flat ? [0, 0, l, s] : [l, s, 0, 0],
         };
         // Order is drawn as depth, each draw 256 steps of the buffer nearer than the last; it tells only so many
         // depths apart, so it is cleared every `batch` draws.
@@ -600,13 +593,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
                 if (one && fresh) {
                   gl.depthRange(0, 0);
                   gl.colorMask(!r, !r, !r, !r);
-                  pens.get(shade(row!))!.draw(part as Part, alpha * k, row!, 1);
+                  pens.get(shade(row!))!.draw(part, alpha * k, row!, 1);
                   gl.colorMask(true, true, true, true);
                 }
                 gl.depthRange(z, z);
                 for (const [strength, from, count] of one ? others : [first!]) {
                   const [a, b] = [Math.max(from, at), Math.min(from + count, at + length)];
-                  if (a < b) pens.get(c)!.draw(part as Part, alpha * k * strength, a, b - a);
+                  if (a < b) pens.get(c)!.draw(part, alpha * k * strength, a, b - a);
                 }
               });
               gl.depthRange(0, 1);
@@ -617,18 +610,18 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           select(chosen, outline) {
             drawn.select(chosen);
             const ring = rgba(view.ctx, outline);
-            const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
+            const inset: Part = { ...part, pad: [-view.dpr, -view.dpr] };
             once(() => {
               chosen.forEach((i, k) => {
                 const [z] = depth(k);
                 gl.depthRange(z, z);
-                pens.get(shade(i))!.draw(inset as Part, alpha, i, 1);
-                plain.draw(part as Part, 1, i, 1, ring);
+                pens.get(shade(i))!.draw(inset, alpha, i, 1);
+                plain.draw(part, 1, i, 1, ring);
               });
               gl.depthRange(0, 1);
             });
           },
-          ...answers(view, () => (box ??= laid(at, view)), drawn.at),
+          ...answers(view, () => (box ??= laid(fitted(view), view)), drawn.at),
         };
       },
     },

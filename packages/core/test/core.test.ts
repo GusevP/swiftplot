@@ -21046,6 +21046,14 @@ test.each([
   expect(runOf(lying, 50, nth, undefined, true)).toEqual([30, 70]);
   expect(runOf(drawn([one({ dodge: 'd', maxWidth: 40, gap: 4 })]), 50, nth)).toEqual([30, 66]);
   expect(runOf(drawn([one({ dodge: 'd', maxWidth: 0 })]), 50, nth)).toEqual([50, 51]);
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 2, gap: 4 })]), 50, nth)).toEqual([49, 50]);
+  const thin = drawn([bar({ x1: col(-0.005), x2: col(0.005), y: col(1), color: RED, gap: 4 })]);
+  expect(runOf(thin, 50, nth)).toEqual([50, 51]);
+  const flat = drawn(
+    [bar({ x: col(1), y: col(0), dodge: 'd', horizontal: true, color: RED, maxWidth: 2, gap: 4 })],
+    { x: bare([0, 1]), y: bare([-0.5, 0.5]) },
+  );
+  expect(runOf(flat, 50, nth, undefined, true)).toEqual([49, 50]);
 });
 
 test.each([
@@ -21265,12 +21273,15 @@ test.each([
   });
   expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
   expect(runOf(el, 50, nth)).toEqual([40, 60]);
+  const upload = vi.spyOn(WebGL2RenderingContext.prototype, 'bufferData');
   chart.update({ view: { x: [-0.1, 0.1] } });
   expect(runOf(el, 50, nth)).toEqual([30, 70]);
   chart.update({ view: { x: [-0.15, 0.1] } });
   expect(runOf(el, 50, nth)).toEqual([40, 80]);
   chart.update({ view: { x: [-0.3, 0.2] } });
   expect(runOf(el, 50, nth)).toEqual([40, 80]);
+  expect(upload).not.toHaveBeenCalled();
+  upload.mockRestore();
 });
 
 test('maxWidth takes 0 or more: a negative, infinite or NaN one, or a string, throws, on a dodge and alone', () => {

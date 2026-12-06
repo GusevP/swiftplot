@@ -17262,7 +17262,7 @@ test.each([false, true])(
 );
 
 test.each([false, true])(
-  'barChart maxBarWidth caps the bars and their error bars on WebGL, the hit too, lying: %s',
+  'barChart maxBarWidth caps the bars and their error bars on WebGL, the hit too, and a zoom uploads no rows, lying: %s',
   horizontal => {
     const data = Array.from({ length: 4_000 }, (_, i) =>
       CAPPED_SPREAD.map(r => ({ ...r, q: 'c' + i })),
@@ -17283,7 +17283,10 @@ test.each([false, true])(
       onHover,
       ...(horizontal ? { horizontal, xAxis: { domain: [0, 10] } } : { yAxis: { domain: [0, 10] } }),
     });
+    const upload = vi.spyOn(WebGL2RenderingContext.prototype, 'bufferData');
     c.update({ view: { [horizontal ? 'y' : 'x']: [-0.5, 0.5] } });
+    expect(upload).not.toHaveBeenCalled();
+    upload.mockRestore();
     expect(el.querySelectorAll('canvas')).toHaveLength(2);
     const bar = horizontal ? 10 : 90;
     expect([runOf(el, bar, 1, reddish, horizontal), runOf(el, bar, 1, bluish, horizontal)]).toEqual([
