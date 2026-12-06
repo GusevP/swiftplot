@@ -147,7 +147,9 @@ export function printer(data: Data, rows: string = binding(data), hoisted: Reado
   };
   const feature = (f: FeatureNode) => call(f.feature, args(f.args));
   const axis = (a: AxisNode): Token[] => {
-    const printed = a.scale === 'linear' ? value(a.args) : call(a.scale, args(a.args));
+    const made = a.scale === 'linear' ? value(a.args) : call(a.scale, args(a.args));
+    if (a.ticks) imports.add('ticked');
+    const printed = a.ticks ? [plain('ticked('), ...made, plain(', '), ...value(a.ticks), plain(')')] : made;
     const name = axisNames.get(a.id);
     if (name === undefined) return printed;
     columns.set(`axis:${a.id}`, {

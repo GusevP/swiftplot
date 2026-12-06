@@ -92,6 +92,21 @@ in [Two y axes](/examples/two-y-axes).
 
 `rule()` draws a line across the plot at an x or a y, and `zone()` a band between two values. A rule is always drawn
 over the data and a zone under it, wherever they are in `marks`. Neither widens a domain or counts as a series. The line's `fill` takes a `gradient()`; switch it off to see the plain line.
+`rule()` and `zone()` take `yAxis: 'y2'` for a value on the second axis.
+
+An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text`, `dashed` and `color`.
+`{ y2: 80 }` is a rule at 80 on the second y axis and `{ y2: [10, 20] }` a zone on it, through its log scale where it
+has one; on a chart with no second axis it throws. Wet line in [Two y axes](/examples/two-y-axes) puts a rule on the
+rain's axis:
+
+```js
+comboChart(el, {
+  data: rows,
+  lines: 'temperature',
+  y2Bars: 'rain',
+  rules: [{ y2: 80, text: '80 mm', dashed: true }],
+});
+```
 
 <GuideExample id="guide-annotated" />
 
@@ -167,8 +182,8 @@ switch of [Heatmap](/examples/heatmap) turns its days over.
 
 `group` with `stack: true` on `barChart` stands a stack per group side by side in each category: an object from series
 id to group name, or, with `series`, the name of the field that gives each series its group. A series in no group
-stacks alone. `comboChart` takes the object for its bars. `group` does not go with `errorBars`, `color` or `y2`, and a
-series whose rows name two groups throws. In `plot()` the same is `bar()` with both `stack` and `dodge`: the bars of one
+stacks alone. `comboChart` takes the object for its bars. `group` does not go with `errorBars` or `y2`, and a
+series whose rows name two groups throws; with `color` each bar keeps its row's colour. In `plot()` the same is `bar()` with both `stack` and `dodge`: the bars of one
 `stack` id pile up, and each stack takes one place in its `dodge` beside the dodge's other stacks and bars. See
 [Stacked bars in groups](/examples/bar-grouped-stacked):
 
@@ -180,6 +195,44 @@ barChart(el, {
   stack: true,
   group: { northPhones: 'North', northLaptops: 'North', southPhones: 'South', southLaptops: 'South' },
 });
+```
+
+## The width of a bar
+
+A bar is a share of its category: 0.8 of it on `barChart`, dodged bars sharing that, and on `comboChart` over a
+number or date x 0.6 of the smallest gap between rows. `maxBarWidth` on `barChart` and on the bars of `comboChart`
+caps each bar in CSS pixels, across the bar, its height when it lies. A wider bar shrinks about its own middle, and bars
+side by side shrink together about the middle of their category, so they stay touching; a stack is one bar. The cap
+holds while zooming, a bar keeps a device pixel, and error bars stay on their bars. `plot()` takes it as
+`bar({ maxWidth })`; where the bars of one dodge or one stack ask for different caps, the least holds for all of them.
+A histogram takes none, as a bin is an interval. Max width in [Grouped and stacked bars](/examples/bar-grouped) caps
+the bars at 24 px:
+
+```js
+barChart(el, { data: rows, x: 'quarter', y: 'sales', series: 'region', maxBarWidth: 24 });
+```
+
+An app that places its own nodes over dodged bars by their slots in data units, as `bands()` gives them, moves them
+with the cap. With `w` the width in pixels a bar would have without it, from `onLayout`'s `xPx` at the slot's two
+edges, the factor is `k = Math.min(1, maxBarWidth / w)`, and a slot centred at `c` in a category centred at `m` stands
+at `m + (c - m) * k`.
+
+## Points and line width
+
+`points: true` on `lineChart`, `areaChart` and the lines of `comboChart` puts a dot on each row with a value, in
+its series' colour, so a lone value between two gaps, which no line reaches, shows. `{ r, shape }` gives the dot's
+radius in CSS pixels, 3 when left out, and its glyph, `'circle'`, `'square'`, `'triangle'` or `'star'`. On a
+stacked area the dots stand on the top of each layer. They are decoration: they answer no pointer, so the tooltip and
+`hit` read the line as before, and they hide and dim with their series. A glyph other than a circle is the legend
+swatch of a line with no `dash`.
+
+`lineWidth` on `lineChart` and the lines of `comboChart` is each line's width in CSS pixels, 1.5 when left out; 0
+draws no line and keeps its `fill`, its points, the tooltip and `hit`. `areaChart` draws no outline, so it takes
+none. In `plot()` it is `line({ width })`, and points are a `dots()` mark of their own. Points and Line width in
+[Line across gaps](/examples/line-gaps) show both:
+
+```js
+lineChart(el, { data: rows, x: 'minute', y: 'celsius', points: { r: 4, shape: 'square' }, lineWidth: 3 });
 ```
 
 ## Dashes, glyphs and a colour per bar
@@ -222,8 +275,10 @@ half. A tick answers the pointer within 20 px of its centre line, whatever its w
 `ticks({ width })`. Wide tick in [A forest plot](/examples/forest-plot) sets `tickWidth: 4`.
 
 `color` on `barChart` gives each bar a colour of its own in place of its series': the name of a field of CSS colours,
-or `(row, index) => string`. It takes one `y`, and no `y2`, `series` or `stack`; a row without one keeps the
-series' colour, and nothing is added to the legend. `plot()` takes it as `bar({ colors })`, a colour per row.
+or `(row, index) => string`; a row without one keeps the series' colour. It goes with `series`, `stack`, `group` and
+several y, though not several y stacked, and what the legend then shows is in
+[A colour per bar](/guides/themes-and-colours#a-colour-per-bar). `plot()` takes it as `bar({ colors })`, a colour per
+row.
 [A colour per bar](/examples/bar-colours) colours each site by the arm it ran, from a field of colours:
 
 ```js
@@ -265,6 +320,17 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
 On a linear axis `step` puts ticks on multiples of a value and `format` writes their labels. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
 [scales reference](/reference/scales) lists every option.
+
+A tick list puts a tick at each value given and nowhere else: `ticked(axis, list)` on `plot()`, as
+`ticked({ label: 'Age', domain: 'nice' }, [20, 30, 40, 65])`, and `ticks` on an easy chart's `xAxis`, `yAxis` and
+`y2Axis`, as `xAxis: { ticks: [20, 30, 40, 65] }`. The list is exact: every value inside the domain gets its tick,
+its label and its grid line, none is thinned, and it does not widen the domain. Only an x label that would run past the
+chart's edge is left out, as on any axis, with its tick and grid line drawn. `ticked()` wraps a linear axis, `log()`,
+with the values as they are, not their logarithms, or `time()`, in milliseconds; an easy chart takes dates as a rule's `x`
+does. The labels are the axis' `format`, else its numbers or dates as it writes them. A tick list does not go with
+`step`, `unit` or `every`, with categories, or on y or y2 with `y2Axis.align: 'zero'`. Where labels touch, give a
+shorter `format`, or `rotate` the x labels. Ticks at the bin edges in [Histogram](/examples/histogram) puts a tick at
+each edge.
 
 An easy chart's `format` also takes `Intl.NumberFormatOptions`, written in the `locale`, else in en-US, for the ticks,
 the tooltip, the live region and the table; a log axis and a histogram's bin edges take them too, and an axis of dates
@@ -320,7 +386,8 @@ Here a line is drawn on a log axis; switch the scale to see the same column on a
 
 <GuideExample id="guide-log" />
 
-And here `ticks()` are drawn on a band y axis: `at` is each row's place in `categories`.
+And here `ticks()` are drawn on a band y axis: `at` is each row's place in `categories`. Tick list puts a tick at
+each promised delivery time, 20, 30, 45 and 60 minutes.
 
 <GuideExample id="guide-ticks" />
 

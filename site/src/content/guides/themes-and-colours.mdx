@@ -188,6 +188,31 @@ replaces them with one run from the full colour at the centre to that opacity at
 
 <GuideExample id="sunburst" />
 
+## A colour per bar
+
+`color` on `barChart` gives each bar a colour of its own: the name of a field of CSS colours, or
+`(row, index) => string`. A row's colour wins for its bar, side by side or in a stack, with `series`, `group` and
+several y alike, and a row with none keeps its series' colour. Several y with `stack: true` throws, as one row would
+paint its whole stack alike.
+
+A series' legend swatch is the colour more than half of its bars show, a bar with no colour of its own counting as the
+series' colour and a missing value, which draws no bar, not counting. Where no colour has more than half, exactly half
+included, the swatch is an empty square outlined in the theme's `muted`. Colours are compared as written, so `red` and
+`#f00` are two. One series lists no legend, so say beside the chart what the colours mean. The tooltip marks a bar with
+a swatch of its own colour. In `plot()` the colours are `bar({ colors })`, and the legend's swatch is the mark's
+`swatch: { fill }`, `'none'` for the empty square. Colour by category in
+[Grouped and stacked bars](/examples/bar-grouped) paints each bar of Q4 amber, and each region keeps its own swatch:
+
+```js
+barChart(el, {
+  data: rows,
+  x: 'quarter',
+  y: 'sales',
+  series: 'region',
+  color: r => (r.quarter === 'Q4' ? '#d97706' : null),
+});
+```
+
 ## Gradients
 
 `gradient(from, to, toward)` blends two stops in a direction on the screen: `'down'`, `'up'`, `'right'` or `'left'`,

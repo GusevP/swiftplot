@@ -88,6 +88,14 @@ const errorHeaders = ['Message contains', 'Cause', 'Fix'] as const;
             </p>
           )
         }
+        {
+          chart === 'barChart' && (
+            <p>
+              A colour per bar wins over its series', and a series' legend swatch is the colour more than half of its bars show: see{' '}
+              <a href="/guides/themes-and-colours#a-colour-per-bar">A colour per bar</a>.
+            </p>
+          )
+        }
         {fws.map(fw => <Code label={packages[fw]} tokens={signature(fw, chart)} for={fw} />)}
 
         <h2 id="props">Props</h2>
