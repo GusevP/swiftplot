@@ -396,8 +396,8 @@ the fields with their kinds and says which prop to pass.
 | line, combo | `lineWidth takes 0 or more` | a negative or infinite `lineWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | line, combo | `dashFrom takes a finite x` | a `dashFrom` that is not a value of the x axis, such as a category it does not have | pass an x of the axis |
 | line, area, bar, scatter, combo | `takes x, y or y2` | a rule or a zone with none of them | give it `x`, `y` or `y2` |
-| line, area, bar, scatter, combo | `takes y2 on a chart with a second y axis` | a rule or a zone on `y2` on a chart with no `y2` field (`y2Lines` or `y2Bars` on a combo), with data or without | name the field in `y2`, or put the rule on `y` |
-| bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y`, or a category as its `x` | give it a number as `x` |
+| line, area, bar, scatter, combo | `takes y2 on a chart with a second y axis` | a rule or a zone on `y2` on a chart with no `y2` field (`y2Lines` or `y2Bars` on a combo), with data or without | name a field in `y2`, or in `y2Lines` or `y2Bars` on a combo, or move the rule or the zone to `y` |
+| bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y` or `y2`, or a category as its `x` | give it a number as `x` |
 | bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
 | bar | `yAxis.reverse applies to horizontal bars` | `yAxis.reverse` on upright bars, with data or without | pass `horizontal: true`, or leave out `reverse` |
 | scatter, heatmap | `yAxis.reverse applies to a text y` | `yAxis.reverse` with a `y` of numbers, or of dates on a heatmap | leave out `reverse`: numbers and dates already run up from the bottom |
