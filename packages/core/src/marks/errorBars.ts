@@ -35,13 +35,23 @@ export type ErrorBarsOptions = Common & {
   );
 
 export function errorBars(o: ErrorBarsOptions): Mark {
+  return standing(o);
+}
+
+/** Error bars that stand, in each view, where `place` puts them, such as on bars that shrink under a cap. */
+export function standing(o: ErrorBarsOptions, place?: (view: View) => Col): Mark {
   const { color, alpha = 1, width = 1, cap = 4, point, hitColor } = o;
   const upright = 'x' in o;
   // `at` is the position the bar stands on; `from` and `to` are its ends along the other axis.
   const [at, from, to] = upright ? [o.x, o.y1, o.y2] : [o.y, o.x1, o.x2];
-  const rows = upright ? gpuRows(new WeakMap(), [at], [from, to]) : gpuRows(new WeakMap(), [from, to], [at]);
+  const lay = (at: Col): [Col[], Col[]] => (upright ? [[at], [from, to]] : [[from, to], [at]]);
+  const rows = gpuRows(new WeakMap(), ...lay(at));
+  let written = at;
   const isWhole = (i: number) => Number.isFinite(at[i]) && Number.isFinite(from[i]) && Number.isFinite(to[i]);
-  const answers = ({ ox, kx, oy, ky, dpr, left, top, width: w, height: h }: View): Pick<Prepared, 'hit'> => ({
+  const answers = (
+    { ox, kx, oy, ky, dpr, left, top, width: w, height: h }: View,
+    at: Col,
+  ): Pick<Prepared, 'hit'> => ({
     hit(px, py, max) {
       const [x, y] = [px * dpr, py * dpr];
       if (x < left || x > left + w || y < top || y > top + h) return null;
@@ -102,6 +112,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
     overhang: Math.max(cap, width / 2),
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
+      const spot = place?.(view) ?? at;
       const c = cap * dpr;
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
@@ -109,7 +120,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
         if (!isWhole(i)) continue;
         // A stem between the two ends, and a cap across each end.
         if (upright) {
-          const px = ox + at[i]! * kx;
+          const px = ox + spot[i]! * kx;
           const [a, b] = [oy - from[i]! * ky, oy - to[i]! * ky];
           path.moveTo(px, a);
           path.lineTo(px, b);
@@ -118,7 +129,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
           path.moveTo(px - c, b);
           path.lineTo(px + c, b);
         } else {
-          const py = oy - at[i]! * ky;
+          const py = oy - spot[i]! * ky;
           const [a, b] = [ox + from[i]! * kx, ox + to[i]! * kx];
           path.moveTo(a, py);
           path.lineTo(b, py);
@@ -135,13 +146,18 @@ export function errorBars(o: ErrorBarsOptions): Mark {
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        ...answers(view),
+        ...answers(view, spot),
       };
     },
     gl: {
       layer: glLayer,
       under: true,
       prepare(view, { gl }) {
+        const spot = place?.(view) ?? at;
+        if (spot !== written) {
+          rows.put(...lay(spot));
+          written = spot;
+        }
         const { draw, once } = rows.on(view, gl, color, Math.max(cap, width / 2));
         // A line keeps a device pixel of width and is fainter instead, or it would fall between pixels.
         const [half, c] = [Math.max(width * view.dpr, 1) / 2, cap * view.dpr];
@@ -159,7 +175,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
             ];
         return {
           paint: a => once(() => parts.forEach(part => draw(part, alpha * a * thin))),
-          ...answers(view),
+          ...answers(view, spot),
         };
       },
     },

@@ -99,6 +99,9 @@ import {
   pixel,
   tap,
   swatchOf,
+  reddish,
+  bluish,
+  runOf,
   tipOf,
   tipRowsOf,
   twoFrames,
@@ -17193,3 +17196,211 @@ test('lineWidth 0 paints no line, dashed or not, at build and on update, and kee
   c.update({ lineWidth: undefined });
   expect(inkDown(el, 30, 40, 50)).toBeGreaterThan(0.5);
 });
+
+const CAPPED_SPREAD = [
+  { q: 'one', s: 'a', v: 4, low: 2, high: 8 },
+  { q: 'one', s: 'b', v: 4, low: 2, high: 8 },
+];
+
+test.each([false, true])(
+  'barChart maxBarWidth stands two series capped and touching about their category, each error bar on the middle of its bar, lying: %s',
+  horizontal => {
+    const onHover = vi.fn();
+    const el = host();
+    const c = barChart(el, {
+      data: CAPPED_SPREAD,
+      y: 'v',
+      series: 's',
+      x: 'q',
+      errorBars: { ...SPREAD, width: 2 },
+      ...BOX,
+      legend: false,
+      theme: { ...light, text: PURE },
+      colors: [RED, BLUE],
+      maxBarWidth: 20,
+      onHover,
+      ...(horizontal ? { horizontal, xAxis: { domain: [0, 10] } } : { yAxis: { domain: [0, 10] } }),
+    });
+    // Across the category runs along x when upright, down y when lying; the bars stand from 0 to 4 of 10.
+    const across = (at: number, is = reddish, length = 100) => runOf(el, at, 0, is, horizontal, length);
+    const green = (v: number) =>
+      near(pixel(el, horizontal ? 75 : v, horizontal ? v : 25), [...rgb(PURE), 255]);
+    const stands = (mid: number, length = 100) => {
+      const bar = horizontal ? 10 : 90;
+      expect([across(bar, reddish, length), across(bar, bluish, length)]).toEqual([
+        [mid - 20, mid],
+        [mid, mid + 20],
+      ]);
+      expect([mid - 15, mid - 10, mid - 5, mid + 5, mid + 10, mid + 15].map(green)).toEqual([
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+      ]);
+    };
+    stands(50);
+    hover(el, horizontal ? 75 : 40, horizontal ? 40 : 25);
+    expect(lastHit(onHover)).toMatchObject({ row: 0, mark: { type: 'errorBars' } });
+    hover(el, horizontal ? 75 : 30, horizontal ? 30 : 25);
+    expect(lastHit(onHover)).toBeNull();
+    c.update(horizontal ? { height: 200 } : { width: 200 });
+    stands(100, 200);
+    c.update({
+      ...(horizontal ? { height: 100 } : { width: 100 }),
+      view: { [horizontal ? 'y' : 'x']: [-0.25, 0.25] },
+    });
+    stands(50);
+    c.update({ view: undefined, hidden: ['b'] });
+    expect(across(horizontal ? 10 : 90)).toEqual([40, 60]);
+    expect([45, 50, 55].map(green)).toEqual([false, true, false]);
+  },
+);
+
+test('barChart maxBarWidth caps the bars and their error bars on WebGL, the hit too', () => {
+  const data = Array.from({ length: 4_000 }, (_, i) => CAPPED_SPREAD.map(r => ({ ...r, q: 'c' + i }))).flat();
+  const onHover = vi.fn();
+  const el = host();
+  const c = barChart(el, {
+    data,
+    y: 'v',
+    series: 's',
+    x: 'q',
+    errorBars: { ...SPREAD, width: 2 },
+    ...BOX,
+    legend: false,
+    theme: { ...light, text: PURE },
+    colors: [RED, BLUE],
+    yAxis: { domain: [0, 10] },
+    maxBarWidth: 20,
+    onHover,
+  });
+  c.update({ view: { x: [-0.5, 0.5] } });
+  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  expect([runOf(el, 90, 1, reddish), runOf(el, 90, 1, bluish)]).toEqual([
+    [30, 50],
+    [50, 70],
+  ]);
+  const green = (x: number) => near(pixel(el, x, 25, 1), [...rgb(PURE), 255]);
+  expect([30, 35, 40, 45, 55, 60, 65, 70].map(green)).toEqual([
+    false,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    false,
+  ]);
+  hover(el, 60, 25);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, mark: { type: 'errorBars' } });
+});
+
+test('barChart maxBarWidth caps categories of text, dates and numbers alike, a lone bar too, and 0 leaves each bar its pixel', () => {
+  const capped = (data: object[], o: object = {}) => {
+    const el = host();
+    barChart(el, { ...BOX, ...BARE, data, colors: [RED], maxBarWidth: 20, ...o } as never);
+    return runOf(el, 90);
+  };
+  expect(capped([{ c: 'a', v: 4 }], { maxBarWidth: undefined })).toEqual([10, 90]);
+  for (const x of ['a', new Date(Date.UTC(2026, 0, 1)), 5])
+    expect(capped([{ c: x, v: 4 }])).toEqual([40, 60]);
+  const two = (x: readonly [unknown, unknown]) => {
+    const el = host();
+    barChart(el, { ...BARE, data: x.map(c => ({ c, v: 4 })), colors: [RED], maxBarWidth: 20 } as never);
+    return [runOf(el, 90).toString(), runOf(el, 90, 0, reddish, false, 50).toString()];
+  };
+  for (const x of [
+    ['a', 'b'],
+    [new Date(Date.UTC(2026, 0, 1)), new Date(Date.UTC(2026, 0, 2))],
+    [5, 7],
+  ] as const)
+    expect(two(x)).toEqual(['15,85', '15,35']);
+  expect(capped([{ c: 'a', v: 4 }], { maxBarWidth: 0 })).toEqual([50, 51]);
+});
+
+test.each([
+  ['text', ['p', 'q']],
+  ['number', [0, 10]],
+  ['date', [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 11)]],
+] as const)(
+  "comboChart maxBarWidth caps its bars and y2Bars on a %s x, touching about each x, with a line still through the bars' centre",
+  (_, xs) => {
+    const data = xs.map(x => ({ x: typeof x === 'number' && x > 1e9 ? new Date(x) : x, a: 2, b: 1, c: 1 }));
+    const props = {
+      ...BOX,
+      data,
+      x: 'x',
+      lines: 'a',
+      bars: 'b',
+      colors: [GREEN, RED, BLUE],
+      legend: false,
+      grid: false,
+      yAxis: { domain: [0, 4] as [number, number] },
+      y2Axis: { domain: [0, 4] as [number, number] },
+      maxBarWidth: 10,
+    };
+    const el = host();
+    const c = comboChart(el, props as never);
+    const i = internalsOf(c);
+    const mid = Math.round(i.xPx(typeof xs[0] === 'string' ? 0 : xs[0]));
+    expect(runOf(el, 90, 0, reddish, false, 50)).toEqual([mid - 5, mid + 5]);
+    const lined = (p: number[]) => p[1]! > 128 && p[0]! < 128 && p[3]! > 128;
+    expect(runOf(el, Math.round(i.yPx(2)), 0, lined)[0]).toBeLessThanOrEqual(mid);
+    const both = host();
+    comboChart(both, { ...props, y2Bars: 'c' } as never);
+    expect([runOf(both, 90, 0, reddish, false, 50), runOf(both, 90, 0, bluish, false, 50)]).toEqual([
+      [mid - 10, mid],
+      [mid, mid + 10],
+    ]);
+  },
+);
+
+test('barChart and comboChart update({ maxBarWidth }) redraw the bars, and an equal value sends nothing', () => {
+  const el = host();
+  const c = barChart(el, { ...BARE, data: [{ c: 'a', v: 4 }], colors: [RED], maxBarWidth: 20 });
+  const update = vi.spyOn(c.chart, 'update');
+  c.update({ maxBarWidth: 20 });
+  expect(update).not.toHaveBeenCalled();
+  c.update({ maxBarWidth: 40 });
+  expect(keysOf(update)).toEqual([['marks']]);
+  expect(runOf(el, 90)).toEqual([30, 70]);
+  c.update({ maxBarWidth: undefined });
+  expect(runOf(el, 90)).toEqual([10, 90]);
+  const combo = host();
+  const d = comboChart(combo, { ...BARE, data: [{ x: 'a', b: 4 }], x: 'x', bars: 'b', colors: [RED] });
+  expect(runOf(combo, 90)).toEqual([10, 90]);
+  d.update({ maxBarWidth: 20 });
+  expect(runOf(combo, 90)).toEqual([40, 60]);
+});
+
+test.each([
+  ['barChart', barChart, { y: 'a' }],
+  ['comboChart', comboChart, { bars: 'a' }],
+] as const)(
+  '%s maxBarWidth takes 0 or more, at build with rows and without, and on update, the chart left as it was',
+  (name, chart, fields) => {
+    const mount = chart as unknown as Loose;
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    const data = [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+    ];
+    const wide = new RegExp(`^${name}: maxBarWidth takes 0 or more$`);
+    for (const maxBarWidth of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2', null]) {
+      expect(() => spec({ data, x: 'x', ...fields, maxBarWidth })).toThrow(wide);
+      expect(() => spec({ maxBarWidth })).toThrow(wide);
+      expect(() => mount(host(), { ...BOX, data: [], x: 'x', ...fields, maxBarWidth })).toThrow(wide);
+      const el = host();
+      const c = mount(el, { ...BOX, data, x: 'x', ...fields, maxBarWidth: 3 });
+      const before = drawn(el);
+      expect(() => c.update({ maxBarWidth })).toThrow(wide);
+      expect(drawn(el)).toBe(before);
+      const empty = mount(host(), { ...BOX, data: [], x: 'x', ...fields });
+      expect(() => empty.update({ maxBarWidth })).toThrow(wide);
+    }
+    for (const maxBarWidth of [0, 0.5, 40])
+      expect(() => spec({ data, x: 'x', ...fields, maxBarWidth })).not.toThrow();
+  },
+);

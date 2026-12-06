@@ -83,6 +83,12 @@ const hosts = [
   <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
   <!-- @vue-expect-error an area draws no outline -->
   <AreaChart :data="rows" x="date" y="api" :line-width="2" />
+  <BarChart :data="rows" x="date" y="api" :max-bar-width="40" />
+  <ComboChart :data="rows" x="date" bars="api" :maxBarWidth="0" />
+  <!-- @vue-expect-error a line chart has no bars -->
+  <LineChart :data="rows" x="date" y="api" :max-bar-width="40" />
+  <!-- @vue-expect-error candles take no cap -->
+  <CandlestickChart :data="[]" :max-bar-width="40" />
   <!-- @vue-expect-error bars take no points -->
   <BarChart :data="rows" x="date" y="api" points />
   <SankeyChart :data="[]" text="share" />

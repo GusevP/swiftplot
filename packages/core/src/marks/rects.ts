@@ -29,7 +29,48 @@ function rectProgram(gl: WebGL2RenderingContext) {
 /** Two colours as red, green, blue and opacity, blended across each rectangle or down it; `based` starts it at the value end. */
 export type Blend = { stops: number[][]; upright: boolean; based: boolean };
 
-type Held = { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
+type Held = { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; of?: unknown[] };
+
+/** A slot of `of` in each category, the slots `width` wide together about `at`, the category's centre. */
+export type Slot = { at: Col; slot: number; of: number; width?: number };
+
+/**
+ * The ends `a` and `b` of each rectangle across, brought within `max` CSS pixels at `k` device pixels a unit: each
+ * about its own centre, or with `slot` about its category's, so slots stay touching and centred together. A
+ * rectangle keeps a device pixel. The same columns come back where none is wider.
+ */
+export function capped(
+  a: Col | undefined,
+  b: Col,
+  max: number | undefined,
+  k: number,
+  dpr: number,
+  slot?: Slot,
+): [Col | undefined, Col] {
+  if (max === undefined) return [a, b];
+  const limit = Math.max(max * dpr, 1) / Math.abs(k);
+  if (slot) {
+    const { at, of, width = 0.8 } = slot;
+    const each = width / of;
+    if (!(each > limit)) return [a, b];
+    const f = limit / each;
+    // Each edge from its own offset, so the far edge of one slot is the near edge of the next to the bit.
+    const [near, far] = [slot.slot * each - width / 2, (slot.slot + 1) * each - width / 2];
+    return [Float64Array.from(at, c => c + near * f), Float64Array.from(at, c => c + far * f)];
+  }
+  let lo: Float64Array | undefined;
+  let hi: Float64Array | undefined;
+  for (let i = 0; i < b.length; i++) {
+    const [p, q] = [a ? a[i]! : 0, b[i]!];
+    const w = Math.abs(q - p);
+    if (!(w > limit)) continue;
+    lo ??= a ? Float64Array.from(a) : new Float64Array(b.length);
+    hi ??= Float64Array.from(b);
+    const [c, h] = [(p + q) / 2, ((q - p) / 2) * (limit / w)];
+    [lo[i], hi[i]] = [c - h, c + h];
+  }
+  return lo ? [lo, hi!] : [a, b];
+}
 
 /** Which columns give a rectangle its two x and two y, and how it is moved and grown in device pixels. */
 export type Part = {
@@ -54,17 +95,26 @@ export function gpuRows(
   x: (Col | undefined)[],
   y: (Col | undefined)[],
 ) {
-  const columns = [...x, ...y];
-  const kept = columns.flatMap((c, at) => (c ? [at] : []));
-  const n = columns[kept[0] ?? 0]?.length ?? 0;
+  let columns: (Col | undefined)[] = [];
+  let kept: number[] = [];
+  let n = 0;
+  let [x0, y0] = [0, 0];
   // Offsets are subtracted in float64: a float32 cannot hold e.g. millisecond timestamps.
   const first = (list: (Col | undefined)[]) => {
     const v = list.find(c => c)?.[0];
     return Number.isFinite(v) ? v! : 0;
   };
-  const [x0, y0] = [first(x), first(y)];
+  const put = (x: (Col | undefined)[], y: (Col | undefined)[]) => {
+    columns = [...x, ...y];
+    kept = columns.flatMap((c, at) => (c ? [at] : []));
+    n = columns[kept[0] ?? 0]?.length ?? 0;
+    [x0, y0] = [first(x), first(y)];
+  };
+  put(x, y);
   const zero = (at: number) => (at < x.length ? x0 : y0);
   return {
+    /** Puts as many columns of each in place of these, written to the GPU again on each context's next `on()`. */
+    put,
     release(gl: WebGL2RenderingContext) {
       const held = holds.get(gl);
       if (!held) return;
@@ -87,8 +137,9 @@ export function gpuRows(
       const u = programs.get(gl) ?? rectProgram(gl);
       programs.set(gl, u);
       let held = holds.get(gl);
-      if (!held) {
-        holds.set(gl, (held = { vao: gl.createVertexArray(), buffer: gl.createBuffer() }));
+      if (held?.of !== columns) {
+        if (!held) holds.set(gl, (held = { vao: gl.createVertexArray(), buffer: gl.createBuffer() }));
+        held.of = columns;
         const w = kept.length;
         const data = new Float32Array(n * w);
         // Filled a column at a time: a closure and an iterator per row took 9 ms for 100,000 bars.

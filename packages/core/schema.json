@@ -4025,6 +4025,10 @@
             }
           ]
         },
+        "maxBarWidth": {
+          "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
         "stack": {
           "description": "Stacks the series, not with `y2`; unstacked bars stand side by side.",
           "type": "boolean"
@@ -10514,6 +10518,10 @@
         },
         "lineWidth": {
           "description": "The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
+        "maxBarWidth": {
+          "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
           "type": "number"
         },
         "points": {

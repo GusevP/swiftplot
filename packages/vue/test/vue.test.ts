@@ -1411,6 +1411,21 @@ test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as prop
     ).toBeNull();
 });
 
+test('BarChart and ComboChart take maxBarWidth as a prop and redraw their bars with it', async () => {
+  const capped = ref<Record<string, unknown>>({});
+  const box = { data: [{ c: 'a', v: 1 }], x: 'c', width: 100, height: 100, legend: false, ...look };
+  const charts = [
+    mount(BarChart, () => ({ ...box, y: 'v', ...capped.value })),
+    mount(ComboChart, () => ({ ...box, bars: 'v', ...capped.value })),
+  ];
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  const wide = urls();
+  capped.value = { maxBarWidth: 10 };
+  await nextTick();
+  expect(urls().map((u, i) => u !== wide[i])).toEqual([true, true]);
+  for (const c of charts) expect(c.el.querySelector('[maxbarwidth], [max-bar-width]')).toBeNull();
+});
+
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
   const parts = (a: number, b: number) => [
     { page: 'one', visits: a },

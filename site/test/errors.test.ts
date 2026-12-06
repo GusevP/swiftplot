@@ -159,6 +159,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'dash takes lengths of 0 or more, not all 0': () => ({ dash: [] }),
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
   'lineWidth takes 0 or more': () => ({ lineWidth: -1 }),
+  'maxBarWidth takes 0 or more': () => ({ maxBarWidth: -1 }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
   "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),

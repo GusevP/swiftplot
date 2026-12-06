@@ -97,6 +97,9 @@ import {
   swatchOf,
   tipRow,
   tipRowsOf,
+  reddish,
+  bluish,
+  runOf,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -20988,4 +20991,239 @@ test('the dim a mark is painted at is exactly dim once settled, with or without 
     vi.advanceTimersByTime(200);
     expect(seen.at(-1)).toBe(0.3);
   }
+});
+
+const CATEGORY = { ...frame, x: bare([-0.5, 0.5]) };
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('maxWidth caps each bar across on the %s, a dodge together and centred, a stack as one bar', (_, nth) => {
+  const col = (...v: number[]) => (nth ? padded(...v) : v);
+  const one = (o: object) => bar({ x: col(0), y: col(1), color: RED, ...o } as BarOptions);
+  const drawn = (marks: Mark[], o: Partial<Options> = {}) => {
+    const el = host();
+    plot(el, { ...CATEGORY, ...o, marks });
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    return el;
+  };
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 40 })]), 50, nth)).toEqual([30, 70]);
+  expect(runOf(drawn([one({ dodge: 'd' })]), 50, nth)).toEqual([10, 90]);
+  const own = drawn([bar({ x1: col(-0.4), x2: col(0.4), y: col(1), color: RED, maxWidth: 40 })]);
+  expect(runOf(own, 50, nth)).toEqual([30, 70]);
+  const off = drawn([bar({ x1: col(-0.45), x2: col(0.05), y: col(1), color: RED, maxWidth: 10 })], {
+    x: bare([-0.5, 0.5]),
+  });
+  expect(runOf(off, 50, nth)).toEqual([25, 35]);
+  const pair = drawn([one({ dodge: 'd', maxWidth: 20 }), one({ dodge: 'd', maxWidth: 20, color: BLUE })]);
+  expect([runOf(pair, 50, nth, reddish), runOf(pair, 50, nth, bluish)]).toEqual([
+    [30, 50],
+    [50, 70],
+  ]);
+  const half = (o: object) => one({ y: col(0.5), ...o });
+  const stacked = drawn([
+    half({ stack: 's', maxWidth: 40 }),
+    half({ stack: 's', maxWidth: 40, color: BLUE }),
+  ]);
+  expect([runOf(stacked, 75, nth, reddish), runOf(stacked, 25, nth, bluish)]).toEqual([
+    [30, 70],
+    [30, 70],
+  ]);
+  const stacks = drawn([
+    half({ stack: 'a', dodge: 'd', maxWidth: 20 }),
+    half({ stack: 'a', dodge: 'd', maxWidth: 20 }),
+    half({ stack: 'b', dodge: 'd', maxWidth: 20, color: BLUE }),
+  ]);
+  expect([runOf(stacks, 25, nth, reddish), runOf(stacks, 75, nth, bluish)]).toEqual([
+    [30, 50],
+    [50, 70],
+  ]);
+  const lying = drawn(
+    [bar({ x: col(1), y: col(0), dodge: 'd', horizontal: true, color: RED, maxWidth: 40 })],
+    { x: bare([0, 1]), y: bare([-0.5, 0.5]) },
+  );
+  expect(runOf(lying, 50, nth, undefined, true)).toEqual([30, 70]);
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 40, gap: 4 })]), 50, nth)).toEqual([30, 66]);
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 0 })]), 50, nth)).toEqual([50, 51]);
+});
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('capped dodged bars meet with no seam at a fractional pixel density on the %s', (_, nth) => {
+  const was = devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1.1, configurable: true });
+    const col = (...v: number[]) => (nth ? padded(...v) : v);
+    const el = host();
+    const one = () => bar({ x: col(0), y: col(1), color: RED, dodge: 'd', maxWidth: 23 });
+    plot(el, { ...frame, x: bare([-0.45, 0.55]), marks: [one(), one()] });
+    const source = el.querySelectorAll('canvas')[nth]!;
+    const copy = document.createElement('canvas');
+    [copy.width, copy.height] = [source.width, source.height];
+    const g = copy.getContext('2d')!;
+    g.drawImage(source, 0, 0);
+    const row = [...g.getImageData(0, 55, source.width, 1).data].filter((_, i) => i % 4 === 3);
+    const [first, last] = [row.findIndex(a => a > 0), row.findLastIndex(a => a > 0)];
+    expect(last - first).toBeGreaterThan(45);
+    expect(row.slice(first, last + 1).every(a => a === 255)).toBe(true);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])(
+  'a capped bar on the %s answers, focuses, selects and writes its label within its cap; the layout is as without',
+  (_, nth) => {
+    const col = (...v: number[]) => (nth ? padded(...v) : v);
+    const two = (maxWidth?: number, text?: BarOptions['text']) => [
+      bar({ x: col(0), y: col(0.5), color: RED, dodge: 'd', stack: 'a', maxWidth, label: 'a', text }),
+      bar({ x: col(0), y: col(0.5), color: BLUE, dodge: 'd', stack: 'b', maxWidth, label: 'b' }),
+    ];
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onLayout = vi.fn<(l: Layout) => void>();
+    const { el, chart } = windowed({ ...CATEGORY, dim: 0.2, marks: two(20), onHover, onLayout });
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    hover(el, 29, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+    hover(el, 31, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({
+      row: 0,
+      x: expect.closeTo(-0.1),
+      mark: { label: 'a' },
+    });
+    expect(pixel(el, 31, 75, nth)).toEqual(RED_PIXEL);
+    expect(pixel(el, 25, 75, nth)[3]).toBe(0);
+    hover(el, 69, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, mark: { label: 'b' } });
+    hover(el, 71, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+    chart.update({ pointer: null, selected: [{ id: 'a', rows: [0] }] });
+    expect([pixel(el, 30, 75, nth), pixel(el, 40, 75, nth)]).toEqual([INK, RED_PIXEL]);
+    expect(pixel(el, 25, 75, nth)[3]).toBe(0);
+    const capped = onLayout.mock.lastCall![0];
+    const labelled = host();
+    plot(labelled, { ...CATEGORY, marks: two(20, () => 'ab') });
+    expect(barLabels(labelled).map(l => l.mid)).toEqual([40]);
+    const wide = host();
+    plot(wide, { ...CATEGORY, marks: two(undefined, () => 'ab') });
+    expect(barLabels(wide).map(l => l.mid)).toEqual([30]);
+    const uncapped = vi.fn<(l: Layout) => void>();
+    windowed({ ...CATEGORY, marks: two(), onLayout: uncapped });
+    expect(JSON.stringify(uncapped.mock.lastCall![0])).toBe(JSON.stringify(capped));
+    const fit = (o: BarOptions) => {
+      const at = host();
+      plot(at, { ...frame, marks: [bar({ ...o, text: () => 'ab' })] });
+      return barLabels(at).map(l => [l.mid, l.color]);
+    };
+    expect(fit({ x1: col(4), x2: col(6), y: col(1), color: RED })).toEqual([[50, WHITE_TEXT]]);
+    expect(fit({ x1: col(4), x2: col(6), y: col(1), color: RED, maxWidth: 4 })).toEqual([[50, '']]);
+    const lying = { x: col(8), y1: col(0.4), y2: col(0.6), color: RED };
+    expect(fit(lying).map(l => l[1])).toEqual([WHITE_TEXT]);
+    expect(fit({ ...lying, maxWidth: 10 }).map(l => l[1])).toEqual(['']);
+  },
+);
+
+test('a bar morphs between two caps on the canvas, and past MORPH_MAX or on WebGL the cross-fade ends on the capped bar', () => {
+  fakeClock();
+  const at = (maxWidth: number, n = 1) =>
+    bar({
+      key: 'a',
+      x: n > 1 ? padded(0) : [0],
+      y: n > 1 ? padded(1) : [1],
+      dodge: 'd',
+      color: RED,
+      maxWidth,
+    });
+  const moving = (n: number) => {
+    const el = host();
+    const chart = plot(el, { ...CATEGORY, marks: [at(20, n)], use: [animate({ duration: 600 })] });
+    vi.advanceTimersByTime(700);
+    chart.update({ marks: [at(60, n)] });
+    vi.advanceTimersByTime(150);
+    return el;
+  };
+  const el = moving(1);
+  const [l, r] = runOf(el, 50);
+  expect([l! > 20 && l! < 40, r! > 60 && r! < 80]).toEqual([true, true]);
+  vi.advanceTimersByTime(700);
+  expect(runOf(el, 50)).toEqual([20, 80]);
+  const gl = moving(2);
+  expect(gl.querySelectorAll('canvas')).toHaveLength(2);
+  vi.advanceTimersByTime(700);
+  expect(runOf(gl, 50, 1)).toEqual([20, 80]);
+});
+
+test('bar() marks of one dodge or stack with different caps all take the least, also after one is hidden', () => {
+  const one = (label: string, color: string, o: object) =>
+    bar({ x: [0], y: [0.5], color, label, ...o } as BarOptions);
+  const drawn = (marks: Mark[]) => windowed({ ...CATEGORY, marks });
+  for (const other of [40, undefined]) {
+    const { el } = drawn([
+      one('a', RED, { dodge: 'd', maxWidth: 20 }),
+      one('b', BLUE, { dodge: 'd', maxWidth: other }),
+    ]);
+    expect([runOf(el, 75, 0, reddish), runOf(el, 75, 0, bluish)]).toEqual([
+      [30, 50],
+      [50, 70],
+    ]);
+  }
+  const { el, chart } = drawn([
+    one('a', RED, { stack: 's', maxWidth: 20 }),
+    one('b', BLUE, { stack: 's', maxWidth: 40 }),
+  ]);
+  expect([runOf(el, 75, 0, reddish), runOf(el, 25, 0, bluish)]).toEqual([
+    [40, 60],
+    [40, 60],
+  ]);
+  chart.update({ hidden: ['b'] });
+  expect(runOf(el, 75, 0, reddish)).toEqual([40, 60]);
+  const dodged = drawn([
+    one('a', RED, { dodge: 'd', maxWidth: 20 }),
+    one('b', BLUE, { dodge: 'd', maxWidth: 40 }),
+  ]);
+  dodged.chart.update({ hidden: ['b'] });
+  expect(runOf(dodged.el, 75, 0, reddish)).toEqual([40, 60]);
+});
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('a capped bar holds its cap as the %s zooms in and out, and shrinks under it', (_, nth) => {
+  const col = (...v: number[]) => (nth ? padded(...v) : v);
+  const { el, chart } = windowed({
+    ...frame,
+    x: bare([-2, 2]),
+    marks: [bar({ x: col(0), y: col(1), dodge: 'd', color: RED, maxWidth: 40 })],
+  });
+  expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+  expect(runOf(el, 50, nth)).toEqual([40, 60]);
+  chart.update({ view: { x: [-0.1, 0.1] } });
+  expect(runOf(el, 50, nth)).toEqual([30, 70]);
+  chart.update({ view: { x: [-0.15, 0.1] } });
+  expect(runOf(el, 50, nth)).toEqual([40, 80]);
+  chart.update({ view: { x: [-0.3, 0.2] } });
+  expect(runOf(el, 50, nth)).toEqual([40, 80]);
+});
+
+test('maxWidth takes 0 or more: a negative, infinite or NaN one, or a string, throws, on a dodge and alone', () => {
+  for (const maxWidth of [-1, Number.NaN, Infinity, -Infinity, '2'])
+    for (const o of [
+      { x: [0], y: [1] },
+      { x: [0], y: [1], dodge: 'd' },
+      { x1: [0], x2: [1], y: [1] },
+    ]) {
+      expect(() => bar({ ...o, color: RED, maxWidth } as BarOptions)).toThrow(/^maxWidth takes 0 or more$/);
+      const { el, chart } = windowed({ ...CATEGORY, marks: [bar({ ...o, color: RED } as BarOptions)] });
+      const before = runOf(el, 50);
+      expect(() => chart.update({ marks: [bar({ ...o, color: RED, maxWidth } as BarOptions)] })).toThrow(
+        /^maxWidth takes 0 or more$/,
+      );
+      expect(runOf(el, 50)).toEqual(before);
+    }
+  for (const maxWidth of [0, 0.5, 1e9])
+    expect(() => bar({ x: [0], y: [1], color: RED, maxWidth })).not.toThrow();
 });

@@ -160,6 +160,24 @@ test.each([
   expect(seen).toEqual([]);
 });
 
+test.each([
+  ['barChart', barChart, { data: fruit(), x: 'name', y: 'visits' }],
+  ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
+] as const)(
+  'a %s with maxBarWidth is made, updated and destroyed without a canvas, its axis written',
+  (_, chart, given) => {
+    const seen = errors();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, maxBarWidth: 4 });
+    expect(el.textContent).toMatch(/\d/);
+    c.update({ maxBarWidth: 0 });
+    c.update({ maxBarWidth: undefined });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
+
 test('plot() is made, updated and destroyed without a canvas', () => {
   const seen = errors();
   const el = host();

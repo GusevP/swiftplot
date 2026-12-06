@@ -4,8 +4,9 @@ import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
 import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
-import { errorBars } from '../marks/errorBars.js';
+import { errorBars, standing } from '../marks/errorBars.js';
 import { DASH, line } from '../marks/line.js';
+import { capped } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
 import { closed } from '../scale.js';
@@ -15,7 +16,7 @@ import { bands, cumulate, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
-import type { Axis, Col, DotShape, Mark, Prepared } from '../types.js';
+import type { Axis, Col, DotShape, Mark, Prepared, View } from '../types.js';
 import {
   dates,
   defined,
@@ -91,6 +92,7 @@ type XyProps = Axes &
     shapes?: ScatterProps<undefined>['shapes'];
     tickWidth?: number;
     lineWidth?: number;
+    maxBarWidth?: number;
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
@@ -349,6 +351,7 @@ type Spread = {
   key: string;
   group: string;
   color: string;
+  maxWidth?: number;
   point?: Col;
   hitColor?: string | readonly string[];
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
@@ -376,9 +379,19 @@ const dodged = (o: Spread): Mark => {
       lay: members =>
         members.map(({ options }, i) => {
           const own = options as Spread;
-          const [from, to] = bands('y' in own ? own.y : own.x, { slot: i, of: members.length });
+          const at = 'y' in own ? own.y : own.x;
+          const slot = { at, slot: i, of: members.length };
+          const [from, to] = bands(at, slot);
           const mid = from.map((v, j) => (v + to[j]!) / 2);
-          return errorBars({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread);
+          let fit: [k: number, dpr: number, Col] | undefined;
+          // On the middle of its bar as drawn, which a cap shrinks towards the category's.
+          const place = ({ kx, ky, dpr }: View) => {
+            const k = lying ? ky : kx;
+            if (fit?.[0] === k && fit[1] === dpr) return fit[2];
+            const [a, b] = capped(from, to, own.maxWidth, k, dpr, slot);
+            return (fit = [k, dpr, b === to ? mid : Float64Array.from(b, (v, j) => (v + a![j]!) / 2)])[2];
+          };
+          return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
         }),
     },
   };
@@ -526,6 +539,8 @@ export function xy(
       );
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
+    const capping = (kind === 'bar' || combo) && p.maxBarWidth !== undefined;
+    if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
     const pts =
       (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
         ? asChart(name, () => {
@@ -795,6 +810,7 @@ export function xy(
       dashFrom,
       lined && p.hit,
       lined && p.lineWidth,
+      capping && p.maxBarWidth,
       cmp,
       faded,
       prior && labelOf(prior, 1),
@@ -868,6 +884,7 @@ export function xy(
             ...(tint && { colors: tint }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
+            ...(capping && { maxWidth: p.maxBarWidth }),
             ...(stacks
               ? { stack: stacks[i]!, dodge: 'dodge' }
               : stacked
@@ -950,6 +967,7 @@ export function xy(
           alpha: fade(i),
           cap,
           width,
+          maxWidth: capping ? p.maxBarWidth : undefined,
           // A hit on the stroke speaks in the colour of the bar it stands on.
           hitColor: bars ? (tints[i] ?? colors[i]!) : undefined,
         });

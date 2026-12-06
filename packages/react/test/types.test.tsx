@@ -154,6 +154,16 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <BarChart data={rows} x="date" y="api" lineWidth={2} />,
     // @ts-expect-error a scatter has no line
     <ScatterChart data={rows} lineWidth={2} />,
+    <BarChart data={rows} x="date" y="api" maxBarWidth={40} />,
+    <ComboChart data={rows} x="date" bars="api" maxBarWidth={0} />,
+    // @ts-expect-error a bin is an interval, not a bar to cap
+    <HistogramChart data={[1, 2]} maxBarWidth={40} />,
+    // @ts-expect-error candles take no cap
+    <CandlestickChart data={[]} maxBarWidth={40} />,
+    // @ts-expect-error boxes take no cap
+    <BoxPlotChart data={[1, 2]} maxBarWidth={40} />,
+    // @ts-expect-error a line chart has no bars
+    <LineChart data={rows} maxBarWidth={40} />,
     <LineChart data={rows} sparkline={{ last: true }} />,
     <AreaChart data={rows} sparkline />,
     // @ts-expect-error bars take no sparkline

@@ -38,6 +38,15 @@ export function pixel(el: HTMLElement, x: number, y: number, nth = 0) {
   return [...copy.getImageData(0, 0, 1, 1).data];
 }
 
+export const reddish = (p: number[]) => p[0]! > 128 && p[2]! < 128 && p[3]! > 128;
+export const bluish = (p: number[]) => p[2]! > 128 && p[0]! < 128 && p[3]! > 128;
+
+/** The run of CSS pixels `is` picks along a row of the nth canvas, or down a column: its first and the one past its last. */
+export function runOf(el: HTMLElement, at: number, nth = 0, is = reddish, down = false, length = 100) {
+  const on = Array.from({ length }, (_, v) => is(pixel(el, down ? at : v, down ? v : at, nth)));
+  return [on.indexOf(true), on.lastIndexOf(true) + 1];
+}
+
 export function hover(el: HTMLElement, x: number, y: number) {
   const root = el.firstElementChild as HTMLElement;
   const box = root.getBoundingClientRect();

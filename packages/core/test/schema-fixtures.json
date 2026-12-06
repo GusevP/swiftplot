@@ -1220,6 +1220,21 @@
         "bars": "b",
         "lineWidth": 2.5
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [{ "x": 0, "b": 2 }],
+        "bars": "b",
+        "maxBarWidth": 0
+      }
     }
   ],
   "invalid": {
@@ -1604,6 +1619,41 @@
       "props": {
         "data": [1, 2],
         "lineWidth": "2"
+      }
+    },
+    "maxBarWidth on a histogram": {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth on candlesticks": {
+      "chart": "candlestick",
+      "props": {
+        "data": [],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth on a box plot": {
+      "chart": "boxPlot",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth as a string": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": "40"
       }
     }
   }
