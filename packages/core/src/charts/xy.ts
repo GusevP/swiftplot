@@ -382,6 +382,7 @@ type Decor = {
   r: number;
   shape?: DotShape;
   at?: number;
+  valued?: Col;
 };
 
 /** Dots on a series' rows with a value, or on row `at` alone, at `tops` where a stack lifts them; they answer no pointer. */
@@ -389,7 +390,13 @@ const decor = (o: Decor, tops = o.y): Mark => {
   const { at, r, ...series } = o;
   const { gl, ...m } = dots(
     at === undefined
-      ? { ...series, y: tops, r: Float64Array.from(o.y, v => (Number.isFinite(v) ? r : 0)) }
+      ? {
+          ...series,
+          y: tops,
+          r: Float64Array.from(o.y, (v, k) =>
+            Number.isFinite(v) && (!o.valued || Number.isFinite(o.valued[k])) ? r : 0,
+          ),
+        }
       : { ...series, x: [o.x[at]!], y: [tops[at]!], r: [r] },
   );
   // The dots are no rows of their series, so selection passes them by; a select left out would paint those rows.
@@ -505,8 +512,11 @@ export function xy(
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
     const pts =
-      (kind === 'line' || kind === 'area' || combo) && p.points
+      (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
         ? asChart(name, () => {
+            const on: unknown = p.points;
+            if (on !== true && (typeof on !== 'object' || Array.isArray(on)))
+              throw new Error('points takes true, false or { r, shape }');
             const { r = 3, shape = 'circle' } = typeof p.points === 'object' ? p.points : {};
             checkShape(shape, 'points.shape');
             return { r: widthOf('points.r', r), shape };
@@ -885,7 +895,7 @@ export function xy(
             );
         const own = {
           ...(cmp && { atRows: true as const }),
-          ...(pts && pts.shape !== 'circle' && !drawn.swatch && { swatch: { shape: pts.shape } }),
+          ...(pts && pts.shape !== 'circle' && !dashes[i] && { swatch: { shape: pts.shape } }),
         };
         // In the options too, which decide whether an update keeps the mark it replaces.
         return Object.keys(own).length ? { ...drawn, ...own, options: { ...drawn.options, ...own } } : drawn;
@@ -907,6 +917,7 @@ export function xy(
                       y: r.y,
                       r: pts.r,
                       shape: pts.shape,
+                      valued: cumulative ? placed[i]!.y : undefined,
                     }),
                     layered,
                   ),

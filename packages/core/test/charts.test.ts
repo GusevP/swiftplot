@@ -16486,9 +16486,21 @@ test('points with join stand on the rows with a value, not where the line crosse
   expect(pixel(el, i.xPx(1), i.yPx(2))[3]).toBeGreaterThan(0);
 });
 
-test('points with cumulative stand on the running totals', () => {
-  const c = lineChart(host(), { ...DOTTED, data: [1, null, 3], cumulative: true, points: true });
+test('points with cumulative stand on the running totals, none on a row without a value', () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...DOTTED,
+    data: [1, null, 3],
+    cumulative: true,
+    points: true,
+    xAxis: { domain: [-1, 3] },
+    yAxis: { domain: [0, 5] },
+  });
   expect(pointsOf(c)).toEqual([['value', [1, 1, 4]]]);
+  const i = internalsOf(c);
+  const below = (x: number) => pixel(el, i.xPx(x), i.yPx(1) + 2);
+  expect(below(0)[3]).toBeGreaterThan(128);
+  expect(below(1)[3]).toBe(0);
 });
 
 test("points on a stacked areaChart stand on each layer's top, none on a row without a value, also with one hidden", () => {
@@ -16709,6 +16721,9 @@ test.each([
       [{ r: Infinity }, 'points.r takes 0 or more'],
       [{ r: '3' }, 'points.r takes 0 or more'],
       [{ shape: 'hexagon' }, "points.shape takes 'circle', 'square', 'triangle' or 'star'"],
+      ['false', 'points takes true, false or { r, shape }'],
+      [2, 'points takes true, false or { r, shape }'],
+      [[], 'points takes true, false or { r, shape }'],
     ] as const) {
       const thrown = `${name}: ${message}`;
       expect(() => spec({ data, x: 'x', ...fields, points })).toThrow(thrown);
@@ -16768,6 +16783,12 @@ test.each([
     ['glyph', 'dash'],
   ],
   ['a glyph and dashFrom alone', lineChart, { points: { shape: 'star' }, dashFrom: 1 }, ['glyph', 'glyph']],
+  [
+    'a glyph with dash and dashFrom',
+    lineChart,
+    { points: { shape: 'star' }, dash: [4, 4], dashFrom: 1 },
+    ['fill', 'fill'],
+  ],
   ['a glyph on areas', areaChart, { points: { shape: 'square' } }, ['glyph', 'glyph']],
   [
     'a glyph on a combo',

@@ -391,7 +391,7 @@ the fields with their kinds and says which prop to pass.
 | scatter | `shape takes 'circle', 'square', 'triangle' or 'star'` | another string as `shape` or in `shapes` | pass one of those, or `'dot'` or `'tick'` as `shape` |
 | line, combo | `dash takes lengths of 0 or more, not all 0` | a `dash`, or one in `dashes`, that is not a list or is empty, a negative or infinite length, or all lengths 0 | pass a list of lengths of 0 or more, one above 0 |
 | line, combo, scatter | `takes a list, or an object by series id` | a `dashes` or `shapes` that is one value, not a list or an object | pass a list, or an object by series id |
-| line, area, combo | `points.r takes 0 or more`, `points.shape takes 'circle', 'square', 'triangle' or 'star'` | an `r` in `points` that is negative, infinite or not a number, or another `shape`, with rows or without | pass an `r` of 0 or more and one of those shapes |
+| line, area, combo | `points takes true, false or { r, shape }`, `points.r takes 0 or more`, `points.shape takes 'circle', 'square', 'triangle' or 'star'` | `points` that is neither a boolean nor an object, an `r` in it that is negative, infinite or not a number, or another `shape`, with rows or without | pass `true`, `false` or `{ r, shape }` with an `r` of 0 or more and one of those shapes |
 | line, combo | `dashFrom takes a finite x` | a `dashFrom` that is not a value of the x axis, such as a category it does not have | pass an x of the axis |
 | line, area, bar, scatter, combo | `takes x or y` | a rule or a zone with neither | give it `x` or `y` |
 | bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y`, or a category as its `x` | give it a number as `x` |

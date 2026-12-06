@@ -160,6 +160,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
   "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
+  'points takes true, false or { r, shape }': () => ({ points: 'false' }),
   'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
   'color does not apply to several y stacked': () => ({
