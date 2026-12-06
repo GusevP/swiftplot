@@ -8,7 +8,7 @@ import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { systemZone } from '../zone.js';
 
-export type ControllerProps = Omit<Base, 'a11y' | 'table'> &
+export type ControllerProps = Omit<Base, 'tooltip' | 'a11y' | 'table'> &
   Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
 export type Context = {
   source: Source<never>;
@@ -43,6 +43,8 @@ export type Built = {
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
+  /** Whether the y band runs top-down, on an easy chart whose y is a band: a window carried as it turns is put in its new order. */
+  down?: boolean;
   /** Points `text` and the features use() made at this build's values: use() calls it, an update that keeps the chart, and a failed update for the build it keeps. */
   adopt?(): void;
 };
@@ -130,7 +132,7 @@ export function create<P extends ControllerProps>(
     internals = c;
     return { destroy() {} };
   };
-  const windowed: { x?: Span; y?: Span; y2?: Span } = {};
+  let windowed: { x?: Span; y?: Span; y2?: Span } = {};
   const remember = (v: { x?: Span; y?: Span; y2?: Span }) => {
     const whole = internals!.domain();
     for (const k of ['x', 'y', 'y2'] as const) {
@@ -232,6 +234,7 @@ export function create<P extends ControllerProps>(
     throw e;
   }
   if (props.view) remember(props.view);
+  let down = built.down;
   let destroyed = false;
   let live = true;
   let held: readonly string[] = [];
@@ -283,10 +286,18 @@ export function create<P extends ControllerProps>(
     // A window kept as bars lie down or stand up is in values the swapped axes do not have.
     const stale =
       b.options.valueAxis === built.options.valueAxis ? [] : (['x', 'y'] as const).filter(k => k in windowed);
-    const carried = (p: P, gone: readonly string[] = []) => {
-      const w = Object.fromEntries(Object.entries(windowed).filter(([k]) => !gone.includes(k)));
+    // An ascending band drops a descending window, where a top-down one takes either order. The last known direction
+    // (no data has none) decides: a window turns when it flips, and one the ascending band dropped stays dropped.
+    const flipped = b.down !== undefined && down !== undefined && b.down !== down && !!windowed.y;
+    const dropped = flipped && down === false && windowed.y![0] > windowed.y![1];
+    const dest = { ...windowed };
+    for (const k of stale) delete dest[k];
+    if (next.view === undefined && dropped) delete dest.y;
+    else if (next.view === undefined && flipped && dest.y)
+      dest.y = dest.y[0] > dest.y[1] === b.down ? dest.y : [dest.y[1], dest.y[0]];
+    const carried = (p: P, w: typeof windowed) => {
       return {
-        ...(p.view === undefined && Object.keys(w).length && { view: w }),
+        ...(p.view === undefined && Object.keys(w).length && { view: { ...w } }),
         ...(p.hidden === undefined && hidden.length && { hidden: [...hidden] }),
       };
     };
@@ -295,7 +306,7 @@ export function create<P extends ControllerProps>(
       pending = hovered ? { hover: null } : {};
       held = hidden;
       try {
-        chart = plot(el, { ...sent, ...carried(props), use: [...built.use(), keep] } as Options);
+        chart = plot(el, { ...sent, ...carried(props, windowed), use: [...built.use(), keep] } as Options);
         live = true;
       } catch {}
       throw e;
@@ -317,14 +328,15 @@ export function create<P extends ControllerProps>(
         themed = t;
       }
       sent = s;
-      for (const k of stale) delete windowed[k];
+      if (b.down !== undefined) down = b.down;
+      windowed = dest;
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
     };
     if (!live) uses ??= b.use();
     if (uses) {
       try {
         drop();
-        chart = plot(el, { ...want, ...carried(next, stale), use: [...uses, keep] } as Options);
+        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep] } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -349,7 +361,7 @@ export function create<P extends ControllerProps>(
             : equal(was, now);
       if (!same) partial[k] = now;
     }
-    if (stale.length && next.view === undefined) partial.view = carried(next, stale).view ?? {};
+    if ((stale.length || flipped) && next.view === undefined) partial.view = { ...dest };
     const reread = !equal(b.texts, built.texts);
     try {
       b.adopt?.();
@@ -362,7 +374,9 @@ export function create<P extends ControllerProps>(
       fail(e);
     }
     commit(Object.assign(kept, partial));
-    if (partial.view) remember(partial.view as { x?: Span; y?: Span });
+    // A stored window is held only where the band showed it, turned only when its direction flips, and kept through an
+    // empty build, whose placeholder domain it may match: so only the app's own view is checked against the domain.
+    if (next.view && partial.view) remember(partial.view as { x?: Span; y?: Span });
     // The core sees no new hover when the rows only moved within data; their source still changed.
     if (r && shown?.hit && pending.hover === undefined && sourced(shown.hit).source !== told)
       pending.hover = shown;

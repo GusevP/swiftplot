@@ -20,12 +20,20 @@ export default example({
   },
   switches: [
     {
-      prop: 'shape',
+      id: 'shape',
       label: 'Marker',
       kind: 'choice',
-      values: ['square', 'tick', 'dot'],
+      values: ['square', 'tick', 'wide tick', 'dot'],
       value: 'square',
-      puts: { square: 'square', tick: 'tick', dot: omit },
+      sets: {
+        square: [{ prop: 'shape', value: 'square' }],
+        tick: [{ prop: 'shape', value: 'tick' }],
+        'wide tick': [
+          { prop: 'shape', value: 'tick' },
+          { prop: 'tickWidth', value: 4 },
+        ],
+        dot: [],
+      },
     },
     {
       prop: 'r',
@@ -37,7 +45,8 @@ export default example({
   ],
   notes: [
     'y is a column of text, so the error bars lie down and low and high are values on the x axis.',
-    'The tooltip, onHover and onClick answer on a marker and within 4 px of an error bar, with the row it stands for, so the interval of a study can be read from either.',
-    "shape: 'tick' draws an upright tick at the estimate, which answers within 20 px, as a dot does; a number r is its reach up and down.",
+    'A text y reads top-down, as a list does: the first study is at the top, in the order of the rows, as in a table beside the chart. yAxis: { reverse: true } would put it at the bottom.',
+    'The tooltip, onHover and onClick answer on a marker and within 4 px of an error bar, with the row it stands for. The tooltip, the live region and the table write the interval after the estimate, as 0.72 (0.55 – 0.94).',
+    "shape: 'tick' draws an upright tick at the estimate, which answers within 20 px of its centre line, as a dot does; a number r is its reach up and down, and tickWidth its width in px, 1 when left out: the wide tick marker sets 4.",
   ],
 });

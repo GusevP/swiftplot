@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { code, defaults, frameworks, signature, siteColors } from '../src/codegen/index';
 import { kinds, text } from '../src/codegen/tokens';
 import { example, type EasyExample, type Example } from '../src/examples/define';
+import { byWeek } from '../src/examples/data/hourly';
 import { examples } from '../src/examples/index';
 import { reference } from '../src/reference/index';
 import { easyCombo, easyData, easyLine, easyLive, easyTree } from './plot-definitions';
@@ -378,25 +379,54 @@ if (el) {
       expect.stringContaining(':max="10" :legend="false" :fill="0"'),
     ]);
 
+    // The rows the chart draws are ordered by the same locale the chart is given, in the code as on the page.
     expect(print('heatmap')).toEqual([
       `import { heatmapChart } from 'swiftplot/charts';
 import rows from './hourly.json';
 
+const locale = 'en-US';
+/** @type {(data: typeof rows, locale: string) => typeof rows} */
+const byWeek = ${byWeek.source};
+
 const el = document.getElementById('chart');
 if (el) {
   heatmapChart(el, {
-    data: rows,
+    data: byWeek(rows, locale),
     x: 'hour',
     y: 'day',
     xAxis: { label: 'Hour' },
     yAxis: { label: '' },
+    locale: locale,
   });
 }
 `,
-      expect.stringContaining('<HeatmapChart'),
-      expect.stringContaining('<HeatmapChart'),
+      expect.stringContaining(
+        `const locale = 'en-US';
+const byWeek: (data: typeof rows, locale: string) => typeof rows = ${byWeek.source};`,
+      ),
+      expect.stringContaining(`const locale = 'en-US';`),
     ]);
+    expect(print('heatmap', { locale: 'ar-EG' })).toEqual([
+      expect.stringContaining(`const locale = 'ar-EG';`),
+      expect.stringContaining(
+        `<HeatmapChart data={byWeek(rows, locale)} x="hour" y="day" xAxis={{ label: 'Hour' }} yAxis={{ label: '' }} locale={locale} />`,
+      ),
+      expect.stringContaining(
+        `<HeatmapChart :data="byWeek(rows, locale)" x="hour" y="day" :xAxis="{ label: 'Hour' }" :yAxis="{ label: '' }" :locale="locale" />`,
+      ),
+    ]);
+    expect(print('heatmap-colours')[0]).toContain("const locale = 'en-US';");
+    expect(print('heatmap-colours')[0]).toContain('    data: byWeek(rows, locale),\n');
     expect(print('heatmap', { legend: false })[0]).toContain('    legend: false,\n');
+    // Rows given as a data prop are printed as they are, with the locale they were given beside them.
+    const heatmap = examples.get('heatmap') as EasyExample;
+    const given = {
+      ...heatmap,
+      props: { ...heatmap.props, data: [{ day: 'Mon', hour: '00', requests: 1 }] },
+    };
+    const inline = text(code('js', given, {}, defaults(reference.heatmapChart)));
+    expect(inline).toContain("    locale: 'en-US',\n");
+    expect(inline).not.toContain('byWeek');
 
     expect(print('histogram')).toEqual([
       `import { histogramChart } from 'swiftplot/charts';

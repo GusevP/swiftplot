@@ -1,4 +1,4 @@
-import { binding, dataImport, fromSwiftplot, importOf, literal, packages, step } from './js';
+import { dataImport, fromSwiftplot, importOf, literal, ordering, packages, rowsOf, step } from './js';
 import type { Extra, From, Live, Prop } from './js';
 import { indented, keyword, plain, string, type Token } from './tokens';
 
@@ -27,14 +27,16 @@ export function react(
   component: string,
   data: From | undefined,
   props: readonly Prop[],
-  { imports, live }: Extra,
+  extra: Extra,
 ): Token[] {
+  const { imports, live, reorder } = extra;
   return [
     ...(live ? hooks : []),
     ...importOf(`{ ${component} }`, packages.react),
     ...fromSwiftplot(imports),
     ...dataImport(data),
     plain('\n'),
+    ...ordering(reorder, true),
     ...(live ? step(live, true) : []),
     keyword('export'),
     plain(' '),
@@ -44,7 +46,7 @@ export function react(
     plain('  '),
     keyword('return'),
     plain(` <${component}`),
-    ...(data ? [plain(` data={${live ? 'data' : binding(data)}}`)] : []),
+    ...(data ? [plain(` data={${rowsOf(data, extra)}}`)] : []),
     ...props.flatMap(attribute),
     plain(' />;\n}\n'),
   ];

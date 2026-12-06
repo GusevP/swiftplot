@@ -470,10 +470,13 @@ test("grid='x' reaches every component with axes and Plot as a string, and a bar
       HeatmapChart,
       {
         data: [
-          { x: 'a', y: 'p', v: 1 },
-          { x: 'b', y: 'p', v: 2 },
-          { x: 'b', y: 'q', v: 3 },
+          { x: 'a', y: 1, v: 1 },
+          { x: 'b', y: 1, v: 2 },
+          { x: 'b', y: 2, v: 3 },
         ],
+        x: 'x',
+        y: 'y',
+        value: 'v',
       },
     ],
     [
@@ -554,6 +557,41 @@ test('a Plot given new inline a11y and table tips keeps its chart and zoom, and 
     .querySelector('[role=group]')!
     .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
   expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
+});
+
+test('a Plot given new data and a new inline tooltip writes the new text on the same chart', async () => {
+  const tipRows = (el: HTMLElement) =>
+    [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
+      c => c.textContent,
+    );
+  const p = ref('p');
+  const last = ref(4);
+  const r = mount(Plot, () => {
+    const at = p.value;
+    return {
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 10], label: '' },
+      marks: [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, last.value], color: '#ff0000' })],
+      tooltip: {
+        mode: 'x',
+        title: (x: number) => `${at}${x}`,
+        value: (y: number) => `${at}${y}`,
+        snap: (x: number) => Math.round(x * 2) / 2,
+      },
+    };
+  });
+  const canvas = r.el.querySelector('canvas');
+  hover(r.el, 99, 50);
+  expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
+  [p.value, last.value] = ['q', 5];
+  await nextTick();
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+  expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
+  hover(r.el, 50, 50);
+  expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
 });
 
 test('table reaches the chart as a LineChart prop', async () => {
@@ -1329,7 +1367,7 @@ test("BarChart takes color as a prop and redraws each bar in its row's colour", 
   expect(bars.el.querySelector('[color]')).toBeNull();
 });
 
-test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes, and redraw with them', async () => {
+test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
   const data = rows(x => x / 10);
   const lined = ref<Record<string, unknown>>({});
   const shaped = ref<Record<string, unknown>>({});
@@ -1355,9 +1393,17 @@ test('LineChart and ComboChart take dash, dashes and dashFrom as props and Scatt
   shaped.value = { shapes: { a: 'square' } };
   await nextTick();
   expect(canvasOf(dots.el).toDataURL()).not.toBe(round);
+  shaped.value = { shape: 'tick', r: 20 };
+  await nextTick();
+  const thin = canvasOf(dots.el).toDataURL();
+  shaped.value = { shape: 'tick', r: 20, tickWidth: 6 };
+  await nextTick();
+  expect(canvasOf(dots.el).toDataURL()).not.toBe(thin);
   charts.push(dots);
   for (const c of charts)
-    expect(c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes]')).toBeNull();
+    expect(
+      c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes], [tickwidth], [tick-width]'),
+    ).toBeNull();
 });
 
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {

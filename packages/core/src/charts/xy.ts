@@ -2,7 +2,7 @@ import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
-import { middle, stackKey, upTo } from '../marks/common.js';
+import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { dots } from '../marks/dots.js';
 import { errorBars } from '../marks/errorBars.js';
 import { DASH, line } from '../marks/line.js';
@@ -45,6 +45,7 @@ import {
   perSeries,
   spacing,
   timeTitle,
+  topDown,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { source } from './source.js';
@@ -87,6 +88,8 @@ type XyProps = Axes &
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
     shapes?: ScatterProps<undefined>['shapes'];
+    tickWidth?: number;
+    yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -108,6 +111,12 @@ type Text = {
   axis: (id: string) => 'y' | 'y2';
   /** The series' label: error bars carry none. */
   name: (id: string) => string;
+  /** A written row's error bar as ` (low – high)` in the format of the axis it runs along; '' without both ends. */
+  ends: (id: string, row?: number) => string;
+  /** A scatter's error bars lie along x, so each of its rows is a table row of its own, with its interval in the x cell. */
+  alongX: boolean;
+  /** The series as the legend lists them, where that is not in their order: lying bars turned over stand bottom-up. */
+  order?: string[];
   onBrush: Overlays['onBrush'];
 };
 
@@ -439,7 +448,13 @@ export function xy(
       ['shapes', p.shapes !== undefined],
     ] as const)
       if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
+    if (scatter && p.tickWidth !== undefined) {
+      if (!ticked) throw new Error(`${name}: tickWidth applies to shape 'tick' only`);
+      asChart(name, () => widthOf('tickWidth', p.tickWidth));
+    }
     const lying = kind === 'bar' && !!p.horizontal;
+    if (kind === 'bar' && !lying && p.yAxis?.reverse)
+      throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
     if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
@@ -607,10 +622,12 @@ export function xy(
     };
     const numeric = scaled('yAxis', ay);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
+    const down =
+      lying || (scatter && s.length) ? topDown(name, lying || !!ay.categories, ya.reverse) : undefined;
     const y: typeof numeric = lying
-      ? band({ ...named, categories, reverse: true })
+      ? band({ ...named, categories, reverse: down })
       : ay.categories
-        ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories })
+        ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories, reverse: down })
         : numeric;
     const align = p.y2Axis?.align;
     if (align === 'zero' && assigned.y2) {
@@ -701,6 +718,7 @@ export function xy(
       p.alpha,
       p.ring,
       p.shape,
+      p.tickWidth,
       ...shapes,
       // An equal copy of a list of numbers keeps the marks; anything else is keyed as itself, so line() still rejects it.
       ...dashes.flatMap((d): unknown[] =>
@@ -743,7 +761,7 @@ export function xy(
             alpha: p.alpha,
           };
           return ticked
-            ? ticks(defined({ ...at, size: radius }))
+            ? ticks(defined({ ...at, size: radius, width: p.tickWidth }))
             : asChart(name, () =>
                 dots(
                   defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }),
@@ -863,8 +881,15 @@ export function xy(
               : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
           })
         : undefined;
+    const slots = new Map<string, string[]>();
+    if (lying && !down)
+      ids.forEach((id, i) => {
+        const key = stacks?.[i] ?? (stacked ? '' : id);
+        slots.set(key, [...(slots.get(key) ?? []), id]);
+      });
     const text: Text = {
       lying,
+      ...(slots.size && { order: [...slots.values()].reverse().flat() }),
       xLabel: label,
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded || lying ? v => bandTitle(categories, v) : titled,
@@ -930,6 +955,16 @@ export function xy(
         const i = ys.findIndex(r => r.name === id);
         return i < 0 ? id : labelOf(ys[i]!, i);
       },
+      // From the data, not the axis' column: an end a log y cannot plot is still written as the number it is.
+      ends: (id, row) => {
+        if (!spread) return '';
+        const r = totals.find(r => r.name === id);
+        const [lo, hi] = [r?.low?.[row ?? -1], r?.high?.[row ?? -1]];
+        if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(text.at(id, row)[0])) return '';
+        const end = assigned.lying ? text.x : formatOn(r!.yAxis);
+        return ` (${end(lo!)} – ${end(hi!)})`;
+      },
+      alongX: !!assigned.lying,
       onBrush: p.onBrush,
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
@@ -955,28 +990,42 @@ export function xy(
         : ref.current!.value(v, ref.current!.axis(id), () => seen);
     };
     const seriesOf = (label: string, id: string) => label || ref.current!.name(id);
+    const dotCells = (label: string, x: number, y: number, row: number | undefined, id: string) => {
+      const { x: at, xLabel, ends, alongX } = ref.current!;
+      const e = ends(id, row);
+      return [
+        { header: xLabel, value: at(x) + (alongX ? e : '') },
+        { header: seriesOf(label, id), value: own(id, y, row) + (alongX ? '' : e) },
+      ];
+    };
+    const barCells = (label: string, v: number, row: number | undefined, id: string) => [
+      { header: ref.current!.xLabel, value: ref.current!.title(row!) },
+      {
+        header: seriesOf(label, id),
+        value:
+          own(id, valueAt(id, row, v), row) +
+          ref.current!.ends(id, row) +
+          (ref.current!.added?.(id, row!) ?? ''),
+      },
+    ];
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
-          text: (label, x, y, row, id) => `${seriesOf(label, id)}: ${ref.current!.x(x)}, ${own(id, y, row)}`,
-          cells: (label, x, y, row, id) => [
-            { header: ref.current!.xLabel, value: ref.current!.x(x) },
-            { header: seriesOf(label, id), value: own(id, y, row) },
-          ],
-          key: x => x,
+          text: (label, x, y, row, id) => {
+            const [at, value] = dotCells(label, x, y, row, id);
+            return `${value!.header}: ${at!.value}, ${value!.value}`;
+          },
+          cells: dotCells,
+          key: x => (ref.current!.alongX ? undefined : x),
         }
       : kind === 'bar'
         ? {
             mode: 'nearest',
-            text: (label, _x, v, row, id) =>
-              `${ref.current!.title(row!)} · ${seriesOf(label, id)}: ${own(id, valueAt(id, row, v), row)}${ref.current!.added?.(id, row!) ?? ''}`,
-            cells: (label, _x, v, row, id) => [
-              { header: ref.current!.xLabel, value: ref.current!.title(row!) },
-              {
-                header: seriesOf(label, id),
-                value: own(id, valueAt(id, row, v), row) + (ref.current!.added?.(id, row!) ?? ''),
-              },
-            ],
+            text: (label, _x, v, row, id) => {
+              const [at, value] = barCells(label, v, row, id);
+              return `${at!.value} · ${value!.header}: ${value!.value}`;
+            },
+            cells: (label, _x, v, row, id) => barCells(label, v, row, id),
             key: (_x, row) => row!,
             lying: () => ref.current!.lying,
           }
@@ -1001,6 +1050,7 @@ export function xy(
         ...(y2 && { y2 }),
         marks: under.length || over.length || ends.length ? [...under, ...marks, ...over, ...ends] : marks,
       },
+      ...((lying || ay.categories) && { down }),
       features,
       text: said,
       rowOf: (m, row) => {
@@ -1015,7 +1065,7 @@ export function xy(
       adopt,
       use: () => {
         adopt();
-        const drawn = install(features, said);
+        const drawn = install(features, said, () => ref.current!.order);
         if (features.brush)
           drawn.push(
             brush({

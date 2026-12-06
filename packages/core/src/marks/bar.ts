@@ -110,6 +110,25 @@ const ground = (
   o.alpha ?? 1,
 ];
 type Ground = [color: string, opacity: number];
+type Strength = (row: number) => number;
+
+/** The strength each member of a stack last drew its rows at, by its laid options, for a total written on another member. */
+const strengths = new WeakMap<BarOptions | Arranged, Strength>();
+
+/** The strength paint() and select() last drew each row at, the chart's dim included. */
+const drawing = (o: BarOptions, n: number) => {
+  let at: Strength = () => 1;
+  const set = (s: Strength) => void strengths.set(o, (at = s));
+  return {
+    at: (i: number) => at(i),
+    paint: (k: number, row?: number, rest = 1) =>
+      set(i => k * (row === undefined ? rest : row >= n || i === row ? 1 : rest)),
+    select: (rows: readonly number[]) => {
+      const [was, lifted] = [at, new Set(rows)];
+      set(i => (lifted.has(i) ? 1 : was(i)));
+    },
+  };
+};
 
 /** Each stack, and each bar of a dodge with no stack, takes a slot of its own in each category. */
 const arranged = (members: readonly Arranged[]) => {
@@ -271,9 +290,19 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   // Upright: above the value end, or inside it where the chart or the plot's bottom has no room.
   // Lying: inside the far end with 8 px to spare or where beside it leaves the plot. Inked for the fill
   // only where it fits.
-  const labelled = (view: View, box: Float64Array) => {
+  // A label inside a bar is inked for the fill behind it at the strength that bar was last drawn at, read
+  // whenever the chart reads its colour: a repaint changes only its ink.
+  const labelled = (view: View, box: Float64Array, strength: Strength) => {
     const labels: Label[] = [];
     const inked = inkOn(view.ctx, view.theme.surface);
+    const tinted = (m: BarOptions | Arranged, i: number, [c, a]: Ground, label: Label) => {
+      const at = m === o ? strength : (j: number) => strengths.get(m)?.(j) ?? 1;
+      // Rounded, as a dim that eases in would otherwise ink at a new strength each frame and fill inked's cache.
+      return Object.defineProperty(label, 'color', {
+        enumerable: true,
+        get: () => inked(c, a * (Math.round(at(i) * 100) / 100)),
+      });
+    };
     const { dpr, left, top, width, height } = view;
     const s = view.font.size / 12;
     const half = 8 * s * dpr;
@@ -310,17 +339,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
         const inner = (room && !stacked) || beside < left || beside > left + width;
         const x = end + (inner ? -out : out) * 4 * s * dpr;
-        labels.push({
-          x,
-          y,
-          text,
-          align: inner === out > 0 ? 'end' : 'start',
-          color:
-            inner && room
-              ? inked(...ground(m, i, view, [...b.subarray(j, j + 4)], x - (out * w * dpr) / 2, y))
-              : undefined,
-          priority: v,
-        });
+        const label: Label = { x, y, text, align: inner === out > 0 ? 'end' : 'start', priority: v };
+        labels.push(
+          inner && room
+            ? tinted(m, i, ground(m, i, view, [...b.subarray(j, j + 4)], x - (out * w * dpr) / 2, y), label)
+            : label,
+        );
       } else {
         const exact = view.oy - at * view.ky;
         const x = (b[j]! + b[j + 2]!) / 2;
@@ -331,13 +355,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const off = y - half < 0 || y + half > top + height;
         const room = fits(view.font.width(text));
         const level = off ? end + out * half : y;
-        labels.push({
-          x,
-          y: level,
-          text,
-          color: off && room ? inked(...ground(m, i, view, [...b.subarray(j, j + 4)], x, level)) : undefined,
-          priority: v,
-        });
+        const label: Label = { x, y: level, text, priority: v };
+        labels.push(
+          off && room ? tinted(m, i, ground(m, i, view, [...b.subarray(j, j + 4)], x, level), label) : label,
+        );
       }
     }
     return labels;
@@ -372,8 +393,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...extra }
       : { x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2, y: y2[i]!, distance, row: i, ...extra };
   };
-  const answers = (view: View, boxed: () => Float64Array): Pick<Prepared, 'hit' | 'row' | 'labels'> => ({
-    labels: said && labelled(view, boxed()),
+  const answers = (
+    view: View,
+    boxed: () => Float64Array,
+    strength: Strength,
+  ): Pick<Prepared, 'hit' | 'row' | 'labels'> => ({
+    labels: said && labelled(view, boxed(), strength),
     hit(px, py, max) {
       const { dpr, left, top, width, height } = view;
       const box = boxed();
@@ -401,6 +426,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const full = shaped(box, view);
       const inks = new Map([...hues].map(c => [c, painter(ctx, o.fill, c)]));
       const ink = (i: number) => inks.get(shade(i))!;
+      const drawn = drawing(o, n);
       const fill = (made: [string, Path2D][]) => {
         for (const [c, path] of made) {
           ctx.fillStyle = inks.get(c)!([]);
@@ -418,6 +444,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       let start: Float64Array | undefined;
       return {
         paint(k, row, rest = 1) {
+          drawn.paint(k, row, rest);
           for (let i = 0, j = 0; blended && i < n; i++, j += 4) {
             ctx.globalAlpha = alpha * k * (row === undefined || row >= n || row === i ? 1 : rest);
             ctx.fillStyle = ink(i)([...shown.subarray(j, j + 4)], 'y' in o ? view.oy : undefined);
@@ -442,6 +469,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           ctx.restore();
         },
         select(rows, outline) {
+          drawn.select(rows);
           for (const i of rows) {
             const one = new Path();
             trace(one, shown, i, view);
@@ -466,7 +494,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             shown = box.map((v, i) => Math.round(from[i]! + (v - from[i]!) * t));
             path = shaped(shown, view);
           }),
-        ...answers(view, () => box),
+        ...answers(view, () => box, drawn.at),
       };
     },
     gl: {
@@ -485,6 +513,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           }),
         );
         const { once } = pens.values().next().value ?? rows.on(view, gl, color);
+        const drawn = drawing(o, n);
         let box: Float64Array | undefined;
         // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.
         const [gx, gy] = gaps(view.dpr);
@@ -507,6 +536,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         };
         return {
           paint(k, row, rest = 1) {
+            drawn.paint(k, row, rest);
             const [first, ...others] = focused(n, row, rest);
             const one = row !== undefined && row < n;
             once(() => {
@@ -531,6 +561,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           // Each row lies nearer than the rows before it, so its fill blends over theirs as on the canvas,
           // and its ring, at its own depth, keeps out of its inset fill.
           select(chosen, outline) {
+            drawn.select(chosen);
             const ring = rows.on(view, gl, outline).draw;
             const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
             once(() => {
@@ -543,7 +574,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
               gl.depthRange(0, 1);
             });
           },
-          ...answers(view, () => (box ??= laid(own, view))),
+          ...answers(view, () => (box ??= laid(own, view)), drawn.at),
         };
       },
     },

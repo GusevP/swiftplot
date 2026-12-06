@@ -1,4 +1,4 @@
-import { hourly } from './data/hourly';
+import { byWeek, hourly } from './data/hourly';
 import { example } from './define';
 import { call, omit } from './tree';
 
@@ -11,7 +11,8 @@ export default example({
   chart: 'heatmapChart',
   palette: true,
   data: { file: 'hourly.json', rows: hourly },
-  props: { x: 'hour', y: 'day', xAxis: { label: 'Hour' }, yAxis: { label: '' } },
+  reorder: { name: 'byWeek', by: byWeek },
+  props: { x: 'hour', y: 'day', locale: 'en-US', xAxis: { label: 'Hour' }, yAxis: { label: '' } },
   switches: [
     {
       prop: 'color',
@@ -31,5 +32,6 @@ export default example({
     'color takes a scale: sequential() runs through its stops in equal steps, from the smallest value drawn to the largest.',
     'Two stops blend one colour into another; three put a middle colour halfway.',
     'Left out, the cells run from pale to dark blue.',
+    "The days run down from the first day of the week in the chart's locale, Sunday in en-US, as byWeek orders the rows of hourly.json, which start on Monday. locale: navigator.language gives a reader their own week.",
   ],
 });

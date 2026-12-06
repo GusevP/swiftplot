@@ -339,6 +339,12 @@ export function colorsFor(
   return bySeries(colors, ids, i => slots[i % slots.length]!);
 }
 
+/** Whether a y band runs top-down: a list of categories reads from the top, numbers and dates upward; `reverse` flips a list. */
+export function topDown(name: string, listed: boolean, reverse: boolean | undefined): boolean {
+  if (reverse && !listed) throw new Error(`${name}: yAxis.reverse applies to a text y`);
+  return listed !== !!reverse;
+}
+
 /** Throws on `colors` by id where the chart has no series to key them by. */
 export function listOnly(name: string, colors: PerSeries<string> | undefined, why: string): void {
   if (colors && !isList(colors))

@@ -336,6 +336,37 @@ test('a Plot rerendered with new inline a11y and table tips keeps its chart and 
   expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
 });
 
+test('a Plot rerendered with new data and a new inline tooltip writes the new text on the same chart', () => {
+  const tipRows = (el: HTMLElement) =>
+    [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
+      c => c.textContent,
+    );
+  const view = (p: string, last: number) =>
+    h(Plot, {
+      width: 100,
+      height: 100,
+      margin: ZERO,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 10], label: '' },
+      marks: [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, last], color: '#ff0000' })],
+      tooltip: {
+        mode: 'x',
+        title: x => `${p}${x}`,
+        value: y => `${p}${y}`,
+        snap: x => Math.round(x * 2) / 2,
+      },
+    });
+  const r = mount(view('p', 4));
+  const canvas = canvasOf(r.el);
+  hover(r.el, 99, 50);
+  expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
+  r.rerender(view('q', 5));
+  expect(canvasOf(r.el)).toBe(canvas);
+  expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
+  hover(r.el, 50, 50);
+  expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
+});
+
 test('table reaches the chart as a LineChart prop', () => {
   const line = (on?: boolean) =>
     h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false, table: on });

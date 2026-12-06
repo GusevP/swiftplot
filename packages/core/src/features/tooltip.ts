@@ -1,5 +1,5 @@
 import { NEAREST_PX } from '../chart.js';
-import type { Feature, Mark, Sample } from '../types.js';
+import type { Feature, Hit, Mark, Sample } from '../types.js';
 import { atX, nearest, xsOf, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';
 import { unprinted } from './unprinted.js';
@@ -48,8 +48,8 @@ export type Grouped =
       text: (label: string, x: number, y: number, row: number | undefined, group: string) => string;
       /** The values the text holds, each under its header, from the same arguments. */
       cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
-      /** In a table, rows of different labels with the same key share a line; without it each row has its own. */
-      key?: (x: number, row: number | undefined) => number;
+      /** In a table, rows of different labels with the same key share a line; without it, or where it answers undefined, each row has its own. */
+      key?: (x: number, row: number | undefined) => number | undefined;
       /** Whether the rows run down the chart, as lying bars' categories do: up and down arrows step them. */
       lying?: () => boolean;
     });
@@ -96,6 +96,8 @@ export function grouped(t: Grouped): Feature {
     let fromApp = false;
     // On another feature's layer, such as a legend, whose focus a tip let go must leave alone.
     let aside = false;
+    // The hit the tip last showed: a pinned tip refreshed under a legend's focus would hit the focused series first.
+    let last: (Hit & { mark: Mark }) | null = null;
     const conceal = () => {
       cross.style.display = tip.style.display = 'none';
     };
@@ -105,11 +107,21 @@ export function grouped(t: Grouped): Feature {
     };
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
+      const { border } = chart.theme();
       tip.replaceChildren(
         ...rows.map(r => {
           const e = doc.createElement('div');
-          e.textContent = r.text;
-          if (r.color) e.style.color = chart.color(r.color);
+          if (r.color) {
+            // A flex row, as the line may break after an inline swatch and leave it alone above the text.
+            e.style.cssText = 'display:flex;align-items:baseline';
+            const swatch = e.appendChild(doc.createElement('span'));
+            swatch.setAttribute('aria-hidden', 'true');
+            swatch.style.cssText =
+              'flex:none;width:0.6em;height:0.6em;margin-right:0.4em;border-radius:1px;outline:1px solid;outline-offset:-1px;forced-color-adjust:none';
+            swatch.style.backgroundColor = chart.color(r.color);
+            swatch.style.outlineColor = border;
+          }
+          e.append(r.text);
           return e;
         }),
       );
@@ -120,7 +132,10 @@ export function grouped(t: Grouped): Feature {
       const top = fy ? `${y - 12}px - 100%` : `${y + 12}px`;
       tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
     };
-    const place = () => {
+    const place = (quiet = false) => {
+      const lose = quiet ? conceal : hide;
+      const pinned = quiet && last && chart.marks().includes(last.mark) ? last : null;
+      last = null;
       const { width, height } = chart.size();
       const key = chart.keyed?.();
       let px: number;
@@ -139,31 +154,33 @@ export function grouped(t: Grouped): Feature {
         if (!p) {
           if (fromApp) {
             fromApp = false;
-            hide();
+            lose();
           }
           return;
         }
         fromApp = true;
         ({ x: px, y: py } = p);
       }
-      if (chart.drag.active || chart.drag.child) return hide();
+      if (chart.drag.active || chart.drag.child) return lose();
       if (t.mode === 'nearest') {
-        if (py === undefined) return hide();
-        const hit = key ? key.hit : chart.hit(px, py, NEAREST_PX);
-        if (!hit) return hide();
+        if (py === undefined) return lose();
+        const hit = key ? key.hit : (pinned ?? chart.hit(px, py, NEAREST_PX));
+        if (!hit) return lose();
+        last = hit;
         // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
         const lit = (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, 'errorBars')) || hit;
-        chart.focus(
-          lit.mark.group ?? null,
-          lit.row === undefined ? undefined : { mark: lit.mark, row: lit.row },
-        );
+        if (!quiet)
+          chart.focus(
+            lit.mark.group ?? null,
+            lit.row === undefined ? undefined : { mark: lit.mark, row: lit.row },
+          );
         const { text, color } = nearest(chart, t, hit);
         show(chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark)), [{ text, color }]);
         return;
       }
       const m = chart.margin();
       const off = py !== undefined && (py < m.top || py > height - m.bottom);
-      if (!key && (px < m.left || px > width - m.right || off)) return hide();
+      if (!key && (px < m.left || px > width - m.right || off)) return lose();
       const under = chart.xValue(px);
       const v = key ? xsOf(key.mark)[key.row]! : (t.snap?.(under) ?? under);
       const samples = new Map<Mark, number | Sample | undefined>();
@@ -204,7 +221,7 @@ export function grouped(t: Grouped): Feature {
       cross.style.top = `${m.top}px`;
       cross.style.height = `${height - m.top - m.bottom}px`;
       show(px, m.top, rows);
-      chart.focus(group);
+      if (!quiet) chart.focus(group);
     };
     const move = (e: PointerEvent) => {
       inside = true;
@@ -283,7 +300,7 @@ export function grouped(t: Grouped): Feature {
     return {
       update() {
         restyle();
-        if (chart.keyed || !(held && aside)) place();
+        place(!chart.keyed && held && aside);
       },
       // What a tap or a click pinned is let go: the chart under it is redrawn.
       letGo,

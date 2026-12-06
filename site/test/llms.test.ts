@@ -133,6 +133,16 @@ test('llms-full.txt has the props of 0.10 in the props tables and a recipe each 
   expect(marks.find(line => line.startsWith('sankey('))).toContain('text: a string per node');
 });
 
+test('llms-full.txt has the props of 0.11: tooltip on <Plot> and mount(), tickWidth, yAxis.reverse and the text of an error bar', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
+  expect(props).toContain('| `tickWidth` |');
+  expect(props.split('\n').find(row => row.startsWith('| `yAxis` |'))).toContain('reverse');
+  expect(props.split('\n').find(row => row.startsWith('| `errorBars` |'))).toContain('7 (5 – 8)');
+  expect(full.split('\n### In React and Vue\n')[1]!.split('\n## ')[0]).toContain('tooltip={tip}');
+  expect(full).toContain('A text y is a list and reads from the top');
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(

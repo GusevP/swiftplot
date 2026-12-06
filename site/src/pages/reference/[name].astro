@@ -37,6 +37,7 @@ const returns: Record<Framework, string> = {
 };
 
 const errors = chart ? errorsFor(chart) : [];
+const listsY = !!chart && reference[chart].some(e => e.name === 'yAxis.reverse');
 const kept: Record<Framework, string> = {
   js: 'An update that throws leaves the previous chart on screen.',
   react:
@@ -79,6 +80,14 @@ const errorHeaders = ['Message contains', 'Cause', 'Fix'] as const;
       <>
         <h1>{chart}</h1>
         <p class="intro"><Prose text={intro} /></p>
+        {
+          listsY && (
+            <p>
+              A text y, and the categories of bars lying down, read from the top down, the first at the top;
+              <code>yAxis.reverse</code> turns them over: see <a href="/guides/marks-and-plot#categories-on-y">Categories on y</a>.
+            </p>
+          )
+        }
         {fws.map(fw => <Code label={packages[fw]} tokens={signature(fw, chart)} for={fw} />)}
 
         <h2 id="props">Props</h2>

@@ -1,7 +1,18 @@
 import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { band, dots, legend, light, line, plot, time, toBlob, whenSettled } from '../../src/index.js';
+import {
+  band,
+  dots,
+  legend,
+  light,
+  line,
+  plot,
+  time,
+  toBlob,
+  tooltip,
+  whenSettled,
+} from '../../src/index.js';
 import {
   areaChart,
   barChart,
@@ -228,6 +239,45 @@ test('mount() given a11y and table props writes the live region and the table', 
     ['1', '=3'],
   ]);
   c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('mount() given tooltip is made, given a new tip, one of the other mode and none, and destroyed without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  const tips = () => [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
+  const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
+  const c = mount(el, { ...SIZE, marks, tooltip: { mode: 'x', title: String, value: String } });
+  expect(tips()).toBe(1);
+  c.update({ tooltip: { mode: 'x', title: x => `t${x}`, value: String } });
+  c.update({ tooltip: { mode: 'nearest', text: label => label } });
+  expect(tips()).toBe(1);
+  c.update({ tooltip: undefined });
+  expect(tips()).toBe(0);
+  c.destroy();
+  expect(el.childElementCount).toBe(0);
+  expect(seen).toEqual([]);
+});
+
+test('a tooltip row is made with its hidden, empty swatch of its colour without layout or a canvas', () => {
+  const seen = errors();
+  const el = host();
+  plot(el, {
+    ...SIZE,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: 'red', label: 'a' })],
+    pointer: { x: 5, y: 0.5 },
+    use: [tooltip({ mode: 'nearest', text: label => label })],
+  });
+  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  const swatch = tip.firstElementChild!.firstElementChild as HTMLElement;
+  expect([
+    tip.textContent,
+    swatch.getAttribute('aria-hidden'),
+    swatch.textContent,
+    swatch.style.backgroundColor,
+  ]).toEqual(['a', 'true', '', 'red']);
   expect(seen).toEqual([]);
 });
 

@@ -6,7 +6,9 @@ export type Prop = readonly [name: string, value: unknown, code: Token[]];
 export type Live = NonNullable<Tree['live']>;
 export type From = { kind?: Data['kind']; file: string };
 /** The code of an easy chart beside its props: the `swiftplot` imports they need and the timer that steps its rows. */
-export type Extra = { imports?: ReadonlySet<string>; live?: Live };
+export type Extra = { imports?: ReadonlySet<string>; live?: Live; reorder?: Reorder };
+/** App code that orders the rows by the chart's locale, which it is given as `locale`. */
+export type Reorder = { name: string; source: string; locale: string };
 
 const ESCAPES: Record<string, string> = {
   '\\': '\\\\',
@@ -59,6 +61,24 @@ export const step = (live: Live, typed: boolean): Token[] => [
   plain(` step${typed ? `: ${STEP}` : ''} = ${live.step.source};\n\n`),
 ];
 
+const ORDER = '(data: typeof rows, locale: string) => typeof rows';
+/** The chart's locale and the function that orders the rows by it. */
+export const ordering = (reorder: Reorder | undefined, typed: boolean): Token[] =>
+  reorder
+    ? [
+        keyword('const'),
+        plain(' locale = '),
+        ...literal(reorder.locale),
+        plain(';\n'),
+        ...(typed ? [] : [plain(`/** @type {${ORDER}} */\n`)]),
+        keyword('const'),
+        plain(` ${reorder.name}${typed ? `: ${ORDER}` : ''} = ${reorder.source};\n\n`),
+      ]
+    : [];
+/** The rows the chart is given: the file's, or the file's ordered by the locale. */
+export const rowsOf = (data: From, { live, reorder }: Extra) =>
+  live ? 'data' : reorder ? `${reorder.name}(${binding(data)}, locale)` : binding(data);
+
 export const element = [
   keyword('const'),
   plain(' el = document.getElementById('),
@@ -90,15 +110,12 @@ export const liveModule = (live: Live, chart: readonly Token[], update: string):
   plain(' chart = el ? mount(el) : undefined;\n'),
 ];
 
-export function js(
-  chart: string,
-  data: From | undefined,
-  props: readonly Prop[],
-  { imports, live }: Extra,
-): Token[] {
+export function js(chart: string, data: From | undefined, props: readonly Prop[], extra: Extra): Token[] {
+  const { imports, live, reorder } = extra;
+  const given = data && rowsOf(data, extra);
   const call: Token[] = [
     plain(`${chart}(el, {\n`),
-    ...(data ? [plain(`    data${live || data.kind === 'json' ? '' : ': rows'},\n`)] : []),
+    ...(data ? [plain(`    data${given === 'data' ? '' : `: ${given}`},\n`)] : []),
     ...props.flatMap(([name, , code]) => [plain(`    ${name}: `), ...indented(code, '    '), plain(',\n')]),
     plain('  })'),
   ];
@@ -107,6 +124,7 @@ export function js(
     ...fromSwiftplot(imports),
     ...dataImport(data),
     plain('\n'),
+    ...ordering(reorder, false),
     ...(live
       ? [...step(live, false), ...liveModule(live, call, '{ data }')]
       : [...element, keyword('if'), plain(' (el) {\n  '), ...call, plain(';\n}\n')]),

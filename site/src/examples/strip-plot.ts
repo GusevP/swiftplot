@@ -31,7 +31,7 @@ export default example({
   ],
   notes: [
     "shape: 'tick' draws a short vertical line at each point, reaching r CSS pixels above and below it.",
-    'y is a column of text, so each courier is a band of the y axis, in order of first appearance.',
+    'y is a column of text, so each courier is a band of the y axis, in order of first appearance from the top down.',
     'All the ticks are stroked as one shape, so ticks on the same minute fall on one another and show as one: the plot hides how many deliveries took the same time.',
     'The delivery times are random, made up for this page.',
   ],

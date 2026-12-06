@@ -157,6 +157,34 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
     // @ts-expect-error a tick is chart-wide, not a glyph of one series
     <ScatterChart data={rows} shapes={['tick']} />,
+    <ScatterChart data={rows} shape="tick" tickWidth={3} />,
+    // @ts-expect-error only a scatter draws ticks
+    <LineChart data={rows} tickWidth={3} />,
+    // @ts-expect-error only a scatter draws ticks
+    <BarChart data={rows} tickWidth={3} />,
+    <ScatterChart data={rows} y="note" yAxis={{ label: 'Note', reverse: true }} />,
+    <BarChart data={rows} x="note" y="api" horizontal yAxis={{ reverse: true }} />,
+    <HeatmapChart data={rows} x="date" y="note" value="api" yAxis={{ label: 'Note', reverse: false }} />,
+    // @ts-expect-error a line's y is numbers, which run up
+    <LineChart data={rows} yAxis={{ reverse: true }} />,
+    // @ts-expect-error an area's y is numbers, which run up
+    <AreaChart data={rows} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a histogram's y is counts
+    <HistogramChart data={[1, 2]} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a box plot's y is numbers
+    <BoxPlotChart data={[1, 2]} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a candle's y is prices
+    <CandlestickChart data={[]} yAxis={{ reverse: true }} />,
+    // @ts-expect-error a combo's y is numbers
+    <ComboChart data={rows} x="date" lines="api" yAxis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <ScatterChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <BarChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <LineChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
+    // @ts-expect-error y2 is numbers
+    <ComboChart data={rows} x="date" lines="api" y2Lines="api" y2Axis={{ reverse: true }} />,
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
     <SankeyChart data={[]} text="share" />,
     <SankeyChart data={[]} order={['Paid', 'Failed']} />,
@@ -251,7 +279,7 @@ test('types: PieChart checks its field names against the data; TreemapChart take
   expectTypeOf<TreemapChartProps>().toEqualTypeOf<CoreTreemapChartProps & HostProps>();
 });
 
-test('types: Plot takes the core options, a11y and table plus the host props and needs marks; the props types are exported', () => {
+test('types: Plot takes the core options, tooltip, a11y and table plus the host props and needs marks; the props types are exported', () => {
   const elements = [
     <Plot
       frame="polar"
@@ -273,6 +301,9 @@ test('types: Plot takes the core options, a11y and table plus the host props and
       table={{ tip: { mode: 'nearest', text: label => label }, label: 'Rows', x: 'day' }}
     />,
     <Plot marks={[]} table={{ mode: 'nearest', text: label => label }} />,
+    <Plot marks={[]} tooltip={{ mode: 'x', title: String, value: String, snap: x => x }} />,
+    // @ts-expect-error tooltip takes a tooltip's text, not a boolean
+    <Plot marks={[]} tooltip />,
     // @ts-expect-error a11y takes a tooltip's text, not a boolean
     <Plot marks={[]} a11y />,
     // @ts-expect-error table takes a tooltip's text, not a boolean
@@ -280,8 +311,11 @@ test('types: Plot takes the core options, a11y and table plus the host props and
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<PlotProps>().toEqualTypeOf<PlotOptions & HostProps>();
-  expectTypeOf<Omit<PlotOptions, 'theme' | 'a11y' | 'table'>>().toEqualTypeOf<Omit<Options, 'theme'>>();
+  expectTypeOf<Omit<PlotOptions, 'theme' | 'tooltip' | 'a11y' | 'table'>>().toEqualTypeOf<
+    Omit<Options, 'theme'>
+  >();
   expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
+  expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | undefined>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();

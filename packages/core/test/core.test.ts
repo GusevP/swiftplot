@@ -62,7 +62,7 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Span } from '../src/types.js';
+import type { GlLayer, Prepared, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { most } from '../src/chart.js';
 import { scale } from '../src/scale.js';
@@ -94,6 +94,9 @@ import {
   decode,
   twoFrames,
   leaderRuns,
+  swatchOf,
+  tipRow,
+  tipRowsOf,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -5157,8 +5160,7 @@ test('the tooltip names and colours the slice that was hit', () => {
     use: [tooltip({ mode: 'nearest', text: label => label })],
   });
   expect(hover(el, 25, 50).innerText).toContain('left');
-  const row = [...el.querySelectorAll('div')].find(d => d.textContent === 'left' && !d.children.length)!;
-  expect(row.style.color).toBe('rgb(0, 0, 255)');
+  expect(swatchOf(tipRow(el, 'left'))!.style.backgroundColor).toBe('rgb(0, 0, 255)');
 });
 
 test.each(['none', 'scale(0.5)'])(
@@ -5179,7 +5181,7 @@ test.each(['none', 'scale(0.5)'])(
     for (const x of at) {
       const root = hover(el, x * 20 * scale, 50 * scale);
       const box = root.getBoundingClientRect();
-      const tip = textOf(el, text(x)).parentElement!.getBoundingClientRect();
+      const tip = tipRow(el, text(x))!.parentElement!.getBoundingClientRect();
       expect(tip.width).toBeGreaterThan(box.width / 2);
       expect(tip.width).toBeLessThan(box.width);
       expect(tip.left).toBeGreaterThanOrEqual(box.left);
@@ -5199,7 +5201,7 @@ test('a tooltip with text wider than the chart wraps inside it at either edge, e
   });
   for (const px of [1, 99]) {
     const box = hover(el, px, 50).getBoundingClientRect();
-    const row = textOf(el, text);
+    const row = tipRow(el, text)!;
     const tip = row.parentElement!.getBoundingClientRect();
     expect(tip.left).toBeGreaterThanOrEqual(box.left);
     expect(tip.right).toBeLessThanOrEqual(box.right);
@@ -5258,10 +5260,11 @@ test('two points at the same place give one tooltip, the one drawn on top', () =
     });
     hover(el, 50, 50);
     expect(el.querySelectorAll('canvas')).toHaveLength(1);
-    const row = textOf(el, above!.label!);
-    expect(row.parentElement!.children).toHaveLength(1);
-    expect(row.style.color).toBe(above!.color === RED ? 'rgb(255, 0, 0)' : 'rgb(0, 0, 255)');
-    expect(textOf(el, below!.label!)).toBeUndefined();
+    expect(tipOf(el)()).toBe(true);
+    expect(tipRowsOf(el).map(r => r.textContent)).toEqual([above!.label]);
+    expect(swatchOf(tipRow(el, above!.label!))!.style.backgroundColor).toBe(
+      above!.color === RED ? 'rgb(255, 0, 0)' : 'rgb(0, 0, 255)',
+    );
   }
 });
 
@@ -7619,10 +7622,7 @@ test('the nearest tooltip takes the colour of the node it names', () => {
     marks: [treemap({ nodes: ['a', 'b'], parent: [-1, -1], value: [1, 1], colors: [RED, BLUE] })],
     use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
-  const tipColor = (x: number) =>
-    [...hover(el, x, x).querySelectorAll<HTMLElement>('*')].find(
-      e => e.innerText === 'tip' && !e.children.length,
-    )!.style.color;
+  const tipColor = (x: number) => (hover(el, x, x), swatchOf(tipRow(el, 'tip'))!.style.backgroundColor);
   const painted = (x: number) => `rgb(${pixel(el, x, x).slice(0, 3).join(', ')})`;
   expect(tipColor(25)).toBe(painted(25));
   expect(tipColor(75)).toBe(painted(75));
@@ -8348,6 +8348,123 @@ test('a theme colours the grid, the tick marks, the axis and legend text and the
     tip: ['block', rgb(light.surface), rgb(light.border)],
   });
 });
+
+test("a tooltip's rows are in the theme's text after a swatch of their mark's colour outlined in its border, on either theme and after an update", () => {
+  const pale = '#fde68a';
+  const read = (el: HTMLElement) => {
+    const row = tipRow(el, 'A')!;
+    const swatch = getComputedStyle(swatchOf(row)!);
+    return [getComputedStyle(row).color, swatch.backgroundColor, swatch.outlineColor];
+  };
+  for (const [theme, other] of [
+    [light, dark],
+    [dark, light],
+  ] as const) {
+    const el = host();
+    const chart = plot(el, {
+      ...frame,
+      theme,
+      marks: [dots({ x: [5], y: [0.5], r: [3], color: pale, label: 'A' })],
+      use: [tooltip({ mode: 'nearest', text: label => label })],
+    });
+    hover(el, 50, 50);
+    expect(read(el)).toEqual([rgb(theme.text), rgb(pale), rgb(theme.border)]);
+    chart.update({ theme: other });
+    expect(read(el)).toEqual([rgb(other.text), rgb(pale), rgb(other.border)]);
+  }
+});
+
+test("the x tooltip's title has no swatch and each line has its series' colour, in the theme's text", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [
+      line({ x: [0, 10], y: [0, 1], color: RED, label: 'A' }),
+      line({ x: [0, 10], y: [1, 0], color: BLUE, label: 'B' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 'at', value: y => y.toFixed(1) })],
+  });
+  hover(el, 50, 50);
+  const rows = tipRowsOf(el);
+  expect(rows.map(r => [r.textContent, swatchOf(r)?.style.backgroundColor])).toEqual([
+    ['at', undefined],
+    ['A: 0.5', 'rgb(255, 0, 0)'],
+    ['B: 0.5', 'rgb(0, 0, 255)'],
+  ]);
+  expect(rows.map(r => getComputedStyle(r).color)).toEqual(Array(3).fill(rgb(light.text)));
+});
+
+test.each([
+  ['words', 'Treated '.repeat(24) + 'Control!'],
+  ['one word', 'w'.repeat(200)],
+])(
+  'a tooltip row of 200 characters of %s keeps its swatch, hidden, empty and unadjusted, beside its first line',
+  (_, text) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      width: 200,
+      marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'A' })],
+      use: [tooltip({ mode: 'nearest', text: () => text })],
+    });
+    hover(el, 100, 50);
+    const row = tipRow(el, text)!;
+    const swatch = swatchOf(row)!;
+    expect([
+      swatch.getAttribute('aria-hidden'),
+      swatch.textContent,
+      getComputedStyle(swatch).forcedColorAdjust,
+    ]).toEqual(['true', '', 'none']);
+    const first = document.createRange();
+    first.setStart(row.lastChild!, 0);
+    first.setEnd(row.lastChild!, 1);
+    const letter = first.getBoundingClientRect();
+    const box = swatch.getBoundingClientRect();
+    expect(row.getBoundingClientRect().height).toBeGreaterThan(letter.height * 2);
+    expect(box.width).toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThanOrEqual(letter.top);
+    expect(box.bottom).toBeLessThanOrEqual(letter.bottom);
+    expect(box.right).toBeLessThanOrEqual(letter.left);
+  },
+);
+
+test.each([
+  ['light', light],
+  ['dark', dark],
+] as const)(
+  "a tooltip swatch on the %s theme is the mark's colour as the browser resolves it; a url() paints nothing",
+  (scheme, theme) => {
+    const swatchFor = (color: string) => {
+      const el = host();
+      el.style.colorScheme = scheme;
+      el.style.setProperty('--c', '#00ff00');
+      plot(el, {
+        ...frame,
+        theme,
+        marks: [dots({ x: [5], y: [0.5], r: [3], color, label: 'A' })],
+        use: [tooltip({ mode: 'nearest', text: label => label })],
+      });
+      hover(el, 50, 50);
+      const probe = el.appendChild(document.createElement('i'));
+      probe.style.color = color;
+      return { swatch: getComputedStyle(swatchOf(tipRow(el, 'A'))!), probe: getComputedStyle(probe).color };
+    };
+    const want = {
+      '#fde68a': 'rgb(253, 230, 138)',
+      'oklch(0.7 0.15 200)': 'oklch(0.7 0.15 200)',
+      'var(--c)': 'rgb(0, 255, 0)',
+      'light-dark(#ff0000, #0000ff)': scheme === 'light' ? 'rgb(255, 0, 0)' : 'rgb(0, 0, 255)',
+    };
+    for (const [color, seen] of Object.entries(want)) {
+      const { swatch, probe } = swatchFor(color);
+      expect([swatch.backgroundColor, probe], color).toEqual([seen, seen]);
+    }
+    const { swatch } = swatchFor(
+      'url(data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)',
+    );
+    expect([swatch.backgroundImage, swatch.backgroundColor]).toEqual(['none', 'rgba(0, 0, 0, 0)']);
+  },
+);
 
 test('an update to another theme prepares the marks again and restyles the chart; the same theme prepares nothing', () => {
   const { drawn, read, views } = themed();
@@ -13595,7 +13712,7 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
   expect(pixel(near.el, 20, 85)[3]).toBe(0);
   hover(near.el, 50, 75);
   expect(text).toHaveBeenCalledWith('dot', 5, 25, 0);
-  const tip = texts(near.el).find(t => t.text === 'tip')!.box;
+  const tip = tipRow(near.el, 'tip')!.getBoundingClientRect();
   const top = near.el.getBoundingClientRect().top;
   expect(Math.min(Math.abs(tip.top - top - 75), Math.abs(tip.bottom - top - 75))).toBeLessThan(20);
   expect(onPointerChange).toHaveBeenLastCalledWith({ x: 5, y: 10, y2: 25 });
@@ -13935,7 +14052,7 @@ test.each(['var(--missing)', 'var(--word)', 'var(--channels)', 'var('])(
     hover(el, 100, 100);
     const shown = (text: string) =>
       getComputedStyle([...el.querySelectorAll('div')].findLast(d => d.textContent === text)!).color;
-    expect(shown('a: 0.5')).toBe(rgb(light.muted));
+    expect(getComputedStyle(swatchOf(tipRow(el, 'a: 0.5'))!).backgroundColor).toBe(rgb(light.muted));
     expect(shown('limit')).toBe(rgb(light.muted));
     const upright = [...el.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'solid')!;
     expect(getComputedStyle(upright).borderLeftColor).toBe(rgb(light.muted));
@@ -14984,9 +15101,10 @@ test('overlay is one div over the whole chart, above all it draws and under its 
     const { clientX, clientY } = middleOf(e);
     return document.elementsFromPoint(clientX, clientY);
   };
-  expect(stacked(named('tip'))[0]).toBe(named('tip'));
+  const tip = tipRow(el, 'tip')!;
+  expect(tip.contains(stacked(tip)[0]!)).toBe(true);
   for (const e of [named('limit'), named('Time'), ...el.querySelectorAll('canvas')]) {
-    const order = stacked(e).filter(s => s !== named('tip') && s !== named('tip').parentNode);
+    const order = stacked(e).filter(s => !tip.contains(s) && s !== tip.parentNode);
     expect(order[0]).toBe(cover);
     expect(order).toContain(e);
   }
@@ -18345,6 +18463,84 @@ test('a lying bar at either end of x whose label has no room beside it in the pl
   ]);
 });
 
+/** WCAG's contrast of a CSS rgb() text colour over a pixel, composited on `surface` as the chart's backdrop. */
+const contrastOn = (text: string, [r, g, b, a]: number[], surface: number[]) => {
+  const lum = (c: number[]) =>
+    c
+      .map(v => v / 255)
+      .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const shown = [r!, g!, b!].map((v, i) => (v * a!) / 255 + surface[i]! * (1 - a! / 255));
+  const [p, q] = [lum(text.match(/\d+/g)!.map(Number)), lum(shown)];
+  return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+};
+
+test('a label inside a dimmed bar is inked for the dimmed fill, upright and lying, on the canvas and the WebGL layer', () => {
+  const PALE = '#fde68a';
+  const surface = [0x1a, 0x1a, 0x1a];
+  for (const n of [1, 10_000])
+    for (const lying of [false, true]) {
+      const el = uiHost();
+      const said = { color: PALE, label: 'A', text: () => 'in' };
+      const a = lying
+        ? bar({ ...said, x: [10], y1: [0.3], y2: [0.7] })
+        : bar({ ...said, x1: [4], x2: [6], y: [1] });
+      const zeros = new Float64Array(n);
+      const b = bar({ x1: zeros, x2: zeros.map(() => 0.1), y: zeros, color: BLUE, label: 'B' });
+      const chart = plot(el, { ...frame, theme: dark, dim: 0.3, marks: [a, b] });
+      const nth = n > 1 ? 1 : 0;
+      expect(el.querySelectorAll('canvas')[1]?.style.display ?? 'none', String(n)).toBe(n > 1 ? '' : 'none');
+      const [x, y] = lying ? [80, 50] : [50, 50];
+      const read = () => {
+        const [label] = barLabels(el);
+        return [label!.color, contrastOn(label!.color, pixel(el, x, y, nth), surface)] as const;
+      };
+      const [full, plain] = read();
+      expect(full, `${n} ${lying}`).not.toBe(WHITE_TEXT);
+      expect(plain).toBeGreaterThan(4.5);
+      chart.update({ focused: 'B' });
+      const [dimmed, faint] = read();
+      expect(dimmed, `${n} ${lying}`).toBe(WHITE_TEXT);
+      expect(faint).toBeGreaterThan(4.5);
+      chart.update({ focused: 'A' });
+      expect(read()[0]).toBe(full);
+      chart.update({ focused: 'B', selected: [{ id: 'A', rows: [0] }] });
+      expect(read()[0], 'selected').toBe(full);
+      chart.update({ focused: null, selected: [] });
+      expect(read()).toEqual([full, plain]);
+    }
+});
+
+test('a paint inks the placed labels again without placing them, on the canvas and the WebGL layer', () => {
+  for (const n of [1, 10_000]) {
+    const el = uiHost();
+    const a = bar({ color: '#fde68a', label: 'A', text: () => 'in', x1: [4], x2: [6], y: [1] });
+    let reads = 0;
+    const counted = (p: Prepared) => {
+      const { labels } = p;
+      return Object.defineProperty(p, 'labels', { get: () => (reads++, labels) });
+    };
+    const [canvas, gl] = [a.prepare.bind(a), a.gl!.prepare.bind(a.gl)];
+    a.prepare = (...args) => counted(canvas(...args));
+    a.gl!.prepare = (...args) => counted(gl(...args));
+    const zeros = new Float64Array(n);
+    const b = bar({ x1: zeros, x2: zeros.map(() => 0.1), y: zeros, color: BLUE, label: 'B' });
+    const chart = plot(el, { ...frame, theme: dark, dim: 0.3, marks: [a, b] });
+    expect(el.querySelectorAll('canvas')[1]?.style.display ?? 'none', String(n)).toBe(n > 1 ? '' : 'none');
+    const [placed] = labelsOf(el);
+    const full = placed!.style.color;
+    reads = 0;
+    chart.update({ focused: 'B' });
+    expect(labelsOf(el)[0], String(n)).toBe(placed);
+    expect(placed!.style.color).toBe(WHITE_TEXT);
+    chart.update({ focused: null });
+    expect(placed!.style.color).toBe(full);
+    expect(reads, String(n)).toBe(0);
+    chart.update({ width: 420 });
+    expect(reads).toBeGreaterThan(0);
+  }
+});
+
 test('a stack whose shown members are all missing at a category gets no label there', () => {
   const el = host();
   const seen: [number, number][] = [];
@@ -18670,6 +18866,49 @@ test('a label inside a WebGL bar takes the ink of its colour', () => {
     plot(el, { ...frame, marks: [bar({ ...big, text: i => (i ? '' : 'ab') })] });
     expect(barLabels(el).map(l => l.color)).toEqual([ink]);
     expect(pixel(el, 50, 50, 1)).toEqual(color === PALE ? [253, 230, 138, 255] : [30, 58, 138, 255]);
+  }
+});
+
+test("a stack's total inside a member under the last is inked for that member's dimmed fill, the same box re-inked, on the canvas and the WebGL layer", () => {
+  const surface = [0x1a, 0x1a, 0x1a];
+  for (const n of [1, 10_000]) {
+    const el = uiHost();
+    const member = (label: string, color: string, y: number) =>
+      bar({ x: [5], y: [y], width: 4, stack: 's', color, label, text: () => 'ab' });
+    const zeros = new Float64Array(n);
+    const many = bar({ x1: zeros, x2: zeros.map(() => 0.1), y: zeros, color: BLUE, label: 'C' });
+    const chart = plot(el, {
+      ...frame,
+      y: { domain: [-1, 1], label: '' },
+      theme: dark,
+      dim: 0.3,
+      marks: [member('A', PALE, 1), member('B', NAVY, -0.4), many],
+    });
+    const nth = n > 1 ? 1 : 0;
+    expect(el.querySelectorAll('canvas')[1]?.style.display ?? 'none', String(n)).toBe(n > 1 ? '' : 'none');
+    const read = () => {
+      const [label] = barLabels(el);
+      return [
+        label!.color,
+        contrastOn(label!.color, pixel(el, 50, 10, nth), surface),
+        label!.top,
+        label!.left,
+      ] as const;
+    };
+    const [full, plain, top, left] = read();
+    expect(full, String(n)).toBe(DARK_INK);
+    expect(plain).toBeGreaterThan(4.5);
+    chart.update({ focused: 'B' });
+    const [dimmed, faint, ...at] = read();
+    expect(dimmed, String(n)).toBe(WHITE_TEXT);
+    expect(faint).toBeGreaterThan(4.5);
+    expect(at).toEqual([top, left]);
+    chart.update({ focused: 'A' });
+    expect(read()[0]).toBe(full);
+    chart.update({ focused: 'B', selected: [{ id: 'A', rows: [0] }] });
+    expect(read()[0], 'selected').toBe(full);
+    chart.update({ focused: null, selected: [] });
+    expect(read()).toEqual([full, plain, top, left]);
   }
 });
 
@@ -19753,8 +19992,7 @@ test.each([
     expect(chart.hit(50, 50, 0)).toMatchObject({ row: 1, color: BLUE });
     expect(chart.hit(80, 50, 0)).toMatchObject({ row: 2, color: 'var(--c)' });
     hover(el, 80, 50);
-    const row = [...el.querySelectorAll('div')].find(d => d.textContent === 'row 2' && !d.children.length)!;
-    expect(row.style.color).toBe('rgb(0, 255, 0)');
+    expect(swatchOf(tipRow(el, 'row 2'))!.style.backgroundColor).toBe('rgb(0, 255, 0)');
     expect(hueOf(pixel(el, 80, 50, nth))).toBe('green');
     // Read below the pointer, where the tooltip does not cover the bars.
     expect(pixel(el, 20, 90, nth)[3]).toBeLessThan(100);

@@ -60,7 +60,10 @@ api.value = nextApi;
 
 ## Change the features
 
-`update()` does not take `use`: features are installed when the chart is created.
+`update()` does not take `use`: features are installed when the chart is created. `mount()` and `<Plot>` take the
+tooltip, `a11y` and `table` as props too. A new tip of the same mode, with the same table `label` and `x`, follows
+an update with no new chart; another mode, adding or removing one of them, or a new table `label` or `x` creates the
+chart again ([Interaction](/guides/interaction#the-tooltip-as-a-prop)).
 
 <div data-for="js">
 

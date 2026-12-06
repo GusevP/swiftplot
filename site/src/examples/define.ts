@@ -7,6 +7,7 @@ import {
   put,
   setIn,
   type Data,
+  type Rows,
   type Slots,
   type Tree,
 } from './tree';
@@ -108,6 +109,8 @@ export type EasyExample = Page & {
   data: Data;
   props: Record<string, unknown>;
   live?: Tree['live'];
+  /** App code that orders the file's rows by the chart's `locale`, which the props must set: the code calls `name` on them. */
+  reorder?: { name: string; by: { source: string; impl: (rows: Rows, locale: string) => Rows } };
   /** Leaves `colors` to the chart, for one with more categories than the site has colours. */
   palette?: true;
   switches: readonly Switch[];
@@ -239,8 +242,11 @@ export function example(input: Example): Example {
       if (problem) fail(`in ${JSON.stringify(state)}, ${problem}`);
       evaluate(tree, input.data, input.id);
     } else {
-      const { data: _, ...props } = resolved(() => resolve(input, state));
+      const { data, ...props } = resolved(() => resolve(input, state));
       evaluateProps(props, input.data, input.id);
+      const own = data === contents(input.data) && input.data.kind !== 'json' && !input.live;
+      if (input.reorder && (typeof props.locale !== 'string' || !own))
+        fail(`in ${JSON.stringify(state)}, reorder needs a locale and the file's rows, which do not step`);
     }
   }
   return input;

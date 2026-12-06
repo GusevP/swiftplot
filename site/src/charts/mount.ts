@@ -173,6 +173,13 @@ function mountPlot(el: HTMLElement, definition: PlotExample, state: State, legen
 
 function mountEasy(el: HTMLElement, definition: EasyExample, state: State, legend: boolean): Mounted {
   let stepped = contents(definition.data);
+  let ordered: [unknown, unknown, unknown] = [undefined, undefined, undefined];
+  const reorder = (data: unknown, locale: unknown) => {
+    if (!definition.reorder) return data;
+    if (ordered[0] !== data || ordered[1] !== locale)
+      ordered = [data, locale, definition.reorder.by.impl(data as Rows, locale as string)];
+    return ordered[2];
+  };
   const props = (): Props => {
     const { data, ...resolved } = resolve(definition, state);
     const { theme, colors } = look();
@@ -180,7 +187,7 @@ function mountEasy(el: HTMLElement, definition: EasyExample, state: State, legen
     return {
       ...(!definition.palette && { colors }),
       ...evaluateProps(painted, definition.data, definition.id),
-      data: definition.live ? stepped : data,
+      data: definition.live ? stepped : reorder(data, painted.locale),
       theme,
       ...(!legend && { legend: false }),
     };

@@ -196,6 +196,15 @@ export function fake<P>() {
   return { mount, calls };
 }
 
+/** The tooltip's rows, in order; empty when it has none. */
+export const tipRowsOf = (el: HTMLElement) =>
+  [...([...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')?.children ?? [])] as HTMLElement[];
+/** The tooltip's row that reads text. */
+export const tipRow = (el: HTMLElement, text: string) => tipRowsOf(el).find(r => r.textContent === text);
+/** The swatch of the series' colour before a tooltip row's text, if it has one. */
+export const swatchOf = (row: Element | undefined) =>
+  row?.querySelector<HTMLElement>(':scope > span') ?? undefined;
+
 export const tipOf = (el: HTMLElement) => {
   const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
   return () => tip.style.display !== 'none';

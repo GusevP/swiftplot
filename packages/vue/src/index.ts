@@ -158,6 +158,7 @@ export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProp
   ring: null,
   shape: null,
   shapes: null,
+  tickWidth: null,
   errorBars: null,
 })) as unknown as <D = undefined>(props: ScatterChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>, () => ({
@@ -286,6 +287,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   frame: null,
   marks: null,
   use: null,
+  tooltip: null,
   a11y: null,
   table: null,
   description: null,

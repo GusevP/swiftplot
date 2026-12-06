@@ -75,11 +75,11 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
             const placed = chart.row(k, i);
             if (!placed) continue;
             const r = at.push(j, i) / 2 - 1;
-            if (!t.key) {
+            const key = t.key?.(placed.x, placed.row);
+            if (key === undefined) {
               groups.push({ key: 0, rs: [r] });
               continue;
             }
-            const key = t.key(placed.x, placed.row);
             let o = open.get(key);
             if (!o) open.set(key, (o = { gs: [], seen: new Map() }));
             const id = series(k);
@@ -164,10 +164,11 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
         const placed = chart.row(k, at[2 * r + 1]!);
         const cells = placed ? nearest(chart, t, { ...placed, mark: k }).cells() : [];
         const own = cells.findLastIndex(c => c.header === k.label);
+        const keyed = !!placed && t.key?.(placed.x, placed.row) !== undefined;
         for (const [i, c] of cells.entries()) {
           const n = seen.get(c.header) ?? 0;
           seen.set(c.header, n + 1);
-          const key = `${n}\0${c.header}${i === own && t.key ? `\0${series(k)}` : ''}`;
+          const key = `${n}\0${c.header}${i === own && keyed ? `\0${series(k)}` : ''}`;
           let col = keys.indexOf(key);
           if (col < 0) {
             col = keys.push(key) - 1;

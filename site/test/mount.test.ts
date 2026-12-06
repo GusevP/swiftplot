@@ -156,6 +156,34 @@ test('a data switch replaces the rows of an easy example, as a data prop does fr
   expect(propsSent().data).toBe(replacement);
 });
 
+test("the heatmap examples draw hourly's days from the first day of the week in the chart's locale, each value with its day and hour", async () => {
+  const { load, mountExample } = await import('../src/charts/mount');
+  const { hourly } = await import('../src/examples/data/hourly');
+  const key = (r: Record<string, unknown>) => [r.day, r.hour, r.requests].join(' ');
+  const drawn = () => propsMade().data as Record<string, unknown>[];
+  const check = (rows: Record<string, unknown>[], first: string[]) => {
+    expect([rows[0]!.day, rows[24]!.day]).toEqual(first);
+    expect(rows.map(key).sort()).toEqual(hourly.map(key).sort());
+  };
+  vi.stubGlobal('navigator', { language: 'en-GB' });
+  mountExample({} as HTMLElement, await load('heatmap-colours'), {});
+  check(drawn(), ['Sun', 'Mon']);
+  expect(propsMade().locale).toBe('en-US');
+  const mounted = mountExample({} as HTMLElement, await load('heatmap'), {});
+  const sunday = drawn();
+  check(sunday, ['Sun', 'Mon']);
+  theme('dark');
+  expect(propsSent().data).toBe(sunday);
+  mounted.update({ locale: 'en-GB' });
+  check(propsSent().data as Record<string, unknown>[], ['Mon', 'Tue']);
+  expect(propsSent().locale).toBe('en-GB');
+  mounted.update({ locale: 'ar-EG' });
+  check(propsSent().data as Record<string, unknown>[], ['Sat', 'Sun']);
+  theme('light');
+  mounted.destroy();
+  expect(hourly[0]!.day).toBe('Mon');
+});
+
 test('a colors switch overrides the site colours, which come back when it leaves colors out', async () => {
   const { mountExample } = await import('../src/charts/mount');
   const { easyLine, easyTree } = await import('./plot-definitions');

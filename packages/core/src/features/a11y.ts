@@ -224,8 +224,12 @@ export function accessible(t: Grouped): Feature {
       const s = at ? list.indexOf(at.k) : 0;
       const k = list[s]!;
       const down = lying();
-      const dir =
+      const ahead =
         e.key === 'ArrowLeft' || e.key === (down ? 'PageUp' : 'PageDown') || e.key === 'ArrowUp' ? -1 : 1;
+      // Rows that run up from the bottom step forward on the way up.
+      const [y0, y1] = chart.domain().y;
+      const dir =
+        down && y0 < y1 && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' ? (-ahead as -1 | 1) : ahead;
       if (!at || e.key === 'Home' || e.key === 'End') {
         const back = e.key === 'End';
         const end = (j: number) => go(list[j]!, back ? count(list[j]!) : -1, back ? -1 : 1, 0);
