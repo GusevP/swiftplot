@@ -328,7 +328,7 @@ its label and its grid line, none is thinned, and it does not widen the domain. 
 chart's edge is left out, as on any axis, with its tick and grid line drawn. `ticked()` wraps a linear axis, `log()`,
 with the values as they are, not their logarithms, or `time()`, in milliseconds; an easy chart takes dates as a rule's `x`
 does. The labels are the axis' `format`, else numbers in the chart's text, else on `time()` a full date, with the time
-of day on every label when any tick is off midnight. A tick list does not go with `step`, `unit` or `every`, with
+of day on every label when any tick drawn is off midnight. A tick list does not go with `step`, `unit` or `every`, with
 categories, or on y or y2 with `y2Axis.align: 'zero'`. Where labels touch, give a
 shorter `format`, or `rotate` the x labels. Ticks at the bin edges in [Histogram](/examples/histogram) puts a tick at
 each edge.

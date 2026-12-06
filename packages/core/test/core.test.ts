@@ -21433,6 +21433,34 @@ test('ticked() hands format only its own values on time() and log(), and writes 
   expect(tickedAt(past, [0, 864e5], 'de').map(t => t.label)).toEqual([de.format(0), de.format(1)]);
 });
 
+test('ticked(time()) writes the time of day only when a tick drawn inside the axis is off midnight', () => {
+  const day = Date.UTC(2026, 0, 1);
+  const end = Date.UTC(2026, 0, 31);
+  const outside = ticked(time({ label: '' }), [
+    day - 12.5 * 36e5 + 30e3,
+    day,
+    Date.UTC(2026, 0, 15),
+    Date.UTC(2026, 1, 3, 12),
+  ]);
+  expect(tickedAt(outside, [day, end]).map(t => t.label)).toEqual(['Jan 1, 2026', 'Jan 15, 2026']);
+  const de = new Intl.DateTimeFormat('de', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  expect(tickedAt(outside, [day, end], 'de').map(t => t.label)).toEqual([
+    de.format(day),
+    de.format(Date.UTC(2026, 0, 15)),
+  ]);
+  const atEnd = ticked(time({ label: '' }), [day, end - 36e5]);
+  expect(tickedAt(atEnd, [day, end - 36e5]).map(t => t.label)).toEqual([
+    'Jan 1, 2026 00:00',
+    'Jan 30, 2026 23:00',
+  ]);
+  expect(tickedAt(outside, [Date.UTC(2026, 5, 1), Date.UTC(2026, 6, 1)])).toEqual([]);
+});
+
 test('ticked() of a ticked axis draws its own list alone and does not recurse', () => {
   const axis: Axis = { domain: [0, 10], label: '' };
   const twice = ticked(ticked(axis, [1]), [2]);
