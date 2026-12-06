@@ -75,7 +75,7 @@ export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly nu
 /**
  * The axis given, ticked at exactly these values: every one inside its domain is drawn and none is thinned,
  * and the domain is the axis' own. Labels are its `format`, else the chart's text for a number, else on
- * `time()` a date, with the time of day when a tick is off midnight in its zone.
+ * `time()` a date, with the time of day on every label when any tick is off midnight in its zone.
  * @param axis A linear axis, or one of `log()` or `time()`; not `band()`, nor an axis with `step`, `unit` or `every`.
  * @param list Finite values in any order, real values on `log()` (above zero) and ms on `time()`.
  */

@@ -94,7 +94,7 @@ in [Two y axes](/examples/two-y-axes).
 over the data and a zone under it, wherever they are in `marks`. Neither widens a domain or counts as a series. The line's `fill` takes a `gradient()`; switch it off to see the plain line.
 `rule()` and `zone()` take `yAxis: 'y2'` for a value on the second axis.
 
-An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text`, `dashed` and `color`.
+An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text` and `color`, and a rule `dashed`.
 `{ y2: 80 }` is a rule at 80 on the second y axis and `{ y2: [10, 20] }` a zone on it, through its log scale where it
 has one; on a chart with no second axis it throws. Wet line in [Two y axes](/examples/two-y-axes) puts a rule on the
 rain's axis:
@@ -213,9 +213,9 @@ barChart(el, { data: rows, x: 'quarter', y: 'sales', series: 'region', maxBarWid
 ```
 
 An app that places its own nodes over dodged bars by their slots in data units, as `bands()` gives them, moves them
-with the cap. With `w` the width in pixels a bar would have without it, from `onLayout`'s `xPx` at the slot's two
-edges, the factor is `k = Math.min(1, maxBarWidth / w)`, and a slot centred at `c` in a category centred at `m` stands
-at `m + (c - m) * k`.
+with the cap. With `w` the width in CSS pixels a bar would have without it, from `onLayout`'s `xPx` at the slot's two
+edges, `yPx` where the bars lie, the factor is `k = Math.min(1, Math.max(maxBarWidth, 1 / devicePixelRatio) / w)`, as a
+bar keeps a device pixel, and a slot centred at `c` in a category centred at `m` stands at `m + (c - m) * k`.
 
 ## Points and line width
 
@@ -327,8 +327,9 @@ A tick list puts a tick at each value given and nowhere else: `ticked(axis, list
 its label and its grid line, none is thinned, and it does not widen the domain. Only an x label that would run past the
 chart's edge is left out, as on any axis, with its tick and grid line drawn. `ticked()` wraps a linear axis, `log()`,
 with the values as they are, not their logarithms, or `time()`, in milliseconds; an easy chart takes dates as a rule's `x`
-does. The labels are the axis' `format`, else its numbers or dates as it writes them. A tick list does not go with
-`step`, `unit` or `every`, with categories, or on y or y2 with `y2Axis.align: 'zero'`. Where labels touch, give a
+does. The labels are the axis' `format`, else numbers in the chart's text, else on `time()` a full date, with the time
+of day on every label when any tick is off midnight. A tick list does not go with `step`, `unit` or `every`, with
+categories, or on y or y2 with `y2Axis.align: 'zero'`. Where labels touch, give a
 shorter `format`, or `rotate` the x labels. Ticks at the bin edges in [Histogram](/examples/histogram) puts a tick at
 each edge.
 

@@ -604,6 +604,62 @@ if (el) {
     ]);
   });
 
+  test('grouped bars infer their fields from the wide rows, and Colour by category switches to long rows with x, y and series', () => {
+    const e = examples.get('bar-grouped') as EasyExample;
+    const print = (state = {}) =>
+      (['js', 'react', 'vue'] as const).map(fw => text(code(fw, e, state, defaults(reference.barChart))));
+    expect(print()).toEqual([
+      `import { barChart } from 'swiftplot/charts';
+import rows from './sales.json';
+
+const el = document.getElementById('chart');
+if (el) {
+  barChart(el, {
+    data: rows,
+    colors: ['#0891b2', '#2563eb', '#9333ea'],
+  });
+}
+`,
+      expect.stringContaining("<BarChart data={rows} colors={['#0891b2', '#2563eb', '#9333ea']} />"),
+      expect.stringContaining(`<BarChart :data="rows" :colors="['#0891b2', '#2563eb', '#9333ea']" />`),
+    ]);
+    const [js, react, vue] = print({ color: true });
+    expect(js).toBe(`import { barChart } from 'swiftplot/charts';
+
+const el = document.getElementById('chart');
+if (el) {
+  barChart(el, {
+    data: [
+      { quarter: 'Q1', region: 'North', sales: 33 },
+      { quarter: 'Q1', region: 'South', sales: 29 },
+      { quarter: 'Q1', region: 'West', sales: 17 },
+      { quarter: 'Q2', region: 'North', sales: 46 },
+      { quarter: 'Q2', region: 'South', sales: 32 },
+      { quarter: 'Q2', region: 'West', sales: 26 },
+      { quarter: 'Q3', region: 'North', sales: 48 },
+      { quarter: 'Q3', region: 'South', sales: 30 },
+      { quarter: 'Q3', region: 'West', sales: 31 },
+      { quarter: 'Q4', region: 'North', sales: 58 },
+      { quarter: 'Q4', region: 'South', sales: 32 },
+      { quarter: 'Q4', region: 'West', sales: 40 },
+    ],
+    x: 'quarter',
+    y: 'sales',
+    series: 'region',
+    color: r => (r.quarter === 'Q4' ? '#d97706' : null),
+    colors: ['#0891b2', '#2563eb', '#9333ea'],
+  });
+}
+`);
+    expect(react).toContain(
+      `  ]} x="quarter" y="sales" series="region" color={r => (r.quarter === 'Q4' ? '#d97706' : null)} `,
+    );
+    expect(vue).toContain(
+      `  ]" x="quarter" y="sales" series="region" :color="r => (r.quarter === 'Q4' ? '#d97706' : null)" `,
+    );
+    for (const source of [react, vue]) expect(source).not.toContain('sales.json');
+  });
+
   test('the converted two axes, log, annotated, brush, live and strip plots print their chart in each framework', () => {
     const print = (id: string, state = {}) => {
       const e = examples.get(id) as EasyExample;
