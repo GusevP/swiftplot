@@ -17754,3 +17754,212 @@ test('mount takes a ticked() axis and a bar() with maxWidth, and draws them', ()
   const labels = [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
   expect(labels).toEqual(expect.arrayContaining(['-0.25', '0.25']));
 });
+
+const ARM_INKS = { A: RED, B: BLUE, C: '#ff00ff' } as const;
+
+test("acceptance: ctsim's grouped bars coloured by arm are one barChart with series, color, errorBars and maxBarWidth", () => {
+  const data = (['A', 'B', 'C'] as const).flatMap(arm =>
+    (['early', 'late'] as const).map(cohort => ({
+      arm,
+      cohort,
+      v: cohort === 'early' ? 4 : 6,
+      low: 1,
+      high: 9,
+    })),
+  );
+  const props = {
+    ...BOX,
+    width: 1200,
+    height: 200,
+    data,
+    x: 'arm',
+    y: 'v',
+    series: 'cohort',
+    color: (r: (typeof data)[number]) => ARM_INKS[r.arm],
+    errorBars: { ...SPREAD, width: 2 },
+    theme: { ...light, text: PURE },
+    yAxis: { domain: [0, 10] as [number, number] },
+    grid: false,
+  } as const;
+  const onLayout = vi.fn();
+  const el = host();
+  barChart(el, { ...props, maxBarWidth: 100, onLayout });
+  const l = lastLayout(onLayout);
+  const run = (y: number, ink: string) => {
+    const on = Array.from({ length: 1200 }, (_, x) => isColor(pixel(el, x, Math.round(y)), ink));
+    const [from, to] = [on.indexOf(true), on.lastIndexOf(true) + 1];
+    const solid = Array.from({ length: to - from }, (_, k) => pixel(el, from + k, Math.round(y))[3]! > 128);
+    return [from, to, solid.filter(Boolean).length];
+  };
+  (['A', 'B', 'C'] as const).forEach((arm, i) => {
+    const mid = Math.round(l.xPx!(i));
+    expect(run(l.yPx!(2), ARM_INKS[arm]), arm).toEqual([mid - 100, mid + 100, 200]);
+    expect(run(l.yPx!(5), ARM_INKS[arm]), arm).toEqual([mid, mid + 100, 100]);
+    const green = (x: number) => isColor(pixel(el, x, Math.round(l.yPx!(8))), PURE);
+    expect(
+      [-75, -50, -25, 0, 25, 50, 75].map(d => green(mid + d)),
+      arm,
+    ).toEqual([false, true, false, false, false, true, false]);
+  });
+  const swatch = (e: Element) => getComputedStyle(e.firstElementChild!);
+  expect(entriesOf(el).map(e => [swatch(e).backgroundColor, swatch(e).borderTopColor])).toEqual([
+    ['rgba(0, 0, 0, 0)', 'rgb(136, 136, 136)'],
+    ['rgba(0, 0, 0, 0)', 'rgb(136, 136, 136)'],
+  ]);
+
+  const loose = host();
+  barChart(loose, { ...props, maxBarWidth: 1000 });
+  const uncapped = host();
+  barChart(uncapped, props);
+  expect(drawn(loose)).toBe(drawn(uncapped));
+});
+
+test("acceptance: ctsim's trial sizing power line is a comboChart with points, lineWidth: 2 and a { y2 } rule", () => {
+  const data = [100, 200, 300, 400].map((n, i) => ({
+    n,
+    events: 10 * (i + 1),
+    power: [0.5, 0.7, 0.9, 0.9][i]!,
+  }));
+  const props = {
+    ...BOX,
+    width: 400,
+    height: 200,
+    data,
+    x: 'n',
+    bars: 'events',
+    y2Lines: 'power',
+    colors: [RED, BLUE],
+    legend: false,
+    grid: false,
+    xAxis: { domain: [50, 450] as [number, number] },
+    y2Axis: { domain: [0, 1] as [number, number] },
+    rules: [{ y2: 0.8, dashed: true, color: PURE }],
+  } as const;
+  const onLayout = vi.fn();
+  const el = host();
+  const c = comboChart(el, { ...props, points: true, lineWidth: 2, onLayout });
+  const l = lastLayout(onLayout);
+  expect(Math.abs(ruleTop(el, PURE)!.top - l.yPx!(0.8, 'y2'))).toBeLessThan(1);
+  expect(ruleTop(el, PURE)!.dashed).toBe(true);
+  expect(pointsOf(c)).toEqual([['power', [0.5, 0.7, 0.9, 0.9]]]);
+  const beside = (on: HTMLElement) => pixel(on, Math.round(l.xPx!(100)) - 2, Math.round(l.yPx!(0.5, 'y2')));
+  expect(isColor(beside(el), BLUE)).toBe(true);
+  const plain = host();
+  comboChart(plain, props);
+  expect(beside(plain)[3]).toBe(0);
+  const flat = l.yPx!(0.9, 'y2');
+  expect(inkDown(el, Math.round(l.xPx!(350)), flat - 8, flat + 8)).toBeCloseTo(2, 1);
+  expect(inkDown(plain, Math.round(l.xPx!(350)), flat - 8, flat + 8)).toBeCloseTo(1.5, 1);
+});
+
+test("acceptance: ctsim's histogram passes its bin edges as xAxis.ticks in place of a custom scale, and every edge is drawn", () => {
+  const edges = [0, 0.5, 1, 1.5, 2];
+  const data = Array.from({ length: 40 }, (_, i) => (i % 20) / 10);
+  const el = host();
+  histogramChart(el, {
+    ...BOX,
+    width: 300,
+    margin: { ...ZERO, right: 20 },
+    data,
+    bins: edges,
+    xAxis: { ticks: edges },
+  });
+  const shown = [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
+  expect(shown).toEqual(expect.arrayContaining(edges.map(String)));
+  expect(ticksOn(histogramChart.spec({ data, bins: edges, xAxis: { ticks: edges } }).x, [0, 2])).toEqual(
+    edges,
+  );
+});
+
+test('each option of 0.12 reaches every kind that takes it, and is absent without it', () => {
+  const of = (o: Options, type: string) => o.marks.filter(m => m.type === type);
+  const both = { data: BOTH, y: 'sun', y2: 'rain' } as const;
+  const combo = { data: BOTH, x: 'date', lines: 'sun', bars: 'wind', y2Lines: 'rain' } as const;
+
+  const points: [string, (on: boolean) => Options][] = [
+    ['lineChart', on => lineChart.spec({ ...both, points: on })],
+    ['areaChart', on => areaChart.spec({ ...both, points: on })],
+    ['comboChart', on => comboChart.spec({ ...combo, points: on })],
+  ];
+  for (const [label, spec] of points)
+    expect([of(spec(true), 'dots').length, of(spec(false), 'dots').length], label).toEqual([2, 0]);
+
+  const widths = (o: Options) => of(o, 'line').map(m => (m.options as { width?: number }).width);
+  const lineWidth: [string, (w?: number) => Options][] = [
+    ['lineChart', w => lineChart.spec({ ...both, lineWidth: w })],
+    ['comboChart', w => comboChart.spec({ ...combo, lineWidth: w })],
+  ];
+  for (const [label, spec] of lineWidth) {
+    expect(widths(spec(2)), label).toEqual([2, 2]);
+    expect(widths(spec()), label).toEqual([undefined, undefined]);
+  }
+
+  const caps = (o: Options) => of(o, 'bar').map(m => (m.options as { maxWidth?: number }).maxWidth);
+  const maxBarWidth: [string, (w?: number) => Options][] = [
+    ['barChart', w => barChart.spec({ ...both, maxBarWidth: w })],
+    ['comboChart', w => comboChart.spec({ ...combo, y2Lines: undefined, y2Bars: 'rain', maxBarWidth: w })],
+  ];
+  for (const [label, spec] of maxBarWidth) {
+    expect(caps(spec(30)), label).toEqual([30, 30]);
+    expect(caps(spec()), label).toEqual([undefined, undefined]);
+  }
+
+  const axisOf = (o: Options) => of(o, 'rule').map(m => m.yAxis);
+  const y2: [string, (rules: { y2: number }[] | { y: number }[]) => Options][] = [
+    ['lineChart', rules => lineChart.spec({ ...both, rules })],
+    ['areaChart', rules => areaChart.spec({ ...both, rules })],
+    ['barChart', rules => barChart.spec({ ...both, rules })],
+    ['scatterChart', rules => scatterChart.spec({ ...both, rules })],
+    ['comboChart', rules => comboChart.spec({ ...combo, rules })],
+  ];
+  for (const [label, spec] of y2) {
+    expect(axisOf(spec([{ y2: 15 }])), label).toEqual(['y2']);
+    expect(axisOf(spec([{ y: 15 }])), label).toEqual([undefined]);
+  }
+
+  const xy = { data: POINTS, x: 'at', y: 'v', y2: 'w' } as const;
+  const bars = { data: NAMED, x: 't', y: 'v' } as const;
+  const lined = { data: POINTS, x: 'at', bars: 'v', y2Lines: 'w' } as const;
+  const day = Date.UTC(2026, 10, 3);
+  const prices = [
+    { date: '2026-11-02', open: 1, high: 4, low: 1, close: 3 },
+    { date: '2026-11-04', open: 3, high: 5, low: 2, close: 2 },
+  ];
+  const ticks: [string, (t?: number[]) => Axis | undefined, number[], [number, number]?][] = [
+    ['lineChart x', t => lineChart.spec({ ...xy, xAxis: { ticks: t } }).x, [3, 7], [0, 10]],
+    ['lineChart y', t => lineChart.spec({ ...xy, yAxis: { ticks: t } }).y, [13, 37]],
+    ['lineChart y2', t => lineChart.spec({ ...xy, y2Axis: { ticks: t } }).y2, [13, 37]],
+    ['areaChart x', t => areaChart.spec({ ...xy, xAxis: { ticks: t } }).x, [3, 7], [0, 10]],
+    ['areaChart y', t => areaChart.spec({ ...xy, yAxis: { ticks: t } }).y, [13, 37]],
+    ['areaChart y2', t => areaChart.spec({ ...xy, y2Axis: { ticks: t } }).y2, [13, 37]],
+    ['scatterChart x', t => scatterChart.spec({ ...xy, xAxis: { ticks: t } }).x, [3, 7], [0, 10]],
+    ['scatterChart y', t => scatterChart.spec({ ...xy, yAxis: { ticks: t } }).y, [13, 37]],
+    ['scatterChart y2', t => scatterChart.spec({ ...xy, y2Axis: { ticks: t } }).y2, [13, 37]],
+    ['comboChart x', t => comboChart.spec({ ...lined, xAxis: { ticks: t } }).x, [3, 7], [0, 10]],
+    ['comboChart y', t => comboChart.spec({ ...lined, yAxis: { ticks: t } }).y, [13, 37]],
+    ['comboChart y2', t => comboChart.spec({ ...lined, y2Axis: { ticks: t } }).y2, [13, 37]],
+    ['barChart y', t => barChart.spec({ ...bars, yAxis: { ticks: t } }).y, [13, 37]],
+    ['barChart y2', t => barChart.spec({ ...bars, y2: 'w', y2Axis: { ticks: t } }).y2, [13, 37]],
+    ['barChart lying x', t => barChart.spec({ ...bars, horizontal: true, xAxis: { ticks: t } }).x, [13, 37]],
+    ['histogramChart x', t => histogramChart.spec({ data: [1, 9], xAxis: { ticks: t } }).x, [3, 7], [0, 10]],
+    ['histogramChart y', t => histogramChart.spec({ data: [1, 9], yAxis: { ticks: t } }).y, [13, 37]],
+    ['boxPlotChart y', t => boxPlotChart.spec({ ...bars, yAxis: { ticks: t } }).y, [13, 37]],
+    [
+      'candlestickChart x',
+      t => candlestickChart.spec({ data: prices, xAxis: { ticks: t } }).x,
+      [day],
+      [day - 864e5, day + 864e5],
+    ],
+    [
+      'candlestickChart y',
+      t => candlestickChart.spec({ data: prices, yAxis: { ticks: t } }).y,
+      [1.3, 3.7],
+      [0, 5],
+    ],
+  ];
+  for (const [label, axis, list, extent] of ticks) {
+    expect(ticksOn(axis(list), extent), label).toEqual(list);
+    const free = axis();
+    expect(free?.scale && ticksOn(free, extent), label).not.toEqual(list);
+  }
+});
