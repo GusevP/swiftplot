@@ -7,6 +7,7 @@ import {
   BarChart,
   CandlestickChart,
   ComboChart,
+  HeatmapChart,
   LineChart,
   PieChart,
   Plot,
@@ -125,6 +126,18 @@ const hosts = [
   <LineChart :data="rows" y="api" :y-axis="countAxis" :y2-axis="rightAxis" />
   <BarChart :data="rows" y="api" :y-axis="countAxis" />
   <LineChart :data="rows" y="api" :y-axis="logAxis" />
+  <LineChart
+    :data="rows"
+    x="date"
+    y="api"
+    :x-axis="{ ticks: ['2026-11-01', 0] }"
+    :y-axis="{ ticks: [1, 2] }"
+  />
+  <ComboChart :data="rows" x="date" lines="api" y2-lines="api" :y2-axis="{ scale: 'log', ticks: [1, 10] }" />
+  <!-- @vue-expect-error y ticks are numbers -->
+  <LineChart :data="rows" y="api" :y-axis="{ ticks: ['1'] }" />
+  <!-- @vue-expect-error a heatmap's axes are categories -->
+  <HeatmapChart :data="rows" x="date" y="note" value="api" :x-axis="{ ticks: [1] }" />
   <!-- @vue-expect-error not a column -->
   <LineChart :data="columns" x="w" />
   <LineChart :data="[1, null, 3]" tooltip />

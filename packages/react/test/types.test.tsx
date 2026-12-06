@@ -164,6 +164,16 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <BoxPlotChart data={[1, 2]} maxBarWidth={40} />,
     // @ts-expect-error a line chart has no bars
     <LineChart data={rows} maxBarWidth={40} />,
+    <LineChart data={rows} xAxis={{ ticks: ['2026-11-01', new Date(), 0] }} yAxis={{ ticks: [1, 2] }} />,
+    <ComboChart data={rows} x="date" lines="api" y2Lines="api" y2Axis={{ scale: 'log', ticks: [1, 10] }} />,
+    <HistogramChart data={[1, 2]} xAxis={{ ticks: [1, 2] }} yAxis={{ ticks: [1] }} />,
+    <BoxPlotChart data={[1, 2]} yAxis={{ ticks: [1] }} />,
+    // @ts-expect-error y ticks are numbers
+    <LineChart data={rows} yAxis={{ ticks: ['1'] }} />,
+    // @ts-expect-error a heatmap's axes are categories
+    <HeatmapChart data={rows} x="date" y="note" value="api" xAxis={{ ticks: [1] }} />,
+    // @ts-expect-error a box plot's x is categories
+    <BoxPlotChart data={[1, 2]} xAxis={{ ticks: [1] }} />,
     <LineChart data={rows} sparkline={{ last: true }} />,
     <AreaChart data={rows} sparkline />,
     // @ts-expect-error bars take no sparkline

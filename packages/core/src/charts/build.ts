@@ -6,6 +6,7 @@ import { legend } from '../features/legend.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
+import { tickedAs } from '../scales/ticked.js';
 import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
@@ -45,6 +46,7 @@ import type {
   SunburstProps,
   TreemapProps,
   XAxisProps,
+  XValue,
   YAxisProps,
 } from './types.js';
 
@@ -176,14 +178,28 @@ const withAxes =
           `${name}: ${k}.format as options does not apply to ${'utc' in a ? 'dates' : 'categories'}. Pass a function.`,
         );
     }
+    const options = { ...b.options };
+    for (const k of ROLES) {
+      const list = (shown[k] as { ticks?: readonly XValue[] } | undefined)?.ticks;
+      const at = k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2';
+      const a = options[at];
+      if (list === undefined || !a) continue;
+      if ('categories' in a) throw new Error(`${name}: ${k}.ticks applies to numbers and dates`);
+      if (k !== 'xAxis' && options.y2?.align === 'zero')
+        throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
+      const zone =
+        'utc' in a ? ((a as TimeAxis).timeZone ?? ((a as TimeAxis).utc ? 'UTC' : false)) : undefined;
+      const values = zone === undefined || !Array.isArray(list) ? list : list.map(v => dateIn(v, zone));
+      options[at] = tickedAs(`${name}: ${k}.ticks`, a, values as number[]);
+    }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
-    const { y, y2 } = b.options;
+    const { y, y2 } = options;
     const rotate = xAxis ? xAxis.rotate : undefined;
-    const x = b.options.x && rotate !== undefined ? { ...b.options.x, rotate } : b.options.x;
+    const x = options.x && rotate !== undefined ? { ...options.x, rotate } : options.x;
     return {
       ...b,
       options: defined({
-        ...b.options,
+        ...options,
         x: hide(x, off(xAxis)),
         y: hide(y, off(yAxis)),
         y2: hide(y2, spark && !y2Axis),
@@ -206,7 +222,11 @@ export const titleFrom = (
     ? { label: given }
     : { label: name, ...((given === false || !own) && !!name && { title: false as const }) };
 
-export const linear = (a: Formatted<YAxisProps> | undefined, name: string, own = false): Axis =>
+export const linear = (
+  a: Formatted<Omit<YAxisProps, 'ticks'>> | undefined,
+  name: string,
+  own = false,
+): Axis =>
   defined({
     domain: a?.domain ?? 'nice',
     ...titleFrom(a?.label, name, own),
@@ -229,6 +249,12 @@ export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): 
 export const zoneKey = (zone: string | false): string => (zone === false ? `${systemZone()} local` : zone);
 
 export const inZone = (zone: string | false): Zone => (zone === false ? { utc: false } : { timeZone: zone });
+
+/** One x value as its column would read it in the zone: a date, as a Date, ms or ISO text, in ms; NaN for other text. */
+export const dateIn = (v: XValue, zone: string | false): number => {
+  const c = source([{ v }]).column('v', inZone(zone));
+  return c.kind === 'text' ? Number.NaN : c.values[0]!;
+};
 
 export const dates = (a: Formatted<XAxisProps> | undefined, name: string, zone: string | false): Axis => {
   const t = titleFrom(a?.label, name);

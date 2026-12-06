@@ -19,6 +19,8 @@ type AxisProps = {
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it. */
   step?: number;
+  /** Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it. */
+  ticks?: readonly number[];
   /** The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it. @default 'shown' */
@@ -37,6 +39,8 @@ type TurnedAxisProps = AxisProps & {
 export type XAxisProps = TurnedAxisProps & {
   /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it. */
   step?: number;
+  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it. */
+  ticks?: readonly XValue[];
   /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */

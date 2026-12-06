@@ -40,7 +40,7 @@ export type TimeOptions = {
   | { unit?: undefined; every?: undefined }
 );
 
-const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+export const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const S = 1e3;
 const MIN = 6e4;
 const H = 36e5;

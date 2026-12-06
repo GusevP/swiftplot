@@ -17,6 +17,7 @@ const helpers = [
   'sequential',
   'log',
   'time',
+  'ticked',
   'gradient',
   'bin',
   'cumulate',

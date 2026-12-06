@@ -28,6 +28,7 @@ import {
   sizeOf,
   inZone,
   titleFrom,
+  dateIn,
   zoneKey,
   zoneOfX,
   type Shown,
@@ -49,7 +50,6 @@ import {
   topDown,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
-import { source } from './source.js';
 import type {
   Axes,
   Base,
@@ -532,6 +532,9 @@ export function xy(
     const lying = kind === 'bar' && !!p.horizontal;
     if (kind === 'bar' && !lying && p.yAxis?.reverse)
       throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
+    const across = lying ? 'yAxis' : 'xAxis';
+    if (kind === 'bar' && p[across] && p[across].ticks !== undefined)
+      throw new Error(`${name}: ${across}.ticks does not apply to bars' categories`);
     if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
@@ -740,8 +743,7 @@ export function xy(
         return i < 0 ? Number.NaN : i;
       };
       if (typeof v === 'string' && ax.kind === 'text') return bySlot(v, categories);
-      const c = source([{ v }]).column('v', inZone(zone));
-      const at = c.kind === 'text' ? Number.NaN : c.values[0]!;
+      const at = dateIn(v, zone);
       return bars ? bySlot(at, bars.slots) : at;
     };
     const { under, over } = overlays(p, name, theme, y, y2, xAt, banded, lying);

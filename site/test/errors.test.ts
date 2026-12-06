@@ -280,6 +280,20 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'ticks takes a list of finite values': () => ({ yAxis: { ticks: [Number.NaN] } }),
+  'ticks does not apply with': () => ({ yAxis: { ticks: [1], step: 1 } }),
+  'ticks applies to numbers and dates': c =>
+    c === 'scatterChart'
+      ? { y: 't', yAxis: { ticks: [1] } }
+      : c === 'candlestickChart'
+        ? { x: 't', xAxis: { ticks: [1] } }
+        : { xAxis: { ticks: [1] } },
+  "ticks does not apply to bars' categories": () => ({ xAxis: { ticks: [1] } }),
+  "y2Axis.align 'zero' does not apply with ticks": c => ({
+    ...(c === 'comboChart' ? { y2Lines: 'close' } : { y2: 'close', series: undefined }),
+    yAxis: { ticks: [1] },
+    y2Axis: { align: 'zero' },
+  }),
   'takes options Intl.NumberFormat accepts': () => ({ yAxis: { format: { style: 'currency' } } }),
   'format as options does not apply to': c =>
     c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },

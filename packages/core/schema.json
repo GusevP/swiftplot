@@ -256,6 +256,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -438,6 +452,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -1199,6 +1220,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -1498,6 +1526,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -1841,6 +1876,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -2023,6 +2072,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -2682,6 +2738,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -2953,6 +3016,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -3268,6 +3338,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -3450,6 +3534,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -4166,6 +4257,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -4480,6 +4578,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -4873,6 +4978,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -5055,6 +5174,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -5692,6 +5818,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -5983,6 +6116,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -7781,6 +7921,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -8189,6 +8336,20 @@
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
                 },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
@@ -8628,6 +8789,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -8898,6 +9066,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -9080,6 +9262,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -9541,6 +9730,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -9723,6 +9926,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -9927,6 +10137,13 @@
             "step": {
               "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
               "type": "number"
+            },
+            "ticks": {
+              "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
             },
             "format": {
               "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",

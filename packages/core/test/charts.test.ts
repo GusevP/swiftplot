@@ -63,6 +63,7 @@ import type {
 import {
   a11y,
   band,
+  bar,
   bin,
   dots,
   fiveNumbers,
@@ -72,6 +73,7 @@ import {
   plot,
   sequential,
   table as tableOf,
+  ticked,
   time,
   toBlob,
   tooltip,
@@ -17413,3 +17415,252 @@ test.each([
       expect(() => spec({ data, x: 'x', ...fields, maxBarWidth })).not.toThrow();
   },
 );
+
+const ticksOn = (a: Axis | undefined, extent: [number, number] = [0, 100]) =>
+  a!.scale!(a!, () => extent).ticks.map(t => t.value);
+const POINTS = [
+  { at: 2, v: 5, w: 30 },
+  { at: 8, v: 50, w: 70 },
+];
+const NAMED = POINTS.map((p, i) => ({ ...p, t: 'ab'[i]! }));
+
+test('xAxis.ticks in numbers draws exactly them on a scatter, a histogram and lying bars, and yAxis.ticks and y2Axis.ticks on line, bar and combo', () => {
+  const scatter = scatterChart.spec({ data: POINTS, x: 'at', y: 'v', xAxis: { ticks: [8, 2, 5] } });
+  expect(ticksOn(scatter.x, [0, 10])).toEqual([2, 5, 8]);
+  const lying = barChart.spec({
+    data: NAMED,
+    x: 't',
+    y: 'v',
+    horizontal: true,
+    xAxis: { ticks: [0, 25, 50] },
+  });
+  expect(ticksOn(lying.x)).toEqual([0, 25, 50]);
+  const line = lineChart.spec({
+    data: POINTS,
+    x: 'at',
+    y: 'v',
+    y2: 'w',
+    yAxis: { ticks: [10, 40] },
+    y2Axis: { ticks: [65] },
+  });
+  expect([ticksOn(line.y), ticksOn(line.y2)]).toEqual([[10, 40], [65]]);
+  const bars = barChart.spec({ data: NAMED, x: 't', y: 'v', yAxis: { ticks: [0, 50] } });
+  expect(ticksOn(bars.y)).toEqual([0, 50]);
+  const combo = comboChart.spec({
+    data: POINTS,
+    x: 'at',
+    bars: 'v',
+    y2Lines: 'w',
+    yAxis: { ticks: [20] },
+    y2Axis: { ticks: [30, 60] },
+  });
+  expect([ticksOn(combo.y), ticksOn(combo.y2)]).toEqual([[20], [30, 60]]);
+});
+
+test("a histogram's xAxis.ticks at its bin edges draws every one, and its y, a box plot's y and a candlestick's axes take ticks", () => {
+  const values = Array.from({ length: 40 }, (_, i) => (i * 7) % 100);
+  const edges = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  const el = host();
+  histogramChart(el, {
+    ...BOX,
+    width: 200,
+    data: values,
+    bins: 10,
+    xAxis: { ticks: edges },
+    yAxis: { ticks: [3] },
+  });
+  const shown = [...el.querySelectorAll('div')].map(d => d.textContent);
+  for (const e of edges) expect(shown, String(e)).toContain(String(e));
+  const spec = histogramChart.spec({ data: values, xAxis: { ticks: edges }, yAxis: { ticks: [3] } });
+  expect(ticksOn(spec.x)).toEqual(edges);
+  expect(ticksOn(spec.y, [0, 10])).toEqual([3]);
+  const boxes = boxPlotChart.spec({ data: NAMED, x: 't', y: 'v', yAxis: { ticks: [5, 45] } });
+  expect(ticksOn(boxes.y)).toEqual([5, 45]);
+  const prices = [
+    { date: '2026-11-02', open: 1, high: 4, low: 1, close: 3 },
+    { date: '2026-11-04', open: 3, high: 5, low: 2, close: 2 },
+  ];
+  const candles = candlestickChart.spec({
+    data: prices,
+    xAxis: { ticks: ['2026-11-03'] },
+    yAxis: { ticks: [2, 4] },
+  });
+  const day = Date.UTC(2026, 10, 3);
+  expect(ticksOn(candles.x, [day - 864e5, day + 864e5])).toEqual([day]);
+  expect(ticksOn(candles.y, [0, 5])).toEqual([2, 4]);
+});
+
+test("xAxis.ticks in dates takes a Date, ms and ISO text, read in xAxis.timeZone, and yAxis.ticks takes a log scale's real values", () => {
+  const rows = days(5, i => ({ v: 10 ** i }));
+  const at = (d: number) => Date.UTC(2024, 0, d);
+  const spec = (xAxis: object) =>
+    lineChart.spec({ data: rows, xAxis: { ...xAxis, ticks: [new Date(at(2)), at(3), '2024-01-04'] } });
+  expect(ticksOn(spec({}).x, [at(1), at(5)])).toEqual([at(2), at(3), at(4)]);
+  const paris = spec({ timeZone: 'Europe/Paris' }).x;
+  expect(ticksOn(paris, [at(1), at(5)])).toEqual([at(2), at(3), at(4) - 36e5]);
+  const logged = lineChart.spec({ data: rows, yAxis: { scale: 'log', ticks: [1, 100, 3] } });
+  expect(ticksOn(logged.y, [0, 4])).toEqual([0, Math.log10(3), 2]);
+  const second = comboChart.spec({
+    data: rows.map(r => ({ ...r, w: r.v })),
+    lines: 'v',
+    y2Lines: 'w',
+    y2Axis: { scale: 'log', ticks: [1000] },
+  });
+  expect(ticksOn(second.y2, [0, 4])).toEqual([3]);
+});
+
+test('ticks on an axis: an equal copy on re-render sends nothing and a new list redraws', () => {
+  const props = () =>
+    ({ data: POINTS, x: 'at', y: 'v', xAxis: { ticks: [2, 8] }, yAxis: { ticks: [10] } }) as const;
+  const el = host();
+  const c = lineChart(el, { ...BOX, ...props() });
+  const update = vi.spyOn(c.chart, 'update');
+  c.update(props());
+  expect(update).not.toHaveBeenCalled();
+  c.update({ xAxis: { ticks: [5] } });
+  expect(keysOf(update)).toEqual([['x']]);
+});
+
+test("ticks throw where the axis is text, on bars' categories, beside y2Axis.align 'zero', and as ticked() does, at build and on update", () => {
+  const texts = [
+    [
+      () => lineChart.spec({ data: NAMED, x: 't', y: 'v', xAxis: { ticks: [1] } }),
+      'lineChart: xAxis.ticks applies to numbers and dates',
+    ],
+    [
+      () => comboChart.spec({ data: NAMED, x: 't', lines: 'v', xAxis: { ticks: [1] } }),
+      'comboChart: xAxis.ticks applies to numbers and dates',
+    ],
+    [
+      () => scatterChart.spec({ data: NAMED, x: 'at', y: 't', yAxis: { ticks: [1] } }),
+      'scatterChart: yAxis.ticks applies to numbers and dates',
+    ],
+    [
+      () =>
+        heatmapChart.spec({
+          data: [{ t: 'a', u: 'b', v: 1 }],
+          x: 't',
+          y: 'u',
+          value: 'v',
+          xAxis: { ticks: [1] },
+        } as never),
+      'heatmapChart: xAxis.ticks applies to numbers and dates',
+    ],
+    [
+      () => boxPlotChart.spec({ data: NAMED, x: 't', y: 'v', xAxis: { ticks: [1] } } as never),
+      'boxPlotChart: xAxis.ticks applies to numbers and dates',
+    ],
+    [
+      () => barChart.spec({ data: POINTS, x: 'at', y: 'v', xAxis: { ticks: [2] } }),
+      "barChart: xAxis.ticks does not apply to bars' categories",
+    ],
+    [
+      () => barChart.spec({ xAxis: { ticks: [2] } }),
+      "barChart: xAxis.ticks does not apply to bars' categories",
+    ],
+    [
+      () => barChart.spec({ data: NAMED, x: 't', y: 'v', horizontal: true, yAxis: { ticks: [0] } }),
+      "barChart: yAxis.ticks does not apply to bars' categories",
+    ],
+    [
+      () => barChart.spec({ horizontal: true, yAxis: { ticks: [0] } }),
+      "barChart: yAxis.ticks does not apply to bars' categories",
+    ],
+    [
+      () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: [NaN] } }),
+      'lineChart: yAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => lineChart.spec({ yAxis: { ticks: [1, Infinity] } }),
+      'lineChart: yAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: 5 as never } }),
+      'lineChart: yAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { scale: 'log', ticks: [0] } }),
+      'lineChart: yAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => lineChart.spec({ data: days(2, i => ({ v: i })), xAxis: { ticks: ['soon'] } }),
+      'lineChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', xAxis: { ticks: [1], step: 2 } }),
+      'lineChart: xAxis.ticks does not apply with step',
+    ],
+    [
+      () => lineChart.spec({ data: days(2, i => ({ v: i })), xAxis: { ticks: [0], unit: 'day' } }),
+      'lineChart: xAxis.ticks does not apply with unit',
+    ],
+    [
+      () =>
+        lineChart.spec({
+          data: POINTS,
+          x: 'at',
+          y: 'v',
+          y2: 'w',
+          yAxis: { ticks: [1] },
+          y2Axis: { align: 'zero' },
+        }),
+      "lineChart: y2Axis.align 'zero' does not apply with ticks",
+    ],
+    [
+      () =>
+        comboChart.spec({
+          data: POINTS,
+          x: 'at',
+          lines: 'v',
+          y2Lines: 'w',
+          y2Axis: { align: 'zero', ticks: [1] },
+        }),
+      "comboChart: y2Axis.align 'zero' does not apply with ticks",
+    ],
+  ] as const;
+  for (const [made, message] of texts) expect(made, message).toThrow(message);
+  expect(() =>
+    lineChart.spec({
+      data: POINTS,
+      x: 'at',
+      y: 'v',
+      y2: 'w',
+      xAxis: { ticks: [1] },
+      y2Axis: { align: 'zero' },
+    }),
+  ).not.toThrow();
+  expect(() =>
+    lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: [1] }, y2Axis: { align: 'zero' } }),
+  ).not.toThrow();
+
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: POINTS, x: 'at', y: 'v', y2: 'w', y2Axis: { align: 'zero' } });
+  const before = drawn(el);
+  expect(() => c.update({ yAxis: { ticks: [1] } })).toThrow(
+    "lineChart: y2Axis.align 'zero' does not apply with ticks",
+  );
+  expect(() => c.update({ y2Axis: { align: 'zero', ticks: [1] } })).toThrow(
+    "lineChart: y2Axis.align 'zero' does not apply with ticks",
+  );
+  expect(() => c.update({ xAxis: { ticks: [Number.NaN] } })).toThrow(
+    'lineChart: xAxis.ticks takes a list of finite values',
+  );
+  const bars = barChart(host(), { ...BOX, data: NAMED, x: 't', y: 'v' });
+  expect(() => bars.update({ xAxis: { ticks: [0] } })).toThrow(
+    "barChart: xAxis.ticks does not apply to bars' categories",
+  );
+  expect(drawn(el)).toBe(before);
+});
+
+test('mount takes a ticked() axis and a bar() with maxWidth, and draws them', () => {
+  const el = host();
+  mount(el, {
+    ...SIZE,
+    x: ticked({ domain: [-0.5, 0.5], label: '' }, [-0.25, 0.25]),
+    y: { domain: [0, 1], label: '', hidden: true },
+    marks: [bar({ x1: [-0.4], x2: [0.4], y: [1], color: RED, maxWidth: 40 })],
+  });
+  expect(runOf(el, 25)).toEqual([30, 70]);
+  const labels = [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
+  expect(labels).toEqual(expect.arrayContaining(['-0.25', '0.25']));
+});

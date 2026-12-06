@@ -41,6 +41,7 @@ import {
   stack,
   sunburst,
   table,
+  ticked,
   ticks,
   time,
   toBlob,
@@ -21289,4 +21290,210 @@ test('maxWidth takes 0 or more: a negative, infinite or NaN one, or a string, th
     }
   for (const maxWidth of [0, 0.5, 1e9])
     expect(() => bar({ x: [0], y: [1], color: RED, maxWidth })).not.toThrow();
+});
+
+const tickedAt = (axis: Axis, extent: [number, number], locale?: string) =>
+  axis.scale!(axis, () => extent, undefined, undefined, locale).ticks;
+const ruled = line({ x: [21, 63], y: [0.2, 0.8], color: RED });
+
+test('ticked() draws exactly its ticks and grid lines, in any order and once each, with the bounds the axis has without it', () => {
+  const axis: Axis = { label: '', domain: 'nice' };
+  const plain = laidOut({ x: axis, marks: [ruled] }).layout().x!;
+  const { el, layout } = laidOut({
+    x: ticked(axis, [65, 40, 20, 30, 40, 99]),
+    grid: 'x',
+    marks: [ruled],
+  });
+  const shown = layout().x!;
+  expect(shown.domain).toEqual(plain.domain);
+  expect(shown.domain).toEqual([20, 65]);
+  expect(shown.ticks).toEqual([
+    { value: 20, label: '20' },
+    { value: 30, label: '30' },
+    { value: 40, label: '40' },
+    { value: 65, label: '65' },
+  ]);
+  expect(textOf(el, '99')).toBeUndefined();
+  const xPx = layout().xPx!;
+  expect(pixel(el, Math.round(xPx(30)), 5)[3]).toBeGreaterThan(0);
+  expect(pixel(el, Math.round(xPx(35)), 5)[3]).toBe(0);
+  expect(pixel(el, Math.round(xPx(25)), 5)[3]).toBe(0);
+});
+
+test('ticked() draws eleven touching labels where step thins them, and an empty list draws none', () => {
+  const values = Array.from({ length: 11 }, (_, i) => i);
+  const drawn = (x: Axis) => {
+    const el = host();
+    plot(el, { ...frame, width: 200, margin: undefined, x, y: { ...frame.y, hidden: true }, marks: [] });
+    return values.filter(v => textOf(el, String(v))).length;
+  };
+  expect(drawn({ domain: [0, 10], label: '', step: 1 })).toBeLessThan(11);
+  expect(drawn(ticked({ domain: [0, 10], label: '' }, values))).toBe(11);
+  expect(drawn(ticked({ domain: [0, 10], label: '' }, []))).toBe(0);
+});
+
+test('ticked() in a zoom window draws only the ticks inside it, on x, y and y2, a reversed y too', () => {
+  const list = [0, 2, 4, 6, 8, 10];
+  const { layout } = laidOut({
+    x: ticked({ domain: [0, 10], label: '' }, list),
+    y: ticked({ domain: [10, 0], label: '' }, list),
+    y2: ticked({ domain: [0, 10], label: '' }, [5]),
+    view: { x: [2, 6], y: [3, 9] },
+  });
+  const values = (a?: Layout['x']) => a!.ticks.map(t => t.value);
+  expect(values(layout().x)).toEqual([2, 4, 6]);
+  expect(values(layout().y)).toEqual([8, 6, 4]);
+  expect(values(layout().y2)).toEqual([5]);
+});
+
+test('ticked() labels by format, turns with rotate and draws nothing hidden', () => {
+  const el = host();
+  const x = ticked({ domain: [0, 10], label: '', format: v => `${v}%`, rotate: 45 }, [3, 7]);
+  plot(el, { ...frame, width: 200, margin: undefined, x, marks: [] });
+  expect(textOf(el, '3%').style.transform).toContain('rotate(45deg)');
+  expect(textOf(el, '7')).toBeUndefined();
+  const hidden = laidOut({ x: { ...x, hidden: true } });
+  expect(hidden.layout().x!.ticks).toEqual([]);
+  expect(textOf(hidden.el, '3%')).toBeUndefined();
+});
+
+test('ticked(log()) puts real values at their logarithms with real labels, and refuses one at or below zero', () => {
+  const axis = ticked(log({ label: '', domain: [1, 100] }), [30, 1, 3, 10, 1000]);
+  expect(tickedAt(axis, [1, 100])).toEqual([
+    { value: 0, label: '1' },
+    { value: Math.log10(3), label: '3' },
+    { value: 1, label: '10' },
+    { value: Math.log10(30), label: '30' },
+  ]);
+  expect(axis.col([100])).toEqual([2]);
+  for (const v of [0, -1])
+    expect(() => ticked(log({ label: '' }), [1, v])).toThrow('ticked() takes a list of finite values');
+});
+
+test("ticked(time()) writes dates with no time at midnights in the axis' zone, the time when one is off it, the locale's text and format", () => {
+  const day = Date.UTC(2026, 0, 1);
+  const utc = ticked(time({ label: '' }), [day, Date.UTC(2026, 1, 1)]);
+  expect(tickedAt(utc, [day, Date.UTC(2026, 2, 1)]).map(t => t.label)).toEqual([
+    'Jan 1, 2026',
+    'Feb 1, 2026',
+  ]);
+  const timed = ticked(time({ label: '' }), [day, day + 13.5 * 36e5]);
+  expect(tickedAt(timed, [day, day + 864e5]).map(t => t.label)).toEqual([
+    'Jan 1, 2026 00:00',
+    'Jan 1, 2026 13:30',
+  ]);
+  const paris = Date.UTC(2025, 11, 31, 23);
+  const zoned = ticked(time({ label: '', timeZone: 'Europe/Paris' }), [paris]);
+  expect(tickedAt(zoned, [paris, paris + 864e5]).map(t => t.label)).toEqual(['Jan 1, 2026']);
+  const off = ticked(time({ label: '', timeZone: 'Europe/Paris' }), [day]);
+  expect(tickedAt(off, [day, day + 864e5]).map(t => t.label)).toEqual(['Jan 1, 2026 01:00']);
+  const second = ticked(time({ label: '' }), [day, day + 61e3]);
+  expect(tickedAt(second, [day, day + 864e5]).map(t => t.label)).toEqual([
+    'Jan 1, 2026 00:00:00',
+    'Jan 1, 2026 00:01:01',
+  ]);
+  const local = new Date(2026, 0, 1).getTime();
+  const system = ticked(time({ label: '', utc: false }), [local]);
+  expect(tickedAt(system, [local, local + 864e5]).map(t => t.label)).toEqual(['Jan 1, 2026']);
+  const de = new Intl.DateTimeFormat('de', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  expect(tickedAt(utc, [day, Date.UTC(2026, 2, 1)], 'de').map(t => t.label)).toEqual([
+    de.format(day),
+    de.format(Date.UTC(2026, 1, 1)),
+  ]);
+  const iso = (v: number) => new Date(v).toISOString().slice(0, 10);
+  const formatted = ticked(time({ label: '', format: iso }), [day]);
+  expect(tickedAt(formatted, [day, day + 864e5]).map(t => t.label)).toEqual(['2026-01-01']);
+});
+
+test('ticked() of a ticked axis draws its own list alone and does not recurse', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  const twice = ticked(ticked(axis, [1]), [2]);
+  expect(tickedAt(twice, [0, 10])).toEqual([{ value: 2, label: '2' }]);
+  expect(twice.scale === ticked(axis, [2]).scale).toBe(true);
+});
+
+test('ticked() gives its ticks from the low end of the axis to the high, on a reversed domain and a log of a base below 1 too', () => {
+  const values = (a: Axis, extent: [number, number]) => tickedAt(a, extent).map(t => t.label);
+  expect(values(ticked({ domain: [10, 0], label: '' }, [2, 8, 5]), [0, 1])).toEqual(['8', '5', '2']);
+  expect(values(ticked(log({ label: '', base: 0.5, domain: [1, 8] }), [2, 4]), [0, 1])).toEqual(['2', '4']);
+});
+
+test("ticked() leaves out an x label that would run past the chart's edge, with its tick mark and grid line drawn", () => {
+  const long = (v: number) => (v === 9.5 ? 'a long end label' : String(v));
+  const x = ticked({ domain: [0, 10], label: '', format: long }, [4, 9.5]);
+  const { el, layout } = laidOut({ x, grid: 'x', view: { x: [2, 10] } });
+  expect(layout().x!.ticks.map(t => t.value)).toEqual([4, 9.5]);
+  expect(textOf(el, '4')).toBeDefined();
+  expect(textOf(el, 'a long end label')).toBeUndefined();
+  expect(pixel(el, Math.round(layout().xPx!(9.5)), 5)[3]).toBeGreaterThan(0);
+});
+
+test('ticked() on a half-open domain builds and updates, as the probe of plot() calls it with no room or number text', () => {
+  const axis = (list: number[]) => ticked({ domain: [0, 'nice'], label: '' }, list);
+  const { chart, layout } = laidOut({ y: axis([1, 2]), marks: [flat(3.2)] });
+  expect(layout().y!.domain).toEqual([0, 3.5]);
+  expect(layout().y!.ticks.map(t => t.value)).toEqual([1, 2]);
+  chart.update({ y: axis([3]) });
+  expect(layout().y!.ticks.map(t => t.value)).toEqual([3]);
+});
+
+test('ticked(): an equal copy of the list sends nothing, and a new list redraws the axis without preparing the marks', () => {
+  let prepares = 0;
+  let paints = 0;
+  const mark: Mark = {
+    type: 'counted',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => (prepares++, { paint: () => paints++ }),
+  };
+  const el = host();
+  const x = (list: number[]) => ticked({ domain: [0, 10], label: '' }, list);
+  const chart = plot(el, { ...frame, width: 200, x: x([2, 4]), marks: [mark] });
+  [prepares, paints] = [0, 0];
+  chart.update({ x: x([4, 2, 4]) });
+  expect([prepares, paints]).toEqual([0, 0]);
+  chart.update({ x: x([5]) });
+  expect(prepares).toBe(0);
+  expect(textOf(el, '5')).toBeDefined();
+  expect(textOf(el, '2')).toBeUndefined();
+});
+
+test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's throw at build and on update", () => {
+  const nice: Axis = { domain: 'nice', label: '' };
+  const aligned = { ...nice, align: 'zero' as const };
+  const marks = [flat(0.5)];
+  expect(() =>
+    plot(host(), { ...frame, x: ticked(frame.x, [1]), y: nice, y2: aligned, marks }),
+  ).not.toThrow();
+  expect(() => plot(host(), { ...frame, y: ticked(nice, [1]), y2: aligned, marks })).toThrow(
+    /^y2\.align 'zero' needs a linear y,/,
+  );
+  expect(() =>
+    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: 'zero' }, marks }),
+  ).toThrow(/^y2\.align 'zero' needs a linear y2,/);
+  const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
+  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align 'zero' needs a linear y,/);
+});
+
+test('ticked() takes a list of finite values, no step, unit or every, and no categories', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  const list = 'ticked() takes a list of finite values';
+  for (const bad of [1, '1', null, [1, NaN], [Infinity], [1, '2'], Array(2)])
+    expect(() => ticked(axis, bad as never), String(bad)).toThrow(list);
+  expect(() => ticked({ ...axis, step: 1 }, [1])).toThrow('ticked() does not apply with step');
+  expect(() => ticked(time({ label: '', unit: 'day' }), [1])).toThrow('ticked() does not apply with unit');
+  expect(() => ticked({ ...time({ label: '' }), every: 2 }, [1])).toThrow(
+    'ticked() does not apply with every',
+  );
+  expect(() => ticked(band({ label: '', categories: ['a'] }), [0])).toThrow(
+    'ticked() does not apply to categories',
+  );
 });

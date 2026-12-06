@@ -46,6 +46,7 @@ deepStrictEqual(
     'stack',
     'sunburst',
     'table',
+    'ticked',
     'ticks',
     'time',
     'toBlob',

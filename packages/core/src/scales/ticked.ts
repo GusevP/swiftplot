@@ -1,0 +1,79 @@
+import { dateText, type Locale } from '../text.js';
+import type { Axis, Resolved, Room, Span } from '../types.js';
+import { calendar } from '../zone.js';
+import { resolve as bare } from './bare.js';
+import { MONTHS, type TimeAxis } from './time.js';
+
+type Scale = NonNullable<Axis['scale']>;
+type Ticked = Axis & { tickList: string; wrapped: Scale };
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function dates(axis: TimeAxis, values: number[], locale: Locale): (t: number) => string {
+  const clock = calendar(axis.timeZone ?? axis.utc);
+  const timed = values.some(t => clock.fields(t).slice(3, 6).some(Boolean));
+  const seconds = values.some(t => clock.fields(t)[5]);
+  if (locale !== undefined)
+    return dateText(locale, clock, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      ...(timed && { hour: 'numeric', minute: '2-digit' }),
+      ...(seconds && { second: '2-digit' }),
+    });
+  return t => {
+    const [y, mo, d, h, mi, s] = clock.fields(t);
+    const time = timed ? ` ${pad(h!)}:${pad(mi!)}${seconds ? `:${pad(s!)}` : ''}` : '';
+    return `${MONTHS[mo!]} ${d}, ${y}${time}`;
+  };
+}
+
+function resolve(
+  axis: Axis,
+  extent: () => Span,
+  room?: Room,
+  number?: (v: number) => string,
+  locale?: Locale,
+): Resolved {
+  const { tickList, wrapped } = axis as Ticked;
+  const { lo, hi } = wrapped(axis, extent, room, number, locale);
+  const values = tickList ? tickList.split(',').map(Number) : [];
+  const format =
+    axis.format ?? ('utc' in axis ? dates(axis as TimeAxis, values, locale) : (number ?? String));
+  const [a, b] = lo <= hi ? [lo, hi] : [hi, lo];
+  const ticks = [];
+  for (const v of values) {
+    const at = axis.to ? axis.to(v, axis) : v;
+    if (at >= a && at <= b) ticks.push({ value: at, label: format(v) });
+  }
+  return { lo, hi, ticks: ticks.sort((p, q) => (lo <= hi ? p.value - q.value : q.value - p.value)) };
+}
+
+/** ticked(), its throws starting with `who`, as an easy chart names its prop. */
+export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly number[]): A {
+  if ('categories' in axis) throw new Error(`${who} does not apply to categories`);
+  for (const k of ['step', 'unit', 'every'])
+    if ((axis as Record<string, unknown>)[k] !== undefined)
+      throw new Error(`${who} does not apply with ${k}`);
+  const finite = (v: unknown) =>
+    Number.isFinite(v) && (!axis.to || Number.isFinite(axis.to(v as number, axis)));
+  if (!Array.isArray(list) || Array.from(list, finite).includes(false))
+    throw new Error(`${who} takes a list of finite values`);
+  return {
+    ...axis,
+    tickList: [...new Set(list)].sort((p, q) => p - q).join(),
+    // oxlint-disable-next-line typescript/unbound-method -- a scale is given its axis as an argument and reads no this
+    wrapped: axis.scale === resolve ? (axis as unknown as Ticked).wrapped : (axis.scale ?? bare),
+    scale: resolve,
+  };
+}
+
+/**
+ * The axis given, ticked at exactly these values: every one inside its domain is drawn and none is thinned,
+ * and the domain is the axis' own. Labels are its `format`, else the chart's text for a number, else on
+ * `time()` a date, with the time of day when a tick is off midnight in its zone.
+ * @param axis A linear axis, or one of `log()` or `time()`; not `band()`, nor an axis with `step`, `unit` or `every`.
+ * @param list Finite values in any order, real values on `log()` (above zero) and ms on `time()`.
+ */
+export const ticked = <A extends Axis>(axis: A, list: readonly number[]): A =>
+  tickedAs('ticked()', axis, list);

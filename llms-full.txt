@@ -383,6 +383,11 @@ the fields with their kinds and says which prop to pass.
 | line, scatter, combo | `step does not apply to a log scale` | `step` with `scale: 'log'` | leave out `step` |
 | line, scatter, combo | `domain must be above zero and finite on a log scale` | a `domain` that reaches zero or below, or is not finite | pass two finite numbers above zero |
 | line, scatter, combo | `y2Axis.align 'zero' does not apply to a log` | `align: 'zero'` with a log `yAxis` or `y2Axis` | leave out `align` or the log scale |
+| line, area, bar, scatter, combo, candlestick, histogram, box plot | `ticks takes a list of finite values` | an `xAxis.ticks`, `yAxis.ticks` or `y2Axis.ticks` that is not a list, or holds a value that is not a finite number (a date, in ms or as ISO text, on dates), or one at or below zero on a log scale, with rows or without | pass a list of finite numbers, or of dates on an axis of dates |
+| line, area, bar, scatter, combo, candlestick, histogram, box plot | `ticks does not apply with` | `ticks` with `step` on the same axis, or with `xAxis.unit` | leave out one |
+| line, area, scatter, combo, candlestick, box plot, heatmap | `ticks applies to numbers and dates` | `ticks` on an axis of text: a text `x` or `y`, or the categories of a box plot or a heatmap | leave `ticks` out |
+| bar | `ticks does not apply to bars' categories` | `xAxis.ticks` on upright bars, or `yAxis.ticks` on lying ones, whose categories are each labelled, with rows or without | leave `ticks` out, or give it to the value axis |
+| line, area, bar, scatter, combo | `y2Axis.align 'zero' does not apply with ticks` | `align: 'zero'` with `yAxis.ticks` or `y2Axis.ticks` | leave out `align` or the ticks |
 | line, area, bar, scatter, combo, candlestick | `domain with one open end does not apply to` | a `domain` such as `[0, 'nice']` on text, dates, bars or a log scale | pass two numbers, or `'nice'` or `'data'` |
 | scatter | `errorBars along y do not apply to a text y`, `yAxis.scale 'log' does not apply to a text y`, `y2Axis.align 'zero' does not apply to a text y` | a text `y` | leave the prop out |
 | scatter | `errorBars along x need an x of numbers` | error bars lying down, by `axis: 'x'` or a text `y`, with an x of text or dates | name a number field as `x` |
