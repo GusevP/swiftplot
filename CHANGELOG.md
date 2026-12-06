@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-06
+
 ### Behaviour that changes
 
 - A tooltip row is written in the theme's text colour after a small swatch of its series' colour, where the row's text was in that colour, so a pale series such as `#fde68a` stays readable on the box. The text is the same string; the title line of an x-mode tooltip has no swatch. The swatch is the colour as given, outlined in the theme's `border`, hidden from screen readers and kept in forced-colours mode.
