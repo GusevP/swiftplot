@@ -16904,6 +16904,27 @@ test("lineWidth reaches compare's earlier series, and a sparkline keeps its plot
     ['v', 4],
     ['previous', 4],
   ]);
+  const compared = host();
+  const was = lineChart(compared, {
+    ...DOTTED,
+    data: days(4, i => ({ v: i < 2 ? 1 : 3 })),
+    x: 'date',
+    y: 'v',
+    compare: { days: 2 },
+    colors: { v: RED, previous: BLUE },
+    dash: [1000, 1],
+    yAxis: { domain: [0, 4] },
+    lineWidth: 1,
+  });
+  const previous = () => inkDown(compared, 90, 50, 100);
+  expect(previous()).toBeCloseTo(1, 0);
+  was.update({ lineWidth: 4 });
+  expect(previous()).toBeCloseTo(4, 0);
+  const tile = host();
+  const spark = lineChart(tile, { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, lineWidth: 1 });
+  expect(inkDown(tile, 40)).toBeCloseTo(1, 0);
+  spark.update({ lineWidth: 4 });
+  expect(inkDown(tile, 40)).toBeGreaterThan(3.5);
   const onLayout = vi.fn<(layout: Layout) => void>();
   const c = lineChart(host(), {
     ...TILE,
