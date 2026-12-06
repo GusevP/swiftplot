@@ -17506,6 +17506,9 @@ test("xAxis.ticks in dates takes a Date, ms and ISO text, read in xAxis.timeZone
     String(at(4) - 36e5),
   );
   expect(listed(candlestickChart.spec({ data: [], xAxis: { ticks: ['2024-01-02'] } }).x)).toBe(String(at(2)));
+  const lying = { data: NAMED, x: 't', y: 'v', horizontal: true } as const;
+  expect(listed(barChart.spec({ ...lying, xAxis: { ticks: [0, 2] } }).x)).toBe('0,2');
+  expect(listed(barChart.spec({ horizontal: true, xAxis: { ticks: [-1, 0.5] } }).x)).toBe('-1,0.5');
   const logged = lineChart.spec({ data: rows, yAxis: { scale: 'log', ticks: [1, 100, 3] } });
   expect(ticksOn(logged.y, [0, 4])).toEqual([0, Math.log10(3), 2]);
   const second = comboChart.spec({
@@ -17593,6 +17596,14 @@ test("ticks throw where the axis is text, on bars' categories, beside y2Axis.ali
     [
       () => lineChart.spec({ data: days(2, i => ({ v: i })), xAxis: { ticks: ['soon'] } }),
       'lineChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => barChart.spec({ data: NAMED, x: 't', y: 'v', horizontal: true, xAxis: { ticks: [new Date(0)] } }),
+      'barChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => barChart.spec({ horizontal: true, xAxis: { ticks: ['2024-01-02'] } }),
+      'barChart: xAxis.ticks takes a list of finite values',
     ],
     [
       () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', xAxis: { ticks: [1], step: 2 } }),
