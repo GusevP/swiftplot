@@ -441,7 +441,6 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     boxed: () => Float64Array,
     strength: Strength,
   ): Pick<Prepared, 'hit' | 'row' | 'labels'> => {
-    const at = fitted(view);
     return {
       labels: said && labelled(view, boxed(), strength),
       hit(px, py, max) {
@@ -453,14 +452,14 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         for (let i = n - 1; i >= 0; i--) {
           const j = i * 4;
           if (x >= box[j]! && y >= box[j + 1]! && x < box[j + 2]! && y < box[j + 3]!)
-            return report(i, max, at);
+            return report(i, max, fitted(view));
         }
         return null;
       },
       row(i) {
         const box = boxed();
         const spot = inside(view, box[i * 4]!, box[i * 4 + 1]!, box[i * 4 + 2]!, box[i * 4 + 3]!);
-        return spot && { ...report(i, 0, at), ...spot };
+        return spot && { ...report(i, 0, fitted(view)), ...spot };
       },
     };
   };

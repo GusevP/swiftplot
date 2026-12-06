@@ -21284,6 +21284,25 @@ test.each([
   upload.mockRestore();
 });
 
+test('a WebGL zoom under a binding cap cuts no columns until a hit asks for one', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = windowed({
+    ...frame,
+    x: bare([-2, 2]),
+    marks: [bar({ x: padded(0), y: padded(1), dodge: 'd', color: RED, maxWidth: 40 })],
+    onHover,
+  });
+  const n = padded(0).length;
+  const from = vi.spyOn(Float64Array, 'from');
+  const cuts = () => from.mock.calls.filter(([c]) => (c as unknown as Float64Array).length === n).length;
+  chart.update({ view: { x: [-0.1, 0.1] } });
+  chart.update({ view: { x: [-0.15, 0.1] } });
+  expect([runOf(el, 50, 1), cuts()]).toEqual([[40, 80], 0]);
+  hover(el, 60, 50);
+  expect([onHover.mock.lastCall![0]?.hit, cuts()]).toMatchObject([{ row: 0, x: 0 }, 2]);
+  from.mockRestore();
+});
+
 test('maxWidth takes 0 or more: a negative, infinite or NaN one, or a string, throws, on a dodge and alone', () => {
   for (const maxWidth of [-1, Number.NaN, Infinity, -Infinity, '2'])
     for (const o of [

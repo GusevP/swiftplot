@@ -16,6 +16,10 @@
 - `ticked(axis, list)` from `swiftplot`: a linear, `log()` or `time()` axis with a tick at each value of `list` inside the domain, and its grid line, none thinned, the domain not widened; values as they are on a log axis, ms on `time()`. Labels are the axis' `format`, else its numbers in the chart's text, else on `time()` a date, with the time of day on every label when any tick drawn is off midnight in its zone. An x label that would run past the chart's edge is still left out. It throws `ticked() takes a list of finite values`, `ticked() does not apply with step` (`unit`, `every`) and `ticked() does not apply to categories`, and on y or y2 with `y2.align: 'zero'` the core's `y2.align 'zero' needs a linear` throw. On the easy charts it is `ticks` on `xAxis`, `yAxis` and `y2Axis`, dates given as a rule's `x` takes them; on text it throws `xAxis.ticks applies to numbers and dates`, on bars' categories `xAxis.ticks does not apply to bars' categories` (`yAxis.ticks` lying), and with `y2Axis.align: 'zero'` `y2Axis.align 'zero' does not apply with ticks`.
 - `plot-line`, the gzip of `plot()` and `line()`, is held by CI at its 0.11.0 bytes, 19,751: a change may lower it and none may raise it (CONTRIBUTING.md).
 
+### Fixed
+
+- On WebGL, a bar no wider than its `gap` keeps a device pixel, as on the canvas, where it vanished: a thin histogram bin, or a bar zoomed out to a pixel.
+
 ### Docs
 
 - Examples: Grouped and stacked bars has Colour by category, which switches to long rows with `series`, and Max width switches; Line across gaps has Points and Line width, and its sensor lost a seventh reading, so one reading stands alone between two gaps; Two y axes has a rule on the second axis; Histogram has Ticks at the bin edges; the strip plot of Marks and plot() has a Tick list, `ticked()` in its code. The guides state the rule for a colour per bar and its legend swatch once, in Themes and colours, linked from the `barChart` reference, and Marks and plot() covers `points`, `lineWidth`, `{ y2 }` rules and zones, `maxBarWidth` with the factor for an app that places its own nodes on capped dodged bars, and tick lists.
