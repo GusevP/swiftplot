@@ -21129,15 +21129,9 @@ test.each([
 
 test('a bar morphs between two caps on the canvas, and past MORPH_MAX or on WebGL the cross-fade ends on the capped bar', () => {
   fakeClock();
-  const at = (maxWidth: number, n = 1) =>
-    bar({
-      key: 'a',
-      x: n > 1 ? padded(0) : [0],
-      y: n > 1 ? padded(1) : [1],
-      dodge: 'd',
-      color: RED,
-      maxWidth,
-    });
+  const col = (v: number, n: number) => Object.assign(new Float64Array(n).fill(NaN), [v]);
+  const at = (maxWidth: number, n: number) =>
+    bar({ key: 'a', x: col(0, n), y: col(1, n), dodge: 'd', color: RED, maxWidth });
   const moving = (n: number) => {
     const el = host();
     const chart = plot(el, { ...CATEGORY, marks: [at(20, n)], use: [animate({ duration: 600 })] });
@@ -21146,15 +21140,40 @@ test('a bar morphs between two caps on the canvas, and past MORPH_MAX or on WebG
     vi.advanceTimersByTime(150);
     return el;
   };
-  const el = moving(1);
-  const [l, r] = runOf(el, 50);
-  expect([l! > 20 && l! < 40, r! > 60 && r! < 80]).toEqual([true, true]);
-  vi.advanceTimersByTime(700);
-  expect(runOf(el, 50)).toEqual([20, 80]);
-  const gl = moving(2);
-  expect(gl.querySelectorAll('canvas')).toHaveLength(2);
-  vi.advanceTimersByTime(700);
-  expect(runOf(gl, 50, 1)).toEqual([20, 80]);
+  for (const n of [1, 2_000]) {
+    const el = moving(n);
+    const [l, r] = runOf(el, 50);
+    expect([l! > 20 && l! < 40, r! > 60 && r! < 80]).toEqual([true, true]);
+    vi.advanceTimersByTime(700);
+    expect(runOf(el, 50)).toEqual([20, 80]);
+  }
+  for (const [n, nth] of [
+    [2_001, 0],
+    [10_000, 1],
+  ] as const) {
+    const el = moving(n);
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    vi.advanceTimersByTime(700);
+    expect(runOf(el, 50, nth)).toEqual([20, 80]);
+  }
+});
+
+test('a capped bar shared by two WebGL plots of different widths repaints the first where its hit is', () => {
+  const shared = bar({ x1: padded(1, 6), x2: padded(4, 9), y: padded(1, 1), color: BLUE, maxWidth: 20 });
+  const [el, wide] = [host(), host()];
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  plot(el, {
+    ...frame,
+    dim: 0.2,
+    marks: [shared],
+    onHover,
+    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+  });
+  plot(wide, { ...frame, width: 200, marks: [shared] });
+  expect(runOf(wide, 50, 1, bluish)).toEqual([40, 60]);
+  hover(el, 16, 50);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0 });
+  expect([runOf(el, 50, 1, bluish), pixel(el, 75, 50, 1)[3]]).toEqual([[15, 35], 51]);
 });
 
 test('bar() marks of one dodge or stack with different caps all take the least, also after one is hidden', () => {

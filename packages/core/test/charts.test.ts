@@ -17258,44 +17258,53 @@ test.each([false, true])(
   },
 );
 
-test('barChart maxBarWidth caps the bars and their error bars on WebGL, the hit too', () => {
-  const data = Array.from({ length: 4_000 }, (_, i) => CAPPED_SPREAD.map(r => ({ ...r, q: 'c' + i }))).flat();
-  const onHover = vi.fn();
-  const el = host();
-  const c = barChart(el, {
-    data,
-    y: 'v',
-    series: 's',
-    x: 'q',
-    errorBars: { ...SPREAD, width: 2 },
-    ...BOX,
-    legend: false,
-    theme: { ...light, text: PURE },
-    colors: [RED, BLUE],
-    yAxis: { domain: [0, 10] },
-    maxBarWidth: 20,
-    onHover,
-  });
-  c.update({ view: { x: [-0.5, 0.5] } });
-  expect(el.querySelectorAll('canvas')).toHaveLength(2);
-  expect([runOf(el, 90, 1, reddish), runOf(el, 90, 1, bluish)]).toEqual([
-    [30, 50],
-    [50, 70],
-  ]);
-  const green = (x: number) => near(pixel(el, x, 25, 1), [...rgb(PURE), 255]);
-  expect([30, 35, 40, 45, 55, 60, 65, 70].map(green)).toEqual([
-    false,
-    false,
-    true,
-    false,
-    false,
-    true,
-    false,
-    false,
-  ]);
-  hover(el, 60, 25);
-  expect(lastHit(onHover)).toMatchObject({ row: 0, mark: { type: 'errorBars' } });
-});
+test.each([false, true])(
+  'barChart maxBarWidth caps the bars and their error bars on WebGL, the hit too, lying: %s',
+  horizontal => {
+    const data = Array.from({ length: 4_000 }, (_, i) =>
+      CAPPED_SPREAD.map(r => ({ ...r, q: 'c' + i })),
+    ).flat();
+    const onHover = vi.fn();
+    const el = host();
+    const c = barChart(el, {
+      data,
+      y: 'v',
+      series: 's',
+      x: 'q',
+      errorBars: { ...SPREAD, width: 2 },
+      ...BOX,
+      legend: false,
+      theme: { ...light, text: PURE },
+      colors: [RED, BLUE],
+      maxBarWidth: 20,
+      onHover,
+      ...(horizontal ? { horizontal, xAxis: { domain: [0, 10] } } : { yAxis: { domain: [0, 10] } }),
+    });
+    c.update({ view: { [horizontal ? 'y' : 'x']: [-0.5, 0.5] } });
+    expect(el.querySelectorAll('canvas')).toHaveLength(2);
+    const bar = horizontal ? 10 : 90;
+    expect([runOf(el, bar, 1, reddish, horizontal), runOf(el, bar, 1, bluish, horizontal)]).toEqual([
+      [30, 50],
+      [50, 70],
+    ]);
+    const green = (v: number) =>
+      near(pixel(el, horizontal ? 75 : v, horizontal ? v : 25, 1), [...rgb(PURE), 255]);
+    expect([30, 35, 40, 45, 55, 60, 65, 70].map(green)).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    hover(el, horizontal ? 75 : 60, horizontal ? 60 : 25);
+    expect(lastHit(onHover)).toMatchObject({ row: 0, mark: { type: 'errorBars' } });
+    hover(el, horizontal ? 75 : 70, horizontal ? 70 : 25);
+    expect(lastHit(onHover)).toBeNull();
+  },
+);
 
 test('barChart maxBarWidth caps categories of text, dates and numbers alike, a lone bar too, and 0 leaves each bar its pixel', () => {
   const capped = (data: object[], o: object = {}) => {

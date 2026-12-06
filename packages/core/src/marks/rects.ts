@@ -111,7 +111,7 @@ export function gpuRows(
     [x0, y0] = [first(x), first(y)];
   };
   put(x, y);
-  const zero = (at: number) => (at < x.length ? x0 : y0);
+  const zero = (at: number, [a, b] = [x0, y0]) => (at < x.length ? a : b);
   return {
     /** Puts as many columns of each in place of these, written to the GPU again on each context's next `on()`. */
     put,
@@ -157,24 +157,26 @@ export function gpuRows(
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       }
       const { vao, buffer } = held;
+      // A later put() for another view must not move what this painter draws from the buffer it has.
+      const [laid, rows, ex, ey] = [kept, n, x0, y0];
       const [red, green, blue, opacity = 1] = rgba(ctx, color);
-      const draw = (part: Part, strength: number, from = 0, count = n) => {
+      const draw = (part: Part, strength: number, from = 0, count = rows) => {
         if (count <= 0) return;
         gl.useProgram(u.p);
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         [part.xa, part.xb, part.ya, part.yb].forEach((at, slot) => {
-          const place = kept.indexOf(at);
+          const place = laid.indexOf(at);
           gl.vertexAttribDivisor(slot, 1);
           if (place < 0) {
             gl.disableVertexAttribArray(slot);
-            gl.vertexAttrib1f(slot, -zero(at));
+            gl.vertexAttrib1f(slot, -zero(at, [ex, ey]));
             return;
           }
           gl.enableVertexAttribArray(slot);
-          gl.vertexAttribPointer(slot, 1, gl.FLOAT, false, kept.length * 4, (from * kept.length + place) * 4);
+          gl.vertexAttribPointer(slot, 1, gl.FLOAT, false, laid.length * 4, (from * laid.length + place) * 4);
         });
-        gl.uniform4f(u.m, kx, ox + x0 * kx, ky, oy - y0 * ky);
+        gl.uniform4f(u.m, kx, ox + ex * kx, ky, oy - ey * ky);
         gl.uniform4f(u.box, ...(part.shift ?? [0, 0]), ...(part.pad ?? [0, 0]));
         gl.uniform2f(u.size, gl.canvas.width, gl.canvas.height);
         gl.uniform1f(u.snap, +!!part.snap);
