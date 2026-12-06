@@ -27,6 +27,8 @@ for (const file of readdirSync(root)
   .filter(f => f.endsWith('.js'))
   .sort())
   bytes[file.replace(/\.js$/, '')] = await gzipBytes(resolve(root, file));
+if (!Number.isInteger(bytes['plot-line']))
+  throw new Error(`${root}/plot-line.js is missing: the plot-line budget cannot be checked`);
 const sizes = Object.fromEntries(Object.entries(bytes).map(([k, b]) => [k, +(b / 1024).toFixed(1)]));
 writeFileSync(resolve(root, 'sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
 console.table(sizes);
