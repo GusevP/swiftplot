@@ -16403,3 +16403,417 @@ test('an easy chart eases the dim of a focus by default, and with animate: false
   expect(partway).toBeLessThan(first! - 10);
   expect(shown(false)).toEqual([last, last, last]);
 });
+
+const DOTTED = { ...BOX, legend: false, grid: false, colors: [RED, BLUE] } as const;
+const LONE = [
+  { x: 0, a: 1 },
+  { x: 1, a: null },
+  { x: 2, a: 2 },
+  { x: 3, a: null },
+  { x: 4, a: 3 },
+];
+const pointsOf = (c: { chart: object }) =>
+  internalsOf(c)
+    .marks()
+    .filter(m => m.type === 'dots')
+    .map(m => [m.group, Array.from(m.channels.y[0]!)]);
+
+test('points: true paints a dot of radius 3 in the series colour at each row with a value, a lone one between gaps too', () => {
+  const draw = (points?: boolean) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...DOTTED,
+      data: LONE,
+      x: 'x',
+      y: 'a',
+      xAxis: { domain: [-1, 5] },
+      yAxis: { domain: [0, 4] },
+      points,
+    });
+    const i = internalsOf(c);
+    return [0, 2, 4].map(x => {
+      const [cx, cy] = [i.xPx(x), i.yPx(x / 2 + 1)];
+      return [pixel(el, cx, cy), pixel(el, cx + 1, cy), pixel(el, cx, cy - 1), pixel(el, cx + 5, cy)];
+    });
+  };
+  for (const [at, right, up, past] of draw(true)) {
+    expect([at, right, up].every(p => isColor(p!, RED))).toBe(true);
+    expect(past![3]).toBe(0);
+  }
+  for (const [at] of draw()) expect(at![3]).toBe(0);
+});
+
+test("points { r: 5, shape: 'square' } paints that glyph, and r: 0 paints none", () => {
+  const draw = (points: { r?: number; shape?: 'square' }) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...DOTTED,
+      data: [{ x: 0, a: 2 }],
+      x: 'x',
+      y: 'a',
+      xAxis: { domain: [-1, 1] },
+      yAxis: { domain: [0, 4] },
+      points,
+    });
+    const [cx, cy] = [internalsOf(c).xPx(0), internalsOf(c).yPx(2)];
+    return [pixel(el, cx + 2, cy + 2), pixel(el, cx + 3, cy)].map(p => isColor(p, RED));
+  };
+  expect(draw({ r: 5 })).toEqual([true, true]);
+  expect(draw({ r: 5, shape: 'square' })).toEqual([true, false]);
+  expect(draw({ r: 0 })).toEqual([false, false]);
+});
+
+test('points with join stand on the rows with a value, not where the line crosses a gap', () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...DOTTED,
+    data: [
+      { x: 0, a: 2 },
+      { x: 1, a: null },
+      { x: 2, a: 2 },
+    ],
+    x: 'x',
+    y: 'a',
+    xAxis: { domain: [-1, 3] },
+    yAxis: { domain: [0, 4] },
+    join: true,
+    points: true,
+  });
+  const i = internalsOf(c);
+  const below = (x: number) => pixel(el, i.xPx(x), i.yPx(2) + 2);
+  expect([below(0)[3]! > 128, below(2)[3]! > 128]).toEqual([true, true]);
+  expect(below(1)[3]).toBe(0);
+  expect(pixel(el, i.xPx(1), i.yPx(2))[3]).toBeGreaterThan(0);
+});
+
+test('points with cumulative stand on the running totals', () => {
+  const c = lineChart(host(), { ...DOTTED, data: [1, null, 3], cumulative: true, points: true });
+  expect(pointsOf(c)).toEqual([['value', [1, 1, 4]]]);
+});
+
+test("points on a stacked areaChart stand on each layer's top, none on a row without a value, also with one hidden", () => {
+  const data = [
+    { x: 0, a: 1, b: 1 },
+    { x: 1, a: 1, b: null },
+    { x: 2, a: 1, b: 1 },
+  ];
+  const props = {
+    ...DOTTED,
+    data,
+    x: 'x' as const,
+    y: ['a', 'b'] as const,
+    stack: true,
+    points: true,
+    xAxis: { domain: [-1, 3] as [number, number] },
+    yAxis: { domain: [0, 3] as [number, number] },
+  };
+  const el = host();
+  const c = areaChart(el, props);
+  expect(pointsOf(c)).toEqual([
+    ['a', [1, 1, 1]],
+    ['b', [2, 1, 2]],
+  ]);
+  const i = internalsOf(c);
+  expect(isColor(pixel(el, i.xPx(1), i.yPx(1) - 1), RED)).toBe(true);
+  expect(isColor(pixel(el, i.xPx(0), i.yPx(2) - 1), BLUE)).toBe(true);
+  expect(pointsOf(areaChart(host(), { ...props, hidden: ['a'] }))).toEqual([['b', [1, 0, 1]]]);
+  c.update({ ...props, stack: false });
+  expect(pointsOf(c)).toEqual([
+    ['a', [1, 1, 1]],
+    ['b', [1, NaN, 1]],
+  ]);
+});
+
+test('points on a comboChart stand on lines and y2Lines, not on bars', () => {
+  const data = [
+    { x: 0, a: 1, b: 2, c: 30 },
+    { x: 1, a: 2, b: 1, c: 10 },
+  ];
+  const spec = comboChart.spec({ data, x: 'x', lines: 'a', bars: 'b', y2Lines: 'c', points: true });
+  expect(spec.marks.filter(m => m.type === 'dots').map(m => [m.group, m.yAxis])).toEqual([
+    ['a', undefined],
+    ['c', 'y2'],
+  ]);
+  const text = comboChart.spec({
+    data: data.map(r => ({ ...r, x: 'p' + r.x })),
+    x: 'x',
+    lines: 'a',
+    bars: 'b',
+    points: true,
+  });
+  expect(text.marks.filter(m => m.type === 'dots').map(m => m.group)).toEqual(['a']);
+});
+
+test("compare's earlier series has its points faded as its line is", () => {
+  const data = days(4, i => ({ v: i + 1 }));
+  const spec = lineChart.spec({ data, x: 'date', y: 'v', compare: { days: 2 }, points: true });
+  const alpha = (type: string) =>
+    spec.marks.filter(m => m.type === type).map(m => [m.group, (m.options as { alpha?: number }).alpha]);
+  expect(alpha('dots')).toEqual(alpha('line'));
+  expect(alpha('dots')).toEqual([
+    ['v', undefined],
+    ['previous', 0.5],
+  ]);
+});
+
+const told = (v: unknown) =>
+  JSON.stringify(v, (k, x: unknown) => (k === 'mark' ? `${(x as Mark).type}:${(x as Mark).group}` : x));
+/** What the pointer, a click, the keys, the table and the legend give on a chart, read at the row (x, y). */
+const readAll = async (chart: Loose, props: object, [x, y]: [number, number]) => {
+  const [onHover, onClick] = [vi.fn(), vi.fn()];
+  const el = host();
+  const c = chart(el, { ...A11Y_BOX, table: true, ...props, onHover, onClick }) as unknown as {
+    chart: object;
+  };
+  const i = internalsOf(c);
+  const [px, py] = [i.xPx(x), i.yPx(y)];
+  hover(el, px, py);
+  const pointed = [told(onHover.mock.lastCall), tipRows(el)];
+  click(el, px, py);
+  const clicked = told(onClick.mock.lastCall);
+  const legend = entriesOf(el).map(e => e.textContent);
+  viewData(el).click();
+  const table = dataOf(el);
+  groupOf(el).focus();
+  await keys('{Home}');
+  const first = said(el);
+  await keys('{ArrowRight}');
+  return { pointed, clicked, legend, table, said: [first, said(el)] };
+};
+const GAPPED = [
+  { x: 0, a: 1, b: 3 },
+  { x: 1, a: 2, b: null },
+  { x: 2, a: 3, b: 1 },
+];
+
+test.each([
+  ['lineChart', lineChart, {}],
+  ['lineChart with hit', lineChart, { hit: true }],
+  ['areaChart stacked', areaChart, { stack: true }],
+  ['comboChart', comboChart, { lines: 'a', y2Lines: 'b', y: undefined }],
+] as const)(
+  '%s points answer no pointer, click or key, and add no legend entry, table column or live-region text',
+  async (_, chart, extra) => {
+    const props = { data: GAPPED, x: 'x', y: ['a', 'b'], ...extra };
+    const at: [number, number] = [1, 2];
+    const plain = await readAll(chart as unknown as Loose, props, at);
+    expect(plain.pointed[0]).not.toBe(undefined);
+    expect(await readAll(chart as unknown as Loose, { ...props, points: { r: 8 } }, at)).toEqual(plain);
+  },
+);
+
+test('points hide with their series and dim with it', () => {
+  const draw = (props: object) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...DOTTED,
+      data: [{ x: 0, a: 1, b: 3 }],
+      x: 'x',
+      y: ['a', 'b'],
+      xAxis: { domain: [-1, 1] },
+      yAxis: { domain: [0, 4] },
+      points: true,
+      ...props,
+    });
+    const i = internalsOf(c);
+    return [pixel(el, i.xPx(0), i.yPx(1)), pixel(el, i.xPx(0), i.yPx(3))];
+  };
+  const [a, b] = draw({});
+  expect([isColor(a!, RED), isColor(b!, BLUE)]).toEqual([true, true]);
+  const [gone, kept] = draw({ hidden: ['a'] });
+  expect([gone![3], isColor(kept!, BLUE)]).toEqual([0, true]);
+  const [dim, lit] = draw({ focused: 'b' });
+  expect(dim![3]).toBeGreaterThan(0);
+  expect(dim![3]).toBeLessThan(200);
+  expect(isColor(lit!, BLUE)).toBe(true);
+});
+
+test('a point at the edge of the domain is whole, the margins growing by its radius as for a scatter', () => {
+  const margins = (chart: Loose, props: object) => {
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    chart(host(), {
+      ...A11Y_BOX,
+      legend: false,
+      colors: [RED],
+      data: [1, 2],
+      xAxis: false,
+      yAxis: false,
+      ...props,
+      onLayout,
+    });
+    return onLayout.mock.lastCall![0].margin;
+  };
+  const line = lineChart as unknown as Loose;
+  const grown = margins(line, { points: { r: 20 } });
+  expect(grown).toEqual(margins(scatterChart as unknown as Loose, { r: 20 }));
+  expect(grown).not.toEqual(margins(line, {}));
+  expect(grown.top).toBeGreaterThanOrEqual(20);
+  const el = host();
+  const c = lineChart(el, {
+    ...A11Y_BOX,
+    legend: false,
+    colors: [RED],
+    data: [1, 2],
+    xAxis: false,
+    yAxis: false,
+    points: { r: 20 },
+  });
+  const i = internalsOf(c);
+  expect(isColor(pixel(el, i.xPx(1), i.yPx(2) - 18), RED)).toBe(true);
+  expect(isColor(pixel(el, i.xPx(1) + 18, i.yPx(2)), RED)).toBe(true);
+});
+
+test('a sparkline with points keeps its plot short of the radius, and with last paints one dot on the last row', () => {
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(host(), {
+    ...TILE,
+    data: SPARK,
+    x: 'x',
+    y: 'a',
+    sparkline: { last: true },
+    points: { r: 5 },
+    onLayout,
+  });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 5, right: 5, bottom: 5, left: 5 });
+  expect(
+    internalsOf(c)
+      .marks()
+      .filter(m => m.type === 'dots')
+      .map(m => [m.key, m.points]),
+  ).toEqual([['points:a', 3]]);
+  c.update({ points: false });
+  expect(
+    internalsOf(c)
+      .marks()
+      .filter(m => m.type === 'dots')
+      .map(m => [m.key, m.points]),
+  ).toEqual([['last:a', 1]]);
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 3, right: 3, bottom: 3, left: 3 });
+  c.update({ points: { r: 40 } });
+  expect(Object.values(onLayout.mock.lastCall![0].margin).every(Number.isFinite)).toBe(true);
+});
+
+test.each([
+  ['lineChart', lineChart, {}],
+  ['areaChart', areaChart, {}],
+  ['comboChart', comboChart, { lines: 'a' }],
+] as const)(
+  '%s points with a bad r or shape throw named for the chart, with rows, without and on update',
+  (name, chart, fields) => {
+    const mount = chart as unknown as Loose;
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    const data = [{ x: 0, a: 1 }];
+    for (const [points, message] of [
+      [{ r: -1 }, 'points.r takes 0 or more'],
+      [{ r: Number.NaN }, 'points.r takes 0 or more'],
+      [{ r: Infinity }, 'points.r takes 0 or more'],
+      [{ r: '3' }, 'points.r takes 0 or more'],
+      [{ shape: 'hexagon' }, "points.shape takes 'circle', 'square', 'triangle' or 'star'"],
+    ] as const) {
+      const thrown = `${name}: ${message}`;
+      expect(() => spec({ data, x: 'x', ...fields, points })).toThrow(thrown);
+      expect(() => spec({ points })).toThrow(thrown);
+      const c = mount(host(), { ...BOX, data, x: 'x', ...fields });
+      expect(() => c.update({ points })).toThrow(thrown);
+    }
+    expect(() => spec({ data, x: 'x', ...fields, points: { r: 0, shape: 'star' } })).not.toThrow();
+    expect(() =>
+      mount(host(), {
+        ...BOX,
+        data: [
+          { x: 0, a: null },
+          { x: 1, a: 2 },
+        ],
+        x: 'x',
+        ...fields,
+        points: { r: 2.5 },
+      }),
+    ).not.toThrow();
+  },
+);
+
+test('points turned on by update draw dots, an equal copy sends nothing, and turned off they go', () => {
+  const c = lineChart(host(), { ...DOTTED, data: [1, 2, 3] });
+  const dotted = () =>
+    internalsOf(c)
+      .marks()
+      .filter(m => m.type === 'dots').length;
+  expect(dotted()).toBe(0);
+  c.update({ points: true });
+  expect(dotted()).toBe(1);
+  const spy = vi.spyOn(c.chart, 'update');
+  for (const points of [{}, { r: 3 }, { r: 3, shape: 'circle' as const }, true]) c.update({ points });
+  expect(spy).not.toHaveBeenCalled();
+  c.update({ points: { r: 4 } });
+  expect(spy).toHaveBeenCalledTimes(1);
+  c.update({ points: false });
+  expect(dotted()).toBe(0);
+});
+
+/** Each legend entry's swatch: 'glyph' clipped to a polygon, 'dash' a dashed rule, else 'fill'. */
+const swatchesOf = (el: HTMLElement) =>
+  entriesOf(el).map(e => {
+    const s = e.querySelector<HTMLElement>(':scope > span')!;
+    return s.style.clipPath.includes('polygon(') ? 'glyph' : s.style.borderBottom ? 'dash' : 'fill';
+  });
+
+test.each([
+  ['a glyph and no dash', lineChart, { points: { shape: 'star' } }, ['glyph', 'glyph']],
+  ['circles', lineChart, { points: true }, ['fill', 'fill']],
+  ['a glyph on dashed lines', lineChart, { points: { shape: 'star' }, dash: [4, 4] }, ['dash', 'dash']],
+  [
+    'a glyph and a dash on one line',
+    lineChart,
+    { points: { shape: 'star' }, dashes: { b: [4, 4] } },
+    ['glyph', 'dash'],
+  ],
+  ['a glyph and dashFrom alone', lineChart, { points: { shape: 'star' }, dashFrom: 1 }, ['glyph', 'glyph']],
+  ['a glyph on areas', areaChart, { points: { shape: 'square' } }, ['glyph', 'glyph']],
+  [
+    'a glyph on a combo',
+    comboChart,
+    { points: { shape: 'triangle' }, y: undefined, lines: 'a', bars: 'b' },
+    ['fill', 'glyph'],
+  ],
+] as const)('the legend swatch with points of %s', (_, chart, props, want) => {
+  const el = host();
+  (chart as unknown as Loose)(el, { ...A11Y_BOX, data: GAPPED, x: 'x', y: ['a', 'b'], ...props });
+  expect(swatchesOf(el)).toEqual(want);
+});
+
+test('the legend swatch follows points.shape on update', () => {
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, data: GAPPED, x: 'x', y: ['a', 'b'], points: { shape: 'star' } });
+  const clip = () => el.querySelector<HTMLElement>('span > span')!.style.clipPath;
+  const star = clip();
+  c.update({ points: { shape: 'square' } });
+  expect(clip()).toContain('polygon(');
+  expect(clip()).not.toBe(star);
+  c.update({ points: true });
+  expect(swatchesOf(el)).toEqual(['fill', 'fill']);
+});
+
+test('25,000 rows with points draw their dots on the WebGL layer, and the pointer, clicks, selected and keys answer as without points', async () => {
+  const data = Array.from({ length: 25_000 }, (_, i) => ({ x: i, a: 2 }));
+  const props = {
+    legend: false,
+    grid: false,
+    colors: [RED],
+    data,
+    x: 'x' as const,
+    y: 'a' as const,
+    yAxis: { domain: [0, 4] as [number, number] },
+  };
+  const el = host();
+  const c = lineChart(el, { ...A11Y_BOX, ...props, points: { r: 6 } });
+  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  const i = internalsOf(c);
+  const [px, py] = [i.xPx(12_000), i.yPx(2) + 4];
+  expect(isColor(pixel(el, px, py, 1), RED)).toBe(true);
+  expect(pixel(el, px, py)[3]).toBe(0);
+  const chosen = { ...props, selected: [{ id: 'a', rows: [12_000] }] };
+  const plain = await readAll(lineChart as unknown as Loose, chosen, [12_000, 2]);
+  expect(await readAll(lineChart as unknown as Loose, { ...chosen, points: { r: 6 } }, [12_000, 2])).toEqual(
+    plain,
+  );
+});

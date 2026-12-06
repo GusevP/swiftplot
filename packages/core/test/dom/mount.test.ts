@@ -127,6 +127,27 @@ test.each([
 );
 
 test.each([
+  ['lineChart', lineChart, { data: ramp(5), y: ['a', 'b'] }],
+  ['areaChart', areaChart, { data: ramp(5), y: ['a', 'b'], stack: true }],
+  ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
+] as const)(
+  'a %s with points is made, updated and destroyed without a canvas, its legend showing the glyph',
+  (_, chart, given) => {
+    const seen = errors();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, points: { shape: 'star' } });
+    expect(
+      [...el.querySelectorAll<HTMLElement>('span > span')].some(s => s.style.clipPath.includes('polygon(')),
+    ).toBe(true);
+    c.update({ points: { r: 5 } });
+    c.update({ points: false });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
   ...KINDS,
   ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })] }],
 ] as const)('%s writes its text in --swiftplot-text set on its element', (_, chart, given) => {

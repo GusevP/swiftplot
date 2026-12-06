@@ -3,7 +3,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
 import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
-import { dots } from '../marks/dots.js';
+import { checkShape, dots } from '../marks/dots.js';
 import { errorBars } from '../marks/errorBars.js';
 import { DASH, line } from '../marks/line.js';
 import { rule, zone } from '../marks/rule.js';
@@ -15,7 +15,7 @@ import { bands, cumulate, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
-import type { Axis, Col, DotShape, Mark } from '../types.js';
+import type { Axis, Col, DotShape, Mark, Prepared } from '../types.js';
 import {
   dates,
   defined,
@@ -80,6 +80,7 @@ type XyProps = Axes &
     sparkline?: LineProps<undefined>['sparkline'];
     compare?: LineProps<undefined>['compare'];
     fill?: LineProps<undefined>['fill'];
+    points?: LineProps<undefined>['points'];
     stack?: boolean;
     group?: string | Readonly<Record<string, string>>;
     cumulative?: boolean;
@@ -370,51 +371,75 @@ const dodged = (o: Spread): Mark => {
   };
 };
 
-type Last = { key: string; group: string; color: string; yAxis?: 'y2'; x: Col; y: Col; at: number };
+type Decor = {
+  key: string;
+  group: string;
+  color: string;
+  yAxis?: 'y2';
+  alpha?: number;
+  x: Col;
+  y: Col;
+  r: number;
+  shape?: DotShape;
+  at?: number;
+};
 
-/** A dot on row `at`, at `top` where a stack lifts it; it answers no pointer. */
-const lastDot = (o: Last, top = o.y[o.at]!): Mark => {
-  const { at, ...series } = o;
-  const { gl: _, ...m } = dots({ ...series, x: [o.x[at]!], y: [top], r: [3] });
+/** Dots on a series' rows with a value, or on row `at` alone, at `tops` where a stack lifts them; they answer no pointer. */
+const decor = (o: Decor, tops = o.y): Mark => {
+  const { at, r, ...series } = o;
+  const { gl, ...m } = dots(
+    at === undefined
+      ? { ...series, y: tops, r: Float64Array.from(o.y, v => (Number.isFinite(v) ? r : 0)) }
+      : { ...series, x: [o.x[at]!], y: [tops[at]!], r: [r] },
+  );
+  // The dots are no rows of their series, so selection passes them by; a select left out would paint those rows.
+  const quiet = (drawn: Prepared): Prepared => ({
+    ...drawn,
+    hit: undefined,
+    row: undefined,
+    select: () => {},
+  });
   return {
     ...m,
     options: o,
-    prepare: (view, previous) => {
-      const drawn = m.prepare(view, previous);
-      // The dot is no row of its series, so selection passes it by; a select left out would paint its row 0.
-      return { ...drawn, hit: undefined, row: undefined, select: () => {} };
-    },
+    prepare: (view, previous) => quiet(m.prepare(view, previous)),
+    ...(gl &&
+      at === undefined && { gl: { ...gl, prepare: (view, layer) => quiet(gl.prepare(view, layer)) } }),
   };
 };
 
-/** A dot on each series' last point with a value; on stacked areas at the top of its layer, laid with the shown ones. */
+/** Decor on a series; on stacked areas at the top of its layer, laid with the shown ones. */
+const decorOn = (o: Decor, stacked: boolean): Mark =>
+  stacked
+    ? {
+        ...decor(o),
+        arrange: {
+          key: `${o.key.split(':')[0]}:${stackKey('area', { yAxis: o.yAxis, stack: 'stack' })}`,
+          lay: members => {
+            const own = members.map(k => k.options as Decor);
+            return stack(own.map(k => k.y)).map(({ y2 }, j) => decor(own[j]!, y2));
+          },
+        },
+      }
+    : decor(o);
+
+/** A dot on each series' last point with a value. */
 const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
   ys.flatMap((r, i) => {
     let at = r.y.length - 1;
     while (at >= 0 && !Number.isFinite(r.y[at])) at--;
     if (at < 0) return [];
-    const o: Last = defined({
+    const o: Decor = defined({
       key: `last:${stacked ? 'stack:' : ''}${r.name}`,
       group: r.name,
       color: colors[i]!,
       yAxis: r.yAxis,
       x: r.x,
       y: r.y,
+      r: 3,
       at,
     });
-    if (!stacked) return [lastDot(o)];
-    return [
-      {
-        ...lastDot(o),
-        arrange: {
-          key: `last:${stackKey('area', { yAxis: r.yAxis, stack: 'stack' })}`,
-          lay: members => {
-            const own = members.map(k => k.options as Last);
-            return stack(own.map(k => k.y)).map(({ y2 }, j) => lastDot(own[j]!, y2[own[j]!.at]));
-          },
-        },
-      },
-    ];
+    return [decorOn(o, stacked)];
   });
 
 /** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
@@ -479,6 +504,14 @@ export function xy(
       );
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
+    const pts =
+      (kind === 'line' || kind === 'area' || combo) && p.points
+        ? asChart(name, () => {
+            const { r = 3, shape = 'circle' } = typeof p.points === 'object' ? p.points : {};
+            checkShape(shape, 'points.shape');
+            return { r: widthOf('points.r', r), shape };
+          })
+        : undefined;
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = kind === 'bar' ? p.color : undefined;
     const group = (kind === 'bar' || combo ? p.group : undefined) ?? undefined;
@@ -728,6 +761,8 @@ export function xy(
       p.ring,
       p.shape,
       p.tickWidth,
+      pts?.r,
+      pts?.shape,
       ...shapes,
       // An equal copy of a list of numbers keeps the marks; anything else is keyed as itself, so line() still rejects it.
       ...dashes.flatMap((d): unknown[] =>
@@ -755,6 +790,7 @@ export function xy(
       const mid = (r.yAxis ? y2! : y).col!(Float64Array.from(t.y, (_, k) => middle(t.low![k]!, t.high![k]!)));
       return Float64Array.from(r.y, (v, k) => (Number.isFinite(v) ? v : mid[k]!));
     };
+    const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
@@ -827,38 +863,63 @@ export function xy(
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
-        if (lined) {
-          const earlier = !!prior && i === 1;
-          const drawn = asChart(name, () =>
-            line(
+        const drawn = lined
+          ? asChart(name, () =>
+              line(
+                defined({
+                  ...o,
+                  fill: p.fill,
+                  dash: dashes[i],
+                  dashFrom: prior && i === 1 ? undefined : dashFrom,
+                  hit: p.hit,
+                  alpha: fade(i),
+                }),
+              ),
+            )
+          : area(
               defined({
                 ...o,
-                fill: p.fill,
-                dash: dashes[i],
-                dashFrom: earlier ? undefined : dashFrom,
-                hit: p.hit,
-                alpha: earlier && faded ? 0.5 : undefined,
+                stack: stacked ? 'stack' : undefined,
+                alpha: (!stacked || assigned.y2) && ys.length >= 2 ? 0.5 : undefined,
               }),
-            ),
-          );
-          // In the options too, which decide whether an update keeps the mark it replaces.
-          return cmp ? { ...drawn, atRows: true, options: { ...drawn.options, atRows: true } } : drawn;
-        }
-        return area(
-          defined({
-            ...o,
-            stack: stacked ? 'stack' : undefined,
-            alpha: (!stacked || assigned.y2) && ys.length >= 2 ? 0.5 : undefined,
-          }),
-        );
+            );
+        const own = {
+          ...(cmp && { atRows: true as const }),
+          ...(pts && pts.shape !== 'circle' && !drawn.swatch && { swatch: { shape: pts.shape } }),
+        };
+        // In the options too, which decide whether an update keeps the mark it replaces.
+        return Object.keys(own).length ? { ...drawn, ...own, options: { ...drawn.options, ...own } } : drawn;
       });
+      const layered = kind === 'area' && stacked;
+      const dotted = pts
+        ? ys.flatMap((r, i) =>
+            barred(i)
+              ? []
+              : [
+                  decorOn(
+                    defined({
+                      key: `points:${layered ? 'stack:' : ''}${r.name}`,
+                      group: r.name,
+                      color: colors[i]!,
+                      yAxis: r.yAxis,
+                      alpha: fade(i),
+                      x: r.x,
+                      y: r.y,
+                      r: pts.r,
+                      shape: pts.shape,
+                    }),
+                    layered,
+                  ),
+                ],
+          )
+        : [];
       const errors = ys.flatMap((r, i) => {
         if (!r.low || !r.high) return [];
         const common = defined({
           key: `errorBars:${r.name}`,
           group: r.name,
           color: bars ? theme.text : colors[i]!,
-          alpha: prior && i === 1 && faded ? 0.5 : undefined,
+          alpha: fade(i),
           cap,
           width,
           // A hit on the stroke speaks in the colour of the bar it stands on.
@@ -871,12 +932,12 @@ export function xy(
         return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
       });
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
-      return bars ? [...drawn, ...errors] : [...errors, ...drawn];
+      return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];
     });
 
     const spark = (kind === 'line' || kind === 'area') && p.sparkline;
     const ends =
-      typeof spark === 'object' && spark.last
+      typeof spark === 'object' && spark.last && !pts
         ? memo('last', [ys, stacked, ...colors], () => lastDots(prior ? ys.slice(0, 1) : ys, colors, stacked))
         : [];
     const titled =

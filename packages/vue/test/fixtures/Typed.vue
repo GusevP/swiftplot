@@ -76,6 +76,11 @@ const hosts = [
   <BarChart :data="rows" x="date" y="api" series="note" color="note" stack group="note" />
   <BarChart :data="rows" x="date" :y="['api', (d: Row) => d.api * 2]" color="note" />
   <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
+  <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
+  <AreaChart :data="rows" x="date" y="api" stack points />
+  <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
+  <!-- @vue-expect-error bars take no points -->
+  <BarChart :data="rows" x="date" y="api" points />
   <SankeyChart :data="[]" text="share" />
   <SankeyChart :data="[]" :order="['Paid', 'Failed']" />
   <!-- @vue-expect-error order is a list of node names -->

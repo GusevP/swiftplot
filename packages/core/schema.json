@@ -1019,6 +1019,26 @@
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
           "type": "boolean"
         },
+        "points": {
+          "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number"
+                },
+                "shape": {
+                  "enum": ["circle", "square", "triangle", "star"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "sparkline": {
           "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
           "anyOf": [
@@ -2477,6 +2497,26 @@
         "join": {
           "description": "Draws straight across a missing value instead of leaving a gap.",
           "type": "boolean"
+        },
+        "points": {
+          "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number"
+                },
+                "shape": {
+                  "enum": ["circle", "square", "triangle", "star"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "sparkline": {
           "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
@@ -5365,7 +5405,7 @@
         },
         "shape": {
           "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
-          "enum": ["dot", "tick", "circle", "square", "triangle", "star"]
+          "enum": ["circle", "square", "triangle", "star", "dot", "tick"]
         },
         "tickWidth": {
           "description": "The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half.",
@@ -10207,6 +10247,26 @@
         "hit": {
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
           "type": "boolean"
+        },
+        "points": {
+          "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number"
+                },
+                "shape": {
+                  "enum": ["circle", "square", "triangle", "star"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "stack": {
           "description": "Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side.",

@@ -1161,6 +1161,41 @@
           "unit": "day"
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "points": true
+      }
+    },
+    {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "stack": true,
+        "points": {
+          "r": 4
+        }
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 0,
+            "a": 1,
+            "b": 2
+          }
+        ],
+        "lines": "a",
+        "bars": "b",
+        "points": {
+          "r": 5,
+          "shape": "star"
+        }
+      }
     }
   ],
   "invalid": {
@@ -1467,6 +1502,29 @@
         "data": [1, 2],
         "xAxis": {
           "timeZone": "Europe/Paris"
+        }
+      }
+    },
+    "points on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "points": true
+      }
+    },
+    "points on a scatter": {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "points": true
+      }
+    },
+    "points with an unknown shape": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "points": {
+          "shape": "hexagon"
         }
       }
     }

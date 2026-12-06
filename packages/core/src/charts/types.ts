@@ -330,6 +330,10 @@ type Sparkline = {
   /** A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer. @default false */
   sparkline?: boolean | { last?: boolean };
 };
+type Points = {
+  /** A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws. @default false */
+  points?: boolean | { r?: number; shape?: DotShape };
+};
 type Compare = {
   /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
   compare?: { days: number; label?: string };
@@ -361,6 +365,7 @@ export type LineProps<D> = Props<D> &
   Curve &
   Dashed &
   LineHit &
+  Points &
   Sparkline &
   Compare & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
@@ -374,6 +379,7 @@ export type AreaProps<D> = Props<D> &
   Following &
   Overlays &
   Curve &
+  Points &
   Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
     stack?: boolean;
@@ -780,7 +786,8 @@ type ComboBase = Axes &
   Overlays &
   Base &
   Dashed &
-  LineHit & {
+  LineHit &
+  Points & {
     /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
     colors?: PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */
