@@ -72,6 +72,9 @@ const hosts = [
   <AreaChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" series="note" stack group="note" />
+  <BarChart :data="rows" x="date" y="api" series="note" color="note" />
+  <BarChart :data="rows" x="date" y="api" series="note" color="note" stack group="note" />
+  <BarChart :data="rows" x="date" :y="['api', (d: Row) => d.api * 2]" color="note" />
   <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
   <SankeyChart :data="[]" text="share" />
   <SankeyChart :data="[]" :order="['Paid', 'Failed']" />

@@ -4204,7 +4204,7 @@
               "type": "string"
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "anyOf": [
                 {
                   "type": "string"
@@ -4243,7 +4243,7 @@
               "additionalProperties": false
             },
             "color": {
-              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend.",
+              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square.",
               "type": "string"
             }
           }
@@ -4519,7 +4519,7 @@
               "type": "string"
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "anyOf": [
                 {
                   "type": "string"
@@ -4558,7 +4558,7 @@
               "additionalProperties": false
             },
             "color": {
-              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend.",
+              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square.",
               "type": "string"
             }
           }
@@ -4574,7 +4574,7 @@
               }
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "type": "object",
               "properties": {},
               "additionalProperties": {
@@ -4596,7 +4596,7 @@
               }
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "type": "object",
               "properties": {},
               "additionalProperties": {

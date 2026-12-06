@@ -229,6 +229,9 @@ test('types: JSX checks field names against the data as the stage 1 functions do
       }}
     />,
     <BarChart data={{ c: ['a'], v: [1], ink: ['#f00'] }} x="c" y="v" color="ink" />,
+    <BarChart data={rows} x="date" y="api" series="note" color="note" />,
+    <BarChart data={rows} x="date" y="api" series="note" color="note" stack group="note" />,
+    <BarChart data={rows} x="date" y={['api', d => d.api * 2]} color="note" />,
     // @ts-expect-error a colour is text, not numbers
     <BarChart data={rows} x="date" y="api" color="api" />,
     // @ts-expect-error a number array has no field of colours

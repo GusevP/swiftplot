@@ -1026,6 +1026,33 @@
       }
     },
     {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "c": "a", "s": "p", "v": 1, "ink": "#2563eb" },
+          { "c": "a", "s": "q", "v": 2, "ink": "#16a34a" }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "color": "ink"
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "c": "a", "s": "p", "v": 1, "ink": "#2563eb" },
+          { "c": "a", "s": "q", "v": 2, "ink": "#16a34a" }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "stack": true,
+        "color": "ink"
+      }
+    },
+    {
       "chart": "line",
       "props": {
         "data": [

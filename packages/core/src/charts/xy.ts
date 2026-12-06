@@ -219,13 +219,17 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
 function laid(ys: Series[], order: ArrayLike<number>, x: Col): Series[] {
   const at = new Map(Array.from(order, (v, i) => [v, i]));
   return ys.map(s => {
-    const slots = Array.from(s.x, v => at.get(v)!);
-    const lay = (c: Col) => {
-      const out = new Float64Array(order.length).fill(Number.NaN);
-      for (let i = 0; i < slots.length; i++) out[slots[i]!] = c[i]!;
-      return out;
+    const from = new Int32Array(order.length).fill(-1);
+    for (let i = 0; i < s.x.length; i++) from[at.get(s.x[i]!)!] = i;
+    const lay = (c: Col) => Float64Array.from(from, i => (i < 0 ? Number.NaN : c[i]!));
+    const { colors } = s;
+    return {
+      ...s,
+      x,
+      rows: lay(s.rows),
+      ...columns(s, lay),
+      ...(colors && { colors: Array.from(from, i => colors[i]) }),
     };
-    return { ...s, x, rows: lay(s.rows), ...columns(s, lay) };
   });
 }
 
@@ -334,6 +338,20 @@ type Spread = {
   point?: Col;
   hitColor?: string | readonly string[];
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
+
+/** The colour more than half of the drawn bars show, null where none does; undefined where none is drawn. */
+function majority(y: Col, colors: readonly string[]): string | null | undefined {
+  const counts = new Map<string, number>();
+  let drawn = 0;
+  for (let i = 0; i < y.length; i++)
+    if (Number.isFinite(y[i])) {
+      drawn++;
+      counts.set(colors[i]!, (counts.get(colors[i]!) ?? 0) + 1);
+    }
+  if (!drawn) return undefined;
+  for (const [c, n] of counts) if (2 * n > drawn) return c;
+  return null;
+}
 
 /** Error bars that stand where bar() puts the dodged bars of the same series; lying ones the first on top. */
 const dodged = (o: Spread): Mark => {
@@ -474,15 +492,7 @@ export function xy(
           `${name}: group as a field needs series. Pass group as an object by series id${combo ? '' : ', or series'}.`,
         );
       const y2Bars = list(p.y2).some((_, j) => barred(list(p.y).length + j));
-      const off = spread
-        ? 'errorBars'
-        : color !== undefined
-          ? 'color'
-          : y2Bars
-            ? combo
-              ? 'y2Bars'
-              : 'y2'
-            : undefined;
+      const off = spread ? 'errorBars' : y2Bars ? (combo ? 'y2Bars' : 'y2') : undefined;
       if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
     }
     const compare = kind === 'line' && p.compare != null ? p.compare : undefined;
@@ -537,12 +547,12 @@ export function xy(
       throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
     if (
       color !== undefined &&
-      (p.series !== undefined ||
-        stacked ||
-        Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1)
+      stacked &&
+      p.series === undefined &&
+      Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1
     )
       throw new Error(
-        `${name}: color takes one y, without series or stack. Leave out color, or pass colors for the series.`,
+        `${name}: color does not apply to several y stacked, as a row would paint its whole stack alike. Leave out color or stack, or pass one y.`,
       );
     if (stacked && new Set(assigned.ys.filter((_, i) => barred(i)).map(r => r.yAxis)).size > 1)
       throw new Error(
@@ -738,8 +748,8 @@ export function xy(
       ...(labels ? [valued.format, p.y2Axis?.format, p.locale] : []),
       ...colors,
       ...ys.map((_, i) => barred(i)),
+      color !== undefined && theme.muted,
     ];
-    const tints = (r: Series, i: number) => r.colors?.map(c => c ?? colors[i]!);
     // A row with no value has its error bar answer at the middle of its ends as written, not of their logarithms.
     const pointOf = (r: Series, i: number) => {
       const t = totals[i]!;
@@ -748,6 +758,7 @@ export function xy(
       return Float64Array.from(r.y, (v, k) => (Number.isFinite(v) ? v : mid[k]!));
     };
     const marks = memo('marks', deps, () => {
+      const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
         if (scatter) {
           const at = {
@@ -788,13 +799,15 @@ export function xy(
                 s.length,
               )
             : r;
+          const tint = tints[i];
+          const most = tint && majority(r.y, tint);
           const drawn = bar({
             key: `series:${r.name}`,
             label: r.label ?? r.name,
             group: r.name,
             ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
-            color: colors[i]!,
-            ...(r.colors && { colors: tints(r, i)! }),
+            color: most ?? colors[i]!,
+            ...(tint && { colors: tint }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(stacks
@@ -810,7 +823,8 @@ export function xy(
               },
             }),
           });
-          if (!combo) return drawn;
+          if (!combo)
+            return most === null ? { ...drawn, swatch: { fill: 'none', outline: theme.muted } } : drawn;
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
@@ -849,7 +863,7 @@ export function xy(
           cap,
           width,
           // A hit on the stroke speaks in the colour of the bar it stands on.
-          hitColor: bars ? (tints(r, i) ?? colors[i]!) : undefined,
+          hitColor: bars ? (tints[i] ?? colors[i]!) : undefined,
         });
         if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high, point: r.x })];
         const o: Spread = lying

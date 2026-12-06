@@ -2440,7 +2440,7 @@ test('barChart group lies down with horizontal, the tooltip naming the member', 
   expect(tipRows(el)).toEqual(['a · s: 1']);
 });
 
-test('barChart group throws without stack, as a field without series, with errorBars, color or y2, and for a series in two groups, on build and on update', () => {
+test('barChart group throws without stack, as a field without series, with errorBars or y2, and for a series in two groups, on build and on update, and draws with color', () => {
   const rows = [
     { c: 'a', s: 'p', g: 'one', v: 1, w: 2, low: 0, high: 2, ink: RED },
     { c: 'b', s: 'p', g: 'two', v: 1, w: 2, low: 0, high: 2, ink: RED },
@@ -2457,7 +2457,6 @@ test('barChart group throws without stack, as a field without series, with error
       { errorBars: { low: 'low', high: 'high' } },
       /^barChart: group does not apply with errorBars\. Leave out group or errorBars\.$/,
     ],
-    [{ color: 'ink' }, /^barChart: group does not apply with color\. Leave out group or color\.$/],
     [{ y2: 'w' }, /^barChart: group does not apply with y2\. Leave out group or y2\.$/],
     [
       { data: rows, series: 's', group: 'g' },
@@ -2484,6 +2483,11 @@ test('barChart group throws without stack, as a field without series, with error
   }
   chart.update({ y: ['v', 'w'], group: { v: 'one', w: 'two' } });
   expect(drawn(el)).not.toBe(before);
+  const inked = rows.map(({ c, v, w, ink }) => ({ c, v, w, ink }));
+  expect(() => barChart.spec({ ...ok, data: inked, color: 'ink' } as never)).not.toThrow();
+  const grouped = drawn(el);
+  chart.update({ data: inked, y: 'v', group: { v: 'one' }, color: 'ink' } as never);
+  expect(drawn(el)).not.toBe(grouped);
 });
 
 test('comboChart bars take group; it throws without stack and with y2Bars', () => {
@@ -14804,16 +14808,10 @@ test("barChart color gives each bar its row's colour by field or by accessor, in
   expect(() => barChart.spec({ data: [], color: 'ink' } as never)).not.toThrow();
 });
 
-test('barChart color takes one y and no series or stack, and a field of CSS colours, on build and on update', () => {
+test('barChart color takes a field of CSS colours, on build and on update', () => {
   const rows = [{ c: 'a', v: 1, w: 2, ink: RED }];
   const spec = (p: Record<string, unknown>) => () =>
     barChart.spec({ data: rows, x: 'c', y: 'v', color: 'ink', ...p } as never);
-  const one = /^barChart: color takes one y, without series or stack/;
-  expect(spec({ y: ['v', 'w'] })).toThrow(one);
-  expect(spec({ y2: 'w' })).toThrow(one);
-  expect(spec({ data: [{ ...rows[0], s: 'p' }], series: 's' })).toThrow(one);
-  expect(spec({ stack: true })).toThrow(one);
-  expect(spec({ data: [], y: ['v', 'w'] })).toThrow(one);
   expect(spec({ data: [{ c: 'a', v: 1 }], color: 'v' })).toThrow(
     /color "v" is number, not CSS colours as text\..*Pass color as a field of CSS colours\.$/,
   );
@@ -14826,7 +14824,6 @@ test('barChart color takes one y and no series or stack, and a field of CSS colo
   const el = host();
   const chart = barChart(el, { data: rows, x: 'c', y: 'v', color: 'ink', ...BOX });
   onTestFinished(() => chart.destroy());
-  expect(() => chart.update({ color: 'ink', stack: true } as never)).toThrow(one);
   expect(() => chart.update({ data: [{ c: 'a', v: 1, w: 2 }], color: 'w' } as never)).toThrow(
     /color "w" is number, not CSS colours as text/,
   );
@@ -14863,6 +14860,308 @@ test('barChart color paints each bar in its colour, a variable resolved, answers
   ]);
   hover(el, 83, 95);
   expect(tipRowsOf(el).map(r => swatchOf(r)?.style.backgroundColor)).toContain('rgb(0, 255, 0)');
+});
+
+const INKED = [
+  { c: 'a', s: 'p', v: 4, ink: RED },
+  { c: 'a', s: 'q', v: 4, ink: GREEN },
+  { c: 'b', s: 'p', v: 4, ink: null },
+  { c: 'b', s: 'q', v: 4, ink: YELLOW },
+];
+const PALETTE = ['#ff00ff', '#00ffff'];
+
+test('barChart color with series paints each dodged bar in its row colour, a row without one in its series colour, upright and lying', () => {
+  const paint = (horizontal: boolean) => {
+    const el = host();
+    barChart(el, {
+      ...BARE,
+      ...(horizontal && { xAxis: { domain: [0, 4] as [number, number] }, yAxis: false as const }),
+      data: INKED,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      color: 'ink',
+      colors: PALETTE,
+      horizontal,
+    });
+    return [15, 35, 65, 85].map(at => pixel(el, horizontal ? 95 : at, horizontal ? at : 95));
+  };
+  const want = [RED, GREEN, PALETTE[0]!, YELLOW].map(c => [...rgb(c), 255]);
+  expect(paint(false)).toEqual(want);
+  expect(paint(true)).toEqual(want);
+});
+
+test('barChart color with series paints each dodged bar in its row colour on WebGL too, upright and lying', () => {
+  const data = Array.from({ length: 5_000 }, (_, i) =>
+    ['p', 'q'].map(s => ({ c: 'c' + i, s, v: 4, ink: i < 2_500 ? RED : GREEN })),
+  ).flat();
+  for (const horizontal of [false, true]) {
+    const el = host();
+    barChart(el, {
+      ...BARE,
+      ...(horizontal && { xAxis: { domain: [0, 4] as [number, number] }, yAxis: false as const }),
+      data,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      color: 'ink',
+      colors: PALETTE,
+      horizontal,
+    });
+    expect(el.querySelectorAll('canvas')).toHaveLength(2);
+    const at = (v: number) => pixel(el, horizontal ? 95 : v, horizontal ? v : 95, 1);
+    expect([at(25), at(75)]).toEqual([RED, GREEN].map(c => [...rgb(c), 255]));
+  }
+});
+
+test('barChart color with series gives one colour per bar to a series that lacks a category, and several y take an accessor', () => {
+  const el = host();
+  barChart(el, {
+    ...BARE,
+    data: INKED.slice(0, 3),
+    x: 'c',
+    y: 'v',
+    series: 's',
+    color: 'ink',
+    colors: PALETTE,
+  });
+  expect([15, 35, 65, 85].map(at => pixel(el, at, 95))).toEqual([
+    [...rgb(RED), 255],
+    [...rgb(GREEN), 255],
+    [...rgb(PALETTE[0]!), 255],
+    [0, 0, 0, 0],
+  ]);
+  const wide = host();
+  barChart(wide, {
+    ...BARE,
+    data: [
+      { c: 'a', v: 4, w: 4 },
+      { c: 'b', v: 4, w: 4 },
+    ],
+    x: 'c',
+    y: ['v', 'w'],
+    color: (_, i) => (i ? undefined : RED),
+    colors: PALETTE,
+  });
+  expect([15, 35, 65, 85].map(at => pixel(wide, at, 95))).toEqual(
+    [RED, RED, PALETTE[0]!, PALETTE[1]!].map(c => [...rgb(c), 255]),
+  );
+});
+
+test('barChart color with series stacked, alone or in groups, paints each member in its row colour', () => {
+  const data = [...INKED, { c: 'a', s: 'r', v: 4, ink: BLUE }];
+  for (const group of [undefined, { p: 'one', q: 'one', r: 'two' }]) {
+    const el = host();
+    barChart(el, {
+      ...BARE,
+      yAxis: { domain: [0, 8] },
+      data,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      stack: true,
+      group,
+      color: 'ink',
+      colors: [...PALETTE, '#888888'],
+    });
+    const left = group ? 15 : 25;
+    expect([pixel(el, left, 95), pixel(el, left, 5)]).toEqual([RED, GREEN].map(c => [...rgb(c), 255]));
+    if (group) expect(pixel(el, 35, 95)).toEqual([...rgb(BLUE), 255]);
+  }
+});
+
+test("barChart color inks a stack's total for the row colour of the member it ends in, and a dodged bar's label for its own", () => {
+  const [pale, navy, darkInk, white] = ['#fde68a', '#1e3a8a', 'rgb(68, 68, 68)', 'rgb(255, 255, 255)'];
+  const inks = (el: HTMLElement) =>
+    [...el.querySelectorAll('div')]
+      .filter(d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute')
+      .map(d => [d.textContent, d.style.color]);
+  const props = {
+    ...TEXT_BOX,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    text: true,
+    margin: ZERO,
+    color: 'ink',
+    xAxis: { domain: [0, 100] as [number, number] },
+  } as const;
+  for (const [ink, want] of [
+    [navy, white],
+    [pale, darkInk],
+  ] as const) {
+    const el = host();
+    barChart(el, {
+      ...props,
+      data: [
+        { c: 'a', s: 'p', v: 50, ink: ink === navy ? pale : navy },
+        { c: 'a', s: 'q', v: 50, ink },
+      ],
+      stack: true,
+      colors: ink === navy ? [navy, pale] : [pale, navy],
+    });
+    expect(inks(el)).toEqual([['100', want]]);
+  }
+  const dodged = host();
+  barChart(dodged, {
+    ...props,
+    data: [
+      { c: 'a', s: 'p', v: 100, ink: navy },
+      { c: 'a', s: 'q', v: 99, ink: pale },
+    ],
+    colors: [pale, navy],
+  });
+  expect(inks(dodged).sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
+    ['100', white],
+    ['99', darkInk],
+  ]);
+});
+
+test("barChart color gives a series' legend swatch the colour more than half of its drawn bars show, else an empty one, after update() and in toBlob", async () => {
+  const swatches = (el: HTMLElement) =>
+    entriesOf(el).map(e => {
+      const s = getComputedStyle(e.firstElementChild!);
+      return s.backgroundColor === 'rgba(0, 0, 0, 0)' ? `empty ${s.borderTopColor}` : s.backgroundColor;
+    });
+  const rows = (inks: Record<string, (string | null)[]>, v: (i: number) => number | null = () => 1) =>
+    Object.entries(inks).flatMap(([s, list]) => list.map((ink, i) => ({ c: 'c' + i, s, v: v(i), ink })));
+  const draw = (data: ReturnType<typeof rows>) => {
+    const el = host();
+    const chart = barChart(el, {
+      ...A11Y_BOX,
+      data,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      color: 'ink',
+      colors: [RED, BLUE],
+    });
+    onTestFinished(() => chart.destroy());
+    return { el, chart };
+  };
+  const [red, blue, green, empty] = [
+    'rgb(255, 0, 0)',
+    'rgb(0, 0, 255)',
+    'rgb(0, 255, 0)',
+    'empty rgb(136, 136, 136)',
+  ];
+  const all = draw(rows({ p: [GREEN, GREEN], q: [GREEN, null] }));
+  expect(swatches(all.el)).toEqual([green, empty]);
+  const one = draw(rows({ p: [RED, ...Array(9).fill(null)], q: Array(10).fill(GREEN) }));
+  expect(swatches(one.el)).toEqual([red, green]);
+  const highlighted = draw(rows({ p: [GREEN, ...Array(9).fill(null)], q: [null] }));
+  expect(swatches(highlighted.el)).toEqual([red, blue]);
+  const byCategory = draw(rows({ p: [GREEN, YELLOW, BLUE], q: [GREEN, YELLOW, BLUE] }));
+  expect(swatches(byCategory.el)).toEqual([empty, empty]);
+  entriesOf(byCategory.el)[0]!.click();
+  expect(entriesOf(byCategory.el).map(e => e.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+  const missing = draw(rows({ p: [GREEN, RED, RED], q: [null] }, i => (i ? null : 1)));
+  expect(swatches(missing.el)).toEqual([green, blue]);
+  const undrawn = draw(rows({ p: [GREEN], q: [YELLOW] }, () => null));
+  expect(swatches(undrawn.el)).toEqual([red, blue]);
+
+  all.chart.update({ data: rows({ p: [GREEN, YELLOW], q: [YELLOW, YELLOW] }) });
+  expect(swatches(all.el)).toEqual([empty, 'rgb(255, 255, 0)']);
+  const png = await decode(await toBlob(all.chart, { scale: 1 }));
+  const o = all.el.firstElementChild!.getBoundingClientRect();
+  const [p, q] = entriesOf(all.el).map(e => e.firstElementChild!.getBoundingClientRect());
+  expect(png.at(q!.left - o.left + q!.width / 2, q!.top - o.top + q!.height / 2)).toEqual([255, 255, 0, 255]);
+  expect(png.at(p!.left - o.left + p!.width / 2, p!.top - o.top + p!.height / 2)).toEqual([
+    255, 255, 255, 255,
+  ]);
+  expect(near(png.at(p!.left - o.left + 0.5, p!.top - o.top + p!.height / 2), [136, 136, 136, 255])).toBe(
+    true,
+  );
+
+  const single = host();
+  barChart(single, { ...A11Y_BOX, data: [{ c: 'a', v: 1, ink: RED }], x: 'c', y: 'v', color: 'ink' });
+  expect(entriesOf(single)).toEqual([]);
+});
+
+test('barChart color throws for several y stacked, at build and on update, and leaves the chart as it was', () => {
+  const rows = [{ c: 'a', v: 1, w: 2, ink: RED }];
+  const several =
+    /^barChart: color does not apply to several y stacked, as a row would paint its whole stack alike. Leave out color or stack, or pass one y.$/;
+  const spec = (p: Record<string, unknown>) => () =>
+    barChart.spec({ data: rows, x: 'c', y: 'v', color: 'ink', ...p } as never);
+  expect(spec({ y: ['v', 'w'], stack: true })).toThrow(several);
+  expect(spec({ data: [], y: ['v', 'w'], stack: true })).toThrow(several);
+  expect(spec({ y2: 'w', stack: true })).toThrow(several);
+  expect(spec({ y: ['v', 'w'] })).not.toThrow();
+  expect(spec({ y2: 'w' })).not.toThrow();
+  expect(spec({ stack: true })).not.toThrow();
+  expect(spec({ data: [{ ...rows[0], s: 'p' }], series: 's', stack: true })).not.toThrow();
+
+  const el = host();
+  const chart = barChart(el, { ...BARE, data: rows, x: 'c', y: ['v', 'w'], color: 'ink' });
+  onTestFinished(() => chart.destroy());
+  const before = [pixel(el, 25, 95), pixel(el, 75, 95)];
+  expect(() => chart.update({ color: 'ink', stack: true } as never)).toThrow(several);
+  expect([pixel(el, 25, 95), pixel(el, 75, 95)]).toEqual(before);
+});
+
+test("barChart color with series lays each row's colour with its value when categories come out of order, are missing or repeat, and an error bar's hit speaks in it", () => {
+  const data = [
+    { c: 'b', s: 'p', v: 4, low: 1, high: 3, ink: RED },
+    { c: 'a', s: 'q', v: 4, low: 1, high: 3, ink: GREEN },
+    { c: 'a', s: 'p', v: 4, low: 1, high: 3, ink: BLUE },
+    { c: 'b', s: 'q', v: 4, low: 1, high: 3, ink: '#ff00ff' },
+    { c: 'b', s: 'q', v: 4, low: 1, high: 3, ink: YELLOW },
+    { c: 'c', s: 'p', v: 4, low: 1, high: 3, ink: '#00ffff' },
+  ];
+  for (const horizontal of [false, true]) {
+    const onHover = vi.fn();
+    const el = host();
+    barChart(el, {
+      ...BARE,
+      ...(horizontal
+        ? { xAxis: { domain: [0, 4] as [number, number] }, yAxis: false as const, height: 150 }
+        : { width: 150 }),
+      data,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      color: 'ink',
+      errorBars: SPREAD,
+      horizontal,
+      onHover,
+    });
+    // b then a then c: p at 5-25, q at 25-45 of each 50.
+    const at = (v: number) => (horizontal ? pixel(el, 95, v) : pixel(el, v, 95));
+    expect([15, 35, 65, 85, 115].map(at)).toEqual(
+      [RED, YELLOW, BLUE, GREEN, '#00ffff'].map(c => [...rgb(c), 255]),
+    );
+    if (horizontal) hover(el, 50, 35);
+    else hover(el, 35, 50);
+    expect(lastHit(onHover)).toMatchObject({ mark: { type: 'errorBars' } });
+    expect(tipColors(el)).toEqual(['rgb(255, 255, 0)']);
+  }
+});
+
+test("the tooltip over a coloured bar of a series writes its swatch in the bar's colour, and errorBars with stack or group still throw", () => {
+  const el = host();
+  barChart(el, { ...BARE, data: INKED, x: 'c', y: 'v', series: 's', color: 'ink', colors: PALETTE });
+  hover(el, 35, 50);
+  expect(tipColors(el)).toEqual(['rgb(0, 255, 0)']);
+  hover(el, 65, 50);
+  expect(tipColors(el)).toEqual(['rgb(255, 0, 255)']);
+  const rows = INKED.map(r => ({ ...r, low: 1, high: 3 }));
+  const spec = (p: object) => () =>
+    barChart.spec({
+      data: rows,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      color: 'ink',
+      errorBars: SPREAD,
+      ...p,
+    } as never);
+  expect(spec({ stack: true })).toThrow(/^barChart: errorBars do not apply to stacked bars./);
+  expect(spec({ stack: true, group: { p: 'one' } })).toThrow(
+    /^barChart: group does not apply with errorBars./,
+  );
+  expect(spec({})).not.toThrow();
 });
 
 const followed = [

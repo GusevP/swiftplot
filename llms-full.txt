@@ -374,7 +374,7 @@ the fields with their kinds and says which prop to pass.
 | line | `compare needs dates on x`, `compare takes one y, not named previous` | an x of numbers or text, several `y`, or a `y` called `previous`, the earlier series' id | pass dates as `x` and one other field as `y` |
 | bar | `stack does not apply to bars on both y and y2` | `stack` with `y2` | leave out one |
 | bar, combo | `group needs stack: true`, `group as a field needs series` | `group` without `stack`, or a field name without `series` | pass `stack: true`, or `series` with a field |
-| bar, combo | `group does not apply with` | `group` with `errorBars`, `color` or `y2` (`y2Bars` on a combo) | leave out one |
+| bar, combo | `group does not apply with` | `group` with `errorBars` or `y2` (`y2Bars` on a combo) | leave out one |
 | bar | `is in two groups` | a series whose rows name two groups in the field `group` | give each series one group |
 | area, bar | `scale 'log' does not apply, as` | a log scale where marks start at zero | draw lines or dots |
 | line, scatter, combo | `step does not apply to a log scale` | `step` with `scale: 'log'` | leave out `step` |
@@ -417,7 +417,7 @@ the fields with their kinds and says which prop to pass.
 | bar, histogram, box plot, heatmap | `follow does not apply to` | `follow` on bars, bins, boxes or a grid of cells, which have no newest x to keep in view | leave `follow` out |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `grid takes true, false, 'x', 'y' or 'both'` | another string as `grid`, on a chart or on `plot()` | pass one of those |
-| bar | `color takes one y, without series or stack` | `color` with several `y`, `y2`, `series` or `stack` | leave out `color`, or colour the series with `colors` |
+| bar | `color does not apply to several y stacked` | `color` with several `y`, or `y` and `y2`, and `stack: true`, where a row would paint its whole stack alike | leave out `color` or `stack`, or pass one `y` |
 | bar | `not CSS colours as text` | a `color` field or accessor of numbers or dates | name a field of CSS colours |
 | histogram, box plot, candlestick, heatmap | `colors by id does not apply` | `colors` as an object on a chart of one colour, or on a heatmap, whose colours come from `color` | pass a list |
 | pie | `strokeWidth takes 0 or more` | a negative or infinite `strokeWidth`, or one that is not a number | pass 0 or more |
