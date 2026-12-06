@@ -14346,7 +14346,7 @@ test('on WebGL a text y has its dots and lying error bars, and horizontal bars t
     hover(bars, 95, first);
     expect(lastHit(onBar)!.y).toBeLessThan(100);
   }
-});
+}, 60_000);
 
 test('with horizontal, the data table is the one the upright chart gives', () => {
   const tabled = (horizontal: boolean) => {

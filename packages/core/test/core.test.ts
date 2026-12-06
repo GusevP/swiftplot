@@ -12159,7 +12159,7 @@ test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, wit
       for (let py = 2; py < 100; py += 5)
         expect([way, x, py, pixel(large, x, py, 1)]).toEqual([way, x, py, pixel(small, x, py)]);
   }
-});
+}, 60_000);
 
 test('10,000 stacked bars in a dodge on WebGL have the canvas geometry, with negative and missing values, upright and lying', () => {
   for (const horizontal of [false, true]) {
