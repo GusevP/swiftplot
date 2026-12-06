@@ -191,7 +191,7 @@ const withAxes =
       const zone =
         'utc' in a
           ? ((a as TimeAxis).timeZone ?? ((a as TimeAxis).utc ? 'UTC' : false))
-          : k === 'xAxis' && b.options.valueAxis !== 'x'
+          : k === 'xAxis' && b.openX
             ? zoneOfX(name, shown.xAxis as XAxisProps | undefined)
             : undefined;
       const values =

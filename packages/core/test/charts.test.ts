@@ -17506,6 +17506,8 @@ test("xAxis.ticks in dates takes a Date, ms and ISO text, read in xAxis.timeZone
     String(at(4) - 36e5),
   );
   expect(listed(candlestickChart.spec({ data: [], xAxis: { ticks: ['2024-01-02'] } }).x)).toBe(String(at(2)));
+  expect(listed(scatterChart.spec({ data: [], xAxis: { ticks } }).x)).toBe(`${at(2)},${at(3)},${at(4)}`);
+  expect(listed(comboChart.spec({ xAxis: { ticks: ['2024-01-02'] } }).x)).toBe(String(at(2)));
   const lying = { data: NAMED, x: 't', y: 'v', horizontal: true } as const;
   expect(listed(barChart.spec({ ...lying, xAxis: { ticks: [0, 2] } }).x)).toBe('0,2');
   expect(listed(barChart.spec({ horizontal: true, xAxis: { ticks: [-1, 0.5] } }).x)).toBe('-1,0.5');
@@ -17606,6 +17608,63 @@ test("ticks throw where the axis is text, on bars' categories, beside y2Axis.ali
       'barChart: xAxis.ticks takes a list of finite values',
     ],
     [
+      () =>
+        lineChart.spec({
+          data: [
+            { at: 1, v: 2 },
+            { at: 5, v: 3 },
+          ],
+          x: 'at',
+          xAxis: { ticks: [new Date(3)] },
+        }),
+      'lineChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () =>
+        areaChart.spec({
+          data: [
+            { at: 1, v: 2 },
+            { at: 5, v: 3 },
+          ],
+          x: 'at',
+          xAxis: { ticks: ['2024-01-02'] },
+        }),
+      'areaChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () =>
+        scatterChart.spec({
+          data: [
+            { at: 1, v: 2 },
+            { at: 2, v: 3 },
+          ],
+          x: 'at',
+          xAxis: { ticks: ['2024-01-02'] },
+        }),
+      'scatterChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => lineChart.spec({ data: [2, 3], xAxis: { ticks: [new Date(1)] } }),
+      'lineChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => histogramChart.spec({ data: [1, 2, 3], xAxis: { ticks: ['2024-01-02'] } }),
+      'histogramChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () => histogramChart.spec({ data: [], xAxis: { ticks: [new Date(0)] } }),
+      'histogramChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
+      () =>
+        candlestickChart.spec({
+          data: [{ at: 1, open: 1, high: 2, low: 0, close: 1 }],
+          x: 'at',
+          xAxis: { ticks: ['2024-01-02'] },
+        } as never),
+      'candlestickChart: xAxis.ticks takes a list of finite values',
+    ],
+    [
       () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', xAxis: { ticks: [1], step: 2 } }),
       'lineChart: xAxis.ticks does not apply with step',
     ],
@@ -17672,6 +17731,14 @@ test("ticks throw where the axis is text, on bars' categories, beside y2Axis.ali
   expect(() => bars.update({ xAxis: { ticks: [0] } })).toThrow(
     "barChart: xAxis.ticks does not apply to bars' categories",
   );
+  const open = lineChart(host(), {
+    ...BOX,
+    data: POINTS.slice(0, 0),
+    x: 'at',
+    y: 'v',
+    xAxis: { ticks: ['2024-01-02'] },
+  });
+  expect(() => open.update({ data: POINTS })).toThrow('lineChart: xAxis.ticks takes a list of finite values');
   expect(drawn(el)).toBe(before);
 });
 

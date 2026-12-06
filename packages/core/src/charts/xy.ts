@@ -1173,6 +1173,7 @@ export function xy(
         marks: under.length || over.length || ends.length ? [...under, ...marks, ...over, ...ends] : marks,
       },
       ...((lying || ay.categories) && { down }),
+      ...(!lying && !s.length && { openX: true }),
       features,
       text: said,
       rowOf: (m, row) => {

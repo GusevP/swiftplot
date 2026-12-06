@@ -178,6 +178,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     text: said,
     rowOf: (_, row) => row,
     unfocused: unfocused(NAME),
+    openX: !picked,
     adopt,
     use: () => {
       adopt();

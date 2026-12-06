@@ -43,6 +43,8 @@ export type Built = {
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
+  /** Whether x, a number axis only as no rows have given it a kind yet, reads `xAxis.ticks` that are not numbers as dates. */
+  openX?: boolean;
   /** Whether the y band runs top-down, on an easy chart whose y is a band: a window carried as it turns is put in its new order. */
   down?: boolean;
   /** Points `text` and the features use() made at this build's values: use() calls it, an update that keeps the chart, and a failed update for the build it keeps. */
