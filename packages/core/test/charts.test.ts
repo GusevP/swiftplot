@@ -4426,16 +4426,207 @@ test('rules and zones are marks with keys, zones under the data and rules over i
     expect(chart.spec({ ...props, theme: 'dark' }).marks[5]!.color).toBe(dark.text);
     expect(chart.spec({ ...props, data: null }).marks).toHaveLength(4);
     expect(() => chart.spec({ data: BOTH, y: 'sun', rules: [{ text: 'x' }] } as never)).toThrow(
-      /^\w+Chart: rules\[0\] takes x or y/,
+      /^\w+Chart: rules\[0\] takes x, y or y2$/,
     );
     expect(() => chart.spec({ data: BOTH, y: 'sun', zones: [{ text: 'x' }] } as never)).toThrow(
-      /^\w+Chart: zones\[0\] takes x or y/,
+      /^\w+Chart: zones\[0\] takes x, y or y2$/,
     );
   }
   const one = host();
   lineChart(one, { data: days(3, i => ({ v: i })), width: 300, height: 200, rules: [{ y: 1, text: 'one' }] });
   expect(entriesOf(one)).toEqual([]);
   expect(one.textContent).toContain('one');
+});
+
+type Drawn2 = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
+const SECONDS: [string, Drawn2 & { spec(p: object): Options }, object][] = [
+  ['lineChart', lineChart as never, { y: 'sun', y2: 'rain' }],
+  ['areaChart', areaChart as never, { y: 'sun', y2: 'rain' }],
+  ['barChart', barChart as never, { y: 'sun', y2: 'rain' }],
+  ['scatterChart', scatterChart as never, { y: 'sun', y2: 'rain' }],
+  ['comboChart y2Lines', comboChart as never, { x: 'date', lines: 'sun', y2Lines: 'rain' }],
+  ['comboChart y2Bars', comboChart as never, { x: 'date', lines: 'sun', y2Bars: 'rain' }],
+];
+const ruleTop = (el: HTMLElement, color: string) => {
+  const [d] = [...el.querySelectorAll('div')].filter(d =>
+    d.style.borderTop.endsWith('rgb(' + rgb(color).join(', ') + ')'),
+  );
+  return d && { top: parseFloat(d.style.top), dashed: d.style.borderTopStyle === 'dashed' };
+};
+
+test('a { y2 } rule and zone stand on the second axis, keep text, dashed and color, and widen no domain', () => {
+  for (const [label, chart, fields] of SECONDS) {
+    const props = { ...BOX, grid: false, data: BOTH, ...fields };
+    const overlaid = {
+      rules: [
+        { y2: 15, text: 'fifteen', dashed: true, color: PURE },
+        { y: 2.5, color: BLUE },
+      ],
+      zones: [{ y2: [22, 28], text: 'wet', color: RED }],
+    };
+    const spec = chart.spec({ ...props, ...overlaid });
+    const of = (type: string) => spec.marks.filter(m => m.type === type).map(m => [m.options, m.yAxis]);
+    expect(of('rule'), label).toEqual([
+      [{ key: 'rule:0', y: 15, text: 'fifteen', dashed: true, color: PURE, yAxis: 'y2' }, 'y2'],
+      [{ key: 'rule:1', y: 2.5, color: BLUE }, undefined],
+    ]);
+    expect(of('zone'), label).toEqual([
+      [{ key: 'zone:0', y1: 22, y2: 28, text: 'wet', color: RED, yAxis: 'y2' }, 'y2'],
+    ]);
+
+    const onLayout = vi.fn();
+    const el = host();
+    const drawn = chart(el, { ...props, ...overlaid, onLayout });
+    onTestFinished(() => drawn.destroy());
+    const l = lastLayout(onLayout);
+    // 15 on the left axis is far above the plot, so a rule drawn there would not be drawn at all.
+    expect(l.yPx!(15), label).toBeLessThan(0);
+    expect(Math.abs(ruleTop(el, PURE)!.top - l.yPx!(15, 'y2')), label).toBeLessThan(1);
+    expect(ruleTop(el, PURE)!.dashed, label).toBe(true);
+    expect(Math.abs(ruleTop(el, BLUE)!.top - l.yPx!(2.5)), label).toBeLessThan(1);
+    expect(ruleTop(el, BLUE)!.dashed, label).toBe(false);
+
+    const plain = vi.fn();
+    chart(host(), { ...props, onLayout: plain });
+    const far = vi.fn();
+    chart(host(), { ...props, onLayout: far, rules: [{ y2: 1000 }], zones: [{ y2: [-500, 500] }] });
+    const domains = (spy: typeof plain) => [lastLayout(spy).y!.domain, lastLayout(spy).y2!.domain];
+    expect(domains(far), label).toEqual(domains(plain));
+    expect(domains(onLayout), label).toEqual(domains(plain));
+  }
+
+  const el = host();
+  const onLayout = vi.fn();
+  lineChart(el, {
+    ...BOX,
+    grid: false,
+    data: BOTH,
+    y: 'sun',
+    y2: 'rain',
+    zones: [{ y2: [22, 28], color: RED }],
+    onLayout,
+  });
+  const l = lastLayout(onLayout);
+  // At x = 2 both lines run near their lowest value, far below the band.
+  expect(pixel(el, 2, Math.round(l.yPx!(25, 'y2')))[3]).toBeGreaterThan(0);
+  expect(pixel(el, 2, Math.round(l.yPx!(19, 'y2')))[3]).toBe(0);
+});
+
+test("a { y2 } rule and zone go through a log y2 and stand where y2Axis.align 'zero' puts the axis", () => {
+  const draw = (extra: object) => {
+    const onLayout = vi.fn();
+    const el = host();
+    lineChart(el, {
+      ...BOX,
+      data: BOTH,
+      y: 'wind',
+      y2: 'rain',
+      rules: [{ y2: 20, color: PURE }],
+      onLayout,
+      ...extra,
+    });
+    return { el, l: lastLayout(onLayout) };
+  };
+  const logged = draw({ y2Axis: LOG });
+  expect(Math.abs(ruleTop(logged.el, PURE)!.top - logged.l.yPx!(20, 'y2'))).toBeLessThan(1);
+  const spec = lineChart.spec({
+    data: BOTH,
+    y: 'wind',
+    y2: 'rain',
+    y2Axis: LOG,
+    rules: [{ y2: 20 }, { y2: -1 }],
+    zones: [{ y2: [0, 20] }, { y2: [20, 100] }],
+  });
+  const opts = spec.marks.filter(m => m.type === 'rule' || m.type === 'zone').map(m => m.options);
+  const on = spec.y2 as Axis;
+  expect(opts).toMatchObject([
+    { y1: -Infinity, y2: on.to!(20, on) },
+    { y1: on.to!(20, on), y2: on.to!(100, on) },
+    { y: on.to!(20, on) },
+    {},
+  ]);
+  expect(on.to!(20, on)).not.toBe(20);
+  expect((opts[3] as { y: number }).y).toBeNaN();
+
+  const aligned = draw({ y2Axis: { align: 'zero' }, data: BOTH.map(d => ({ ...d, wind: d.wind - 5 })) });
+  expect(aligned.l.yPx!(0, 'y2')).toBeCloseTo(aligned.l.yPx!(0));
+  expect(Math.abs(ruleTop(aligned.el, PURE)!.top - aligned.l.yPx!(20, 'y2'))).toBeLessThan(1);
+});
+
+test('a { y2 } rule keeps to the second axis with every y2 series hidden and on an empty chart', () => {
+  for (const [label, chart, fields] of SECONDS) {
+    const props = { ...BOX, data: BOTH, ...fields, rules: [{ y2: 15, color: PURE }] };
+    const shown = vi.fn();
+    chart(host(), { ...props, onLayout: shown });
+    const onLayout = vi.fn();
+    const el = host();
+    chart(el, { ...props, hidden: ['rain'], onLayout });
+    const l = lastLayout(onLayout);
+    // The axis stays while the props name a y2 field, and with nothing shown on it keeps the extent of its series.
+    expect(l.y2?.domain, label).toEqual(lastLayout(shown).y2!.domain);
+    expect(Math.abs(ruleTop(el, PURE)!.top - l.yPx!(15, 'y2')), label).toBeLessThan(1);
+    expect(l.yPx!(15), label).toBeLessThan(0);
+  }
+  for (const data of [null, []])
+    for (const [label, chart, fields] of SECONDS) {
+      const spec = chart.spec({ data, ...fields, rules: [{ y2: 1 }], zones: [{ y2: [1, 2] }] });
+      expect(
+        spec.marks.filter(m => m.type === 'rule' || m.type === 'zone').map(m => m.yAxis),
+        label,
+      ).toEqual(['y2', 'y2']);
+      const el = host();
+      expect(() => chart(el, { ...BOX, data, ...fields, rules: [{ y2: 1 }] }).destroy(), label).not.toThrow();
+    }
+});
+
+test('a { y2 } rule or zone throws on a chart with no second axis, at build and on update, and leaves the chart', () => {
+  const none = (what: string) =>
+    new RegExp(`^\\w+Chart: ${what}\\[0\\] takes y2 on a chart with a second y axis$`);
+  for (const [label, chart, fields] of SECONDS) {
+    const one = Object.fromEntries(Object.entries(fields).filter(([k]) => !k.startsWith('y2')));
+    expect(() => chart.spec({ data: BOTH, ...one, rules: [{ y2: 1 }] }), label).toThrow(none('rules'));
+    expect(() => chart.spec({ data: BOTH, ...one, zones: [{ y2: [1, 2] }] }), label).toThrow(none('zones'));
+    expect(() => chart.spec({ data: [], ...one, rules: [{ y2: 1 }] }), label).toThrow(none('rules'));
+    expect(() => chart.spec({ data: BOTH, ...one, y2Axis: {}, rules: [{ y2: 1 }] }), label).toThrow(
+      none('rules'),
+    );
+
+    const el = host();
+    const drawn = chart(el, { ...BOX, data: BOTH, ...fields, rules: [{ y2: 15, color: PURE }] });
+    onTestFinished(() => drawn.destroy());
+    const before = ruleTop(el, PURE);
+    const dropped = Object.fromEntries(
+      Object.keys(fields)
+        .filter(k => k.startsWith('y2'))
+        .map(k => [k, undefined]),
+    );
+    expect(() => drawn.update(dropped), label).toThrow(none('rules'));
+    expect(ruleTop(el, PURE), label).toEqual(before);
+    expect(() => drawn.update({ ...dropped, rules: [], zones: [{ y2: [1, 2] }] }), label).toThrow(
+      none('zones'),
+    );
+    expect(ruleTop(el, PURE), label).toEqual(before);
+  }
+  const flat = /^barChart: (rules|zones)\[0\] takes only x, in numbers, on a horizontal chart$/;
+  expect(() => barChart.spec({ data: BOTH, y: 'sun', horizontal: true, rules: [{ y2: 1 }] })).toThrow(flat);
+  expect(() => barChart.spec({ data: BOTH, y: 'sun', horizontal: true, zones: [{ y2: [1, 2] }] })).toThrow(
+    flat,
+  );
+});
+
+test('types: a rule and a zone take y2, on one axis only', () => {
+  lineChart.spec({ data: BOTH, y2: 'rain', rules: [{ y2: 1 }], zones: [{ y2: [1, 2] }] });
+  const wrong = () => {
+    // @ts-expect-error a rule is on one axis
+    lineChart.spec({ data: BOTH, y2: 'rain', rules: [{ y: 1, y2: 1 }] });
+    // @ts-expect-error a rule is on one axis
+    lineChart.spec({ data: BOTH, y2: 'rain', rules: [{ x: 1, y2: 1 }] });
+    // @ts-expect-error a zone is on one axis
+    lineChart.spec({ data: BOTH, y2: 'rain', zones: [{ y: [1, 2], y2: [1, 2] }] });
+    // @ts-expect-error a zone has two edges
+    lineChart.spec({ data: BOTH, y2: 'rain', zones: [{ y2: 1 }] });
+  };
+  expect(wrong).toBeTypeOf('function');
 });
 
 test('the x of a rule or a zone is a number, a date as the data writes them, or a category', () => {

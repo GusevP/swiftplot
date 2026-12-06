@@ -807,7 +807,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -863,12 +863,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -942,6 +965,35 @@
                   }
                 },
                 "required": ["y"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
                 "additionalProperties": false
               }
             ]
@@ -2336,7 +2388,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -2392,12 +2444,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -2471,6 +2546,35 @@
                   }
                 },
                 "required": ["y"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
                 "additionalProperties": false
               }
             ]
@@ -3711,7 +3815,7 @@
           ]
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -3767,12 +3871,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -3846,6 +3973,35 @@
                   }
                 },
                 "required": ["y"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
                 "additionalProperties": false
               }
             ]
@@ -5249,7 +5405,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -5305,12 +5461,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -5384,6 +5563,35 @@
                   }
                 },
                 "required": ["y"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
                 "additionalProperties": false
               }
             ]
@@ -9866,7 +10074,7 @@
           "additionalProperties": false
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -9922,12 +10130,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -10001,6 +10232,35 @@
                   }
                 },
                 "required": ["y"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
                 "additionalProperties": false
               }
             ]

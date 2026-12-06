@@ -299,19 +299,25 @@ function overlays(
   name: string,
   theme: Theme,
   y: Axis,
+  y2: Axis | undefined,
   xAt: (v: XValue) => number,
   onBand: boolean,
   lying: boolean,
 ): { under: Mark[]; over: Mark[] } {
   const neither = (what: string): never => {
-    throw new Error(`${name}: ${what} takes x or y`);
+    throw new Error(`${name}: ${what} takes x, y or y2`);
+  };
+  const second = (what: string): Axis => {
+    if (lying) return flat(what);
+    if (!y2) throw new Error(`${name}: ${what} takes y2 on a chart with a second y axis`);
+    return y2;
   };
   const flat = (what: string): never => {
     throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
   };
   const at = (v: XValue, what: string) => (!lying ? xAt(v) : typeof v === 'number' ? v : flat(what));
-  const yAt = (v: number) => (y.to ? y.to(v, y) : v);
-  const edge = (v: number) => (y.to && v <= 0 ? -Infinity : yAt(v));
+  const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
+  const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
   return {
     under: (p.zones ?? []).map((z, i) => {
       const o = { key: `zone:${i}`, text: z.text, color: z.color ?? theme.muted };
@@ -322,12 +328,18 @@ function overlays(
       }
       if (z.y)
         return lying ? flat(`zones[${i}]`) : zone(defined({ ...o, y1: edge(z.y[0]), y2: edge(z.y[1]) }));
+      if (z.y2) {
+        const a = second(`zones[${i}]`);
+        return zone(defined({ ...o, y1: edge(z.y2[0], a), y2: edge(z.y2[1], a), yAxis: 'y2' }));
+      }
       return neither(`zones[${i}]`);
     }),
     over: (p.rules ?? []).map((r, i) => {
       const o = { key: `rule:${i}`, text: r.text, dashed: r.dashed, color: r.color ?? theme.text };
       if (r.x !== undefined) return rule(defined({ ...o, x: at(r.x, `rules[${i}]`) }));
       if (r.y !== undefined) return lying ? flat(`rules[${i}]`) : rule(defined({ ...o, y: yAt(r.y) }));
+      if (r.y2 !== undefined)
+        return rule(defined({ ...o, y: yAt(r.y2, second(`rules[${i}]`)), yAxis: 'y2' }));
       return neither(`rules[${i}]`);
     }),
   };
@@ -717,7 +729,7 @@ export function xy(
       const at = c.kind === 'text' ? Number.NaN : c.values[0]!;
       return bars ? bySlot(at, bars.slots) : at;
     };
-    const { under, over } = overlays(p, name, theme, y, xAt, banded, lying);
+    const { under, over } = overlays(p, name, theme, y, y2, xAt, banded, lying);
 
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;

@@ -202,6 +202,11 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <LineChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
     // @ts-expect-error y2 is numbers
     <ComboChart data={rows} x="date" lines="api" y2Lines="api" y2Axis={{ reverse: true }} />,
+    <LineChart data={rows} y2="api" rules={[{ y2: 1 }]} zones={[{ y2: [1, 2] }]} />,
+    // @ts-expect-error a rule is on one axis
+    <LineChart data={rows} y2="api" rules={[{ y: 1, y2: 1 }]} />,
+    // @ts-expect-error a zone is on one axis
+    <ComboChart data={rows} x="date" lines="api" y2Lines="api" zones={[{ x: [1, 2], y2: [1, 2] }]} />,
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
     <SankeyChart data={[]} text="share" />,
     <SankeyChart data={[]} order={['Paid', 'Failed']} />,

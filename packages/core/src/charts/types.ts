@@ -105,11 +105,19 @@ type Rule = {
       /** Where the line stands on the x axis; one not on it is not drawn. */
       x: XValue;
       y?: never;
+      y2?: never;
     }
   | {
       /** Where the line lies on the y axis. */
       y: number;
       x?: never;
+      y2?: never;
+    }
+  | {
+      /** Where the line lies on the second y axis, the one of `y2`. */
+      y2: number;
+      x?: never;
+      y?: never;
     }
 );
 type Zone = {
@@ -122,11 +130,19 @@ type Zone = {
       /** The band's two edges on the x axis; two categories cover both in full. */
       x: readonly [XValue, XValue];
       y?: never;
+      y2?: never;
     }
   | {
       /** The band's two edges on the y axis. */
       y: readonly [number, number];
       x?: never;
+      y2?: never;
+    }
+  | {
+      /** The band's two edges on the second y axis, the one of `y2`. */
+      y2: readonly [number, number];
+      x?: never;
+      y?: never;
     }
 );
 type Brush = {
@@ -134,9 +150,9 @@ type Brush = {
   axes?: BrushOptions['axes'];
 };
 export type Overlays = {
-  /** Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`. */
+  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`. */
   rules?: readonly Rule[];
-  /** Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`. */
+  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`. */
   zones?: readonly Zone[];
   /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. @default false */
   brush?: boolean | Brush;

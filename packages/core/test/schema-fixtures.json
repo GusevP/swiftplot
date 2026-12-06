@@ -35,12 +35,20 @@
             "y": 2,
             "text": "goal",
             "dashed": true
+          },
+          {
+            "y2": 0,
+            "text": "even",
+            "color": "#888"
           }
         ],
         "zones": [
           {
             "x": ["2026-11-01", "2026-11-02"],
             "text": "launch"
+          },
+          {
+            "y2": [-1, 1]
           }
         ],
         "empty": "No data",
@@ -1215,6 +1223,32 @@
     }
   ],
   "invalid": {
+    "a rule on y and y2": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "y2": "value",
+        "rules": [
+          {
+            "y": 1,
+            "y2": 1
+          }
+        ]
+      }
+    },
+    "a zone on x and y2": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "y2": "value",
+        "zones": [
+          {
+            "x": [0, 1],
+            "y2": [0, 1]
+          }
+        ]
+      }
+    },
     "tickWidth on a line": {
       "chart": "line",
       "props": {
