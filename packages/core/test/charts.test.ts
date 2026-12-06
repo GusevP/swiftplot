@@ -16838,3 +16838,146 @@ test('25,000 rows with points draw their dots on the WebGL layer, and the pointe
     plain,
   );
 });
+
+/** The ink down one CSS pixel column between two rows, in CSS pixels of full opacity. */
+const inkDown = (el: HTMLElement, x: number, from = 0, to = Infinity) =>
+  columnOf(el, x)
+    .slice(Math.round(from * devicePixelRatio), Math.round(to * devicePixelRatio))
+    .reduce((sum, p) => sum + p[3]! / 255, 0) / devicePixelRatio;
+const FLAT = { ...DOTTED, data: [0, 5, 10].map(x => ({ x, a: 2, c: 30 })), x: 'x' as const };
+const FLAT_AXES = {
+  xAxis: { domain: [-1, 11] as [number, number] },
+  yAxis: { domain: [0, 4] as [number, number] },
+};
+
+test('lineChart lineWidth paints the line that wide, redraws on update, an equal value sends nothing, and left out it is 1.5 px', () => {
+  const el = host();
+  const c = lineChart(el, { ...FLAT, ...FLAT_AXES, y: 'a' });
+  expect(inkDown(el, 30)).toBeCloseTo(1.5, 0);
+  const update = vi.spyOn(c.chart, 'update');
+  c.update({ lineWidth: 4 });
+  expect(keysOf(update)).toEqual([['marks']]);
+  expect(inkDown(el, 30)).toBeCloseTo(4, 0);
+  expect([48, 49, 50, 51].every(y => isRed(el, 30, y))).toBe(true);
+  c.update({ lineWidth: 4 });
+  expect(update).toHaveBeenCalledTimes(1);
+  c.update({ lineWidth: 2.5 });
+  expect(inkDown(el, 30)).toBeCloseTo(2.5, 0);
+  c.update({ lineWidth: undefined });
+  expect(inkDown(el, 30)).toBeCloseTo(1.5, 0);
+  const built = host();
+  lineChart(built, { ...FLAT, ...FLAT_AXES, y: 'a', lineWidth: 4 });
+  expect(inkDown(built, 30)).toBeCloseTo(4, 0);
+});
+
+test('comboChart lineWidth widens its lines and y2Lines and leaves the bars as they were', () => {
+  const props = {
+    ...FLAT,
+    data: [0, 5, 10].map(x => ({ x, a: 1, b: 0.5, c: 30 })),
+    lines: 'a' as const,
+    bars: 'b' as const,
+    y2Lines: 'c' as const,
+    ...FLAT_AXES,
+    y2Axis: { domain: [0, 40] as [number, number] },
+  };
+  const el = host();
+  const c = comboChart(el, props);
+  const lines = () => [inkDown(el, 30, 0, 50), inkDown(el, 30, 50, 85)];
+  const bar = pixel(el, 50, 95);
+  expect(lines().map(w => Math.round(w * 2) / 2)).toEqual([1.5, 1.5]);
+  c.update({ lineWidth: 4 });
+  expect(lines().map(w => Math.round(w))).toEqual([4, 4]);
+  expect(pixel(el, 50, 95)).toEqual(bar);
+});
+
+test("lineWidth reaches compare's earlier series, and a sparkline keeps its plot short of half the width unless points reach further", () => {
+  const spec = lineChart.spec({
+    data: days(4, i => ({ v: i + 1 })),
+    x: 'date',
+    y: 'v',
+    compare: { days: 2 },
+    lineWidth: 4,
+  });
+  expect(
+    spec.marks.filter(m => m.type === 'line').map(m => [m.group, (m.options as { width?: number }).width]),
+  ).toEqual([
+    ['v', 4],
+    ['previous', 4],
+  ]);
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(host(), {
+    ...TILE,
+    data: SPARK,
+    x: 'x',
+    y: 'a',
+    sparkline: true,
+    lineWidth: 4,
+    onLayout,
+  });
+  const margin = () => onLayout.mock.lastCall![0].margin;
+  expect(margin()).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
+  c.update({ points: { r: 5 } });
+  expect(margin()).toEqual({ top: 5, right: 5, bottom: 5, left: 5 });
+  c.update({ lineWidth: 12 });
+  expect(margin()).toEqual({ top: 6, right: 6, bottom: 6, left: 6 });
+  c.update({ lineWidth: 0, points: false });
+  expect(margin()).toEqual(ZERO);
+  c.update({ lineWidth: 1000 });
+  expect(Object.values(margin()).every(Number.isFinite)).toBe(true);
+});
+
+test.each([
+  ['lineChart', lineChart, { y: 'a' }],
+  ['comboChart', comboChart, { lines: 'a' }],
+] as const)(
+  '%s lineWidth takes 0 or more, at build with rows and without, and on update, the chart left as it was',
+  (name, chart, fields) => {
+    const mount = chart as unknown as Loose;
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    const data = [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+    ];
+    const wide = new RegExp(`^${name}: lineWidth takes 0 or more$`);
+    for (const lineWidth of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2', null]) {
+      expect(() => spec({ data, x: 'x', ...fields, lineWidth })).toThrow(wide);
+      expect(() => spec({ lineWidth })).toThrow(wide);
+      expect(() => mount(host(), { ...BOX, data: [], x: 'x', ...fields, lineWidth })).toThrow(wide);
+      const el = host();
+      const c = mount(el, { ...BOX, data, x: 'x', ...fields, lineWidth: 3 });
+      const before = drawn(el);
+      expect(() => c.update({ lineWidth })).toThrow(wide);
+      expect(drawn(el)).toBe(before);
+      const empty = mount(host(), { ...BOX, data: [], x: 'x', ...fields });
+      expect(() => empty.update({ lineWidth })).toThrow(wide);
+    }
+    for (const lineWidth of [0, 0.5, 40])
+      expect(() => spec({ data, x: 'x', ...fields, lineWidth })).not.toThrow();
+  },
+);
+
+test('lineWidth 0 paints no line, dashed or not, at build and on update, and keeps the fill, the points, the tooltip and hit', () => {
+  const props = { ...FLAT, ...FLAT_AXES, y: 'a' as const };
+  const at = (el: HTMLElement) => inkDown(el, 30, 40, 60);
+  for (const extra of [{}, { dash: [4, 4] }, { curve: 'step' as const }]) {
+    const el = host();
+    lineChart(el, { ...props, ...extra, lineWidth: 0 });
+    expect(at(el)).toBe(0);
+  }
+  const el = host();
+  const onHover = vi.fn();
+  const c = lineChart(el, { ...props, lineWidth: 4, fill: true, points: true, hit: true, onHover });
+  const under = pixel(el, 30, 70)[3]!;
+  expect(under).toBeGreaterThan(0);
+  expect(inkDown(el, 30, 40, 50)).toBeGreaterThan(1.5);
+  c.update({ lineWidth: 0 });
+  expect(inkDown(el, 30, 40, 50)).toBe(0);
+  expect(pixel(el, 30, 70)[3]).toBe(under);
+  const i = internalsOf(c);
+  expect(isColor(pixel(el, i.xPx(5), i.yPx(2)), RED)).toBe(true);
+  hover(el, 30, 52);
+  expect(tipRows(el)?.length).toBeGreaterThan(0);
+  expect(lastHit(onHover)).toMatchObject({ row: 1 });
+  c.update({ lineWidth: undefined });
+  expect(inkDown(el, 30, 40, 50)).toBeGreaterThan(0.5);
+});

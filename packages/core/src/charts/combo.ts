@@ -19,7 +19,7 @@ type ComboInput = Axes &
   ComboFields<never> &
   Pick<
     ComboProps<undefined>,
-    'stack' | 'group' | 'cumulative' | 'dash' | 'dashes' | 'dashFrom' | 'hit' | 'points'
+    'stack' | 'group' | 'cumulative' | 'dash' | 'dashes' | 'dashFrom' | 'hit' | 'lineWidth' | 'points'
   > & {
     data?: unknown;
   };

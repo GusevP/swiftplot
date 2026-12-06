@@ -1019,6 +1019,10 @@
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
           "type": "boolean"
         },
+        "lineWidth": {
+          "description": "The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
         "points": {
           "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
           "anyOf": [
@@ -10247,6 +10251,10 @@
         "hit": {
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
           "type": "boolean"
+        },
+        "lineWidth": {
+          "description": "The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws.",
+          "type": "number"
         },
         "points": {
           "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",

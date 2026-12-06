@@ -90,6 +90,7 @@ type XyProps = Axes &
     shape?: ScatterProps<undefined>['shape'];
     shapes?: ScatterProps<undefined>['shapes'];
     tickWidth?: number;
+    lineWidth?: number;
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
@@ -501,6 +502,8 @@ export function xy(
       if (!ticked) throw new Error(`${name}: tickWidth applies to shape 'tick' only`);
       asChart(name, () => widthOf('tickWidth', p.tickWidth));
     }
+    const lined = kind === 'line' || kind === 'combo';
+    if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
     const lying = kind === 'bar' && !!p.horizontal;
     if (kind === 'bar' && !lying && p.yAxis?.reverse)
       throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
@@ -725,7 +728,6 @@ export function xy(
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
-    const lined = kind === 'line' || combo;
     const dashed = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const dashes = lined
       ? bySeries(prior && Array.isArray(dashed) ? { [ids[0]!]: dashed[0] } : dashed, ids, i =>
@@ -780,6 +782,7 @@ export function xy(
       ),
       dashFrom,
       lined && p.hit,
+      lined && p.lineWidth,
       cmp,
       faded,
       prior && labelOf(prior, 1),
@@ -883,6 +886,8 @@ export function xy(
                   dashFrom: prior && i === 1 ? undefined : dashFrom,
                   hit: p.hit,
                   alpha: fade(i),
+                  width: p.lineWidth,
+                  ...(p.lineWidth === 0 && { stroke: 'transparent' }),
                 }),
               ),
             )

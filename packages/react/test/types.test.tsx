@@ -146,6 +146,14 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} points />,
     // @ts-expect-error points take a glyph of a dot
     <LineChart data={rows} points={{ shape: 'tick' }} />,
+    <LineChart data={rows} lineWidth={2} />,
+    <ComboChart data={rows} x="date" lines="api" lineWidth={0} />,
+    // @ts-expect-error an area draws no outline
+    <AreaChart data={rows} lineWidth={2} />,
+    // @ts-expect-error bars have no line
+    <BarChart data={rows} x="date" y="api" lineWidth={2} />,
+    // @ts-expect-error a scatter has no line
+    <ScatterChart data={rows} lineWidth={2} />,
     <LineChart data={rows} sparkline={{ last: true }} />,
     <AreaChart data={rows} sparkline />,
     // @ts-expect-error bars take no sparkline

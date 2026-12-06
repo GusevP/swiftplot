@@ -334,6 +334,10 @@ type Points = {
   /** A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend, where a line has no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws. @default false */
   points?: boolean | { r?: number; shape?: DotShape };
 };
+type LineWidth = {
+  /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 1.5 */
+  lineWidth?: number;
+};
 type Compare = {
   /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
   compare?: { days: number; label?: string };
@@ -365,6 +369,7 @@ export type LineProps<D> = Props<D> &
   Curve &
   Dashed &
   LineHit &
+  LineWidth &
   Points &
   Sparkline &
   Compare & {
@@ -787,6 +792,7 @@ type ComboBase = Axes &
   Base &
   Dashed &
   LineHit &
+  LineWidth &
   Points & {
     /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
     colors?: PerSeries<string>;

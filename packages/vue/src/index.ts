@@ -128,6 +128,7 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
   dashes: null,
   dashFrom: null,
   hit: bool,
+  lineWidth: null,
   points: flag,
   sparkline: flag,
   compare: null,
@@ -255,6 +256,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   dashes: null,
   dashFrom: null,
   hit: bool,
+  lineWidth: null,
   points: flag,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<unknown>>, () => ({

@@ -1367,7 +1367,7 @@ test("BarChart takes color as a prop and redraws each bar in its row's colour", 
   expect(bars.el.querySelector('[color]')).toBeNull();
 });
 
-test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
+test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
   const data = rows(x => x / 10);
   const lined = ref<Record<string, unknown>>({});
   const shaped = ref<Record<string, unknown>>({});
@@ -1389,6 +1389,9 @@ test('LineChart and ComboChart take dash, dashes and dashFrom as props and Scatt
   lined.value = { dashFrom: 5 };
   await nextTick();
   expect(urls().map((u, i) => u !== plain[i] && u !== dashed[i])).toEqual([true, true]);
+  lined.value = { lineWidth: 4 };
+  await nextTick();
+  expect(urls().map((u, i) => u !== plain[i])).toEqual([true, true]);
   const round = canvasOf(dots.el).toDataURL();
   shaped.value = { shapes: { a: 'square' } };
   await nextTick();
@@ -1402,7 +1405,9 @@ test('LineChart and ComboChart take dash, dashes and dashFrom as props and Scatt
   charts.push(dots);
   for (const c of charts)
     expect(
-      c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes], [tickwidth], [tick-width]'),
+      c.el.querySelector(
+        '[dash], [dashes], [dashfrom], [dash-from], [linewidth], [line-width], [shapes], [tickwidth], [tick-width]',
+      ),
     ).toBeNull();
 });
 

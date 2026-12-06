@@ -1196,6 +1196,22 @@
           "shape": "star"
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": 0.5
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [{ "x": 0, "a": 1, "b": 2 }],
+        "lines": "a",
+        "bars": "b",
+        "lineWidth": 2.5
+      }
     }
   ],
   "invalid": {
@@ -1526,6 +1542,34 @@
         "points": {
           "shape": "hexagon"
         }
+      }
+    },
+    "lineWidth on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": 2
+      }
+    },
+    "lineWidth on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": 2
+      }
+    },
+    "lineWidth on a scatter": {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "lineWidth": 2
+      }
+    },
+    "lineWidth as a string": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": "2"
       }
     }
   }

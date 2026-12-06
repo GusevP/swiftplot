@@ -79,6 +79,10 @@ const hosts = [
   <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
   <AreaChart :data="rows" x="date" y="api" stack points />
   <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
+  <LineChart :data="rows" x="date" y="api" :line-width="2" />
+  <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
+  <!-- @vue-expect-error an area draws no outline -->
+  <AreaChart :data="rows" x="date" y="api" :line-width="2" />
   <!-- @vue-expect-error bars take no points -->
   <BarChart :data="rows" x="date" y="api" points />
   <SankeyChart :data="[]" text="share" />
