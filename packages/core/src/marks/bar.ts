@@ -566,7 +566,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           }),
         );
         const plain = rows.on(view, gl, color);
-        const { once } = pens.values().next().value ?? plain;
+        const { once } = plain;
         const drawn = drawing(o, n);
         let box: Float64Array | undefined;
         // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.

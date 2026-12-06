@@ -2,12 +2,10 @@ import { dateText, type Locale } from '../text.js';
 import type { Axis, Resolved, Room, Span } from '../types.js';
 import { calendar } from '../zone.js';
 import { resolve as bare } from './bare.js';
-import { MONTHS, type TimeAxis } from './time.js';
+import { MONTHS, pad, type TimeAxis } from './time.js';
 
 type Scale = NonNullable<Axis['scale']>;
 type Ticked = Axis & { tickList: string; wrapped: Scale };
-
-const pad = (n: number) => String(n).padStart(2, '0');
 
 function dates(axis: TimeAxis, values: number[], locale: Locale): (t: number) => string {
   const clock = calendar(axis.timeZone ?? axis.utc);
@@ -41,9 +39,15 @@ function resolve(
   const drawn = (tickList ? tickList.split(',').map(Number) : [])
     .map(v => [v, axis.to ? axis.to(v, axis) : v] as const)
     .filter(([, at]) => at >= a && at <= b);
-  const values = drawn.map(([v]) => v);
   const format =
-    axis.format ?? ('utc' in axis ? dates(axis as TimeAxis, values, locale) : (number ?? String));
+    axis.format ??
+    ('utc' in axis
+      ? dates(
+          axis as TimeAxis,
+          drawn.map(([v]) => v),
+          locale,
+        )
+      : (number ?? String));
   const ticks = drawn.map(([v, at]) => ({ value: at, label: format(v) }));
   return { lo, hi, ticks: ticks.sort((p, q) => (lo <= hi ? p.value - q.value : q.value - p.value)) };
 }
@@ -60,7 +64,7 @@ export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly nu
   stepless(who, axis);
   const finite = (v: unknown) =>
     Number.isFinite(v) && (!axis.to || Number.isFinite(axis.to(v as number, axis)));
-  if (!Array.isArray(list) || Array.from(list, finite).includes(false))
+  if (!Array.isArray(list) || list.findIndex(v => !finite(v)) !== -1)
     throw new Error(`${who} takes a list of finite values`);
   return {
     ...axis,

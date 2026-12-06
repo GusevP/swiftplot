@@ -1,9 +1,10 @@
 import { siteColors } from '../codegen/index';
 import { couriers, deliveries } from './data/deliveries';
 import { example } from './define';
-import { axis, col, mark, withTicks, type Tree } from './tree';
+import { axis, col, mark, type Tree } from './tree';
 
 const minutes = axis('x', 'linear', { label: 'Minutes', domain: 'nice' });
+const listed = { ...minutes, ticks: [20, 30, 45, 60] };
 
 const tree = {
   frame: {
@@ -42,7 +43,7 @@ export default example({
       target: 'x',
       kind: 'boolean',
       value: false,
-      puts: { on: withTicks(minutes, [20, 30, 45, 60]), off: minutes },
+      puts: { on: listed, off: minutes },
     },
     {
       id: 'size',

@@ -282,8 +282,6 @@ export const axis = <
   ...[args]: Optional<Parameters<(typeof scales)[K]>, A>
 ): AxisNode<Id, K, A> => ({ node: 'axis', id, scale, args: args as A });
 
-export const withTicks = <N extends AxisNode>(a: N, ticks: readonly number[]): N => ({ ...a, ticks });
-
 export function col(name: string, as?: 'number' | 'time'): Node<Float64Array>;
 export function col(name: string, as: 'text'): Node<string[]>;
 export function col(name: string, as: 'number' | 'text' | 'time' = 'number'): Node {

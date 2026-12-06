@@ -4,7 +4,7 @@ import { fn, omit } from './tree';
 
 const regions = { north: 'North', south: 'South', west: 'West' } as const;
 const byRegion = sales.flatMap(({ quarter, ...by }) =>
-  Object.entries(regions).map(([key, region]) => ({ quarter, region, sales: by[key as keyof typeof by] })),
+  (['north', 'south', 'west'] as const).map(key => ({ quarter, region: regions[key], sales: by[key] })),
 );
 
 export default example({
