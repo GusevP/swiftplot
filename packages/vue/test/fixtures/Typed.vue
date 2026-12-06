@@ -124,6 +124,11 @@ const hosts = [
   <ScatterChart :data="rows" :y="['api']" />
   <LineChart :data="columns" x="t" y="v" />
   <LineChart :data="rows" y="api" :y-axis="countAxis" :y2-axis="rightAxis" />
+  <LineChart :data="rows" y="api" y2="api" :rules="[{ y2: 1 }]" :zones="[{ y2: [1, 2] }]" />
+  <!-- @vue-expect-error a rule is on one axis -->
+  <LineChart :data="rows" y="api" y2="api" :rules="[{ y: 1, y2: 1 }]" />
+  <!-- @vue-expect-error a zone is on one axis -->
+  <ComboChart :data="rows" x="date" lines="api" y2-lines="api" :zones="[{ x: [1, 2], y2: [1, 2] }]" />
   <BarChart :data="rows" y="api" :y-axis="countAxis" />
   <LineChart :data="rows" y="api" :y-axis="logAxis" />
   <LineChart
