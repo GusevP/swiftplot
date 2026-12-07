@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import {
   a11y,
   animate,
+  annotate,
   arcs,
   area,
   band,
@@ -5487,7 +5488,11 @@ test("a mark's labels are placed in CSS pixels whatever the density, dropped whe
     points: 0,
     channels: { x: [], y: [] },
     places: [],
-    prepare: ({ dpr }) => ({ paint() {}, labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })) }),
+    prepare: ({ dpr }) => ({
+      paint() {},
+      labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })),
+      annotate,
+    }),
   });
   const el = host();
   const chart = plot(el, {
@@ -5547,6 +5552,7 @@ test('a label appears when the reveal has uncovered all of it, as the pixel unde
         ctx.fillRect(140 * dpr, 40 * dpr, 20 * dpr, 20 * dpr);
       },
       labels: [{ x: 150 * dpr, y: 50 * dpr, text: 'here' }],
+      annotate,
     }),
   };
   const chart = plot(el, { ...frame, width: 300, marks: [noted], use: [animate({ duration: 600 })] });
@@ -5584,6 +5590,7 @@ const labelled = (
       ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     },
     labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })),
+    annotate,
   }),
   ...extra,
 });
@@ -10686,7 +10693,11 @@ test('a series hidden from the start is not drawn, sampled, hit or labelled, and
     points: 0,
     channels: { x: [], y: [] },
     places: [],
-    prepare: view => ({ paint() {}, labels: [{ x: 50 * view.dpr, y: 50 * view.dpr, text: 'note' }] }),
+    prepare: view => ({
+      paint() {},
+      labels: [{ x: 50 * view.dpr, y: 50 * view.dpr, text: 'note' }],
+      annotate,
+    }),
   };
   const marks = [
     series('A', 0.25),
@@ -12891,6 +12902,129 @@ test('a rule draws its text wholly inside the plot or not at all, in either dire
   }
 });
 
+const noting = (
+  labels: { x: number; y: number; text: string; priority?: number }[],
+  group?: string,
+): Mark => ({
+  type: 'noting',
+  group,
+  color: RED,
+  options: {},
+  points: 0,
+  channels: { x: [], y: [] },
+  places: [],
+  prepare: ({ dpr }) => ({
+    paint() {},
+    labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })),
+    annotate,
+  }),
+});
+
+test("a later mark's stronger label wins over an earlier mark's, and a tie goes to the mark listed first, on either layer", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    width: 300,
+    marks: [
+      noting([{ x: 100, y: 50, text: 'weak' }]),
+      noting([{ x: 104, y: 52, text: 'strong', priority: 1 }]),
+    ],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['strong']);
+
+  // The bar on WebGL labels '0.5' at x 30, its middle 8 px below a top of 34, at the priority of its value. A bar keeps
+  // the layer only with nothing but a backdrop after it on the canvas.
+  const bars = () =>
+    bar({ x1: padded(2, 6), x2: padded(4, 8), y: padded(0.5, 1), color: BLUE, text: (_, v) => `${v}` });
+  const rival = () => ({
+    ...noting([{ x: 30, y: 42, text: 'rival', priority: 0.5 }]),
+    backdrop: true as const,
+  });
+  for (const [marks, kept] of [
+    [[rival(), bars()], 'rival'],
+    [[bars(), rival()], '0.5'],
+  ] as const) {
+    const tied = host();
+    plot(tied, { ...frame, marks: [...marks] });
+    expect(tied.querySelectorAll('canvas')[1]!.style.display).toBe('');
+    const texts = labelsOf(tied).map(d => d.textContent);
+    expect(texts).toContain(kept);
+    expect(texts).not.toContain(kept === 'rival' ? '0.5' : 'rival');
+  }
+});
+
+test('hiding the last mark with labels clears them, removing the last with rules clears both, and showing it writes them again', () => {
+  const el = host();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...RULED,
+    marks: [
+      bar({ x1: [2], x2: [4], y: [6], color: BLUE, label: 'b', text: (_, v) => `${v}` }),
+      rule({ y: 3, color: RED }),
+    ],
+    use: [grab(c => (internals = c))],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['6']);
+  expect(rulesOf(el)).toHaveLength(1);
+  internals.hide(['b']);
+  expect(labelsOf(el)).toEqual([]);
+  expect(rulesOf(el)).toHaveLength(1);
+  internals.hide([]);
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['6']);
+  chart.update({ marks: [line({ x: [0, 10], y: [1, 2], color: RED })] });
+  expect(labelsOf(el)).toEqual([]);
+  expect(rulesOf(el)).toEqual([]);
+  chart.update({ marks: [rule({ y: 3, color: RED, text: 'again' })] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['again']);
+  expect(rulesOf(el)).toHaveLength(1);
+});
+
+test('two plots on one page keep their own labels and rules, from one mark or from their own', () => {
+  const shared = rule({ y: 5, color: BLUE, text: 'shared' });
+  const [a, b] = [host(), host()];
+  const one = plot(a, { ...RULED, marks: [shared] });
+  plot(b, { ...RULED, height: 200, marks: [shared, noting([{ x: 50, y: 150, text: 'own' }])] });
+  expect(labelsOf(a).map(d => d.textContent)).toEqual(['shared']);
+  expect(
+    labelsOf(b)
+      .map(d => d.textContent)
+      .sort(),
+  ).toEqual(['own', 'shared']);
+  expect(boxOf(a, rulesOf(a)[0]!).top).toBe(50);
+  expect(boxOf(b, rulesOf(b)[0]!).top).toBe(100);
+  one.update({ marks: [] });
+  expect(labelsOf(a)).toEqual([]);
+  expect(rulesOf(a)).toEqual([]);
+  expect(
+    labelsOf(b)
+      .map(d => d.textContent)
+      .sort(),
+  ).toEqual(['own', 'shared']);
+  expect(rulesOf(b)).toHaveLength(1);
+});
+
+test('a mark that gives labels or rules without annotate throws naming it, at mount, in update() and once shown', () => {
+  const message = 'Prepared.labels and rules need annotate';
+  const bare = (p: Partial<Prepared>, group?: string): Mark => ({
+    ...noting([], group),
+    prepare: () => ({ paint() {}, ...p }),
+  });
+  const label = { x: 10, y: 10, text: 'old' };
+  const ruled = { y: 20, color: RED, width: 1, dashed: false };
+  for (const p of [{ labels: [label] }, { labels: [] }, { rules: [ruled] }])
+    expect(() => plot(host(), { ...frame, marks: [bare(p)] }), JSON.stringify(p)).toThrow(message);
+  const chart = plot(host(), { ...frame, marks: [noting([label])] });
+  expect(() => chart.update({ marks: [noting([label]), bare({ labels: [label] })] })).toThrow(message);
+  let internals!: Internals;
+  plot(host(), {
+    ...frame,
+    hidden: ['old'],
+    marks: [bare({ labels: [label] }, 'old')],
+    use: [grab(c => (internals = c))],
+  });
+  expect(() => internals.hide([])).toThrow(message);
+});
+
 const LOG_FRAME = { ...frame, x: bare([0, 10]) } satisfies Partial<Options>;
 /** The y tick labels and their heights, on a chart whose x axis is bare. */
 const yTicksOf = (el: HTMLElement) =>
@@ -14314,6 +14448,7 @@ test.each(['var(--missing)', 'var(--word)', 'var(--channels)', 'var('])(
       places: [],
       prepare: ({ dpr }) => ({
         labels: [{ x: 100 * dpr, y: 60 * dpr, text: 'limit', color }],
+        annotate,
         paint() {},
       }),
     };

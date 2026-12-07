@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import type { Col, Label, Mark, Prepared } from '../types.js';
 import type { Built } from './common.js';
 
@@ -75,7 +76,7 @@ export function rule(o: RuleOptions): Mark {
             );
         }
       }
-      return { labels, rules, paint() {} };
+      return { labels, rules, annotate, paint() {} };
     },
   } satisfies Built;
 }
@@ -128,13 +129,14 @@ export function zone(o: ZoneOptions): Mark {
         'x1' in o ? edges(ox + o.x1 * kx, ox + o.x2 * kx, left, left + width) : [left, left + width];
       const [t, b] =
         'y1' in o ? edges(oy - o.y1 * ky, oy - o.y2 * ky, top, top + height) : [top, top + height];
-      if (!(l < r && t < b)) return { labels: [], paint() {} };
+      if (!(l < r && t < b)) return { paint() {} };
       const k = (font.size / 12) * dpr;
       const [x, y] = [l + 4 * k, t + 10 * k];
       const fits = x < left + width && y < top + height;
       const labels: Label[] = text && fits ? [{ x, y, text, align: 'start' }] : [];
       return {
         labels,
+        annotate,
         paint(k) {
           ctx.globalAlpha = alpha * k;
           ctx.fillStyle = color;

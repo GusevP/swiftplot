@@ -65,8 +65,34 @@ export type Label = {
   leader?: number[];
 };
 
+/**
+ * Writes the labels and rules of a chart's marks as DOM; the chart makes one writer per chart from it and hands that
+ * the labels and rules of every shown mark in order, after each prepare(). Positions are device pixels, as a mark gives
+ * them; width and height are the chart's in CSS pixels.
+ */
+export type Annotate = (
+  layer: Internals['layer'],
+  axes: HTMLElement,
+  color: <T>(css: T) => T | string,
+  circle: () => { cx: number; cy: number },
+) => {
+  write(
+    labels: Label[],
+    rules: NonNullable<Prepared['rules']>,
+    view: View,
+    width: number,
+    height: number,
+  ): void;
+  /** Reads each label's colour again, after a paint(). */
+  ink(): void;
+  /** Shows what a reveal has uncovered: `shape` is its outline, none when whole, and `clip` that as CSS. */
+  uncover(shape: [number, number][] | undefined, reveal: number, opacity: number, clip: string): void;
+};
+
 export type Prepared = {
   labels?: Label[];
+  /** What writes `labels` and `rules`, given with either: `annotate` from 'swiftplot'. */
+  annotate?: Annotate;
   /** The circle a polar mark drew in, centre and radius, where it is not the one `Layout` gives by default. */
   circle?: readonly [cx: number, cy: number, r: number];
   /** Lines across the whole plot at a device pixel, drawn as DOM over every canvas and never dimmed. */

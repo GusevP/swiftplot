@@ -3,11 +3,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import {
   band,
+  bar,
   dots,
   legend,
   light,
   line,
   plot,
+  rule,
   time,
   toBlob,
   tooltip,
@@ -210,6 +212,33 @@ test('glyph dots are made and updated without a canvas, and the legend shows the
   const c = plot(el, { ...SIZE, marks: shaped(2), use: [legend()] });
   c.update({ marks: shaped(3) });
   expect(el.querySelector<HTMLElement>('span > span')!.style.clipPath).toContain('polygon(');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('labels and rule lines are written, moved and cleared without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  const ruled = () => [...el.querySelectorAll('div')].filter(d => d.style.borderTopWidth);
+  const marks = (y: number) => [
+    bar({ x1: [0.2], x2: [0.4], y: [y], color: 'red', text: () => 'top' }),
+    rule({ y: y / 2, color: 'blue', text: 'half' }),
+  ];
+  const c = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 4], label: '' },
+    marks: marks(2),
+  });
+  expect(leaves(el)).toEqual(expect.arrayContaining(['top', 'half']));
+  expect(ruled()).toHaveLength(1);
+  const at = ruled()[0]!.style.top;
+  c.update({ marks: marks(3) });
+  expect(ruled()[0]!.style.top).not.toBe(at);
+  c.update({ marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })] });
+  expect(leaves(el)).not.toContain('top');
+  expect(leaves(el)).not.toContain('half');
+  expect(ruled()).toHaveLength(0);
   c.destroy();
   expect(seen).toEqual([]);
 });

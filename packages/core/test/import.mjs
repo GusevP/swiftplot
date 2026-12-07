@@ -9,6 +9,7 @@ deepStrictEqual(
   [
     'a11y',
     'animate',
+    'annotate',
     'arcs',
     'area',
     'band',

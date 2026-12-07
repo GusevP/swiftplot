@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
@@ -121,6 +122,7 @@ const blank = (text: string, backdrop: boolean): Built => ({
   places: [],
   prepare: ({ left, top, width, height }) => ({
     labels: [{ x: left + width / 2, y: top + height / 2, text, priority: Infinity }],
+    annotate,
     paint() {},
   }),
 });

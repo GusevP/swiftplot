@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import { glLayer, rgba } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
@@ -440,9 +441,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     view: View,
     boxed: () => Float64Array,
     strength: Strength,
-  ): Pick<Prepared, 'hit' | 'row' | 'labels'> => {
+  ): Pick<Prepared, 'hit' | 'row' | 'labels' | 'annotate'> => {
     return {
       labels: said && labelled(view, boxed(), strength),
+      annotate,
       hit(px, py, max) {
         const { dpr, left, top, width, height } = view;
         const box = boxed();

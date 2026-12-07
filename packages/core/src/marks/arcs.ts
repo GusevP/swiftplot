@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
 import { percent } from '../text.js';
@@ -286,6 +287,7 @@ export function arcs(o: ArcsOptions): Mark {
       ];
       return {
         labels,
+        annotate,
         ...(out.size > 0 && { circle: [cx, cy, outer] as const }),
         paint(k, row, rest = 1) {
           if (outlined) {

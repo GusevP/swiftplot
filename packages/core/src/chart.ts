@@ -8,6 +8,7 @@ import { resolve as bareScale } from './scales/bare.js';
 import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
+  Annotate,
   Axis,
   Chart,
   Edge,
@@ -403,148 +404,18 @@ export function plot(el: HTMLElement, options: Options): Chart {
       .filter(turn => turn < t);
     return [[cx, cy], ray(0), ...passed.map(ray), ray(t)];
   };
-  const inside = (shape: [number, number][], x: number, y: number) => {
-    let within = false;
-    for (let i = 0, j = shape.length - 1; i < shape.length; j = i++) {
-      const [[xi, yi], [xj, yj]] = [shape[i]!, shape[j]!];
-      if (yi > y !== yj > y && x < xi + ((xj - xi) * (y - yi)) / (yj - yi)) within = !within;
-    }
-    return within;
-  };
-  const cross = (a: number[], b: number[], c: number[], d: number[]) => {
-    const side = (p: number[], q: number[], r: number[]) =>
-      Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
-    return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
-  };
-  // The whole of a box is uncovered when its corners are and no edge of the outline cuts through
-  // it; the corners alone miss a wedge still to come that passes between them. The box is taken a
-  // little smaller, so that one touching the edge of the plot counts as inside it.
-  const uncovered = (shape: [number, number][], k: { l: number; t: number; r: number; b: number }) => {
-    const [l, t, r, b] = [k.l + 0.5, k.t + 0.5, k.r - 0.5, k.b - 0.5];
-    const corners = [
-      [l, t],
-      [r, t],
-      [r, b],
-      [l, b],
-    ];
-    return (
-      corners.every(([x, y]) => inside(shape, x!, y!)) &&
-      !shape.some((p, i) =>
-        corners.some((q, j) => cross(p, shape[(i + 1) % shape.length]!, q, corners[(j + 1) % 4]!)),
-      )
-    );
-  };
-
-  // The marks' labels, as DOM in a layer made when the first one is asked for.
-  type Box = {
-    l: number;
-    t: number;
-    r: number;
-    b: number;
-    text: string;
-    scale: number;
-    color?: string;
-    font?: string;
-    leader?: number[];
-    muted?: string;
-  };
-  let notes: HTMLDivElement | undefined;
-  let noted = '[]';
-  let boxes: (Box & { el: HTMLElement; lines?: HTMLElement[] })[] = [];
-  // The labels the boxes are of, whose colour a paint() may change; where they sit changes only in prepare().
-  let inks: { color?: string }[] = [];
-  const reink = () =>
-    boxes.forEach((k, i) => {
-      const c = color(inks[i]!.color);
-      if (c !== k.color) k.el.style.color = (k.color = c) ?? '';
-    });
+  let notes: ReturnType<Annotate> | undefined;
   const annotate = () => {
     // In the order of the marks, whichever layer each is drawn on: that order settles a tie.
-    const wanted = [...new Set(visible)].flatMap(k => cache.get(k)?.p.labels ?? []);
-    const kept: Box[] = [];
-    const from: typeof inks = [];
-    for (const label of wanted.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-      const { text, scale = 1 } = label;
-      const [x, y, w] = [
-        label.x / dpr,
-        label.y / dpr,
-        (label.font ? font.in(label.font) : font).width(text) * scale,
-      ];
-      const half = (8 * font.size * scale) / 12;
-      const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
-      const box = {
-        l,
-        t: y - half,
-        r: l + w,
-        b: y + half,
-        text,
-        scale,
-        color: color(label.color),
-        font: label.font,
-        ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme().muted) }),
-      };
-      if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
-      if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
-      kept.push(box);
-      from.push(label);
-    }
-    inks = from;
-    const key = JSON.stringify(kept);
-    if (key === noted) return;
-    noted = key;
-    boxes = kept.map(k => {
-      const el = doc.createElement('div');
-      el.textContent = k.text;
-      el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
-      if (k.color) el.style.color = k.color;
-      if (k.font) el.style.fontFamily = k.font;
-      if (!k.leader) return { ...k, el };
-      const lines = [];
-      for (let j = 2; j < k.leader.length; j += 2) {
-        const [x1, y1, x2, y2] = k.leader.slice(j - 2, j + 2) as [number, number, number, number];
-        const line = doc.createElement('div');
-        const long = Math.hypot(x2 - x1, y2 - y1);
-        line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px solid ${k.muted};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
-        lines.push(line);
-      }
-      return { ...k, el, lines };
-    });
-    notes ??= layer('div', `inset:0;color:${theme().text}`);
-    notes.replaceChildren(...boxes.flatMap(k => [...(k.lines ?? []), k.el]));
-    uncover();
-  };
-
-  // The marks' rules, as DOM between the canvases and the axis text, in a layer made when the first one is asked for.
-  let lines: HTMLDivElement | undefined;
-  let ruled = '[]';
-  const rule = () => {
-    const { left, top, width, height } = view;
-    const wanted = [...new Set(visible)]
-      .flatMap(k => cache.get(k)?.p.rules ?? [])
-      .map(r => ({ ...r, color: color(r.color) }));
-    const key = JSON.stringify(wanted.length ? [wanted, left, top, width, height] : []);
-    if (key === ruled) return;
-    ruled = key;
-    if (!lines) {
-      axes.before((lines = layer('div', 'inset:0')));
-      clipped = '';
-    }
-    lines.replaceChildren(
-      ...wanted.map(r => {
-        const e = doc.createElement('div');
-        const w = Number(r.width) / dpr;
-        const along = (at: number, lo: number, size: number) =>
-          Math.min(Math.max(Math.round(at - r.width / 2) / dpr, lo / dpr), (lo + size) / dpr - w);
-        e.style.cssText =
-          r.y === undefined
-            ? `position:absolute;top:${top / dpr}px;height:${height / dpr}px;width:0;left:${along(r.x!, left, width)}px`
-            : `position:absolute;left:${left / dpr}px;width:${width / dpr}px;height:0;top:${along(r.y, top, height)}px`;
-        const side = r.y === undefined ? 'Left' : 'Top';
-        e.style[`border${side}Width`] = `${w}px`;
-        e.style[`border${side}Style`] = r.dashed ? 'dashed' : 'solid';
-        e.style[`border${side}Color`] = r.color;
-        return e;
-      }),
+    const ps = [...new Set(visible)].flatMap(k => cache.get(k)?.p ?? []).filter(p => p.labels || p.rules);
+    if (ps.some(p => !p.annotate)) throw new Error('Prepared.labels and rules need annotate');
+    notes ??= ps[0]?.annotate!(layer, axes, color, circle);
+    notes?.write(
+      ps.flatMap(p => p.labels ?? []),
+      ps.flatMap(p => p.rules ?? []),
+      view,
+      W,
+      H,
     );
     uncover();
   };
@@ -557,28 +428,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const uncover = (reveal = shown, opacity = faded) => {
     [shown, faded] = [reveal, opacity];
     const shape = reveal < 1 ? revealed(reveal) : undefined;
-    if (notes) {
-      notes.style.opacity = opacity === 1 ? '' : String(opacity);
-      // A label shows once the whole of its box is uncovered and the sweep has passed the rim end of its
-      // leader, so it never names what is not there yet. The rim is taken by its turn, as a point on the
-      // plot's edge would never count as inside the outline.
-      const { cx, cy } = circle();
-      for (const k of boxes) {
-        const [x = cx, y = cy] = k.leader ?? [];
-        k.el.style.visibility =
-          !shape || (uncovered(shape, k) && (!k.leader || turnAt(x - cx, y - cy) < reveal)) ? '' : 'hidden';
-        for (const line of k.lines ?? []) line.style.visibility = k.el.style.visibility;
-      }
-    }
-    if (!glCanvas && !lines) return;
+    if (!glCanvas && !notes) return;
     const css = shape
       ? `polygon(${shape.map(([x, y]) => `${x}px ${y}px`).join()})`
       : `inset(${[m.top, m.right, m.bottom, m.left].map(side => `${Math.max(side - overhang(), 0)}px`).join(' ')})`;
-    for (const e of [glCanvas, lines]) {
-      if (!e) continue;
-      if (css !== clipped) e.style.clipPath = css;
-      e.style.opacity = opacity === 1 ? '' : String(opacity);
-    }
+    notes?.uncover(shape, reveal, opacity, css);
+    if (!glCanvas) return;
+    if (css !== clipped) glCanvas.style.clipPath = css;
+    glCanvas.style.opacity = opacity === 1 ? '' : String(opacity);
     clipped = css;
   };
 
@@ -953,7 +810,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const ky2 = ys2 ? height / (ys2.hi - ys2.lo) : ky;
     view2 = ys2 ? { ...view, ky: ky2, oy: top + height + ys2.lo * ky2 } : view;
     axes.style.color = theme().text;
-    if (notes) notes.style.color = theme().text;
     uncover();
 
     const key = JSON.stringify([
@@ -1121,7 +977,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     replaced.clear();
     paired = true;
     annotate();
-    rule();
   };
 
   const grid = () => {
@@ -1236,7 +1091,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
     }
-    if (!onGl.length) return reink();
+    if (!onGl.length) return notes?.ink();
     gl!.clear();
     // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
     for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1, undefined, others);
@@ -1249,7 +1104,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) pick(k, p, rows);
     }
-    reink();
+    notes?.ink();
   };
 
   let painter: Painter | undefined;

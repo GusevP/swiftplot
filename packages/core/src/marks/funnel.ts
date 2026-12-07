@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import { inkOn, painter, paintedAt, type Gradient } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
@@ -147,6 +148,7 @@ export function funnel(o: FunnelOptions): Mark {
       }
       return {
         labels,
+        annotate,
         paint(k, row, rest = 1) {
           for (const { path, from, to } of stages) {
             ctx.globalAlpha = alpha * k * (row === undefined || (row >= from && row < to) ? 1 : rest);

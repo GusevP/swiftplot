@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { dots, plot, sankey } from 'swiftplot';
+import { bar, dots, plot, sankey } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -316,6 +316,12 @@ const marks: Record<string, () => unknown> = {
       width: 100,
       height: 100,
       marks: [{ ...dots({ x: [0], y: [0], r: [5], color: 'red' }), reach: () => [] } as never],
+    }),
+  'Prepared.labels and rules need annotate': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...bar({ x: [0], y: [1], color: 'red' }), prepare: () => ({ paint() {}, labels: [] }) }],
     }),
 };
 

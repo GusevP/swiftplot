@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import type { Label, Mark } from '../types.js';
 import type { Built } from './common.js';
 import { gradient, inkOn, painter } from '../paint.js';
@@ -162,6 +163,7 @@ export function treemap(o: TreemapOptions): Mark {
       }
       return {
         labels,
+        annotate,
         paint(k, row, rest = 1) {
           ctx.save();
           if (row !== undefined && solid[row]) {
