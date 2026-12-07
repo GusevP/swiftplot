@@ -488,8 +488,9 @@ The package imports in Node, where the marks and helpers such as `bin()` and `st
 ## Options that are imports
 
 `plot()` with `line()` is held to a size budget, so an option that most line charts leave out is a value or a feature you
-import, which brings its own code: a chart that does not use it does not load it. The charts from data, `mount()`,
-`<Plot>`, the element and the components import them for you and keep their props.
+import, which brings its own code: a chart that does not use it does not load it. The charts from data, as functions,
+the element or components, import them for you and keep their props. `mount()` and `<Plot>` keep their callbacks, and
+take the marks and axes of `plot()` with the same imports.
 
 - `use: [onHover(cb)]`, and `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` the same way
 - `curve: monotoneX` on `line()` and `area()`

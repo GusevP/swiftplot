@@ -249,6 +249,7 @@ marker.textContent = 'Target';
 const chart = plot(el, {
   ...options,
   use: [
+    ...(options.use ?? []),
     onLayout(({ xPx, yPx }) => {
       if (!xPx || !yPx) return;
       marker.style.left = `${xPx(20)}px`;
