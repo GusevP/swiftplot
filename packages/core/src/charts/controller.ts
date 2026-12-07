@@ -68,14 +68,13 @@ export type EasyChart<P> = {
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
-const CALLBACKS = ['onHiddenChange'] as const;
 /** Checked at every build and update, as `focused` alone rebuilds nothing. */
 export const refuse = (p: Pick<Base, 'focused'>, b: Built) => {
   if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
 };
 export const PASSED = new Set<string>([
   ...STATE,
-  ...CALLBACKS,
+  'onHiddenChange',
   'onPointerChange',
   'onClick',
   'onViewChange',
@@ -208,8 +207,8 @@ export function create<P extends ControllerProps>(
     const w: Record<string, unknown> = {
       ...b.options,
       onViewChange,
+      onHiddenChange: p.onHiddenChange,
     };
-    for (const k of CALLBACKS) w[k] = p[k];
     for (const k of STATE) if (p[k] !== undefined) w[k] = p[k];
     return w;
   };

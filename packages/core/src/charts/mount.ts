@@ -1,7 +1,8 @@
 import { a11y } from '../features/a11y.js';
 import { table } from '../features/table.js';
 import { tooltip, type TooltipOptions } from '../features/tooltip.js';
-import type { Hit, Hover, Layout, Mark, Options } from '../types.js';
+import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
+import type { Layout, Options } from '../types.js';
 import { create, PASSED, type Built, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
 
@@ -34,15 +35,15 @@ export type PlotOptions = Omit<Options, 'theme'> &
      * inside, or null, and the values at the click, y2 among them when there is a second axis. While it is set, the
      * cursor is a pointer over a hit.
      */
-    onClick?: (hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }) => void;
+    onClick?: ClickReport;
     /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */
-    onPointerChange?: (pointer: { x: number; y: number; y2?: number } | null) => void;
+    onPointerChange?: PointerReport;
     /**
      * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
      * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts; also
      * when it is set where there was none. Nothing is called twice for the same pointer and hit.
      */
-    onHover?: (hover: Hover | null) => void;
+    onHover?: HoverReport;
   };
 
 type Ref = { current?: TooltipOptions };

@@ -14,7 +14,7 @@ export const arranger: Arranger = () => {
   let laid: Laid = new Map();
   let declared = new Map<Mark, Mark>();
   let every: [readonly Mark[], Mark[]] | undefined;
-  const arrange = (shown: readonly Mark[], kept: Laid = new Map()) => {
+  const arrange = (shown: readonly Mark[]) => {
     const next: Laid = new Map();
     for (const k of shown) {
       if (!k.arrange) continue;
@@ -23,7 +23,7 @@ export const arranger: Arranger = () => {
       else next.set(k.arrange.key, { members: [k], drawn: [] });
     }
     for (const [key, g] of next) {
-      const was = kept.get(key);
+      const was = laid.get(key);
       g.drawn = was && same(was.members, g.members) ? was.drawn : g.members[0]!.arrange!.lay(g.members);
     }
     const taken = new Map<string, number>();
@@ -39,7 +39,7 @@ export const arranger: Arranger = () => {
   return {
     show(shown, replaced, moved, marks) {
       if (every && !same(every[0], marks)) every = undefined;
-      const { list, next } = arrange(shown, laid);
+      const { list, next } = arrange(shown);
       const drawn = new Set([...next.values()].flatMap(g => g.drawn));
       for (const [key, g] of laid) {
         const now = next.get(key);
@@ -60,7 +60,7 @@ export const arranger: Arranger = () => {
       return list;
     },
     all(marks) {
-      if (!every || !same(every[0], marks)) every = [marks, arrange(marks, laid).list];
+      if (!every || !same(every[0], marks)) every = [marks, arrange(marks).list];
       return every![1];
     },
     of: drawn => declared.get(drawn),
