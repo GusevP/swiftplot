@@ -34,7 +34,7 @@ export type LineOptions = Common & {
    * Answers the pointer within reach of the line as drawn, after every other kind of mark: `nearestOnLine` from
    * 'swiftplot'. Throws when `true`.
    */
-  hit?: LineHit;
+  hit?: LineHit | false;
 };
 
 type Columns = ReturnType<typeof columns>;

@@ -21520,7 +21520,7 @@ test('line() given hit: true, as written for 0.12, throws naming nearestOnLine, 
   expect(() => line({ ...flat, hit: true as never })).toThrow(
     new TypeError('line: hit true is the nearestOnLine import'),
   );
-  for (const hit of [false as never, undefined]) {
+  for (const hit of [false, undefined] as const) {
     const { chart } = internalsOf({ marks: [line({ ...flat, hit })] });
     expect([chart.hit(30, 100, 20), chart.row(lastMark(chart), 0)]).toEqual([null, null]);
   }
