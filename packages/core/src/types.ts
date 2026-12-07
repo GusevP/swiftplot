@@ -361,11 +361,6 @@ export type Axis = {
    * while there is one and y has no window of its own.
    */
   fit?: 'shown' | 'all' | 'window';
-  /**
-   * Ticks at the multiples of this, thinned to every k-th when their labels do not fit; 'nice' rounds to it.
-   * A step that would give 990 ticks or more across what is shown gives way to the automatic one.
-   */
-  step?: number;
   /** The text of each tick, on the built-in scale and on time(); define it once, not anew in each update. */
   format?: (value: number) => string;
   /** A transformed axis, such as log(): a real value in the space the marks' columns are in, and back. */

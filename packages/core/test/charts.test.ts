@@ -2060,7 +2060,7 @@ test('lineChart axis props reach the axes by x kind, and the chart props reach p
     data: [0, 5, 9].map(t => ({ t, v: t })),
     xAxis: { label: 'T', domain: [0, 10], step: 2, format: xFormat },
   });
-  expect(numeric.x).toEqual({ label: 'T', domain: [0, 10], step: 2, format: xFormat });
+  expect(numeric.x).toEqual(ticked({ label: 'T', domain: [0, 10], format: xFormat }, { step: 2 }));
 
   const timed = lineChart.spec({
     data: days(3, i => ({ v: i })),
@@ -2074,7 +2074,7 @@ test('lineChart axis props reach the axes by x kind, and the chart props reach p
     unit: 'day',
     every: 2,
   });
-  expect(timed.x!.step).toBeUndefined();
+  for (const k of ['step', 'tickStep']) expect(timed.x).not.toHaveProperty(k);
 
   const yAxis = { label: 'Y', domain: [0, 2] as [number, number], step: 0.5, format: yFormat };
   const spec = lineChart.spec({
@@ -2088,7 +2088,8 @@ test('lineChart axis props reach the axes by x kind, and the chart props reach p
     margin: ZERO,
     description: 'Latency',
   });
-  expect(spec.y).toEqual(yAxis);
+  const { step, ...stepless } = yAxis;
+  expect(spec.y).toEqual(ticked(stepless, { step }));
   expect(optionsOf(spec.marks[0]!)).toMatchObject({ color: RED, curve: 'step', join: true });
   expect(spec).toMatchObject({ width: 120, height: 80, margin: ZERO, description: 'Latency' });
 
@@ -2232,6 +2233,33 @@ test('areaChart keeps its marks for a label-only update and builds them again fo
     c.update(p);
     expect(marks()).not.toBe(before);
   }
+});
+
+test("lineChart takes xAxis.step, yAxis.step and y2Axis.step, with y2Axis.align 'zero' too, and draws the stepped ticks", () => {
+  const data = [0, 4, 9].map(t => ({ t, v: t - 2, w: t * 10 }));
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  lineChart(host(), {
+    data,
+    y: 'v',
+    y2: 'w',
+    ...BOX,
+    height: 300,
+    xAxis: { step: 3 },
+    yAxis: { step: 3 },
+    y2Axis: { step: 40, align: 'zero' },
+    onLayout,
+  });
+  const { x, y, y2, yPx } = onLayout.mock.lastCall![0];
+  expect(x!.ticks.map(t => t.value)).toEqual([0, 3, 6, 9]);
+  expect([y!.domain, y!.ticks.map(t => t.value)]).toEqual([
+    [-3, 9],
+    [-3, 0, 3, 6, 9],
+  ]);
+  expect(y2!.ticks.map(t => t.value)).toEqual([-40, 0, 40, 80, 120]);
+  expect(yPx!(0, 'y2')).toBeCloseTo(yPx!(0));
+  expect(() => lineChart.spec({ data, y: 'v', xAxis: { step: 3, ticks: [1] } })).toThrow(
+    'lineChart: xAxis.ticks does not apply with step',
+  );
 });
 
 test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, stacked areas too", () => {
@@ -4042,7 +4070,7 @@ test('y2 adds series on a right-hand axis with its own settings, and its fields 
     ]);
     expect(spec.marks.map(m => m.color)).toEqual([RED, BLUE]);
     expect(spec.y).toMatchObject({ label: 'sun', domain: 'nice' });
-    expect(spec.y2).toEqual({ label: 'rain', title: false, domain: 'nice', step: 10 });
+    expect(spec.y2).toEqual(ticked({ label: 'rain', title: false, domain: 'nice' }, { step: 10 }));
     expect(chart.spec({ data: BOTH, y: 'sun', y2Axis: { step: 10 } })).not.toHaveProperty('y2');
     expect(chart.spec({ data: BOTH, y: 'sun', y2: [] })).not.toHaveProperty('y2');
     expect(axesOf(chart.spec({ data: BOTH, y: 'sun', y2: ['rain', 'wind'] }))).toEqual([
@@ -6535,8 +6563,8 @@ test('histogramChart passes the axis settings on and zooms', async () => {
     yAxis: { label: 'Pages', step: 2 },
   };
   expect(histogramChart.spec(props)).toMatchObject({
-    x: { label: 'Load', step: 1, format },
-    y: { label: 'Pages', step: 2 },
+    x: { label: 'Load', tickStep: 1, format },
+    y: { label: 'Pages', tickStep: 2 },
   });
   const el = host();
   const onViewChange = vi.fn();
@@ -6949,7 +6977,7 @@ test('boxPlotChart takes axis settings and a fill, and sends nothing for an iden
   });
   expect(boxPlotChart.spec({ ...props(), xAxis: { label: 'Day' } })).toMatchObject({
     x: { label: 'Day' },
-    y: { label: 'Min', step: 5 },
+    y: { label: 'Min', tickStep: 5 },
     marks: [{ options: { fill: gradient(0.6, 0.05) } }],
   });
   expect(only(boxPlotChart.spec({ data })).options).not.toHaveProperty('fill');
@@ -7235,7 +7263,7 @@ test('candlestickChart passes the axis settings on, reads local time with utc fa
   });
   expect(spec).toMatchObject({
     x: { label: 'Day', unit: 'day', every: 2, utc: false },
-    y: { label: 'Price', step: 20, format },
+    y: { label: 'Price', tickStep: 20, format },
   });
   expect(candlesOf(spec).x[0]).toBe(new Date(2026, 10, 3).getTime());
   const weeks = candles().map((r, i) => ({ ...r, date: `week ${i}` }));

@@ -9,7 +9,7 @@ import { onLayout } from '../features/onLayout.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { stepless, tickedAs } from '../scales/ticked.js';
+import { stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
@@ -238,14 +238,15 @@ export const linear = (
   a: Formatted<Omit<YAxisProps, 'ticks'>> | undefined,
   name: string,
   own = false,
-): Axis =>
-  defined({
+): Axis => {
+  const axis = defined({
     domain: a?.domain ?? 'nice',
     ...titleFrom(a?.label, name, own),
-    step: a?.step,
     format: a?.format,
     fit: a?.fit,
   });
+  return a?.step === undefined ? axis : ticked(axis, { step: a.step });
+};
 
 /**
  * The zone of an easy chart's dates: a name, or `false` for the system's zone, read at each build; bars' date

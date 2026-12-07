@@ -76,7 +76,7 @@ import type {
   Options,
   Smooth,
 } from '../src/index.js';
-import type { Annotate, GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
+import type { Annotate, GlLayer, Margin, Prepared, Reach, Room, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
 import { most } from '../src/marks/reach.js';
@@ -2038,30 +2038,37 @@ test('every 20- to 60-day window ticks every Monday or every month start, with n
   }
 });
 
+/** ticked(axis, { step }) resolved alone, with its ticks as values. */
+const stepped = (domain: Axis['domain'], of: Span, room: Room | undefined, step: number) => {
+  const a: Axis = ticked({ domain, label: '' }, { step });
+  const { lo, hi, ticks } = a.scale!(a, () => of, room);
+  return { lo, hi, ticks: ticks.map(t => t.value) };
+};
+
 test('a step puts ticks on its multiples, rounds a nice domain to them and thins to every k-th', () => {
-  expect(scale([0, 10], [0, 1], undefined, { step: 2.5 }).ticks).toEqual([0, 2.5, 5, 7.5, 10]);
-  expect(scale('nice', [3, 9], undefined, { step: 2.5 })).toEqual({
+  expect(stepped([0, 10], [0, 1], undefined, 2.5).ticks).toEqual([0, 2.5, 5, 7.5, 10]);
+  expect(stepped('nice', [3, 9], undefined, 2.5)).toEqual({
     lo: 2.5,
     hi: 10,
     ticks: [2.5, 5, 7.5, 10],
   });
-  expect(scale([0, 1], [0, 1], undefined, { step: 0.1 }).ticks).toEqual([
+  expect(stepped([0, 1], [0, 1], undefined, 0.1).ticks).toEqual([
     0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1,
   ]);
-  expect(scale([0, 0.3], [0, 1], undefined, { step: 0.1 }).ticks).toEqual([0, 0.1, 0.2, 0.3]);
-  expect(scale([2.1, 3], [0, 1], undefined, { step: 0.3 }).ticks).toEqual([2.1, 2.4, 2.7, 3]);
-  expect(scale('nice', [0.3, 0.6], undefined, { step: 0.1 })).toEqual({
+  expect(stepped([0, 0.3], [0, 1], undefined, 0.1).ticks).toEqual([0, 0.1, 0.2, 0.3]);
+  expect(stepped([2.1, 3], [0, 1], undefined, 0.3).ticks).toEqual([2.1, 2.4, 2.7, 3]);
+  expect(stepped('nice', [0.3, 0.6], undefined, 0.1)).toEqual({
     lo: 0.3,
     hi: 0.6,
     ticks: [0.3, 0.4, 0.5, 0.6],
   });
-  expect(scale('nice', [0.07, 0.09], undefined, { step: 0.01 })).toEqual({
+  expect(stepped('nice', [0.07, 0.09], undefined, 0.01)).toEqual({
     lo: 0.07,
     hi: 0.09,
     ticks: [0.07, 0.08, 0.09],
   });
-  expect(scale('nice', [0.01, 0.07], undefined, { step: 0.01 })).toMatchObject({ lo: 0.01, hi: 0.07 });
-  const wide = scale('nice', [1e15 + 0.75, 1e15 + 4.25], undefined, { step: 1 });
+  expect(stepped('nice', [0.01, 0.07], undefined, 0.01)).toMatchObject({ lo: 0.01, hi: 0.07 });
+  const wide = stepped('nice', [1e15 + 0.75, 1e15 + 4.25], undefined, 1);
   expect(wide).toMatchObject({ lo: 1e15, hi: 1e15 + 5 });
   expect(wide.lo).toBeLessThanOrEqual(1e15 + 0.75);
   expect(wide.hi).toBeGreaterThanOrEqual(1e15 + 4.25);
@@ -2071,19 +2078,19 @@ test('a step puts ticks on its multiples, rounds a nice domain to them and thins
     [-1e15 - 0.75, -1e15 + 0.5, 0.3],
     [3e15 + 0.5, 3e15 + 3, 1],
   ] as const) {
-    const { lo, hi } = scale('nice', [a, b], undefined, { step });
+    const { lo, hi } = stepped('nice', [a, b], undefined, step);
     expect(lo).toBeLessThanOrEqual(a);
     expect(hi).toBeGreaterThanOrEqual(b);
     expect(a - lo).toBeLessThan(step);
     expect(hi - b).toBeLessThan(step);
   }
-  expect(scale([1e15 + 1, 1e15 + 4], [0, 1], undefined, { step: 1 })).toEqual({
+  expect(stepped([1e15 + 1, 1e15 + 4], [0, 1], undefined, 1)).toEqual({
     lo: 1e15 + 1,
     hi: 1e15 + 4,
     ticks: [1e15 + 1, 1e15 + 2, 1e15 + 3, 1e15 + 4],
   });
   for (const step of [0, -2, NaN, Infinity]) {
-    expect(scale('nice', [3, 97], { length: 300, horizontal: true }, { step })).toEqual(
+    expect(stepped('nice', [3, 97], { length: 300, horizontal: true }, step)).toEqual(
       scale('nice', [3, 97], { length: 300, horizontal: true }),
     );
   }
@@ -2092,7 +2099,7 @@ test('a step puts ticks on its multiples, rounds a nice domain to them and thins
   plot(el, {
     ...frame,
     width: 150,
-    x: { domain: [0, 10], label: '', step: 2.5 },
+    x: ticked({ domain: [0, 10], label: '' }, { step: 2.5 }),
     y: { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) },
     marks: [],
   });
@@ -2176,7 +2183,7 @@ test('with a window, stepped ticks are the multiples of the step inside it', () 
     ...frame,
     height: 300,
     x: { domain: [0, 10], label: '', scale: () => ({ lo: 0, hi: 10, ticks: [] }) },
-    y: { domain: [0, 100], label: '', step: 7 },
+    y: ticked({ domain: [0, 100], label: '' }, { step: 7 }),
     view: { y: [20, 50] },
     marks: [],
   });
@@ -2193,8 +2200,8 @@ test('with a window, stepped ticks are the multiples of the step inside it', () 
 
 test('a pan keeps the same stepped ticks where the windows overlap', () => {
   const room = { length: 80, horizontal: false };
-  expect(scale([20, 50], [0, 1], room, { step: 7 }).ticks).toEqual([28, 42]);
-  expect(scale([21.5, 51.5], [0, 1], room, { step: 7 }).ticks).toEqual([28, 42]);
+  expect(stepped([20, 50], [0, 1], room, 7).ticks).toEqual([28, 42]);
+  expect(stepped([21.5, 51.5], [0, 1], room, 7).ticks).toEqual([28, 42]);
 
   const days = time({ label: '', every: 1, unit: 'day' });
   const shown = (from: number) =>
@@ -2297,15 +2304,15 @@ test('an update with a new axis of the same step and format, or a new equal time
     prepare: () => (prepares++, { paint: () => paints++ }),
   };
   const format = (v: number) => v + '%';
-  const y = () => ({ domain: [0, 1], label: '', step: 0.25, format }) satisfies Axis;
+  const y = (step = 0.25, f = format) => ticked({ domain: [0, 1], label: '', format: f }, { step });
   const x = () => time({ label: '', domain: [0, 1e10], every: 3, unit: 'month' });
   const chart = plot(host(), { ...frame, x: x(), y: y(), marks: [mark] });
   [prepares, paints] = [0, 0];
   chart.update({ x: x(), y: y() });
   expect([prepares, paints]).toEqual([0, 0]);
-  chart.update({ y: { ...y(), step: 0.5 } });
+  chart.update({ y: y(0.5) });
   expect(paints).toBe(1);
-  chart.update({ y: { ...y(), step: 0.5, format: v => v + '%' } });
+  chart.update({ y: y(0.5, v => v + '%') });
   expect(paints).toBe(2);
   chart.update({ x: time({ label: '', domain: [0, 1e10], every: 2, unit: 'month' }) });
   expect(paints).toBe(3);
@@ -14085,11 +14092,11 @@ test.each(['down', 'right'] as const)(
 
 test('a step or a time unit too fine for the span gives way to the automatic ticks, and one just fine enough is kept', () => {
   const room = { length: 300, horizontal: true };
-  const fine = scale([0, 989], [0, 1], room, { step: 1 });
+  const fine = stepped([0, 989], [0, 1], room, 1);
   expect(fine.ticks).not.toEqual(scale([0, 989], [0, 1], room).ticks);
   expect(fine.ticks.at(-1)).toBeGreaterThan(800);
   for (const hi of [990, 5000])
-    expect(scale([0, hi], [0, 1], room, { step: 1 }), String(hi)).toEqual(scale([0, hi], [0, 1], room));
+    expect(stepped([0, hi], [0, 1], room, 1), String(hi)).toEqual(scale([0, hi], [0, 1], room));
 
   const lo = Date.UTC(2026, 0, 1);
   const ticks = (axis: ReturnType<typeof time>, s: number) =>
@@ -14566,6 +14573,25 @@ test('align zero throws on a y or y2 that is not linear, naming the axis', () =>
   expect(flat.domain().y2![0]).toBeCloseTo(-25);
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
   expect(() => chart.update({ y2: { ...log({ label: '' }), align: 'zero' } })).toThrow(/linear y2,/);
+});
+
+test("a step on y and on y2 goes with y2.align 'zero': zero sits at one height and each axis keeps its step", () => {
+  const { layout } = laidOut({
+    height: 300,
+    y: ticked(nice, { step: 3 }),
+    y2: { ...ticked(nice, { step: 40 }), align: 'zero' },
+    marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })],
+  });
+  const { y, y2, yPx } = layout();
+  expect(yPx!(0, 'y2')).toBeCloseTo(yPx!(0));
+  expect([y!.domain, y!.ticks.map(t => t.label)]).toEqual([
+    [-3, 9],
+    ['-3', '0', '3', '6', '9'],
+  ]);
+  expect([y2!.domain, y2!.ticks.map(t => t.label)]).toEqual([
+    [-40, 120],
+    ['-40', '0', '40', '80', '120'],
+  ]);
 });
 
 test('align zero holds after the marks change and while the x window moves', () => {
@@ -15454,9 +15480,10 @@ test('onLayout reports a changed parameter of a conversion that leaves the bound
 
 test('a conversion may read the standard fields of its axis, and fresh but equal ones report nothing', () => {
   const ends = { lo: 0, hi: 1, ticks: [0, 1].map(value => ({ value, label: String(value) })) };
-  const to = (v: number, a: Axis) => v ** a.step!;
-  const from = (v: number, a: Axis) => v ** (1 / a.step!);
-  const power = (step: number): Axis => ({
+  type Powered = Axis & { step: number };
+  const to = (v: number, a: Axis) => v ** (a as Powered).step;
+  const from = (v: number, a: Axis) => v ** (1 / (a as Powered).step);
+  const power = (step: number): Powered => ({
     domain: [0, 1],
     label: '',
     step,
@@ -16658,7 +16685,7 @@ test("locale writes a linear and a log axis's ticks in its separators, to every 
     width: 400,
     height: 300,
     x: log({ label: '', domain: [1, 10_000] }),
-    y: { domain: [1000, 1001] as [number, number], step: 0.25, label: '' },
+    y: ticked({ domain: [1000, 1001], label: '' }, { step: 0.25 }),
     marks: [],
   };
   const c = plot(el, options);
@@ -20834,7 +20861,7 @@ test('at 24px and 36px every x tick label stays inside the chart: wide and narro
     plot(el, {
       width: 1000,
       height: 600,
-      x: { domain: [0, 10], label: '', rotate, step: 10, format: ends(wide) },
+      x: ticked({ domain: [0, 10], label: '', rotate, format: ends(wide) }, { step: 10 }),
       y: { domain: [0, 1], label: '' },
       marks: [],
       use: [onLayoutOf(onLayout)],
@@ -21038,7 +21065,7 @@ test('once a wider web font loads, a windowed chart with fixed margins drops the
     width: 800,
     height: 100,
     margin: { top: 0, right, bottom: 20, left: 100 },
-    x: { domain: [0, 20], label: '', step: 10, format: v => (v === 10 ? edge : 'a') },
+    x: ticked({ domain: [0, 20], label: '', format: v => (v === 10 ? edge : 'a') }, { step: 10 }),
     y: bare([0, 1]),
     view: { x: [0, 10] },
     marks: [],
@@ -22695,7 +22722,7 @@ test('ticked() draws eleven touching labels where step thins them, and an empty 
     plot(el, { ...frame, width: 200, margin: undefined, x, y: { ...frame.y, hidden: true }, marks: [] });
     return values.filter(v => textOf(el, String(v))).length;
   };
-  expect(drawn({ domain: [0, 10], label: '', step: 1 })).toBeLessThan(11);
+  expect(drawn(ticked({ domain: [0, 10], label: '' }, { step: 1 }))).toBeLessThan(11);
   expect(drawn(ticked({ domain: [0, 10], label: '' }, values))).toBe(11);
   expect(drawn(ticked({ domain: [0, 10], label: '' }, []))).toBe(0);
 });
@@ -22915,4 +22942,71 @@ test('ticked() takes a list of finite values, no step, unit or every, and no cat
   expect(() => ticked(band({ label: '', categories: ['a'] }), [0])).toThrow(
     'ticked() does not apply to categories',
   );
+});
+
+test('step on a linear axis throws naming ticked() at build and on update; an axis with a scale of its own may carry it', () => {
+  const old = (axis: object) => axis as Axis;
+  const named = 'plot: step is ticked(axis, { step })';
+  for (const k of ['x', 'y', 'y2'] as const)
+    expect(
+      () => plot(host(), { ...frame, [k]: old({ domain: [0, 10], label: '', step: 5 }), marks: [] }),
+      k,
+    ).toThrow(named);
+  const chart = plot(host(), { ...frame, marks: [] });
+  expect(() => chart.update({ y: old({ domain: [0, 1], label: '', step: 0 }) })).toThrow(named);
+  for (const y of [
+    old({ domain: [0, 1], label: '', step: undefined }),
+    old({ ...bare([0, 1]), step: 5 }),
+    old({ domain: [0, 1], label: '', step: 5, scale: () => ({ lo: 0, hi: 1, ticks: [] }) }),
+  ])
+    expect(() => plot(host(), { ...frame, y, marks: [] })).not.toThrow();
+});
+
+test('ticked() with a step takes a linear axis alone, steps again in place of its step, and refuses a list after it', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  const linearOnly = 'ticked() with step takes a linear axis';
+  for (const a of [log({ label: '' }), time({ label: '' }), ticked(axis, [1])])
+    expect(() => ticked(a, { step: 1 })).toThrow(linearOnly);
+  expect(() => ticked(band({ label: '', categories: ['a'] }), { step: 1 })).toThrow(
+    'ticked() does not apply to categories',
+  );
+  expect(() => ticked(time({ label: '', unit: 'day' }), { step: 1 })).toThrow(
+    'ticked() does not apply with unit',
+  );
+  expect(() => ticked(ticked(axis, { step: 2 }), [1])).toThrow('ticked() does not apply with step');
+  const again = ticked(ticked(axis, { step: 2 }), { step: 5 });
+  expect(tickedAt(again, [0, 10]).map(t => t.value)).toEqual([0, 5, 10]);
+  expect(tickedAt(ticked(bare([0, 10]), { step: 5 }), [0, 10]).map(t => t.label)).toEqual(['0', '5', '10']);
+});
+
+test('ticked() with a step: a half-open domain rounds its open end to the step on x, y and y2, and a window on y2 shows the multiples inside it', () => {
+  const marks = [line({ x: [1, 23], y: [1, 23], color: RED }), second([1, 23], { x: [1, 23] })];
+  const { layout } = laidOut({
+    height: 300,
+    width: 300,
+    x: ticked({ domain: [0, 'nice'], label: '' }, { step: 7 }),
+    y: ticked({ domain: ['nice', 30], label: '' }, { step: 7 }),
+    y2: ticked({ domain: [0, 'data'], label: '' }, { step: 7 }),
+    marks,
+  });
+  const l = layout();
+  expect([l.x!.domain, l.x!.ticks.map(t => t.value)]).toEqual([
+    [0, 28],
+    [0, 7, 14, 21, 28],
+  ]);
+  expect([l.y!.domain, l.y!.ticks.map(t => t.value)]).toEqual([
+    [0, 30],
+    [0, 7, 14, 21, 28],
+  ]);
+  expect([l.y2!.domain, l.y2!.ticks.map(t => t.value)]).toEqual([
+    [0, 23],
+    [0, 7, 14, 21],
+  ]);
+  const zoomed = laidOut({
+    height: 300,
+    y2: ticked({ domain: [0, 100], label: '' }, { step: 7 }),
+    view: { y2: [20, 50] },
+    marks: [second([0, 100])],
+  }).layout().y2!;
+  expect(zoomed.ticks.map(t => t.value)).toEqual([21, 28, 35, 42, 49]);
 });

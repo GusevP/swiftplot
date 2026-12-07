@@ -360,6 +360,13 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       onPointerChange() {},
     } as never),
+  'plot: step is ticked(axis, { step })': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      x: { domain: [0, 1], label: '', step: 1 } as never,
+    }),
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,

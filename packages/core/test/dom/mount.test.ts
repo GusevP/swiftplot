@@ -20,6 +20,7 @@ import {
   onPointerChange as onPointerChangeOf,
   plot,
   rule,
+  ticked,
   time,
   toBlob,
   tooltip,
@@ -259,6 +260,29 @@ test("a monotoneX line and stacked area, and lineChart and areaChart with curve:
     easy.update({ curve: 'smooth' });
     easy.destroy();
   }
+  expect(seen).toEqual([]);
+});
+
+test('a stepped axis through ticked() on plot() and mount(), and lineChart with xAxis.step, are made, write their ticks and update without a canvas or layout', () => {
+  const seen = errors();
+  const texts = (el: HTMLElement) => [...el.querySelectorAll('div')].map(d => d.textContent);
+  const marks = [line({ x: [0, 10], y: [0, 1], color: 'red' })];
+  const x = (step: number) => ticked({ domain: [0, 10], label: '' }, { step });
+  for (const make of [plot, mount]) {
+    const el = host();
+    const c = make(el, { ...SIZE, x: x(2.5), marks });
+    expect(texts(el)).toContain('7.5');
+    c.update({ x: x(4) });
+    expect(texts(el)).toContain('8');
+    expect(texts(el)).not.toContain('7.5');
+    c.destroy();
+  }
+  const el = host();
+  const easy = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a', xAxis: { step: 1.5 } });
+  expect(texts(el)).toContain('1.5');
+  easy.update({ xAxis: { step: 2 } });
+  expect(texts(el)).not.toContain('1.5');
+  easy.destroy();
   expect(seen).toEqual([]);
 });
 

@@ -91,7 +91,7 @@ const ends = (domain: Axis['domain']): [boolean, boolean] =>
 const linearOnly = (o: Options) => {
   if (o.y2?.align !== 'zero' || bare(o)) return;
   for (const k of ['y', 'y2'] as const)
-    if (o[k]?.scale && o[k].scale !== bareScale)
+    if (o[k]?.scale && o[k].scale !== bareScale && !('tickStep' in o[k]))
       throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
 };
 export const gridChecked = (grid: Options['grid']) => {
@@ -109,6 +109,8 @@ const checked = (o: Options) => {
   if (bare(o)) return;
   for (const k of ['x', 'y', 'y2'] as const) {
     const a = o[k];
+    if (a && !a.scale && (a as { step?: number }).step !== undefined)
+      throw new Error('plot: step is ticked(axis, { step })');
     // The scale itself names a domain it cannot take; asked here, update() fails before it commits anything.
     if (a?.scale && a.scale !== bareScale && typeof a.domain !== 'string' && !fixed(a.domain))
       a.scale(a, () => [0, 1]);
@@ -127,7 +129,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     let s: Resolved;
     if (a.scale) s = a.scale(a, of, room, number, o.locale);
     else {
-      const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
+      const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, format);
       s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
     }
     // Compact, a hidden axis loses its text and tick marks, not a grid the app gives.

@@ -319,7 +319,8 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
   end, or from 0 when neither is: `[0, 0]` and `[0, Math.max()]` give `[0, 1]`, so all zeros sit at the bottom, and
   `[5, 5]` gives `[5, 6]`. An end that adding one does not change, such as `1e300`, is widened by half its size instead.
 
-On a linear axis `step` puts ticks on multiples of a value and `format` writes their labels. `time()` takes `every`,
+On a linear axis `ticked(axis, { step })` on `plot()`, and `step` on an easy chart's axis, put ticks on multiples of a
+value, and `format` writes their labels. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
 [scales reference](/reference/scales) lists every option.
 
