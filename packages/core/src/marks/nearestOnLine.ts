@@ -24,13 +24,12 @@ export const nearestOnLine: LineHit = n => {
           let x0: number, y0: number, k0: number;
           // The line as the painter draws it, weighed piece by piece: a cubic as 16 straight parts. Where the pointer is
           // nearest, a step answers with the row whose level starts there and other curves with the nearer end.
-          const to = (x1: number, y1: number, b = 0, d = 0, n = 1) => {
+          const to = (x1: number, y1: number, a = 0, b = 0, c = 0, d = 0, n = 1) => {
             let [ax, ay] = [x0, y0];
             for (let s = 1; s <= n && (x0 !== x1 || y0 !== y1); s++) {
-              // A cubic from monotoneX has its control points at thirds of the way across, so x moves evenly with t.
               const [t, u] = [s / n, 1 - s / n];
               const [dx, dy] = [
-                x0 + t * (x1 - x0) - ax,
+                u * u * u * x0 + 3 * u * t * (u * a + t * c) + t * t * t * x1 - ax,
                 u * u * u * y0 + 3 * u * t * (u * b + t * d) + t * t * t * y1 - ay,
               ];
               let t0 = 0;
@@ -65,7 +64,7 @@ export const nearestOnLine: LineHit = n => {
           const pen: Pen = {
             moveTo: (x, y, k) => ([x0, y0, k0] = [x, y, (col = k)]),
             lineTo: (x, y, k) => ((col = k), to(x, y)),
-            bezierCurveTo: (_, b, __, d, x, y) => (col++, to(x, y, b, d, 16)),
+            bezierCurveTo: (a, b, c, d, x, y) => (col++, to(x, y, a, b, c, d, 16)),
           };
           // The columns within reach and two more each side: a cubic's ends lean on their neighbours.
           const l = upTo(key, s * X - best) - 2;

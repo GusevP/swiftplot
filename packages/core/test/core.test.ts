@@ -74,6 +74,7 @@ import type {
   Layout,
   Mark,
   Options,
+  Smooth,
 } from '../src/index.js';
 import type { Annotate, GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
@@ -21528,6 +21529,24 @@ test('a sparse smooth line answers on the curve it draws, away from the chord be
   // Half-way along the first cubic, 22 px from the chord between (0, 400) and (200, 0).
   expect(chart.hit(100, 150, 20)).toMatchObject({ row: 1 });
   expect(chart.hit(100, 150, 20)!.distance).toBeLessThan(1);
+});
+
+test('a custom Smooth answers where its cubic is drawn, x controls and all', () => {
+  const pulled: Smooth = {
+    trace(path, xs, ys, n) {
+      for (let k = 1; k < n; k++)
+        path.bezierCurveTo(xs[k - 1]!, ys[k - 1]!, xs[k - 1]!, ys[k]!, xs[k]!, ys[k]!);
+    },
+    sample: (x, y, a, t) => y[a - 1]! + t * (y[a]! - y[a - 1]!),
+  };
+  const { chart } = internalsOf({
+    width: 400,
+    height: 400,
+    marks: [line({ x: [0, 10], y: [0, 1], curve: pulled, color: RED, hit: nearestOnLine })],
+  });
+  // From (0, 400) to (400, 0) with controls (0, 400) and (0, 0): drawn through (50, 200), not (200, 200).
+  expect(chart.hit(50, 200, 2)!.distance).toBeLessThan(1);
+  expect(chart.hit(200, 200, 2)).toBeNull();
 });
 
 test('three rows 0, 100, 0 in one pixel column answer at the spike with the middle one', () => {
