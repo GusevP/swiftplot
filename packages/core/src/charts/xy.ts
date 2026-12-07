@@ -760,7 +760,7 @@ export function xy(
     const perLine = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const dashes = lined
       ? bySeries(prior && Array.isArray(perLine) ? { [ids[0]!]: perLine[0] } : perLine, ids, i =>
-          prior && i ? (p.dash ?? DASH) : p.dash,
+          prior && i ? (p.dash ?? [...DASH]) : p.dash,
         )
       : [];
     const labelOf = (r: Series, i: number) =>

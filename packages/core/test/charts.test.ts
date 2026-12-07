@@ -85,6 +85,7 @@ import {
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
 import type { BarOptions } from '../src/marks/bar.js';
+import { dashed } from '../src/marks/dashed.js';
 import type { ColorScale } from '../src/scales/color.js';
 import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark, type Gradient } from '../src/paint.js';
@@ -16222,6 +16223,13 @@ test('compare draws the newest days as the series and the days before at the sam
   expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Previous']);
   c.update({ compare: { days: 30, label: 'Last month' } });
   expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Last month']);
+});
+
+test("changing the earlier line's default dash in one spec leaves the next spec and dashed()", () => {
+  const data = daily(60, i => i);
+  (linesOf(lineChart.spec({ data, ...COMPARED }))[1]!.options as Dashed).dash!.fill(0);
+  expect((linesOf(lineChart.spec({ data, ...COMPARED }))[1]!.options as Dashed).dash).toEqual([6, 6]);
+  expect(dashed().dash).toEqual([6, 6]);
 });
 
 test('a new compare label keeps the id and the shifted rows', () => {
