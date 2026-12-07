@@ -82,7 +82,7 @@ Several marks can share one chart and its axes. Here bars and a line sit on a ba
 are given `yAxis: 'y2'`, so they are drawn against the second axis on the right. Each axis takes its extent from its
 own marks, and grid lines come from `y` only. Bars or areas stacked under one id on the two axes are two stacks,
 and dodged bars share their slots whichever axis they are on. Turn the second axis off to see both marks on one scale.
-`y2: { ..., align: 'zero' }` puts zero at the same height on both axes: y2 is widened to take it in, and y too
+`y2: { ..., align: sharedZero }`, with `sharedZero` imported from `swiftplot`, puts zero at the same height on both axes: y2 is widened to take it in, and y too
 when y2 cannot reach; with x zoomed, an axis fitted to the window widens and the other stays as shown. A number given in either `domain` is never moved, nothing changes while either axis has a
 window of its own, and a log, time or band axis throws. An easy chart takes it as `y2Axis: { align: 'zero' }`, as
 in [Two y axes](/examples/two-y-axes).

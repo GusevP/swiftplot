@@ -74,6 +74,7 @@ import {
   onLayout as onLayoutOf,
   plot,
   sequential,
+  sharedZero,
   table as tableOf,
   ticked,
   time,
@@ -8301,12 +8302,12 @@ test('lineChart and comboChart pass y2Axis align on to the second axis, and zero
       }),
     ).toThrow(/^lineChart: y2Axis\.align 'zero' does not apply to a log (scale|y)$/);
   expect(lineChart.spec({ data: BOTH, y: 'sun', y2: 'rain', y2Axis: { align: 'zero' } }).y2).toMatchObject({
-    align: 'zero',
+    align: sharedZero,
   });
   expect(
     comboChart.spec({ data: CLIMATE, lines: 'temperature', y2Bars: 'rain', y2Axis: { align: 'zero' } }).y2,
   ).toMatchObject({
-    align: 'zero',
+    align: sharedZero,
   });
   const onLayout = vi.fn<(layout: Layout) => void>();
   lineChart(host(), {
@@ -8319,6 +8320,17 @@ test('lineChart and comboChart pass y2Axis align on to the second axis, and zero
   });
   const layout = onLayout.mock.lastCall![0];
   expect(layout.yPx!(0, 'y2')).toBeCloseTo(layout.yPx!(0));
+});
+
+test("lineChart maps y2Axis.align 'zero' to sharedZero and leaves out any other string, as 0.12 ignored it", () => {
+  const spec = (align: unknown) =>
+    lineChart.spec({ data: BOTH, y: 'sun', y2: 'rain', y2Axis: { align } as never }).y2!;
+  expect(spec('zero').align).toBe(sharedZero);
+  expect(spec('middle')).not.toHaveProperty('align');
+  expect(spec(undefined)).not.toHaveProperty('align');
+  expect(() =>
+    lineChart(host(), { ...BOX, data: BOTH, y: 'sun', y2: 'rain', y2Axis: { align: 'middle' } as never }),
+  ).not.toThrow();
 });
 
 test('comboChart takes all four props, one field or a list, with the bars first and colours in prop order', () => {

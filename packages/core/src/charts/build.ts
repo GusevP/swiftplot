@@ -189,7 +189,7 @@ const withAxes =
       const a = options[at];
       if (list === undefined || !a) continue;
       if ('categories' in a) throw new Error(`${name}: ${k}.ticks applies to numbers and dates`);
-      if (k !== 'xAxis' && options.y2?.align === 'zero')
+      if (k !== 'xAxis' && options.y2?.align)
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
       stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
       const zone =

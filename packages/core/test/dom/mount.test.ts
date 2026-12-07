@@ -20,6 +20,7 @@ import {
   onPointerChange as onPointerChangeOf,
   plot,
   rule,
+  sharedZero,
   ticked,
   time,
   toBlob,
@@ -282,6 +283,32 @@ test('a stepped axis through ticked() on plot() and mount(), and lineChart with 
   expect(texts(el)).toContain('1.5');
   easy.update({ xAxis: { step: 2 } });
   expect(texts(el)).not.toContain('1.5');
+  easy.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('sharedZero on plot() and lineChart with y2Axis.align zero are made and updated without a canvas or layout', () => {
+  const seen = errors();
+  const marks = [
+    line({ x: [0, 10], y: [-2, 8], color: 'red' }),
+    line({ x: [0, 10], y: [-10, 100], color: 'blue', yAxis: 'y2' }),
+  ];
+  const axis = { domain: 'nice' as const, label: '' };
+  const el = host();
+  const c = plot(el, { ...SIZE, y: axis, y2: { ...axis, align: sharedZero }, marks });
+  c.update({ y2: axis });
+  c.update({ y2: { ...axis, align: sharedZero } });
+  c.destroy();
+  const easy = lineChart(host(), {
+    ...SIZE,
+    data: ramp(5),
+    x: 'x',
+    y: 'a',
+    y2: 'b',
+    y2Axis: { align: 'zero' },
+  });
+  easy.update({ y2Axis: {} });
+  easy.update({ y2Axis: { align: 'zero' } });
   easy.destroy();
   expect(seen).toEqual([]);
 });

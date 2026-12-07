@@ -52,6 +52,7 @@ deepStrictEqual(
     'rule',
     'sankey',
     'sequential',
+    'sharedZero',
     'stack',
     'sunburst',
     'table',

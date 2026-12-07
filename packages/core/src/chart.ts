@@ -8,6 +8,7 @@ import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
 import { clamp, same } from './shared.js';
 import { light, type Theme } from './theme.js';
 import type {
+  Aligning,
   Annotate,
   Arranger,
   Axis,
@@ -24,9 +25,11 @@ import type {
   Prepared,
   Resolved,
   Room,
+  FitSide,
   Span,
   View,
   Webgl,
+  YFit,
 } from './types.js';
 
 /** By handle and by root element, gives a chart's internals, repainted now unless quiet: false while it has no room to draw, undefined once destroyed. */
@@ -63,37 +66,6 @@ const titleOf = (o: Options, which: Key) => {
 };
 const sameAxis = (a: Axis, b: Axis) =>
   same({ ...a, domain: String(a.domain) }, { ...b, domain: String(b.domain) });
-const share = ([lo, hi]: Span) => -lo / (hi - lo);
-const towards = ([lo, hi]: Span, f: number): Span => {
-  const r = f / (1 - f);
-  return -lo < r * hi ? [-r * hi, hi] : [lo, -lo / r];
-};
-/** Both spans widened to take in zero at one height, or undefined where that would move an end in `fixed`. */
-const zeroed = (y: Span, y2: Span, fixed: [boolean, boolean][], lead = 0): [Span, Span] | undefined => {
-  // A reversed span is negated, which keeps zero and its height, so the rest works on ascending spans.
-  const turned = [y, y2].map(([lo, hi]) => lo > hi);
-  const turn = (s: Span, i: number): Span => (turned[i] ? [-s[0], -s[1]] : s);
-  const given = [y, y2].map(turn);
-  const pair = given.map(([lo, hi]): Span => [Math.min(lo, 0), Math.max(hi, 0)]) as [Span, Span];
-  const [fy, f2] = pair.map(share) as [number, number];
-  const inside = (f: number) => f > 0 && f < 1;
-  const [first, then] = lead ? [f2, fy] : [fy, f2];
-  const t = inside(first) ? first : inside(then) ? then : 0.5;
-  const out =
-    fy === f2 ? pair : (pair.map((s, i) => ((i ? f2 : fy) === t ? s : towards(s, t))) as [Span, Span]);
-  const moved = out.some((s, i) => s.some((v, end) => v !== given[i]![end] && fixed[i]![end]));
-  return moved ? undefined : (out.map(turn) as [Span, Span]);
-};
-const ends = (domain: Axis['domain']): [boolean, boolean] =>
-  typeof domain === 'string'
-    ? [false, false]
-    : [typeof domain[0] === 'number', typeof domain[1] === 'number'];
-const linearOnly = (o: Options) => {
-  if (o.y2?.align !== 'zero' || bare(o)) return;
-  for (const k of ['y', 'y2'] as const)
-    if (o[k]?.scale && o[k].scale !== bareScale && !('tickStep' in o[k]))
-      throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
-};
 export const gridChecked = (grid: Options['grid']) => {
   if (typeof grid === 'string' && !['x', 'y', 'both'].includes(grid))
     throw new Error("grid takes true, false, 'x', 'y' or 'both'");
@@ -105,8 +77,11 @@ const checked = (o: Options) => {
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
   gridChecked(o.grid);
-  linearOnly(o);
+  const align = o.y2?.align;
+  if (typeof align === 'string')
+    throw new Error(`plot: y2.align '${align as string}' is the sharedZero import`);
   if (bare(o)) return;
+  align?.check(o);
   for (const k of ['x', 'y', 'y2'] as const) {
     const a = o[k];
     if (a && !a.scale && (a as { step?: number }).step !== undefined)
@@ -364,16 +339,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
   // With every series hidden an axis keeps the extent it last had.
   const last: Partial<Record<Key, Span>> = {};
   const limits: Record<Key, Span> = { x: [0, 1], y: [0, 1], y2: [0, 1] };
-  // The y spans before zero is aligned, shown whole beside a y or y2 window of its own.
-  let plain: Record<YKey, Span> = { y: [0, 1], y2: [0, 1] };
   const wholes = {} as { x: Resolved; y: Resolved; y2?: Resolved };
   // A proposal's scan is kept for the display of the same window that follows it.
   let scanned: Partial<Record<YKey, { key: string; span: Span | undefined }>> = {};
   // Per y axis: whether it is fitted to the x window, what it fits when it is, and the last fit that found a mark.
-  const fits: Record<
-    YKey,
-    { fitted: boolean; given?: boolean; fit?: { of: () => Span; room: Room }; last?: Span }
-  > = {
+  const fits: Record<YKey, YFit> = {
     y: { fitted: false },
     y2: { fitted: false },
   };
@@ -502,27 +472,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ts.filter(t => t.value >= Math.min(...w) && t.value <= Math.max(...w));
     return { lo: w[0], hi: w[1], ticks: inside(ticks), ...(lines && { lines: inside(lines) }) };
   };
-  const zeroAligned = (
-    y: Span,
-    y2: Span,
-    room: Room,
-    given: (boolean | undefined)[] = [],
-  ): [Resolved, Resolved] | undefined => {
-    const both = zeroed(
-      y,
-      y2,
-      (['y', 'y2'] as const).map((k, i): [boolean, boolean] =>
-        given[i] ? [true, true] : ends(axisOf(o, k).domain),
-      ),
-      given[1] && !given[0] ? 1 : 0,
-    );
-    return (
-      both &&
-      ((['y', 'y2'] as const).map((k, i) =>
-        resolve({ ...axisOf(o, k), domain: both[i]! }, extentOf(k), room),
-      ) as [Resolved, Resolved])
-    );
-  };
+  const aligning: Aligning = { axis: k => axisOf(o, k), resolve, extentOf, fitted, fits, wholes };
   // Before the first layout the room is judged from the margins as given; after it, from the real
   // ones, which is what catches a legend or a wide label taking the room away.
   const rescale = (laidOut: boolean) => {
@@ -534,29 +484,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
       : [W - (g.left ?? 44) - (g.right ?? (has2() ? 44 : 16)), H - (g.top ?? 12) - bottom];
     xs = fitted('x', { length: w, horizontal: true, slot: (22 * k) / turn()[1], font });
     const room = { length: h, horizontal: false, font };
-    if (!has2() || o.y2?.align !== 'zero') {
+    if (!has2() || !o.y2!.align) {
       ys = fitted('y', room);
       ys2 = has2() ? fitted('y2', room) : undefined;
       return;
     }
-    const of = { y: extentOf('y'), y2: extentOf('y2') };
-    const align = (a: Resolved, b: Resolved) => zeroAligned([a.lo, a.hi], [b.lo, b.hi], room) ?? [a, b];
-    const raw = { y: resolve(axisOf(o, 'y'), of.y, room), y2: resolve(axisOf(o, 'y2'), of.y2, room) };
-    const [y, y2] = align(raw.y, raw.y2);
-    ys = fitted('y', room, of.y, y);
-    ys2 = fitted('y2', room, of.y2, y2);
-    plain = { y: [raw.y.lo, raw.y.hi], y2: [raw.y2.lo, raw.y2.hi] };
-    const own = (k: YKey, s: Resolved) => !fits[k].fitted && s !== wholes[k];
-    if (own('y', ys) || own('y2', ys2)) {
-      if (!fits.y.given && ys === wholes.y) ys = raw.y;
-      if (!fits.y2.given && ys2 === wholes.y2) ys2 = raw.y2;
-    } else if (ys !== wholes.y || ys2 !== wholes.y2) {
-      // An axis shown whole holds still, so the span onViewChange reports for it reads back unchanged.
-      const held = [fits.y.given || ys === wholes.y, fits.y2.given || ys2 === wholes.y2];
-      const [y, y2] = zeroAligned([ys.lo, ys.hi], [ys2!.lo, ys2!.hi], room, held) ?? [ys, ys2];
-      if (!held[0]) ys = y;
-      if (!held[1]) ys2 = y2;
-    }
+    [ys, ys2] = o.y2!.align.scale(aligning, room) as [Scaled, Scaled];
   };
 
   // The theme last taken, kept from later writes in place.
@@ -1173,7 +1106,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const next = wanted(loose(linked(asked)));
       const x = clamp(next.x, limits.x) ?? limits.x;
       const isWhole = (s: Span, k: Key) => s[0] === limits[k][0] && s[1] === limits[k][1];
-      const side = (which: YKey): { span: Span; given?: boolean; own?: boolean; moved?: boolean } => {
+      const side = (which: YKey): FitSide => {
         const w = clamp(next[which], limits[which]);
         if (w) return { span: [...w], given: true, own: !isWhole(w, which) };
         const f = fits[which];
@@ -1189,17 +1122,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const y = side('y');
       if (!ys2) return { x: [...x], y: y.span };
       const y2 = side('y2');
-      if (o.y2?.align === 'zero' && (y.own || y2.own)) {
-        const shown = (s: typeof y, k: YKey): Span => (s.given || s.moved ? s.span : [...plain[k]]);
-        return { x: [...x], y: shown(y, 'y'), y2: shown(y2, 'y2') };
-      }
-      const again =
-        o.y2?.align === 'zero' && (y.moved || y2.moved)
-          ? zeroAligned(y.span, y2.span, fits.y.fit!.room, [!y.moved, !y2.moved])
-          : undefined;
-      if (!again) return { x: [...x], y: y.span, y2: y2.span };
-      const [a, b] = again;
-      return { x: [...x], y: y.moved ? [a.lo, a.hi] : y.span, y2: y2.moved ? [b.lo, b.hi] : y2.span };
+      return { x: [...x], ...(o.y2!.align?.fit(aligning, y, y2) ?? { y: y.span, y2: y2.span }) };
     },
     propose(asked) {
       if (bare(o)) return false;

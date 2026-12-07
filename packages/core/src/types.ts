@@ -320,6 +320,38 @@ export type Arranger = () => {
   of(drawn: Mark): Mark | undefined;
 };
 
+/** One y axis' fit to the x window as the chart keeps it; `plain` is the span an aligned axis is shown whole at beside a window of the other's own. */
+export type YFit = {
+  fitted: boolean;
+  given?: boolean;
+  fit?: { of: () => Span; room: Room };
+  last?: Span;
+  plain?: Span;
+};
+
+/** One y axis as `Internals.fit` would show it: a window given, one of its own (not whole), or moved to fit the x window. */
+export type FitSide = { span: Span; given?: boolean; own?: boolean; moved?: boolean };
+
+/** What the chart hands `y2.align`: the axes as given, its own resolve, extents and fitting, and what they keep. */
+export type Aligning = {
+  axis(k: 'y' | 'y2'): Axis;
+  resolve(a: Axis, of: () => Span, room: Room): Resolved;
+  extentOf(k: 'y' | 'y2'): () => Span;
+  fitted(k: 'y' | 'y2', room: Room, of: () => Span, whole: Resolved): Resolved;
+  fits: Record<'y' | 'y2', YFit>;
+  wholes: { y?: Resolved; y2?: Resolved };
+};
+
+/** What `y2.align` takes: `sharedZero` from 'swiftplot'. */
+export type Align = {
+  /** Throws where y or y2 of these options cannot be aligned; at build and on update. */
+  check(o: Options): void;
+  /** y and y2 laid out in `room`. */
+  scale(c: Aligning, room: Room): [Resolved, Resolved];
+  /** The y and y2 spans `Internals.fit` gives for these sides. */
+  fit(c: Aligning, y: FitSide, y2: FitSide): { y: Span; y2: Span };
+};
+
 /** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), at most how many pixels along it one label takes, as a rotated one needs fewer, and the font its labels are measured in: 12px system-ui when left out. */
 export type Room = { length: number; horizontal: boolean; slot?: number; font?: Font };
 
@@ -469,12 +501,12 @@ export type Options = {
    */
   y2?: Axis & {
     /**
-     * 'zero' puts zero at the same height on y and y2, widening y2, and y where y2 cannot reach, to take it in;
+     * `sharedZero` puts zero at the same height on y and y2, widening y2, and y where y2 cannot reach, to take it in;
      * with x zoomed, an axis fitted to the window widens and the other stays as shown.
      * It moves no number given in a `domain` and waits while either axis has a window of its own;
      * both axes must be linear.
      */
-    align?: 'zero';
+    align?: Align;
   };
   /**
    * Which grid lines to draw: 'x' at the x ticks, 'y' at the y ticks, 'both', `true` those of the value axis (`y`, or `x` when

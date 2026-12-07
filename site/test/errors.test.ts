@@ -367,6 +367,13 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       x: { domain: [0, 1], label: '', step: 1 } as never,
     }),
+  "plot: y2.align 'zero' is the sharedZero import": () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y2: { domain: 'nice', label: '', align: 'zero' } as never,
+    }),
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,

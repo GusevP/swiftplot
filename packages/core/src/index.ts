@@ -43,6 +43,7 @@ export { sequential } from './scales/color.js';
 export type { ColorScale } from './scales/color.js';
 export { log } from './scales/log.js';
 export type { LogAxis, LogOptions } from './scales/log.js';
+export { sharedZero } from './scales/sharedZero.js';
 export { ticked } from './scales/ticked.js';
 export { time } from './scales/time.js';
 export { dark, light } from './theme.js';

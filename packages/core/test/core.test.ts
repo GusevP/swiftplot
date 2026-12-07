@@ -46,6 +46,7 @@ import {
   rule,
   sankey,
   sequential,
+  sharedZero,
   stack,
   sunburst,
   table,
@@ -14408,7 +14409,7 @@ test('with fit window each y axis fits its own marks inside the x window, and ne
   expect(onViewChange).toHaveBeenLastCalledWith({ x: [0, 2.5] });
 });
 
-const aligned = { domain: 'nice', label: '', align: 'zero' } satisfies Options['y2'];
+const aligned = { domain: 'nice', label: '', align: sharedZero } satisfies Options['y2'];
 const zeroes = (internals: Internals): [number, number] => [internals.yPx(0), internals.yPx(0, 'y2')];
 const level = (y: number[]) => line({ x: [0, 10], y, curve: 'linear', color: RED });
 const nice = { domain: 'nice', label: '' } satisfies Axis;
@@ -14559,27 +14560,27 @@ test('align zero holds on a reversed y without moving its fixed ends', () => {
 test('align zero throws on a y or y2 that is not linear, naming the axis', () => {
   const marks = [level([1, 8]), second([1, 100], { curve: 'linear' })];
   const draw = (y: Axis, y2: Axis) => () =>
-    plot(host(), { ...frame, y, y2: { ...y2, align: 'zero' }, marks });
+    plot(host(), { ...frame, y, y2: { ...y2, align: sharedZero }, marks });
   expect(draw(nice, log({ label: '' }))).toThrow(/^y2\.align 'zero' needs a linear y2,/);
   for (const y of [log({ label: '' }), time({ label: '' }), band({ label: '', categories: ['a', 'b'] })])
     expect(draw(y, nice)).toThrow(/^y2\.align 'zero' needs a linear y,/);
   expect(draw(nice, bare('nice'))).not.toThrow();
   const flatOf = (y2: Options['y2']) =>
     windowed({ y: nice, y2, marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })] });
-  const { el, internals: flat } = flatOf({ ...bare('nice'), align: 'zero' });
+  const { el, internals: flat } = flatOf({ ...bare('nice'), align: sharedZero });
   const [a, b] = zeroes(flat);
   expect(el.textContent).toBe(flatOf(bare('nice')).el.textContent);
   expect(b).toBeCloseTo(a);
   expect(flat.domain().y2![0]).toBeCloseTo(-25);
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
-  expect(() => chart.update({ y2: { ...log({ label: '' }), align: 'zero' } })).toThrow(/linear y2,/);
+  expect(() => chart.update({ y2: { ...log({ label: '' }), align: sharedZero } })).toThrow(/linear y2,/);
 });
 
 test("a step on y and on y2 goes with y2.align 'zero': zero sits at one height and each axis keeps its step", () => {
   const { layout } = laidOut({
     height: 300,
     y: ticked(nice, { step: 3 }),
-    y2: { ...ticked(nice, { step: 40 }), align: 'zero' },
+    y2: { ...ticked(nice, { step: 40 }), align: sharedZero },
     marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })],
   });
   const { y, y2, yPx } = layout();
@@ -14630,6 +14631,48 @@ test('fit predicts the aligned spans shown while the x window moves, so a propos
     onViewChange.mockClear();
     expect(internals.propose({ x: [5, 10] }), y2Fit).toBe(false);
     expect(onViewChange).not.toHaveBeenCalled();
+  }
+});
+
+test('y2.align as a string throws naming sharedZero at build and on update, which keeps the chart; undefined aligns nothing', () => {
+  const marks = [level([-2, 8]), second([-10, 100], { curve: 'linear' })];
+  const old = (align: string) => ({ ...nice, align }) as never;
+  const zero = "plot: y2.align 'zero' is the sharedZero import";
+  expect(() => plot(host(), { ...frame, y: nice, y2: old('zero'), marks })).toThrow(zero);
+  expect(() => plot(host(), { ...frame, y: nice, y2: old('middle'), marks })).toThrow(
+    "plot: y2.align 'middle' is the sharedZero import",
+  );
+  expect(() => plot(host(), { ...frame, frame: 'blank', y2: old('zero'), marks })).toThrow(zero);
+  const { chart, internals } = windowed({ y: nice, y2: aligned, marks });
+  const shown = internals.view();
+  expect(() => chart.update({ y2: old('zero') })).toThrow(zero);
+  expect(internals.view()).toEqual(shown);
+  const [a, b] = zeroes(internals);
+  expect(b).toBeCloseTo(a);
+  const unset = windowed({ y: nice, y2: { ...nice, align: undefined }, marks }).internals;
+  expect(unset.domain().y2).toEqual([-20, 100]);
+});
+
+test('sharedZero set, cleared and set again by update() aligns, parts and aligns zero, with x whole or windowed', () => {
+  const marks = [level([-2, 8]), second([-10, 100], { curve: 'linear' })];
+  for (const x of [undefined, [5, 10] as [number, number]]) {
+    const at = x ? 'x windowed' : 'x whole';
+    const axis = { ...nice, fit: 'window' as const };
+    const { chart, internals } = windowed({ y: axis, y2: axis, marks, ...(x && { view: { x } }) });
+    const apart = () => {
+      const [a, b] = zeroes(internals);
+      return Math.abs(a - b);
+    };
+    expect(apart(), at).toBeGreaterThan(1);
+    chart.update({ y2: { ...axis, align: sharedZero } });
+    expect(apart(), at).toBeLessThan(0.01);
+    expect(internals.fit({ ...(x && { x }) }), at).toEqual(internals.view());
+    chart.update({ y2: axis });
+    expect(apart(), at).toBeGreaterThan(1);
+    chart.update({ y2: { ...axis, align: sharedZero } });
+    expect(apart(), at).toBeLessThan(0.01);
+    chart.update({ view: { ...(x && { x }), y: [0, 4] } });
+    expect(internals.fit({ ...(x && { x }), y: [0, 4] }), at).toEqual(internals.view());
   }
 });
 
@@ -22914,7 +22957,7 @@ test('ticked(): an equal copy of the list sends nothing, and a new list redraws 
 
 test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's throw at build and on update", () => {
   const nice: Axis = { domain: 'nice', label: '' };
-  const aligned = { ...nice, align: 'zero' as const };
+  const aligned = { ...nice, align: sharedZero };
   const marks = [flat(0.5)];
   expect(() =>
     plot(host(), { ...frame, x: ticked(frame.x, [1]), y: nice, y2: aligned, marks }),
@@ -22923,7 +22966,7 @@ test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's t
     /^y2\.align 'zero' needs a linear y,/,
   );
   expect(() =>
-    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: 'zero' }, marks }),
+    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: sharedZero }, marks }),
   ).toThrow(/^y2\.align 'zero' needs a linear y2,/);
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
   expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align 'zero' needs a linear y,/);

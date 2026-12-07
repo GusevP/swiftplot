@@ -17,6 +17,7 @@ import { blended, gradient } from '../paint.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
+import { sharedZero } from '../scales/sharedZero.js';
 import { bands, cumulate, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
@@ -727,7 +728,10 @@ export function xy(
               : undefined;
       if (off) throw new Error(`${name}: y2Axis.align 'zero' does not apply to ${off}`);
     }
-    const y2 = assigned.y2 && { ...scaled('y2Axis', assigned.y2), ...(align && { align }) };
+    const y2 = assigned.y2 && {
+      ...scaled('y2Axis', assigned.y2),
+      ...(align === 'zero' && { align: sharedZero }),
+    };
     const totals = cumulative
       ? memo('cumulative', [placed], () => placed.map(r => ({ ...r, y: cumulate(r.y) })))
       : placed;
