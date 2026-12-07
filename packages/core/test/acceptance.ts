@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 
 import { barChart, lineChart, scatterChart } from '../src/charts/index.js';
-import { gradient } from '../src/index.js';
 import { host } from './helpers.js';
 
 /** Rows for the line specimens: a dips below zero, so y2Axis.align 'zero' moves the right axis. */
@@ -21,13 +20,14 @@ const lines = { ...shown, data: rows, x: 'x', y: ['a', 'b'] };
  */
 export const SPECIMENS = [
   ['line', "curve: 'smooth'", { ...lines, curve: 'smooth' }, lines],
-  ['line', 'dash and dashFrom', { ...lines, dash: [6, 6], dashFrom: 4 }, lines],
+  ['line', 'dash', { ...lines, dash: [6, 6] }, lines],
+  ['line', 'dashFrom', { ...lines, dash: [6, 6], dashFrom: 4 }, { ...lines, dash: [6, 6] }],
   ['line', 'hit: true', { ...lines, hit: true }, lines],
   ['line', 'fill: true', { ...lines, fill: true }, lines],
   [
     'line',
     'a plain gradient',
-    { ...lines, fill: JSON.parse(JSON.stringify(gradient('#ff0000', '#0000ff', 'right'))) },
+    { ...lines, fill: { from: '#ff0000', to: '#0000ff', toward: 'right' } },
     lines,
   ],
   ['line', 'xAxis.step', { ...lines, xAxis: { step: 2.5 } }, lines],

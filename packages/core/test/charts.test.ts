@@ -18207,10 +18207,12 @@ test('acceptance: each specimen on an easy chart shows what its option does', ()
   expect(seen['a rule with text']!.seen.text).toContain('goal');
   const layout = seen["y2Axis.align: 'zero'"]!.calls.onLayout.mock.lastCall![0] as Layout;
   expect(layout.yPx!(0, 'y2')).toBeCloseTo(layout.yPx!(0), 6);
-  const gl = seen['a WebGL scatter']!.seen.canvases;
-  const blank = Object.assign(document.createElement('canvas'), { width: 600, height: 400 });
-  expect(gl).toHaveLength(2);
-  expect(gl[1]).not.toBe(blank.toDataURL());
+  expect(seen['a WebGL scatter']!.seen.canvases).toHaveLength(2);
+  const el = host();
+  scatterChart(el, SPECIMENS.find(([, name]) => name === 'a WebGL scatter')![2] as never);
+  const gl = el.querySelectorAll('canvas')[1]!;
+  const blank = Object.assign(document.createElement('canvas'), { width: gl.width, height: gl.height });
+  expect(gl.toDataURL()).not.toBe(blank.toDataURL());
 });
 
 test('acceptance: the bare API as the plan writes it draws, steps its x ticks and calls its features', () => {
