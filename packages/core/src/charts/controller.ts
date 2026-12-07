@@ -1,5 +1,6 @@
 import { plot } from '../chart.js';
 import { equal } from '../equal.js';
+import { clicks, hovers, pointers } from '../features/onHover.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
@@ -67,7 +68,7 @@ export type EasyChart<P> = {
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
-const CALLBACKS = ['onHiddenChange', 'onPointerChange'] as const;
+const CALLBACKS = ['onHiddenChange'] as const;
 /** Checked at every build and update, as `focused` alone rebuilds nothing. */
 export const refuse = (p: Pick<Base, 'focused'>, b: Built) => {
   if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
@@ -75,6 +76,7 @@ export const refuse = (p: Pick<Base, 'focused'>, b: Built) => {
 export const PASSED = new Set<string>([
   ...STATE,
   ...CALLBACKS,
+  'onPointerChange',
   'onClick',
   'onViewChange',
   'onLayout',
@@ -130,11 +132,19 @@ export function create<P extends ControllerProps>(
   let internals: Internals | undefined;
   let overlay: HTMLElement | undefined;
   const laying = layouts(() => props.onLayout && onLayout);
+  const hovering = hovers(() => props.onHover && onHover);
+  const clicking = clicks(() => props.onClick && onClick);
+  const pointing = pointers(() => props.onPointerChange);
   let laid: ReturnType<typeof laying>;
+  let hover: ReturnType<typeof hovering>;
+  let click: ReturnType<typeof clicking>;
   const keep: Feature = c => {
     overlay ??= internals?.overlay;
     if (overlay) c.overlay = overlay;
     internals = c;
+    hover = hovering(c);
+    click = clicking(c);
+    pointing(c);
     return (laid = laying(c));
   };
   let windowed: { x?: Span; y?: Span; y2?: Span } = {};
@@ -172,7 +182,7 @@ export function create<P extends ControllerProps>(
     told = hit?.source;
     props.onHover?.(hit ? { ...hover, hit } : hover);
   };
-  const onClick: NonNullable<Options['onClick']> = (hit, at) => props.onClick?.(hit && sourced(hit), at);
+  const onClick: NonNullable<Base['onClick']> = (hit, at) => props.onClick?.(hit && sourced(hit), at);
   const onLayout = (layout: Layout) => {
     if (applying) pending.layout = layout;
     else props.onLayout?.(layout);
@@ -198,8 +208,6 @@ export function create<P extends ControllerProps>(
     const w: Record<string, unknown> = {
       ...b.options,
       onViewChange,
-      onHover: p.onHover && onHover,
-      onClick: p.onClick && onClick,
     };
     for (const k of CALLBACKS) w[k] = p[k];
     for (const k of STATE) if (p[k] !== undefined) w[k] = p[k];
@@ -270,8 +278,11 @@ export function create<P extends ControllerProps>(
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
     refuse(next, built);
-    // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit.
+    // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit,
+    // and onClick coming or going sets the cursor.
     const asked = !props.onLayout && !!next.onLayout;
+    const hoverAsked = !props.onHover && !!next.onHover;
+    const clickMoved = !props.onClick !== !next.onClick;
     let b = built;
     let t = themed;
     let th = theme;
@@ -338,6 +349,8 @@ export function create<P extends ControllerProps>(
       windowed = dest;
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
       if (asked) laid.again();
+      if (hoverAsked) hover.again();
+      if (clickMoved) click.again();
     };
     if (!live) uses ??= b.use();
     if (uses) {

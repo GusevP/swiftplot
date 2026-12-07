@@ -554,25 +554,11 @@ export type Options = {
    */
   selected?: { id: string; rows: number[] }[] | null;
   /**
-   * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of
-   * it or a dot it is inside, or null, and the values at the click, y2 among them when there is a
-   * second axis. A hit's y is on its mark's own axis. While it is set, the cursor is a pointer over a hit.
-   */
-  onClick?(hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }): void;
-  /**
    * A pointer to show as if the user's were there, such as another chart's: a tooltip shows at it
    * while the user's own is not on the chart. Without y, an x tooltip focuses no series and a
    * nearest one shows nothing. The height may be given on the second axis instead, as y2; with both, y2 is used.
    */
   pointer?: { x: number; y?: number; y2?: number } | null;
-  /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */
-  onPointerChange?(pointer: { x: number; y: number; y2?: number } | null): void;
-  /**
-   * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
-   * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
-   * that answers no pointer, such as a line without `hit`, gives a null hit. Nothing is called twice for the same pointer and hit.
-   */
-  onHover?(hover: Hover | null): void;
 };
 
 export type Chart = {
@@ -608,8 +594,13 @@ export type Internals = {
   overlay: HTMLElement | undefined;
   /** One painter per chart; the last one set wins. */
   onPaint(painter: Painter | undefined): void;
-  /** Calls `report` after each change the app may hear of, once the features' update() has run and before onHover; the app may update or destroy the chart from it. */
-  onReport(report: () => void): void;
+  /**
+   * Calls `report` after each change the app may hear of, once the features' update() has run: in phase 0, the
+   * default, for a layout; in phase 2, after those, for a hover, which sync() also calls. Phase 1 runs at the end of
+   * every update() of the features, before what the app hears, for what the pointer is over. The app may update or
+   * destroy the chart from phases 0 and 2; nothing runs once it is destroyed.
+   */
+  onReport(report: () => void, phase?: 0 | 1 | 2): void;
   /** What a Layout is made from, as the chart stands now: false while it has no room to draw and once it is destroyed. */
   laid(): false | Laid;
   /**
@@ -644,6 +635,8 @@ export type Internals = {
   marks(): readonly Mark[];
   /** Every mark in `marks`, hidden or not. */
   listed(): readonly Mark[];
+  /** The listed mark that a mark hit() gives is drawn for: stacking and dodging draw a mark of their own. */
+  origin(mark: Mark): Mark;
   hidden(): readonly string[];
   /** Hides these ids, shows the rest, and passes them to onHiddenChange; nothing when they are already hidden. */
   hide(ids: string[]): void;

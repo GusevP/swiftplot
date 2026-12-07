@@ -1,4 +1,4 @@
-import type { Layout, Options } from 'swiftplot';
+import type { Hit, Hover, Layout, Mark, Options } from 'swiftplot';
 import {
   areaChart,
   barChart,
@@ -48,13 +48,13 @@ export type {
 } from 'swiftplot/charts';
 /** The chart's change callbacks arrive as Vue listeners: `@click`, `@layout`, `@hover`, `@error` and `v-model:view`, `:hidden`, `:pointer`. */
 export type Listeners = {
-  onClick?: Options['onClick'];
+  onClick?: (hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }) => void;
   onLayout?: (layout: Layout) => void;
-  onHover?: Options['onHover'];
+  onHover?: (hover: Hover | null) => void;
   onError?: (error: unknown) => void;
   'onUpdate:view'?: Options['onViewChange'];
   'onUpdate:hidden'?: Options['onHiddenChange'];
-  'onUpdate:pointer'?: Options['onPointerChange'];
+  'onUpdate:pointer'?: (pointer: { x: number; y: number; y2?: number } | null) => void;
   onViewChange?: never;
   onHiddenChange?: never;
   onPointerChange?: never;

@@ -1,7 +1,20 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { a11y, animate, brush, dark, legend, light, line, plot, tooltip, zoom } from '../src/index.js';
-import type { Feature, Internals, Options } from '../src/index.js';
+import {
+  a11y,
+  animate,
+  brush,
+  dark,
+  legend,
+  light,
+  line,
+  onClick as onClickOf,
+  onHover as onHoverOf,
+  plot,
+  tooltip,
+  zoom,
+} from '../src/index.js';
+import type { Feature, Hover, Internals, Options } from '../src/index.js';
 import { lineChart } from '../src/charts/index.js';
 import { host, other, tipOf } from './helpers.js';
 
@@ -121,7 +134,7 @@ test('a brush drag started in another window ends on a release there, and later 
 test("in another window a press on an overlay child keeps only its own pointer's click from onClick", async () => {
   const { view, doc, el } = await other();
   const onClick = vi.fn();
-  const chart = plot(el, { ...frame, marks: [], onClick });
+  const chart = plot(el, { ...frame, marks: [], use: [onClickOf(onClick)] });
   const child = chart.overlay.appendChild(doc.createElement('div'));
   child.style.cssText = 'position:absolute;left:50px;top:50px;width:20px;height:20px;pointer-events:auto';
   const root = el.firstElementChild!;
@@ -322,12 +335,11 @@ test("an easy chart in another window follows a marker on that window's root, no
 const tipLines = (el: ParentNode) =>
   [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(c => c.textContent);
 const keyText = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => y.toFixed(2) } as const;
-const keyed = (view: View, el: HTMLElement, onHover: Options['onHover']) => {
+const keyed = (view: View, el: HTMLElement, onHover: (hover: Hover | null) => void) => {
   plot(el, {
     ...frame,
     marks: [line({ x: [2, 4], y: [0.25, 0.25], color: '#ff0000', label: 'A' })],
-    onHover,
-    use: [tooltip(keyText), a11y(keyText)],
+    use: [onHoverOf(onHover), tooltip(keyText), a11y(keyText)],
   });
   const group = el.querySelector<HTMLElement>('[role=group]')!;
   const press = (key: string) =>

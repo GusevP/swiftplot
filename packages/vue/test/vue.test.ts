@@ -2267,6 +2267,30 @@ test('@layout taken away and given back reports the unchanged layout at once, ea
   }
 });
 
+test('@hover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', async () => {
+  const marks = dot();
+  const data = rows(() => 0.5);
+  for (const [chart, props] of [
+    [Plot, { ...plotted, marks }],
+    [LineChart, { data }],
+  ] as [Component, object][]) {
+    const onHover = vi.fn();
+    const own = ref<object>({ onHover });
+    const r = slotted(
+      chart,
+      () => ({ ...props, ...own.value }),
+      () => undefined,
+    );
+    await point(r.el, 103, 52);
+    for (const next of [{}, { onHover }, {}, { onHover }]) {
+      own.value = next;
+      await nextTick();
+    }
+    expect(onHover).toHaveBeenCalledTimes(3);
+    expect(new Set(onHover.mock.calls.map(([h]) => JSON.stringify(h))).size).toBe(1);
+  }
+});
+
 test('@layout and @hover fire while bound, with a slot and without one', async () => {
   const marks = dot();
   for (const slots of [undefined, { default: marked }]) {

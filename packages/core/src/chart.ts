@@ -1,11 +1,11 @@
 import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
-import { copied, keep, sameData } from './equal.js';
-import { owns, position, presses, released, strayed } from './features/pointer.js';
+import { owns, presses } from './features/pointer.js';
 import { circleIn, turnAt, upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
 import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
+import { clamp, same } from './shared.js';
 import { light, type Theme } from './theme.js';
 import type {
   Annotate,
@@ -16,7 +16,6 @@ import type {
   Feature,
   Hit,
   Hold,
-  Hover,
   Internals,
   Margin,
   Mark,
@@ -30,7 +29,6 @@ import type {
   Webgl,
 } from './types.js';
 
-export const NEAREST_PX = 20;
 /** By handle and by root element, gives a chart's internals, repainted now unless quiet: false while it has no room to draw, undefined once destroyed. */
 export const captures = new WeakMap<Chart | Element, (quiet?: boolean) => Internals | false | undefined>();
 const RELEASES = ['pointermove', 'pointerup', 'pointercancel'] as const;
@@ -46,18 +44,6 @@ const LIGHT = new Set([
   'onHover',
   'focused',
 ]);
-
-export const same = (a: object, b: object) => {
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every(
-      k =>
-        Object.hasOwn(b, k) &&
-        Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
-    )
-  );
-};
 
 type Scaled = Resolved & { lines?: Resolved['ticks'] };
 const AUTO: Axis = { domain: 'nice', label: '' };
@@ -77,19 +63,6 @@ const titleOf = (o: Options, which: Key) => {
 };
 const sameAxis = (a: Axis, b: Axis) =>
   same({ ...a, domain: String(a.domain) }, { ...b, domain: String(b.domain) });
-const within = (want: Span | undefined, [lo, hi]: Span, least = (hi - lo) * 1e-6): Span | undefined => {
-  if (!want) return undefined;
-  let [a, b] = want;
-  if (!(a <= b) || !Number.isFinite(a) || !Number.isFinite(b)) return undefined;
-  const w = Math.max(b - a, least);
-  if (w >= hi - lo) return [lo, hi];
-  const narrow = b - a < least;
-  if (narrow) a = (a + b) / 2 - w / 2;
-  const s: Span = !(a >= lo) ? [lo, lo + w] : a + w > hi ? [hi - w, hi] : narrow ? [a, a + w] : [a, b];
-  // Far from zero the floor can be below one float step, so the edges round together.
-  const step = Math.max(-lo, hi) * Number.EPSILON * 4;
-  return s[0] < s[1] || least >= step ? s : within(want, [lo, hi], step);
-};
 const share = ([lo, hi]: Span) => -lo / (hi - lo);
 const towards = ([lo, hi]: Span, f: number): Span => {
   const r = f / (1 - f);
@@ -127,8 +100,8 @@ export const gridChecked = (grid: Options['grid']) => {
   return grid;
 };
 const checked = (o: Options) => {
-  if ((o as { onLayout?: unknown }).onLayout)
-    throw new Error('plot: onLayout is a feature: use: [onLayout(cb)]');
+  for (const k of ['onLayout', 'onHover', 'onClick', 'onPointerChange'])
+    if ((o as Record<string, unknown>)[k]) throw new Error(`plot: ${k} is a feature: use: [${k}(cb)]`);
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
   gridChecked(o.grid);
@@ -141,12 +114,6 @@ const checked = (o: Options) => {
       a.scale(a, () => [0, 1]);
   }
 };
-export const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined => {
-  if (p <= q) return within(want, [p, q]);
-  const s = within(want && [Math.min(...want), Math.max(...want)], [q, p]);
-  return s && [s[1], s[0]];
-};
-
 /**
  * Draws the marks into `el` on the axes given, with the features in `use`, and returns the chart to update or destroy.
  * @param el The element the chart fills.
@@ -1005,11 +972,15 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const paint = (why: Parameters<Painter>[1]) => (painter ? painter(render, why) : render());
 
   let destroyed = false;
-  const reports: (() => void)[] = [];
+  const reports: (() => void)[][] = [[], [], []];
+  const run = (phase: number) => {
+    for (const f of reports[phase]!) if (!destroyed) f();
+  };
+  const aim = () => run(1);
   // It runs the app's code, so each caller calls it last: the app may update or destroy the chart from it.
   const report = () => {
-    for (const f of reports) f();
-    reportHover();
+    run(0);
+    run(2);
   };
 
   const refresh = (data: boolean, also?: 'size' | 'focus', restyled = false, asked = false) => {
@@ -1122,8 +1093,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       adopt(e);
     },
     layer,
-    onReport(f) {
-      reports.push(f);
+    onReport(f, phase = 0) {
+      reports[phase]!.push(f);
     },
     laid: () =>
       !destroyed &&
@@ -1163,6 +1134,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     marks: () => visible,
     listed: () => marks,
+    origin: k => arranged?.of(k) ?? k,
     hidden: () => hiddenIds,
     hide(ids) {
       if (sameIds(hiddenIds, ids)) return;
@@ -1256,7 +1228,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     sync() {
       sync();
-      reportHover();
+      run(2);
     },
     // Topmost first. The nearest hit within max wins, ties to the higher; short of one, the topmost shape or dot the pointer
     // is inside, but a dot gives way to a nearer-centred dot the pointer is inside below it unless a shape lies between.
@@ -1304,92 +1276,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     focus,
   };
 
-  let pointed = false;
-  const tell = (p: { x: number; y: number; y2?: number } | null) => {
-    if (!p && !pointed) return;
-    pointed = !!p;
-    o.onPointerChange?.(p);
-  };
-  // Not the event itself, which loses its target after its dispatch inside a shadow tree, and not the target, which
-  // the app may take out of the overlay from under the pointer.
-  type Point = { clientX: number; clientY: number; own: boolean; direct: boolean };
-  let at: Point | undefined;
-  let under: ReturnType<typeof clicked>;
-  const aim = () => {
-    under = at && (o.onClick || o.onHover) ? clicked(at) : undefined;
-    root.style.cursor = o.onClick && at?.direct && under?.hit ? 'pointer' : '';
-  };
-  let hoverKey: readonly unknown[] = [];
-  let hoverMark: Mark | undefined;
-  let hoverRow: number | undefined;
-  let hoverData: ReturnType<typeof keep> | undefined;
-  // The values themselves against the mark last seen, and the copy for what was written into that mark's since.
-  const unchanged = (k: Mark) =>
-    k === hoverMark ||
-    (sameData(copied(k.options, hoverRow), hoverData?.data) && sameData(k.options, hoverMark?.options));
-  const reportHover = () => {
-    if (!o.onHover) {
-      hoverKey = [];
-      hoverMark = hoverData = undefined;
-    }
-    if (!o.onHover || destroyed) return;
-    // A press on a child holds the hover, but not over data that no longer has what it names.
-    if (internals.drag.child && at) {
-      const [, , type, id] = hoverKey;
-      const seen = marks.find((k, i) => k.type === type && (k.key ?? i) === id && unchanged(k));
-      if (seen) hoverMark = seen;
-      if (seen || !hoverMark) return;
-    }
-    let next: Hover | null = null;
-    const u = internals.keyed?.() ?? under;
-    if (u && drawable) {
-      const { px, py, hit } = u;
-      next = {
-        px,
-        py,
-        hit: hit && {
-          ...shaped(hit),
-          px: internals.xPx(hit.x),
-          py: internals.yPx(hit.y, onAxis(hit.mark)),
-        },
-      };
-    }
-    const h = next?.hit;
-    const k = h?.mark;
-    // Not the mark itself, which an app may make anew in each update: one made from onHover would report without end.
-    const key = next
-      ? [
-          next.px,
-          next.py,
-          k?.type,
-          k && (k.key ?? marks.indexOf(k)),
-          k?.label,
-          k?.color,
-          h?.row,
-          h?.px,
-          h?.py,
-          h?.x,
-          h?.y,
-          h?.value,
-          h?.color,
-          h?.distance,
-        ]
-      : [];
-    const repeated = same(hoverKey, key) && (!k || unchanged(k));
-    hoverMark = k;
-    if (repeated) return;
-    hoverRow = h?.row;
-    if (k && hoverData?.of === k.options) hoverData.to(hoverRow);
-    else hoverData = k && keep(k.options, hoverRow);
-    hoverKey = key;
-    o.onHover(next);
-  };
-  const pointOf = (e: MouseEvent): Point => ({
-    clientX: e.clientX,
-    clientY: e.clientY,
-    own: owns(internals, e.target),
-    direct: e.target === root,
-  });
   const pressed = () => overlay && presses.get(overlay);
   let tracking = false;
   const track = () => {
@@ -1423,58 +1309,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     p.held.set(e.pointerId, false);
     p.changed();
   };
-  // Apart from release(): an event on the document has lost a target inside a shadow tree.
-  const lifted = (e: PointerEvent) => {
-    if (released(internals, e)) point(e);
-  };
-  const point = (e: PointerEvent) => {
-    if (destroyed || internals.drag.child) return;
-    at = pointOf(e);
-    aim();
-    const { px, py, inside } = position(internals, e.clientX, e.clientY);
-    const over = at.own && inside && internals.frame() === 'axes';
-    tell(over && !internals.drag.active ? valuesAt(px, py) : null);
-    reportHover();
-  };
-  const valuesAt = (px: number, py: number) => ({
-    x: real('x', internals.xValue(px)),
-    y: real('y', internals.yValue(py)),
-    ...(ys2 && { y2: real('y2', internals.yValue(py, 'y2')) }),
-  });
-  const unpoint = () => {
-    at = undefined;
-    aim();
-    tell(null);
-    reportHover();
-  };
   // Capturing, so a child that stops its own events still holds its press; the release and the moves, too.
   root.addEventListener('pointerdown', press, true);
-  root.addEventListener('pointerleave', unpoint);
-  root.addEventListener('pointercancel', unpoint);
-
-  const clicked = (e: Point) => {
-    if (internals.drag.active || !e.own) return undefined;
-    const { px, py, inside } = position(internals, e.clientX, e.clientY);
-    if (!inside) return undefined;
-    return { px, py, hit: internals.hit(px, py, NEAREST_PX) };
-  };
-  const shaped = (hit: Hit & { mark: Mark }) => {
-    const on = onAxis(hit.mark);
-    return {
-      ...hit,
-      mark: arranged?.of(hit.mark) ?? hit.mark,
-      x: real('x', hit.x),
-      y: real(on, hit.y),
-      ...(hit.value !== undefined && { value: real(on, hit.value) }),
-    };
-  };
-  root.addEventListener('click', e => {
-    if (e.target !== root || strayed(internals, e)) return;
-    const c = o.onClick && clicked(pointOf(e));
-    if (!c) return;
-    const { px, py, hit } = c;
-    o.onClick!(hit && shaped(hit), valuesAt(px, py));
-  });
   showing();
   const features: ReturnType<Feature>[] = [];
   const sync = () => {
@@ -1545,10 +1381,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     refont();
     measure();
     for (const feature of o.use ?? []) features.push(feature(internals));
-    // After the features, whose focus decides which of overlapping marks is on top.
-    root.addEventListener('pointerup', lifted, true);
-    root.addEventListener('pointerdown', point);
-    root.addEventListener('pointermove', point, true);
     if (refresh(true)) sync();
     reloaded();
     observer =

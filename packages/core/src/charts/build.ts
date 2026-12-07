@@ -4,6 +4,7 @@ import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { follow } from '../features/follow.js';
 import { legend } from '../features/legend.js';
+import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
@@ -306,12 +307,21 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
   };
   const b = build(p, context);
   refuse(p, b);
-  const { onLayout: _, ...passed } = Object.fromEntries(
+  const {
+    onLayout: _,
+    onHover: _h,
+    onClick: _c,
+    onPointerChange: _p,
+    ...passed
+  } = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
   );
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
   const use = b.use();
   if (p.onLayout) use.push(onLayout(p.onLayout));
+  if (p.onHover) use.push(onHover(p.onHover));
+  if (p.onClick) use.push(onClick(p.onClick));
+  if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
   return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 

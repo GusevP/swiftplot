@@ -1,4 +1,4 @@
-import { same } from '../chart.js';
+import { same } from '../shared.js';
 import type { Axis, Feature, Internals, Laid, Layout, Span } from '../types.js';
 
 type Report = (layout: Layout) => void;

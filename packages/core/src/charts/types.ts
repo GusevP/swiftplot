@@ -9,7 +9,7 @@ import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
 import type { TimeOptions } from '../scales/time.js';
 import type { Theme } from '../theme.js';
-import type { Axis, Col, DotShape, Layout, Options } from '../types.js';
+import type { Axis, Col, DotShape, Hit, Hover, Layout, Mark, Options } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
 type AxisProps = {
@@ -237,15 +237,15 @@ export type Base = {
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
   selected?: Options['selected'];
   /** Called for a click on the plot with what is within 20 px of it or a dot it is inside, or null, and the values there. */
-  onClick?: Options['onClick'];
+  onClick?: (hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }) => void;
   /** A pointer to show as if the user's were there, such as another chart's. */
   pointer?: Options['pointer'];
   /** Called as the user's pointer moves over the plot, and with null as it leaves; never for update(). */
-  onPointerChange?: Options['onPointerChange'];
+  onPointerChange?: (pointer: { x: number; y: number; y2?: number } | null) => void;
   /** Called with the chart's geometry after the first paint and whenever it changes, for drawing your own nodes over the chart. */
   onLayout?: (layout: Layout) => void;
   /** Called as the user's pointer moves over the plot, in CSS pixels with what is within 20 px of it or a dot it is inside, and with null as it leaves. */
-  onHover?: Options['onHover'];
+  onHover?: (hover: Hover | null) => void;
 };
 
 /** The props of a chart of a single mark, which takes no `focused`. */

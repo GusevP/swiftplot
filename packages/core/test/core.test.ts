@@ -31,7 +31,10 @@ import {
   light,
   line,
   log,
+  onClick as onClickOf,
+  onHover as onHoverOf,
   onLayout as onLayoutOf,
+  onPointerChange as onPointerChangeOf,
   palette,
   paletteDark,
   plot,
@@ -60,6 +63,7 @@ import type {
   BarOptions,
   ChartRef,
   Col,
+  Feature,
   Hover,
   Internals,
   Layout,
@@ -76,6 +80,7 @@ import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
+import { mount, type PlotOptions } from '../src/charts/index.js';
 import {
   host,
   uiHost,
@@ -11251,7 +11256,7 @@ test('fit previews the y a proposed x window or a cleared y window would show', 
   expect(internals.view().y).toEqual([100, 180]);
 });
 
-const clickable = (options: Partial<Options> = {}) => {
+const clickable = (options: Partial<Options> = {}, { click = true } = {}) => {
   const onClick = vi.fn();
   const dot = dots({ x: [2, 5], y: [0.9, 0.5], r: [3, 3], color: RED, label: 'A' });
   const block = bar({ x1: [1], x2: [2], y1: [0], y2: [0.3], color: RED, label: 'B' });
@@ -11260,8 +11265,8 @@ const clickable = (options: Partial<Options> = {}) => {
     height: 120,
     margin: { top: 10, right: 10, bottom: 10, left: 10 },
     marks: [dot, block],
-    onClick,
     ...options,
+    use: [...(click ? [onClickOf(onClick)] : []), ...(options.use ?? [])],
   });
   return { ...made, onClick, dot, block };
 };
@@ -11307,10 +11312,26 @@ test('a click on the legend, in the margin, or ending a pan or a brush calls not
   expect(twice.onClick).toHaveBeenCalledTimes(2);
 });
 
-test('update({ onClick: other }) makes the next click call other only', () => {
-  const { el, chart, onClick } = clickable();
-  const other = vi.fn();
-  chart.update({ onClick: other });
+/** clickable()'s chart through mount(), whose controller owns whether a callback is there. */
+const mounted = (props: Partial<PlotOptions> = {}) => {
+  const el = host();
+  const dot = dots({ x: [2, 5], y: [0.9, 0.5], r: [3, 3], color: RED, label: 'A' });
+  const block = bar({ x1: [1], x2: [2], y1: [0], y2: [0.3], color: RED, label: 'B' });
+  const m = mount(el, {
+    ...frame,
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 10, left: 10 },
+    marks: [dot, block],
+    ...props,
+  });
+  return { el, m, dot, block, root: el.firstElementChild as HTMLElement };
+};
+
+test('update({ onClick: other }) through mount() makes the next click call other only', () => {
+  const [onClick, other] = [vi.fn(), vi.fn()];
+  const { el, m } = mounted({ onClick });
+  m.update({ onClick: other });
   click(el, 90, 30);
   expect(onClick).not.toHaveBeenCalled();
   expect(other).toHaveBeenCalledTimes(1);
@@ -11330,7 +11351,7 @@ const leave = (el: HTMLElement) =>
 
 test('onPointerChange gets real values over the plot, null once for the margin, a leave or a drag, and nothing for update()', async () => {
   const onPointerChange = vi.fn();
-  const { el, chart } = clickable({ onPointerChange, view: { x: [2, 6] }, use: [zoom()] });
+  const { el, chart } = clickable({ view: { x: [2, 6] }, use: [onPointerChangeOf(onPointerChange), zoom()] });
   const values = () => onPointerChange.mock.calls.map(([p]) => p);
   hover(el, 75, 60);
   hover(el, 5, 60);
@@ -11432,8 +11453,7 @@ test('two charts that pass each other their pointer both show it, and each callb
       plot(el, {
         ...frame,
         marks: twoLines(),
-        onPointerChange: p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p })),
-        use: [xTip()],
+        use: [onPointerChangeOf(p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p }))), xTip()],
       }),
     );
   }
@@ -11457,8 +11477,7 @@ test('a chart passed a pointer whose y is outside its y range still shows the cr
     ...frame,
     y: { domain: [0, 1000], label: '' },
     marks: twoLines(),
-    onPointerChange: p => other.update({ pointer: p }),
-    use: [xTip()],
+    use: [onPointerChangeOf(p => other.update({ pointer: p })), xTip()],
   });
   hover(a, 30, 50);
   expect(crossOf(b).style.display).toBe('');
@@ -11589,7 +11608,7 @@ test('a tip held by a tap survives updates of the pointer or callbacks alone, an
   const tap = () => touch(root, box.left + 55, box.top + 52);
   tap();
   chart.update({ pointer: null });
-  chart.update({ onClick: vi.fn() });
+  chart.update({ onViewChange: vi.fn() });
   expect(root.innerText).toContain('A at 5, 0.5');
   chart.update({});
   expect(root.innerText).not.toContain('A at');
@@ -11599,7 +11618,7 @@ test('a tip held by a tap survives updates of the pointer or callbacks alone, an
   expect(root.innerText).not.toContain('A at');
 });
 
-const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}) => {
+const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}, before: Feature[] = []) => {
   const el = host();
   let internals!: Internals;
   const chart = plot(el, {
@@ -11611,6 +11630,7 @@ const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}) => {
     ],
     ...options,
     use: [
+      ...before,
       tip === 'x' ? xTip() : tooltip({ mode: 'nearest', text: (label, x) => `${label} at ${x}` }),
       grab(c => (internals = c)),
       ...(options.use ?? []),
@@ -11683,7 +11703,7 @@ test('a pinned tip keeps its focus: a legend entry pointed at takes it, the plot
   shows('A at 2');
   entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
   chart.update({ pointer: null });
-  chart.update({ onClick: vi.fn() });
+  chart.update({ onViewChange: vi.fn() });
   expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'B']);
   chart.update({ dim: 0.2 });
   expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'B']);
@@ -11741,18 +11761,23 @@ test('a click on a legend entry pins no tip', () => {
   shows(second);
 });
 
-test('onClick gets the click that pins the tip, and an update it makes keeps the pin', () => {
-  let chart!: ReturnType<typeof plot>;
-  const onClick = vi.fn<NonNullable<Options['onClick']>>(() => chart.update({ dim: 0.5 }));
-  const made = pinned('nearest', { onClick });
-  chart = made.chart;
-  const { el, a, b, first, shows } = made;
-  hover(el, ...a);
-  click(el, ...a);
-  expect(onClick.mock.calls[0]![0]).toMatchObject({ x: 2, y: 0.5 });
-  hover(el, ...b);
-  shows(first);
-});
+test.each([false, true])(
+  'onClick gets the click that pins the tip, and an update it makes keeps the pin (listed before the tooltip: %s)',
+  before => {
+    let chart!: ReturnType<typeof plot>;
+    const onClick = vi.fn<Parameters<typeof onClickOf>[0]>(() => chart.update({ dim: 0.5 }));
+    const made = before
+      ? pinned('nearest', {}, [onClickOf(onClick)])
+      : pinned('nearest', { use: [onClickOf(onClick)] });
+    chart = made.chart;
+    const { el, a, b, first, shows } = made;
+    hover(el, ...a);
+    click(el, ...a);
+    expect(onClick.mock.calls[0]![0]).toMatchObject({ x: 2, y: 0.5 });
+    hover(el, ...b);
+    shows(first);
+  },
+);
 
 test('a clicked tip is let go by an update of the marks and not by one of the pointer, and goes with destroy()', () => {
   const { el, chart, root, a, b, first, second, shows, shown } = pinned('nearest');
@@ -11918,8 +11943,7 @@ test('a hovered mark focuses over a selection, leaving shows it again, and updat
     selected: [{ id: 'a', rows: [2] }],
     onViewChange,
     onHiddenChange,
-    onPointerChange,
-    use: [tooltip({ mode: 'nearest', text: label => label })],
+    use: [onPointerChangeOf(onPointerChange), tooltip({ mode: 'nearest', text: label => label })],
   });
   const alphas = () => [5, 45, 65, 85].map(x => pixel(el, x, 75)[3]! > 200);
   hover(el, 65, 75);
@@ -11963,16 +11987,30 @@ test("with onClick the root's cursor is a pointer over a dot or bar within reach
   leave(el);
   expect(root.style.cursor).toBe('');
   hover(el, 75, 60);
-  chart.update({ onClick: undefined });
-  expect(root.style.cursor).toBe('');
-  chart.update({ onClick: vi.fn() });
   expect(root.style.cursor).toBe('pointer');
   chart.update({ marks: [block] });
   expect(root.style.cursor).toBe('');
-  const plain = clickable({ onClick: undefined });
+  const plain = clickable({}, { click: false });
   hover(plain.el, 75, 60);
   hover(plain.el, 25, 95);
   expect((plain.el.firstElementChild as HTMLElement).style.cursor).toBe('');
+});
+
+test('onClick through mount() taken away and given back sets the cursor over a resting pointer at once, each time', () => {
+  const onClick = vi.fn();
+  const { el, m, root } = mounted({ onClick });
+  hover(el, 75, 60);
+  const cursors = [root.style.cursor];
+  for (const next of [undefined, onClick, undefined, onClick, vi.fn()]) {
+    m.update({ onClick: next });
+    cursors.push(root.style.cursor);
+  }
+  expect(cursors).toEqual(['pointer', '', 'pointer', '', 'pointer', 'pointer']);
+  m.update({ onClick: undefined, dim: 0.5 });
+  expect(root.style.cursor).toBe('');
+  m.update({ onClick, dim: 0.4 });
+  expect(root.style.cursor).toBe('pointer');
+  expect(onClick).not.toHaveBeenCalled();
 });
 
 test('the cursor follows what a resting pointer is over after hidden, view, a wheel zoom or a resize', async () => {
@@ -12131,7 +12169,7 @@ test('the x tooltip and onClick report a layer its own value, and the legend sti
     x: { domain: [-0.5, 0.5], label: '' },
     y: { domain: [0, 4], label: '' },
     marks: [bar({ x: [0], y: [1], stack: 's', color: RED, label: 'A' }), top],
-    onClick,
+    use: [onClickOf(onClick)],
   });
   click(clicked.el, 50, 50);
   expect(onClick.mock.calls[0]![0]).toMatchObject({ mark: top, row: 0, y: 3, value: 2 });
@@ -12202,7 +12240,7 @@ test('stacks in one dodge stand side by side in each category, each from the bas
     const { el, internals } = windowed({
       ...(horizontal ? { x: GROUPED.y, y: GROUPED.x } : GROUPED),
       marks,
-      onClick,
+      use: [onClickOf(onClick)],
     });
     return { el, internals, marks, onClick };
   };
@@ -12244,7 +12282,7 @@ test('members of stacks declared interleaved keep their own hits, rows, focus an
     grouped('A2', [2, -2], GREEN, { stack: 'a', dodge: 'd' }),
   ];
   const onClick = vi.fn();
-  const { el, internals } = windowed({ ...GROUPED, marks, onClick });
+  const { el, internals } = windowed({ ...GROUPED, marks, use: [onClickOf(onClick)] });
   for (const [px, py, mark, hit] of [
     [15, 25, marks[2], { row: 0, value: 2, y: 3 }],
     [65, 70, marks[2], { row: 1, value: -2, y: -3 }],
@@ -12358,7 +12396,7 @@ test('in a dodge, stacks on y and on y2 take separate slots, and a plain dodged 
     const { el } = windowed({
       ...GROUPED,
       marks: [grouped('A', [1, 1], RED, a), grouped('B', [1, 1], BLUE, b), p],
-      onClick,
+      use: [onClickOf(onClick)],
     });
     const at = el.getBoundingClientRect();
     click(el, 37, 30);
@@ -12511,7 +12549,7 @@ test('a lying dodged or stacked bar answers hit, row and select for the bar unde
       x: { domain: [0, 1], label: '' },
       y: { domain: [-0.5, 1.5], label: '' },
       marks,
-      onClick,
+      use: [onClickOf(onClick)],
       dim: 0.3,
       selected: [{ id: 'B', rows: [1] }],
     });
@@ -12531,7 +12569,7 @@ test('a bar given four bounds and horizontal reports its value end on x, as a ly
     const onClick = vi.fn();
     const { el } = windowed({
       marks: [bar({ x1: [2], x2: [8], y1: [0.4], y2: [0.6], horizontal, color: RED })],
-      onClick,
+      use: [onClickOf(onClick)],
     });
     click(el, 50, 50);
     expect(onClick.mock.calls[0]![0]).toMatchObject({ row: 0, ...hit });
@@ -12722,7 +12760,7 @@ test('a click on a stacked bar or one listed twice reports the mark as listed, n
     x: { domain: [-0.5, 0.5], label: '' },
     y: { domain: [0, 3], label: '' },
     marks: [a!, b!, a!],
-    onClick,
+    use: [onClickOf(onClick)],
   });
   click(el, 50, 80);
   click(el, 50, 50);
@@ -13415,7 +13453,12 @@ test('on a log axis every value the app is given or gives is a real one', async 
   const onClick = vi.fn();
   const onPointerChange = vi.fn();
   const onViewChange = vi.fn();
-  const { el, internals } = windowed({ ...options, marks: [dot], onClick, onPointerChange, onViewChange });
+  const { el, internals } = windowed({
+    ...options,
+    marks: [dot],
+    onViewChange,
+    use: [onClickOf(onClick), onPointerChangeOf(onPointerChange)],
+  });
   click(el, 50, 50);
   const [hit, at] = onClick.mock.calls.at(-1)! as [{ y: number }, { y: number }];
   expect(hit.y).toBe(100);
@@ -13462,7 +13505,7 @@ test('on a log axis a band reports the real distance between its edges, a y-only
   hover(windowed({ ...options, marks: [stacked], use: [tooltip({ mode: 'nearest', text })] }).el, 50, 50);
   expect(text.mock.calls.at(-1)![2]).toBeCloseTo(1000, 9);
   const onClick = vi.fn();
-  click(windowed({ ...options, marks: [stacked], onClick }).el, 50, 50);
+  click(windowed({ ...options, marks: [stacked], use: [onClickOf(onClick)] }).el, 50, 50);
   expect(onClick.mock.calls.at(-1)![0].value).toBeCloseTo(1000, 9);
 });
 
@@ -13716,7 +13759,7 @@ test('a click on a polar or a blank frame calls onClick with the slice under it,
       frame: f,
       margin: { top: 10, right: 10, bottom: 10, left: 10 },
       marks: [slice],
-      onClick,
+      use: [onClickOf(onClick)],
     });
     click(el, 50, 50);
     click(el, 5, 50);
@@ -13937,7 +13980,7 @@ test('a click anywhere on a candle, its wick or the space beside the wick names 
   const el = host();
   const onClick = vi.fn();
   let chart!: Internals;
-  plot(el, { ...frame, marks: [candles()], onClick, use: [c => ((chart = c), { destroy() {} })] });
+  plot(el, { ...frame, marks: [candles()], use: [onClickOf(onClick), c => ((chart = c), { destroy() {} })] });
   click(el, 30, 25);
   click(el, 72, 15);
   click(el, 65, 50);
@@ -14001,7 +14044,7 @@ test('a candle with a number missing draws nothing and answers no pointer', () =
         color: RED,
       }),
     ],
-    onClick,
+    use: [onClickOf(onClick)],
   });
   expect(pixel(el, 25, 60)[3]).toBe(0);
   expect(pixel(el, 65, 50)).toEqual(RED_PIXEL);
@@ -14302,9 +14345,11 @@ test('a tooltip, a click and the pointer give a value on its mark’s own axis, 
       second([25, 25]),
       dots({ x: [5], y: [25], r: [3], color: BLUE, label: 'dot', yAxis: 'y2' }),
     ],
-    use: [tooltip({ mode: 'x', title: String, value })],
-    onClick,
-    onPointerChange,
+    use: [
+      onClickOf(onClick),
+      onPointerChangeOf(onPointerChange),
+      tooltip({ mode: 'x', title: String, value }),
+    ],
   });
   hover(el, 50, 40);
   expect(value.mock.calls).toEqual([
@@ -14395,8 +14440,9 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
     second([50, 50]),
     zone({ y1: 0, y2: 10, yAxis: 'y2', color: RED, alpha: 1 }),
   ];
-  const options = { y, y2, marks, onClick, onPointerChange, onViewChange } satisfies Partial<Options>;
-  const near = windowed({ ...options, use: [tooltip({ mode: 'nearest', text })] });
+  const options = { y, y2, marks, onViewChange } satisfies Partial<Options>;
+  const told = [onClickOf(onClick), onPointerChangeOf(onPointerChange)];
+  const near = windowed({ ...options, use: [...told, tooltip({ mode: 'nearest', text })] });
   expect(pixel(near.el, 20, 95)).toEqual(RED_PIXEL);
   expect(pixel(near.el, 20, 85)[3]).toBe(0);
   hover(near.el, 50, 75);
@@ -14413,10 +14459,10 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
   near.internals.propose({ y: [1, 3] });
   expect(onViewChange).toHaveBeenLastCalledWith({ x: [0, 10], y: [10, 1000], y2: [25, 75] });
 
-  hover(windowed({ ...options, use: [tooltip({ mode: 'x', title: String, value })] }).el, 50, 40);
+  hover(windowed({ ...options, use: [...told, tooltip({ mode: 'x', title: String, value })] }).el, 50, 40);
   expect(value).toHaveBeenCalledWith(50, 'y2', 'second');
 
-  const brushed = windowed({ ...options, use: [brush({ axes: 'xy', onSelect })] });
+  const brushed = windowed({ ...options, use: [...told, brush({ axes: 'xy', onSelect })] });
   drag(brushed.el, [20, 20], [60, 60]);
   expect(onSelect.mock.calls[0]![0].y2.map((v: number) => +v.toFixed(6))).toEqual([40, 80]);
 });
@@ -15019,7 +15065,10 @@ test('onLayout reports after the features have updated and before onHover, where
     const say = (what: string) => () => void order.push(what);
     const sync = () => ({ update: say('sync'), destroy() {} });
     const laid = onLayoutOf(say('layout'));
-    const { el, chart } = pointed({ use: first ? [laid, sync] : [sync, laid], onHover: say('hover') });
+    const { el, chart } = pointed(
+      { use: [...(first ? [laid, sync] : [sync, laid]), onHoverOf(say('hover'))] },
+      { hover: false },
+    );
     hover(el, 60, 60);
     order.length = 0;
     chart.update({ width: 130 });
@@ -15280,9 +15329,12 @@ test('an update made from onLayout reports its own layout, once', () => {
   expect(layout()).toMatchObject({ width: 200, height: 200 });
 });
 
-const pointed = (options: Partial<Options> = {}) => {
+const pointed = (options: Partial<Options> = {}, { click = false, hover = true } = {}) => {
   const onHover = vi.fn<(hover: Hover | null) => void>();
-  const made = clickable({ onClick: undefined, onHover, ...options });
+  const made = clickable(
+    { ...options, use: [...(hover ? [onHoverOf(onHover)] : []), ...(options.use ?? [])] },
+    { click },
+  );
   const last = () => onHover.mock.lastCall![0]!;
   const reports = () => onHover.mock.calls.map(([h]) => h && [h.px, h.py, h.hit && h.hit.row]);
   return { ...made, onHover, last, reports };
@@ -15371,8 +15423,7 @@ test('under a resting pointer onHover reports the new hit after a zoom, a pan, n
   expect(last()).toBeNull();
 });
 
-test('onHover does not report an update that leaves what is under the pointer alone, nor another callback', () => {
-  const other = vi.fn();
+test('onHover does not report an update that leaves what is under the pointer alone', () => {
   const { el, chart, dot, block, onHover } = pointed();
   hover(el, 60, 60);
   onHover.mockClear();
@@ -15383,16 +15434,31 @@ test('onHover does not report an update that leaves what is under the pointer al
     margin: { top: 10, right: 10, bottom: 10, left: 10 },
   });
   chart.update({ dim: 0.5 });
-  chart.update({ onHover: other });
   expect(onHover).not.toHaveBeenCalled();
+});
+
+test('onHover through mount(): another function in its place reports nothing, and set where there was none reports what a resting pointer is over', () => {
+  const [onHover, other] = [vi.fn<(hover: Hover | null) => void>(), vi.fn()];
+  const { el, m } = mounted({ onHover });
+  hover(el, 60, 60);
+  onHover.mockClear();
+  m.update({ onHover: other });
   expect(other).not.toHaveBeenCalled();
-  chart.update({ onHover: undefined });
-  chart.update({ onHover });
-  expect(onHover).toHaveBeenCalledTimes(1);
+  for (const _ of [1, 2]) {
+    m.update({ onHover: undefined });
+    m.update({ onHover });
+  }
+  expect(onHover.mock.calls.map(([h]) => h && [h.px, h.py])).toEqual([
+    [60, 60],
+    [60, 60],
+  ]);
+  m.update({ onHover: undefined, dim: 0.5 });
+  m.update({ onHover, dim: 0.4 });
+  expect(onHover).toHaveBeenCalledTimes(3);
   leave(el);
-  chart.update({ onHover: undefined });
-  chart.update({ onHover });
-  expect(onHover.mock.calls.slice(1)).toEqual([[null]]);
+  m.update({ onHover: undefined });
+  m.update({ onHover });
+  expect(onHover.mock.calls.slice(3)).toEqual([[null]]);
 });
 
 test('onHover does not report marks and data made anew with equal values, also from an update it makes itself', () => {
@@ -15504,20 +15570,42 @@ test.each<[string, 'polar' | 'box', [number, number], (v: Float64Array) => Mark]
 );
 
 test('onHover keeps no data of a mark it left, or with no listener, to compare a later one with', () => {
-  const ways: ((
-    chart: ReturnType<typeof plot>,
-    mark: Mark,
-    onHover: Options['onHover'],
-  ) => [() => void, () => void])[] = [
-    (chart, mark) => [() => chart.update({ marks: [] }), () => chart.update({ marks: [mark] })],
-    (chart, _, onHover) => [() => chart.update({ onHover: undefined }), () => chart.update({ onHover })],
+  type Way = {
+    el: HTMLElement;
+    chart: { update(o: { marks: Mark[] }): void };
+    leave: () => void;
+    back: () => void;
+  };
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const last = () => onHover.mock.lastCall![0]!;
+  const ways: ((mark: Mark) => Way)[] = [
+    mark => {
+      const { el, chart } = pointed(
+        { frame: 'polar', marks: [mark], use: [onHoverOf(onHover)] },
+        { hover: false },
+      );
+      return {
+        el,
+        chart,
+        leave: () => chart.update({ marks: [] }),
+        back: () => chart.update({ marks: [mark] }),
+      };
+    },
+    mark => {
+      const { el, m } = mounted({ frame: 'polar', marks: [mark], onHover });
+      return {
+        el,
+        chart: m,
+        leave: () => m.update({ onHover: undefined }),
+        back: () => m.update({ onHover }),
+      };
+    },
   ];
   for (const way of ways) {
     const v = Float64Array.of(1, 1, 1, 1);
     const make = (values: Float64Array) => arcs({ values, colors: [RED, BLUE, GREEN, RED] });
     const mark = make(v);
-    const { el, chart, onHover, last } = pointed({ frame: 'polar', marks: [mark] });
-    const [leave, back] = way(chart, mark, onHover);
+    const { el, chart, leave, back } = way(mark);
     hover(el, 40, 60);
     leave();
     v.fill(2);
@@ -15679,19 +15767,27 @@ test('during a press on an overlay child onHover compares with the mark last see
   expect(onHover).toHaveBeenCalledTimes(2);
 });
 
-test('onHover names the bar on top once the tooltip has focused its series, from the first move', () => {
-  const whole = (group: string, color: string) =>
-    bar({ x1: [0], x2: [10], y1: [0], y2: [1], color, label: group, group });
-  const [under, over] = [whole('A', RED), whole('B', BLUE)];
-  const near = line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'near', group: 'A' });
-  const { el, last } = pointed({
-    dim: 0.3,
-    marks: [under, over, near],
-    use: [tooltip({ mode: 'x', title: String, value: String })],
-  });
-  hover(el, 60, 60);
-  expect(last().hit!.mark).toBe(under);
-});
+test.each([false, true])(
+  'onHover names the bar on top once the tooltip has focused its series, from the first move (listed after it: %s)',
+  after => {
+    const whole = (group: string, color: string) =>
+      bar({ x1: [0], x2: [10], y1: [0], y2: [1], color, label: group, group });
+    const [under, over] = [whole('A', RED), whole('B', BLUE)];
+    const near = line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'near', group: 'A' });
+    const onHover = vi.fn<(hover: Hover | null) => void>();
+    const tip = tooltip({ mode: 'x', title: String, value: String });
+    const { el } = pointed(
+      {
+        dim: 0.3,
+        marks: [under, over, near],
+        use: after ? [tip, onHoverOf(onHover)] : [onHoverOf(onHover), tip],
+      },
+      { hover: false },
+    );
+    hover(el, 60, 60);
+    expect(onHover.mock.lastCall![0]!.hit!.mark).toBe(under);
+  },
+);
 
 test('onHover reports the new value of a hit whose pixels a changed conversion leaves where they are', () => {
   const fixed = () => ({ lo: 0, hi: 1, ticks: [] });
@@ -15722,21 +15818,21 @@ test('onHover works beside a tooltip and onClick, and costs no hit test over wha
     places: [],
     prepare: () => ({ paint() {}, hit }),
   };
-  const perMove = (options: Partial<Options>) => {
-    const { el } = pointed({ marks: [custom], onHover: undefined, ...options });
+  const perMove = (use: Feature[]) => {
+    const { el } = pointed({ marks: [custom], use }, { hover: false });
     hit.mockClear();
     hover(el, 70, 60);
     return hit.mock.calls.length;
   };
   const onHover = vi.fn();
-  expect(perMove({})).toBe(0);
-  expect(perMove({ onHover })).toBe(1);
-  expect(perMove({ onClick() {} })).toBe(1);
-  expect(perMove({ onClick() {}, onHover })).toBe(1);
+  expect(perMove([])).toBe(0);
+  expect(perMove([onHoverOf(onHover)])).toBe(1);
+  expect(perMove([onClickOf(() => {})])).toBe(1);
+  expect(perMove([onClickOf(() => {}), onHoverOf(onHover)])).toBe(1);
 
   const onClick = vi.fn();
   const use = [tooltip({ mode: 'nearest', text: label => label })];
-  const { el, chart, ...made } = pointed({ marks: [custom], onClick, use });
+  const { el, chart, ...made } = pointed({ marks: [custom], use: [onClickOf(onClick), ...use] });
   expect(hover(el, 70, 60).innerText).toContain('counted');
   click(el, 70, 60);
   expect(onClick).toHaveBeenCalledTimes(1);
@@ -15748,13 +15844,19 @@ test('onHover works beside a tooltip and onClick, and costs no hit test over wha
 test('onHover is called last: after the features, onViewChange or onHiddenChange, onPointerChange and onLayout', () => {
   const order: string[] = [];
   const say = (what: string) => () => void order.push(what);
-  const { el, chart, internals } = pointed({
-    use: [() => ({ update: say('sync'), destroy() {} }), onLayoutOf(say('layout'))],
-    onPointerChange: say('pointer'),
-    onViewChange: say('view'),
-    onHiddenChange: say('hidden'),
-    onHover: say('hover'),
-  });
+  const { el, chart, internals } = pointed(
+    {
+      use: [
+        onPointerChangeOf(say('pointer')),
+        onHoverOf(say('hover')),
+        () => ({ update: say('sync'), destroy() {} }),
+        onLayoutOf(say('layout')),
+      ],
+      onViewChange: say('view'),
+      onHiddenChange: say('hidden'),
+    },
+    { hover: false },
+  );
   order.length = 0;
   hover(el, 60, 60);
   expect(order.splice(0)).toEqual(['pointer', 'hover']);
@@ -15773,7 +15875,7 @@ test('an update made from onHover reports its own hover, once, and a destroyed c
   expect(onHover).toHaveBeenCalledTimes(2);
   expect(last().hit).toMatchObject({ px: 65 });
 
-  const gone = pointed({ onPointerChange: () => gone.chart.destroy() });
+  const gone = pointed({ use: [onPointerChangeOf(() => gone.chart.destroy())] });
   hover(gone.el, 60, 60);
   expect(gone.onHover).not.toHaveBeenCalled();
   const dropped = pointed({ use: [onLayoutOf(({ width }) => width === 130 && dropped.chart.destroy())] });
@@ -15782,11 +15884,83 @@ test('an update made from onHover reports its own hover, once, and a destroyed c
   expect(dropped.onHover).toHaveBeenCalledTimes(1);
 });
 
+test('onHover, onClick and onPointerChange given as options throw at plot() and at update(), naming the feature; undefined is let through', () => {
+  for (const k of ['onHover', 'onClick', 'onPointerChange']) {
+    const message = `plot: ${k} is a feature: use: [${k}(cb)]`;
+    const given = { [k]: vi.fn() } as Partial<Options>;
+    expect(() => plot(host(), { ...frame, marks: [], ...given })).toThrow(message);
+    const letGo = vi.fn();
+    const { chart } = pointed({ use: [() => ({ letGo, destroy() {} })] });
+    expect(() => chart.update({ width: 200, ...given })).toThrow(message);
+    expect(Object.values(given)[0]).not.toHaveBeenCalled();
+    expect(() => plot(host(), { ...frame, marks: [], [k]: undefined } as Options)).not.toThrow();
+    letGo.mockClear();
+    chart.update({ [k]: undefined } as Partial<Options>);
+    expect(letGo).not.toHaveBeenCalled();
+  }
+});
+
+test('two of each pointer feature both fire, in the order of use, and a destroy() from the first silences the second', () => {
+  const calls: string[] = [];
+  const say = (what: string) => () => void calls.push(what);
+  const { el, chart } = pointed(
+    {
+      use: [
+        onHoverOf(say('hover a')),
+        onClickOf(say('click a')),
+        onPointerChangeOf(say('pointer a')),
+        onHoverOf(say('hover b')),
+        onClickOf(say('click b')),
+        onPointerChangeOf(say('pointer b')),
+      ],
+    },
+    { hover: false },
+  );
+  hover(el, 75, 60);
+  expect(calls).toEqual(['pointer a', 'pointer b', 'hover a', 'hover b']);
+  click(el, 75, 60);
+  expect(calls.filter(c => c.startsWith('click'))).toEqual(['click a', 'click b']);
+  const second = vi.fn();
+  const ways = [
+    [onHoverOf, hover],
+    [onClickOf, click],
+    [onPointerChangeOf, hover],
+  ] as [(cb: () => void) => Feature, typeof hover][];
+  for (const [feature, act] of ways) {
+    const gone = pointed({ use: [feature(() => gone.chart.destroy()), feature(second)] }, { hover: false });
+    act(gone.el, 75, 60);
+    expect(second).not.toHaveBeenCalled();
+  }
+  chart.destroy();
+});
+
+test('an update() from the first of two onHover features reports the new hover to both, the second only that one', () => {
+  const second = vi.fn<(hover: Hover | null) => void>();
+  const { el, chart, onHover } = pointed({ use: [onHoverOf(second)] });
+  onHover.mockImplementationOnce(() => chart.update({ width: 130 }));
+  hover(el, 60, 60);
+  expect(onHover.mock.calls.map(([h]) => h?.hit?.px)).toEqual([60, 65]);
+  expect(second.mock.calls.map(([h]) => h?.hit?.px)).toEqual([65]);
+});
+
+test('a sync() from a feature torn down before the others reports no hover', () => {
+  let sync = () => {};
+  const { el, chart, onHover } = pointed({
+    use: [c => ((sync = () => c.sync()), { destroy: () => sync() })],
+  });
+  hover(el, 60, 60);
+  onHover.mockClear();
+  chart.update({ width: 130 });
+  onHover.mockClear();
+  chart.destroy();
+  expect(onHover).not.toHaveBeenCalled();
+});
+
 test('onHover keeps a resting pointer in a shadow tree through an update', () => {
   const shadow = host().attachShadow({ mode: 'open' });
   const el = shadow.appendChild(document.createElement('div'));
   const onHover = vi.fn();
-  const chart = plot(el, { ...frame, marks: [pile(1)], onHover });
+  const chart = plot(el, { ...frame, marks: [pile(1)], use: [onHoverOf(onHover)] });
   hover(el, 50, 50);
   chart.update({ dim: 0.5 });
   expect(onHover.mock.calls.map(([h]) => h && h.px)).toEqual([50]);
@@ -15806,11 +15980,10 @@ const sendUnder = (el: HTMLElement, type: string, x: number, y: number, init: Mo
   return target;
 };
 const overlaid = (pointerEvents: 'none' | 'auto', options: Partial<Options> = {}) => {
-  const onClick = vi.fn();
-  const made = pointed({ onClick, ...options });
+  const made = pointed(options, { click: true });
   const child = made.chart.overlay.appendChild(document.createElement('div'));
   child.style.cssText = `position:absolute;left:50px;top:50px;width:20px;height:20px;pointer-events:${pointerEvents}`;
-  return { ...made, onClick, child };
+  return { ...made, child };
 };
 
 test('overlay is one div over the whole chart, above all it draws and under its tooltip, until destroy', () => {
@@ -15896,8 +16069,7 @@ test.each([true, false])(
       margin: { top: 10, right: 10, bottom: 10, left: 10 },
       height: 140,
       dim: 0.3,
-      onPointerChange,
-      use: first ? use : use.reverse(),
+      use: [onPointerChangeOf(onPointerChange), ...(first ? use : use.reverse())],
     });
     child.addEventListener('pointermove', e => e.stopPropagation());
     child.style.top = `${internals.yPx(0.5) - 10}px`;
@@ -15924,7 +16096,7 @@ test('a hover on an overlay child stays when the child goes from under the point
 
 test('over an overlay child the cursor is its own and onPointerChange goes on', () => {
   const onPointerChange = vi.fn();
-  const { el, child } = overlaid('auto', { onPointerChange });
+  const { el, child } = overlaid('auto', { use: [onPointerChangeOf(onPointerChange)] });
   sendUnder(el, 'pointermove', 47, 60);
   expect(getComputedStyle(el.firstElementChild!).cursor).toBe('pointer');
   expect(sendUnder(el, 'pointermove', 60, 60)).toBe(child);
@@ -16031,8 +16203,7 @@ test('a click on an overlay child reaches the child and not onClick, wherever it
 test('while a press on an overlay child is held no hover is reported and the tooltip is down', () => {
   const onPointerChange = vi.fn();
   const { el, chart, child, reports } = overlaid('auto', {
-    onPointerChange,
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [onPointerChangeOf(onPointerChange), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   child.addEventListener('pointerdown', e => e.stopPropagation());
   const tip = tipOf(el);
@@ -16097,8 +16268,7 @@ test.each(['pointercancel', 'pointermove'])(
     const onPointerChange = vi.fn();
     const { el, reports } = overlaid('auto', {
       pointer: { x: 5, y: 0.5 },
-      onPointerChange,
-      use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+      use: [onPointerChangeOf(onPointerChange), tooltip({ mode: 'nearest', text: () => 'tip' })],
     });
     const tip = tipOf(el);
     const off = (pointerId: number, buttons: number, of = type) =>
@@ -16570,9 +16740,7 @@ test.each([
       const onHover = vi.fn();
       const { el, chart } = internalsOf({
         marks: [bubble(n, 5, 32)],
-        onClick,
-        onHover,
-        use: [tooltip({ mode: 'nearest', text: label => label })],
+        use: [onClickOf(onClick), onHoverOf(onHover), tooltip({ mode: 'nearest', text: label => label })],
       });
       expect(el.querySelectorAll('canvas').length).toBe(n > 1 ? 2 : 1);
       expect(chart.hit(130, 100, 20)).toMatchObject({ row: 0, distance: 30 });
@@ -17220,8 +17388,7 @@ const keyedChart = (options: Partial<Options> = {}) => {
     ...frame,
     dim: 0.3,
     marks: keyedLines(),
-    onHover,
-    use: [tooltip(xText), a11y(xText), grab(c => (internals = c))],
+    use: [onHoverOf(onHover), tooltip(xText), a11y(xText), grab(c => (internals = c))],
     ...options,
   });
   const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
@@ -17293,8 +17460,7 @@ test("onHover gets the keyed row's hit where its mark answers the row lookup", a
     ...frame,
     x: spec.x,
     y: spec.y,
-    onHover,
-    use: [a11y(xText), grab(c => (internals = c))],
+    use: [onHoverOf(onHover), a11y(xText), grab(c => (internals = c))],
   });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
@@ -17316,7 +17482,7 @@ test("a dodged bar's ring and onHover stand on that bar, not on its category's m
     x: 'd',
     bars: ['a', 'b'],
   });
-  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText)] });
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, use: [onHoverOf(onHover), a11y(xText)] });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
   const a = onHover.mock.lastCall![0]!;
@@ -17416,7 +17582,10 @@ test.each<(typeof ROW_MARKS)[number]>([
   "a11y() steps the rows of %s in order, passing those not drawn, and reads the tooltip's text there",
   async (_, options, rows) => {
     const onHover = vi.fn<(hover: Hover | null) => void>();
-    const { el, chart } = internalsOf({ ...options, onHover, use: [tooltip(nearText), a11y(nearText)] });
+    const { el, chart } = internalsOf({
+      ...options,
+      use: [onHoverOf(onHover), tooltip(nearText), a11y(nearText)],
+    });
     const mark = chart.marks().find(k => chart.row(k, rows[0]!) !== null)!;
     groupOf(el).focus();
     const step = async (key: string, i: number) => {
@@ -17442,7 +17611,7 @@ test.each([2, 20_000])(
   'two of %i dots on one pixel are two key steps, and onHover reports each row',
   async n => {
     const onHover = vi.fn<(hover: Hover | null) => void>();
-    const { el } = internalsOf({ marks: [pile(n)], onHover, use: [a11y(nearText)] });
+    const { el } = internalsOf({ marks: [pile(n)], use: [onHoverOf(onHover), a11y(nearText)] });
     groupOf(el).focus();
     const row = () => onHover.mock.lastCall![0]!.hit;
     await keys('{ArrowRight}');
@@ -17504,12 +17673,14 @@ test('a11y() in mode nearest steps the new marks after the app updates the chart
   const chart = plot(el, {
     ...frame,
     marks: [p(0.5)],
-    onHover: () => {
-      if (updated) return;
-      updated = true;
-      chart.update({ marks: [p(0.25)] });
-    },
-    use: [a11y(nearText)],
+    use: [
+      onHoverOf(() => {
+        if (updated) return;
+        updated = true;
+        chart.update({ marks: [p(0.25)] });
+      }),
+      a11y(nearText),
+    ],
   });
   groupOf(el).focus();
   await keys('{ArrowRight}');
@@ -21216,7 +21387,7 @@ test('a hit line of 200,000 rows answers from its columns, reading two rows of i
   const { el, chart, made } = internalsOf({
     x: { domain: [0, n], label: '' },
     marks: [line({ x, y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: true })],
-    onHover,
+    use: [onHoverOf(onHover)],
   });
   counting = true;
   const hit = chart.hit(100, 100, 20)!;
@@ -21281,8 +21452,7 @@ test('a hit line answers onHover and the nearest tooltip on plot(), and its rows
     width: 200,
     height: 200,
     marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: true, label: 'L' })],
-    onHover,
-    use: [tooltip(t), a11y(t), table(t)],
+    use: [onHoverOf(onHover), tooltip(t), a11y(t), table(t)],
   });
   hover(el, 98, 42);
   expect(onHover.mock.lastCall![0]!.hit).toMatchObject({ row: 1, x: 5, y: 0.8, px: 100, py: 40 });
@@ -21883,8 +22053,7 @@ test.each([
       ...CATEGORY,
       dim: 0.2,
       marks: two(20),
-      onHover,
-      use: [onLayoutOf(onLayout)],
+      use: [onHoverOf(onHover), onLayoutOf(onLayout)],
     });
     expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
     hover(el, 29, 75);
@@ -21973,8 +22142,7 @@ test('a capped bar shared by two WebGL plots of different widths repaints the fi
     ...frame,
     dim: 0.2,
     marks: [shared],
-    onHover,
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [onHoverOf(onHover), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   plot(wide, { ...frame, width: 200, marks: [shared] });
   expect(runOf(wide, 50, 1, bluish)).toEqual([40, 60]);
@@ -22081,7 +22249,7 @@ test('a WebGL zoom under a binding cap cuts no columns until a hit asks for one'
     ...frame,
     x: bare([-2, 2]),
     marks: [bar({ x: padded(0), y: padded(1), dodge: 'd', color: RED, maxWidth: 40 })],
-    onHover,
+    use: [onHoverOf(onHover)],
   });
   const n = padded(0).length;
   const from = vi.spyOn(Float64Array, 'from');

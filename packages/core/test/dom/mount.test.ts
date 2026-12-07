@@ -8,7 +8,10 @@ import {
   legend,
   light,
   line,
+  onClick as onClickOf,
+  onHover as onHoverOf,
   onLayout as onLayoutOf,
+  onPointerChange as onPointerChangeOf,
   plot,
   rule,
   time,
@@ -744,6 +747,29 @@ test('with no canvas and no document.fonts the chart mounts and lays its labels 
     use: [onLayoutOf(onLayout)],
   });
   expect(onLayout.mock.lastCall![0].margin.left).toBe(14 + 12 * 7);
+  expect(errored).toEqual([]);
+});
+
+test('a chart with onHover, onClick and onPointerChange mounts, and takes a move, a press, a click and a leave, without layout', () => {
+  const errored = errors();
+  const el = host();
+  const chart = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [0.5], y: [0.5], r: [4], color: 'red' })],
+    use: [
+      onHoverOf(vi.fn()),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      onClickOf(vi.fn()),
+      onPointerChangeOf(vi.fn()),
+    ],
+  });
+  const root = el.firstElementChild!;
+  for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click', 'pointerleave'])
+    root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+  chart.update({ width: 200 });
+  chart.destroy();
   expect(errored).toEqual([]);
 });
 

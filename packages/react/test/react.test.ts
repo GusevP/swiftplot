@@ -1434,6 +1434,22 @@ test('onLayout taken away and given back reports the unchanged layout at once, e
   }
 });
 
+test('onHover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', () => {
+  const data = rows(() => 0.5);
+  const marks = dot();
+  for (const node of [
+    (own: object) => h(Plot, { ...plotted, marks, ...own }),
+    (own: object) => h(LineChart<Row[]>, { data, ...own }),
+  ]) {
+    const onHover = vi.fn();
+    const r = mount(node({ onHover }));
+    point(r.el, 103, 52);
+    for (const own of [{}, { onHover }, {}, { onHover }]) r.rerender(node(own));
+    expect(onHover).toHaveBeenCalledTimes(3);
+    expect(new Set(onHover.mock.calls.map(([h]) => JSON.stringify(h))).size).toBe(1);
+  }
+});
+
 test('with children the app still gets its own onLayout and onHover, the latest ones', () => {
   const [first, second] = [0, 1].map(() => ({ onLayout: vi.fn(), onHover: vi.fn() }));
   const marks = dot();

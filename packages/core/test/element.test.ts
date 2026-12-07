@@ -961,6 +961,18 @@ test('onLayout taken out of spec.props and given back reports the unchanged layo
   expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
 });
 
+test('onHover taken out of spec.props and given back reports what a resting pointer is over at once, each time', () => {
+  define({ line: lineChart });
+  const el = element();
+  const onHover = vi.fn();
+  el.spec = line({ legend: false, onHover });
+  sendUnder(el, 'pointermove', 200, 140);
+  for (const given of [false, true, false, true])
+    el.spec = line({ legend: false, ...(given && { onHover }) });
+  expect(onHover).toHaveBeenCalledTimes(3);
+  expect(new Set(onHover.mock.calls.map(([h]) => JSON.stringify(h))).size).toBe(1);
+});
+
 test('onLayout and onHover given in spec.props are called, and a spec attribute set afterwards drops them', () => {
   const el = element();
   const [onLayout, onHover] = [vi.fn(), vi.fn()];

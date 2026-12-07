@@ -1,4 +1,4 @@
-import { NEAREST_PX } from '../chart.js';
+import { NEAREST_PX } from '../shared.js';
 import type { Feature, Hit, Mark, Sample } from '../types.js';
 import { atX, nearest, xsOf, type Cell } from './describe.js';
 import { owns, position, released, strayed } from './pointer.js';

@@ -14,6 +14,7 @@ import {
   type BarChartProps,
   type EasyChart as PublicChart,
   type LineChartProps,
+  type PlotOptions,
   type ScaledY2AxisProps,
   type ScaledYAxisProps,
   type ScatterChartProps,
@@ -1323,7 +1324,7 @@ test('a pointer-only or onClick-only update builds nothing, reads no column and 
   c.update({ pointer: { x: 5 } });
   c.update({ onClick: () => {} });
   expect([reads, builds]).toEqual([r, b]);
-  expect(keysOf(spy)).toEqual([['pointer'], ['onClick']]);
+  expect(keysOf(spy)).toEqual([['pointer']]);
 });
 
 test('uncontrolled, a zoomed window and a hidden series stay through updates that send no state', async () => {
@@ -5350,7 +5351,7 @@ test('a failed update recovers: the last good options draw, answer hits and keep
   el.style.cssText = 'width:200px;height:100px';
   const onPointerChange = vi.fn();
   const r = new Float64Array(11).fill(3);
-  const good = (): Options => ({
+  const good = (): PlotOptions => ({
     ...explicit(),
     onPointerChange,
     width: undefined,
@@ -8798,7 +8799,12 @@ test('lineChart and mount pass onHover on, and a new inline one on every update 
   expect(fns[1]).not.toHaveBeenCalled();
   hover(el, 61, 60);
   expect(fns.map(f => f.mock.calls.length)).toEqual([1, 1]);
-  expect(lineChart.spec({ data: pair(), y: 'a', onHover: fns[0] })).toHaveProperty('onHover', fns[0]);
+  const spec = lineChart.spec({ data: pair(), y: 'a', ...BOX, onHover: fns[0] });
+  expect(spec).not.toHaveProperty('onHover');
+  const bare = host();
+  plot(bare, spec);
+  hover(bare, 60, 60);
+  expect(fns[0]!.mock.lastCall).toEqual([{ px: 60, py: 60, hit: null }]);
 
   const mounted = vi.fn();
   const box = host();
@@ -12204,7 +12210,17 @@ test('a row the data does not have gives no source, and spec() passes onClick an
   }
 
   const [f, g] = [vi.fn(), vi.fn()];
-  expect(barChart.spec({ data: [1, 2], onClick: f, onHover: g })).toMatchObject({ onClick: f, onHover: g });
+  const p = vi.fn();
+  const spec = barChart.spec({ data: [1, 2], ...SIZE, onClick: f, onHover: g, onPointerChange: p });
+  for (const k of ['onClick', 'onHover', 'onPointerChange']) expect(spec).not.toHaveProperty(k);
+  const bare = host();
+  plot(bare, spec);
+  hover(bare, 25, 90);
+  expect([g, p].map(fn => fn.mock.calls.length)).toEqual([1, 1]);
+  click(bare, 25, 90);
+  expect(f).toHaveBeenCalledTimes(1);
+  expect(f.mock.lastCall![0]).toMatchObject({ row: 0 });
+  expect(g.mock.lastCall![0]).toMatchObject({ px: 25, py: 90, hit: { row: 0 } });
 });
 
 const RISE = [
