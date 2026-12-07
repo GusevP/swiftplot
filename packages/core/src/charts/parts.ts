@@ -2,6 +2,7 @@ import { arcs, sliceEnds } from '../marks/arcs.js';
 import { firstShares, funnel } from '../marks/funnel.js';
 import { widthOf } from '../marks/common.js';
 import { radialBars } from '../marks/radialBars.js';
+import { blended } from '../paint.js';
 import type { Grouped } from '../features/tooltip.js';
 import { percent } from '../text.js';
 import type { Col, Mark, Options } from '../types.js';
@@ -154,7 +155,7 @@ export const funnelBuild = parts(
   'funnel',
   'blank',
   (part, p: Pick<FunnelProps<undefined>, 'text' | 'fill'>) =>
-    funnel(defined({ ...part, text: shown(p.text), fill: p.fill })),
+    funnel(defined({ ...part, text: shown(p.text), fill: blended(p.fill) })),
   firstShares,
 );
 export const radialBarBuild = parts(

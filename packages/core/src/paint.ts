@@ -49,8 +49,9 @@ function paint(this: Gradient, ctx: CanvasRenderingContext2D, color: string) {
   return blend(ctx, this, color);
 }
 
-/** The stops of a gradient written as plain data, such as a JSON spec gives, as gradient() returns them. */
-export const blended = (g: Gradient): Blend => ({ ...g, paint });
+/** A gradient written as plain data, such as a JSON spec gives, as gradient() returns it; anything else as given. */
+export const blended = <T>(g: T | Gradient): T | Blend =>
+  g && typeof g === 'object' ? { ...(g as Gradient), paint } : (g as T);
 
 /**
  * A blend of two stops in a direction on the screen: gradient(0.4, 0) fades a mark's own colour out downwards.
@@ -62,7 +63,7 @@ export const gradient = (
   from: string | number,
   to: string | number,
   toward: Gradient['toward'] = 'down',
-): Blend => blended({ from, to, toward });
+): Blend => ({ from, to, toward, paint });
 
 /** The brand's blend, cyan to violet, left to right. */
 export const brand = gradient('#06b6d4', '#8b5cf6', 'right');

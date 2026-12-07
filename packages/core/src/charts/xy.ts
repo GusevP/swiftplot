@@ -834,12 +834,7 @@ export function xy(
     };
     const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
-      const fill =
-        p.fill === true
-          ? gradient(0.18, 0)
-          : p.fill && typeof p.fill === 'object'
-            ? blended(p.fill)
-            : p.fill || undefined;
+      const fill = p.fill === true ? gradient(0.18, 0) : blended(p.fill || undefined);
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
         if (scatter) {
