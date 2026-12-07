@@ -64,7 +64,7 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
+import type { Annotate, GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { most } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
@@ -12980,26 +12980,38 @@ test('hiding the last mark with labels clears them, removing the last with rules
 });
 
 test('a chart left with no labels or rules clears them once, not on every resize, and writes them again when they return', () => {
+  const writes: number[] = [];
+  const counting: Annotate = (...a) => {
+    const notes = annotate(...a);
+    const writer: ReturnType<Annotate> = {
+      ...notes,
+      write: (labels, rules, ...rest) => (
+        writes.push(labels.length + rules.length),
+        notes.write(labels, rules, ...rest) && writer
+      ),
+    };
+    return writer;
+  };
+  const ruled = (text: string): Mark => {
+    const r = rule({ y: 3, color: RED, text });
+    return { ...r, prepare: v => ({ ...r.prepare(v), annotate: counting }) };
+  };
   const el = host();
-  const chart = plot(el, { ...RULED, marks: [rule({ y: 3, color: RED, text: 'r' })] });
-  const empty = vi.spyOn(JSON, 'stringify');
-  const cleared = () => empty.mock.calls.filter(([v]) => Array.isArray(v) && !v.length).length;
+  const chart = plot(el, { ...RULED, marks: [ruled('r')] });
+  expect(writes).toEqual([2]);
   chart.update({ marks: [line({ x: [0, 10], y: [1, 2], color: RED })] });
-  expect(rulesOf(el)).toEqual([]);
-  const once = cleared();
-  expect(once).toBeGreaterThan(0);
   chart.update({ width: 250 });
   chart.update({ width: 0 });
   chart.update({ width: 300 });
-  expect(cleared()).toBe(once);
-  chart.update({ marks: [rule({ y: 3, color: RED, text: 'again' })] });
+  expect(writes).toEqual([2, 0]);
+  const layers = el.querySelectorAll('div').length;
+  chart.update({ marks: [ruled('again')] });
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['again']);
   expect(rulesOf(el)).toHaveLength(1);
   chart.update({ marks: [] });
   chart.update({ width: 200 });
-  expect(labelsOf(el)).toEqual([]);
-  expect(rulesOf(el)).toEqual([]);
-  empty.mockRestore();
+  expect(writes).toEqual([2, 0, 2, 0]);
+  expect(el.querySelectorAll('div')).toHaveLength(layers);
 });
 
 test('two plots on one page keep their own labels and rules, from one mark or from their own', () => {

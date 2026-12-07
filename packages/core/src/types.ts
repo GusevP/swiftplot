@@ -75,14 +75,17 @@ export type Annotate = (
   axes: HTMLElement,
   color: <T>(css: T) => T | string,
   circle: () => { cx: number; cy: number },
-) => {
+) => Notes;
+
+type Notes = {
+  /** Returns the writer, or nothing once it was given none and has removed its layers: the chart then makes a new one. */
   write(
     labels: Label[],
     rules: NonNullable<Prepared['rules']>,
     view: View,
     width: number,
     height: number,
-  ): void;
+  ): Notes | undefined;
   /** Reads each label's colour again, after a paint(). */
   ink(): void;
   /** Shows what a reveal has uncovered: `shape` is its outline, none when whole, and `clip` that as CSS. */

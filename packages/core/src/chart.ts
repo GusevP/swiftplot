@@ -409,8 +409,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // In the order of the marks, whichever layer each is drawn on: that order settles a tie.
     const ps = [...new Set(visible)].flatMap(k => cache.get(k)?.p ?? []).filter(p => p.labels || p.rules);
     if (ps.some(p => !p.annotate)) throw new Error('Prepared.labels and rules need annotate');
-    notes ??= ps[0]?.annotate!(layer, axes, color, circle);
-    notes?.write(
+    notes = (notes ?? ps[0]?.annotate!(layer, axes, color, circle))?.write(
       ps.flatMap(p => p.labels ?? []),
       ps.flatMap(p => p.rules ?? []),
       view,
@@ -428,7 +427,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const uncover = (reveal = shown, opacity = faded) => {
     [shown, faded] = [reveal, opacity];
     const shape = reveal < 1 ? revealed(reveal) : undefined;
-    if (!glCanvas && !notes) return;
     const css = shape
       ? `polygon(${shape.map(([x, y]) => `${x}px ${y}px`).join()})`
       : `inset(${[m.top, m.right, m.bottom, m.left].map(side => `${Math.max(side - overhang(), 0)}px`).join(' ')})`;

@@ -63,9 +63,13 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
   let lines: HTMLDivElement | undefined;
   let ruled = '[]';
   let clipped = '';
-  return {
+  const writer: ReturnType<Annotate> = {
     write(labels, rules, view, W, H) {
-      if (!labels.length && !rules.length && noted + ruled === '[][]') return;
+      if (!labels.length && !rules.length) {
+        notes?.remove();
+        lines?.remove();
+        return;
+      }
       const { dpr, font, theme } = view;
       if (notes) notes.style.color = theme.text;
       const kept: Box[] = [];
@@ -123,7 +127,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       const { left, top, width, height } = view;
       const wanted = rules.map(r => ({ ...r, color: color(r.color) }));
       const ruleKey = JSON.stringify(wanted.length ? [wanted, left, top, width, height] : []);
-      if (ruleKey === ruled) return;
+      if (ruleKey === ruled) return writer;
       ruled = ruleKey;
       if (!lines) {
         axes.before((lines = layer('div', 'inset:0')));
@@ -146,6 +150,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           return e;
         }),
       );
+      return writer;
     },
     ink() {
       boxes.forEach((k, i) => {
@@ -174,4 +179,5 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       clipped = clip;
     },
   };
+  return writer;
 };
