@@ -308,6 +308,8 @@ export type Reach = {
   /**
    * On x (axis 0) or y (1), the edges for the low side and for the high, each as their u and half. `near` holds, for
    * the low side and then the high, how far past its place an edge must reach at u 0 and at u 1 to be kept; 0s keep all.
+   * Edges that reach less far may come too. The solver keeps the hulls it builds from the arrays given, so the same
+   * arrays come again only while they hold the same edges.
    */
   edges(axis: 0 | 1, near: readonly Span[]): [low: [number[], number[]], high: [number[], number[]]];
   solve: Solve;

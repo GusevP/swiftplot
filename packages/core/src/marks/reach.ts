@@ -13,6 +13,13 @@ export const most = (cs: Edge[], f: (c: Edge) => number) => {
   return cs[lo];
 };
 
+const built = new WeakMap<number[][], Edge[]>();
+const hullOf = (s: number[][], keep: (u: number) => boolean) => {
+  let h = built.get(s);
+  if (!h) built.set(s, (h = hull(s[0]!, s[1]!, keep)));
+  return h;
+};
+
 /**
  * Edges bind as tick text does. A pass that binds one may cut another, so the passes repeat while a margin moves; what
  * the edges add stops at half the plot the other margins leave, which keeps a plot to draw.
@@ -23,7 +30,7 @@ export const solve: Solve = (hold, reaches, axis, w, [a0, b0], free, low = [], h
     // An edge at the far end binds no margin on its own side, and on a hull it would hide those below it.
     const hulls = reaches.map(r => {
       const [l, h] = r.edges(axis, near);
-      return [hull(...l, u => u < 1), hull(...h, u => u > 0)];
+      return [hullOf(l, u => u < 1), hullOf(h, u => u > 0)];
     });
     let g: Span = [a0, b0];
     for (let pass = 0, was = ''; pass < 8 && g.join() !== was; pass++) {

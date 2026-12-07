@@ -1,5 +1,5 @@
 import { glLayer, program, rgba } from '../gl.js';
-import type { Col, DotShape, GlLayer, Mark, Prepared, Reach, Resolved, View } from '../types.js';
+import type { Col, DotShape, GlLayer, Mark, Prepared, Reach, Resolved, Span, View } from '../types.js';
 import { base, corners, GLYPHS } from './common.js';
 import { solve } from './reach.js';
 import type { Common } from './common.js';
@@ -209,25 +209,28 @@ export function dots(o: DotsOptions): Mark {
         const v = (vs[i] = at(y[i]!, wy));
         hs[i] = r[i]! > 0 && half < Infinity && u >= 0 && u <= 1 && v >= 0 && v <= 1 ? half : 0;
       }
-      const kept: [string, ReturnType<Reach['edges']>][] = [];
+      // Each axis keeps the dots past a line half as far as asked, a superset of what any line above it keeps: a pan
+      // that moves a margin by less than half reuses them, and the solver the hulls it built from them.
+      const kept: [Span[], ReturnType<Reach['edges']>][] = [];
       const reach: Reach = {
         solve,
         edges(axis, near) {
-          const key = near.join();
           const p = axis ? vs : us;
-          if (kept[axis]?.[0] !== key)
+          if (!kept[axis] || near.some((s, j) => s.some((v, e) => v < kept[axis]![0][j]![e]!))) {
+            const loose = near.map(s => s.map(v => Math.min(v, v / 2)) as Span);
             kept[axis] = [
-              key,
-              near.map(([a, b]) => {
+              loose,
+              loose.map(([a, b]) => {
                 const side: [number[], number[]] = [[], []];
                 for (let i = 0; i < n; i++)
-                  if (hs[i]! > a + p[i]! * (b - a)) {
+                  if (hs[i]! > 0 && hs[i]! > a + p[i]! * (b - a)) {
                     side[0].push(p[i]!);
                     side[1].push(hs[i]!);
                   }
                 return side;
               }) as ReturnType<Reach['edges']>,
             ];
+          }
           return kept[axis][1];
         },
       };

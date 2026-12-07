@@ -7566,7 +7566,7 @@ test("a dot at the domain's minimum beside a given left margin of 0 is cut on th
   expect(isRed(pixel(big.el, big.c.xPx(0) + 1, big.c.yPx(0.5) - 30))).toBe(true);
 });
 
-test('200,000 dots are read once per data change, and a pan hands the solver only the few that can reach an edge', () => {
+test('200,000 dots are read once per data change, and a pan scans them for no new edges and hands the solver only a few', () => {
   const n = 200_000;
   const x = Float64Array.from({ length: n }, (_, i) => (10 * i) / (n - 1));
   const y = Float64Array.from({ length: n }, (_, i) => (i / (n - 1)) ** 3);
@@ -7577,6 +7577,8 @@ test('200,000 dots are read once per data change, and a pan hands the solver onl
   };
   for (const [name, r] of Object.entries(sizes)) {
     const counted = { reads: 0, handed: 0 };
+    // A scan of the dots gives new arrays, and the solver builds a hull for each.
+    const scans = new Set<unknown>();
     const mark = (sized = r) => {
       const k = dots({ x, y, r: sized, color: RED });
       const reach = k.reach!.bind(k);
@@ -7590,6 +7592,7 @@ test('200,000 dots are read once per data change, and a pan hands the solver onl
           edges(axis, near) {
             const sides = got.edges(axis, near);
             counted.handed += sides[0][0].length + sides[1][0].length;
+            scans.add(sides[0]).add(sides[1]);
             return sides;
           },
         };
@@ -7602,6 +7605,7 @@ test('200,000 dots are read once per data change, and a pan hands the solver onl
     });
     expect(counted.reads, name).toBe(1);
     const lefts = new Set([c.margin().left]);
+    const scanned = scans.size;
     counted.handed = 0;
     for (const view of [
       [0, 1],
@@ -7613,6 +7617,7 @@ test('200,000 dots are read once per data change, and a pan hands the solver onl
     }
     expect(counted.reads, name).toBe(1);
     expect(lefts.size, name).toBeGreaterThan(1);
+    expect(scans.size, name).toBe(scanned);
     expect(counted.handed, name).toBeLessThan(100);
     chart.update({ marks: [mark(r.map(v => v + 1))] });
     expect(counted.reads, name).toBe(2);
@@ -7786,6 +7791,20 @@ test('100,000 dots on one corner point are all handed to the solver and take the
   const { mark: counted, handed } = counting(mark);
   closeTo(onBare({ marks: [counted] }), PINNED.corner!, 'corner');
   expect(handed).toContain(n);
+});
+
+test('dots outside an explicit domain are never handed to the solver', () => {
+  const n = 1000;
+  const mark = dots({
+    x: [...Array<number>(n).fill(-100), 0, ...Array<number>(n).fill(5)],
+    y: [...Array<number>(n).fill(0.5), 0, ...Array<number>(n).fill(-100)],
+    r: Array<number>(2 * n + 1).fill(5),
+    color: RED,
+  });
+  const { mark: counted, handed } = counting(mark);
+  onBare({ margin: { top: 0, right: 0, bottom: 0, left: 0 }, marks: [counted] });
+  expect(handed.length).toBeGreaterThan(0);
+  expect(Math.max(...handed)).toBe(1);
 });
 
 test('dots on WebGL take the margins they take on the canvas', () => {
