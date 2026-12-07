@@ -8,6 +8,7 @@ import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
 import { DASH, dashed } from '../marks/dashed.js';
 import { line } from '../marks/line.js';
+import { monotoneX } from '../marks/monotoneX.js';
 import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
@@ -864,7 +865,7 @@ export function xy(
           x: r.x,
           y: r.y,
           color: colors[i]!,
-          curve: p.curve,
+          curve: p.curve === 'smooth' ? monotoneX : p.curve,
           join: p.join,
           ...(r.yAxis && { yAxis: r.yAxis }),
         };

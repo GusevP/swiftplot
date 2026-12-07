@@ -27,7 +27,7 @@ export const nearestOnLine: LineHit = n => {
           const to = (x1: number, y1: number, b = 0, d = 0, n = 1) => {
             let [ax, ay] = [x0, y0];
             for (let s = 1; s <= n && (x0 !== x1 || y0 !== y1); s++) {
-              // A cubic from smooth() has its control points at thirds of the way across, so x moves evenly with t.
+              // A cubic from monotoneX has its control points at thirds of the way across, so x moves evenly with t.
               const [t, u] = [s / n, 1 - s / n];
               const [dx, dy] = [
                 x0 + t * (x1 - x0) - ax,

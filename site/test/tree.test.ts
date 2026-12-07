@@ -185,13 +185,14 @@ describe('example() for a plot definition', () => {
       kind: 'choice',
       values: ['linear', 'step'],
     } as const;
-    expect(() => example({ ...base, switches: [{ ...choice, target: 'w.curve', value: 'smooth' }] })).toThrow(
-      /switch "c" starts at "smooth"/,
-    );
+    expect(() =>
+      // @ts-expect-error line() takes no curve 'smooth'
+      example({ ...base, switches: [{ ...choice, target: 'w.curve', value: 'smooth' }] }),
+    ).toThrow(/switch "c" starts at "smooth"/);
     expect(() =>
       example({
         ...base,
-        switches: [{ ...choice, target: 'w.curve', value: 'linear', puts: { smooth: 'smooth' } }],
+        switches: [{ ...choice, target: 'w.curve', value: 'linear', puts: { smooth: ref('monotoneX') } }],
       }),
     ).toThrow(/switch "c" puts a value for "smooth"/);
     expect(() =>

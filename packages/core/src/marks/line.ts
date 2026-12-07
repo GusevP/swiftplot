@@ -1,7 +1,7 @@
 import type { Col, Mark, Prepared, View } from '../types.js';
 import type { Blend } from '../paint.js';
 import type { Dash } from './dashed.js';
-import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span } from './common.js';
+import { base, chains, columns, extent, joined, reach, sampleAt, span } from './common.js';
 import type { Common, Curve, Rows } from './common.js';
 import { Path } from '../blank.js';
 
@@ -11,7 +11,10 @@ export type LineOptions = Common & {
   x: Col;
   /** The y of each point; one that is not finite leaves a gap. */
   y: Col;
-  /** How the line runs from point to point: straight, in steps, or smoothly. @default 'linear' */
+  /**
+   * How the line runs from point to point: straight, in steps, or smoothly with `monotoneX` from 'swiftplot'. Throws
+   * when `'smooth'`. @default 'linear'
+   */
   curve?: Curve;
   /** The line's width in CSS pixels. @default 1.5 */
   width?: number;
@@ -71,6 +74,7 @@ export function line(o: LineOptions): Mark {
   if (o.dash != null && !o.dash.stroke) throw new TypeError('line: dash takes dashed()');
   if ((o as { dashFrom?: unknown }).dashFrom !== undefined)
     throw new TypeError('line: dashFrom is dashed(list, { fromX })');
+  if ((curve as unknown) === 'smooth') throw new TypeError("line: curve 'smooth' is the monotoneX import");
   if ((o.hit as unknown) === true) throw new TypeError('line: hit true is the nearestOnLine import');
   for (const k of ['stroke', 'fill'] as const) {
     const p = o[k];
@@ -80,6 +84,7 @@ export function line(o: LineOptions): Mark {
   const [[x, y], cuts, keep] = o.join ? joined(o.x, o.y) : [[o.x, o.y]];
   const end = o.join && !Number.isFinite(o.y[o.y.length - 1]!) ? x[x.length - 1]! : Infinity;
   const step = curve === 'step';
+  const bend = typeof curve === 'object' ? curve || undefined : undefined;
   const ys = o.fill ? extent([y]) : undefined;
   return {
     ...base('line', o, [o.x], [o.y], [o.x]),
@@ -88,7 +93,7 @@ export function line(o: LineOptions): Mark {
     swatch: o.dash?.swatch,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height } = view;
-      const rows = span(x, ox, kx, left - width * dpr, left + wide + width * dpr, curve === 'smooth' ? 2 : 1);
+      const rows = span(x, ox, kx, left - width * dpr, left + wide + width * dpr, bend ? 2 : 1);
       const track = o.hit ? o.hit(rows[1] - rows[0]) : undefined;
       const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts, track?.[0]);
       const cx = step ? c.col : c.at;
@@ -97,9 +102,9 @@ export function line(o: LineOptions): Mark {
         const whole = kept === b - a;
         a = Math.max(a, from);
         b = Math.min(b, to);
-        if (curve === 'smooth' && whole) {
+        if (bend && whole) {
           path[go](c.at[a]!, c.first[a]!, a);
-          smooth(path, c.at.subarray(a, b), c.first.subarray(a, b), b - a);
+          bend.trace(path, c.at.subarray(a, b), c.first.subarray(a, b), b - a);
           return;
         }
         for (let col = a; col < b; col++) {
@@ -152,8 +157,6 @@ export function line(o: LineOptions): Mark {
     },
     sampleAtX: (v, straight) =>
       // A step holds its last value past the end, which a trailing gap left out by `join` must not.
-      v > end
-        ? undefined
-        : sampleAt(x, y, v, straight && curve === 'smooth' ? 'linear' : curve, undefined, cuts),
+      v > end ? undefined : sampleAt(x, y, v, step, straight ? undefined : bend, undefined, cuts),
   };
 }

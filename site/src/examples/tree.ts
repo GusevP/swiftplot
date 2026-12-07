@@ -26,6 +26,7 @@ import {
   light,
   line,
   log,
+  monotoneX,
   palette,
   paletteDark,
   radar,
@@ -72,7 +73,7 @@ const marks = {
 const features = { a11y, animate, brush, follow, legend, table, tooltip, zoom };
 const scales = { linear: (o: Axis): Axis => o, time, log, band, bare };
 const helpers = { bands, bin, fiveNumbers, fromLinks, fromTree, gradient, sequential, stack };
-const refs = { brand, dark, light, palette, paletteDark };
+const refs = { brand, dark, light, monotoneX, palette, paletteDark };
 
 export type MarkName = keyof typeof marks;
 export const markNames = Object.keys(marks) as MarkName[];

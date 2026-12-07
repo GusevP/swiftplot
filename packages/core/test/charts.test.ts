@@ -2234,6 +2234,21 @@ test('areaChart keeps its marks for a label-only update and builds them again fo
   }
 });
 
+test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, stacked areas too", () => {
+  const data = [0, 10, 0].map((v, t) => ({ t, v, w: v }));
+  const sampled = (o: Options) => o.marks.map(m => m.sampleAtX!(0.5));
+  expect(sampled(lineChart.spec({ data, y: 'v', curve: 'smooth' }))).toEqual([6.25]);
+  expect(sampled(lineChart.spec({ data, y: 'v' }))).toEqual([5]);
+  expect(sampled(areaChart.spec({ data, y: 'v', curve: 'smooth' }))).toEqual([
+    { y1: 0, y2: 6.25, band: false },
+  ]);
+  const stacked = { data, y: ['v', 'w'], stack: true, ...BOX } as const;
+  const [smooth, straight] = [host(), host()];
+  areaChart(smooth, { ...stacked, curve: 'smooth' });
+  areaChart(straight, stacked);
+  expect(drawn(smooth)).not.toBe(drawn(straight));
+});
+
 test('areaChart unstacked: a missing y is a gap that join bridges; curve, sorting and long data are as for lineChart', () => {
   const data = [1.2, 1.2, null, 1.2, 1.2].map((v, t) => ({ t, v }));
   const props = { data, ...BOX, yAxis: { domain: [0, 2] as [number, number] } };

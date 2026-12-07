@@ -3,7 +3,6 @@ import type { BrushOptions } from '../features/brush.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
-import type { LineOptions } from '../marks/line.js';
 import type { Nested } from '../marks/tree.js';
 import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
@@ -334,7 +333,7 @@ export type Props<D> = { data?: D | null } & (0 extends 1 & D
 
 type Curve = {
   /** How the points are joined: straight, stepped or smooth. @default 'linear' */
-  curve?: LineOptions['curve'];
+  curve?: 'linear' | 'step' | 'smooth';
   /** Draws straight across a missing value instead of leaving a gap. @default false */
   join?: boolean;
 };

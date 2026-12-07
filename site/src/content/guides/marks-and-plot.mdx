@@ -73,7 +73,8 @@ into series, one mark each.
 
 A line or an area needs `x` finite and ascending. A `y` that is `NaN` or infinite leaves a gap: nothing is joined
 across it, and a lone point between two gaps draws nothing. `join: true` draws straight across it instead.
-`curve: 'smooth'` curves through the points without overshooting them.
+`curve: monotoneX`, imported from `swiftplot`, curves through the points without overshooting them; the easy charts
+take it as `curve: 'smooth'`.
 
 ## Mix marks
 

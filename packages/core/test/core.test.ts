@@ -32,6 +32,7 @@ import {
   light,
   line,
   log,
+  monotoneX,
   nearestOnLine,
   onClick as onClickOf,
   onHover as onHoverOf,
@@ -2501,6 +2502,7 @@ const fakeClock = () =>
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
 
 const CURVES = ['linear', 'step', 'smooth'] as const;
+const curved = (c: 'linear' | 'step' | 'smooth') => (c === 'smooth' ? monotoneX : c);
 const GAP_X = [0, 2, 4, 5, 6, 8, 10];
 const clear = { ...frame, x: bare([0, 10]), y: bare([0, 1]) };
 const gapped = (v: number, missing = NaN) => [v, v, v, missing, v, v, v];
@@ -2511,7 +2513,7 @@ test('a value that is not finite leaves a gap in a line, whatever its curve', ()
       const el = host();
       plot(el, {
         ...clear,
-        marks: [line({ x: GAP_X, y: gapped(0.5, missing), curve, color: RED, width: 4 })],
+        marks: [line({ x: GAP_X, y: gapped(0.5, missing), curve: curved(curve), color: RED, width: 4 })],
       });
       expect(pixel(el, 20, 50), curve).toEqual(RED_PIXEL);
       expect(pixel(el, 80, 50), curve).toEqual(RED_PIXEL);
@@ -2521,14 +2523,24 @@ test('a value that is not finite leaves a gap in a line, whatever its curve', ()
     const ends = host();
     plot(ends, {
       ...clear,
-      marks: [line({ x: [0, 2, 8, 10], y: [NaN, 0.5, 0.5, NaN], curve, color: RED, width: 4 })],
+      marks: [
+        line({ x: [0, 2, 8, 10], y: [NaN, 0.5, 0.5, NaN], curve: curved(curve), color: RED, width: 4 }),
+      ],
     });
     expect(pixel(ends, 50, 50), curve).toEqual(RED_PIXEL);
 
     const lone = host();
     plot(lone, {
       ...clear,
-      marks: [line({ x: [0, 2, 5, 8, 10], y: [0.5, NaN, 0.5, NaN, 0.5], curve, color: RED, width: 4 })],
+      marks: [
+        line({
+          x: [0, 2, 5, 8, 10],
+          y: [0.5, NaN, 0.5, NaN, 0.5],
+          curve: curved(curve),
+          color: RED,
+          width: 4,
+        }),
+      ],
     });
     for (const at of [1, 30, 50, 70, 99]) expect(pixel(lone, at, 50)[3], `${curve} ${at}`).toBe(0);
   }
@@ -2539,7 +2551,7 @@ test('a smooth line curves each run between gaps on its own', () => {
   plot(el, {
     ...clear,
     width: 400,
-    marks: [line({ x: GAP_X, y: [0, 1, 0, NaN, 0, 1, 0], curve: 'smooth', color: RED, width: 4 })],
+    marks: [line({ x: GAP_X, y: [0, 1, 0, NaN, 0, 1, 0], curve: monotoneX, color: RED, width: 4 })],
   });
   for (const at of [40, 120, 280, 360]) {
     expect(pixel(el, at, 50), `straight at ${at}`).toEqual([0, 0, 0, 0]);
@@ -2555,7 +2567,7 @@ test('a smooth line curves each run between gaps on its own', () => {
       line({
         x: [0, 0.01, 1, 2, 4, 6, 8],
         y: [0, 1, 0, NaN, 0, 1, 0],
-        curve: 'smooth',
+        curve: monotoneX,
         color: RED,
         width: 4,
       }),
@@ -2584,7 +2596,7 @@ test('dash leaves gaps along a straight, a step and a smooth line, at dpr 1 and 
       Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
       for (const curve of CURVES) {
         // [4, 4] at width 2: a dash inks 8k - 1 to 8k + 5 with its round caps, leaving 8k + 5 to 8k + 7.
-        const el = dashedLine({ curve, dash: dashed([4, 4]) });
+        const el = dashedLine({ curve: curved(curve), dash: dashed([4, 4]) });
         const at = `${curve} at dpr ${dpr}`;
         expect([pixel(el, 2, 50), pixel(el, 10, 50), pixel(el, 42, 50)], at).toEqual([
           RED_PIXEL,
@@ -2762,7 +2774,7 @@ test('a value missing from an area, or from either of its bounds, leaves it empt
       { y1: gapped(0.2, Number.MAX_VALUE), y2: gapped(0.8, 0.8) },
     ]) {
       const el = host();
-      plot(el, { ...clear, marks: [area({ x: GAP_X, ...o, curve, color: RED })] });
+      plot(el, { ...clear, marks: [area({ x: GAP_X, ...o, curve: curved(curve), color: RED })] });
       expect(pixel(el, 20, 60), curve).toEqual(RED_PIXEL);
       expect(pixel(el, 80, 60), curve).toEqual(RED_PIXEL);
       expect(pixel(el, 50, 60)[3], `${curve} ${Object.keys(o).join()}`).toBe(0);
@@ -2867,7 +2879,9 @@ test.each(['linear', 'step', 'smooth'] as const)(
     const el = host();
     plot(el, {
       ...raised,
-      marks: [area({ x: [2, 8], y: [0.5, 0.5], curve, color: RED, stroke: BLUE, strokeWidth: 2 })],
+      marks: [
+        area({ x: [2, 8], y: [0.5, 0.5], curve: curved(curve), color: RED, stroke: BLUE, strokeWidth: 2 }),
+      ],
     });
     expect([pixel(el, 50, 23)[3], pixel(el, 50, 24), pixel(el, 50, 25), pixel(el, 50, 26)]).toEqual([
       0,
@@ -2992,7 +3006,7 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
     const el = host();
     plot(el, {
       ...clear,
-      marks: [line({ x: GAP_X, y: gapped(0.5), curve, join: true, color: RED, width: 4 })],
+      marks: [line({ x: GAP_X, y: gapped(0.5), curve: curved(curve), join: true, color: RED, width: 4 })],
     });
     expect(pixel(el, 50, 50), curve).toEqual(RED_PIXEL);
 
@@ -3002,7 +3016,10 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
       { y1: gapped(0.2, 0.2), y2: gapped(0.8) },
     ]) {
       const filled = host();
-      plot(filled, { ...clear, marks: [area({ x: GAP_X, ...o, curve, join: true, color: RED })] });
+      plot(filled, {
+        ...clear,
+        marks: [area({ x: GAP_X, ...o, curve: curved(curve), join: true, color: RED })],
+      });
       expect(pixel(filled, 50, 60), `${curve} ${Object.keys(o).join()}`).toEqual(RED_PIXEL);
     }
 
@@ -3010,7 +3027,14 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
     plot(ends, {
       ...clear,
       marks: [
-        line({ x: [0, 2, 5, 8, 10], y: [NaN, 0.5, NaN, 0.5, NaN], curve, join: true, color: RED, width: 4 }),
+        line({
+          x: [0, 2, 5, 8, 10],
+          y: [NaN, 0.5, NaN, 0.5, NaN],
+          curve: curved(curve),
+          join: true,
+          color: RED,
+          width: 4,
+        }),
       ],
     });
     expect(pixel(ends, 50, 50), curve).toEqual(RED_PIXEL);
@@ -3019,7 +3043,7 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
     const none = host();
     plot(none, {
       ...clear,
-      marks: [line({ x: [0, 10], y: [NaN, NaN], curve, join: true, color: RED, width: 4 })],
+      marks: [line({ x: [0, 10], y: [NaN, NaN], curve: curved(curve), join: true, color: RED, width: 4 })],
     });
     for (const at of [1, 50, 99]) expect(pixel(none, at, 50)[3], `${curve} ${at}`).toBe(0);
   }
@@ -3030,18 +3054,18 @@ test('a joined line or area is drawn straight across a sloped gap, and with its 
   const y = [0.2, 0.2, NaN, 0.8, 1];
   for (const curve of CURVES) {
     const el = host();
-    plot(el, { ...clear, marks: [line({ x, y, curve, join: true, color: RED, width: 4 })] });
+    plot(el, { ...clear, marks: [line({ x, y, curve: curved(curve), join: true, color: RED, width: 4 })] });
     expect(pixel(el, 50, 50), curve).toEqual(RED_PIXEL);
     expect(pixel(el, 90, 20)[3], curve).toBe(curve === 'step' ? 255 : 0);
 
     const filled = host();
-    plot(filled, { ...clear, marks: [area({ x, y, curve, join: true, color: RED })] });
+    plot(filled, { ...clear, marks: [area({ x, y, curve: curved(curve), join: true, color: RED })] });
     expect(pixel(filled, 50, 55), curve).toEqual(RED_PIXEL);
     expect(pixel(filled, 50, 45)[3], curve).toBe(0);
 
     const band = host();
     const y1 = [0, 0, NaN, 0.6, 0.8];
-    plot(band, { ...clear, marks: [area({ x, y1, y2: y, curve, join: true, color: RED })] });
+    plot(band, { ...clear, marks: [area({ x, y1, y2: y, curve: curved(curve), join: true, color: RED })] });
     expect(pixel(band, 50, 60), curve).toEqual(RED_PIXEL);
     for (const at of [45, 75]) expect(pixel(band, 50, at)[3], `${curve} ${at}`).toBe(0);
   }
@@ -3051,12 +3075,25 @@ test('a joined line or area bridges a gap from and to its actual end points when
   const x = [0, 2, 5, 8, 8.001, 10];
   const row = (v: number) => 100 - v * 100;
   for (const curve of CURVES) {
-    const mark = line({ x, y: [0.2, 0.2, NaN, 0.8, 0.2, 0.2], curve, join: true, color: RED, width: 4 });
+    const mark = line({
+      x,
+      y: [0.2, 0.2, NaN, 0.8, 0.2, 0.2],
+      curve: curved(curve),
+      join: true,
+      color: RED,
+      width: 4,
+    });
     const el = host();
     plot(el, { ...clear, marks: [mark] });
     expect(pixel(el, 50, row(mark.sampleAtX!(5) as number)), curve).toEqual(RED_PIXEL);
 
-    const under = area({ x, y: [0.2, 0.2, NaN, 0.2, 0.8, 0.8], curve, join: true, color: RED });
+    const under = area({
+      x,
+      y: [0.2, 0.2, NaN, 0.2, 0.8, 0.8],
+      curve: curved(curve),
+      join: true,
+      color: RED,
+    });
     const filled = host();
     plot(filled, { ...clear, marks: [under] });
     const top = row((under.sampleAtX!(5) as { y2: number }).y2);
@@ -3068,7 +3105,7 @@ test('a joined line or area bridges a gap from and to its actual end points when
       x,
       y1,
       y2: x.map((_, i) => (i === 2 ? NaN : 0.9)),
-      curve,
+      curve: curved(curve),
       join: true,
       color: RED,
     });
@@ -3085,11 +3122,11 @@ test('a joined line or area still breaks where a finite value overflows once pro
   const y = [0.2, Number.MAX_VALUE, 0.8];
   for (const curve of CURVES) {
     const el = host();
-    plot(el, { ...clear, marks: [line({ x, y, curve, join: true, color: RED, width: 4 })] });
+    plot(el, { ...clear, marks: [line({ x, y, curve: curved(curve), join: true, color: RED, width: 4 })] });
     expect(pixel(el, 50, 50)[3], curve).toBe(0);
 
     const filled = host();
-    plot(filled, { ...clear, marks: [area({ x, y, curve, join: true, color: RED })] });
+    plot(filled, { ...clear, marks: [area({ x, y, curve: curved(curve), join: true, color: RED })] });
     expect(pixel(filled, 50, 90)[3], curve).toBe(0);
   }
 });
@@ -3101,18 +3138,18 @@ test('a joined line or area is sampled across a gap as it is drawn, and not past
   expect([3, 4, 5].map(v => joined('linear').sampleAtX!(v))).toEqual([4.25, 5.5, 6.75]);
   for (const curve of CURVES) {
     expect(
-      [3, 4, 5].map(v => joined(curve).sampleAtX!(v)),
+      [3, 4, 5].map(v => joined(curved(curve)).sampleAtX!(v)),
       curve,
     ).toEqual([4.25, 5.5, 6.75]);
-    expect(area({ x, y, curve, join: true, color: RED }).sampleAtX!(4), curve).toEqual({
+    expect(area({ x, y, curve: curved(curve), join: true, color: RED }).sampleAtX!(4), curve).toEqual({
       y1: 0,
       y2: 5.5,
       band: false,
     });
   }
   expect(joined('step').sampleAtX!(7)).toBe(8);
-  const long = { x: [0, 2, 4, 6, 8, 10], y: [1, 3, NaN, 8, 9, 9.5], curve: 'smooth' as const, color: RED };
-  const run = line({ x: [6, 8, 10], y: [8, 9, 9.5], curve: 'smooth', color: RED });
+  const long = { x: [0, 2, 4, 6, 8, 10], y: [1, 3, NaN, 8, 9, 9.5], curve: monotoneX, color: RED };
+  const run = line({ x: [6, 8, 10], y: [8, 9, 9.5], curve: monotoneX, color: RED });
   expect(line({ ...long, join: true }).sampleAtX!(7)).toBe(run.sampleAtX!(7));
   expect(run.sampleAtX!(7)).not.toBe(8.5);
   expect(
@@ -3121,14 +3158,91 @@ test('a joined line or area is sampled across a gap as it is drawn, and not past
 
   const open = [NaN, 3, NaN, 8, NaN];
   for (const curve of CURVES) {
-    const mark = line({ x, y: open, curve, join: true, color: RED });
+    const mark = line({ x, y: open, curve: curved(curve), join: true, color: RED });
     expect(mark.sampleAtX!(4), curve).toBeDefined();
     for (const v of [1, 7, 9]) expect(mark.sampleAtX!(v), `${curve} ${v}`).toBeUndefined();
-    const filled = area({ x, y: open, curve, join: true, color: RED });
+    const filled = area({ x, y: open, curve: curved(curve), join: true, color: RED });
     for (const v of [1, 7, 9]) expect(filled.sampleAtX!(v), `area ${curve} ${v}`).toBeUndefined();
-    expect(line({ x, y: x.map(() => NaN), curve, join: true, color: RED }).sampleAtX!(4)).toBeUndefined();
+    expect(
+      line({ x, y: x.map(() => NaN), curve: curved(curve), join: true, color: RED }).sampleAtX!(4),
+    ).toBeUndefined();
   }
 });
+
+test("curve: monotoneX traces and samples as 'smooth' did on 0.12, across a gap and past either end", () => {
+  const traced = (xs: number[], ys: number[], back?: boolean) => {
+    const out: number[][] = [];
+    monotoneX.trace({ bezierCurveTo: (...a) => out.push(a) }, xs, ys, xs.length, back);
+    return out;
+  };
+  const near = (rows: number[][]) => rows.map(r => r.map(v => expect.closeTo(v, 12)));
+  const third = 1 / 3;
+  expect(traced([0, 1, 3, 4], [0, 2, 2, 5])).toEqual(
+    near([
+      [third, 2 * third, 2 / 3, 2, 1, 2],
+      [5 / 3, 2, 7 / 3, 2, 3, 2],
+      [10 / 3, 2, 11 / 3, 4, 4, 5],
+    ]),
+  );
+  expect(traced([0, 1, 3, 4], [0, 2, 2, 5], true)).toEqual(
+    near([
+      [11 / 3, 4, 10 / 3, 2, 3, 2],
+      [7 / 3, 2, 5 / 3, 2, 1, 2],
+      [2 / 3, 2, third, 2 * third, 0, 0],
+    ]),
+  );
+  expect(traced([0, 0, 2], [1, 3, 0])).toEqual(
+    near([
+      [0, 1, 0, 3, 0, 3],
+      [2 / 3, 3, 4 / 3, 1, 2, 0],
+    ]),
+  );
+  expect(traced([0, 2], [1, 3])).toEqual(near([[2 / 3, 5 / 3, 4 / 3, 7 / 3, 2, 3]]));
+  expect(traced([0], [1])).toEqual([]);
+
+  const x = [0, 1, 2, 3, 4, 5, 6];
+  const y = [0, 2, 1, NaN, 3, 5, 4];
+  const at = [-1, 0, 0.5, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5.5, 6, 6.5];
+  const was = [undefined, 0, 1.25, 2, 1.625, 1, undefined, undefined, 3, 4.25, 4.625, 4, undefined];
+  expect(at.map(v => line({ x, y, curve: monotoneX, color: RED }).sampleAtX!(v))).toEqual(was);
+  expect(
+    at.map(
+      v => (area({ x, y, curve: monotoneX, color: RED }).sampleAtX!(v) as { y2: number } | undefined)?.y2,
+    ),
+  ).toEqual(was);
+  expect(line({ x, y, curve: monotoneX, color: RED }).sampleAtX!(0.5, true)).toBe(1);
+});
+
+test.each([
+  [
+    'line',
+    (curve: unknown) =>
+      line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], curve: curve as Curve, color: RED, width: 4 }),
+  ],
+  [
+    'area',
+    (curve: unknown) => area({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], curve: curve as Curve, color: RED }),
+  ],
+  [
+    'stacked area',
+    (curve: unknown) =>
+      area({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], curve: curve as Curve, color: RED, stack: 's' }),
+  ],
+] as const)(
+  "%s() throws on curve: 'smooth', naming monotoneX, and draws null or another string straight",
+  (kind, make) => {
+    expect(() => make('smooth')).toThrow(`${kind.split(' ').at(-1)}: curve 'smooth' is the monotoneX import`);
+    const drawn = (curve: unknown) => {
+      const el = host();
+      plot(el, { ...clear, marks: [make(curve), make(curve)] });
+      return pixels(el);
+    };
+    const straight = drawn('linear');
+    for (const curve of [undefined, null, 'curly']) expect(drawn(curve), String(curve)).toEqual(straight);
+    expect(drawn(monotoneX)).not.toEqual(straight);
+    expect(make(null).sampleAtX!(2.5)).toEqual(make('linear').sampleAtX!(2.5));
+  },
+);
 
 test("with enter: 'fade' marks appear together, over a grid that is there from the start", () => {
   fakeClock();
@@ -8351,7 +8465,7 @@ test('a smooth line curves through its points, and a line drawn with the brand b
     ...frame,
     x: bare([0, 10]),
     y: bare([0, 1]),
-    marks: [line({ x: [0, 5, 10], y: [0, 1, 0], curve: 'smooth', color: RED, width: 4 })],
+    marks: [line({ x: [0, 5, 10], y: [0, 1, 0], curve: monotoneX, color: RED, width: 4 })],
   });
   // Straight, the line is half-way up a quarter of the way along; curved, it is already higher.
   expect(pixel(el, 25, 50)).toEqual([0, 0, 0, 0]);
@@ -9473,7 +9587,10 @@ test.each([
         const el = host();
         const x = Float64Array.from({ length: 11 }, (_, i) => i).slice(from, to);
         const y = Float64Array.from(wavy).slice(from, to);
-        const mark = kind === 'line' ? line({ x, y, curve, color: RED }) : area({ x, y, curve, color: RED });
+        const mark =
+          kind === 'line'
+            ? line({ x, y, curve: curved(curve), color: RED })
+            : area({ x, y, curve: curved(curve), color: RED });
         plot(el, { ...frame, y: bare([0, 1]), view: { x: [lo, hi] }, marks: [all ? everyRow(mark) : mark] });
         return el;
       };
@@ -9600,7 +9717,7 @@ test.each(['line', 'area'] as const)(
 test.each(['line', 'area'] as const)(
   'a zoomed smooth %s curves through the points in its window though rows outside it share a pixel column',
   kind => {
-    const draw = (from: number, curve: Curve = 'smooth', all = false) => {
+    const draw = (from: number, curve: Curve = monotoneX, all = false) => {
       const el = host();
       const x = Float64Array.from([
         ...Array.from({ length: 100 }, (_, i) => i / 100),
@@ -9612,7 +9729,7 @@ test.each(['line', 'area'] as const)(
       return el;
     };
     const whole = draw(0);
-    expect(drift(pixels(whole), pixels(draw(100, 'smooth', true)))).toBeLessThanOrEqual(8);
+    expect(drift(pixels(whole), pixels(draw(100, monotoneX, true)))).toBeLessThanOrEqual(8);
     expect(drift(pixels(whole), pixels(draw(0, 'linear')))).toBeGreaterThan(8);
   },
 );
@@ -11331,7 +11448,7 @@ test("fit: 'window' panned from bars or an area to an empty gap keeps their fit,
 const dataY = { domain: 'data', label: '', fit: 'window' } satisfies Axis;
 
 test('a smooth line samples and fits as it is drawn, and a step line has no value past its end', () => {
-  const curved = line({ x: [0, 1, 2], y: [0, 10, 0], curve: 'smooth', color: RED });
+  const curved = line({ x: [0, 1, 2], y: [0, 10, 0], curve: monotoneX, color: RED });
   expect(curved.sampleAtX!(0.5)).toBe(6.25);
   expect(windowed({ y: dataY, view: { x: [0, 0.5] }, marks: [curved] }).internals.view().y).toEqual([
     0, 6.25,
@@ -11347,7 +11464,7 @@ test('a smooth line samples and fits as it is drawn, and a step line has no valu
 });
 
 test("fit: 'window' counts a smooth line's straight value at an edge where its rows share a pixel column", () => {
-  const dense = line({ x: [0, 0.0001, 1, 2], y: [0, 0, 10, 0], curve: 'smooth', color: RED });
+  const dense = line({ x: [0, 0.0001, 1, 2], y: [0, 0, 10, 0], curve: monotoneX, color: RED });
   expect(dense.sampleAtX!(0.25)).toBeCloseTo(1.56, 2);
   const { internals } = windowed({ y: dataY, view: { x: [0, 0.25] }, marks: [dense] });
   expect(internals.view().y[1]).toBeCloseTo(2.5, 2);
@@ -11376,7 +11493,7 @@ test("a smooth band's tangents stop at a row where its other outline is missing"
     [gap, peak, 'y2'],
     [peak, gap, 'y1'],
   ] as const) {
-    const band = area({ x, y1, y2, curve: 'smooth', color: RED });
+    const band = area({ x, y1, y2, curve: monotoneX, color: RED });
     expect(band.sampleAtX!(1.5)).toMatchObject({ [edge]: 6.25 });
     expect(band.sampleAtX!(1.5, true)).toMatchObject({ [edge]: 5 });
     expect(windowed({ y: dataY, view: { x: [1, 1.5] }, marks: [band] }).internals.view().y).toEqual([
@@ -21406,7 +21523,7 @@ test('a sparse smooth line answers on the curve it draws, away from the chord be
   const { chart } = internalsOf({
     width: 400,
     height: 400,
-    marks: [line({ x: [0, 5, 6], y: [0, 1, 0], curve: 'smooth', color: RED, hit: nearestOnLine })],
+    marks: [line({ x: [0, 5, 6], y: [0, 1, 0], curve: monotoneX, color: RED, hit: nearestOnLine })],
   });
   // Half-way along the first cubic, 22 px from the chord between (0, 400) and (200, 0).
   expect(chart.hit(100, 150, 20)).toMatchObject({ row: 1 });
@@ -21460,7 +21577,7 @@ test('a smooth line with a gap answers with the row of the nearer end on each si
       line({
         x: [0, 4, 5, 6, 10],
         y: [0.2, 0.3, NaN, 0.7, 0.8],
-        curve: 'smooth',
+        curve: monotoneX,
         color: RED,
         hit: nearestOnLine,
       }),
@@ -21514,7 +21631,7 @@ test.each(
       line({
         x: Array.from({ length: n }, (_, i) => i),
         y: Array.from({ length: n }, (_, i) => (i % 4 === 3 ? NaN : 0.5)),
-        curve: kind === 'join' ? 'linear' : kind,
+        curve: kind === 'join' ? 'linear' : curved(kind),
         join: kind === 'join',
         color: RED,
         hit: nearestOnLine,
@@ -21532,7 +21649,7 @@ test('a long sparse smooth line answers on its curve between any two points and 
   const mark = line({
     x: Array.from({ length: n }, (_, i) => i),
     y: Array.from({ length: n }, (_, i) => (i % 2 ? 0.8 : 0.2)),
-    curve: 'smooth',
+    curve: monotoneX,
     color: RED,
     hit: nearestOnLine,
   });

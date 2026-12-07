@@ -2,6 +2,7 @@ import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import {
+  area,
   band,
   bar,
   brand,
@@ -11,6 +12,7 @@ import {
   legend,
   light,
   line,
+  monotoneX,
   nearestOnLine,
   onClick as onClickOf,
   onHover as onHoverOf,
@@ -237,6 +239,26 @@ test('a line with a gradient stroke and fill, and lineChart with fill: true or a
   const easy = lineChart(host(), { ...SIZE, data: ramp(5), y: ['a'], fill: true });
   easy.update({ fill: { from: 0.4, to: 0, toward: 'down' } });
   easy.destroy();
+  expect(seen).toEqual([]);
+});
+
+test("a monotoneX line and stacked area, and lineChart and areaChart with curve: 'smooth', are made and updated without a canvas or layout", () => {
+  const seen = errors();
+  const el = host();
+  const marks = (n: number) => [
+    line({ x: [0, 1, n], y: [0, 1, n], color: 'red', curve: monotoneX }),
+    area({ x: [0, 1, n], y: [0, 1, n], color: 'red', curve: monotoneX, stack: 's' }),
+    area({ x: [0, 1, n], y: [1, 0, n], color: 'blue', curve: monotoneX, stack: 's' }),
+  ];
+  const c = plot(el, { ...SIZE, marks: marks(2) });
+  c.update({ marks: marks(3) });
+  c.destroy();
+  for (const chart of [lineChart, areaChart]) {
+    const easy = chart(host(), { ...SIZE, data: ramp(5), y: ['a', 'b'], curve: 'smooth' });
+    easy.update({ curve: 'step' });
+    easy.update({ curve: 'smooth' });
+    easy.destroy();
+  }
   expect(seen).toEqual([]);
 });
 

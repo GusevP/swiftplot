@@ -2,19 +2,7 @@ import { arranger } from '../arrange.js';
 import { stack } from '../transforms.js';
 import type { Col, Mark } from '../types.js';
 import { painter, type Paint } from '../paint.js';
-import {
-  base,
-  chains,
-  columns,
-  extent,
-  joined,
-  reach,
-  sampleAt,
-  smooth,
-  span,
-  stackKey,
-  widthOf,
-} from './common.js';
+import { base, chains, columns, extent, joined, reach, sampleAt, span, stackKey, widthOf } from './common.js';
 import type { Common, Curve } from './common.js';
 import { Path } from '../blank.js';
 
@@ -22,7 +10,10 @@ import { Path } from '../blank.js';
 export type AreaOptions = Common & {
   /** The x of each point, ascending. */
   x: Col;
-  /** How the edges run from point to point: straight, in steps, or smoothly. @default 'linear' */
+  /**
+   * How the edges run from point to point: straight, in steps, or smoothly with `monotoneX` from 'swiftplot'. Throws
+   * when `'smooth'`. @default 'linear'
+   */
   curve?: Curve;
   /** Fills it with something other than its colour; on an unstacked `y` area an upright blend runs from its far edge to its baseline. */
   fill?: Paint;
@@ -77,7 +68,9 @@ export function area(o: AreaOptions): Mark {
 function shape(o: AreaOptions, lower: boolean): Mark {
   const { color, curve = 'linear', alpha = 1 } = o;
   const strokeWidth = widthOf('strokeWidth', o.strokeWidth);
+  if ((curve as unknown) === 'smooth') throw new TypeError("area: curve 'smooth' is the monotoneX import");
   const step = curve === 'step';
+  const bend = typeof curve === 'object' ? curve || undefined : undefined;
   const given: [Col] | [Col, Col] = 'y' in o ? [o.y] : [o.y2, o.y1];
   const [[x, y2, y1], cuts] = o.join ? joined(o.x, ...given) : [[o.x, ...given]];
   const outlines = y1 ? [y2, y1] : [y2];
@@ -89,16 +82,16 @@ function shape(o: AreaOptions, lower: boolean): Mark {
     sampleAtX(v, straight) {
       // A step line holds its last value, but the fill ends at the last x.
       if (v > x[x.length - 1]!) return undefined;
-      const drawn = straight && curve === 'smooth' ? 'linear' : curve;
-      const top = sampleAt(x, y2, v, drawn, y1, cuts);
-      const bottom = y1 ? sampleAt(x, y1, v, drawn, y2, cuts) : 0;
+      const drawn = straight ? undefined : bend;
+      const top = sampleAt(x, y2, v, step, drawn, y1, cuts);
+      const bottom = y1 ? sampleAt(x, y1, v, step, drawn, y2, cuts) : 0;
       if (top === undefined || bottom === undefined) return undefined;
       return { y1: bottom, y2: top, band: y1 !== undefined };
     },
     prepare({ ctx, dpr, ox, kx, oy, ky, left, width }) {
       // Both outlines break where either value is missing, so their runs share their columns.
       // A pixel column's first point can lie up to half a pixel inside the plot, so the area reads one further.
-      const rows = span(x, ox, kx, left - 1, left + width + 1, curve === 'smooth' ? 2 : 1);
+      const rows = span(x, ox, kx, left - 1, left + width + 1, bend ? 2 : 1);
       const u = columns(x, y2, ox, kx, oy, ky, !step || o.join, y1, rows, cuts);
       const l = y1 && columns(x, y1, ox, kx, oy, ky, !step || o.join, y2, rows, cuts);
       const ux = step ? u.col : u.at;
@@ -120,10 +113,10 @@ function shape(o: AreaOptions, lower: boolean): Mark {
         };
         runs.forEach(([a, b, kept], j) => {
           const go = j ? 'lineTo' : 'moveTo';
-          if (curve === 'smooth' && kept === b - a) {
+          if (bend && kept === b - a) {
             top(go, u.at[a]!, u.first[a]!);
             for (const p of edge ? [path, edge] : [path])
-              smooth(p, u.at.subarray(a, b), u.first.subarray(a, b), b - a);
+              bend.trace(p, u.at.subarray(a, b), u.first.subarray(a, b), b - a);
             return;
           }
           for (let i = a; i < b; i++) {
@@ -135,10 +128,10 @@ function shape(o: AreaOptions, lower: boolean): Mark {
           }
         });
         for (const [a, b, kept] of l ? [...runs].reverse() : []) {
-          if (curve === 'smooth' && kept === b - a) {
+          if (bend && kept === b - a) {
             bottom(l!.at[b - 1]!, l!.first[b - 1]!);
             for (const p of under ? [path, under] : [path])
-              smooth(p, l!.at.subarray(a, b), l!.first.subarray(a, b), b - a, true);
+              bend.trace(p, l!.at.subarray(a, b), l!.first.subarray(a, b), b - a, true);
             continue;
           }
           for (let i = b - 1; i >= a; i--) {

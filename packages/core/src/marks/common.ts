@@ -140,34 +140,22 @@ export function ends(x: Col): [number, number] {
   return [first, last];
 }
 
-/** 'smooth' curves through the points where they are further apart than a pixel, and is 'linear' where they are not. */
-export type Curve = 'linear' | 'step' | 'smooth';
+/** How a line or an area runs from point to point: straight, in steps, or as a value such as `monotoneX`. */
+export type Curve = 'linear' | 'step' | Smooth;
 
-/**
- * A curve on from the path's current point through n points, forwards or backwards, that never
- * goes above or below the points it joins: its lean at each is the harmonic mean of the leans
- * either side of it, and level where they turn.
- */
-export function smooth(
-  path: Pick<Path2D, 'bezierCurveTo'>,
-  xs: ArrayLike<number>,
-  ys: ArrayLike<number>,
-  n: number,
-  back = false,
-) {
-  const at = (k: number) => (back ? n - 1 - k : k);
-  const rise = (k: number) => (ys[at(k + 1)]! - ys[at(k)]!) / (xs[at(k + 1)]! - xs[at(k)]! || 1);
-  const lean = (k: number) => {
-    if (k === 0 || k === n - 1) return rise(Math.min(k, n - 2));
-    const [a, b] = [rise(k - 1), rise(k)];
-    return a * b > 0 ? (2 * a * b) / (a + b) : 0;
-  };
-  for (let k = 1; k < n; k++) {
-    const [x0, y0, x1, y1] = [xs[at(k - 1)]!, ys[at(k - 1)]!, xs[at(k)]!, ys[at(k)]!];
-    const third = (x1 - x0) / 3;
-    path.bezierCurveTo(x0 + third, y0 + lean(k - 1) * third, x1 - third, y1 - lean(k) * third, x1, y1);
-  }
-}
+/** What curves a line or an area through its points: `monotoneX` from 'swiftplot'. */
+export type Smooth = {
+  /** A curve on from the path's current point through n points, forwards or backwards. */
+  trace(
+    path: Pick<Path2D, 'bezierCurveTo'>,
+    xs: ArrayLike<number>,
+    ys: ArrayLike<number>,
+    n: number,
+    back?: boolean,
+  ): void;
+  /** y at t of the way from row a - 1 to row a, where `ok` says which rows have a value and a row in `cuts` is joined straight to the next. */
+  sample(x: Col, y: Col, a: number, t: number, ok: (i: number) => boolean, cuts?: Set<number>): number;
+};
 
 export function widthOf(name: string, width = 1) {
   if (!(Number.isFinite(width) && width >= 0)) throw new RangeError(`${name} takes 0 or more`);
@@ -361,11 +349,19 @@ export function reach([lo, hi]: [number, number], ys: Col[], oy: number, ky: num
 }
 
 /**
- * y at v as the curve draws it: the held sample of a step, else the line or smooth() between
- * samples, and the line from a row in `cuts` to the next. A row where y, or `also` like columns(), is not
+ * y at v as the line or the area draws it: the held sample of a step, else the line, or `bend` where it is given,
+ * between samples, and the line from a row in `cuts` to the next. A row where y, or `also` like columns(), is not
  * finite breaks the curve.
  */
-export function sampleAt(x: Col, y: Col, v: number, curve: Curve, also?: Col, cuts?: Set<number>) {
+export function sampleAt(
+  x: Col,
+  y: Col,
+  v: number,
+  step: boolean,
+  bend?: Smooth,
+  also?: Col,
+  cuts?: Set<number>,
+) {
   const ok = (i: number) => Number.isFinite(y[i]!) && (!also || Number.isFinite(also[i]!));
   const a = upTo(x, v);
   if (!a) return undefined;
@@ -374,24 +370,11 @@ export function sampleAt(x: Col, y: Col, v: number, curve: Curve, also?: Col, cu
   if (!ok(a - 1)) return undefined;
   if (x0 === v) return y0;
   if (a < x.length && !ok(a)) return undefined;
-  if (cuts?.has(a - 1)) curve = 'linear';
-  if (curve === 'step') return y0;
+  const straight = cuts?.has(a - 1);
+  if (step && !straight) return y0;
   if (a === x.length) return undefined;
-  const [x1, y1] = [x[a]!, y[a]!];
-  const t = (v - x0) / (x1 - x0);
-  if (curve !== 'smooth') return y0 + (y1 - y0) * t;
-  const rise = (i: number) =>
-    i >= 0 && i + 1 < x.length && ok(i) && ok(i + 1) && !cuts?.has(i)
-      ? (y[i + 1]! - y[i]!) / (x[i + 1]! - x[i]! || 1)
-      : undefined;
-  const lean = (i: number) => {
-    const [p, q] = [rise(i - 1), rise(i)];
-    if (p === undefined || q === undefined) return (p ?? q)!;
-    return p * q > 0 ? (2 * p * q) / (p + q) : 0;
-  };
-  const [m0, m1] = [lean(a - 1) * (x1 - x0), lean(a) * (x1 - x0)];
-  const s = 1 - t;
-  return s * s * (1 + 2 * t) * y0 + s * s * t * m0 + t * t * (3 - 2 * t) * y1 - t * t * s * m1;
+  const t = (v - x0) / (x[a]! - x0);
+  return bend && !straight ? bend.sample(x, y, a, t, ok, cuts) : y0 + (y[a]! - y0) * t;
 }
 
 // [corners, inner corners' radius as a share of r, angle of the first corner]; a polygon's inner corners are its edges' middles.

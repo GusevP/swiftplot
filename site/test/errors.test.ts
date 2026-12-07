@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { bar, dots, line, plot, sankey } from 'swiftplot';
+import { area, bar, dots, line, plot, sankey } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -343,6 +343,10 @@ const marks: Record<string, () => unknown> = {
   'line: dash takes dashed()': () => line({ x: [0], y: [0], color: 'red', dash: [4, 4] as never }),
   'line: dashFrom is dashed(list, { fromX })': () =>
     line({ x: [0], y: [0], color: 'red', dashFrom: 1 } as never),
+  "line: curve 'smooth' is the monotoneX import": () =>
+    line({ x: [0], y: [0], color: 'red', curve: 'smooth' as never }),
+  "area: curve 'smooth' is the monotoneX import": () =>
+    area({ x: [0], y: [0], color: 'red', curve: 'smooth' as never }),
   'line: hit true is the nearestOnLine import': () =>
     line({ x: [0], y: [0], color: 'red', hit: true as never }),
   'line: fill takes a colour or gradient()': () =>
