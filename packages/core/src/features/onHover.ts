@@ -46,11 +46,8 @@ const pointing = (chart: Internals): Pointing => {
   const had = charts.get(chart);
   if (had) return had;
   const { root } = chart;
-  // The chart is registered only once plot() returns, and teardown marks it destroyed before it takes the root out.
-  const gone = () => {
-    const live = captures.get(root);
-    return live ? live(true) === undefined : !root.parentNode;
-  };
+  // Teardown, of a destroy() or of a plot() that failed, marks the chart destroyed before anything else it does.
+  const gone = () => captures.get(root)!(true) === undefined;
   const p: Pointing = { hovers: [], clicks: [], pointers: [], aim: () => aim() };
   charts.set(chart, p);
   const clicking = () => p.clicks.some(to => to());
@@ -88,6 +85,7 @@ const pointing = (chart: Internals): Pointing => {
     hover();
   };
   const unpoint = () => {
+    if (gone()) return;
     p.at = undefined;
     aim();
     tell(null);
@@ -99,7 +97,7 @@ const pointing = (chart: Internals): Pointing => {
   root.addEventListener(
     'click',
     e => {
-      if (e.target !== root || strayed(chart, e)) return;
+      if (gone() || e.target !== root || strayed(chart, e)) return;
       const c = clicking() && clicked(pointOf(e));
       if (!c) return;
       const [hit, at] = [c.hit && shaped(chart, c.hit), valuesAt(chart, c.px, c.py)];

@@ -15951,6 +15951,25 @@ test('a pointer event during destroy(), or on the root put back after it, reache
     made.el.appendChild(root);
     act(made.el, 75, 60);
     expect(cb).not.toHaveBeenCalled();
+    let [el, orphan]: HTMLElement[] = [];
+    const during = (chart: Internals) => ({
+      destroy: () => {
+        [el, orphan] = [chart.root.parentElement!, chart.root];
+        act(el, 75, 60);
+        leave(el);
+      },
+    });
+    const failed = () => {
+      throw new Error('layout');
+    };
+    expect(() => pointed({ use: [feature(cb), onLayoutOf(failed), during] }, { hover: false })).toThrow(
+      'layout',
+    );
+    expect(orphan!.parentNode).toBeNull();
+    el!.appendChild(orphan!);
+    act(el!, 75, 60);
+    leave(el!);
+    expect(cb).not.toHaveBeenCalled();
   }
 });
 

@@ -972,6 +972,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const paint = (why: Parameters<Painter>[1]) => (painter ? painter(render, why) : render());
 
   let destroyed = false;
+  const capture = (quiet?: boolean) =>
+    destroyed ? undefined : drawable && (quiet || render(1, true), internals);
   const reports: (() => void)[][] = [[], [], []];
   const run = (phase: number) => {
     for (const f of reports[phase]!) if (!destroyed) f();
@@ -1376,7 +1378,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     root.remove();
     if (failed) throw failed.e;
   };
-  el.appendChild(root);
+  captures.set(el.appendChild(root), capture);
   try {
     refont();
     measure();
@@ -1513,8 +1515,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return overlay;
     },
   };
-  const capture = (quiet?: boolean) =>
-    destroyed ? undefined : drawable && (quiet || render(1, true), internals);
-  captures.set(handle, capture).set(root, capture);
+  captures.set(handle, capture);
   return handle;
 }
