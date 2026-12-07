@@ -53,10 +53,10 @@ export function glLayer(canvas: HTMLCanvasElement): GlLayer | null {
  * Puts a chart's marks on one WebGL layer. The layer lies over the canvas: what is on it is painted after the canvas
  * and hit before it, each list in the order of the marks. A mark with `gl` gives this as `gl.webgl`.
  */
-export const webgl: Webgl = (layer, canvas, fit, lost) => {
+export const webgl: Webgl = function (layer, canvas, fit, lost) {
+  const make = this.layer;
   let c: HTMLCanvasElement | undefined;
   let gl: GlLayer | null | undefined;
-  let make: NonNullable<Mark['gl']>['layer'] | undefined;
   let clipped = '';
   // What holds buffers on the layer: a mark keeps them while hidden or moved to the canvas, until released.
   const placed = new Set<Mark>();
@@ -73,8 +73,7 @@ export const webgl: Webgl = (layer, canvas, fit, lost) => {
   return {
     choose(visible, scales) {
       // A backdrop stays on the canvas: the layer is dimmed as one when a group is focused.
-      const m = make ?? visible.find(k => k.gl && !k.backdrop)?.gl!.layer;
-      const on = visible.map(k => !!k.gl && !k.backdrop && k.gl.layer === m);
+      const on = visible.map(k => !!k.gl && !k.backdrop && k.gl.layer === make);
       // The layer lies over the canvas, so a mark that belongs under those after it stays on the
       // canvas unless they are all on the layer too. A backdrop is painted under both.
       for (let at = visible.length - 1, clear = true; at >= 0; at--) {
@@ -92,7 +91,6 @@ export const webgl: Webgl = (layer, canvas, fit, lost) => {
         !deep &&
         visible.reduce((sum, k) => sum + (layered.get(k) ? k.points / (k.gl!.from ?? GL_FROM) : 0), 0) >= 1;
       if (use && gl === undefined) {
-        make = m!;
         c = layer('canvas', 'left:0;top:0');
         c.ariaHidden = 'true';
         canvas.after(c);

@@ -139,6 +139,8 @@ export type GlLayer = {
  * one of the first such mark's and asks it, at each prepare, which marks the layer draws.
  */
 export type Webgl = (
+  /** The mark's `gl`, whose `layer` makes the layer and picks the marks drawn on it. */
+  this: NonNullable<Mark['gl']>,
   layer: Internals['layer'],
   canvas: HTMLCanvasElement,
   fit: (canvas: HTMLCanvasElement) => void,

@@ -1338,6 +1338,23 @@ test('a mark with another WebGL layer than the chart uses stays on canvas', () =
   expect(el.querySelectorAll('canvas')).toHaveLength(1);
 });
 
+test('the layer is made by the factory of the mark whose webgl the chart took, not a later first mark', () => {
+  const calls: string[] = [];
+  const first = pile(1);
+  const later: Mark = {
+    ...pile(30_000),
+    prepare: () => (calls.push('canvas'), { paint() {} }),
+    gl: {
+      webgl,
+      layer: () => (calls.push('layer'), null),
+      prepare: () => (calls.push('gl'), { paint() {} }),
+    },
+  };
+  const chart = plot(host(), { ...frame, marks: [first] });
+  chart.update({ marks: [later] });
+  expect(calls).toEqual(['canvas']);
+});
+
 test('a WebGL layer whose factory gives null is asked once, and its marks draw on the canvas through updates', () => {
   let asked = 0;
   const base = pile(30_000);
