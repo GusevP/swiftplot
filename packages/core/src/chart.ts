@@ -405,18 +405,21 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return [[cx, cy], ray(0), ...passed.map(ray), ray(t)];
   };
   let notes: ReturnType<Annotate> | undefined;
+  let noted = false;
   const annotate = () => {
     // In the order of the marks, whichever layer each is drawn on: that order settles a tie.
     const ps = [...new Set(visible)].flatMap(k => cache.get(k)?.p ?? []).filter(p => p.labels || p.rules);
     if (ps.some(p => !p.annotate)) throw new Error('Prepared.labels and rules need annotate');
     notes ??= ps[0]?.annotate!(layer, axes, color, circle);
-    notes?.write(
-      ps.flatMap(p => p.labels ?? []),
-      ps.flatMap(p => p.rules ?? []),
-      view,
-      W,
-      H,
-    );
+    if (ps.length || noted)
+      notes?.write(
+        ps.flatMap(p => p.labels ?? []),
+        ps.flatMap(p => p.rules ?? []),
+        view,
+        W,
+        H,
+      );
+    noted = ps.length > 0;
     uncover();
   };
 

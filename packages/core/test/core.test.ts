@@ -64,7 +64,7 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
+import type { Annotate, GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { most } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
@@ -12977,6 +12977,35 @@ test('hiding the last mark with labels clears them, removing the last with rules
   chart.update({ marks: [rule({ y: 3, color: RED, text: 'again' })] });
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['again']);
   expect(rulesOf(el)).toHaveLength(1);
+});
+
+test('a chart left with no labels or rules clears them once, not on every resize, and writes them again when they return', () => {
+  const writes: number[] = [];
+  const counting: Annotate = (...a) => {
+    const notes = annotate(...a);
+    return {
+      ...notes,
+      write: (labels, rules, ...rest) => (
+        writes.push(labels.length + rules.length),
+        notes.write(labels, rules, ...rest)
+      ),
+    };
+  };
+  const ruled = (): Mark => {
+    const r = rule({ y: 3, color: RED, text: 'r' });
+    return { ...r, prepare: v => ({ ...r.prepare(v), annotate: counting }) };
+  };
+  const chart = plot(host(), { ...RULED, marks: [ruled()] });
+  expect(writes).toEqual([2]);
+  chart.update({ marks: [line({ x: [0, 10], y: [1, 2], color: RED })] });
+  chart.update({ width: 250 });
+  chart.update({ width: 0 });
+  chart.update({ width: 300 });
+  expect(writes).toEqual([2, 0]);
+  chart.update({ marks: [ruled()] });
+  chart.update({ marks: [] });
+  chart.update({ width: 200 });
+  expect(writes).toEqual([2, 0, 2, 0]);
 });
 
 test('two plots on one page keep their own labels and rules, from one mark or from their own', () => {
