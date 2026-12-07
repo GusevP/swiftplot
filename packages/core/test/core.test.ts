@@ -22934,6 +22934,7 @@ test('ticked() takes a list of finite values, no step, unit or every, and no cat
   const list = 'ticked() takes a list of finite values';
   for (const bad of [1, '1', null, [1, NaN], [Infinity], [1, '2'], Array(2)])
     expect(() => ticked(axis, bad as never), String(bad)).toThrow(list);
+  for (const bad of [{}, Float64Array.of(2, 5)]) expect(() => ticked(axis, bad as never)).toThrow(list);
   expect(() => ticked({ ...axis, step: 1 }, [1])).toThrow('ticked() does not apply with step');
   expect(() => ticked(time({ label: '', unit: 'day' }), [1])).toThrow('ticked() does not apply with unit');
   expect(() => ticked({ ...time({ label: '' }), every: 2 }, [1])).toThrow(

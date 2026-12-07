@@ -83,20 +83,14 @@ export function stepless(who: string, axis: object | undefined): void {
       throw new Error(`${who} does not apply with ${k}`);
 }
 
-/** ticked(), its throws starting with `who`, as an easy chart names its prop. */
-export function tickedAs<A extends Axis>(
-  who: string,
-  axis: A,
-  list: readonly number[] | { readonly step: number },
-): A {
+function tickable(who: string, axis: Axis): void {
   if ('categories' in axis) throw new Error(`${who} does not apply to categories`);
   stepless(who, axis);
-  if (list && typeof list === 'object' && !Array.isArray(list)) {
-    // oxlint-disable-next-line typescript/unbound-method -- compared, not called
-    if (axis.scale && axis.scale !== bare && axis.scale !== stepped)
-      throw new Error(`${who} with step takes a linear axis`);
-    return { ...axis, tickStep: (list as { step: number }).step, scale: stepped };
-  }
+}
+
+/** ticked() with a list, its throws starting with `who`, as an easy chart names its prop. */
+export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly number[]): A {
+  tickable(who, axis);
   if ('tickStep' in axis) throw new Error(`${who} does not apply with step`);
   const finite = (v: unknown) =>
     Number.isFinite(v) && (!axis.to || Number.isFinite(axis.to(v as number, axis)));
@@ -122,5 +116,12 @@ export function tickedAs<A extends Axis>(
  * With `{ step }`, a linear axis only.
  * @param list Finite values in any order, real values on `log()` (above zero) and ms on `time()`; or `{ step }`.
  */
-export const ticked = <A extends Axis>(axis: A, list: readonly number[] | { readonly step: number }): A =>
-  tickedAs('ticked()', axis, list);
+export function ticked<A extends Axis>(axis: A, list: readonly number[] | { readonly step: number }): A {
+  if (Array.isArray(list) || !list || typeof list !== 'object' || !('step' in list))
+    return tickedAs('ticked()', axis, list as readonly number[]);
+  tickable('ticked()', axis);
+  // oxlint-disable-next-line typescript/unbound-method -- compared, not called
+  if (axis.scale && axis.scale !== bare && axis.scale !== stepped)
+    throw new Error('ticked() with step takes a linear axis');
+  return { ...axis, tickStep: list.step, scale: stepped };
+}

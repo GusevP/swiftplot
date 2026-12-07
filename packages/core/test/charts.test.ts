@@ -17766,10 +17766,13 @@ test("ticks throw where the axis is text, on bars' categories, beside y2Axis.ali
       () => lineChart.spec({ yAxis: { ticks: [1, Infinity] } }),
       'lineChart: yAxis.ticks takes a list of finite values',
     ],
-    [
-      () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: 5 as never } }),
-      'lineChart: yAxis.ticks takes a list of finite values',
-    ],
+    ...[5, {}, { step: 5 }, Float64Array.of(2, 5)].map(
+      ticks =>
+        [
+          () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: ticks as never } }),
+          'lineChart: yAxis.ticks takes a list of finite values',
+        ] as const,
+    ),
     [
       () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { scale: 'log', ticks: [0] } }),
       'lineChart: yAxis.ticks takes a list of finite values',
