@@ -2,6 +2,9 @@ import type { Arranger, Mark } from './types.js';
 
 type Laid = Map<string, { members: Mark[]; drawn: Mark[] }>;
 
+const same = (a: readonly Mark[], b: readonly Mark[]) =>
+  a.length === b.length && a.every((k, i) => k === b[i]);
+
 /**
  * Lays out a chart's arranged marks: the shown members of each key together, by the first one's `lay`, in listed order.
  * A mark with `arrange` gives this as `arrange.arranger`.
@@ -21,10 +24,7 @@ export const arranger: Arranger = () => {
     }
     for (const [key, g] of next) {
       const was = kept.get(key);
-      g.drawn =
-        was && was.members.length === g.members.length && was.members.every((k, i) => k === g.members[i])
-          ? was.drawn
-          : g.members[0]!.arrange!.lay(g.members);
+      g.drawn = was && same(was.members, g.members) ? was.drawn : g.members[0]!.arrange!.lay(g.members);
     }
     const taken = new Map<string, number>();
     const list = shown.map(k => {
@@ -37,7 +37,8 @@ export const arranger: Arranger = () => {
     return { list, next };
   };
   return {
-    show(shown, replaced, moved) {
+    show(shown, replaced, moved, marks) {
+      if (every && !same(every[0], marks)) every = undefined;
       const { list, next } = arrange(shown, laid);
       const drawn = new Set([...next.values()].flatMap(g => g.drawn));
       for (const [key, g] of laid) {
@@ -59,9 +60,7 @@ export const arranger: Arranger = () => {
       return list;
     },
     all(marks) {
-      const was = every?.[0];
-      if (was?.length !== marks.length || marks.some((k, i) => k !== was[i]))
-        every = [marks, arrange(marks, laid).list];
+      if (!every || !same(every[0], marks)) every = [marks, arrange(marks, laid).list];
       return every![1];
     },
     of: drawn => declared.get(drawn),

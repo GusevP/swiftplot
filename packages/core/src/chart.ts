@@ -228,11 +228,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
     arranged ??= marks.find(k => k.arrange)?.arrange!.arranger();
     let relaid = false;
     visible =
-      arranged?.show(shown, replaced, (d, to) => {
-        relaid = true;
-        drop(d);
-        if (to && focusedRow?.mark === d) focusedRow = { ...focusedRow, mark: to };
-      }) ?? shown;
+      arranged?.show(
+        shown,
+        replaced,
+        (d, to) => {
+          relaid = true;
+          drop(d);
+          if (to && focusedRow?.mark === d) focusedRow = { ...focusedRow, mark: to };
+        },
+        marks,
+      ) ?? shown;
     return relaid;
   };
   let visible: Mark[] = [];

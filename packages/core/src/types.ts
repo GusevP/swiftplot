@@ -306,9 +306,14 @@ export type Mark = {
 export type Arranger = () => {
   /**
    * The marks drawn for the shown ones, in their order. `moved` is told of each mark drawn before and no longer, with
-   * the one now drawn for its member, which `replaced` then maps to it.
+   * the one now drawn for its member, which `replaced` then maps to it. `marks` are all listed, hidden ones too.
    */
-  show(shown: readonly Mark[], replaced: Map<Mark, Mark>, moved: (was: Mark, to?: Mark) => void): Mark[];
+  show(
+    shown: readonly Mark[],
+    replaced: Map<Mark, Mark>,
+    moved: (was: Mark, to?: Mark) => void,
+    marks: readonly Mark[],
+  ): Mark[];
   /** The marks drawn for every one, hidden ones too, for an axis that fits them all. */
   all(marks: readonly Mark[]): Mark[];
   /** The listed mark a drawn one stands for. */

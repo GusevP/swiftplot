@@ -12749,6 +12749,31 @@ test('a mark whose arrange has no arranger, as written for 0.12, throws naming i
   expect(() => chart.update({ marks: [ok, old('A')] })).toThrow(message);
 });
 
+test('the arranger lays out every mark again after the listed marks change, not after hiding or showing one', () => {
+  let laid = 0;
+  const counted = (label: string): Mark => {
+    const b = bar({ x: [0], y: [1], stack: 's', color: RED, label });
+    return { ...b, arrange: { ...b.arrange!, lay: members => (laid++, b.arrange!.lay(members)) } };
+  };
+  const marks = [counted('A'), counted('B')];
+  const a = marks[0]!.arrange!.arranger();
+  const none = () => {};
+  a.show(marks, new Map(), none, marks);
+  const all = a.all(marks);
+  expect(laid).toBe(1);
+  a.show(marks.slice(1), new Map(), none, marks);
+  a.show(marks, new Map(), none, marks);
+  expect(a.all([...marks])).toBe(all);
+  expect(laid).toBe(3);
+  a.show([], new Map(), none, []);
+  expect(a.all(marks)).not.toBe(all);
+  expect(laid).toBe(4);
+  const d = dots({ x: [0], y: [1], r: [3], color: RED });
+  a.show([d], new Map(), none, [d]);
+  a.all(marks);
+  expect(laid).toBe(5);
+});
+
 const ZONED = { ...frame, margin: { top: 10, right: 10, bottom: 10, left: 10 } };
 
 test('a zone is under an opaque line listed before or after it, spans the plot, and is cut to it', () => {
