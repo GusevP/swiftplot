@@ -1,4 +1,4 @@
-import { glLayer } from '../gl.js';
+import { glLayer, webgl } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
@@ -163,6 +163,7 @@ export function box(o: BoxOptions): Mark {
       };
     },
     gl: {
+      webgl,
       layer: glLayer,
       under: true,
       prepare(view, { gl }) {

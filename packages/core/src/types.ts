@@ -135,6 +135,37 @@ export type GlLayer = {
 };
 
 /**
+ * Puts a chart's marks on one WebGL layer, over its canvas. A mark with `gl` gives it as `gl.webgl`; the chart makes
+ * one of the first such mark's and asks it, at each prepare, which marks the layer draws.
+ */
+export type Webgl = (
+  layer: Internals['layer'],
+  canvas: HTMLCanvasElement,
+  fit: (canvas: HTMLCanvasElement) => void,
+  lost: () => void,
+) => {
+  /** Which of the shown marks the layer draws now; the layer is made the first time any is. */
+  choose(visible: Mark[], scales: [Resolved | undefined, Resolved | undefined][]): (k: Mark) => boolean;
+  prepare(k: Mark, view: View): Prepared;
+  release(k: Mark): void;
+  /** True when the browser took the context away: its marks are released and the chart prepares them again. */
+  drop(): boolean;
+  /** Draws what is dimmed, fades it as one, then what is focused and what is selected at full strength. */
+  paint(
+    list: [Mark, Prepared][],
+    others: number,
+    dim: number,
+    only: { mark: Mark; row: number } | undefined,
+    lit: (k: Mark) => boolean,
+    picked: Map<Mark, number[]> | undefined,
+    pick: (k: Mark, p: Prepared, rows: number[]) => void,
+  ): void;
+  uncover(shape: unknown, reveal: number, opacity: number, clip: string): void;
+  fit(): void;
+  destroy(): void;
+};
+
+/**
  * Where a filled mark lies at an x. Its value is the real distance between the edges for a band,
  * else `value`, else y2.
  */
@@ -190,6 +221,8 @@ export type Mark = {
    * The first such mark's `layer` makes the chart's layer; a mark with another `layer` stays on canvas.
    */
   gl?: {
+    /** `webgl` from 'swiftplot', as the marks of 'swiftplot' give it. */
+    webgl: Webgl;
     layer: (canvas: HTMLCanvasElement) => GlLayer | null;
     prepare: (view: View, layer: GlLayer) => Prepared;
     /** The points at which this mark alone asks for the layer: 10,000 when left out. Marks add up by their shares. */

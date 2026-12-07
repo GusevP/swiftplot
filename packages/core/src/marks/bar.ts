@@ -1,5 +1,5 @@
 import { annotate } from '../labels.js';
-import { glLayer, rgba } from '../gl.js';
+import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
@@ -546,6 +546,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       };
     },
     gl: {
+      webgl,
       layer: glLayer,
       under: true,
       prepare(view, { gl }) {

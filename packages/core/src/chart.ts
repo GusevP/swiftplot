@@ -13,7 +13,6 @@ import type {
   Chart,
   Edge,
   Feature,
-  GlLayer,
   Hit,
   Hold,
   Hover,
@@ -28,6 +27,7 @@ import type {
   Room,
   Span,
   View,
+  Webgl,
 } from './types.js';
 
 export const NEAREST_PX = 20;
@@ -46,9 +46,6 @@ const LIGHT = new Set([
   'onHover',
   'focused',
 ]);
-
-// ponytail: measured crossover is somewhere between 10k and 100k points; tune per device if it matters.
-const GL_FROM = 10_000;
 
 const same = (a: object, b: object) => {
   const keys = Object.keys(a);
@@ -210,9 +207,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const axes = layer('div', 'inset:0');
   canvas.setAttribute('role', 'img');
   axes.ariaHidden = 'true';
-  let glCanvas: HTMLCanvasElement | undefined;
-  let gl: GlLayer | null | undefined;
-  let makeGl: NonNullable<Mark['gl']>['layer'] | undefined;
+  let layered: ReturnType<Webgl> | undefined;
 
   let W = -1;
   let H = -1;
@@ -307,8 +302,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let cache = new Map<Mark, { p: Prepared; gl: boolean }>();
   let flat: [Mark, Prepared][] = [];
   let onGl: [Mark, Prepared][] = [];
-  // What holds buffers on the layer: a mark keeps them while hidden or moved to the canvas, until released.
-  const placed = new Set<Mark>();
   let focused: string | null = null;
   let m: Margin = { top: 0, right: 0, bottom: 0, left: 0 };
   let above: Parameters<Internals['reserve']>[0] | undefined;
@@ -324,9 +317,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // Before any release: finishing a move may still need what release() frees.
     settle();
     cache.delete(k);
-    k.release?.(gl ?? null);
-    placed.delete(k);
+    free(k);
   };
+  const free = (k: Mark) => (layered ? layered.release(k) : k.release?.(null));
   let drawable = false;
 
   const fit = (c: HTMLCanvasElement) => {
@@ -348,7 +341,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     W = w;
     H = h;
     fit(canvas);
-    if (glCanvas) fit(glCanvas);
+    layered?.fit();
     return true;
   };
 
@@ -423,7 +416,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
   // calls this with no argument, which must undo neither.
   let shown = 1;
   let faded = 1;
-  let clipped = '';
   const uncover = (reveal = shown, opacity = faded) => {
     [shown, faded] = [reveal, opacity];
     const shape = reveal < 1 ? revealed(reveal) : undefined;
@@ -431,10 +423,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ? `polygon(${shape.map(([x, y]) => `${x}px ${y}px`).join()})`
       : `inset(${[m.top, m.right, m.bottom, m.left].map(side => `${Math.max(side - overhang(), 0)}px`).join(' ')})`;
     notes?.uncover(shape, reveal, opacity, css);
-    if (!glCanvas) return;
-    if (css !== clipped) glCanvas.style.clipPath = css;
-    glCanvas.style.opacity = opacity === 1 ? '' : String(opacity);
-    clipped = css;
+    layered?.uncover(shape, reveal, opacity, css);
   };
 
   // A column set is scanned at most once per list of marks, and only if its axis asks.
@@ -891,63 +880,22 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ].join();
   };
 
-  // The browser takes a context away when too many are open, so a lost layer gives its marks back to the canvas.
-  const dropLost = () => {
-    if (!gl?.gl.isContextLost()) return false;
-    for (const k of placed) k.release?.(gl);
-    placed.clear();
-    gl.destroy();
-    gl = null;
-    return true;
-  };
-  const onLost = () => {
-    if (dropLost() && drawable) {
-      prepare(false);
-      paint('size');
-    }
-  };
-
   const prepare = (viewChanged: boolean) => {
-    // A backdrop stays on the canvas: the WebGL layer is dimmed as one when a group is focused.
-    const make = makeGl ?? visible.find(k => k.gl && !k.backdrop)?.gl?.layer;
-    const on = visible.map(k => !!k.gl && !k.backdrop && k.gl.layer === make);
-    // The layer lies over the canvas, so a mark that belongs under those after it stays on the
-    // canvas unless they are all on the layer too. A backdrop is painted under both.
-    for (let at = visible.length - 1, clear = true; at >= 0; at--) {
-      if (visible[at]!.backdrop) continue;
-      if (visible[at]!.gl?.under && !clear) on[at] = false;
-      clear &&= on[at]!;
-    }
-    const layered = new Map<Mark, boolean>();
-    visible.forEach((k, i) => layered.has(k) || layered.set(k, on[i]!));
-    const onLayer = (k: Mark) => layered.get(k)!;
-    // ponytail: WebGL positions are 32-bit, a pixel off past ~4096x, so deeper zoom draws on the
-    // canvas; 64-bit positions in the shader (a high and a low float) would lift this ceiling.
-    const scales: [Resolved, Resolved][] = [
+    if (visible.some(k => k.gl && !k.gl.webgl)) throw new Error('Mark.gl needs webgl');
+    if (ctx !== blank)
+      layered ??= visible
+        .find(k => k.gl && !k.backdrop)
+        ?.gl!.webgl(layer, canvas, fit, () => {
+          if (drawable) {
+            prepare(false);
+            paint('size');
+          }
+        });
+    const on = layered?.choose(visible, [
       [xs, wholes.x],
       [ys, wholes.y],
-    ];
-    if (ys2) scales.push([ys2, wholes.y2!]);
-    const deep = scales.some(([s, whole]) => (whole.hi - whole.lo) / (s.hi - s.lo) > 4096);
-    // Each mark fills its own share of the threshold, so a mark may ask for the layer sooner or later.
-    let useGl =
-      !deep &&
-      ctx !== blank &&
-      visible.reduce((sum, k) => sum + (onLayer(k) ? k.points / (k.gl!.from ?? GL_FROM) : 0), 0) >= 1;
-    if (useGl && gl === undefined) {
-      makeGl = make!;
-      glCanvas = layer('canvas', 'left:0;top:0');
-      glCanvas.ariaHidden = 'true';
-      canvas.after(glCanvas);
-      fit(glCanvas);
-      clipped = '';
-      uncover();
-      gl = makeGl(glCanvas);
-      glCanvas.addEventListener('webglcontextlost', onLost);
-    }
-    dropLost();
-    useGl &&= !!gl;
-    if (glCanvas) glCanvas.style.display = useGl ? '' : 'none';
+      [ys2, wholes.y2],
+    ]);
 
     const old = cache;
     cache = new Map();
@@ -957,13 +905,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
     several = new Set(visible.map(k => k.group).filter(g => g !== undefined)).size > 1;
     let all = paired;
     for (const k of visible) {
-      const g = useGl && onLayer(k);
+      const g = !!on?.(k);
       let e = old.get(k);
       const changed = !e;
       if (!e || viewChanged || e.gl !== g) {
         const v = onAxis(k) === 'y2' ? view2 : view;
-        e = { p: g ? k.gl!.prepare(v, gl!) : k.prepare(v, replaced.get(k)), gl: g };
-        if (g) placed.add(k);
+        e = { p: g ? layered!.prepare(k, v) : k.prepare(v, replaced.get(k)), gl: g };
       }
       if (changed && e.p.morph && replaced.has(k)) morphs.push(e.p);
       else if (changed) all = false;
@@ -1057,7 +1004,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     grid();
     if (!reveal) return;
-    if (onGl.length && dropLost()) prepare(false);
+    if (onGl.length && layered!.drop()) prepare(false);
     // Each mark is cut to the plot area and its own overhang, so a bar beside a point keeps its edge.
     const cut = (k: Mark, draw: () => void) => {
       ctx.save();
@@ -1089,19 +1036,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
     }
-    if (!onGl.length) return notes?.ink();
-    gl!.clear();
-    // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
-    for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1, undefined, others);
-    if (others !== 1) gl!.fade(dim);
-    for (const [k, p] of onGl) {
-      if (k === only?.mark) p.paint(1, only.row, dim);
-      else if (isLit(k, lit)) p.paint(1);
-    }
-    for (const [k, p] of onGl) {
-      const rows = picked?.get(k);
-      if (rows) pick(k, p, rows);
-    }
+    if (onGl.length) layered!.paint(onGl, others, dim, only, k => isLit(k, lit), picked, pick);
     notes?.ink();
   };
 
@@ -1627,7 +1562,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const redensify = () => {
     dpr = win.devicePixelRatio;
     fit(canvas);
-    if (glCanvas) fit(glCanvas);
+    layered?.fit();
     watch();
     letGo();
     if (refresh(false, 'size')) sync();
@@ -1664,9 +1599,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     run(() => density?.removeEventListener('change', redensify));
     track();
     for (const f of features) run(() => f.destroy());
-    for (const k of new Set([...marks, ...declared.keys()])) run(() => k.release?.(gl ?? null));
-    run(() => glCanvas?.removeEventListener('webglcontextlost', onLost));
-    run(() => gl?.destroy());
+    for (const k of new Set([...marks, ...declared.keys()])) run(() => free(k));
+    run(() => layered?.destroy());
     root.remove();
     if (failed) throw failed.e;
   };

@@ -243,6 +243,52 @@ test('labels and rule lines are written, moved and cleared without a canvas', ()
   expect(seen).toEqual([]);
 });
 
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
+      const mock: any = new Proxy(function () {}, {
+        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+        apply: () => mock,
+        construct: () => mock,
+        set: () => true,
+      });
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+    },
+  ],
+] as const)(
+  'with %s, dots past the WebGL threshold are made, updated and destroyed, and a gl mark without webgl throws',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const many = (n: number) => {
+      const fill = new Float64Array(n);
+      return dots({
+        x: fill.map((_, i) => i),
+        y: fill.map((_, i) => i % 7),
+        r: fill.map(() => 2),
+        color: 'red',
+      });
+    };
+    const el = host();
+    const c = plot(el, { ...SIZE, marks: [many(30_000)] });
+    if (name === 'no canvas') expect(el.querySelectorAll('canvas')).toHaveLength(1);
+    c.update({ marks: [many(1)] });
+    c.update({ marks: [many(30_000)], width: 240 });
+    const old = many(30_000);
+    const { layer, prepare } = old.gl!;
+    expect(() => c.update({ marks: [{ ...old, gl: { layer, prepare } } as never] })).toThrow(
+      'Mark.gl needs webgl',
+    );
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
 test('a two-series line chart lists its series and shows its ticks', () => {
   const el = host();
   lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'] });

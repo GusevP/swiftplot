@@ -53,6 +53,7 @@ deepStrictEqual(
     'toBlob',
     'tooltip',
     'treemap',
+    'webgl',
     'whenSettled',
     'zone',
     'zoom',

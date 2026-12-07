@@ -317,6 +317,14 @@ const marks: Record<string, () => unknown> = {
       height: 100,
       marks: [{ ...dots({ x: [0], y: [0], r: [5], color: 'red' }), reach: () => [] } as never],
     }),
+  'Mark.gl needs webgl': () => {
+    const d = dots({ x: [0], y: [0], r: [5], color: 'red' });
+    return plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...d, gl: { layer: d.gl!.layer, prepare: d.gl!.prepare } } as never],
+    });
+  },
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,

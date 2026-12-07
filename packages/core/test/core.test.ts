@@ -48,6 +48,7 @@ import {
   toBlob,
   tooltip,
   treemap,
+  webgl,
   whenSettled,
   zone,
   zoom,
@@ -1327,7 +1328,7 @@ test('a mark with another WebGL layer than the chart uses stays on canvas', () =
     channels: { x: [], y: [] },
     places: [],
     prepare: () => (calls.push('canvas'), { paint() {} }),
-    gl: { layer: () => null, prepare: () => (calls.push('gl'), { paint() {} }) },
+    gl: { webgl, layer: () => null, prepare: () => (calls.push('gl'), { paint() {} }) },
   };
   plot(host(), { ...frame, marks: [pile(30_000), other] });
   expect(calls).toEqual(['canvas']);
@@ -1335,6 +1336,105 @@ test('a mark with another WebGL layer than the chart uses stays on canvas', () =
   const el = host();
   plot(el, { ...frame, marks: [pile(1), other] });
   expect(el.querySelectorAll('canvas')).toHaveLength(1);
+});
+
+test('a WebGL layer whose factory gives null is asked once, and its marks draw on the canvas through updates', () => {
+  let asked = 0;
+  const base = pile(30_000);
+  const mark: Mark = { ...base, gl: { ...base.gl!, layer: () => (asked++, null) } };
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [mark] });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('none');
+  expect(pixel(el, 50, 50)).toEqual([255, 0, 0, 255]);
+  chart.update({ marks: [{ ...mark }] });
+  chart.update({ width: 120 });
+  expect(asked).toBe(1);
+  expect(pixel(el, 60, 50)).toEqual([255, 0, 0, 255]);
+});
+
+test('a WebGL context lost and then restored leaves the marks on the canvas, and no layer is made again', async () => {
+  let made = 0;
+  const mark = wrapped(layer => (made++, layer));
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [mark] });
+  const { layer, lost, lose } = losing(el);
+  const ext = layer.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+  lose();
+  await lost;
+  ext.restoreContext();
+  await nextFrame();
+  chart.update({ marks: [{ ...mark }] });
+  chart.update({ width: 120 });
+  expect(made).toBe(1);
+  expect(layer.style.display).toBe('none');
+  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  expect(pixel(el, 60, 50)).toEqual([255, 0, 0, 255]);
+});
+
+test('a WebGL mark listed twice goes where its first listing puts it, under a canvas mark or on the layer', () => {
+  const base = pile(30_000, BLUE);
+  const under: Mark = { ...base, gl: { ...base.gl!, under: true } };
+  const el = host();
+  plot(el, { ...frame, marks: [under, flat(0.5), under] });
+  expect(el.querySelectorAll('canvas')).toHaveLength(1);
+  expect(pixel(el, 50, 50)).toEqual(BLUE_PIXEL);
+
+  const on = host();
+  plot(on, { ...frame, marks: [flat(0.5), under, under] });
+  expect(on.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(on, 50, 50, 1)).toEqual(BLUE_PIXEL);
+
+  const none = host();
+  plot(none, { ...frame, marks: [flat(0.5)] });
+  expect(none.querySelectorAll('canvas')).toHaveLength(1);
+});
+
+test('a mark on the WebGL layer answers a hit before a canvas mark listed after it, as it is drawn over it', () => {
+  let internals!: Internals;
+  const n = 30_000;
+  const el = host();
+  const fill = new Float64Array(n);
+  plot(el, {
+    ...frame,
+    marks: [
+      dots({
+        x: fill.map(() => 5),
+        y: fill.map(() => 0.5),
+        r: fill.map(() => 3),
+        color: RED,
+        label: 'layer',
+      }),
+      {
+        type: 'everywhere',
+        label: 'canvas',
+        color: BLUE,
+        options: {},
+        points: 1,
+        channels: { x: [], y: [] },
+        places: [],
+        prepare: () => ({ paint() {}, hit: (x, y) => ({ x, y, distance: 0, inside: true }) }),
+      },
+    ],
+    use: [c => ((internals = c), { destroy() {} })],
+  });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+  expect(internals.hit(50, 50, 20)?.mark.label).toBe('layer');
+  expect(internals.hit(20, 50, 20)?.mark.label).toBe('canvas');
+});
+
+test('a mark with gl but no gl.webgl, as written for 0.12, throws naming it, at mount, in update() and once shown', () => {
+  const old = (n: number, label?: string) => {
+    const base = pile(n);
+    return { ...base, label, gl: { layer: base.gl!.layer, prepare: base.gl!.prepare } } as never as Mark;
+  };
+  for (const n of [1, 30_000]) {
+    expect(() => plot(host(), { ...frame, marks: [old(n)] })).toThrow('Mark.gl needs webgl');
+    const chart = plot(host(), { ...frame, marks: [flat(0.5)] });
+    expect(() => chart.update({ marks: [old(n)] })).toThrow('Mark.gl needs webgl');
+    const hidden = plot(host(), { ...frame, hidden: ['old'], marks: [flat(0.5), old(n, 'old')] });
+    expect(() => hidden.update({ hidden: [] })).toThrow('Mark.gl needs webgl');
+  }
 });
 
 test('a point outside the plot area is not offered by the nearest tooltip', () => {

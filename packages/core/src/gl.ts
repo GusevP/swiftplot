@@ -1,5 +1,8 @@
 import { placed } from './color.js';
-import type { GlLayer } from './types.js';
+import type { GlLayer, Mark, Webgl } from './types.js';
+
+// ponytail: measured crossover is somewhere between 10k and 100k points; tune per device if it matters.
+const GL_FROM = 10_000;
 
 export function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   const p = gl.createProgram();
@@ -45,6 +48,99 @@ export function glLayer(canvas: HTMLCanvasElement): GlLayer | null {
     },
   };
 }
+
+/**
+ * Puts a chart's marks on one WebGL layer. The layer lies over the canvas: what is on it is painted after the canvas
+ * and hit before it, each list in the order of the marks. A mark with `gl` gives this as `gl.webgl`.
+ */
+export const webgl: Webgl = (layer, canvas, fit, lost) => {
+  let c: HTMLCanvasElement | undefined;
+  let gl: GlLayer | null | undefined;
+  let make: NonNullable<Mark['gl']>['layer'] | undefined;
+  let clipped = '';
+  // What holds buffers on the layer: a mark keeps them while hidden or moved to the canvas, until released.
+  const placed = new Set<Mark>();
+  // The browser takes a context away when too many are open, so a lost layer gives its marks back to the canvas.
+  const drop = () => {
+    if (!gl?.gl.isContextLost()) return false;
+    for (const k of placed) k.release?.(gl);
+    placed.clear();
+    gl.destroy();
+    gl = null;
+    return true;
+  };
+  const onLost = () => drop() && lost();
+  return {
+    choose(visible, scales) {
+      // A backdrop stays on the canvas: the layer is dimmed as one when a group is focused.
+      const m = make ?? visible.find(k => k.gl && !k.backdrop)?.gl!.layer;
+      const on = visible.map(k => !!k.gl && !k.backdrop && k.gl.layer === m);
+      // The layer lies over the canvas, so a mark that belongs under those after it stays on the
+      // canvas unless they are all on the layer too. A backdrop is painted under both.
+      for (let at = visible.length - 1, clear = true; at >= 0; at--) {
+        if (visible[at]!.backdrop) continue;
+        if (visible[at]!.gl?.under && !clear) on[at] = false;
+        clear &&= on[at]!;
+      }
+      const layered = new Map<Mark, boolean>();
+      visible.forEach((k, i) => layered.has(k) || layered.set(k, on[i]!));
+      // ponytail: WebGL positions are 32-bit, a pixel off past ~4096x, so deeper zoom draws on the
+      // canvas; 64-bit positions in the shader (a high and a low float) would lift this ceiling.
+      const deep = scales.some(([s, whole]) => s && (whole!.hi - whole!.lo) / (s.hi - s.lo) > 4096);
+      // Each mark fills its own share of the threshold, so a mark may ask for the layer sooner or later.
+      let use =
+        !deep &&
+        visible.reduce((sum, k) => sum + (layered.get(k) ? k.points / (k.gl!.from ?? GL_FROM) : 0), 0) >= 1;
+      if (use && gl === undefined) {
+        make = m!;
+        c = layer('canvas', 'left:0;top:0');
+        c.ariaHidden = 'true';
+        canvas.after(c);
+        fit(c);
+        gl = make(c);
+        c.addEventListener('webglcontextlost', onLost);
+      }
+      drop();
+      use &&= !!gl;
+      if (c) c.style.display = use ? '' : 'none';
+      return k => use && layered.get(k)!;
+    },
+    prepare(k, view) {
+      placed.add(k);
+      return k.gl!.prepare(view, gl!);
+    },
+    release(k) {
+      k.release?.(gl ?? null);
+      placed.delete(k);
+    },
+    drop,
+    paint(list, others, dim, only, lit, picked, pick) {
+      gl!.clear();
+      // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
+      for (const [k, p] of list) if (k !== only?.mark && !lit(k)) p.paint(1, undefined, others);
+      if (others !== 1) gl!.fade(dim);
+      for (const [k, p] of list) {
+        if (k === only?.mark) p.paint(1, only.row, dim);
+        else if (lit(k)) p.paint(1);
+      }
+      for (const [k, p] of list) {
+        const rows = picked?.get(k);
+        if (rows) pick(k, p, rows);
+      }
+    },
+    uncover(_, __, opacity, css) {
+      if (!c) return;
+      if (css !== clipped) c.style.clipPath = css;
+      c.style.opacity = opacity === 1 ? '' : String(opacity);
+      clipped = css;
+    },
+    fit: () => c && fit(c),
+    destroy() {
+      c?.removeEventListener('webglcontextlost', onLost);
+      gl?.destroy();
+    },
+  };
+};
 
 /** A colour for addColorStop, which takes no CSS variable or `light-dark()`. */
 export function stop(ctx: CanvasRenderingContext2D, color: string) {

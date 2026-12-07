@@ -1,4 +1,4 @@
-import { glLayer, program, rgba } from '../gl.js';
+import { glLayer, program, rgba, webgl } from '../gl.js';
 import type { Col, DotShape, GlLayer, Mark, Prepared, Reach, Resolved, Span, View } from '../types.js';
 import { base, corners, GLYPHS } from './common.js';
 import { solve } from './reach.js';
@@ -298,7 +298,7 @@ export function dots(o: DotsOptions): Mark {
         ...answers(view),
       };
     },
-    gl: o.ring ? undefined : { layer: glLayer, from: GL_FROM, prepare: prepareGl },
+    gl: o.ring ? undefined : { webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
     release(layer) {
       const buffer = layer && buffers.get(layer.gl);
       if (!buffer) return;
