@@ -42,6 +42,7 @@ const LIGHT = new Set([
   'onPointerChange',
   'onViewChange',
   'onHiddenChange',
+  'onLayout',
   'onHover',
   'focused',
 ]);
@@ -1133,8 +1134,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
         axes: bare(o)
           ? []
           : keys().map(k => {
-              const [s, v] = k === 'x' ? [xs, view] : k === 'y' ? [ys, view] : [ys2!, view2];
-              return k === 'x' ? [k, axisOf(o, k), s, v.ox, v.kx] : [k, axisOf(o, k), s, v.oy, -v.ky];
+              const v = k === 'y2' ? view2 : view;
+              return [
+                k,
+                axisOf(o, k),
+                k === 'x' ? xs : k === 'y' ? ys : ys2!,
+                k === 'x' ? v.ox : v.oy,
+                k === 'x' ? v.kx : -v.ky,
+              ];
             }),
       },
     onPaint(p) {

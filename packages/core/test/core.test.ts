@@ -14994,17 +14994,21 @@ test('onLayout does not fire for what leaves the geometry alone', () => {
   expect(onLayout).toHaveBeenCalledTimes(1);
 });
 
-test('onLayout given as an option throws at plot() and at update(), naming the feature; undefined is let through', () => {
+test('onLayout given as an option throws at plot() and at update(), naming the feature; undefined is let through and lets no gesture go', () => {
   const message = 'plot: onLayout is a feature: use: [onLayout(cb)]';
   const given = { onLayout: vi.fn() } as Partial<Options>;
   expect(() => plot(host(), { ...frame, marks: [], ...given })).toThrow(message);
-  const { chart, onLayout } = laidOut();
+  const letGo = vi.fn();
+  const { chart, onLayout } = laidOut({ use: [() => ({ letGo, destroy() {} })] });
   onLayout.mockClear();
   expect(() => chart.update({ width: 200, ...given })).toThrow(message);
   expect(onLayout).not.toHaveBeenCalled();
   expect((given as { onLayout: () => void }).onLayout).not.toHaveBeenCalled();
   expect(() => plot(host(), { ...frame, marks: [], onLayout: undefined } as Options)).not.toThrow();
+  letGo.mockClear();
   chart.update({ onLayout: undefined } as Partial<Options>);
+  chart.update({ onLayout: undefined, onHover: undefined } as Partial<Options>);
+  expect(letGo).not.toHaveBeenCalled();
   chart.update({ width: 200 });
   expect(onLayout).toHaveBeenCalledTimes(1);
 });
