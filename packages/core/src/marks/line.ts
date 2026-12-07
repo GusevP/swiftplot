@@ -26,7 +26,7 @@ export type LineOptions = Common & {
   join?: boolean;
   /**
    * Dashes the line, or draws it solid up to an x and dashed past it: `dashed([6, 6], { fromX })` from 'swiftplot'.
-   * Throws when a list, or anything else `dashed()` did not make.
+   * Throws when a list, or any other value with no `stroke` as `dashed()` makes.
    */
   dash?: Dash;
   /**

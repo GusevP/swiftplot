@@ -40,9 +40,10 @@ function stroke(this: Dash, { ctx, dpr, ox, kx }: View, path: Path2D) {
  * solid where x is below it and dashed where it is above, on a reversed axis too. Throws when the list is not a list,
  * empty, negative or all 0, or `fromX` is not finite.
  */
-export function dashed(dash: number[] = DASH, { fromX }: { fromX?: number } = {}): Dash {
-  if (!(Array.isArray(dash) && dash.every(d => Number.isFinite(d) && d >= 0) && dash.some(d => d > 0)))
+export function dashed(list: number[] = DASH, { fromX }: { fromX?: number } = {}): Dash {
+  if (!(Array.isArray(list) && list.every(d => Number.isFinite(d) && d >= 0) && list.some(d => d > 0)))
     throw new RangeError('dash takes lengths of 0 or more, not all 0');
   if (fromX !== undefined && !Number.isFinite(fromX)) throw new RangeError('dashFrom takes a finite x');
+  const dash = [...list];
   return { dash, fromX, ...(fromX === undefined && { swatch: { dash } }), stroke };
 }

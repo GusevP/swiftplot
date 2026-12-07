@@ -2738,6 +2738,21 @@ test('dashed() is [6, 6] when left out, and takes a fromX of undefined as none, 
   expect(() => dashed([4, 4], { fromX: null as never })).toThrow('dashFrom takes a finite x');
 });
 
+test('each dashed() has its own list, so changing one leaves the others', () => {
+  const list = [4, 4];
+  const given = dashed(list);
+  const [a, b] = [dashed(), dashed(undefined, { fromX: 5 })];
+  a.dash.fill(0);
+  a.swatch!.dash!.fill(0);
+  list.fill(0);
+  expect([given.dash, b.dash, dashed().dash, dashed().swatch!.dash]).toEqual([
+    [4, 4],
+    [6, 6],
+    [6, 6],
+    [6, 6],
+  ]);
+});
+
 test('a value missing from an area, or from either of its bounds, leaves it empty there', () => {
   for (const curve of CURVES) {
     for (const o of [
