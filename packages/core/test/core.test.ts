@@ -15934,6 +15934,26 @@ test('two of each pointer feature both fire, in the order of use, and a destroy(
   chart.destroy();
 });
 
+test('a pointer event during destroy(), or on the root put back after it, reaches no pointer feature', () => {
+  const ways = [
+    [onHoverOf, hover],
+    [onClickOf, click],
+    [onPointerChangeOf, hover],
+  ] as [(cb: () => void) => Feature, typeof hover][];
+  for (const [feature, act] of ways) {
+    const cb = vi.fn();
+    const made = pointed(
+      { use: [feature(cb), () => ({ destroy: () => act(made.el, 75, 60) })] },
+      { hover: false },
+    );
+    const root = made.el.firstElementChild!;
+    made.chart.destroy();
+    made.el.appendChild(root);
+    act(made.el, 75, 60);
+    expect(cb).not.toHaveBeenCalled();
+  }
+});
+
 test('an update() from the first of two onHover features reports the new hover to both, the second only that one', () => {
   const second = vi.fn<(hover: Hover | null) => void>();
   const { el, chart, onHover } = pointed({ use: [onHoverOf(second)] });

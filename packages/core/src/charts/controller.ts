@@ -279,9 +279,9 @@ export function create<P extends ControllerProps>(
   function change(next: P, r?: Read) {
     refuse(next, built);
     // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit,
-    // and onClick coming or going sets the cursor.
+    // onHover going forgets its last hover, and onClick coming or going sets the cursor.
     const asked = !props.onLayout && !!next.onLayout;
-    const hoverAsked = !props.onHover && !!next.onHover;
+    const hoverMoved = !props.onHover !== !next.onHover;
     const clickMoved = !props.onClick !== !next.onClick;
     let b = built;
     let t = themed;
@@ -349,7 +349,7 @@ export function create<P extends ControllerProps>(
       windowed = dest;
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
       if (asked) laid.again();
-      if (hoverAsked) hover.again();
+      if (hoverMoved) hover.again();
       if (clickMoved) click.again();
     };
     if (!live) uses ??= b.use();

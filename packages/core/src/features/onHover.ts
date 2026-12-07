@@ -1,3 +1,4 @@
+import { captures } from '../chart.js';
 import { copied, keep, sameData } from '../equal.js';
 import { NEAREST_PX, same } from '../shared.js';
 import type { Feature, Hit, Hover, Internals, Mark } from '../types.js';
@@ -45,7 +46,11 @@ const pointing = (chart: Internals): Pointing => {
   const had = charts.get(chart);
   if (had) return had;
   const { root } = chart;
-  const gone = () => !root.parentNode;
+  // The chart is registered only once plot() returns, and teardown marks it destroyed before it takes the root out.
+  const gone = () => {
+    const live = captures.get(root);
+    return live ? live(true) === undefined : !root.parentNode;
+  };
   const p: Pointing = { hovers: [], clicks: [], pointers: [], aim: () => aim() };
   charts.set(chart, p);
   const clicking = () => p.clicks.some(to => to());
