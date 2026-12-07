@@ -67,6 +67,7 @@ import type {
 } from '../src/index.js';
 import type { Annotate, GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
+import { glLayer } from '../src/gl.js';
 import { most } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
@@ -1338,21 +1339,37 @@ test('a mark with another WebGL layer than the chart uses stays on canvas', () =
   expect(el.querySelectorAll('canvas')).toHaveLength(1);
 });
 
-test('the layer is made by the factory of the mark whose webgl the chart took, not a later first mark', () => {
+test('the WebGL coordinator and its factory come from the first gl mark until a layer is asked for, then stay', () => {
   const calls: string[] = [];
-  const first = pile(1);
-  const later: Mark = {
-    ...pile(30_000),
-    prepare: () => (calls.push('canvas'), { paint() {} }),
-    gl: {
-      webgl,
-      layer: () => (calls.push('layer'), null),
-      prepare: () => (calls.push('gl'), { paint() {} }),
-    },
+  const other = (name: string, made: (canvas: HTMLCanvasElement) => GlLayer | null): Mark => {
+    const base = pile(30_000);
+    return {
+      ...base,
+      prepare: v => (calls.push(name + ' canvas'), base.prepare(v)),
+      gl: {
+        ...base.gl!,
+        webgl(...a) {
+          calls.push(name + ' webgl');
+          return webgl.apply(this, a);
+        },
+        layer: canvas => (calls.push(name + ' layer'), made(canvas)),
+      },
+    };
   };
-  const chart = plot(host(), { ...frame, marks: [first] });
-  chart.update({ marks: [later] });
-  expect(calls).toEqual(['canvas']);
+
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(1)] });
+  chart.update({ marks: [other('b', glLayer)] });
+  expect(calls).toEqual(['b webgl', 'b layer']);
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+  chart.update({ marks: [other('c', glLayer)] });
+  expect(calls).toEqual(['b webgl', 'b layer', 'c canvas']);
+
+  calls.length = 0;
+  const nulled = plot(host(), { ...frame, marks: [other('a', () => null)] });
+  nulled.update({ marks: [other('b', glLayer)] });
+  expect(calls).toEqual(['a webgl', 'a layer', 'a canvas', 'b canvas']);
 });
 
 test('a WebGL layer whose factory gives null is asked once, and its marks draw on the canvas through updates', () => {

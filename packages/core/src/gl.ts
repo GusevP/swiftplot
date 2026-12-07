@@ -71,7 +71,7 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
   };
   const onLost = () => drop() && lost();
   return {
-    choose(visible, scales) {
+    choose(visible, shown, wholes) {
       // A backdrop stays on the canvas: the layer is dimmed as one when a group is focused.
       const on = visible.map(k => !!k.gl && !k.backdrop && k.gl.layer === make);
       // The layer lies over the canvas, so a mark that belongs under those after it stays on the
@@ -85,7 +85,9 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
       visible.forEach((k, i) => layered.has(k) || layered.set(k, on[i]!));
       // ponytail: WebGL positions are 32-bit, a pixel off past ~4096x, so deeper zoom draws on the
       // canvas; 64-bit positions in the shader (a high and a low float) would lift this ceiling.
-      const deep = scales.some(([s, whole]) => s && (whole!.hi - whole!.lo) / (s.hi - s.lo) > 4096);
+      const deep = (['x', 'y', 'y2'] as const).some(
+        a => shown[a] && (wholes[a]!.hi - wholes[a]!.lo) / (shown[a]!.hi - shown[a]!.lo) > 4096,
+      );
       // Each mark fills its own share of the threshold, so a mark may ask for the layer sooner or later.
       let use =
         !deep &&
@@ -98,6 +100,7 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
         gl = make(c);
         c.addEventListener('webglcontextlost', onLost);
       }
+      if (gl === undefined) return;
       drop();
       use &&= !!gl;
       if (c) c.style.display = use ? '' : 'none';

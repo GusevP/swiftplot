@@ -891,11 +891,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
             paint('size');
           }
         });
-    const on = layered?.choose(visible, [
-      [xs, wholes.x],
-      [ys, wholes.y],
-      [ys2, wholes.y2],
-    ]);
+    const on = layered?.choose(visible, { x: xs, y: ys, y2: ys2 }, wholes);
+    layered = on && layered;
 
     const old = cache;
     cache = new Map();

@@ -135,8 +135,8 @@ export type GlLayer = {
 };
 
 /**
- * Puts a chart's marks on one WebGL layer, over its canvas. A mark with `gl` gives it as `gl.webgl`; the chart makes
- * one of the first such mark's and asks it, at each prepare, which marks the layer draws.
+ * Puts a chart's marks on one WebGL layer, over its canvas. A mark with `gl` gives it as `gl.webgl`; at each prepare
+ * the chart asks the first such mark's which marks the layer draws, and keeps that one once it has asked for a layer.
  */
 export type Webgl = (
   /** The mark's `gl`, whose `layer` makes the layer and picks the marks drawn on it. */
@@ -146,8 +146,15 @@ export type Webgl = (
   fit: (canvas: HTMLCanvasElement) => void,
   lost: () => void,
 ) => {
-  /** Which of the shown marks the layer draws now; the layer is made the first time any is. */
-  choose(visible: Mark[], scales: [Resolved | undefined, Resolved | undefined][]): (k: Mark) => boolean;
+  /**
+   * Which of the shown marks the layer draws now; the layer is made the first time any is. Undefined until then: the
+   * chart drops this coordinator and takes the next first shown mark's, so the coordinator and its factory stay a pair.
+   */
+  choose(
+    visible: Mark[],
+    shown: Record<'x' | 'y' | 'y2', Resolved | undefined>,
+    wholes: Partial<Record<'x' | 'y' | 'y2', Resolved>>,
+  ): ((k: Mark) => boolean) | undefined;
   prepare(k: Mark, view: View): Prepared;
   release(k: Mark): void;
   /** True when the browser took the context away: its marks are released and the chart prepares them again. */
