@@ -1,6 +1,7 @@
 import { glLayer, program, rgba } from '../gl.js';
-import type { Col, DotShape, GlLayer, Mark, Prepared, Resolved, View } from '../types.js';
-import { base, corners, GLYPHS, hull } from './common.js';
+import type { Col, DotShape, GlLayer, Mark, Prepared, Reach, Resolved, View } from '../types.js';
+import { base, corners, GLYPHS } from './common.js';
+import { solve } from './reach.js';
 import type { Common } from './common.js';
 import { Path } from '../blank.js';
 
@@ -71,10 +72,12 @@ export function dots(o: DotsOptions): Mark {
     ? (inner * Math.sin(half)) / Math.hypot(inner * Math.cos(half) - 1, inner * Math.sin(half))
     : 1;
   const buffers = new WeakMap<WebGL2RenderingContext, WebGLBuffer>();
-  let reach = 0;
-  for (let i = 0; i < n; i++) reach = Math.max(reach, r[i]!);
+  let widest = 0;
+  for (let i = 0; i < n; i++) widest = Math.max(widest, r[i]!);
   const rim = (o.ring ?? 0) / 2 / near;
-  const overhang = reach + rim;
+  const overhang = widest + rim;
+  // From the whole domains, which a window leaves as they are.
+  let reached: [string, Reach] | undefined;
   // Even-odd over the corners, as a star is not convex; (u, v) is from the middle in units of the grown radius.
   const inGlyph = (u: number, v: number) => {
     if (!unit) return true;
@@ -196,6 +199,8 @@ export function dots(o: DotsOptions): Mark {
     ...(unit && { swatch: { shape } }),
     overhang,
     reach(wx, wy) {
+      const ends = [wx.lo, wx.hi, wy.lo, wy.hi].join();
+      if (reached?.[0] === ends) return reached[1];
       const at = (v: number, { lo, hi }: Resolved) => (v - lo) / (hi - lo || 1);
       const [us, vs, hs] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
       for (let i = 0; i < n; i++) {
@@ -204,8 +209,29 @@ export function dots(o: DotsOptions): Mark {
         const v = (vs[i] = at(y[i]!, wy));
         hs[i] = r[i]! > 0 && half < Infinity && u >= 0 && u <= 1 && v >= 0 && v <= 1 ? half : 0;
       }
-      // An edge at the far end binds no margin on its own side, and on a hull it would hide those below it.
-      return [us, vs].flatMap(p => [hull(p, hs, u => u < 1), hull(p, hs, u => u > 0)]);
+      const kept: [string, ReturnType<Reach['edges']>][] = [];
+      const reach: Reach = {
+        solve,
+        edges(axis, near) {
+          const key = near.join();
+          const p = axis ? vs : us;
+          if (kept[axis]?.[0] !== key)
+            kept[axis] = [
+              key,
+              near.map(([a, b]) => {
+                const side: [number[], number[]] = [[], []];
+                for (let i = 0; i < n; i++)
+                  if (hs[i]! > a + p[i]! * (b - a)) {
+                    side[0].push(p[i]!);
+                    side[1].push(hs[i]!);
+                  }
+                return side;
+              }) as ReturnType<Reach['edges']>,
+            ];
+          return kept[axis][1];
+        },
+      };
+      return (reached = [ends, reach])[1];
     },
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, theme, left, top, width, height } = view;

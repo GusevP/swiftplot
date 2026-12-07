@@ -14,6 +14,7 @@ import type {
   Feature,
   GlLayer,
   Hit,
+  Hold,
   Hover,
   Internals,
   Layout,
@@ -68,17 +69,6 @@ const groupOf = (k: Mark) => k.group;
 const isLit = (k: Mark, lit: Lit | null) => !!lit && !k.backdrop && lit[1](k) === lit[0];
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
 
-/** The edge of a hull with the largest f, which along a hull rises and then falls. */
-export const most = (cs: Edge[], f: (c: Edge) => number) => {
-  let lo = 0;
-  let hi = cs.length - 1;
-  while (lo < hi) {
-    const i = (lo + hi) >> 1;
-    if (f(cs[i]!) < f(cs[i + 1]!)) lo = i + 1;
-    else hi = i;
-  }
-  return cs[lo];
-};
 type YKey = 'y' | 'y2';
 type Key = 'x' | YKey;
 type Window = { x?: Span; y?: Span; y2?: Span };
@@ -833,14 +823,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return (s.oy - v * s.ky) / dpr;
   };
 
-  // The dots' reach on x and on y, from the whole domain so that it holds still under a window.
-  let reaches: [unknown[], Edge[][][]] = [[], []];
-  const reached = () => {
-    const key = [visible, o.frame, ...[wholes.x, wholes.y, ys2 && wholes.y2].flatMap(w => [w?.lo, w?.hi])];
-    if (key.every((v, i) => v === reaches[0][i])) return reaches[1];
-    const hulls = visible.flatMap(k => (k.reach && !bare(o) ? [k.reach(wholes.x, wholes[onAxis(k)]!)] : []));
-    return (reaches = [key, [0, 1, 2, 3].map(i => hulls.map(h => h[i]!))])[1];
-  };
   const layout = () => {
     const [xLabel, yLabel] = [titleOf(o, 'x'), titleOf(o, 'y')];
     const [deg, sin, cos] = turn();
@@ -907,51 +889,44 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const q = (1 - b.u) * w - b.half;
       return [(a.u * q - b.u * p) / (a.u - b.u), ((1 - a.u) * q - (1 - b.u) * p) / (a.u - b.u)];
     };
-    // Dots bind as labels do, on both axes. A pass that binds one may cut another, so the passes repeat while a
-    // margin moves; what dots add stops at half the plot the other margins leave, which keeps a plot to draw.
-    const hold = (
-      w: number,
-      g: Span,
-      free: boolean[],
-      lows: Edge[][],
-      highs: Edge[][],
-      ls: Edge[] = [],
-      rs: Edge[] = [],
-    ): Span => {
+    const hold: Hold = (w, g, free, low, high, more) => {
       const [a0, b0] = g;
-      const pick = (cs: Edge[], hulls: Edge[][], f: (c: Edge) => number) =>
-        worst([...cs, ...hulls.flatMap(h => most(h, f) ?? [])], f);
+      const pick = (cs: Edge[], side: number, f: (c: Edge) => number) =>
+        worst([...cs, ...(more?.(side, f) ?? [])], f);
       // Dots up to Number.MAX_VALUE wide would overflow the sums below to Infinity and then NaN.
       const fit = (v: number) => Math.min(Math.max(v, -1e300), 1e300);
-      for (let pass = 0, was = ''; pass < (lows.length ? 8 : 1) && g.join() !== was; pass++) {
-        was = g.join();
-        let a = pick(ls, lows, c => leftOf(c, g[1], w));
-        if (free[0] && a) g[0] = fit(Math.max(g[0], leftOf(a, g[1], w)));
-        const b = pick(rs, highs, c => rightOf(c, g[0], w));
-        if (!free[1] || !b || b.u <= 0) continue;
+      let a = pick(low, 0, c => leftOf(c, g[1], w));
+      if (free[0] && a) g[0] = fit(Math.max(g[0], leftOf(a, g[1], w)));
+      const b = pick(high, 1, c => rightOf(c, g[0], w));
+      if (free[1] && b && b.u > 0) {
         g[1] = fit(Math.max(g[1], rightOf(b, g[0], w)));
-        a = pick(ls, lows, c => leftOf(c, g[1], w));
+        a = pick(low, 0, c => leftOf(c, g[1], w));
         if (free[0] && a && a.u < b.u && leftOf(a, g[1], w) > g[0]) g = both(a, b, w).map(fit) as Span;
       }
-      g = [Math.max(g[0], a0), Math.max(g[1], b0)];
-      const grown = g[0] - a0 + g[1] - b0;
-      const room = lows.length ? Math.max(0, w - a0 - b0) / 2 : Infinity;
-      return grown > room ? [a0 + room * ((g[0] - a0) / grown), b0 + room * ((g[1] - b0) / grown)] : g;
+      return [Math.max(g[0], a0), Math.max(g[1], b0)];
     };
     const ls = edges(deg ? wx.ticks : wx.ticks.slice(0, 1), -1);
     const rs = edges(deg ? wx.ticks : wx.ticks.slice(-1), 1);
     const free = [given.left === undefined, given.right === undefined];
-    const [xl, xh, yl, yh] = reached();
-    [m.left, m.right] = hold(W, hold(W, [m.left, m.right], free, [], [], ls, rs), free, xl!, xh!, ls, rs);
+    // From the whole domain, so that it holds still under a window.
+    const reach = bare(o)
+      ? []
+      : visible.flatMap(k => (k.reach ? [k.reach(wholes.x, wholes[onAxis(k)]!)] : []));
+    if (reach.some(r => !r.solve)) throw new Error('Mark.reach gives { edges, solve }');
+    const solve = reach[0]?.solve;
+    const lx = hold(W, [m.left, m.right], free, ls, rs);
+    [m.left, m.right] = solve ? solve(hold, reach, 0, W, lx, free, ls, rs) : hold(W, lx, free, ls, rs);
     if (given.top === undefined) m.top += visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0) * s;
     m.top += above?.(m.left, W - m.left - m.right) ?? 0;
-    [m.bottom, m.top] = hold(
-      H,
-      [m.bottom, m.top],
-      [given.bottom === undefined, given.top === undefined],
-      yl!,
-      yh!,
-    );
+    if (solve)
+      [m.bottom, m.top] = solve(
+        hold,
+        reach,
+        1,
+        H,
+        [m.bottom, m.top],
+        [given.bottom === undefined, given.top === undefined],
+      );
     const left = m.left * dpr;
     const top = m.top * dpr;
     const width = (W - m.left - m.right) * dpr;

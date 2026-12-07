@@ -199,11 +199,10 @@ export type Mark = {
    */
   overhang?: number;
   /**
-   * How far the mark's rows reach from their places, for the whole domains the axes give, as the upper hulls of
-   * their edges: on x those below u 1, those above u 0, then the same on y. The margins the chart sizes grow to keep
-   * them whole.
+   * How far the mark's rows reach from their places, for the whole domains the axes give: the margins the chart sizes
+   * grow to keep them whole. One that gives the hulls of 0.12 throws.
    */
-  reach?(x: Resolved, y: Resolved): Edge[][];
+  reach?(x: Resolved, y: Resolved): Reach;
   /** CSS pixels the mark writes above the plot at a 12px font, which a top margin the chart sizes makes room for at its own size. */
   above?: number;
   /** A reveal uncovers the chart downwards when a mark asks for it; otherwise from the left. */
@@ -281,6 +280,38 @@ export type Margin = { top: number; right: number; bottom: number; left: number 
 export type Span = [number, number];
 /** A thing at fraction u of an axis, 0 at its low end, that reaches half CSS pixels to either side of its place. */
 export type Edge = { u: number; half: number };
+/**
+ * One pass over the margins g at the two ends of an axis w CSS pixels long: each free side grows to keep whole the
+ * edge of `low` or `high`, or of what `more` gives for that side (0 low, 1 high), that needs the most of it.
+ */
+export type Hold = (
+  w: number,
+  g: Span,
+  free: boolean[],
+  low: Edge[],
+  high: Edge[],
+  more?: (side: number, f: (c: Edge) => number) => Edge[],
+) => Span;
+/** Sizes the margins g on x (axis 0) or y (1) from the tick text's edges `low` and `high` and what each reach gives. */
+export type Solve = (
+  hold: Hold,
+  reaches: Reach[],
+  axis: 0 | 1,
+  w: number,
+  g: Span,
+  free: boolean[],
+  low?: Edge[],
+  high?: Edge[],
+) => Span;
+/** What Mark.reach gives: the edges that may bind a margin, and the solver every mark of a chart shares. */
+export type Reach = {
+  /**
+   * On x (axis 0) or y (1), the edges for the low side and for the high, each as their u and half. `near` holds, for
+   * the low side and then the high, how far past its place an edge must reach at u 0 and at u 1 to be kept; 0s keep all.
+   */
+  edges(axis: 0 | 1, near: readonly Span[]): [low: [number[], number[]], high: [number[], number[]]];
+  solve: Solve;
+};
 
 /** The geometry of a chart, for an app drawing its own nodes over it; each change gives a new one, never mutated. Pixels are CSS pixels relative to the chart. */
 export type Layout = {

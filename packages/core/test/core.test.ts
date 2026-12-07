@@ -63,9 +63,9 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Prepared, Span } from '../src/types.js';
+import type { GlLayer, Margin, Prepared, Reach, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
-import { most } from '../src/chart.js';
+import { most } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
@@ -7566,7 +7566,7 @@ test("a dot at the domain's minimum beside a given left margin of 0 is cut on th
   expect(isRed(pixel(big.el, big.c.xPx(0) + 1, big.c.yPx(0.5) - 30))).toBe(true);
 });
 
-test('200,000 dots are read once per data change, and a pan visits a few edges of their hull per query', () => {
+test('200,000 dots are read once per data change, and a pan hands the solver only the few that can reach an edge', () => {
   const n = 200_000;
   const x = Float64Array.from({ length: n }, (_, i) => (10 * i) / (n - 1));
   const y = Float64Array.from({ length: n }, (_, i) => (i / (n - 1)) ** 3);
@@ -7576,22 +7576,23 @@ test('200,000 dots are read once per data change, and a pan visits a few edges o
     growing: Float64Array.from({ length: n }, (_, i) => 0.2 + 4 * Math.sqrt(i / (n - 1))),
   };
   for (const [name, r] of Object.entries(sizes)) {
-    const counted = { reads: 0, queries: 0, visits: 0 };
+    const counted = { reads: 0, handed: 0 };
     const mark = (sized = r) => {
       const k = dots({ x, y, r: sized, color: RED });
       const reach = k.reach!.bind(k);
+      const seen = new Set<Reach>();
       k.reach = (wx, wy) => {
-        counted.reads++;
-        return reach(wx, wy).map(
-          h =>
-            new Proxy(h, {
-              get(t, p, receiver) {
-                if (p === 'length') counted.queries++;
-                else if (typeof p === 'string' && /^\d+$/.test(p)) counted.visits++;
-                return Reflect.get(t, p, receiver) as unknown;
-              },
-            }),
-        ) as ReturnType<typeof reach>;
+        const got = reach(wx, wy);
+        if (!seen.has(got)) counted.reads++;
+        seen.add(got);
+        return {
+          ...got,
+          edges(axis, near) {
+            const sides = got.edges(axis, near);
+            counted.handed += sides[0][0].length + sides[1][0].length;
+            return sides;
+          },
+        };
       };
       return k;
     };
@@ -7601,7 +7602,7 @@ test('200,000 dots are read once per data change, and a pan visits a few edges o
     });
     expect(counted.reads, name).toBe(1);
     const lefts = new Set([c.margin().left]);
-    Object.assign(counted, { queries: 0, visits: 0 });
+    counted.handed = 0;
     for (const view of [
       [0, 1],
       [4, 6],
@@ -7612,11 +7613,231 @@ test('200,000 dots are read once per data change, and a pan visits a few edges o
     }
     expect(counted.reads, name).toBe(1);
     expect(lefts.size, name).toBeGreaterThan(1);
-    expect(counted.queries, name).toBeGreaterThan(0);
-    expect(counted.visits / counted.queries, name).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(n)) + 2);
+    expect(counted.handed, name).toBeLessThan(100);
     chart.update({ marks: [mark(r.map(v => v + 1))] });
     expect(counted.reads, name).toBe(2);
   }
+});
+
+const onBare = (options: Partial<Options>) =>
+  fitted({ x: bare([0, 10]), y: bare([0, 1]), ...options }).c.margin();
+const sortedDots = () => {
+  const x = Array.from({ length: 41 }, (_, i) => i / 4);
+  return { x, y: x.map(v => (v * 7) % 1), r: x.map((_, i) => 2 + ((i * 13) % 37)) };
+};
+const pinCases = (): [string, () => Margin][] => [
+  ['corner', () => onBare({ marks: [dots({ x: [0], y: [0], r: [40], color: RED })] })],
+  [
+    'ends',
+    () =>
+      onBare({
+        width: 200,
+        height: 150,
+        marks: [dots({ x: [0, 10], y: [0, 1], r: [130, 130], color: RED })],
+      }),
+  ],
+  ['sorted', () => onBare({ marks: [dots({ ...sortedDots(), color: RED })] })],
+  [
+    'unsorted',
+    () => {
+      const { x, y, r } = sortedDots();
+      const order = x.map((_, i) => (i * 17) % x.length);
+      return onBare({
+        marks: [
+          dots({ x: order.map(i => x[i]!), y: order.map(i => y[i]!), r: order.map(i => r[i]!), color: RED }),
+        ],
+      });
+    },
+  ],
+  [
+    'y2',
+    () =>
+      onBare({
+        y2: bare([0, 100]),
+        marks: [
+          dots({ x: [2], y: [0], r: [30], color: RED }),
+          dots({ x: [8, 9], y: [100, 0], r: [45, 20], color: RED, yAxis: 'y2' }),
+        ],
+      }),
+  ],
+  [
+    'opposite',
+    () =>
+      onBare({
+        marks: [
+          dots({ x: [0.5], y: [0.1], r: [50], color: RED }),
+          dots({ x: [9.8], y: [0.95], r: [35], color: BLUE }),
+        ],
+      }),
+  ],
+  [
+    'given after resize',
+    () => {
+      const { chart, c } = fitted({
+        x: bare([0, 10]),
+        y: bare([0, 1]),
+        margin: { left: 5 },
+        marks: [dots({ x: [0, 10, 5], y: [0.5, 0.5, 1], r: [60, 40, 25], color: RED })],
+      });
+      chart.update({ width: 240 });
+      return c.margin();
+    },
+  ],
+];
+// Margins 0.12.0 gave for each case, measured on it; the axes write no text, so they hold on every platform.
+const PINNED: Record<string, Margin> = {
+  corner: { top: 12, right: 16, bottom: 40, left: 40 },
+  ends: {
+    top: 41.765765765765764,
+    right: 58.130434782608695,
+    bottom: 52.234234234234236,
+    left: 56.869565217391305,
+  },
+  sorted: { top: 12, right: 21.405405405405418, bottom: 33, left: 14.810810810810812 },
+  unsorted: { top: 12, right: 21.405405405405418, bottom: 33, left: 14.810810810810812 },
+  y2: { top: 45, right: 14, bottom: 30, left: 14 },
+  opposite: { top: 22.42105263157896, right: 30.376344086021525, bottom: 26, left: 38.44086021505377 },
+  'given after resize': { top: 25, right: 40, bottom: 26, left: 5 },
+};
+const closeTo = (m: Margin, want: Margin, what: string) => {
+  for (const side of ['top', 'right', 'bottom', 'left'] as const)
+    expect(m[side], `${what} ${side}`).toBeCloseTo(want[side], 9);
+};
+// The same dots handing the solver every edge, as 0.12.0 did, and a count of what a reach hands it.
+const unfiltered = (k: Mark): Mark => ({
+  ...k,
+  reach(x, y) {
+    const got = k.reach!(x, y);
+    return {
+      ...got,
+      edges: axis =>
+        got.edges(axis, [
+          [0, 0],
+          [0, 0],
+        ]),
+    };
+  },
+});
+const counting = (k: Mark) => {
+  const handed: number[] = [];
+  const mark: Mark = {
+    ...k,
+    reach(x, y) {
+      const got = k.reach!(x, y);
+      return {
+        ...got,
+        edges(axis, near) {
+          const sides = got.edges(axis, near);
+          handed.push(sides[0][0].length + sides[1][0].length);
+          return sides;
+        },
+      };
+    },
+  };
+  return { mark, handed };
+};
+
+test('the margins dots take are those of 0.12.0, in a corner, past the cap, sorted or not, on y2, from two marks and given on one side', () => {
+  for (const [name, margins] of pinCases()) closeTo(margins(), PINNED[name]!, name);
+});
+
+test('dots against a turned x label take the margins every edge gives', () => {
+  const x = {
+    domain: [0, 10],
+    label: 'x',
+    rotate: -40,
+    format: (v: number) => `a long tick ${v}`,
+  } satisfies Axis;
+  const mark = dots({ x: [0.3, 1, 9.7], y: [0.2, 0.5, 0.9], r: [90, 70, 30], color: RED });
+  const margins = (k: Mark) => fitted({ x, marks: [k] }).c.margin();
+  const all = margins(unfiltered(mark));
+  expect(all.left).toBeGreaterThan(fitted({ x, marks: [] }).c.margin().left);
+  expect(margins(mark)).toEqual(all);
+});
+
+test('100,000 dots at random hand the solver fewer than 5,000 edges and take the margins every edge gives', () => {
+  let seed = 11;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const n = 100_000;
+  const column = (f: () => number) => Float64Array.from({ length: n }, f);
+  const mark = dots({
+    x: column(() => 10 * random()),
+    y: column(random),
+    r: column(() => 1 + 9 * random()),
+    color: RED,
+  });
+  const options = { width: 1060, height: 640, x: bare([0, 10]), y: bare([0, 1]) };
+  const { mark: counted, handed } = counting(mark);
+  const { c } = fitted({ ...options, marks: [counted] });
+  expect(1060 - c.margin().left - c.margin().right).toBeGreaterThan(1000);
+  expect(handed.length).toBeGreaterThan(0);
+  for (const h of handed) expect(h).toBeLessThan(5000);
+  expect(c.margin()).toEqual(fitted({ ...options, marks: [unfiltered(mark)] }).c.margin());
+});
+
+test('100,000 dots on one corner point are all handed to the solver and take the margins one dot takes', () => {
+  const n = 100_000;
+  const mark = dots({
+    x: new Float64Array(n),
+    y: new Float64Array(n),
+    r: new Float64Array(n).fill(40),
+    color: RED,
+  });
+  const { mark: counted, handed } = counting(mark);
+  closeTo(onBare({ marks: [counted] }), PINNED.corner!, 'corner');
+  expect(handed).toContain(n);
+});
+
+test('dots on WebGL take the margins they take on the canvas', () => {
+  const n = 20_004;
+  const [x, y, r] = [new Float64Array(n).fill(5), new Float64Array(n).fill(0.5), new Float64Array(n).fill(1)];
+  x.set([0, 10, 0.4, 9.9]);
+  y.set([0, 1, 0.95, 0.03]);
+  r.set([32, 20, 45, 38]);
+  const mark = dots({ x, y, r, color: RED });
+  const { el, c } = fitted({ x: bare([0, 10]), y: bare([0, 1]), marks: [mark] });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  const canvas = fitted({ x: bare([0, 10]), y: bare([0, 1]), marks: [{ ...mark, gl: undefined }] });
+  expect(canvas.el.querySelectorAll('canvas')).toHaveLength(1);
+  expect(c.margin()).toEqual(canvas.c.margin());
+});
+
+test('dots solve their margins again for new data, a resize and a hidden series, as every edge gives them', () => {
+  const a = dots({ x: [0, 10], y: [0, 1], r: [30, 20], color: RED, label: 'a' });
+  const b = dots({ x: [0.2, 9], y: [0.9, 0.1], r: [50, 60], color: BLUE, label: 'b' });
+  const both = (shown: Mark[]) => fitted({ x: bare([0, 10]), y: bare([0, 1]), marks: shown });
+  const { chart, c } = both([a]);
+  const steps: [Partial<Options>, () => Margin][] = [
+    [{ marks: [a, b] }, () => both([unfiltered(a), unfiltered(b)]).c.margin()],
+    [{ hidden: ['b'] }, () => both([unfiltered(a)]).c.margin()],
+    [
+      { hidden: [], width: 180 },
+      () => {
+        const wide = both([unfiltered(a), unfiltered(b)]);
+        wide.chart.update({ width: 180 });
+        return wide.c.margin();
+      },
+    ],
+  ];
+  for (const [update, want] of steps) {
+    const before = c.margin();
+    chart.update(update);
+    expect(c.margin(), JSON.stringify(update)).not.toEqual(before);
+    expect(c.margin(), JSON.stringify(update)).toEqual(want());
+  }
+});
+
+test('a mark whose reach gives the hulls of 0.12 throws naming the new contract, at mount, in update() and once shown', () => {
+  const old = {
+    ...dots({ x: [0], y: [0], r: [5], color: RED, label: 'old' }),
+    reach: () => [[], [], [], []],
+  } as unknown as Mark;
+  const message = 'Mark.reach gives { edges, solve }';
+  expect(() => fitted({ marks: [old] })).toThrow(message);
+  const { chart } = fitted({ marks: [] });
+  expect(() => chart.update({ marks: [old] })).toThrow(message);
+  const hidden = fitted({ hidden: ['old'], marks: [old] });
+  expect(() => hidden.chart.update({ hidden: [] })).toThrow(message);
 });
 
 test('the nearest tooltip takes the colour of the node it names', () => {

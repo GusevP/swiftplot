@@ -1,4 +1,5 @@
-import { plot, sankey } from 'swiftplot';
+// @vitest-environment jsdom
+import { dots, plot, sankey } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -310,6 +311,12 @@ const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', '
 const marks: Record<string, () => unknown> = {
   'strings, and there are': () =>
     sankey({ nodes: ['a', 'b'], source: [0], target: [1], value: [1], colors: [], text: ['a'] }),
+  'Mark.reach gives { edges, solve }': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...dots({ x: [0], y: [0], r: [5], color: 'red' }), reach: () => [] } as never],
+    }),
 };
 
 const names: Record<string, string> = {
