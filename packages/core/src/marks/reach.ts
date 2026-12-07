@@ -13,10 +13,11 @@ export const most = (cs: Edge[], f: (c: Edge) => number) => {
   return cs[lo];
 };
 
-const built = new WeakMap<number[][], Edge[]>();
-const hullOf = (s: number[][], keep: (u: number) => boolean) => {
-  let h = built.get(s);
-  if (!h) built.set(s, (h = hull(s[0]!, s[1]!, keep)));
+// One map a side: a reach may hand the same arrays to both, and the sides keep different ends.
+const built = [new WeakMap<number[][], Edge[]>(), new WeakMap<number[][], Edge[]>()];
+const hullOf = (s: number[][], side: 0 | 1) => {
+  let h = built[side]!.get(s);
+  if (!h) built[side]!.set(s, (h = hull(s[0]!, s[1]!, side ? u => u > 0 : u => u < 1)));
   return h;
 };
 
@@ -30,7 +31,7 @@ export const solve: Solve = (hold, reaches, axis, w, [a0, b0], free, low = [], h
     // An edge at the far end binds no margin on its own side, and on a hull it would hide those below it.
     const hulls = reaches.map(r => {
       const [l, h] = r.edges(axis, near);
-      return [hullOf(l, u => u < 1), hullOf(h, u => u > 0)];
+      return [hullOf(l, 0), hullOf(h, 1)];
     });
     let g: Span = [a0, b0];
     for (let pass = 0, was = ''; pass < 8 && g.join() !== was; pass++) {

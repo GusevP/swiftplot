@@ -7846,6 +7846,40 @@ test('dots solve their margins again for new data, a resize and a hidden series,
   }
 });
 
+test('a reach handing the same arrays to both sides, or to another side later, takes the margins fresh arrays give', () => {
+  const pairs: [number[], number[]][] = [
+    [[1], [40]],
+    [[0], [40]],
+    [
+      [0, 0.5, 1],
+      [40, 10, 30],
+    ],
+  ];
+  const giving = (
+    sides: (s: [number[], number[]]) => ReturnType<Reach['edges']>,
+    s: [number[], number[]],
+  ): Mark => {
+    const k = dots({ x: [5], y: [0.5], r: [0], color: RED });
+    return { ...k, reach: (x, y) => ({ ...k.reach!(x, y), edges: () => sides(s) }) };
+  };
+  const copy = (s: [number[], number[]]) => [[...s[0]], [...s[1]]] as [number[], number[]];
+  const none: [number[], number[]] = [[], []];
+  const layouts: ((s: [number[], number[]]) => ReturnType<Reach['edges']>)[] = [
+    s => [s, s],
+    s => [s, none],
+    s => [none, s],
+  ];
+  const bare = fitted({ marks: [] }).c.margin();
+  for (const [i, s] of pairs.entries())
+    for (const [j, sides] of layouts.entries()) {
+      const fresh = fitted({ marks: [giving(t => sides(copy(t)), s)] }).c.margin();
+      expect(fitted({ marks: [giving(sides, s)] }).c.margin(), `${i} ${j}`).toEqual(fresh);
+    }
+  const right = fitted({ marks: [giving(s => [s, s], pairs[0]!)] }).c.margin();
+  expect(right.right).toBeGreaterThan(bare.right);
+  expect(right.left).toBe(bare.left);
+});
+
 test('a mark whose reach gives the hulls of 0.12 throws naming the new contract, at mount, in update() and once shown', () => {
   const old = {
     ...dots({ x: [0], y: [0], r: [5], color: RED, label: 'old' }),
