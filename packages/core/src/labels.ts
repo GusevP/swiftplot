@@ -65,6 +65,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
   let clipped = '';
   return {
     write(labels, rules, view, W, H) {
+      if (!labels.length && !rules.length && noted + ruled === '[][]') return;
       const { dpr, font, theme } = view;
       if (notes) notes.style.color = theme.text;
       const kept: Box[] = [];
