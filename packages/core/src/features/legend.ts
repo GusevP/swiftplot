@@ -64,18 +64,27 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       const ramps: { label?: string; table: Uint32Array; lo: number; hi: number }[] = [];
       const listed = new Set<string>();
       const hidden = chart.hidden();
-      const drawn = (s: Swatch | undefined) => s && { ...s, outline: s.outline && chart.color(s.outline) };
+      const drawn = (s: Swatch | undefined) => {
+        const outline = s?.outline ?? (s?.fill === 'none' ? chart.theme().muted : undefined);
+        return s && { ...s, outline: outline && chart.color(outline) };
+      };
       chart.listed().forEach((k, at) => {
         const id = k.group ?? k.label;
         k.entries?.forEach((e, row) =>
-          entries.push({ ...e, color: chart.color(e.color), swatch: drawn(e.swatch), id, part: [at, row] }),
+          entries.push({
+            ...e,
+            color: chart.color(e.swatch?.fill ?? e.color),
+            swatch: drawn(e.swatch),
+            id,
+            part: [at, row],
+          }),
         );
         if (k.ramp && (id === undefined || !hidden.includes(id))) ramps.push({ label: k.label, ...k.ramp() });
         if (k.entries || k.ramp || k.label === undefined || id === undefined || listed.has(id)) return;
         listed.add(id);
         entries.push({
           label: k.label,
-          color: chart.color(k.color),
+          color: chart.color(k.swatch?.fill ?? k.color),
           swatch: drawn(k.swatch),
           id,
           group: k.group,

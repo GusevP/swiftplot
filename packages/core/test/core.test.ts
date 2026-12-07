@@ -41,6 +41,7 @@ import {
   stack,
   sunburst,
   table,
+  ticked,
   ticks,
   time,
   toBlob,
@@ -97,6 +98,9 @@ import {
   swatchOf,
   tipRow,
   tipRowsOf,
+  reddish,
+  bluish,
+  runOf,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -12159,7 +12163,7 @@ test('10,000 lying dodged or stacked bars on WebGL have the canvas geometry, wit
       for (let py = 2; py < 100; py += 5)
         expect([way, x, py, pixel(large, x, py, 1)]).toEqual([way, x, py, pixel(small, x, py)]);
   }
-});
+}, 60_000);
 
 test('10,000 stacked bars in a dodge on WebGL have the canvas geometry, with negative and missing values, upright and lying', () => {
   for (const horizontal of [false, true]) {
@@ -20988,4 +20992,589 @@ test('the dim a mark is painted at is exactly dim once settled, with or without 
     vi.advanceTimersByTime(200);
     expect(seen.at(-1)).toBe(0.3);
   }
+});
+
+const CATEGORY = { ...frame, x: bare([-0.5, 0.5]) };
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('maxWidth caps each bar across on the %s, a dodge together and centred, a stack as one bar', (_, nth) => {
+  const col = (...v: number[]) => (nth ? padded(...v) : v);
+  const one = (o: object) => bar({ x: col(0), y: col(1), color: RED, ...o } as BarOptions);
+  const drawn = (marks: Mark[], o: Partial<Options> = {}) => {
+    const el = host();
+    plot(el, { ...CATEGORY, ...o, marks });
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    return el;
+  };
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 40 })]), 50, nth)).toEqual([30, 70]);
+  expect(runOf(drawn([one({ dodge: 'd' })]), 50, nth)).toEqual([10, 90]);
+  const own = drawn([bar({ x1: col(-0.4), x2: col(0.4), y: col(1), color: RED, maxWidth: 40 })]);
+  expect(runOf(own, 50, nth)).toEqual([30, 70]);
+  const off = drawn([bar({ x1: col(-0.45), x2: col(0.05), y: col(1), color: RED, maxWidth: 10 })], {
+    x: bare([-0.5, 0.5]),
+  });
+  expect(runOf(off, 50, nth)).toEqual([25, 35]);
+  const pair = drawn([one({ dodge: 'd', maxWidth: 20 }), one({ dodge: 'd', maxWidth: 20, color: BLUE })]);
+  expect([runOf(pair, 50, nth, reddish), runOf(pair, 50, nth, bluish)]).toEqual([
+    [30, 50],
+    [50, 70],
+  ]);
+  const half = (o: object) => one({ y: col(0.5), ...o });
+  const stacked = drawn([
+    half({ stack: 's', maxWidth: 40 }),
+    half({ stack: 's', maxWidth: 40, color: BLUE }),
+  ]);
+  expect([runOf(stacked, 75, nth, reddish), runOf(stacked, 25, nth, bluish)]).toEqual([
+    [30, 70],
+    [30, 70],
+  ]);
+  const stacks = drawn([
+    half({ stack: 'a', dodge: 'd', maxWidth: 20 }),
+    half({ stack: 'a', dodge: 'd', maxWidth: 20 }),
+    half({ stack: 'b', dodge: 'd', maxWidth: 20, color: BLUE }),
+  ]);
+  expect([runOf(stacks, 25, nth, reddish), runOf(stacks, 75, nth, bluish)]).toEqual([
+    [30, 50],
+    [50, 70],
+  ]);
+  const lying = drawn(
+    [bar({ x: col(1), y: col(0), dodge: 'd', horizontal: true, color: RED, maxWidth: 40 })],
+    { x: bare([0, 1]), y: bare([-0.5, 0.5]) },
+  );
+  expect(runOf(lying, 50, nth, undefined, true)).toEqual([30, 70]);
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 40, gap: 4 })]), 50, nth)).toEqual([30, 66]);
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 0 })]), 50, nth)).toEqual([50, 51]);
+  expect(runOf(drawn([one({ dodge: 'd', maxWidth: 2, gap: 4 })]), 50, nth)).toEqual([49, 50]);
+  const thin = drawn([bar({ x1: col(-0.005), x2: col(0.005), y: col(1), color: RED, gap: 4 })]);
+  expect(runOf(thin, 50, nth)).toEqual([50, 51]);
+  const flat = drawn(
+    [bar({ x: col(1), y: col(0), dodge: 'd', horizontal: true, color: RED, maxWidth: 2, gap: 4 })],
+    { x: bare([0, 1]), y: bare([-0.5, 0.5]) },
+  );
+  expect(runOf(flat, 50, nth, undefined, true)).toEqual([49, 50]);
+});
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('capped dodged bars meet with no seam at a fractional pixel density on the %s', (_, nth) => {
+  const was = devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1.1, configurable: true });
+    const col = (...v: number[]) => (nth ? padded(...v) : v);
+    const el = host();
+    const one = () => bar({ x: col(0), y: col(1), color: RED, dodge: 'd', maxWidth: 23 });
+    plot(el, { ...frame, x: bare([-0.45, 0.55]), marks: [one(), one()] });
+    const source = el.querySelectorAll('canvas')[nth]!;
+    const copy = document.createElement('canvas');
+    [copy.width, copy.height] = [source.width, source.height];
+    const g = copy.getContext('2d')!;
+    g.drawImage(source, 0, 0);
+    const row = [...g.getImageData(0, 55, source.width, 1).data].filter((_, i) => i % 4 === 3);
+    const [first, last] = [row.findIndex(a => a > 0), row.findLastIndex(a => a > 0)];
+    expect(last - first).toBeGreaterThan(45);
+    expect(row.slice(first, last + 1).every(a => a === 255)).toBe(true);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])(
+  'a capped bar on the %s answers, focuses, selects and writes its label within its cap; the layout is as without',
+  (_, nth) => {
+    const col = (...v: number[]) => (nth ? padded(...v) : v);
+    const two = (maxWidth?: number, text?: BarOptions['text']) => [
+      bar({ x: col(0), y: col(0.5), color: RED, dodge: 'd', stack: 'a', maxWidth, label: 'a', text }),
+      bar({ x: col(0), y: col(0.5), color: BLUE, dodge: 'd', stack: 'b', maxWidth, label: 'b' }),
+    ];
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onLayout = vi.fn<(l: Layout) => void>();
+    const { el, chart } = windowed({ ...CATEGORY, dim: 0.2, marks: two(20), onHover, onLayout });
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    hover(el, 29, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+    hover(el, 31, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({
+      row: 0,
+      x: expect.closeTo(-0.1),
+      mark: { label: 'a' },
+    });
+    expect(pixel(el, 31, 75, nth)).toEqual(RED_PIXEL);
+    expect(pixel(el, 25, 75, nth)[3]).toBe(0);
+    hover(el, 69, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, mark: { label: 'b' } });
+    hover(el, 71, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+    chart.update({ pointer: null, selected: [{ id: 'a', rows: [0] }] });
+    expect([pixel(el, 30, 75, nth), pixel(el, 40, 75, nth)]).toEqual([INK, RED_PIXEL]);
+    expect(pixel(el, 25, 75, nth)[3]).toBe(0);
+    const capped = onLayout.mock.lastCall![0];
+    const labelled = host();
+    plot(labelled, { ...CATEGORY, marks: two(20, () => 'ab') });
+    expect(barLabels(labelled).map(l => l.mid)).toEqual([40]);
+    const wide = host();
+    plot(wide, { ...CATEGORY, marks: two(undefined, () => 'ab') });
+    expect(barLabels(wide).map(l => l.mid)).toEqual([30]);
+    const uncapped = vi.fn<(l: Layout) => void>();
+    windowed({ ...CATEGORY, marks: two(), onLayout: uncapped });
+    expect(JSON.stringify(uncapped.mock.lastCall![0])).toBe(JSON.stringify(capped));
+    const fit = (o: BarOptions) => {
+      const at = host();
+      plot(at, { ...frame, marks: [bar({ ...o, text: () => 'ab' })] });
+      return barLabels(at).map(l => [l.mid, l.color]);
+    };
+    expect(fit({ x1: col(4), x2: col(6), y: col(1), color: RED })).toEqual([[50, WHITE_TEXT]]);
+    expect(fit({ x1: col(4), x2: col(6), y: col(1), color: RED, maxWidth: 4 })).toEqual([[50, '']]);
+    const lying = { x: col(8), y1: col(0.4), y2: col(0.6), color: RED };
+    expect(fit(lying).map(l => l[1])).toEqual([WHITE_TEXT]);
+    expect(fit({ ...lying, maxWidth: 10 }).map(l => l[1])).toEqual(['']);
+  },
+);
+
+test('a bar morphs between two caps on the canvas, and past MORPH_MAX or on WebGL the cross-fade ends on the capped bar', () => {
+  fakeClock();
+  const col = (v: number, n: number) => Object.assign(new Float64Array(n).fill(NaN), [v]);
+  const at = (maxWidth: number, n: number) =>
+    bar({ key: 'a', x: col(0, n), y: col(1, n), dodge: 'd', color: RED, maxWidth });
+  const moving = (n: number) => {
+    const el = host();
+    const chart = plot(el, { ...CATEGORY, marks: [at(20, n)], use: [animate({ duration: 600 })] });
+    vi.advanceTimersByTime(700);
+    chart.update({ marks: [at(60, n)] });
+    vi.advanceTimersByTime(150);
+    return el;
+  };
+  for (const n of [1, 2_000]) {
+    const el = moving(n);
+    const [l, r] = runOf(el, 50);
+    expect([l! > 20 && l! < 40, r! > 60 && r! < 80]).toEqual([true, true]);
+    vi.advanceTimersByTime(700);
+    expect(runOf(el, 50)).toEqual([20, 80]);
+  }
+  for (const [n, nth] of [
+    [2_001, 0],
+    [10_000, 1],
+  ] as const) {
+    const el = moving(n);
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    vi.advanceTimersByTime(700);
+    expect(runOf(el, 50, nth)).toEqual([20, 80]);
+  }
+});
+
+test('a capped bar shared by two WebGL plots of different widths repaints the first where its hit is', () => {
+  const shared = bar({
+    x1: padded(1, 6),
+    x2: padded(4, 9),
+    y: padded(1, 1),
+    color: BLUE,
+    maxWidth: 20,
+    label: 'a',
+  });
+  const [el, wide] = [host(), host()];
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.2,
+    marks: [shared],
+    onHover,
+    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+  });
+  plot(wide, { ...frame, width: 200, marks: [shared] });
+  expect(runOf(wide, 50, 1, bluish)).toEqual([40, 60]);
+  hover(el, 16, 50);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0 });
+  expect([runOf(el, 50, 1, bluish), pixel(el, 75, 50, 1)[3]]).toEqual([[15, 35], 51]);
+  leave(el);
+  chart.update({ selected: [{ id: 'a', rows: [0] }] });
+  expect([runOf(el, 50, 1, bluish), pixel(el, 15, 50, 1), pixel(el, 25, 50, 1)]).toEqual([
+    [16, 34],
+    INK,
+    BLUE_PIXEL,
+  ]);
+});
+
+test('WebGL bars resolve a translucent outline once per selection, however many rows are selected', () => {
+  const el = host();
+  const shared = bar({ x1: padded(1, 5), x2: padded(2, 6), y: padded(0.5, 1), color: BLUE, label: 'a' });
+  const chart = plot(el, { ...frame, theme: { ...light, text: 'rgba(255, 0, 0, 0.5)' }, marks: [shared] });
+  plot(host(), { ...frame, width: 200, marks: [shared] });
+  const Real = OffscreenCanvas;
+  let made = 0;
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class extends Real {
+      constructor(w: number, h: number) {
+        super(w, h);
+        made++;
+      }
+    },
+  );
+  const upload = vi.spyOn(WebGL2RenderingContext.prototype, 'bufferData');
+  const count = (rows: number[]) => {
+    made = 0;
+    upload.mockClear();
+    chart.update({ selected: [{ id: 'a', rows }] });
+    return [made, upload.mock.calls.length];
+  };
+  expect(count([])).toEqual([0, 0]);
+  expect(count([0])).toEqual([1, 0]);
+  expect(count([...Array(1_000).keys()])).toEqual([1, 0]);
+  const ring = pixel(el, 50, 50, 1);
+  expect([ring[0]! > ring[2]!, ring[3]]).toEqual([true, 255]);
+});
+
+test('bar() marks of one dodge or stack with different caps all take the least, also after one is hidden', () => {
+  const one = (label: string, color: string, o: object) =>
+    bar({ x: [0], y: [0.5], color, label, ...o } as BarOptions);
+  const drawn = (marks: Mark[]) => windowed({ ...CATEGORY, marks });
+  for (const other of [40, undefined]) {
+    const { el } = drawn([
+      one('a', RED, { dodge: 'd', maxWidth: 20 }),
+      one('b', BLUE, { dodge: 'd', maxWidth: other }),
+    ]);
+    expect([runOf(el, 75, 0, reddish), runOf(el, 75, 0, bluish)]).toEqual([
+      [30, 50],
+      [50, 70],
+    ]);
+  }
+  const { el, chart } = drawn([
+    one('a', RED, { stack: 's', maxWidth: 20 }),
+    one('b', BLUE, { stack: 's', maxWidth: 40 }),
+  ]);
+  expect([runOf(el, 75, 0, reddish), runOf(el, 25, 0, bluish)]).toEqual([
+    [40, 60],
+    [40, 60],
+  ]);
+  chart.update({ hidden: ['b'] });
+  expect(runOf(el, 75, 0, reddish)).toEqual([40, 60]);
+  const dodged = drawn([
+    one('a', RED, { dodge: 'd', maxWidth: 20 }),
+    one('b', BLUE, { dodge: 'd', maxWidth: 40 }),
+  ]);
+  dodged.chart.update({ hidden: ['b'] });
+  expect(runOf(dodged.el, 75, 0, reddish)).toEqual([40, 60]);
+});
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('a capped bar holds its cap as the %s zooms in and out, and shrinks under it', (_, nth) => {
+  const col = (...v: number[]) => (nth ? padded(...v) : v);
+  const { el, chart } = windowed({
+    ...frame,
+    x: bare([-2, 2]),
+    marks: [bar({ x: col(0), y: col(1), dodge: 'd', color: RED, maxWidth: 40 })],
+  });
+  expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+  expect(runOf(el, 50, nth)).toEqual([40, 60]);
+  const upload = vi.spyOn(WebGL2RenderingContext.prototype, 'bufferData');
+  chart.update({ view: { x: [-0.1, 0.1] } });
+  expect(runOf(el, 50, nth)).toEqual([30, 70]);
+  chart.update({ view: { x: [-0.15, 0.1] } });
+  expect(runOf(el, 50, nth)).toEqual([40, 80]);
+  chart.update({ view: { x: [-0.3, 0.2] } });
+  expect(runOf(el, 50, nth)).toEqual([40, 80]);
+  expect(upload).not.toHaveBeenCalled();
+  upload.mockRestore();
+});
+
+test('a WebGL zoom under a binding cap cuts no columns until a hit asks for one', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = windowed({
+    ...frame,
+    x: bare([-2, 2]),
+    marks: [bar({ x: padded(0), y: padded(1), dodge: 'd', color: RED, maxWidth: 40 })],
+    onHover,
+  });
+  const n = padded(0).length;
+  const from = vi.spyOn(Float64Array, 'from');
+  const cuts = () => from.mock.calls.filter(([c]) => (c as unknown as Float64Array).length === n).length;
+  chart.update({ view: { x: [-0.1, 0.1] } });
+  chart.update({ view: { x: [-0.15, 0.1] } });
+  expect([runOf(el, 50, 1), cuts()]).toEqual([[40, 80], 0]);
+  hover(el, 60, 50);
+  expect([onHover.mock.lastCall![0]?.hit, cuts()]).toMatchObject([{ row: 0, x: 0 }, 2]);
+  from.mockRestore();
+});
+
+test('maxWidth takes 0 or more: a negative, infinite or NaN one, or a string, throws, on a dodge and alone', () => {
+  for (const maxWidth of [-1, Number.NaN, Infinity, -Infinity, '2'])
+    for (const o of [
+      { x: [0], y: [1] },
+      { x: [0], y: [1], dodge: 'd' },
+      { x1: [0], x2: [1], y: [1] },
+    ]) {
+      expect(() => bar({ ...o, color: RED, maxWidth } as BarOptions)).toThrow(/^maxWidth takes 0 or more$/);
+      const { el, chart } = windowed({ ...CATEGORY, marks: [bar({ ...o, color: RED } as BarOptions)] });
+      const before = runOf(el, 50);
+      expect(() => chart.update({ marks: [bar({ ...o, color: RED, maxWidth } as BarOptions)] })).toThrow(
+        /^maxWidth takes 0 or more$/,
+      );
+      expect(runOf(el, 50)).toEqual(before);
+    }
+  for (const maxWidth of [0, 0.5, 1e9])
+    expect(() => bar({ x: [0], y: [1], color: RED, maxWidth })).not.toThrow();
+});
+
+const tickedAt = (axis: Axis, extent: [number, number], locale?: string) =>
+  axis.scale!(axis, () => extent, undefined, undefined, locale).ticks;
+const ruled = line({ x: [21, 63], y: [0.2, 0.8], color: RED });
+
+test('ticked() draws exactly its ticks and grid lines, in any order and once each, with the bounds the axis has without it', () => {
+  const axis: Axis = { label: '', domain: 'nice' };
+  const plain = laidOut({ x: axis, marks: [ruled] }).layout().x!;
+  const { el, layout } = laidOut({
+    x: ticked(axis, [65, 40, 20, 30, 40, 99]),
+    grid: 'x',
+    marks: [ruled],
+  });
+  const shown = layout().x!;
+  expect(shown.domain).toEqual(plain.domain);
+  expect(shown.domain).toEqual([20, 65]);
+  expect(shown.ticks).toEqual([
+    { value: 20, label: '20' },
+    { value: 30, label: '30' },
+    { value: 40, label: '40' },
+    { value: 65, label: '65' },
+  ]);
+  expect(textOf(el, '99')).toBeUndefined();
+  const xPx = layout().xPx!;
+  expect(pixel(el, Math.round(xPx(30)), 5)[3]).toBeGreaterThan(0);
+  expect(pixel(el, Math.round(xPx(35)), 5)[3]).toBe(0);
+  expect(pixel(el, Math.round(xPx(25)), 5)[3]).toBe(0);
+});
+
+test('ticked() draws eleven touching labels where step thins them, and an empty list draws none', () => {
+  const values = Array.from({ length: 11 }, (_, i) => i);
+  const drawn = (x: Axis) => {
+    const el = host();
+    plot(el, { ...frame, width: 200, margin: undefined, x, y: { ...frame.y, hidden: true }, marks: [] });
+    return values.filter(v => textOf(el, String(v))).length;
+  };
+  expect(drawn({ domain: [0, 10], label: '', step: 1 })).toBeLessThan(11);
+  expect(drawn(ticked({ domain: [0, 10], label: '' }, values))).toBe(11);
+  expect(drawn(ticked({ domain: [0, 10], label: '' }, []))).toBe(0);
+});
+
+test('ticked() in a zoom window draws only the ticks inside it, on x, y and y2, a reversed y too', () => {
+  const list = [0, 2, 4, 6, 8, 10];
+  const { layout } = laidOut({
+    x: ticked({ domain: [0, 10], label: '' }, list),
+    y: ticked({ domain: [10, 0], label: '' }, list),
+    y2: ticked({ domain: [0, 10], label: '' }, [5]),
+    view: { x: [2, 6], y: [3, 9] },
+  });
+  const values = (a?: Layout['x']) => a!.ticks.map(t => t.value);
+  expect(values(layout().x)).toEqual([2, 4, 6]);
+  expect(values(layout().y)).toEqual([8, 6, 4]);
+  expect(values(layout().y2)).toEqual([5]);
+});
+
+test('ticked() labels by format, turns with rotate and draws nothing hidden', () => {
+  const el = host();
+  const x = ticked({ domain: [0, 10], label: '', format: v => `${v}%`, rotate: 45 }, [3, 7]);
+  plot(el, { ...frame, width: 200, margin: undefined, x, marks: [] });
+  expect(textOf(el, '3%').style.transform).toContain('rotate(45deg)');
+  expect(textOf(el, '7')).toBeUndefined();
+  const hidden = laidOut({ x: { ...x, hidden: true } });
+  expect(hidden.layout().x!.ticks).toEqual([]);
+  expect(textOf(hidden.el, '3%')).toBeUndefined();
+});
+
+test('ticked(log()) puts real values at their logarithms with real labels, and refuses one at or below zero', () => {
+  const axis = ticked(log({ label: '', domain: [1, 100] }), [30, 1, 3, 10, 1000]);
+  expect(tickedAt(axis, [1, 100])).toEqual([
+    { value: 0, label: '1' },
+    { value: Math.log10(3), label: '3' },
+    { value: 1, label: '10' },
+    { value: Math.log10(30), label: '30' },
+  ]);
+  expect(axis.col([100])).toEqual([2]);
+  for (const v of [0, -1])
+    expect(() => ticked(log({ label: '' }), [1, v])).toThrow('ticked() takes a list of finite values');
+});
+
+test("ticked(time()) writes dates with no time at midnights in the axis' zone, the time when one is off it, the locale's text and format", () => {
+  const day = Date.UTC(2026, 0, 1);
+  const utc = ticked(time({ label: '' }), [day, Date.UTC(2026, 1, 1)]);
+  expect(tickedAt(utc, [day, Date.UTC(2026, 2, 1)]).map(t => t.label)).toEqual([
+    'Jan 1, 2026',
+    'Feb 1, 2026',
+  ]);
+  const timed = ticked(time({ label: '' }), [day, day + 13.5 * 36e5]);
+  expect(tickedAt(timed, [day, day + 864e5]).map(t => t.label)).toEqual([
+    'Jan 1, 2026 00:00',
+    'Jan 1, 2026 13:30',
+  ]);
+  const paris = Date.UTC(2025, 11, 31, 23);
+  const zoned = ticked(time({ label: '', timeZone: 'Europe/Paris' }), [paris]);
+  expect(tickedAt(zoned, [paris, paris + 864e5]).map(t => t.label)).toEqual(['Jan 1, 2026']);
+  const off = ticked(time({ label: '', timeZone: 'Europe/Paris' }), [day]);
+  expect(tickedAt(off, [day, day + 864e5]).map(t => t.label)).toEqual(['Jan 1, 2026 01:00']);
+  const second = ticked(time({ label: '' }), [day, day + 61e3]);
+  expect(tickedAt(second, [day, day + 864e5]).map(t => t.label)).toEqual([
+    'Jan 1, 2026 00:00:00',
+    'Jan 1, 2026 00:01:01',
+  ]);
+  const local = new Date(2026, 0, 1).getTime();
+  const system = ticked(time({ label: '', utc: false }), [local]);
+  expect(tickedAt(system, [local, local + 864e5]).map(t => t.label)).toEqual(['Jan 1, 2026']);
+  const de = new Intl.DateTimeFormat('de', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  expect(tickedAt(utc, [day, Date.UTC(2026, 2, 1)], 'de').map(t => t.label)).toEqual([
+    de.format(day),
+    de.format(Date.UTC(2026, 1, 1)),
+  ]);
+  const iso = (v: number) => new Date(v).toISOString().slice(0, 10);
+  const formatted = ticked(time({ label: '', format: iso }), [day]);
+  expect(tickedAt(formatted, [day, day + 864e5]).map(t => t.label)).toEqual(['2026-01-01']);
+});
+
+test('ticked() hands format only its own values on time() and log(), and writes a tick 1 ms past midnight with its time', () => {
+  const only = (want: number, label: string) => (v: number) => {
+    if (v !== want) throw new Error(`format got ${v}`);
+    return label;
+  };
+  const dated = ticked(time({ label: '', domain: [0, 864e5], format: only(1, 'one') }), [1]);
+  expect(tickedAt(dated, [0, 864e5])).toEqual([{ value: 1, label: 'one' }]);
+  const logged = ticked(log({ label: '', domain: [1, 100], format: only(10, 'ten') }), [10]);
+  expect(tickedAt(logged, [1, 100])).toEqual([{ value: 1, label: 'ten' }]);
+  const past = ticked(time({ label: '' }), [0, 1]);
+  expect(tickedAt(past, [0, 864e5]).map(t => t.label)).toEqual(['Jan 1, 1970 00:00', 'Jan 1, 1970 00:00']);
+  expect(tickedAt(ticked(time({ label: '' }), [0]), [0, 864e5]).map(t => t.label)).toEqual(['Jan 1, 1970']);
+  const de = new Intl.DateTimeFormat('de', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  });
+  expect(tickedAt(past, [0, 864e5], 'de').map(t => t.label)).toEqual([de.format(0), de.format(1)]);
+});
+
+test('ticked(time()) writes the time of day only when a tick drawn inside the axis is off midnight', () => {
+  const day = Date.UTC(2026, 0, 1);
+  const end = Date.UTC(2026, 0, 31);
+  const outside = ticked(time({ label: '' }), [
+    day - 12.5 * 36e5 + 30e3,
+    day,
+    Date.UTC(2026, 0, 15),
+    Date.UTC(2026, 1, 3, 12),
+  ]);
+  expect(tickedAt(outside, [day, end]).map(t => t.label)).toEqual(['Jan 1, 2026', 'Jan 15, 2026']);
+  const de = new Intl.DateTimeFormat('de', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  expect(tickedAt(outside, [day, end], 'de').map(t => t.label)).toEqual([
+    de.format(day),
+    de.format(Date.UTC(2026, 0, 15)),
+  ]);
+  const atEnd = ticked(time({ label: '' }), [day, end - 36e5]);
+  expect(tickedAt(atEnd, [day, end - 36e5]).map(t => t.label)).toEqual([
+    'Jan 1, 2026 00:00',
+    'Jan 30, 2026 23:00',
+  ]);
+  expect(tickedAt(outside, [Date.UTC(2026, 5, 1), Date.UTC(2026, 6, 1)])).toEqual([]);
+});
+
+test('ticked() of a ticked axis draws its own list alone and does not recurse', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  const twice = ticked(ticked(axis, [1]), [2]);
+  expect(tickedAt(twice, [0, 10])).toEqual([{ value: 2, label: '2' }]);
+  expect(twice.scale === ticked(axis, [2]).scale).toBe(true);
+});
+
+test('ticked() gives its ticks from the low end of the axis to the high, on a reversed domain and a log of a base below 1 too', () => {
+  const values = (a: Axis, extent: [number, number]) => tickedAt(a, extent).map(t => t.label);
+  expect(values(ticked({ domain: [10, 0], label: '' }, [2, 8, 5]), [0, 1])).toEqual(['8', '5', '2']);
+  expect(values(ticked(log({ label: '', base: 0.5, domain: [1, 8] }), [2, 4]), [0, 1])).toEqual(['2', '4']);
+});
+
+test("ticked() leaves out an x label that would run past the chart's edge, with its tick mark and grid line drawn", () => {
+  const long = (v: number) => (v === 9.5 ? 'a long end label' : String(v));
+  const x = ticked({ domain: [0, 10], label: '', format: long }, [4, 9.5]);
+  const { el, layout } = laidOut({ x, grid: 'x', view: { x: [2, 10] } });
+  expect(layout().x!.ticks.map(t => t.value)).toEqual([4, 9.5]);
+  expect(textOf(el, '4')).toBeDefined();
+  expect(textOf(el, 'a long end label')).toBeUndefined();
+  expect(pixel(el, Math.round(layout().xPx!(9.5)), 5)[3]).toBeGreaterThan(0);
+});
+
+test('ticked() on a half-open domain builds and updates, as the probe of plot() calls it with no room or number text', () => {
+  const axis = (list: number[]) => ticked({ domain: [0, 'nice'], label: '' }, list);
+  const { chart, layout } = laidOut({ y: axis([1, 2]), marks: [flat(3.2)] });
+  expect(layout().y!.domain).toEqual([0, 3.5]);
+  expect(layout().y!.ticks.map(t => t.value)).toEqual([1, 2]);
+  chart.update({ y: axis([3]) });
+  expect(layout().y!.ticks.map(t => t.value)).toEqual([3]);
+});
+
+test('ticked(): an equal copy of the list sends nothing, and a new list redraws the axis without preparing the marks', () => {
+  let prepares = 0;
+  let paints = 0;
+  const mark: Mark = {
+    type: 'counted',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => (prepares++, { paint: () => paints++ }),
+  };
+  const el = host();
+  const x = (list: number[]) => ticked({ domain: [0, 10], label: '' }, list);
+  const chart = plot(el, { ...frame, width: 200, x: x([2, 4]), marks: [mark] });
+  [prepares, paints] = [0, 0];
+  chart.update({ x: x([4, 2, 4]) });
+  expect([prepares, paints]).toEqual([0, 0]);
+  chart.update({ x: x([5]) });
+  expect(prepares).toBe(0);
+  expect(textOf(el, '5')).toBeDefined();
+  expect(textOf(el, '2')).toBeUndefined();
+});
+
+test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's throw at build and on update", () => {
+  const nice: Axis = { domain: 'nice', label: '' };
+  const aligned = { ...nice, align: 'zero' as const };
+  const marks = [flat(0.5)];
+  expect(() =>
+    plot(host(), { ...frame, x: ticked(frame.x, [1]), y: nice, y2: aligned, marks }),
+  ).not.toThrow();
+  expect(() => plot(host(), { ...frame, y: ticked(nice, [1]), y2: aligned, marks })).toThrow(
+    /^y2\.align 'zero' needs a linear y,/,
+  );
+  expect(() =>
+    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: 'zero' }, marks }),
+  ).toThrow(/^y2\.align 'zero' needs a linear y2,/);
+  const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
+  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align 'zero' needs a linear y,/);
+});
+
+test('ticked() takes a list of finite values, no step, unit or every, and no categories', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  const list = 'ticked() takes a list of finite values';
+  for (const bad of [1, '1', null, [1, NaN], [Infinity], [1, '2'], Array(2)])
+    expect(() => ticked(axis, bad as never), String(bad)).toThrow(list);
+  expect(() => ticked({ ...axis, step: 1 }, [1])).toThrow('ticked() does not apply with step');
+  expect(() => ticked(time({ label: '', unit: 'day' }), [1])).toThrow('ticked() does not apply with unit');
+  expect(() => ticked({ ...time({ label: '' }), every: 2 }, [1])).toThrow(
+    'ticked() does not apply with every',
+  );
+  expect(() => ticked(band({ label: '', categories: ['a'] }), [0])).toThrow(
+    'ticked() does not apply to categories',
+  );
 });

@@ -35,12 +35,20 @@
             "y": 2,
             "text": "goal",
             "dashed": true
+          },
+          {
+            "y2": 0,
+            "text": "even",
+            "color": "#888"
           }
         ],
         "zones": [
           {
             "x": ["2026-11-01", "2026-11-02"],
             "text": "launch"
+          },
+          {
+            "y2": [-1, 1]
           }
         ],
         "empty": "No data",
@@ -1026,6 +1034,53 @@
       }
     },
     {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "s": "p",
+            "v": 1,
+            "ink": "#2563eb"
+          },
+          {
+            "c": "a",
+            "s": "q",
+            "v": 2,
+            "ink": "#16a34a"
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "color": "ink"
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "s": "p",
+            "v": 1,
+            "ink": "#2563eb"
+          },
+          {
+            "c": "a",
+            "s": "q",
+            "v": 2,
+            "ink": "#16a34a"
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "series": "s",
+        "stack": true,
+        "color": "ink"
+      }
+    },
+    {
       "chart": "line",
       "props": {
         "data": [
@@ -1111,7 +1166,10 @@
             "value": 20
           }
         ],
-        "labels": { "visit": "Visit", "other_pay": "Other" }
+        "labels": {
+          "visit": "Visit",
+          "other_pay": "Other"
+        }
       }
     },
     {
@@ -1134,9 +1192,171 @@
           "unit": "day"
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "points": true
+      }
+    },
+    {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "stack": true,
+        "points": {
+          "r": 4
+        }
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 0,
+            "a": 1,
+            "b": 2
+          }
+        ],
+        "lines": "a",
+        "bars": "b",
+        "points": {
+          "r": 5,
+          "shape": "star"
+        }
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": 0.5
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 0,
+            "a": 1,
+            "b": 2
+          }
+        ],
+        "lines": "a",
+        "bars": "b",
+        "lineWidth": 2.5
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 0,
+            "b": 2
+          }
+        ],
+        "bars": "b",
+        "maxBarWidth": 0
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "day": "2026-11-01",
+            "api": 1
+          },
+          {
+            "day": "2026-11-03",
+            "api": 3
+          }
+        ],
+        "x": "day",
+        "y": "api",
+        "xAxis": {
+          "ticks": ["2026-11-02", 1762128000000]
+        },
+        "yAxis": {
+          "ticks": [1, 2.5]
+        }
+      }
+    },
+    {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2, 2, 5],
+        "xAxis": {
+          "ticks": [1, 3, 5]
+        },
+        "yAxis": {
+          "ticks": [1]
+        }
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 1,
+            "a": 1,
+            "b": 10
+          },
+          {
+            "x": 2,
+            "a": 2,
+            "b": 100
+          }
+        ],
+        "x": "x",
+        "lines": "a",
+        "y2Lines": "b",
+        "y2Axis": {
+          "scale": "log",
+          "ticks": [10, 30, 100]
+        }
+      }
     }
   ],
   "invalid": {
+    "a rule on y and y2": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "y2": "value",
+        "rules": [
+          {
+            "y": 1,
+            "y2": 1
+          }
+        ]
+      }
+    },
+    "a zone on x and y2": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "y2": "value",
+        "zones": [
+          {
+            "x": [0, 1],
+            "y2": [0, 1]
+          }
+        ]
+      }
+    },
     "tickWidth on a line": {
       "chart": "line",
       "props": {
@@ -1431,7 +1651,9 @@
             "value": 1
           }
         ],
-        "labels": { "a": 1 }
+        "labels": {
+          "a": 1
+        }
       }
     },
     "timeZone on a histogram": {
@@ -1440,6 +1662,128 @@
         "data": [1, 2],
         "xAxis": {
           "timeZone": "Europe/Paris"
+        }
+      }
+    },
+    "points on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "points": true
+      }
+    },
+    "points on a scatter": {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "points": true
+      }
+    },
+    "points with an unknown shape": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "points": {
+          "shape": "hexagon"
+        }
+      }
+    },
+    "lineWidth on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": 2
+      }
+    },
+    "lineWidth on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": 2
+      }
+    },
+    "lineWidth on a scatter": {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "lineWidth": 2
+      }
+    },
+    "lineWidth as a string": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "lineWidth": "2"
+      }
+    },
+    "maxBarWidth on a histogram": {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth on candlesticks": {
+      "chart": "candlestick",
+      "props": {
+        "data": [],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth on a box plot": {
+      "chart": "boxPlot",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": 40
+      }
+    },
+    "maxBarWidth as a string": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "maxBarWidth": "40"
+      }
+    },
+    "ticks on a heatmap axis": {
+      "chart": "heatmap",
+      "props": {
+        "data": [],
+        "xAxis": {
+          "ticks": [1]
+        }
+      }
+    },
+    "ticks on a box plot's categories": {
+      "chart": "boxPlot",
+      "props": {
+        "data": [1, 2],
+        "xAxis": {
+          "ticks": [1]
+        }
+      }
+    },
+    "text as y ticks": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "ticks": ["1"]
+        }
+      }
+    },
+    "ticks as one number": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "xAxis": {
+          "ticks": 1
         }
       }
     }

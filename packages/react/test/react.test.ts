@@ -17,11 +17,13 @@ import { renderToString } from 'react-dom/server';
 import {
   a11y,
   arcs,
+  bar,
   dark,
   dots,
   legend,
   light,
   line,
+  ticked,
   toBlob,
   whenSettled,
   zoom,
@@ -49,6 +51,7 @@ import {
   other,
   pixel,
   render,
+  runOf,
   texts,
   themeIn,
   twoFrames,
@@ -2050,3 +2053,22 @@ test('children of a pie receive the centre and radius of its circle, and a Plot 
   const flat = mount(h(Plot, { ...plotted, marks: dot(), children: circle }));
   expect(flat.el.querySelector('i')!.textContent).toBe('  ');
 });
+
+test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', () => {
+  const p = mount(
+    h(Plot, {
+      width: 100,
+      height: 100,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      x: ticked({ domain: [-0.5, 0.5], label: '' }, [-0.25, 0.25]),
+      y: { domain: [0, 1], label: '', hidden: true },
+      marks: [bar({ x1: [-0.4], x2: [0.4], y: [1], color: '#ff0000', maxWidth: 40 })],
+    }),
+  );
+  expect(runOf(p.el, 25)).toEqual([30, 70]);
+  expect(labelsIn(p.el)).toEqual(expect.arrayContaining(['-0.25', '0.25']));
+  expect(labelsIn(p.el)).not.toContain('0');
+});
+
+const labelsIn = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);

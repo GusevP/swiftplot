@@ -26,10 +26,16 @@ pnpm --filter swiftplot run test   # one package
 pnpm lint        # oxlint, type-aware
 pnpm format      # oxfmt
 pnpm format:check
-pnpm size        # bundle sizes into site/scripts/size/sizes.json, after pnpm build
+pnpm size        # bundle sizes into site/scripts/size/sizes.json and the plot-line budget, after pnpm build
 ```
 
 The site is the Astro project in `site/`. `pnpm --filter swiftplot-site dev` serves it while you edit; `pnpm --filter swiftplot-site build`, then `pnpm --filter swiftplot-site exec astro preview`, serves the build, with search. `pnpm test:smoke` needs that build in `site/dist` and the Chromium installed above, and starts the preview itself. The site's other commands are in [site/README.md](site/README.md).
+
+## The size of plot-line
+
+`plot-line` (gzip of `plot()` and `line()`) is a ratchet checked in CI, in bytes: a change may lower it, and then lowers the budget in the same commit; none may raise it. A new option is a key on a core type only when the code that reads it is imported; otherwise it ships as an import composing through an existing hook (`Axis.scale`, a mark, a feature in `use`). Where no hook fits, a general hook lands first, on its own, byte-neutral or paid for by bytes it removes itself. Only a correctness fix may raise the budget, approved by the owner, with the new number in the changelog.
+
+The budget is `site/scripts/size/budget.json`. `pnpm size` fails when `plot-line` measures more than it, naming both numbers, and lowers the file when it measures less: commit the lowered file, or CI fails on the diff. CI also fails when the commit's budget is higher than its base's (the pull request's base, the previous `main` on a push, `main` on a run by hand). Only the owner raises the number, by merging over that red step.
 
 ## Releasing
 

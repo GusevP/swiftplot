@@ -40,7 +40,7 @@ export type TimeOptions = {
   | { unit?: undefined; every?: undefined }
 );
 
-const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+export const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const S = 1e3;
 const MIN = 6e4;
 const H = 36e5;
@@ -70,7 +70,7 @@ const STEPS = [
   [1, 6, 182 * D],
 ] as const;
 
-const pad = (n: number) => String(n).padStart(2, '0');
+export const pad = (n: number) => String(n).padStart(2, '0');
 
 const CLOCK = { hour: 'numeric', minute: '2-digit' } as const;
 const DAY = { day: 'numeric', month: 'short' } as const;

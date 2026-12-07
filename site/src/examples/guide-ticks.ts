@@ -3,9 +3,12 @@ import { couriers, deliveries } from './data/deliveries';
 import { example } from './define';
 import { axis, col, mark, type Tree } from './tree';
 
+const minutes = axis('x', 'linear', { label: 'Minutes', domain: 'nice' });
+const listed = { ...minutes, ticks: [20, 30, 45, 60] };
+
 const tree = {
   frame: {
-    x: axis('x', 'linear', { label: 'Minutes', domain: 'nice' }),
+    x: minutes,
     y: axis('y', 'band', { label: '', categories: couriers }),
   },
   marks: [
@@ -34,6 +37,14 @@ export default example({
     rows: deliveries.map(({ courier, minutes }) => ({ at: couriers.indexOf(courier), minutes })),
   },
   switches: [
+    {
+      id: 'list',
+      label: 'Tick list',
+      target: 'x',
+      kind: 'boolean',
+      value: false,
+      puts: { on: listed, off: minutes },
+    },
     {
       id: 'size',
       label: 'Tick size',

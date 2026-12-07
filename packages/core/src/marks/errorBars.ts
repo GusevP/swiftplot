@@ -35,13 +35,21 @@ export type ErrorBarsOptions = Common & {
   );
 
 export function errorBars(o: ErrorBarsOptions): Mark {
+  return standing(o);
+}
+
+/** Error bars moved, in each view, as many units along as `place` says, such as onto bars that shrink under a cap. */
+export function standing(o: ErrorBarsOptions, place?: (view: View) => number): Mark {
   const { color, alpha = 1, width = 1, cap = 4, point, hitColor } = o;
   const upright = 'x' in o;
   // `at` is the position the bar stands on; `from` and `to` are its ends along the other axis.
   const [at, from, to] = upright ? [o.x, o.y1, o.y2] : [o.y, o.x1, o.x2];
   const rows = upright ? gpuRows(new WeakMap(), [at], [from, to]) : gpuRows(new WeakMap(), [from, to], [at]);
   const isWhole = (i: number) => Number.isFinite(at[i]) && Number.isFinite(from[i]) && Number.isFinite(to[i]);
-  const answers = ({ ox, kx, oy, ky, dpr, left, top, width: w, height: h }: View): Pick<Prepared, 'hit'> => ({
+  const answers = (
+    { ox, kx, oy, ky, dpr, left, top, width: w, height: h }: View,
+    moved: number,
+  ): Pick<Prepared, 'hit'> => ({
     hit(px, py, max) {
       const [x, y] = [px * dpr, py * dpr];
       if (x < left || x > left + w || y < top || y > top + h) return null;
@@ -57,7 +65,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
       let row = -1;
       for (let i = 0; i < at.length; i++) {
         if (!isWhole(i)) continue;
-        const s = (upright ? ox + at[i]! * kx : oy - at[i]! * ky) / dpr;
+        const s = (upright ? ox + (at[i]! + moved) * kx : oy - (at[i]! + moved) * ky) / dpr;
         const [a, b] = [along(from[i]!), along(to[i]!)];
         const capped = (e: number) => toShown(v, u, e, s - cap, s + cap, vs, us, width / 2);
         const d = Math.min(toShown(u, v, s, a, b, us, vs, width / 2), capped(a), capped(b));
@@ -68,7 +76,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
       const value = Number.isFinite(seen) ? seen! : middle(from[row]!, to[row]!);
       const tint = typeof hitColor === 'string' ? hitColor : hitColor?.[row];
       return {
-        ...(upright ? { x: at[row]!, y: value } : { x: value, y: at[row]! }),
+        ...(upright ? { x: at[row]! + moved, y: value } : { x: value, y: at[row]! + moved }),
         distance: Math.max(0, best - width / 2),
         row,
         ...(tint !== undefined && { color: tint }),
@@ -102,6 +110,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
     overhang: Math.max(cap, width / 2),
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
+      const moved = place?.(view) ?? 0;
       const c = cap * dpr;
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
@@ -109,7 +118,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
         if (!isWhole(i)) continue;
         // A stem between the two ends, and a cap across each end.
         if (upright) {
-          const px = ox + at[i]! * kx;
+          const px = ox + (at[i]! + moved) * kx;
           const [a, b] = [oy - from[i]! * ky, oy - to[i]! * ky];
           path.moveTo(px, a);
           path.lineTo(px, b);
@@ -118,7 +127,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
           path.moveTo(px - c, b);
           path.lineTo(px + c, b);
         } else {
-          const py = oy - at[i]! * ky;
+          const py = oy - (at[i]! + moved) * ky;
           const [a, b] = [ox + from[i]! * kx, ox + to[i]! * kx];
           path.moveTo(a, py);
           path.lineTo(b, py);
@@ -135,31 +144,33 @@ export function errorBars(o: ErrorBarsOptions): Mark {
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        ...answers(view),
+        ...answers(view, moved),
       };
     },
     gl: {
       layer: glLayer,
       under: true,
       prepare(view, { gl }) {
+        const moved = place?.(view) ?? 0;
+        const shift: [number, number] = upright ? [moved * view.kx, 0] : [0, -moved * view.ky];
         const { draw, once } = rows.on(view, gl, color, Math.max(cap, width / 2));
         // A line keeps a device pixel of width and is fainter instead, or it would fall between pixels.
         const [half, c] = [Math.max(width * view.dpr, 1) / 2, cap * view.dpr];
         const thin = Math.min(width * view.dpr, 1);
         const parts: Part[] = upright
           ? [
-              { xa: 0, xb: 0, ya: 1, yb: 2, pad: [half, 0] },
-              { xa: 0, xb: 0, ya: 1, yb: 1, pad: [c, half] },
-              { xa: 0, xb: 0, ya: 2, yb: 2, pad: [c, half] },
+              { xa: 0, xb: 0, ya: 1, yb: 2, shift, pad: [half, 0] },
+              { xa: 0, xb: 0, ya: 1, yb: 1, shift, pad: [c, half] },
+              { xa: 0, xb: 0, ya: 2, yb: 2, shift, pad: [c, half] },
             ]
           : [
-              { xa: 0, xb: 1, ya: 2, yb: 2, pad: [0, half] },
-              { xa: 0, xb: 0, ya: 2, yb: 2, pad: [half, c] },
-              { xa: 1, xb: 1, ya: 2, yb: 2, pad: [half, c] },
+              { xa: 0, xb: 1, ya: 2, yb: 2, shift, pad: [0, half] },
+              { xa: 0, xb: 0, ya: 2, yb: 2, shift, pad: [half, c] },
+              { xa: 1, xb: 1, ya: 2, yb: 2, shift, pad: [half, c] },
             ];
         return {
           paint: a => once(() => parts.forEach(part => draw(part, alpha * a * thin))),
-          ...answers(view),
+          ...answers(view, moved),
         };
       },
     },

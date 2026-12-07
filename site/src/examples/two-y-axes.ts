@@ -28,6 +28,13 @@ export default example({
       puts: { on: 'zero', off: omit },
     },
     {
+      prop: 'rules',
+      label: 'Wet line',
+      kind: 'boolean',
+      value: false,
+      puts: { on: [{ y2: 80, text: '80 mm', dashed: true }], off: omit },
+    },
+    {
       id: 'y2',
       label: 'Second axis',
       kind: 'boolean',
@@ -39,6 +46,7 @@ export default example({
           { prop: 'y2Axis', value: omit },
           { prop: 'bars', value: 'rain' },
           { prop: 'yAxis.label', value: '°C and mm' },
+          { prop: 'rules', value: omit },
         ],
       },
     },
@@ -46,6 +54,7 @@ export default example({
   notes: [
     'lines and bars name the fields drawn against the left axis, y2Lines and y2Bars those against a second one on the right; each axis fits its own marks.',
     "y2Axis takes align: 'zero', so zero is at the same height on both axes and the rain bars start level with the freezing point; switched off, each axis fits its own marks and the two zeros part. Without the second axis there is nothing to align, and the switch does nothing.",
+    'Wet line puts a rule at 80 mm on the second axis: a rule or a zone takes { y2 } for a value on the right-hand axis, as { y } on the left. Without the second axis there is none for it, so the switch does nothing.',
     'Without the second axis the bars share the left one, and the temperatures flatten along the bottom under the rain.',
     'x is the month, the first column of text.',
     'The weather is made up for this page.',

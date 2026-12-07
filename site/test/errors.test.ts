@@ -158,11 +158,23 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
   'dash takes lengths of 0 or more, not all 0': () => ({ dash: [] }),
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
+  'lineWidth takes 0 or more': () => ({ lineWidth: -1 }),
+  'maxBarWidth takes 0 or more': () => ({ maxBarWidth: -1 }),
+  'points.r takes 0 or more': () => ({ points: { r: -1 } }),
+  "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
+  'points takes true, false or { r, shape }': () => ({ points: 'false' }),
   'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
-  'color takes one y, without series or stack': () => ({ color: 't' }),
+  'color does not apply to several y stacked': () => ({
+    data: [{ t: 'a', v: 1, open: 1 }],
+    series: undefined,
+    y: ['v', 'open'],
+    stack: true,
+    color: 't',
+  }),
   'not CSS colours as text': () => ({ data: [{ t: 'a', v: 1 }], series: undefined, color: 'v' }),
-  'takes x or y': () => ({ rules: [{}] }),
+  'takes x, y or y2': () => ({ rules: [{}] }),
+  'takes y2 on a chart with a second y axis': () => ({ zones: [{ y2: [1, 2] }] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
   'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),
   'yAxis.reverse applies to horizontal bars': () => ({ yAxis: { reverse: true } }),
@@ -268,6 +280,20 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'ticks takes a list of finite values': () => ({ yAxis: { ticks: [Number.NaN] } }),
+  'ticks does not apply with': () => ({ yAxis: { ticks: [1], step: 1 } }),
+  'ticks applies to numbers and dates': c =>
+    c === 'scatterChart'
+      ? { y: 't', yAxis: { ticks: [1] } }
+      : c === 'candlestickChart'
+        ? { x: 't', xAxis: { ticks: [1] } }
+        : { xAxis: { ticks: [1] } },
+  "ticks does not apply to bars' categories": () => ({ xAxis: { ticks: [1] } }),
+  "y2Axis.align 'zero' does not apply with ticks": c => ({
+    ...(c === 'comboChart' ? { y2Lines: 'close' } : { y2: 'close', series: undefined }),
+    yAxis: { ticks: [1] },
+    y2Axis: { align: 'zero' },
+  }),
   'takes options Intl.NumberFormat accepts': () => ({ yAxis: { format: { style: 'currency' } } }),
   'format as options does not apply to': c =>
     c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },

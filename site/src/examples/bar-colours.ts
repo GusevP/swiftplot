@@ -17,7 +17,7 @@ export default example({
   ],
   notes: [
     'color gives each bar its own colour: here the name of a field of CSS colours, or else a function (row, index) => string.',
-    'It takes one y and no series or stack, and adds nothing to the legend: say what the colours mean beside the chart.',
+    'Here there is one y and no legend: say what the colours mean beside the chart. With series or several y each bar still takes its row’s colour, and a series’ legend swatch is the colour more than half of its bars show, else a neutral outline; only several y stacked throw.',
     'The tooltip marks a bar with a swatch of its own colour, and a value written inside a bar takes dark ink on a light colour and white on a dark one.',
     'The sites and their responses are made up for this page.',
   ],

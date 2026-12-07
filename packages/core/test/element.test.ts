@@ -1077,3 +1077,36 @@ test('the element eases the dim of a focus, as the chart function does', () => {
   vi.advanceTimersByTime(150);
   expect(Math.abs(b() - full * 0.3)).toBeLessThanOrEqual(1);
 });
+
+test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON spec draw what the chart functions draw, at build and on a changed spec', () => {
+  define({ line: lineChart, bar: barChart });
+  const bars = { data: rows.map((r, i) => ({ ...r, c: `c${i}` })), x: 'c', y: 'a', animate: false };
+  const cases = [
+    [lineChart, 'line', { ...base, points: { r: 4, shape: 'square' }, lineWidth: 3 }, base],
+    [
+      lineChart,
+      'line',
+      { ...base, y: 'a', y2: 'b', zones: [{ y2: [1.5, 2.5] }] },
+      { ...base, y: 'a', y2: 'b' },
+    ],
+    [barChart, 'bar', { ...bars, maxBarWidth: 10 }, bars],
+  ] as const;
+  for (const [chart, kind, props, plain] of cases) {
+    const spec = JSON.stringify({ chart: kind, props });
+    const built = element();
+    built.setAttribute('spec', spec);
+    expect(drawn(built), spec).toBe(reference(chart as never, props));
+    expect(drawn(built), spec).not.toBe(reference(chart as never, plain));
+    const changed = element();
+    changed.spec = { chart: kind, props: plain } as Spec;
+    changed.setAttribute('spec', spec);
+    expect(drawn(changed), spec).toBe(reference(chart as never, props));
+  }
+  const ticked = element();
+  ticked.setAttribute('spec', JSON.stringify(line({ xAxis: { ticks: [0.25, 2.75] } })));
+  const labels = () => [...inner(ticked).querySelectorAll('div')].map(d => d.textContent);
+  expect(labels()).toEqual(expect.arrayContaining(['0.25', '2.75']));
+  ticked.spec = line({ xAxis: { ticks: [1.75] } });
+  expect(labels()).toContain('1.75');
+  expect(labels()).not.toContain('0.25');
+});

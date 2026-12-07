@@ -1,11 +1,13 @@
 import {
   a11y,
   arcs,
+  bar,
   dark,
   dots,
   legend,
   light,
   line,
+  ticked,
   toBlob,
   whenSettled,
   zoom,
@@ -63,6 +65,7 @@ import {
   other,
   pixel,
   render,
+  runOf,
   texts,
   themeIn,
   tipOf,
@@ -1367,7 +1370,7 @@ test("BarChart takes color as a prop and redraws each bar in its row's colour", 
   expect(bars.el.querySelector('[color]')).toBeNull();
 });
 
-test('LineChart and ComboChart take dash, dashes and dashFrom as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
+test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
   const data = rows(x => x / 10);
   const lined = ref<Record<string, unknown>>({});
   const shaped = ref<Record<string, unknown>>({});
@@ -1389,6 +1392,9 @@ test('LineChart and ComboChart take dash, dashes and dashFrom as props and Scatt
   lined.value = { dashFrom: 5 };
   await nextTick();
   expect(urls().map((u, i) => u !== plain[i] && u !== dashed[i])).toEqual([true, true]);
+  lined.value = { lineWidth: 4 };
+  await nextTick();
+  expect(urls().map((u, i) => u !== plain[i])).toEqual([true, true]);
   const round = canvasOf(dots.el).toDataURL();
   shaped.value = { shapes: { a: 'square' } };
   await nextTick();
@@ -1402,8 +1408,25 @@ test('LineChart and ComboChart take dash, dashes and dashFrom as props and Scatt
   charts.push(dots);
   for (const c of charts)
     expect(
-      c.el.querySelector('[dash], [dashes], [dashfrom], [dash-from], [shapes], [tickwidth], [tick-width]'),
+      c.el.querySelector(
+        '[dash], [dashes], [dashfrom], [dash-from], [linewidth], [line-width], [shapes], [tickwidth], [tick-width]',
+      ),
     ).toBeNull();
+});
+
+test('BarChart and ComboChart take maxBarWidth as a prop and redraw their bars with it', async () => {
+  const capped = ref<Record<string, unknown>>({});
+  const box = { data: [{ c: 'a', v: 1 }], x: 'c', width: 100, height: 100, legend: false, ...look };
+  const charts = [
+    mount(BarChart, () => ({ ...box, y: 'v', ...capped.value })),
+    mount(ComboChart, () => ({ ...box, bars: 'v', ...capped.value })),
+  ];
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  const wide = urls();
+  capped.value = { maxBarWidth: 10 };
+  await nextTick();
+  expect(urls().map((u, i) => u !== wide[i])).toEqual([true, true]);
+  for (const c of charts) expect(c.el.querySelector('[maxbarwidth], [max-bar-width]')).toBeNull();
 });
 
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
@@ -2982,3 +3005,20 @@ test('a slot of a pie receives the centre and radius of its circle, and a Plot w
   await nextTick();
   expect(text(flat.el)).toBe('  ');
 });
+
+test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', () => {
+  const p = mount(Plot, () => ({
+    width: 100,
+    height: 100,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    x: ticked({ domain: [-0.5, 0.5], label: '' }, [-0.25, 0.25]),
+    y: { domain: [0, 1], label: '', hidden: true },
+    marks: [bar({ x1: [-0.4], x2: [0.4], y: [1], color: '#ff0000', maxWidth: 40 })],
+  }));
+  expect(runOf(p.el, 25)).toEqual([30, 70]);
+  expect(labelsIn(p.el)).toEqual(expect.arrayContaining(['-0.25', '0.25']));
+  expect(labelsIn(p.el)).not.toContain('0');
+});
+
+const labelsIn = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);

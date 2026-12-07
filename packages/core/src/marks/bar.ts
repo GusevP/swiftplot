@@ -1,10 +1,10 @@
-import { glLayer } from '../gl.js';
+import { glLayer, rgba } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
-import { base, inside, stackKey } from './common.js';
+import { base, inside, stackKey, widthOf } from './common.js';
 import type { Common } from './common.js';
-import { focused, gpuRows, type Blend, type Part } from './rects.js';
+import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
 import { Path } from '../blank.js';
 
 /**
@@ -25,6 +25,8 @@ export type BarOptions = Common & {
   horizontal?: boolean;
   /** A CSS colour per row, in place of `color`; a list of another length throws. A `fill` colour still wins over it. */
   colors?: readonly string[];
+  /** The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about its middle, and dodged bars about their category's, so they stay touching. The least among the shown bars of one dodge or stack holds for all of them. A bar keeps a pixel; a width that is negative, infinite or not a number throws. */
+  maxWidth?: number;
 } & (
     | ((
         | {
@@ -81,7 +83,11 @@ type Arranged = Common & {
   text?: BarOptions['text'];
   horizontal?: boolean;
   colors?: BarOptions['colors'];
+  maxWidth?: number;
 };
+
+/** A laid bar knows its slot, which it shrinks with under its `maxWidth`. */
+type Laid = BarOptions & { slot?: Slot };
 
 /** `on`: for a stack, the member each row's label ends in, by index into `members`. */
 type Said = {
@@ -142,30 +148,41 @@ const arranged = (members: readonly Arranged[]) => {
     if (key !== undefined) stacks.set(key, slots.at(-1)!);
   });
   const drawn: Mark[] = [];
+  const caps = members.flatMap(m => (m.maxWidth === undefined ? [] : [m.maxWidth]));
+  const cap = caps.length ? Math.min(...caps) : undefined;
   slots.forEach((slot, s) =>
     laidIn(
       slot.map(i => members[i]!),
       s,
       slots.length,
+      cap,
     ).forEach((d, k) => (drawn[slot[k]!] = d)),
   );
   return drawn;
 };
 
-const laidIn = (members: readonly Arranged[], slot: number, of: number) => {
+const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth?: number) => {
   const lying = !!members[0]?.horizontal;
   const values = members.map(m => (lying ? m.x : m.y));
   const stacked = members[0]?.stack !== undefined && stack(values);
   const text = stacked && members.find(m => m.text)?.text;
   const shaped = members.map((m, i) => {
     const { x, y, stack: _, dodge: __, width, ...rest } = m;
-    const [c1, c2] = bands(lying ? y : x, { slot, of, width });
+    const at = lying ? y : x;
+    const [c1, c2] = bands(at, { slot, of, width });
     const value = values[i]!;
     const layer = stacked && stacked[i]!;
     const shape = lying
       ? { y1: c1, y2: c2, ...(layer ? { x1: layer.y1, x2: layer.y2 } : { x: value }) }
       : { x1: c1, x2: c2, ...(layer || { y: value }) };
-    return { ...rest, horizontal: lying, ...(stacked && { text: undefined }), ...shape } as BarOptions;
+    return {
+      ...rest,
+      horizontal: lying,
+      ...(stacked && { text: undefined }),
+      ...shape,
+      maxWidth,
+      slot: { at, slot, of, width },
+    } as Laid;
   });
   let said: Said | undefined;
   if (text) {
@@ -206,6 +223,24 @@ const bounds = (o: BarOptions): Bounds => ({
   y2: 'y' in o ? o.y : o.y2,
 });
 
+// The gap and the cap come off a bar's thickness: its width, or its height when it lies down.
+const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
+
+/** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. */
+const cut = (o: BarOptions, own: Bounds, { kx, ky, dpr }: View): Bounds => {
+  const flat = lies(o);
+  const [a, b] = capped(
+    flat ? own.y1 : own.x1,
+    flat ? own.y2 : own.x2,
+    o.maxWidth,
+    flat ? ky : kx,
+    dpr,
+    (o as Laid).slot,
+  );
+  if (b === (flat ? own.y2 : own.x2)) return own;
+  return flat ? { ...own, y1: a, y2: b } : { ...own, x1: a, x2: b };
+};
+
 // ponytail: a morph rebuilds every bar each frame, so beyond this many they cross-fade instead.
 const MORPH_MAX = 2000;
 
@@ -239,6 +274,7 @@ function rects(box: Float64Array, from: number, count: number) {
 }
 
 export function bar(o: BarOptions): Mark {
+  if (o.maxWidth !== undefined) widthOf('maxWidth', o.maxWidth);
   if (o.stack === undefined && o.dodge === undefined) return make(o);
   const a = o as Arranged;
   return {
@@ -274,13 +310,19 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const hues = new Set(runs.map(r => r[2]));
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
-  // The gap comes off a bar's thickness: its width, or its height when it lies down.
-  const flat = !!o.horizontal || ('x' in o && !('y' in o));
+  const flat = lies(o);
   const gaps = (dpr: number, gap = o.gap): [number, number] => {
     const g = Math.round((gap ?? 0) * dpr);
     return flat ? [0, g] : [g, 0];
   };
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
+  // Kept while the view's scale across the bars is, so a pan does not cut them again.
+  let fit: [k: number, dpr: number, Bounds] | undefined;
+  const fitted = (view: View) => {
+    const k = flat ? view.ky : view.kx;
+    if (fit?.[0] !== k || fit[1] !== view.dpr) fit = [k, view.dpr, cut(o, own, view)];
+    return fit[2];
+  };
   const said: Said | undefined =
     stacked ??
     (o.text &&
@@ -309,7 +351,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     // A value at a domain end can land a float error past the plot's edge.
     const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v > from + size + 1e-6;
     const theirs = said?.on?.members.map(m =>
-      m === o ? box : boxes(bounds(m), view, gaps(view.dpr, m.gap ?? 0)),
+      m === o ? box : boxes(cut(m, bounds(m), view), view, gaps(view.dpr, m.gap ?? 0)),
     );
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
       const m = said.on ? said.on.members[said.on.k[i]!]! : o;
@@ -386,8 +428,9 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
   // ponytail: linear scan per pointer move. The value end is y2, or x2 for a bar given as a
   // single x or laid down with `horizontal`.
-  const report = (i: number, distance: number): Hit => {
-    const y1i = own.y1 ? own.y1[i]! : 0;
+  // The middle across is that of the bar as drawn, within its cap.
+  const report = (i: number, distance: number, { x1, x2, y1, y2 }: Bounds): Hit => {
+    const y1i = y1 ? y1[i]! : 0;
     const extra = { ...(value && { value: value[i]! }), ...(colors && { color: colors[i]! }) };
     return o.horizontal || 'x' in o
       ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...extra }
@@ -397,32 +440,35 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     view: View,
     boxed: () => Float64Array,
     strength: Strength,
-  ): Pick<Prepared, 'hit' | 'row' | 'labels'> => ({
-    labels: said && labelled(view, boxed(), strength),
-    hit(px, py, max) {
-      const { dpr, left, top, width, height } = view;
-      const box = boxed();
-      const x = px * dpr;
-      const y = py * dpr;
-      if (x < left || x > left + width || y < top || y > top + height) return null;
-      for (let i = n - 1; i >= 0; i--) {
-        const j = i * 4;
-        if (x >= box[j]! && y >= box[j + 1]! && x < box[j + 2]! && y < box[j + 3]!) return report(i, max);
-      }
-      return null;
-    },
-    row(i) {
-      const box = boxed();
-      const at = inside(view, box[i * 4]!, box[i * 4 + 1]!, box[i * 4 + 2]!, box[i * 4 + 3]!);
-      return at && { ...report(i, 0), ...at };
-    },
-  });
+  ): Pick<Prepared, 'hit' | 'row' | 'labels'> => {
+    return {
+      labels: said && labelled(view, boxed(), strength),
+      hit(px, py, max) {
+        const { dpr, left, top, width, height } = view;
+        const box = boxed();
+        const x = px * dpr;
+        const y = py * dpr;
+        if (x < left || x > left + width || y < top || y > top + height) return null;
+        for (let i = n - 1; i >= 0; i--) {
+          const j = i * 4;
+          if (x >= box[j]! && y >= box[j + 1]! && x < box[j + 2]! && y < box[j + 3]!)
+            return report(i, max, fitted(view));
+        }
+        return null;
+      },
+      row(i) {
+        const box = boxed();
+        const spot = inside(view, box[i * 4]!, box[i * 4 + 1]!, box[i * 4 + 2]!, box[i * 4 + 3]!);
+        return spot && { ...report(i, 0, fitted(view)), ...spot };
+      },
+    };
+  };
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;
-      const box = laid(own, view);
+      const box = laid(fitted(view), view);
       const full = shaped(box, view);
       const inks = new Map([...hues].map(c => [c, painter(ctx, o.fill, c)]));
       const ink = (i: number) => inks.get(shade(i))!;
@@ -490,7 +536,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           (t => {
             if (t >= 1) return void ([path, shown] = [full, box]);
             // In this view, not the one the previous bars were drawn in: the axes have already moved.
-            const from = (start ??= laid(bounds(before), view));
+            const from = (start ??= laid(cut(before, bounds(before), view), view));
             shown = box.map((v, i) => Math.round(from[i]! + (v - from[i]!) * t));
             path = shaped(shown, view);
           }),
@@ -512,19 +558,19 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             return [c, rows.on(view, gl, typeof o.fill === 'string' ? o.fill : c, 0, blend)];
           }),
         );
-        const { once } = pens.values().next().value ?? rows.on(view, gl, color);
+        const plain = rows.on(view, gl, color);
+        const { once } = plain;
         const drawn = drawing(o, n);
         let box: Float64Array | undefined;
-        // Moved and shrunk by half the gap each, the far edge alone gives way, as on the canvas.
-        const [gx, gy] = gaps(view.dpr);
-        const part = {
+        const [l, s] = across(o.maxWidth, flat ? -view.ky : view.kx, view.dpr, (o as Laid).slot);
+        const part: Part = {
           xa: 0,
           xb: 1,
           ya: 2,
           yb: 3,
           snap: true,
-          shift: [-gx / 2, -gy / 2],
-          pad: [-gx / 2, -gy / 2],
+          gap: gaps(view.dpr),
+          cap: flat ? [0, 0, l, s] : [l, s, 0, 0],
         };
         // Order is drawn as depth, each draw 256 steps of the buffer nearer than the last; it tells only so many
         // depths apart, so it is cleared every `batch` draws.
@@ -546,13 +592,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
                 if (one && fresh) {
                   gl.depthRange(0, 0);
                   gl.colorMask(!r, !r, !r, !r);
-                  pens.get(shade(row!))!.draw(part as Part, alpha * k, row!, 1);
+                  pens.get(shade(row!))!.draw(part, alpha * k, row!, 1);
                   gl.colorMask(true, true, true, true);
                 }
                 gl.depthRange(z, z);
                 for (const [strength, from, count] of one ? others : [first!]) {
                   const [a, b] = [Math.max(from, at), Math.min(from + count, at + length)];
-                  if (a < b) pens.get(c)!.draw(part as Part, alpha * k * strength, a, b - a);
+                  if (a < b) pens.get(c)!.draw(part, alpha * k * strength, a, b - a);
                 }
               });
               gl.depthRange(0, 1);
@@ -562,19 +608,19 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           // and its ring, at its own depth, keeps out of its inset fill.
           select(chosen, outline) {
             drawn.select(chosen);
-            const ring = rows.on(view, gl, outline).draw;
-            const inset = { ...part, pad: part.pad.map(p => p - view.dpr) };
+            const ring = rgba(view.ctx, outline);
+            const inset: Part = { ...part, pad: [-view.dpr, -view.dpr] };
             once(() => {
               chosen.forEach((i, k) => {
                 const [z] = depth(k);
                 gl.depthRange(z, z);
-                pens.get(shade(i))!.draw(inset as Part, alpha, i, 1);
-                ring(part as Part, 1, i, 1);
+                pens.get(shade(i))!.draw(inset, alpha, i, 1);
+                plain.draw(part, 1, i, 1, ring);
               });
               gl.depthRange(0, 1);
             });
           },
-          ...answers(view, () => (box ??= laid(own, view)), drawn.at),
+          ...answers(view, () => (box ??= laid(fitted(view), view)), drawn.at),
         };
       },
     },

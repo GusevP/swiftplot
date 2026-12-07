@@ -6,7 +6,7 @@ export default example({
   id: 'area-curves',
   title: 'Stepped and smooth areas',
   summary:
-    'A made-up sensor with six lost readings, as an area that steps, curves or runs straight between them.',
+    'A made-up sensor with seven lost readings, as an area that steps, curves or runs straight between them.',
   group: 'Area',
   tags: ['rows'],
   chart: 'areaChart',

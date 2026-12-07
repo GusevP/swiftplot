@@ -19,6 +19,8 @@ type AxisProps = {
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it. */
   step?: number;
+  /** Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it. */
+  ticks?: readonly number[];
   /** The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it. @default 'shown' */
@@ -37,6 +39,8 @@ type TurnedAxisProps = AxisProps & {
 export type XAxisProps = TurnedAxisProps & {
   /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it. */
   step?: number;
+  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it. */
+  ticks?: readonly XValue[];
   /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
@@ -105,11 +109,19 @@ type Rule = {
       /** Where the line stands on the x axis; one not on it is not drawn. */
       x: XValue;
       y?: never;
+      y2?: never;
     }
   | {
       /** Where the line lies on the y axis. */
       y: number;
       x?: never;
+      y2?: never;
+    }
+  | {
+      /** Where the line lies on the second y axis, the one of `y2`. */
+      y2: number;
+      x?: never;
+      y?: never;
     }
 );
 type Zone = {
@@ -122,11 +134,19 @@ type Zone = {
       /** The band's two edges on the x axis; two categories cover both in full. */
       x: readonly [XValue, XValue];
       y?: never;
+      y2?: never;
     }
   | {
       /** The band's two edges on the y axis. */
       y: readonly [number, number];
       x?: never;
+      y2?: never;
+    }
+  | {
+      /** The band's two edges on the second y axis, the one of `y2`. */
+      y2: readonly [number, number];
+      x?: never;
+      y?: never;
     }
 );
 type Brush = {
@@ -134,9 +154,9 @@ type Brush = {
   axes?: BrushOptions['axes'];
 };
 export type Overlays = {
-  /** Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`. */
+  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`. */
   rules?: readonly Rule[];
-  /** Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`. */
+  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`. */
   zones?: readonly Zone[];
   /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. @default false */
   brush?: boolean | Brush;
@@ -330,6 +350,18 @@ type Sparkline = {
   /** A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer. @default false */
   sparkline?: boolean | { last?: boolean };
 };
+type Points = {
+  /** A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws. @default false */
+  points?: boolean | { r?: number; shape?: DotShape };
+};
+type LineWidth = {
+  /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 1.5 */
+  lineWidth?: number;
+};
+type MaxBarWidth = {
+  /** The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws. */
+  maxBarWidth?: number;
+};
 type Compare = {
   /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
   compare?: { days: number; label?: string };
@@ -361,6 +393,8 @@ export type LineProps<D> = Props<D> &
   Curve &
   Dashed &
   LineHit &
+  LineWidth &
+  Points &
   Sparkline &
   Compare & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
@@ -374,6 +408,7 @@ export type AreaProps<D> = Props<D> &
   Following &
   Overlays &
   Curve &
+  Points &
   Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
     stack?: boolean;
@@ -384,10 +419,11 @@ type GroupField<D> =
   | Exclude<NonNullable<Props<D>['series']>, (...args: never[]) => unknown>
   | Readonly<Record<string, string>>;
 export type BarProps<D> = Props<D> &
-  Overlays & {
+  Overlays &
+  MaxBarWidth & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
-    /** Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`. */
+    /** Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour. */
     group?: GroupField<D>;
     /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; number format options write the value in the `locale`, else in en-US. @default false */
     text?: boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions;
@@ -395,7 +431,7 @@ export type BarProps<D> = Props<D> &
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format. */
     errorBars?: ErrorBars<SeriesField<D>>;
-    /** Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend. */
+    /** Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square. */
     color?: ColorField<D>;
     /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, or from the bottom with `yAxis.reverse`, and up and down arrows step the categories the way they point. Not with `y2`. @default false */
     horizontal?: boolean;
@@ -780,7 +816,10 @@ type ComboBase = Axes &
   Overlays &
   Base &
   Dashed &
-  LineHit & {
+  LineHit &
+  LineWidth &
+  MaxBarWidth &
+  Points & {
     /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
     colors?: PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */

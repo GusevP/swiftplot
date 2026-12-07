@@ -256,6 +256,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -438,6 +452,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -807,7 +828,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -863,12 +884,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -942,6 +986,35 @@
                   }
                 },
                 "required": ["y"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
                 "additionalProperties": false
               }
             ]
@@ -1018,6 +1091,30 @@
         "hit": {
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
           "type": "boolean"
+        },
+        "lineWidth": {
+          "description": "The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
+        "points": {
+          "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number"
+                },
+                "shape": {
+                  "enum": ["circle", "square", "triangle", "star"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "sparkline": {
           "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
@@ -1122,6 +1219,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -1422,6 +1526,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -1765,6 +1876,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -1947,6 +2072,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -2312,7 +2444,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -2368,12 +2500,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -2448,6 +2603,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
@@ -2477,6 +2661,26 @@
         "join": {
           "description": "Draws straight across a missing value instead of leaving a gap.",
           "type": "boolean"
+        },
+        "points": {
+          "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number"
+                },
+                "shape": {
+                  "enum": ["circle", "square", "triangle", "star"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "sparkline": {
           "description": "A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer.",
@@ -2533,6 +2737,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -2805,6 +3016,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -3120,6 +3338,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -3302,6 +3534,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -3667,7 +3906,7 @@
           ]
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -3723,12 +3962,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -3803,6 +4065,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
@@ -3824,6 +4115,10 @@
               "additionalProperties": false
             }
           ]
+        },
+        "maxBarWidth": {
+          "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
+          "type": "number"
         },
         "stack": {
           "description": "Stacks the series, not with `y2`; unstacked bars stand side by side.",
@@ -3961,6 +4256,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -4204,7 +4506,7 @@
               "type": "string"
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "anyOf": [
                 {
                   "type": "string"
@@ -4243,7 +4545,7 @@
               "additionalProperties": false
             },
             "color": {
-              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend.",
+              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square.",
               "type": "string"
             }
           }
@@ -4276,6 +4578,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -4519,7 +4828,7 @@
               "type": "string"
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "anyOf": [
                 {
                   "type": "string"
@@ -4558,7 +4867,7 @@
               "additionalProperties": false
             },
             "color": {
-              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`. Takes one y and no `series` or `stack`; a row without one keeps the series' colour. Adds nothing to the legend.",
+              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square.",
               "type": "string"
             }
           }
@@ -4574,7 +4883,7 @@
               }
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "type": "object",
               "properties": {},
               "additionalProperties": {
@@ -4596,7 +4905,7 @@
               }
             },
             "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars`, `color` or `y2`.",
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "type": "object",
               "properties": {},
               "additionalProperties": {
@@ -4668,6 +4977,20 @@
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
                 },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
@@ -4851,6 +5174,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -5205,7 +5535,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -5261,12 +5591,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -5341,6 +5694,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
@@ -5365,7 +5747,7 @@
         },
         "shape": {
           "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
-          "enum": ["dot", "tick", "circle", "square", "triangle", "star"]
+          "enum": ["circle", "square", "triangle", "star", "dot", "tick"]
         },
         "tickWidth": {
           "description": "The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half.",
@@ -5435,6 +5817,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -5727,6 +6116,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -7525,6 +7921,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -7933,6 +8336,20 @@
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
                 },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
@@ -8372,6 +8789,13 @@
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
@@ -8642,6 +9066,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -8824,6 +9262,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -9285,6 +9730,20 @@
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
                   "type": "object",
@@ -9467,6 +9926,13 @@
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
                   "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
@@ -9672,6 +10138,13 @@
               "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
               "type": "number"
             },
+            "ticks": {
+              "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
             "format": {
               "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
               "type": "object",
@@ -9822,7 +10295,7 @@
           "additionalProperties": false
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }` or `{ y }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -9878,12 +10351,35 @@
                 },
                 "required": ["y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written beside the line, where it fits.",
+                    "type": "string"
+                  },
+                  "dashed": {
+                    "description": "Draws the line dashed.",
+                    "type": "boolean"
+                  },
+                  "color": {
+                    "description": "A CSS colour; the theme's text colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the line lies on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["y2"],
+                "additionalProperties": false
               }
             ]
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }` or `{ y: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -9957,6 +10453,35 @@
                   }
                 },
                 "required": ["y"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "Written in the band's top left corner, where it fits.",
+                    "type": "string"
+                  },
+                  "color": {
+                    "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "The band's two edges on the second y axis, the one of `y2`.",
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "minItems": 2,
+                    "items": false
+                  }
+                },
+                "required": ["y2"],
                 "additionalProperties": false
               }
             ]
@@ -10207,6 +10732,34 @@
         "hit": {
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",
           "type": "boolean"
+        },
+        "lineWidth": {
+          "description": "The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
+        "maxBarWidth": {
+          "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
+        "points": {
+          "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "r": {
+                  "type": "number"
+                },
+                "shape": {
+                  "enum": ["circle", "square", "triangle", "star"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "stack": {
           "description": "Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side.",

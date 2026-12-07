@@ -51,10 +51,14 @@ function pointProgram(gl: WebGL2RenderingContext) {
   };
 }
 
+export function checkShape(shape: string, name = 'shape') {
+  if (!['circle', ...Object.keys(GLYPHS)].includes(shape))
+    throw new RangeError(`${name} takes 'circle', 'square', 'triangle' or 'star'`);
+}
+
 export function dots(o: DotsOptions): Mark {
   const { x, y, r, color, alpha = 1, shape = 'circle' } = o;
-  if (!['circle', ...Object.keys(GLYPHS)].includes(shape))
-    throw new RangeError("shape takes 'circle', 'square', 'triangle' or 'star'");
+  checkShape(shape);
   const n = x.length;
   const unit = corners(shape);
   // Chromium's closePath() takes time in the length of the whole path; going on to the second corner closes the glyph, its first join mitred.

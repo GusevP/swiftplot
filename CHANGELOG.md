@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-07
+
+### Behaviour that changes
+
+- `barChart` takes `color` with `series`, dodged or stacked, with `group`, with `y2` and with several y dodged, where it threw `color takes one y, without series or stack` and `group does not apply with color`: each bar is in its row's colour, a row without one in its series', the colour of the row that gives the bar its value where long data repeats a category. A series' legend swatch is the colour more than half of its bars show, a bar without a colour of its own counting as the series' and a missing value not counting, else an empty square outlined in the theme's `muted`; exactly half is no majority, and colours are compared as written. Several y with `stack: true` throws `color does not apply to several y stacked`. `group` with `errorBars` or `y2` still throws. A `barChart` with `color` and one y draws, answers and lists as before.
+- A rule or a zone with none of its keys throws `rules[i] takes x, y or y2` (and `zones[i]`), where it said `takes x or y`.
+
+### Added
+
+- `points` on `lineChart`, `areaChart` and `comboChart`'s lines: `true`, or `{ r, shape }` for a radius in CSS pixels, 3 when left out, and a glyph, `'circle'` (the default), `'square'`, `'triangle'` or `'star'`. A dot stands on each row with a value, a lone value between two gaps included, in its series' colour, on a stacked area on the top of its layer and with `cumulative` on the total. The dots answer no pointer, hide, dim and light with their series, and add no legend entry, table column or live-region text; a glyph other than a circle is the legend swatch of an area, or of a line with no `dash`. The margins grow by a dot's reach, and `sparkline: { last: true }` keeps one dot on the last row. Anything but a boolean or an object throws `points takes true, false or { r, shape }`, an `r` below 0, infinite or not a number `points.r takes 0 or more`, another shape `points.shape takes 'circle', 'square', 'triangle' or 'star'`.
+- `lineWidth` on `lineChart` and `comboChart`'s lines: each line's width in CSS pixels, 1.5 when left out, on `compare`'s earlier series and a sparkline too; 0 draws no line and keeps its `fill`, `points`, tooltip and `hit`. A width below 0, infinite or not a number throws `lineWidth takes 0 or more`. `areaChart`, which draws no outline, `barChart` and `scatterChart` take none.
+- `{ y2 }` in the easy charts' `rules` and `zones`: `{ y2: 40 }` is a rule at 40 on the second y axis and `{ y2: [10, 20] }` a zone on it, through its log scale where it has one, with `text` and `color` as on y, and `dashed` on a rule. Neither widens the axis. On a chart with no second axis it throws `rules[i] takes y2 on a chart with a second y axis` (and `zones[i]`).
+- `maxBarWidth` on `barChart` and `comboChart`'s bars, and `maxWidth` on `bar()`: the most a bar may be across in CSS pixels, its height when it lies. A wider bar shrinks about its own middle, bars side by side together about the middle of their category, so they stay touching; a stack is one bar. It holds while zooming, on the canvas and on WebGL, for the hits, the labels, the focus, the selection and the error bars, and a bar keeps a device pixel. Where the bars of one dodge or stack in `plot()` ask for different caps, the least shown holds for all. Below 0, infinite or not a number throws `maxBarWidth takes 0 or more` (`maxWidth` on `bar()`). A histogram, candlesticks and box plots take none.
+- `ticked(axis, list)` from `swiftplot`: a linear, `log()` or `time()` axis with a tick at each value of `list` inside the domain, and its grid line, none thinned, the domain not widened; values as they are on a log axis, ms on `time()`. Labels are the axis' `format`, else its numbers in the chart's text, else on `time()` a date, with the time of day on every label when any tick drawn is off midnight in its zone. An x label that would run past the chart's edge is still left out. It throws `ticked() takes a list of finite values`, `ticked() does not apply with step` (`unit`, `every`) and `ticked() does not apply to categories`, and on y or y2 with `y2.align: 'zero'` the core's `y2.align 'zero' needs a linear` throw. On the easy charts it is `ticks` on `xAxis`, `yAxis` and `y2Axis`, dates given as a rule's `x` takes them; on text it throws `xAxis.ticks applies to numbers and dates`, on bars' categories `xAxis.ticks does not apply to bars' categories` (`yAxis.ticks` lying), and with `y2Axis.align: 'zero'` `y2Axis.align 'zero' does not apply with ticks`.
+- `plot-line`, the gzip of `plot()` and `line()`, is held by CI at its 0.11.0 bytes, 19,751: a change may lower it and none may raise it (CONTRIBUTING.md).
+
+### Fixed
+
+- On WebGL, a bar no wider than its `gap` keeps a device pixel, as on the canvas, where it vanished: a thin histogram bin, or a bar zoomed out to a pixel.
+
+### Docs
+
+- Examples: Grouped and stacked bars has Colour by category, which switches to long rows with `series`, and Max width switches; Line across gaps has Points and Line width, and its sensor lost a seventh reading, so one reading stands alone between two gaps; Two y axes has a rule on the second axis; Histogram has Ticks at the bin edges; the strip plot of Marks and plot() has a Tick list, `ticked()` in its code. The guides state the rule for a colour per bar and its legend swatch once, in Themes and colours, linked from the `barChart` reference, and Marks and plot() covers `points`, `lineWidth`, `{ y2 }` rules and zones, `maxBarWidth` with the factor for an app that places its own nodes on capped dodged bars, and tick lists.
+
 ## 0.11.0 - 2026-12-06
 
 ### Behaviour that changes

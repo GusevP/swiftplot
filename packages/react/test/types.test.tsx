@@ -137,6 +137,43 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ComboChart data={rows} x="date" lines="api" hit={false} />,
     // @ts-expect-error an area answers no pointer
     <AreaChart data={rows} hit />,
+    <LineChart data={rows} points={{ r: 4, shape: 'square' }} />,
+    <AreaChart data={rows} stack points />,
+    <ComboChart data={rows} x="date" lines="api" points={{ shape: 'star' }} />,
+    // @ts-expect-error bars take no points
+    <BarChart data={rows} x="date" y="api" points />,
+    // @ts-expect-error a scatter is its dots
+    <ScatterChart data={rows} points />,
+    // @ts-expect-error points take a glyph of a dot
+    <LineChart data={rows} points={{ shape: 'tick' }} />,
+    <LineChart data={rows} lineWidth={2} />,
+    <ComboChart data={rows} x="date" lines="api" lineWidth={0} />,
+    // @ts-expect-error an area draws no outline
+    <AreaChart data={rows} lineWidth={2} />,
+    // @ts-expect-error bars have no line
+    <BarChart data={rows} x="date" y="api" lineWidth={2} />,
+    // @ts-expect-error a scatter has no line
+    <ScatterChart data={rows} lineWidth={2} />,
+    <BarChart data={rows} x="date" y="api" maxBarWidth={40} />,
+    <ComboChart data={rows} x="date" bars="api" maxBarWidth={0} />,
+    // @ts-expect-error a bin is an interval, not a bar to cap
+    <HistogramChart data={[1, 2]} maxBarWidth={40} />,
+    // @ts-expect-error candles take no cap
+    <CandlestickChart data={[]} maxBarWidth={40} />,
+    // @ts-expect-error boxes take no cap
+    <BoxPlotChart data={[1, 2]} maxBarWidth={40} />,
+    // @ts-expect-error a line chart has no bars
+    <LineChart data={rows} maxBarWidth={40} />,
+    <LineChart data={rows} xAxis={{ ticks: ['2026-11-01', new Date(), 0] }} yAxis={{ ticks: [1, 2] }} />,
+    <ComboChart data={rows} x="date" lines="api" y2Lines="api" y2Axis={{ scale: 'log', ticks: [1, 10] }} />,
+    <HistogramChart data={[1, 2]} xAxis={{ ticks: [1, 2] }} yAxis={{ ticks: [1] }} />,
+    <BoxPlotChart data={[1, 2]} yAxis={{ ticks: [1] }} />,
+    // @ts-expect-error y ticks are numbers
+    <LineChart data={rows} yAxis={{ ticks: ['1'] }} />,
+    // @ts-expect-error a heatmap's axes are categories
+    <HeatmapChart data={rows} x="date" y="note" value="api" xAxis={{ ticks: [1] }} />,
+    // @ts-expect-error a box plot's x is categories
+    <BoxPlotChart data={[1, 2]} xAxis={{ ticks: [1] }} />,
     <LineChart data={rows} sparkline={{ last: true }} />,
     <AreaChart data={rows} sparkline />,
     // @ts-expect-error bars take no sparkline
@@ -185,6 +222,11 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <LineChart data={rows} y2="api" y2Axis={{ reverse: true }} />,
     // @ts-expect-error y2 is numbers
     <ComboChart data={rows} x="date" lines="api" y2Lines="api" y2Axis={{ reverse: true }} />,
+    <LineChart data={rows} y2="api" rules={[{ y2: 1 }]} zones={[{ y2: [1, 2] }]} />,
+    // @ts-expect-error a rule is on one axis
+    <LineChart data={rows} y2="api" rules={[{ y: 1, y2: 1 }]} />,
+    // @ts-expect-error a zone is on one axis
+    <ComboChart data={rows} x="date" lines="api" y2Lines="api" zones={[{ x: [1, 2], y2: [1, 2] }]} />,
     <SankeyChart data={[]} colors={{ Paid: '#f00' }} />,
     <SankeyChart data={[]} text="share" />,
     <SankeyChart data={[]} order={['Paid', 'Failed']} />,
@@ -229,6 +271,9 @@ test('types: JSX checks field names against the data as the stage 1 functions do
       }}
     />,
     <BarChart data={{ c: ['a'], v: [1], ink: ['#f00'] }} x="c" y="v" color="ink" />,
+    <BarChart data={rows} x="date" y="api" series="note" color="note" />,
+    <BarChart data={rows} x="date" y="api" series="note" color="note" stack group="note" />,
+    <BarChart data={rows} x="date" y={['api', d => d.api * 2]} color="note" />,
     // @ts-expect-error a colour is text, not numbers
     <BarChart data={rows} x="date" y="api" color="api" />,
     // @ts-expect-error a number array has no field of colours

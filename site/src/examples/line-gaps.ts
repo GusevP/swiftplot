@@ -1,11 +1,12 @@
 import { siteColors } from '../codegen/index';
 import { sensor } from './data/sensor';
 import { example } from './define';
+import { omit } from './tree';
 
 export default example({
   id: 'line-gaps',
   title: 'Line across gaps',
-  summary: 'A made-up sensor that lost six readings: the line breaks at each, or is drawn straight across.',
+  summary: 'A made-up sensor that lost seven readings: the line breaks at each, or is drawn straight across.',
   group: 'Line',
   tags: ['rows'],
   chart: 'lineChart',
@@ -20,11 +21,22 @@ export default example({
   switches: [
     { prop: 'join', label: 'Join across gaps', kind: 'boolean', value: false },
     { prop: 'curve', label: 'Curve', kind: 'choice', values: ['linear', 'smooth', 'step'], value: 'linear' },
+    { prop: 'points', label: 'Points', kind: 'boolean', value: false },
+    {
+      prop: 'lineWidth',
+      label: 'Line width',
+      kind: 'choice',
+      values: ['1.5', '3'],
+      value: '1.5',
+      puts: { '1.5': omit, '3': 3 },
+    },
   ],
   notes: [
     'A reading that is null, missing, an empty string or NaN is a gap: the line stops before it and starts again after it.',
     'join draws straight across each gap, whatever the curve, and the tooltip has no value there.',
-    'Three readings are lost alone and three more in a row.',
+    'Four readings are lost alone and three more in a row. Minute 8 stands alone between two gaps, so no line reaches it: Points puts a dot on each reading, and it shows.',
+    'points takes true, or { r, shape } for the radius in pixels, 3 when left out, and a circle, square, triangle or star. The dots answer no pointer: the tooltip reads the line as before.',
+    'lineWidth is the width of the line in pixels, 1.5 when left out; 0 draws no line and keeps the points.',
     'The readings are made up for this page.',
   ],
 });

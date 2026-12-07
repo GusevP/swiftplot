@@ -30,7 +30,7 @@ const core = import.meta.glob<string>(
   { query: '?raw', import: 'default', eager: true },
 );
 
-export const scaleNames = ['Axis', 'time', 'log', 'band', 'bare', 'sequential'] as const;
+export const scaleNames = ['Axis', 'time', 'log', 'band', 'bare', 'ticked', 'sequential'] as const;
 export const helperNames = [
   'gradient',
   'bin',

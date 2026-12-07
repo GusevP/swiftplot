@@ -5,12 +5,13 @@ const programs = new WeakMap<WebGL2RenderingContext, ReturnType<typeof rectProgr
 
 // An instance is a rectangle between two x and two y in data units, which `m` takes to device
 // pixels; `box` then moves it and grows it by pixels, which is how a stem or a cap is made of a point.
+// `cap` and `gap` are a bar's maxWidth and gap, so a zoom changes uniforms and not the rows.
 // `ramp` blends `color` into `far` across each rectangle or down it; down one that stands on a
 // baseline, it runs from the value end, which is the bottom of one below the baseline.
 function rectProgram(gl: WebGL2RenderingContext) {
   const p = program(
     gl,
-    'layout(location=0) in float xa;layout(location=1) in float xb;layout(location=2) in float ya;layout(location=3) in float yb;uniform vec4 m;uniform vec4 box;uniform vec2 size;uniform float snap;uniform vec2 ramp;out vec2 q;void main(){float x0=xa*m.x+m.y;float x1=xb*m.x+m.y;float y0=m.w-ya*m.z;float y1=m.w-yb*m.z;float t=min(x0,x1);x1=max(x0,x1);x0=t;t=min(y0,y1);y1=max(y0,y1);y0=t;if(snap>0.5){x0=floor(x0+0.5);y0=floor(y0+0.5);x1=max(floor(x1+0.5),x0+float(xa!=xb));y1=max(floor(y1+0.5),y0+float(ya!=yb));}x0+=box.x-box.z;x1=max(x1+box.x+box.z,x0);y0+=box.y-box.w;y1=max(y1+box.y+box.w,y0);vec2 p=vec2((gl_VertexID&1)==0?x0:x1,(gl_VertexID&2)==0?y0:y1);q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1));if(ramp.y>0.5&&(yb<ya)!=(m.z<0.0))q.y=1.0-q.y;gl_Position=isnan(xa+xb+ya+yb)?vec4(2,2,2,1):vec4(p.x/size.x*2.0-1.0,1.0-p.y/size.y*2.0,0,1);}',
+    'layout(location=0) in float xa;layout(location=1) in float xb;layout(location=2) in float ya;layout(location=3) in float yb;uniform vec4 m;uniform vec4 box;uniform vec4 cap;uniform vec2 gap;uniform vec2 size;uniform float snap;uniform vec2 ramp;out vec2 q;void main(){float x0=xa*m.x+m.y;float x1=xb*m.x+m.y;float y0=m.w-ya*m.z;float y1=m.w-yb*m.z;float t=min(x0,x1);x1=max(x0,x1);x0=t;t=min(y0,y1);y1=max(y0,y1);y0=t;if(x1-x0>cap.x&&cap.x>0.0){x0=(x0+x1-cap.x)*0.5+cap.y;x1=x0+cap.x;}if(y1-y0>cap.z&&cap.z>0.0){y0=(y0+y1-cap.z)*0.5+cap.w;y1=y0+cap.z;}if(snap>0.5){x0=floor(x0+0.5);y0=floor(y0+0.5);x1=max(floor(x1+0.5),x0+float(xa!=xb));y1=max(floor(y1+0.5),y0+float(ya!=yb));}x1-=max(0.0,min(gap.x,x1-x0-1.0));y1-=max(0.0,min(gap.y,y1-y0-1.0));x0+=box.x-box.z;x1=max(x1+box.x+box.z,x0);y0+=box.y-box.w;y1=max(y1+box.y+box.w,y0);vec2 p=vec2((gl_VertexID&1)==0?x0:x1,(gl_VertexID&2)==0?y0:y1);q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1));if(ramp.y>0.5&&(yb<ya)!=(m.z<0.0))q.y=1.0-q.y;gl_Position=isnan(xa+xb+ya+yb)?vec4(2,2,2,1):vec4(p.x/size.x*2.0-1.0,1.0-p.y/size.y*2.0,0,1);}',
     'precision highp float;uniform vec4 color;uniform vec4 far;uniform vec2 ramp;in vec2 q;out vec4 o;void main(){o=ramp.x<0.0?color:mix(color,far,ramp.x<0.5?q.x:q.y);}',
   );
   const at = (name: string) => gl.getUniformLocation(p, name);
@@ -18,6 +19,8 @@ function rectProgram(gl: WebGL2RenderingContext) {
     p,
     m: at('m'),
     box: at('box'),
+    cap: at('cap'),
+    gap: at('gap'),
     size: at('size'),
     snap: at('snap'),
     color: at('color'),
@@ -31,6 +34,66 @@ export type Blend = { stops: number[][]; upright: boolean; based: boolean };
 
 type Held = { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
 
+/** A slot of `of` in each category, the slots `width` wide together about `at`, the category's centre. */
+export type Slot = { at: Col; slot: number; of: number; width?: number };
+
+const pixels = (max: number, dpr: number) => Math.max(max * dpr, 1);
+
+/** The share of each slot's width that `max` CSS pixels leave at `k` device pixels a unit, 1 where they leave all. */
+const share = (max: number, k: number, dpr: number, { of, width = 0.8 }: Slot) => {
+  const f = pixels(max, dpr) / Math.abs(k) / (width / of);
+  return f < 1 ? f : 1;
+};
+
+/** How far, in units, `capped` moves the middle of a slot towards its category's. */
+export function slid(max: number | undefined, k: number, dpr: number, slot: Slot) {
+  if (max === undefined) return 0;
+  const { slot: s, of, width = 0.8 } = slot;
+  return ((s + 0.5) * (width / of) - width / 2) * (share(max, k, dpr, slot) - 1);
+}
+
+/** `capped` as a Part's `cap` across one axis that runs `k` device pixels a unit, signed as the pixels run. */
+export const across = (max: number | undefined, k: number, dpr: number, slot?: Slot): [number, number] =>
+  max === undefined ? [0, 0] : [pixels(max, dpr), slot ? k * slid(max, k, dpr, slot) : 0];
+
+/**
+ * The ends `a` and `b` of each rectangle across, brought within `max` CSS pixels at `k` device pixels a unit: each
+ * about its own centre, or with `slot` about its category's, so slots stay touching and centred together. A
+ * rectangle keeps a device pixel. The same columns come back where none is wider.
+ */
+export function capped(
+  a: Col | undefined,
+  b: Col,
+  max: number | undefined,
+  k: number,
+  dpr: number,
+  slot?: Slot,
+): [Col | undefined, Col] {
+  if (max === undefined) return [a, b];
+  if (slot) {
+    const { at, of, width = 0.8 } = slot;
+    const each = width / of;
+    const f = share(max, k, dpr, slot);
+    if (f === 1) return [a, b];
+    // Each edge from its own offset, so the far edge of one slot is the near edge of the next to the bit.
+    const [near, far] = [slot.slot * each - width / 2, (slot.slot + 1) * each - width / 2];
+    return [Float64Array.from(at, c => c + near * f), Float64Array.from(at, c => c + far * f)];
+  }
+  const limit = pixels(max, dpr) / Math.abs(k);
+  let lo: Float64Array | undefined;
+  let hi: Float64Array | undefined;
+  for (let i = 0; i < b.length; i++) {
+    const [p, q] = [a ? a[i]! : 0, b[i]!];
+    const w = Math.abs(q - p);
+    if (!(w > limit)) continue;
+    lo ??= a ? Float64Array.from(a) : new Float64Array(b.length);
+    hi ??= Float64Array.from(b);
+    const [c, h] = [(p + q) / 2, ((q - p) / 2) * (limit / w)];
+    [lo[i], hi[i]] = [c - h, c + h];
+  }
+  return lo ? [lo, hi!] : [a, b];
+}
+
 /** Which columns give a rectangle its two x and two y, and how it is moved and grown in device pixels. */
 export type Part = {
   xa: number;
@@ -39,6 +102,10 @@ export type Part = {
   yb: number;
   shift?: [number, number];
   pad?: [number, number];
+  /** At most so many device pixels across, about the middle moved so many, in x and then in y; 0 leaves it. */
+  cap?: [number, number, number, number];
+  /** Device pixels off the far edge in x and in y once snapped, as long as a pixel is left. */
+  gap?: [number, number];
   /** Edges rounded to device pixels, and a pixel kept of any side that has a length. */
   snap?: boolean;
   alpha?: number;
@@ -73,7 +140,7 @@ export function gpuRows(
       holds.delete(gl);
     },
     /**
-     * A painter for one view. draw(part, strength, from, count) fills `count` rows from `from`;
+     * A painter for one view. draw(part, strength, from, count, ink) fills `count` rows from `from`, in `ink`, an rgba(), if given;
      * once(draws) runs draws so that a pixel takes only the first rectangle to reach it, as one
      * filled path would, and nothing shows further than `overhang` CSS pixels past the plot area.
      */
@@ -106,9 +173,10 @@ export function gpuRows(
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       }
       const { vao, buffer } = held;
-      const [red, green, blue, opacity = 1] = rgba(ctx, color);
-      const draw = (part: Part, strength: number, from = 0, count = n) => {
+      const own = rgba(ctx, color);
+      const draw = (part: Part, strength: number, from = 0, count = n, ink?: number[]) => {
         if (count <= 0) return;
+        const [red, green, blue, opacity = 1] = ink ?? own;
         gl.useProgram(u.p);
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -125,6 +193,8 @@ export function gpuRows(
         });
         gl.uniform4f(u.m, kx, ox + x0 * kx, ky, oy - y0 * ky);
         gl.uniform4f(u.box, ...(part.shift ?? [0, 0]), ...(part.pad ?? [0, 0]));
+        gl.uniform4f(u.cap, ...(part.cap ?? [0, 0, 0, 0]));
+        gl.uniform2f(u.gap, ...(part.gap ?? [0, 0]));
         gl.uniform2f(u.size, gl.canvas.width, gl.canvas.height);
         gl.uniform1f(u.snap, +!!part.snap);
         const a = strength * (blend ? 1 : opacity) * (part.alpha ?? 1);

@@ -127,6 +127,27 @@ test.each([
 );
 
 test.each([
+  ['lineChart', lineChart, { data: ramp(5), y: ['a', 'b'] }],
+  ['areaChart', areaChart, { data: ramp(5), y: ['a', 'b'], stack: true }],
+  ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
+] as const)(
+  'a %s with points is made, updated and destroyed without a canvas, its legend showing the glyph',
+  (_, chart, given) => {
+    const seen = errors();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, points: { shape: 'star' } });
+    expect(
+      [...el.querySelectorAll<HTMLElement>('span > span')].some(s => s.style.clipPath.includes('polygon(')),
+    ).toBe(true);
+    c.update({ points: { r: 5 } });
+    c.update({ points: false });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
   ...KINDS,
   ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })] }],
 ] as const)('%s writes its text in --swiftplot-text set on its element', (_, chart, given) => {
@@ -138,6 +159,24 @@ test.each([
   expect(colors.filter(c => c === 'rgb(16, 32, 48)' || c === '#102030')).not.toEqual([]);
   expect(seen).toEqual([]);
 });
+
+test.each([
+  ['barChart', barChart, { data: fruit(), x: 'name', y: 'visits' }],
+  ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
+] as const)(
+  'a %s with maxBarWidth is made, updated and destroyed without a canvas, its axis written',
+  (_, chart, given) => {
+    const seen = errors();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, maxBarWidth: 4 });
+    expect(el.textContent).toMatch(/\d/);
+    c.update({ maxBarWidth: 0 });
+    c.update({ maxBarWidth: undefined });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
 
 test('plot() is made, updated and destroyed without a canvas', () => {
   const seen = errors();
@@ -857,3 +896,34 @@ test('a mounted line chart in local time follows a change of the system zone on 
     else process.env.TZ = was;
   }
 });
+
+test.each([
+  [
+    'lineChart',
+    lineChart,
+    {
+      data: [
+        { x: 0, a: 1 },
+        { x: 10, a: 2 },
+      ],
+      xAxis: { ticks: [2.5, 7.5] },
+      yAxis: { ticks: [1.25] },
+    },
+  ],
+  ['histogramChart', histogramChart, { data: [1, 2, 3, 4], xAxis: { ticks: [1.25, 3.75] } }],
+] as const)(
+  'a %s with xAxis.ticks is made and updated without a canvas, those labels written',
+  (_, chart, given) => {
+    const seen = errors();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given });
+    const labels = () =>
+      [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
+    for (const v of given.xAxis.ticks) expect(labels()).toContain(String(v));
+    c.update({ xAxis: { ticks: [3.25] } });
+    expect(labels()).toContain('3.25');
+    expect(labels()).not.toContain(String(given.xAxis.ticks[0]));
+    c.destroy();
+    expect(seen).toEqual([]);
+  },
+);

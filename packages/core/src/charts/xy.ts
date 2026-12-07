@@ -3,9 +3,10 @@ import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
 import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
-import { dots } from '../marks/dots.js';
-import { errorBars } from '../marks/errorBars.js';
+import { checkShape, dots } from '../marks/dots.js';
+import { errorBars, standing } from '../marks/errorBars.js';
 import { DASH, line } from '../marks/line.js';
+import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
 import { closed } from '../scale.js';
@@ -15,7 +16,7 @@ import { bands, cumulate, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
-import type { Axis, Col, DotShape, Mark } from '../types.js';
+import type { Axis, Col, DotShape, Mark, Prepared, View } from '../types.js';
 import {
   dates,
   defined,
@@ -27,6 +28,7 @@ import {
   sizeOf,
   inZone,
   titleFrom,
+  dateIn,
   zoneKey,
   zoneOfX,
   type Shown,
@@ -48,7 +50,6 @@ import {
   topDown,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
-import { source } from './source.js';
 import type {
   Axes,
   Base,
@@ -80,6 +81,7 @@ type XyProps = Axes &
     sparkline?: LineProps<undefined>['sparkline'];
     compare?: LineProps<undefined>['compare'];
     fill?: LineProps<undefined>['fill'];
+    points?: LineProps<undefined>['points'];
     stack?: boolean;
     group?: string | Readonly<Record<string, string>>;
     cumulative?: boolean;
@@ -89,6 +91,8 @@ type XyProps = Axes &
     shape?: ScatterProps<undefined>['shape'];
     shapes?: ScatterProps<undefined>['shapes'];
     tickWidth?: number;
+    lineWidth?: number;
+    maxBarWidth?: number;
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
@@ -219,13 +223,17 @@ function compared(s: Series, days: number, zone: string | false): { ys: Series[]
 function laid(ys: Series[], order: ArrayLike<number>, x: Col): Series[] {
   const at = new Map(Array.from(order, (v, i) => [v, i]));
   return ys.map(s => {
-    const slots = Array.from(s.x, v => at.get(v)!);
-    const lay = (c: Col) => {
-      const out = new Float64Array(order.length).fill(Number.NaN);
-      for (let i = 0; i < slots.length; i++) out[slots[i]!] = c[i]!;
-      return out;
+    const from = new Int32Array(order.length).fill(-1);
+    for (let i = 0; i < s.x.length; i++) from[at.get(s.x[i]!)!] = i;
+    const lay = (c: Col) => Float64Array.from(from, i => (i < 0 ? Number.NaN : c[i]!));
+    const { colors } = s;
+    return {
+      ...s,
+      x,
+      rows: lay(s.rows),
+      ...columns(s, lay),
+      ...(colors && { colors: Array.from(from, i => colors[i]) }),
     };
-    return { ...s, x, rows: lay(s.rows), ...columns(s, lay) };
   });
 }
 
@@ -293,19 +301,25 @@ function overlays(
   name: string,
   theme: Theme,
   y: Axis,
+  y2: Axis | undefined,
   xAt: (v: XValue) => number,
   onBand: boolean,
   lying: boolean,
 ): { under: Mark[]; over: Mark[] } {
   const neither = (what: string): never => {
-    throw new Error(`${name}: ${what} takes x or y`);
+    throw new Error(`${name}: ${what} takes x, y or y2`);
+  };
+  const second = (what: string): Axis => {
+    if (lying) return flat(what);
+    if (!y2) throw new Error(`${name}: ${what} takes y2 on a chart with a second y axis`);
+    return y2;
   };
   const flat = (what: string): never => {
     throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
   };
   const at = (v: XValue, what: string) => (!lying ? xAt(v) : typeof v === 'number' ? v : flat(what));
-  const yAt = (v: number) => (y.to ? y.to(v, y) : v);
-  const edge = (v: number) => (y.to && v <= 0 ? -Infinity : yAt(v));
+  const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
+  const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
   return {
     under: (p.zones ?? []).map((z, i) => {
       const o = { key: `zone:${i}`, text: z.text, color: z.color ?? theme.muted };
@@ -316,12 +330,18 @@ function overlays(
       }
       if (z.y)
         return lying ? flat(`zones[${i}]`) : zone(defined({ ...o, y1: edge(z.y[0]), y2: edge(z.y[1]) }));
+      if (z.y2) {
+        const a = second(`zones[${i}]`);
+        return zone(defined({ ...o, y1: edge(z.y2[0], a), y2: edge(z.y2[1], a), yAxis: 'y2' }));
+      }
       return neither(`zones[${i}]`);
     }),
     over: (p.rules ?? []).map((r, i) => {
       const o = { key: `rule:${i}`, text: r.text, dashed: r.dashed, color: r.color ?? theme.text };
       if (r.x !== undefined) return rule(defined({ ...o, x: at(r.x, `rules[${i}]`) }));
       if (r.y !== undefined) return lying ? flat(`rules[${i}]`) : rule(defined({ ...o, y: yAt(r.y) }));
+      if (r.y2 !== undefined)
+        return rule(defined({ ...o, y: yAt(r.y2, second(`rules[${i}]`)), yAxis: 'y2' }));
       return neither(`rules[${i}]`);
     }),
   };
@@ -331,9 +351,23 @@ type Spread = {
   key: string;
   group: string;
   color: string;
+  maxWidth?: number;
   point?: Col;
   hitColor?: string | readonly string[];
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
+
+/** The colour more than half of the drawn bars show, null where none does. */
+function majority(y: Col, colors: readonly string[]): string | null {
+  const counts = new Map<string, number>();
+  let drawn = 0;
+  for (let i = 0; i < y.length; i++)
+    if (Number.isFinite(y[i])) {
+      drawn++;
+      counts.set(colors[i]!, (counts.get(colors[i]!) ?? 0) + 1);
+    }
+  for (const [c, n] of counts) if (2 * n > drawn) return c;
+  return null;
+}
 
 /** Error bars that stand where bar() puts the dodged bars of the same series; lying ones the first on top. */
 const dodged = (o: Spread): Mark => {
@@ -345,59 +379,94 @@ const dodged = (o: Spread): Mark => {
       lay: members =>
         members.map(({ options }, i) => {
           const own = options as Spread;
-          const [from, to] = bands('y' in own ? own.y : own.x, { slot: i, of: members.length });
+          const at = 'y' in own ? own.y : own.x;
+          const slot = { at, slot: i, of: members.length };
+          const [from, to] = bands(at, slot);
           const mid = from.map((v, j) => (v + to[j]!) / 2);
-          return errorBars({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread);
+          // On the middle of its bar as drawn, which a cap moves towards the category's.
+          const place = ({ kx, ky, dpr }: View) => slid(own.maxWidth, lying ? ky : kx, dpr, slot);
+          return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
         }),
     },
   };
 };
 
-type Last = { key: string; group: string; color: string; yAxis?: 'y2'; x: Col; y: Col; at: number };
+type Decor = {
+  key: string;
+  group: string;
+  color: string;
+  yAxis?: 'y2';
+  alpha?: number;
+  x: Col;
+  y: Col;
+  r: number;
+  shape?: DotShape;
+  at?: number;
+  valued?: Col;
+};
 
-/** A dot on row `at`, at `top` where a stack lifts it; it answers no pointer. */
-const lastDot = (o: Last, top = o.y[o.at]!): Mark => {
-  const { at, ...series } = o;
-  const { gl: _, ...m } = dots({ ...series, x: [o.x[at]!], y: [top], r: [3] });
+/** Dots on a series' rows with a value, or on row `at` alone, at `tops` where a stack lifts them; they answer no pointer. */
+const decor = (o: Decor, tops = o.y): Mark => {
+  const { at, r, ...series } = o;
+  const { gl, ...m } = dots(
+    at === undefined
+      ? {
+          ...series,
+          y: tops,
+          r: Float64Array.from(o.y, (v, k) =>
+            Number.isFinite(v) && (!o.valued || Number.isFinite(o.valued[k])) ? r : 0,
+          ),
+        }
+      : { ...series, x: [o.x[at]!], y: [tops[at]!], r: [r] },
+  );
+  // The dots are no rows of their series, so selection passes them by; a select left out would paint those rows.
+  const quiet = (drawn: Prepared): Prepared => ({
+    ...drawn,
+    hit: undefined,
+    row: undefined,
+    select: () => {},
+  });
   return {
     ...m,
     options: o,
-    prepare: (view, previous) => {
-      const drawn = m.prepare(view, previous);
-      // The dot is no row of its series, so selection passes it by; a select left out would paint its row 0.
-      return { ...drawn, hit: undefined, row: undefined, select: () => {} };
-    },
+    prepare: (view, previous) => quiet(m.prepare(view, previous)),
+    ...(gl &&
+      at === undefined && { gl: { ...gl, prepare: (view, layer) => quiet(gl.prepare(view, layer)) } }),
   };
 };
 
-/** A dot on each series' last point with a value; on stacked areas at the top of its layer, laid with the shown ones. */
+/** Decor on a series; on stacked areas at the top of its layer, laid with the shown ones. */
+const decorOn = (o: Decor, stacked: boolean): Mark =>
+  stacked
+    ? {
+        ...decor(o),
+        arrange: {
+          key: `${o.key.split(':')[0]}:${stackKey('area', { yAxis: o.yAxis, stack: 'stack' })}`,
+          lay: members => {
+            const own = members.map(k => k.options as Decor);
+            return stack(own.map(k => k.y)).map(({ y2 }, j) => decor(own[j]!, y2));
+          },
+        },
+      }
+    : decor(o);
+
+/** A dot on each series' last point with a value. */
 const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
   ys.flatMap((r, i) => {
     let at = r.y.length - 1;
     while (at >= 0 && !Number.isFinite(r.y[at])) at--;
     if (at < 0) return [];
-    const o: Last = defined({
+    const o: Decor = defined({
       key: `last:${stacked ? 'stack:' : ''}${r.name}`,
       group: r.name,
       color: colors[i]!,
       yAxis: r.yAxis,
       x: r.x,
       y: r.y,
+      r: 3,
       at,
     });
-    if (!stacked) return [lastDot(o)];
-    return [
-      {
-        ...lastDot(o),
-        arrange: {
-          key: `last:${stackKey('area', { yAxis: r.yAxis, stack: 'stack' })}`,
-          lay: members => {
-            const own = members.map(k => k.options as Last);
-            return stack(own.map(k => k.y)).map(({ y2 }, j) => lastDot(own[j]!, y2[own[j]!.at]));
-          },
-        },
-      },
-    ];
+    return [decorOn(o, stacked)];
   });
 
 /** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
@@ -452,9 +521,14 @@ export function xy(
       if (!ticked) throw new Error(`${name}: tickWidth applies to shape 'tick' only`);
       asChart(name, () => widthOf('tickWidth', p.tickWidth));
     }
+    const lined = kind === 'line' || kind === 'combo';
+    if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
     const lying = kind === 'bar' && !!p.horizontal;
     if (kind === 'bar' && !lying && p.yAxis?.reverse)
       throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
+    const across = lying ? 'yAxis' : 'xAxis';
+    if (kind === 'bar' && p[across] && p[across].ticks !== undefined)
+      throw new Error(`${name}: ${across}.ticks does not apply to bars' categories`);
     if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
@@ -462,6 +536,19 @@ export function xy(
       );
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
+    const capping = (kind === 'bar' || combo) && p.maxBarWidth !== undefined;
+    if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
+    const pts =
+      (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
+        ? asChart(name, () => {
+            const on: unknown = p.points;
+            if (on !== true && (typeof on !== 'object' || Array.isArray(on)))
+              throw new Error('points takes true, false or { r, shape }');
+            const { r = 3, shape = 'circle' } = typeof p.points === 'object' ? p.points : {};
+            checkShape(shape, 'points.shape');
+            return { r: widthOf('points.r', r), shape };
+          })
+        : undefined;
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = kind === 'bar' ? p.color : undefined;
     const group = (kind === 'bar' || combo ? p.group : undefined) ?? undefined;
@@ -474,15 +561,7 @@ export function xy(
           `${name}: group as a field needs series. Pass group as an object by series id${combo ? '' : ', or series'}.`,
         );
       const y2Bars = list(p.y2).some((_, j) => barred(list(p.y).length + j));
-      const off = spread
-        ? 'errorBars'
-        : color !== undefined
-          ? 'color'
-          : y2Bars
-            ? combo
-              ? 'y2Bars'
-              : 'y2'
-            : undefined;
+      const off = spread ? 'errorBars' : y2Bars ? (combo ? 'y2Bars' : 'y2') : undefined;
       if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
     }
     const compare = kind === 'line' && p.compare != null ? p.compare : undefined;
@@ -537,12 +616,12 @@ export function xy(
       throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
     if (
       color !== undefined &&
-      (p.series !== undefined ||
-        stacked ||
-        Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1)
+      stacked &&
+      p.series === undefined &&
+      Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1
     )
       throw new Error(
-        `${name}: color takes one y, without series or stack. Leave out color, or pass colors for the series.`,
+        `${name}: color does not apply to several y stacked, as a row would paint its whole stack alike. Leave out color or stack, or pass one y.`,
       );
     if (stacked && new Set(assigned.ys.filter((_, i) => barred(i)).map(r => r.yAxis)).size > 1)
       throw new Error(
@@ -658,11 +737,10 @@ export function xy(
         return i < 0 ? Number.NaN : i;
       };
       if (typeof v === 'string' && ax.kind === 'text') return bySlot(v, categories);
-      const c = source([{ v }]).column('v', inZone(zone));
-      const at = c.kind === 'text' ? Number.NaN : c.values[0]!;
+      const at = dateIn(v, zone);
       return bars ? bySlot(at, bars.slots) : at;
     };
-    const { under, over } = overlays(p, name, theme, y, xAt, banded, lying);
+    const { under, over } = overlays(p, name, theme, y, y2, xAt, banded, lying);
 
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
@@ -673,7 +751,6 @@ export function xy(
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
-    const lined = kind === 'line' || combo;
     const dashed = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const dashes = lined
       ? bySeries(prior && Array.isArray(dashed) ? { [ids[0]!]: dashed[0] } : dashed, ids, i =>
@@ -719,6 +796,8 @@ export function xy(
       p.ring,
       p.shape,
       p.tickWidth,
+      pts?.r,
+      pts?.shape,
       ...shapes,
       // An equal copy of a list of numbers keeps the marks; anything else is keyed as itself, so line() still rejects it.
       ...dashes.flatMap((d): unknown[] =>
@@ -726,6 +805,8 @@ export function xy(
       ),
       dashFrom,
       lined && p.hit,
+      lined && p.lineWidth,
+      capping && p.maxBarWidth,
       cmp,
       faded,
       prior && labelOf(prior, 1),
@@ -739,7 +820,6 @@ export function xy(
       ...colors,
       ...ys.map((_, i) => barred(i)),
     ];
-    const tints = (r: Series, i: number) => r.colors?.map(c => c ?? colors[i]!);
     // A row with no value has its error bar answer at the middle of its ends as written, not of their logarithms.
     const pointOf = (r: Series, i: number) => {
       const t = totals[i]!;
@@ -747,7 +827,9 @@ export function xy(
       const mid = (r.yAxis ? y2! : y).col!(Float64Array.from(t.y, (_, k) => middle(t.low![k]!, t.high![k]!)));
       return Float64Array.from(r.y, (v, k) => (Number.isFinite(v) ? v : mid[k]!));
     };
+    const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
+      const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
         if (scatter) {
           const at = {
@@ -788,15 +870,17 @@ export function xy(
                 s.length,
               )
             : r;
+          const tint = tints[i];
           const drawn = bar({
             key: `series:${r.name}`,
             label: r.label ?? r.name,
             group: r.name,
             ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
             color: colors[i]!,
-            ...(r.colors && { colors: tints(r, i)! }),
+            ...(tint && { colors: tint }),
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
+            ...(capping && { maxWidth: p.maxBarWidth }),
             ...(stacks
               ? { stack: stacks[i]!, dodge: 'dodge' }
               : stacked
@@ -810,46 +894,78 @@ export function xy(
               },
             }),
           });
-          if (!combo) return drawn;
+          if (!combo)
+            return tint && ys.length > 1
+              ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } }
+              : drawn;
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
-        if (lined) {
-          const earlier = !!prior && i === 1;
-          const drawn = asChart(name, () =>
-            line(
+        const drawn = lined
+          ? asChart(name, () =>
+              line(
+                defined({
+                  ...o,
+                  fill: p.fill,
+                  dash: dashes[i],
+                  dashFrom: prior && i === 1 ? undefined : dashFrom,
+                  hit: p.hit,
+                  alpha: fade(i),
+                  width: p.lineWidth,
+                  ...(p.lineWidth === 0 && { stroke: 'transparent' }),
+                }),
+              ),
+            )
+          : area(
               defined({
                 ...o,
-                fill: p.fill,
-                dash: dashes[i],
-                dashFrom: earlier ? undefined : dashFrom,
-                hit: p.hit,
-                alpha: earlier && faded ? 0.5 : undefined,
+                stack: stacked ? 'stack' : undefined,
+                alpha: (!stacked || assigned.y2) && ys.length >= 2 ? 0.5 : undefined,
               }),
-            ),
-          );
-          // In the options too, which decide whether an update keeps the mark it replaces.
-          return cmp ? { ...drawn, atRows: true, options: { ...drawn.options, atRows: true } } : drawn;
-        }
-        return area(
-          defined({
-            ...o,
-            stack: stacked ? 'stack' : undefined,
-            alpha: (!stacked || assigned.y2) && ys.length >= 2 ? 0.5 : undefined,
-          }),
-        );
+            );
+        const own = {
+          ...(cmp && { atRows: true as const }),
+          ...(pts && pts.shape !== 'circle' && !dashes[i] && { swatch: { shape: pts.shape } }),
+        };
+        // In the options too, which decide whether an update keeps the mark it replaces.
+        return Object.keys(own).length ? { ...drawn, ...own, options: { ...drawn.options, ...own } } : drawn;
       });
+      const layered = kind === 'area' && stacked;
+      const dotted = pts
+        ? ys.flatMap((r, i) =>
+            barred(i)
+              ? []
+              : [
+                  decorOn(
+                    defined({
+                      key: `points:${layered ? 'stack:' : ''}${r.name}`,
+                      group: r.name,
+                      color: colors[i]!,
+                      yAxis: r.yAxis,
+                      alpha: fade(i),
+                      x: r.x,
+                      y: r.y,
+                      r: pts.r,
+                      shape: pts.shape,
+                      valued: cumulative ? placed[i]!.y : undefined,
+                    }),
+                    layered,
+                  ),
+                ],
+          )
+        : [];
       const errors = ys.flatMap((r, i) => {
         if (!r.low || !r.high) return [];
         const common = defined({
           key: `errorBars:${r.name}`,
           group: r.name,
           color: bars ? theme.text : colors[i]!,
-          alpha: prior && i === 1 && faded ? 0.5 : undefined,
+          alpha: fade(i),
           cap,
           width,
+          maxWidth: capping ? p.maxBarWidth : undefined,
           // A hit on the stroke speaks in the colour of the bar it stands on.
-          hitColor: bars ? (tints(r, i) ?? colors[i]!) : undefined,
+          hitColor: bars ? (tints[i] ?? colors[i]!) : undefined,
         });
         if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high, point: r.x })];
         const o: Spread = lying
@@ -858,12 +974,12 @@ export function xy(
         return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
       });
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
-      return bars ? [...drawn, ...errors] : [...errors, ...drawn];
+      return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];
     });
 
     const spark = (kind === 'line' || kind === 'area') && p.sparkline;
     const ends =
-      typeof spark === 'object' && spark.last
+      typeof spark === 'object' && spark.last && !pts
         ? memo('last', [ys, stacked, ...colors], () => lastDots(prior ? ys.slice(0, 1) : ys, colors, stacked))
         : [];
     const titled =
@@ -1051,6 +1167,7 @@ export function xy(
         marks: under.length || over.length || ends.length ? [...under, ...marks, ...over, ...ends] : marks,
       },
       ...((lying || ay.categories) && { down }),
+      ...(!lying && !s.length && { openX: true }),
       features,
       text: said,
       rowOf: (m, row) => {

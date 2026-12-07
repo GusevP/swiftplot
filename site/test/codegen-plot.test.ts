@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { code, signature } from '../src/codegen/index';
 import { kinds, text } from '../src/codegen/tokens';
 import type { Framework } from '../src/scripts/preferences';
-import { example, type PlotExample, type State } from '../src/examples/define';
+import { example, resolve, type PlotExample, type State } from '../src/examples/define';
+import { unlisted } from '../src/examples/index';
 import { col, evaluate, feature, mark, param } from '../src/examples/tree';
 import { errorBars, histogram, lineLog, live, mixed, overTree, radar, withHelper } from './plot-definitions';
 
@@ -511,4 +512,17 @@ export function Chart() {
       ),
     );
   });
+});
+
+test('an axis with a tick list prints as ticked() in each framework and evaluates to those ticks', () => {
+  const guide = unlisted.find(e => e.id === 'guide-ticks') as PlotExample;
+  for (const fw of ['js', 'react', 'vue'] as const) {
+    expect(show(fw, guide)).not.toContain('ticked');
+    const listed = show(fw, guide, { list: true });
+    expect(listed).toContain("ticked({ label: 'Minutes', domain: 'nice' }, [20, 30, 45, 60])");
+    expect(listed).toMatch(/^import \{[^}]*\bticked\b[^}]*\} from 'swiftplot';$/m);
+  }
+  const x = evaluate(resolve(guide, { list: true }), guide.data, guide.id).x!;
+  const { ticks } = x.scale!(x, () => [13, 72]);
+  expect(ticks.map(t => t.label)).toEqual(['20', '30', '45', '60']);
 });

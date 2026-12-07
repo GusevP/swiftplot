@@ -1,7 +1,7 @@
 import { seeded } from './seeded';
 
 const noise = seeded(21);
-const lost = new Set([7, 15, 16, 17, 26, 33]);
+const lost = new Set([7, 9, 15, 16, 17, 26, 33]);
 
 export const sensor = Array.from({ length: 40 }, (_, i) => ({
   minute: i,

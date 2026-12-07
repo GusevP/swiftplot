@@ -7,6 +7,7 @@ import {
   BarChart,
   CandlestickChart,
   ComboChart,
+  HeatmapChart,
   LineChart,
   PieChart,
   Plot,
@@ -72,7 +73,25 @@ const hosts = [
   <AreaChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" series="note" stack group="note" />
+  <BarChart :data="rows" x="date" y="api" series="note" color="note" />
+  <BarChart :data="rows" x="date" y="api" series="note" color="note" stack group="note" />
+  <BarChart :data="rows" x="date" :y="['api', (d: Row) => d.api * 2]" color="note" />
   <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
+  <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
+  <AreaChart :data="rows" x="date" y="api" stack points />
+  <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
+  <LineChart :data="rows" x="date" y="api" :line-width="2" />
+  <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
+  <!-- @vue-expect-error an area draws no outline -->
+  <AreaChart :data="rows" x="date" y="api" :line-width="2" />
+  <BarChart :data="rows" x="date" y="api" :max-bar-width="40" />
+  <ComboChart :data="rows" x="date" bars="api" :maxBarWidth="0" />
+  <!-- @vue-expect-error a line chart has no bars -->
+  <LineChart :data="rows" x="date" y="api" :max-bar-width="40" />
+  <!-- @vue-expect-error candles take no cap -->
+  <CandlestickChart :data="[]" :max-bar-width="40" />
+  <!-- @vue-expect-error bars take no points -->
+  <BarChart :data="rows" x="date" y="api" points />
   <SankeyChart :data="[]" text="share" />
   <SankeyChart :data="[]" :order="['Paid', 'Failed']" />
   <!-- @vue-expect-error order is a list of node names -->
@@ -105,8 +124,25 @@ const hosts = [
   <ScatterChart :data="rows" :y="['api']" />
   <LineChart :data="columns" x="t" y="v" />
   <LineChart :data="rows" y="api" :y-axis="countAxis" :y2-axis="rightAxis" />
+  <LineChart :data="rows" y="api" y2="api" :rules="[{ y2: 1 }]" :zones="[{ y2: [1, 2] }]" />
+  <!-- @vue-expect-error a rule is on one axis -->
+  <LineChart :data="rows" y="api" y2="api" :rules="[{ y: 1, y2: 1 }]" />
+  <!-- @vue-expect-error a zone is on one axis -->
+  <ComboChart :data="rows" x="date" lines="api" y2-lines="api" :zones="[{ x: [1, 2], y2: [1, 2] }]" />
   <BarChart :data="rows" y="api" :y-axis="countAxis" />
   <LineChart :data="rows" y="api" :y-axis="logAxis" />
+  <LineChart
+    :data="rows"
+    x="date"
+    y="api"
+    :x-axis="{ ticks: ['2026-11-01', 0] }"
+    :y-axis="{ ticks: [1, 2] }"
+  />
+  <ComboChart :data="rows" x="date" lines="api" y2-lines="api" :y2-axis="{ scale: 'log', ticks: [1, 10] }" />
+  <!-- @vue-expect-error y ticks are numbers -->
+  <LineChart :data="rows" y="api" :y-axis="{ ticks: ['1'] }" />
+  <!-- @vue-expect-error a heatmap's axes are categories -->
+  <HeatmapChart :data="rows" x="date" y="note" value="api" :x-axis="{ ticks: [1] }" />
   <!-- @vue-expect-error not a column -->
   <LineChart :data="columns" x="w" />
   <LineChart :data="[1, null, 3]" tooltip />
