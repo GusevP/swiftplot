@@ -14634,7 +14634,7 @@ test('fit predicts the aligned spans shown while the x window moves, so a propos
   }
 });
 
-test('y2.align as a string throws naming sharedZero at build and on update, which keeps the chart; undefined aligns nothing', () => {
+test('y2.align as a string or any truthy value without check throws naming sharedZero at build and on update, which keeps the chart; undefined aligns nothing', () => {
   const marks = [level([-2, 8]), second([-10, 100], { curve: 'linear' })];
   const old = (align: string) => ({ ...nice, align }) as never;
   const zero = "plot: y2.align 'zero' is the sharedZero import";
@@ -14643,6 +14643,11 @@ test('y2.align as a string throws naming sharedZero at build and on update, whic
     "plot: y2.align 'middle' is the sharedZero import",
   );
   expect(() => plot(host(), { ...frame, frame: 'blank', y2: old('zero'), marks })).toThrow(zero);
+  for (const align of [true, 1, {}])
+    expect(() => plot(host(), { ...frame, y: nice, y2: old(align as never), marks })).toThrow(
+      /^plot: y2\.align '.*' is the sharedZero import$/,
+    );
+  expect(windowed({ y: nice, y2: old(null as never), marks }).internals.domain().y2).toEqual([-20, 100]);
   const { chart, internals } = windowed({ y: nice, y2: aligned, marks });
   const shown = internals.view();
   expect(() => chart.update({ y2: old('zero') })).toThrow(zero);

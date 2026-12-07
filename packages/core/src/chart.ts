@@ -78,8 +78,8 @@ const checked = (o: Options) => {
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
   gridChecked(o.grid);
   const align = o.y2?.align;
-  if (typeof align === 'string')
-    throw new Error(`plot: y2.align '${align as string}' is the sharedZero import`);
+  if (align && !align.check)
+    throw new Error(`plot: y2.align '${align as unknown as string}' is the sharedZero import`);
   if (bare(o)) return;
   align?.check(o);
   for (const k of ['x', 'y', 'y2'] as const) {
