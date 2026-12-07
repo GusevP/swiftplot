@@ -9,7 +9,7 @@ import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
 import type { TimeOptions } from '../scales/time.js';
 import type { Theme } from '../theme.js';
-import type { Axis, Col, DotShape, Options } from '../types.js';
+import type { Axis, Col, DotShape, Layout, Options } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
 type AxisProps = {
@@ -243,7 +243,7 @@ export type Base = {
   /** Called as the user's pointer moves over the plot, and with null as it leaves; never for update(). */
   onPointerChange?: Options['onPointerChange'];
   /** Called with the chart's geometry after the first paint and whenever it changes, for drawing your own nodes over the chart. */
-  onLayout?: Options['onLayout'];
+  onLayout?: (layout: Layout) => void;
   /** Called as the user's pointer moves over the plot, in CSS pixels with what is within 20 px of it or a dot it is inside, and with null as it leaves. */
   onHover?: Options['onHover'];
 };

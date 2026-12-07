@@ -8,6 +8,7 @@ import {
   legend,
   light,
   line,
+  onLayout as onLayoutOf,
   plot,
   rule,
   time,
@@ -740,7 +741,7 @@ test('with no canvas and no document.fonts the chart mounts and lays its labels 
     x: { domain: [0, 1], label: '' },
     y: band({ label: '', categories: ['apples', 'quince jelly'] }),
     marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })],
-    onLayout,
+    use: [onLayoutOf(onLayout)],
   });
   expect(onLayout.mock.lastCall![0].margin.left).toBe(14 + 12 * 7);
   expect(errored).toEqual([]);

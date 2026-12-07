@@ -56,7 +56,7 @@ const props: [
   { stack: true },
   { stack: true },
   { r: 'api' },
-  { marks: pie, 'onUpdate:view': v => v.x },
+  { marks: pie, 'onUpdate:view': v => v.x, onLayout: l => l.xPx?.(1) },
   { label: 'note', value: 'api' },
   { data: tree, shade: 0.5 },
 ];

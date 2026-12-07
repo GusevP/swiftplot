@@ -951,6 +951,16 @@ test('inside the shadow root the legend takes Enter and keeps the focus, and a11
   expect(onHover.mock.lastCall![0]).not.toBeNull();
 });
 
+test('onLayout taken out of spec.props and given back reports the unchanged layout at once, each time', () => {
+  define({ line: lineChart });
+  const el = element();
+  const onLayout = vi.fn();
+  for (const given of [true, false, true, false, true])
+    el.spec = line({ legend: false, ...(given && { onLayout }) });
+  expect(onLayout).toHaveBeenCalledTimes(3);
+  expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
+});
+
 test('onLayout and onHover given in spec.props are called, and a spec attribute set afterwards drops them', () => {
   const el = element();
   const [onLayout, onHover] = [vi.fn(), vi.fn()];

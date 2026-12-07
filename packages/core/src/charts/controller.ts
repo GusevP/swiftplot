@@ -1,5 +1,6 @@
 import { plot } from '../chart.js';
 import { equal } from '../equal.js';
+import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
 import type { Grouped } from '../features/tooltip.js';
@@ -128,11 +129,13 @@ export function create<P extends ControllerProps>(
 
   let internals: Internals | undefined;
   let overlay: HTMLElement | undefined;
+  const laying = layouts(() => props.onLayout && onLayout);
+  let laid: ReturnType<typeof laying>;
   const keep: Feature = c => {
     overlay ??= internals?.overlay;
     if (overlay) c.overlay = overlay;
     internals = c;
-    return { destroy() {} };
+    return (laid = laying(c));
   };
   let windowed: { x?: Span; y?: Span; y2?: Span } = {};
   const remember = (v: { x?: Span; y?: Span; y2?: Span }) => {
@@ -195,7 +198,6 @@ export function create<P extends ControllerProps>(
     const w: Record<string, unknown> = {
       ...b.options,
       onViewChange,
-      onLayout: p.onLayout && onLayout,
       onHover: p.onHover && onHover,
       onClick: p.onClick && onClick,
     };
@@ -268,6 +270,8 @@ export function create<P extends ControllerProps>(
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
     refuse(next, built);
+    // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit.
+    const asked = !props.onLayout && !!next.onLayout;
     let b = built;
     let t = themed;
     let th = theme;
@@ -333,6 +337,7 @@ export function create<P extends ControllerProps>(
       if (b.down !== undefined) down = b.down;
       windowed = dest;
       if (!next.onHover) [shown, told, hovered] = [null, undefined, false];
+      if (asked) laid.again();
     };
     if (!live) uses ??= b.use();
     if (uses) {

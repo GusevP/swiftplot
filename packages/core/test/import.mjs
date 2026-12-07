@@ -37,6 +37,7 @@ deepStrictEqual(
     'light',
     'line',
     'log',
+    'onLayout',
     'palette',
     'paletteDark',
     'plot',

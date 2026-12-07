@@ -1,10 +1,10 @@
 {
-  "all-charts": 85,
-  "element-all": 86.7,
-  "element-line": 64.9,
-  "line-chart": 63.2,
-  "plot-line-features": 24.4,
-  "plot-line": 17.5,
-  "react-line-chart": 65.4,
-  "vue-line-chart": 66.1
+  "all-charts": 85.2,
+  "element-all": 86.9,
+  "element-line": 65.1,
+  "line-chart": 63.4,
+  "plot-line-features": 24.1,
+  "plot-line": 17.3,
+  "react-line-chart": 65.6,
+  "vue-line-chart": 66.3
 }

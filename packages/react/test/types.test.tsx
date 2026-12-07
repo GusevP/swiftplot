@@ -356,9 +356,10 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<PlotProps>().toEqualTypeOf<PlotOptions & HostProps>();
-  expectTypeOf<Omit<PlotOptions, 'theme' | 'tooltip' | 'a11y' | 'table'>>().toEqualTypeOf<
+  expectTypeOf<Omit<PlotOptions, 'theme' | 'tooltip' | 'a11y' | 'table' | 'onLayout'>>().toEqualTypeOf<
     Omit<Options, 'theme'>
   >();
+  expectTypeOf<PlotProps['onLayout']>().toEqualTypeOf<((layout: Layout) => void) | undefined>();
   expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
   expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | undefined>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();

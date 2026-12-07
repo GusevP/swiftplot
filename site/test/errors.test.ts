@@ -334,6 +334,8 @@ const marks: Record<string, () => unknown> = {
       marks: [{ ...b, arrange: was } as never],
     });
   },
+  'plot: onLayout is a feature: use: [onLayout(cb)]': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], onLayout() {} } as never),
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,

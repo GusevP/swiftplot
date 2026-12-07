@@ -9,6 +9,7 @@ export { animate } from './features/animate.js';
 export { brush } from './features/brush.js';
 export { follow } from './features/follow.js';
 export { legend } from './features/legend.js';
+export { onLayout } from './features/onLayout.js';
 export { table } from './features/table.js';
 export { tooltip } from './features/tooltip.js';
 export { zoom } from './features/zoom.js';

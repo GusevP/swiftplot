@@ -411,6 +411,7 @@ the fields with their kinds and says which prop to pass.
 | bar | `Prepared.labels and rules need annotate` | a mark of your own on `plot()` whose `prepare()` gives `labels` or `rules` without `annotate`, as written for 0.12 | give `annotate`, imported from `swiftplot`, with them, as the marks of `swiftplot` do |
 | scatter | `Mark.gl needs webgl` | a mark of your own on `plot()` whose `gl` has no `webgl`, as written for 0.12 | give `webgl`, imported from `swiftplot`, in `gl`, as the marks of `swiftplot` do |
 | bar | `Mark.arrange needs arranger` | a mark of your own on `plot()` whose `arrange` has no `arranger`, as written for 0.12 | give `arranger`, imported from `swiftplot`, in `arrange`, as the marks of `swiftplot` do |
+| line | `plot: onLayout is a feature: use: [onLayout(cb)]` | `onLayout` given to `plot()` or to its `update()`, as written for 0.12 | pass `use: [onLayout(cb)]`, with `onLayout` imported from `swiftplot`; the easy charts, `<Plot>`, `mount()` and the element still take the prop |
 | scatter, heatmap | `yAxis.reverse applies to a text y` | `yAxis.reverse` with a `y` of numbers, or of dates on a heatmap | leave out `reverse`: numbers and dates already run up from the bottom |
 | combo | `horizontal does not apply, as a combo's bars stand upright` | `horizontal` on a combo | leave out `horizontal`, or draw a `barChart` |
 | pie, funnel, radial bars, heatmap, sankey | `there is no field of numbers for value` | no number field; often numbers held as text | convert the values with `Number()`, or name `value` |

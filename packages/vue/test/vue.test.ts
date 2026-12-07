@@ -2244,6 +2244,29 @@ test('a hit given to the slot names its row in data, counted with a row the char
   expect(r.el.querySelector('s')!.textContent).toBe('6');
 });
 
+test('@layout taken away and given back reports the unchanged layout at once, each time, on Plot and an easy chart', async () => {
+  const marks = dot();
+  const data = rows(() => 0.5);
+  for (const [chart, props] of [
+    [Plot, { ...plotted, marks }],
+    [LineChart, { data }],
+  ] as [Component, object][]) {
+    const onLayout = vi.fn();
+    const own = ref<object>({ onLayout });
+    slotted(
+      chart,
+      () => ({ ...props, ...own.value }),
+      () => undefined,
+    );
+    for (const next of [{}, { onLayout }, {}, { onLayout }]) {
+      own.value = next;
+      await nextTick();
+    }
+    expect(onLayout).toHaveBeenCalledTimes(3);
+    expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
+  }
+});
+
 test('@layout and @hover fire while bound, with a slot and without one', async () => {
   const marks = dot();
   for (const slots of [undefined, { default: marked }]) {

@@ -1419,6 +1419,21 @@ test('a hit given to children names its row in data, counted with a row the char
   expect(r.el.querySelector('s')!.textContent).toBe('6');
 });
 
+test('onLayout taken away and given back reports the unchanged layout at once, each time, on Plot and an easy chart', () => {
+  const data = rows(() => 0.5);
+  const marks = dot();
+  for (const node of [
+    (own: object) => h(Plot, { ...plotted, marks, ...own }),
+    (own: object) => h(LineChart<Row[]>, { data, ...own }),
+  ]) {
+    const onLayout = vi.fn();
+    const r = mount(node({ onLayout }));
+    for (const own of [{}, { onLayout }, {}, { onLayout }]) r.rerender(node(own));
+    expect(onLayout).toHaveBeenCalledTimes(3);
+    expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
+  }
+});
+
 test('with children the app still gets its own onLayout and onHover, the latest ones', () => {
   const [first, second] = [0, 1].map(() => ({ onLayout: vi.fn(), onHover: vi.fn() }));
   const marks = dot();

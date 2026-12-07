@@ -4,6 +4,7 @@ import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { follow } from '../features/follow.js';
 import { legend } from '../features/legend.js';
+import { onLayout } from '../features/onLayout.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
@@ -305,11 +306,13 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
   };
   const b = build(p, context);
   refuse(p, b);
-  const passed = Object.fromEntries(
+  const { onLayout: _, ...passed } = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
   );
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
-  return defined({ ...b.options, theme: given, ...passed, use: b.use() }) as Options;
+  const use = b.use();
+  if (p.onLayout) use.push(onLayout(p.onLayout));
+  return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 
 export type Kinds<D> = {

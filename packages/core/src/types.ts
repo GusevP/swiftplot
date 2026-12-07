@@ -440,6 +440,13 @@ export type Layout = {
   readonly cy?: number;
   readonly r?: number;
 };
+/** A pixel on an axis is (at + its `to` of the value × by) / density; `key` changes with the axes' text, titles and font. */
+export type Laid = {
+  key: string;
+  density: number;
+  circle?: { cx: number; cy: number; r: number };
+  axes: [key: 'x' | 'y' | 'y2', axis: Axis, shown: Resolved, at: number, by: number][];
+};
 export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: readonly Readonly<Tick>[] };
 
 /**
@@ -561,12 +568,6 @@ export type Options = {
   /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */
   onPointerChange?(pointer: { x: number; y: number; y2?: number } | null): void;
   /**
-   * Called with the chart's geometry after the first paint, inside plot(), and whenever the size, the
-   * margin, what an axis shows, its ticks or its title change; also when it is set where there was
-   * none, but not for another function in its place. Nothing is called while the chart has no room.
-   */
-  onLayout?(layout: Layout): void;
-  /**
    * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
    * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
    * that answers no pointer, such as a line without `hit`, gives a null hit. Nothing is called twice for the same pointer and hit.
@@ -607,6 +608,10 @@ export type Internals = {
   overlay: HTMLElement | undefined;
   /** One painter per chart; the last one set wins. */
   onPaint(painter: Painter | undefined): void;
+  /** Calls `report` after each change the app may hear of, once the features' update() has run and before onHover; the app may update or destroy the chart from it. */
+  onReport(report: () => void): void;
+  /** What a Layout is made from, as the chart stands now: false while it has no room to draw and once it is destroyed. */
+  laid(): false | Laid;
   /**
    * Moves the marks changed by the last update between their previous shape (0) and their own (1).
    * False, and nothing moves, unless every changed mark can morph and none was added or removed.

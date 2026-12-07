@@ -70,6 +70,7 @@ import {
   gradient,
   legend,
   line,
+  onLayout as onLayoutOf,
   plot,
   sequential,
   table as tableOf,
@@ -2708,7 +2709,7 @@ test('scatterChart and plot() with dots() fit the same margins to dots at the co
   const own = margins((el, onLayout) =>
     plot(el, {
       ...spec,
-      onLayout,
+      use: [onLayoutOf(onLayout)],
       marks: [dots({ x: [0, 0, 10, 10], y: [0, 10, 0, 10], r: [32, 32, 32, 32], color: RED })],
     }),
   );
@@ -8639,7 +8640,11 @@ test('lineChart and mount pass onLayout on, and a chart recreated for a changed 
   expect(onLayout.mock.calls[0]![0]).toMatchObject({ frame: 'axes', x: { domain: [0, 10] } });
   c.update({ zoom: true });
   expect(onLayout).toHaveBeenCalledTimes(2);
-  expect(lineChart.spec({ data: pair(), y: 'a', onLayout })).toHaveProperty('onLayout', onLayout);
+  const spec = lineChart.spec({ data: pair(), y: 'a', ...BOX, onLayout });
+  expect(spec).not.toHaveProperty('onLayout');
+  plot(host(), spec);
+  expect(onLayout).toHaveBeenCalledTimes(3);
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ frame: 'axes', x: { domain: [0, 10] } });
 
   const mounted = vi.fn<(layout: Layout) => void>();
   const m = mount(host(), { ...explicit(), onLayout: mounted });
@@ -8659,6 +8664,63 @@ test('a new inline onLayout on every update is not called for it, and the newest
   c.update({ onLayout: undefined });
   c.update({ onLayout: fns[0] });
   expect(fns.map(f => f.mock.calls.length)).toEqual([2, 0, 1]);
+});
+
+test('onLayout turned off and on through mount() and an easy chart reports the layout at once, unchanged or not, and nothing while off', () => {
+  type Made = { update(p: { onLayout?: (l: Layout) => void; width?: number; zoom?: boolean }): void };
+  const makers: [string, (onLayout: (l: Layout) => void) => Made][] = [
+    ['mount', onLayout => mount(host(), { ...explicit(), onLayout }) as Made],
+    ['lineChart', onLayout => lineChart(host(), { data: pair(), y: 'a', ...BOX, onLayout }) as Made],
+  ];
+  for (const [name, make] of makers) {
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    const c = make(onLayout);
+    c.update({ onLayout: undefined });
+    c.update({ width: 300 });
+    expect(onLayout, name).toHaveBeenCalledTimes(1);
+    c.update({ onLayout });
+    expect(onLayout, name).toHaveBeenCalledTimes(2);
+    expect(onLayout.mock.lastCall![0].width, name).toBe(300);
+    c.update({ onLayout: undefined });
+    c.update({ onLayout });
+    expect(onLayout, name).toHaveBeenCalledTimes(3);
+    expect(onLayout.mock.lastCall![0].width, name).toBe(300);
+    c.update({ onLayout: undefined });
+    c.update({ onLayout, width: 320 });
+    expect(onLayout.mock.calls.map(([l]) => l.width).slice(3), name).toEqual([320]);
+  }
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(host(), { data: pair(), y: 'a', ...BOX });
+  c.update({ onLayout, zoom: true });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  c.update({ onLayout: undefined, zoom: false });
+  c.update({ onLayout, zoom: true });
+  expect(onLayout).toHaveBeenCalledTimes(2);
+});
+
+test('onLayout set by mount() while the chart has no room reports once it has room, and a failed update that sets it reports nothing', () => {
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const m = mount(host(), { ...explicit(), onLayout });
+  m.update({ width: 0 });
+  m.update({ onLayout: undefined });
+  m.update({ onLayout });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  m.update({ width: 200 });
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  const late = vi.fn<(layout: Layout) => void>();
+  const n = mount(host(), explicit());
+  expect(() => n.update({ onLayout: late, marks: [throwing] })).toThrow('boom');
+  expect(late).not.toHaveBeenCalled();
+  n.update({ onLayout: late });
+  expect(late).toHaveBeenCalledTimes(1);
+});
+
+test('an update of onLayout alone through mount() lets nothing go', () => {
+  const letGo = vi.fn();
+  const m = mount(host(), { ...explicit(), use: [() => ({ letGo, destroy() {} })] });
+  m.update({ onLayout: vi.fn() });
+  m.update({ onLayout: undefined });
+  expect(letGo).not.toHaveBeenCalled();
 });
 
 test('an update made from onLayout applies on top of the update that reported it, recreated or not', () => {
@@ -12616,7 +12678,7 @@ test('plot() and mount() draw no title for an axis with title: false, which its 
       x: { domain: 'nice', label: 'Across', ...(title === false && { title }) },
       y: { domain: 'nice', label: 'Up', ...(title === false && { title }) },
       marks: [line({ x: [0, 1], y: [0, 1], label: 'a', color: RED })],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     return {
       text: axisTextOf(el),
@@ -15983,7 +16045,7 @@ test("a sparkline's spec draws through plot() with the same layout, and plot() t
     const props = { ...TILE, data: SPARK, x: 'x', y: ['a', 'b'], ...extra } as const;
     const spec = lineChart.spec(props);
     expect(spec.compact).toBe(true);
-    expect(margins((el, onLayout) => plot(el, { ...spec, onLayout }))).toEqual(
+    expect(margins((el, onLayout) => plot(el, { ...spec, use: [onLayoutOf(onLayout)] }))).toEqual(
       margins((el, onLayout) => lineChart(el, { ...props, onLayout })),
     );
   }
@@ -15996,7 +16058,7 @@ test("a sparkline's spec draws through plot() with the same layout, and plot() t
     x: hidden,
     y: hidden,
     marks: [line({ x: [0, 1], y: [0, 1], color: RED })],
-    onLayout,
+    use: [onLayoutOf(onLayout)],
   };
   const c = plot(host(), options);
   const full = onLayout.mock.lastCall![0].margin;
@@ -16005,7 +16067,7 @@ test("a sparkline's spec draws through plot() with the same layout, and plot() t
   c.update({ compact: false });
   expect(onLayout.mock.lastCall![0].margin).toEqual(full);
   expect(full).not.toEqual({ top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 });
-  plot(host(), { ...options, compact: true, frame: 'blank', onLayout });
+  plot(host(), { ...options, compact: true, frame: 'blank', use: [onLayoutOf(onLayout)] });
   expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 8, right: 8, bottom: 8, left: 8 });
   expectTypeOf({ compact: true, marks: [] } satisfies Options).toMatchTypeOf<Options>();
 });

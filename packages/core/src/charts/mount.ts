@@ -1,7 +1,7 @@
 import { a11y } from '../features/a11y.js';
 import { table } from '../features/table.js';
 import { tooltip, type TooltipOptions } from '../features/tooltip.js';
-import type { Options } from '../types.js';
+import type { Layout, Options } from '../types.js';
 import { create, PASSED, type Built, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
 
@@ -23,6 +23,12 @@ export type PlotOptions = Omit<Options, 'theme'> &
      * A new tip of the same mode is read from then on and keeps the chart; give it here or in `use`, not both.
      */
     table?: TooltipOptions | { tip: TooltipOptions; label?: string; x?: string };
+    /**
+     * Called with the chart's geometry after the first paint and whenever the size, the margin, what an axis shows,
+     * its ticks or its title change; also when it is set where there was none, but not for another function in its
+     * place. Nothing is called while the chart has no room.
+     */
+    onLayout?: (layout: Layout) => void;
   };
 
 type Ref = { current?: TooltipOptions };

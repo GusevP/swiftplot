@@ -18,7 +18,6 @@ import type {
   Hold,
   Hover,
   Internals,
-  Layout,
   Margin,
   Mark,
   Options,
@@ -43,12 +42,11 @@ const LIGHT = new Set([
   'onPointerChange',
   'onViewChange',
   'onHiddenChange',
-  'onLayout',
   'onHover',
   'focused',
 ]);
 
-const same = (a: object, b: object) => {
+export const same = (a: object, b: object) => {
   const keys = Object.keys(a);
   return (
     keys.length === Object.keys(b).length &&
@@ -128,6 +126,8 @@ export const gridChecked = (grid: Options['grid']) => {
   return grid;
 };
 const checked = (o: Options) => {
+  if ((o as { onLayout?: unknown }).onLayout)
+    throw new Error('plot: onLayout is a feature: use: [onLayout(cb)]');
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
   gridChecked(o.grid);
@@ -1003,57 +1003,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let painter: Painter | undefined;
   const paint = (why: Parameters<Painter>[1]) => (painter ? painter(render, why) : render());
 
-  // Nothing in it reads the chart later: what is captured are numbers and each axis's own conversions.
-  const snapshot = (): Layout => {
-    const frame = o.frame ?? 'axes';
-    const size = { width: W, height: H, margin: Object.freeze({ ...m }), frame };
-    if (frame === 'polar') return Object.freeze({ ...size, ...circle() });
-    if (bare(o)) return Object.freeze(size);
-    const side = (k: Key, { lo, hi, ticks }: Resolved, at: number, by: number) => {
-      const a = axisOf(o, k);
-      const [to, from, density] = [a.to?.bind(a), a.from?.bind(a), dpr];
-      const value = (v: number) => (from ? from(v, a) : v);
-      return {
-        px: (v: number) => (at + (to ? to(v, a) : v) * by) / density,
-        value: (px: number) => value((px * density - at) / by),
-        axis: Object.freeze({
-          domain: Object.freeze<Span>([value(lo), value(hi)]),
-          ticks: Object.freeze(ticks.map(t => Object.freeze({ value: value(t.value), label: t.label }))),
-        }),
-      };
-    };
-    const x = side('x', xs, view.ox, view.kx);
-    const y = side('y', ys, view.oy, -view.ky);
-    const y2 = ys2 && side('y2', ys2, view2.oy, -view2.ky);
-    const on = (axis?: YKey) => (axis === 'y2' && y2 ? y2 : y);
-    return Object.freeze({
-      ...size,
-      x: x.axis,
-      y: y.axis,
-      ...(y2 && { y2: y2.axis }),
-      xPx: x.px,
-      yPx: (v: number, axis?: YKey) => on(axis).px(v),
-      xValue: x.value,
-      yValue: (px: number, axis?: YKey) => on(axis).value(px),
-    });
-  };
   let destroyed = false;
-  let reported: readonly object[] | undefined;
-  const reportLayout = () => {
-    if (!o.onLayout) reported = undefined;
-    if (!o.onLayout || !drawable || destroyed) return;
-    const next = snapshot();
-    // A conversion may read any field of its axis, such as the base of a log(). Not its scale or format, which
-    // an app may give anew in each update: one made from onLayout would then report without end.
-    const rule = (a: Axis) => (a.to || a.from ? { ...a, domain: String(a.domain), scale: 0, format: 0 } : {});
-    const key = [[axesKey, JSON.stringify(next)], ...keys().map(k => rule(axisOf(o, k)))];
-    if (reported?.length === key.length && key.every((r, i) => same(r, reported![i]!))) return;
-    reported = key;
-    o.onLayout(next);
-  };
+  const reports: (() => void)[] = [];
   // It runs the app's code, so each caller calls it last: the app may update or destroy the chart from it.
   const report = () => {
-    reportLayout();
+    for (const f of reports) f();
     reportHover();
   };
 
@@ -1074,7 +1028,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     root.style.visibility = drawable ? '' : 'hidden';
     // Growing back always changes the view, so marks replaced while hidden are prepared then.
     if (!drawable) {
-      reported = undefined;
       flat = [];
       onGl = [];
       cache.clear();
@@ -1168,6 +1121,22 @@ export function plot(el: HTMLElement, options: Options): Chart {
       adopt(e);
     },
     layer,
+    onReport(f) {
+      reports.push(f);
+    },
+    laid: () =>
+      !destroyed &&
+      drawable && {
+        key: axesKey,
+        density: dpr,
+        ...(o.frame === 'polar' && { circle: circle() }),
+        axes: bare(o)
+          ? []
+          : keys().map(k => {
+              const [s, v] = k === 'x' ? [xs, view] : k === 'y' ? [ys, view] : [ys2!, view2];
+              return k === 'x' ? [k, axisOf(o, k), s, v.ox, v.kx] : [k, axisOf(o, k), s, v.oy, -v.ky];
+            }),
+      },
     onPaint(p) {
       painter = p;
     },

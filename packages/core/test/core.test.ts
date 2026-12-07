@@ -31,6 +31,7 @@ import {
   light,
   line,
   log,
+  onLayout as onLayoutOf,
   palette,
   paletteDark,
   plot,
@@ -429,7 +430,7 @@ test.each([
   doc.documentElement.style.cssText = html;
   el.style.cssText = `${host}width:400px;height:200px`;
   const onLayout = vi.fn<(layout: Layout) => void>();
-  plot(el, { ...unsized, marks: [flat(0.5)], onLayout });
+  plot(el, { ...unsized, marks: [flat(0.5)], use: [onLayoutOf(onLayout)] });
   expect(onLayout).not.toHaveBeenCalled();
 });
 
@@ -5778,7 +5779,7 @@ test('a ring too thin to hold its label writes it outside', () => {
     width: 300,
     height: 300,
     marks: [arcs({ values: [1], colors: [RED], inner: 0.99, text: true })],
-    onLayout: l => (layout = l),
+    use: [onLayoutOf(l => (layout = l))],
   });
   const [thin] = labelsOf(el);
   expect(thin!.textContent).toBe('100%');
@@ -5803,8 +5804,7 @@ const laidPie = (mark: Mark, o: Partial<Options> = {}) => {
     width: 300,
     height: 300,
     marks: [mark],
-    onLayout: l => (layout = l),
-    use: [c => ((chart = c), { destroy() {} })],
+    use: [onLayoutOf(l => (layout = l)), c => ((chart = c), { destroy() {} })],
     ...o,
   });
   return { el, ref, chart, circle: () => circleOf(layout), layout: () => layout };
@@ -6100,8 +6100,7 @@ test('the entrance shows a leader with its label, and turns about the circle dra
     width: 300,
     height: 300,
     marks: [arcs({ values: [1, 1, 1, 1, 96], colors: [RED], text: row => `s${row}` })],
-    onLayout: l => (layout = l),
-    use: [animate({ duration: 600 })],
+    use: [onLayoutOf(l => (layout = l)), animate({ duration: 600 })],
   });
   const [ox, oy, or] = circleOf(layout);
   const rim = (turn: number) =>
@@ -8672,8 +8671,7 @@ test("plot() draws grid: 'x', 'y' and 'both' by the screen's axes, true by value
     ...axes(),
     marks: [line({ x: [0, 10], y: [0.05, 0.05], color: RED })],
     grid: 'x',
-    onLayout,
-    use: [c => ((chart = c), { destroy() {} })],
+    use: [onLayoutOf(onLayout), c => ((chart = c), { destroy() {} })],
   });
   const { x, y } = onLayout.mock.lastCall![0];
   const [a, b] = [x!.ticks[1]!.value, x!.ticks[2]!.value].map(v => chart.xPx(v));
@@ -8724,8 +8722,7 @@ test('an axis given hidden draws no ticks, tick text or grid lines and keeps the
     margin: { top: 10, right: 10, bottom: 20, left: 20 },
     ...axes(),
     marks: [line({ x: [0, 9.3], y: [0.2, 0.93], color: RED })],
-    onLayout,
-    use: [c => ((chart = c), { destroy() {} })],
+    use: [onLayoutOf(onLayout), c => ((chart = c), { destroy() {} })],
   });
   const { x, y } = onLayout.mock.lastCall![0];
   const [across, up] = [x!.ticks[1]!.value, y!.ticks[1]!.value];
@@ -14891,7 +14888,7 @@ test('a missing variable throws nothing on the frames of an animation', async ()
 
 const laidOut = (options: Partial<Options> = {}) => {
   const onLayout = vi.fn<(layout: Layout) => void>();
-  const made = windowed({ onLayout, ...options });
+  const made = windowed({ ...options, use: [onLayoutOf(onLayout), ...(options.use ?? [])] });
   const layout = () => onLayout.mock.calls.at(-1)![0];
   return { ...made, onLayout, layout };
 };
@@ -14907,7 +14904,7 @@ test('onLayout fires once after the first paint, with the size, margin, domains 
     y: { domain: [0, 1], label: '', format: v => `y ${v}` },
     y2: { domain: [0, 100], label: 'Right' },
     marks: [flat(0.5)],
-    onLayout,
+    use: [onLayoutOf(onLayout)],
   });
   expect(onLayout).toHaveBeenCalledTimes(1);
   expect(painted).toEqual([RED_PIXEL]);
@@ -14984,32 +14981,85 @@ test('onLayout fires once per update that changes the geometry, and for a featur
   expect(layout().x!.domain).toEqual([3, 5]);
 });
 
-test('onLayout does not fire for what leaves the geometry alone, and fires when set where there was none', () => {
+test('onLayout does not fire for what leaves the geometry alone', () => {
   const { chart, internals, onLayout } = laidOut({ marks: [flat(0.5)] });
   onLayout.mockClear();
-  const other = vi.fn();
   chart.update({ marks: [flat(0.25)] });
   chart.update({ dim: 0.5 });
   internals.focus('A');
   chart.update({ pointer: { x: 3 } });
   chart.update({ theme: { ...light, grid: '#ff0000' } });
-  chart.update({ onLayout: other });
   expect(onLayout).not.toHaveBeenCalled();
-  expect(other).not.toHaveBeenCalled();
   chart.update({ width: 200 });
-  expect(onLayout).not.toHaveBeenCalled();
-  expect(other).toHaveBeenCalledTimes(1);
-  chart.update({ onLayout: undefined });
-  chart.update({ onLayout });
   expect(onLayout).toHaveBeenCalledTimes(1);
-  expect(onLayout.mock.calls[0]![0].width).toBe(200);
 });
 
-test('an update of onLayout alone lets nothing go', () => {
-  const letGo = vi.fn();
-  const { chart } = laidOut({ use: [() => ({ letGo, destroy() {} })] });
-  chart.update({ onLayout: vi.fn() });
-  expect(letGo).not.toHaveBeenCalled();
+test('onLayout given as an option throws at plot() and at update(), naming the feature; undefined is let through', () => {
+  const message = 'plot: onLayout is a feature: use: [onLayout(cb)]';
+  const given = { onLayout: vi.fn() } as Partial<Options>;
+  expect(() => plot(host(), { ...frame, marks: [], ...given })).toThrow(message);
+  const { chart, onLayout } = laidOut();
+  onLayout.mockClear();
+  expect(() => chart.update({ width: 200, ...given })).toThrow(message);
+  expect(onLayout).not.toHaveBeenCalled();
+  expect((given as { onLayout: () => void }).onLayout).not.toHaveBeenCalled();
+  expect(() => plot(host(), { ...frame, marks: [], onLayout: undefined } as Options)).not.toThrow();
+  chart.update({ onLayout: undefined } as Partial<Options>);
+  chart.update({ width: 200 });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+});
+
+test('onLayout reports after the features have updated and before onHover, wherever it stands in use', () => {
+  for (const first of [true, false]) {
+    const order: string[] = [];
+    const say = (what: string) => () => void order.push(what);
+    const sync = () => ({ update: say('sync'), destroy() {} });
+    const laid = onLayoutOf(say('layout'));
+    const { el, chart } = pointed({ use: first ? [laid, sync] : [sync, laid], onHover: say('hover') });
+    hover(el, 60, 60);
+    order.length = 0;
+    chart.update({ width: 130 });
+    expect(order, String(first)).toEqual(['sync', 'layout', 'hover']);
+  }
+});
+
+test('two onLayout features both report, each once, in the order of use', () => {
+  const order: string[] = [];
+  const { chart } = laidOut({
+    use: [onLayoutOf(l => void order.push(`a ${l.width}`)), onLayoutOf(l => void order.push(`b ${l.width}`))],
+  });
+  chart.update({ width: 200 });
+  chart.update({ dim: 0.5 });
+  expect(order).toEqual(['a 100', 'b 100', 'a 200', 'b 200']);
+});
+
+test('a destroy() from one onLayout feature silences the next; an update() from it reports the new layout to both', () => {
+  const second = vi.fn<(layout: Layout) => void>();
+  const gone = laidOut({
+    use: [onLayoutOf(({ width }) => width === 200 && gone.chart.destroy()), onLayoutOf(second)],
+  });
+  second.mockClear();
+  gone.chart.update({ width: 200 });
+  expect(gone.onLayout.mock.lastCall![0].width).toBe(200);
+  expect(second).not.toHaveBeenCalled();
+  const widths: number[] = [];
+  const grown = laidOut({
+    use: [onLayoutOf(({ width }) => width === 200 && grown.chart.update({ width: 300 })), onLayoutOf(second)],
+  });
+  grown.onLayout.mockClear();
+  second.mockClear();
+  second.mockImplementation(({ width }) => void widths.push(width));
+  grown.chart.update({ width: 200 });
+  expect(widths).toEqual([300]);
+  expect(grown.onLayout.mock.calls.map(([l]) => l.width)).toEqual([200, 300]);
+});
+
+test('a layout kept by the app converts with the axes it was made for after destroy()', () => {
+  const { chart, layout } = laidOut({ y: log({ label: '', domain: [1, 1000] }) });
+  const kept = layout();
+  const [x, y] = [kept.xPx!(5), kept.yPx!(10)];
+  chart.destroy();
+  expect([kept.xPx!(5), kept.yPx!(10), kept.yValue!(y)]).toEqual([x, y, expect.closeTo(10, 9)]);
 });
 
 test('an earlier layout converts by its own geometry and its own rule', () => {
@@ -15121,8 +15171,7 @@ test('onLayout is called after the features are up to date and onViewChange or o
     margin: {},
     marks: [flat(0.5), line({ x: [0, 10], y: [0, 100], label: 'B', color: RED })],
     y: { domain: 'data', label: '' },
-    use: [() => ({ update: say('sync'), destroy() {} })],
-    onLayout: say('layout'),
+    use: [() => ({ update: say('sync'), destroy() {} }), onLayoutOf(say('layout'))],
     onViewChange: say('view'),
     onHiddenChange: say('hidden'),
   });
@@ -15216,12 +15265,6 @@ test('onLayout does not fire while the chart has no room, and fires when it gets
   expect(onLayout).toHaveBeenCalledTimes(1);
   chart.update({ width: 100 });
   expect(onLayout).toHaveBeenCalledTimes(2);
-  // Taken away and set again while there is no room: the next layout is reported though it is as before.
-  chart.update({ width: 0 });
-  chart.update({ onLayout: undefined });
-  chart.update({ onLayout });
-  chart.update({ width: 100 });
-  expect(onLayout).toHaveBeenCalledTimes(3);
 });
 
 test('an update made from onLayout reports its own layout, once', () => {
@@ -15702,11 +15745,10 @@ test('onHover is called last: after the features, onViewChange or onHiddenChange
   const order: string[] = [];
   const say = (what: string) => () => void order.push(what);
   const { el, chart, internals } = pointed({
-    use: [() => ({ update: say('sync'), destroy() {} })],
+    use: [() => ({ update: say('sync'), destroy() {} }), onLayoutOf(say('layout'))],
     onPointerChange: say('pointer'),
     onViewChange: say('view'),
     onHiddenChange: say('hidden'),
-    onLayout: say('layout'),
     onHover: say('hover'),
   });
   order.length = 0;
@@ -15730,7 +15772,7 @@ test('an update made from onHover reports its own hover, once, and a destroyed c
   const gone = pointed({ onPointerChange: () => gone.chart.destroy() });
   hover(gone.el, 60, 60);
   expect(gone.onHover).not.toHaveBeenCalled();
-  const dropped = pointed({ onLayout: ({ width }) => width === 130 && dropped.chart.destroy() });
+  const dropped = pointed({ use: [onLayoutOf(({ width }) => width === 130 && dropped.chart.destroy())] });
   hover(dropped.el, 60, 60);
   dropped.chart.update({ width: 130 });
   expect(dropped.onHover).toHaveBeenCalledTimes(1);
@@ -18816,8 +18858,8 @@ const rotatedBand = (rotate: number | undefined, extra: Partial<Options> = {}) =
     x: { ...band({ label: '', categories }), ...(rotate !== undefined && { rotate }) },
     y: { domain: [0, 1], label: '' },
     marks: [],
-    onLayout,
     ...extra,
+    use: [onLayoutOf(onLayout), ...(extra.use ?? [])],
   });
   return { el, chart, categories, ticks: xTicksIn(el, categories), layout: () => onLayout.mock.lastCall![0] };
 };
@@ -19404,7 +19446,7 @@ test.each([
       x: { domain: [0, 10], label },
       y: { domain: [0, 1], label },
       marks: [bar({ x: [5], y: [0], color: RED, text: () => 'zero' })],
-      onLayout: l => (bottom = l.height - l.margin.bottom),
+      use: [onLayoutOf(l => (bottom = l.height - l.margin.bottom))],
     });
     expect(bottom % 1).not.toBe(0);
     const zero = labelsOf(el).find(d => d.textContent === 'zero')!;
@@ -19941,7 +19983,7 @@ const fruity = (onLayout?: (l: Layout) => void): Options => ({
   x: { domain: [0, 10], label: '' },
   y: band({ label: '', categories: FRUIT }),
   marks: [line({ x: [0, 10], y: [0, 2], color: RED, label: 'fruit' })],
-  onLayout,
+  use: onLayout && [onLayoutOf(onLayout)],
 });
 const leftOf = (onLayout: ReturnType<typeof vi.fn>) => (onLayout.mock.lastCall![0] as Layout).margin.left;
 /** Every element with text of its own: a text node among its children. */
@@ -20005,7 +20047,7 @@ test('margins, thinning and legend rows are measured in the family of the chart,
       x: band({ label: '', categories: names }),
       y: { domain: [0, 1], label: '' },
       marks: [],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const { margin } = onLayout.mock.lastCall![0] as Layout;
     return [
@@ -20062,7 +20104,7 @@ test('--swiftplot-font-size sets the size of the text, the estimate and the labe
       x: { domain: [0, 10], label: '' },
       y: { domain: [0, 1000], label: '' },
       marks: [labelled([{ x: 150, y: 100, text: 'note' }])],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const tick = textLeaves(el).find(e => e.textContent === '1000')!;
     const note = textLeaves(el).find(e => e.textContent === 'note')!;
@@ -20251,7 +20293,7 @@ test('at 6px and 36px the y and y2 tick labels and the axis titles sit inside th
       y: { domain: [0, 1000], label: '' },
       y2: { domain: [0, 1000], label: '' },
       marks: [],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const { margin } = onLayout.mock.lastCall![0] as Layout;
     const at = el.firstElementChild!.getBoundingClientRect();
@@ -20308,7 +20350,7 @@ test('at 24px and 36px every x tick label stays inside the chart: wide and narro
       x: { domain: [0, 10], label: '', rotate, step: 10, format: ends(wide) },
       y: { domain: [0, 1], label: '' },
       marks: [],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
       ...(view && { view: { x: view } }),
     });
     const at = el.firstElementChild!.getBoundingClientRect();
@@ -20345,7 +20387,7 @@ test('an upright bar label at 24px gets its whole box above the plot from the au
       height: 300,
       margin: margin as Options['margin'],
       marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => '10' })],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const [label] = labelsOf(el);
     return {
@@ -21833,7 +21875,13 @@ test.each([
     ];
     const onHover = vi.fn<(h: Hover | null) => void>();
     const onLayout = vi.fn<(l: Layout) => void>();
-    const { el, chart } = windowed({ ...CATEGORY, dim: 0.2, marks: two(20), onHover, onLayout });
+    const { el, chart } = windowed({
+      ...CATEGORY,
+      dim: 0.2,
+      marks: two(20),
+      onHover,
+      use: [onLayoutOf(onLayout)],
+    });
     expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
     hover(el, 29, 75);
     expect(onHover.mock.lastCall![0]?.hit).toBeNull();
@@ -21860,7 +21908,7 @@ test.each([
     plot(wide, { ...CATEGORY, marks: two(undefined, () => 'ab') });
     expect(barLabels(wide).map(l => l.mid)).toEqual([30]);
     const uncapped = vi.fn<(l: Layout) => void>();
-    windowed({ ...CATEGORY, marks: two(), onLayout: uncapped });
+    windowed({ ...CATEGORY, marks: two(), use: [onLayoutOf(uncapped)] });
     expect(JSON.stringify(uncapped.mock.lastCall![0])).toBe(JSON.stringify(capped));
     const fit = (o: BarOptions) => {
       const at = host();
