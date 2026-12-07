@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-07
+
 ### Behaviour that changes
 
 - `barChart` takes `color` with `series`, dodged or stacked, with `group`, with `y2` and with several y dodged, where it threw `color takes one y, without series or stack` and `group does not apply with color`: each bar is in its row's colour, a row without one in its series', the colour of the row that gives the bar its value where long data repeats a category. A series' legend swatch is the colour more than half of its bars show, a bar without a colour of its own counting as the series' and a missing value not counting, else an empty square outlined in the theme's `muted`; exactly half is no majority, and colours are compared as written. Several y with `stack: true` throws `color does not apply to several y stacked`. `group` with `errorBars` or `y2` still throws. A `barChart` with `color` and one y draws, answers and lists as before.
