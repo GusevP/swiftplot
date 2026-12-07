@@ -192,9 +192,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const added = () => {
     if (asking) return;
     asking = true;
-    void Promise.resolve().then(() => {
+    queueMicrotask(() => {
       asking = false;
-      if ((doc.fonts as FontFaceSet | undefined)?.status === 'loading') reloaded();
+      reloaded();
     });
   };
   let font = fontOf(doc, '', 12, false, added);
@@ -1809,16 +1809,18 @@ export function plot(el: HTMLElement, options: Options): Chart {
     density = win.matchMedia?.(`(resolution: ${dpr}dppx)`);
     density?.addEventListener('change', redensify, { once: true });
   };
-  // A web font still loading is measured as its fallback until then; ready is taken after a layout in a new font asked for it.
+  // A web font still loading is measured as its fallback until then. ready is read only while a face loads, as its getter lays the page out.
   const reloaded = () => {
     const was = font;
-    void (doc.fonts as FontFaceSet | undefined)?.ready.then(() => {
-      if (destroyed || font !== was || !font.remeasure()) return;
-      axesKey = '';
-      letGo();
-      if (refresh(false, 'size', true)) sync();
-      report();
-    });
+    const fonts = doc.fonts as FontFaceSet | undefined;
+    if (fonts?.status === 'loading')
+      void fonts.ready.then(() => {
+        if (destroyed || font !== was || !font.remeasure()) return;
+        axesKey = '';
+        letGo();
+        if (refresh(false, 'size', true)) sync();
+        report();
+      });
   };
   const teardown = () => {
     destroyed = true;

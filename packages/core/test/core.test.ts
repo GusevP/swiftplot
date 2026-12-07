@@ -19833,6 +19833,56 @@ test('once a wider web font loads, a windowed chart with fixed margins drops the
   expect(shown()).toBe(false);
 });
 
+/** Counts reads of document.fonts.ready, whose getter lays the page out at once (Chromium), from here to the test's end. */
+const readsOfReady = () => {
+  const fonts = document.fonts;
+  const ready = Object.getOwnPropertyDescriptor(FontFaceSet.prototype, 'ready')!;
+  const reads = { count: 0 };
+  Object.defineProperty(fonts, 'ready', {
+    configurable: true,
+    get() {
+      reads.count++;
+      return ready.get!.call(fonts);
+    },
+  });
+  onTestFinished(() => void delete (fonts as { ready?: unknown }).ready);
+  return reads;
+};
+
+test('with no face loading, a mount, its labels and a refont in update() never read fonts.ready', async () => {
+  await document.fonts.ready;
+  expect(document.fonts.status).toBe('loaded');
+  const reads = readsOfReady();
+  const onLayout = vi.fn();
+  const el = inFamily(UI);
+  const chart = plot(el, fruity(onLayout));
+  await nextFrame();
+  el.style.fontFamily = 'monospace';
+  chart.update({ theme: { ...light } });
+  await nextFrame();
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  chart.destroy();
+  expect(document.fonts.status).toBe('loaded');
+  expect(reads.count).toBe(0);
+});
+
+test('a face already loading when the chart mounts lays the chart out once more when it has loaded', async () => {
+  const name = `Loading${Math.random().toString(36).slice(2)}`;
+  const face = new FontFace(name, `url(${FIGTREE})`);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const loading = face.load();
+  expect(document.fonts.status).toBe('loading');
+  const onLayout = vi.fn();
+  plot(inFamily(`${name}, monospace`), fruity(onLayout));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  await loading;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(`${name}, monospace`, FRUIT)));
+});
+
 test('a web font picked by update() after the first font settled lays the chart out again once it loads, and a chart destroyed meanwhile does not', async () => {
   const name = `Later${Math.random().toString(36).slice(2)}`;
   const face = new FontFace(name, `url(${FIGTREE})`);
