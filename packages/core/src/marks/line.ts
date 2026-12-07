@@ -1,5 +1,6 @@
 import type { Col, Mark, Prepared, View } from '../types.js';
 import type { Blend } from '../paint.js';
+import type { Dash } from './dashed.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span } from './common.js';
 import type { Common, Curve, Rows } from './common.js';
 import { Path } from '../blank.js';
@@ -24,15 +25,10 @@ export type LineOptions = Common & {
   /** Draws the line straight across a value that is not finite, where it would leave a gap. */
   join?: boolean;
   /**
-   * Dashes the line: lengths of dash and gap in CSS pixels, drawn with round caps, which reach half the line's width
-   * into each gap, so `[0, 6]` is dots. Throws when not a list, empty, negative or all 0.
+   * Dashes the line, or draws it solid up to an x and dashed past it: `dashed([6, 6], { fromX })` from 'swiftplot'.
+   * Throws when a list, or anything else `dashed()` did not make.
    */
-  dash?: number[];
-  /**
-   * Draws the line solid where x is below this value and dashed where it is above, on a reversed axis too, in `dash`
-   * or else `[6, 6]`.
-   */
-  dashFrom?: number;
+  dash?: Dash;
   /**
    * Answers the pointer within reach of the line as drawn, after every other kind of mark: `nearestOnLine` from
    * 'swiftplot'. Throws when `true`.
@@ -70,23 +66,17 @@ export type LineHit = (
   ) => Pick<Prepared, 'hit' | 'row'>,
 ];
 
-export const DASH = [6, 6];
-
 export function line(o: LineOptions): Mark {
-  const { color, curve = 'linear', width = 1.5, alpha = 1, dashFrom } = o;
-  if (
-    o.dash != null &&
-    !(Array.isArray(o.dash) && o.dash.every(d => Number.isFinite(d) && d >= 0) && o.dash.some(d => d > 0))
-  )
-    throw new RangeError('dash takes lengths of 0 or more, not all 0');
-  if (dashFrom !== undefined && !Number.isFinite(dashFrom)) throw new RangeError('dashFrom takes a finite x');
+  const { color, curve = 'linear', width = 1.5, alpha = 1 } = o;
+  if (o.dash != null && !o.dash.stroke) throw new TypeError('line: dash takes dashed()');
+  if ((o as { dashFrom?: unknown }).dashFrom !== undefined)
+    throw new TypeError('line: dashFrom is dashed(list, { fromX })');
   if ((o.hit as unknown) === true) throw new TypeError('line: hit true is the nearestOnLine import');
   for (const k of ['stroke', 'fill'] as const) {
     const p = o[k];
     if (p && typeof p !== 'string' && !p.paint)
       throw new TypeError(`line: ${k} takes a colour or gradient()`);
   }
-  const dash = o.dash ?? (dashFrom === undefined ? undefined : DASH);
   const [[x, y], cuts, keep] = o.join ? joined(o.x, o.y) : [[o.x, o.y]];
   const end = o.join && !Number.isFinite(o.y[o.y.length - 1]!) ? x[x.length - 1]! : Infinity;
   const step = curve === 'step';
@@ -95,7 +85,7 @@ export function line(o: LineOptions): Mark {
     ...base('line', o, [o.x], [o.y], [o.x]),
     oneShape: true,
     overhang: width / 2,
-    ...(o.dash && dashFrom === undefined && { swatch: { dash: o.dash } }),
+    swatch: o.dash?.swatch,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height } = view;
       const rows = span(x, ox, kx, left - width * dpr, left + wide + width * dpr, curve === 'smooth' ? 2 : 1);
@@ -143,13 +133,7 @@ export function line(o: LineOptions): Mark {
         const high = Math.min(floor, reach(ys!, [y], oy, ky)[0]);
         shade = painted(o.fill, [left, high, left + wide, floor]);
       }
-      const { width: w, height: h } = ctx.canvas;
-      const seam = dashFrom === undefined ? 0 : Math.min(w, Math.max(0, Math.round(ox + dashFrom * kx)));
-      const clip = (left: boolean) => {
-        ctx.beginPath();
-        ctx.rect(left ? 0 : seam, 0, left ? seam : w - seam, h);
-        ctx.clip();
-      };
+      const dashes = o.dash?.stroke(view, path);
       const answers = track?.[1](view, c, cx, trace, step, width, x, y, keep, o);
       return {
         paint(a) {
@@ -160,17 +144,8 @@ export function line(o: LineOptions): Mark {
           }
           ctx.lineWidth = width * dpr;
           ctx.strokeStyle = ink;
-          if (!dash) return ctx.stroke(path);
-          if (dashFrom !== undefined) {
-            ctx.save();
-            clip(kx >= 0);
-            ctx.stroke(path);
-            ctx.restore();
-            clip(kx < 0);
-          }
-          ctx.lineCap = 'round';
-          ctx.setLineDash(dash.map(d => d * dpr));
-          ctx.stroke(path);
+          if (dashes) dashes();
+          else ctx.stroke(path);
         },
         ...answers,
       };

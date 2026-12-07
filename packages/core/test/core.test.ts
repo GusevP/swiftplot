@@ -13,6 +13,7 @@ import {
   brand,
   brush,
   dark,
+  dashed,
   gradient,
   bar,
   bin,
@@ -2566,7 +2567,7 @@ test('a smooth line curves each run between gaps on its own', () => {
 
 const inked = (el: HTMLElement, from: number, to: number, y = 50) =>
   Array.from({ length: to - from }, (_, i) => pixel(el, from + i, y)[3]! > 0);
-const dashed = (o: Partial<Parameters<typeof line>[0]>, more: Partial<Options> = {}) => {
+const dashedLine = (o: Partial<Parameters<typeof line>[0]>, more: Partial<Options> = {}) => {
   const el = host();
   plot(el, {
     ...clear,
@@ -2583,7 +2584,7 @@ test('dash leaves gaps along a straight, a step and a smooth line, at dpr 1 and 
       Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
       for (const curve of CURVES) {
         // [4, 4] at width 2: a dash inks 8k - 1 to 8k + 5 with its round caps, leaving 8k + 5 to 8k + 7.
-        const el = dashed({ curve, dash: [4, 4] });
+        const el = dashedLine({ curve, dash: dashed([4, 4]) });
         const at = `${curve} at dpr ${dpr}`;
         expect([pixel(el, 2, 50), pixel(el, 10, 50), pixel(el, 42, 50)], at).toEqual([
           RED_PIXEL,
@@ -2599,7 +2600,7 @@ test('dash leaves gaps along a straight, a step and a smooth line, at dpr 1 and 
 });
 
 test('dash [0, 6] at width 3 draws round dots', () => {
-  const el = dashed({ dash: [0, 6], width: 3 });
+  const el = dashedLine({ dash: dashed([0, 6]), width: 3 });
   expect([6, 12, 48].map(x => pixel(el, x, 50)[3]! > 0)).toEqual([true, true, true]);
   expect([3, 9, 45].map(x => pixel(el, x, 50)[3])).toEqual([0, 0, 0]);
 });
@@ -2609,7 +2610,7 @@ test('without dash a line ends square at its last point, unbroken, beside a dash
   plot(el, {
     ...clear,
     marks: [
-      line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, dash: [4, 4] }),
+      line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, dash: dashed([4, 4]) }),
       line({ x: [2, 8], y: [0.25, 0.25], color: RED, width: 4 }),
     ],
   });
@@ -2619,7 +2620,7 @@ test('without dash a line ends square at its last point, unbroken, beside a dash
 
 test('dashFrom draws solid before its x and dashed after it, in dash or else a default', () => {
   for (const dash of [[4, 4], undefined]) {
-    const el = dashed({ dash, dashFrom: 5 });
+    const el = dashedLine({ dash: dashed(dash, { fromX: 5 }) });
     expect(inked(el, 0, 50).every(Boolean), String(dash)).toBe(true);
     expect(
       inked(el, 50, 100).some(on => !on),
@@ -2630,7 +2631,7 @@ test('dashFrom draws solid before its x and dashed after it, in dash or else a d
 });
 
 test('dashFrom dashes where x is above it, on a reversed axis too', () => {
-  const el = dashed({ dashFrom: 5 }, { x: bare([10, 0]) });
+  const el = dashedLine({ dash: dashed(undefined, { fromX: 5 }) }, { x: bare([10, 0]) });
   expect(inked(el, 50, 100).every(Boolean)).toBe(true);
   expect(inked(el, 0, 50).some(on => !on)).toBe(true);
   expect(inked(el, 0, 50).some(Boolean)).toBe(true);
@@ -2642,8 +2643,8 @@ test('a dashFrom far past either end of the axis draws the line all solid or all
     [10, 0],
   ] satisfies [number, number][]) {
     const more = { x: bare(domain) };
-    const solid = pixels(dashed({}, more));
-    const dashes = pixels(dashed({ dash: [6, 6] }, more));
+    const solid = pixels(dashedLine({}, more));
+    const dashes = pixels(dashedLine({ dash: dashed([6, 6]) }, more));
     expect(solid).not.toEqual(dashes);
     for (const [dashFrom, like] of [
       [Number.MAX_VALUE, solid],
@@ -2651,7 +2652,10 @@ test('a dashFrom far past either end of the axis draws the line all solid or all
       [1e6, solid],
       [-1e6, dashes],
     ] as const)
-      expect(pixels(dashed({ dashFrom }, more)), `${dashFrom} on [${domain.join(', ')}]`).toEqual(like);
+      expect(
+        pixels(dashedLine({ dash: dashed(undefined, { fromX: dashFrom }) }, more)),
+        `${dashFrom} on [${domain.join(', ')}]`,
+      ).toEqual(like);
   }
 });
 
@@ -2659,7 +2663,7 @@ test('dashFrom holds across a gap in the data and moves with a zoom', () => {
   const el = host();
   plot(el, {
     ...clear,
-    marks: [line({ x: GAP_X, y: gapped(0.5), color: RED, width: 2, dash: [4, 4], dashFrom: 3 })],
+    marks: [line({ x: GAP_X, y: gapped(0.5), color: RED, width: 2, dash: dashed([4, 4], { fromX: 3 }) })],
   });
   expect(inked(el, 0, 30).every(Boolean)).toBe(true);
   expect(inked(el, 30, 40).some(on => !on)).toBe(true);
@@ -2667,28 +2671,24 @@ test('dashFrom holds across a gap in the data and moves with a zoom', () => {
   expect(inked(el, 60, 100).some(on => !on)).toBe(true);
   expect(inked(el, 60, 100).some(Boolean)).toBe(true);
 
-  const zoomed = dashed({ dash: [4, 4], dashFrom: 7.5 }, { view: { x: [5, 10] } });
+  const zoomed = dashedLine({ dash: dashed([4, 4], { fromX: 7.5 }) }, { view: { x: [5, 10] } });
   expect(inked(zoomed, 0, 50).every(Boolean)).toBe(true);
   expect(inked(zoomed, 50, 100).some(on => !on)).toBe(true);
 });
 
 test.each([[], [-1, 4], [NaN, 4], [Infinity, 4], [0], [0, 0]].map(d => [`[${d.join(', ')}]`, d] as const))(
-  'line({ dash: %s }) throws',
+  'dashed(%s) throws',
   (_, dash) => {
-    expect(() => line({ x: [0], y: [0], color: RED, dash })).toThrow(
-      'dash takes lengths of 0 or more, not all 0',
-    );
+    expect(() => dashed(dash)).toThrow('dash takes lengths of 0 or more, not all 0');
   },
 );
 
-test.each([4, '4', 0, {}])('line({ dash: %j }), not a list, throws', dash => {
-  expect(() => line({ x: [0], y: [0], color: RED, dash: dash as never })).toThrow(
-    'dash takes lengths of 0 or more, not all 0',
-  );
+test.each([4, '4', 0, {}])('dashed(%j), not a list, throws', dash => {
+  expect(() => dashed(dash as never)).toThrow('dash takes lengths of 0 or more, not all 0');
 });
 
-test.each([NaN, Infinity, -Infinity])('line({ dashFrom: %s }) throws', dashFrom => {
-  expect(() => line({ x: [0], y: [0], color: RED, dashFrom })).toThrow('dashFrom takes a finite x');
+test.each([NaN, Infinity, -Infinity])('dashed(list, { fromX: %s }) throws', fromX => {
+  expect(() => dashed([4, 4], { fromX })).toThrow('dashFrom takes a finite x');
 });
 
 test('the legend swatch of a dashed line is a dashed line, dotted for dots, and solid with dashFrom', () => {
@@ -2702,12 +2702,40 @@ test('the legend swatch of a dashed line is a dashed line, dotted for dots, and 
     const s = el.querySelector<HTMLElement>('span > span')!;
     return [s.style.borderBottom, s.style.backgroundColor, getComputedStyle(s).width];
   };
-  expect(swatch({ dash: [4, 4] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
-  expect(swatch({ dash: [4] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
-  expect(swatch({ dash: [0, 6] })).toEqual(['2px dotted rgb(255, 0, 0)', '', '10px']);
-  expect(swatch({ dash: [0, 6, 0] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
-  for (const o of [{}, { dashFrom: 5 }, { dash: [4, 4], dashFrom: 5 }])
+  expect(swatch({ dash: dashed([4, 4]) })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: dashed([4]) })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: dashed([0, 6]) })).toEqual(['2px dotted rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: dashed([0, 6, 0]) })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  for (const o of [{}, { dash: dashed(undefined, { fromX: 5 }) }, { dash: dashed([4, 4], { fromX: 5 }) }])
     expect(swatch(o)).toEqual(['', 'rgb(255, 0, 0)', '10px']);
+});
+
+test.each([[[4, 4]], [4], ['4'], [0], [{}], [[]], [true]])(
+  'line({ dash: %j }) throws, naming dashed()',
+  dash => {
+    expect(() => line({ x: [0], y: [0], color: RED, dash: dash as never })).toThrow(
+      'line: dash takes dashed()',
+    );
+  },
+);
+
+test.each([5, 0, NaN, null])('line({ dashFrom: %s }) throws, naming dashed(list, { fromX })', dashFrom => {
+  expect(() => line({ x: [0], y: [0], color: RED, dash: dashed([4, 4]), dashFrom } as never)).toThrow(
+    'line: dashFrom is dashed(list, { fromX })',
+  );
+});
+
+test('line() takes dash null or undefined, and a dashFrom of undefined, as no dash', () => {
+  const plain = pixels(dashedLine({}));
+  for (const o of [{ dash: null }, { dash: undefined }, { dashFrom: undefined }])
+    expect(pixels(dashedLine(o as never)), JSON.stringify(o)).toEqual(plain);
+});
+
+test('dashed() is [6, 6] when left out, and takes a fromX of undefined as none, with the swatch', () => {
+  expect(pixels(dashedLine({ dash: dashed() }))).toEqual(pixels(dashedLine({ dash: dashed([6, 6]) })));
+  expect(dashed([4, 4], { fromX: undefined }).swatch).toEqual({ dash: [4, 4] });
+  expect(dashed([4, 4], { fromX: 0 }).swatch).toBeUndefined();
+  expect(() => dashed([4, 4], { fromX: null as never })).toThrow('dashFrom takes a finite x');
 });
 
 test('a value missing from an area, or from either of its bounds, leaves it empty there', () => {
@@ -18168,7 +18196,7 @@ test('toBlob draws the dashed swatch of a dashed line', async () => {
   const chart = plot(el, {
     width: 300,
     height: 200,
-    marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 2, dash: [4, 4], label: 'a' })],
+    marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 2, dash: dashed([4, 4]), label: 'a' })],
     use: [legend()],
   });
   const png = await decode(await toBlob(chart, { scale: 1 }));

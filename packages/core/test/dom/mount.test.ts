@@ -5,6 +5,7 @@ import {
   band,
   bar,
   brand,
+  dashed,
   dots,
   gradient,
   legend,
@@ -199,12 +200,12 @@ test('plot() is made, updated and destroyed without a canvas', () => {
 test('a dashed line and one dashed from an x are made and updated without a canvas', () => {
   const seen = errors();
   const el = host();
-  const dashed = (n: number) => [
-    line({ label: 'a', x: [0, 1, n], y: [0, 1, n], color: 'red', dash: [4, 4] }),
-    line({ label: 'b', x: [0, 1, n], y: [1, 0, n], color: 'blue', dashFrom: 0.5 }),
+  const lines = (n: number) => [
+    line({ label: 'a', x: [0, 1, n], y: [0, 1, n], color: 'red', dash: dashed([4, 4]) }),
+    line({ label: 'b', x: [0, 1, n], y: [1, 0, n], color: 'blue', dash: dashed(undefined, { fromX: 0.5 }) }),
   ];
-  const c = plot(el, { ...SIZE, marks: dashed(2), use: [legend()] });
-  c.update({ marks: dashed(3) });
+  const c = plot(el, { ...SIZE, marks: lines(2), use: [legend()] });
+  c.update({ marks: lines(3) });
   expect(el.querySelector<HTMLElement>('span > span')!.style.borderBottom).toContain('dashed');
   c.destroy();
   expect(seen).toEqual([]);

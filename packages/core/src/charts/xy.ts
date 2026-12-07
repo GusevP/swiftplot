@@ -6,7 +6,8 @@ import { bar } from '../marks/bar.js';
 import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
-import { DASH, line } from '../marks/line.js';
+import { DASH, dashed } from '../marks/dashed.js';
+import { line } from '../marks/line.js';
 import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
@@ -756,9 +757,9 @@ export function xy(
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
-    const dashed = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
+    const perLine = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const dashes = lined
-      ? bySeries(prior && Array.isArray(dashed) ? { [ids[0]!]: dashed[0] } : dashed, ids, i =>
+      ? bySeries(prior && Array.isArray(perLine) ? { [ids[0]!]: perLine[0] } : perLine, ids, i =>
           prior && i ? (p.dash ?? DASH) : p.dash,
         )
       : [];
@@ -909,20 +910,22 @@ export function xy(
         }
         const drawn = lined
           ? asChart(name, () => {
+              const dash = dashes[i];
+              const fromX = prior && i === 1 ? undefined : dashFrom;
               const made = line(
                 defined({
                   ...o,
                   fill,
-                  dash: dashes[i],
-                  dashFrom: prior && i === 1 ? undefined : dashFrom,
+                  dash:
+                    dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
                   hit: p.hit ? nearestOnLine : undefined,
                   alpha: fade(i),
                   width: p.lineWidth,
                   ...(p.lineWidth === 0 && { stroke: 'transparent' }),
                 }),
               );
-              // Keyed by the prop as given, as when line() took it: an update keeps the mark as it did on 0.12.
-              return p.fill === undefined ? made : { ...made, options: { ...made.options, fill: p.fill } };
+              // Keyed by the props as given, as when line() took them: an update keeps the mark as it did on 0.12.
+              return { ...made, options: defined({ ...made.options, fill: p.fill, dash, dashFrom: fromX }) };
             })
           : area(
               defined({

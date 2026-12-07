@@ -241,7 +241,8 @@ lineChart(el, { data: rows, x: 'minute', y: 'celsius', points: { r: 4, shape: 's
 with round caps, so `[0, 6]` is dots. `dashes` gives each line its own, as `colors` takes colours: a list in order,
 or an object by series id, a line left out taking `dash`. `dashFrom` draws every line solid where x is below a value
 and dashed where it is above, in its dash or else `[6, 6]`; it takes an x as a rule does, a date, a number or a
-category. A dashed line's legend swatch is dashed. `plot()` takes the same as `line({ dash, dashFrom })`.
+category. A dashed line's legend swatch is dashed. On `plot()`, `line()` takes them as `dash: dashed([8, 4], { fromX })`, with
+`dashed` imported from `swiftplot` and the list left out for `[6, 6]`.
 [Dashed forecasts](/examples/line-dashed) dashes three series from today on, each its own way:
 
 ```js

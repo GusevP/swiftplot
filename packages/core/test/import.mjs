@@ -24,6 +24,7 @@ deepStrictEqual(
     'cumulate',
     'brush',
     'dark',
+    'dashed',
     'dots',
     'errorBars',
     'fiveNumbers',

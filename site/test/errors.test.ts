@@ -340,6 +340,9 @@ const marks: Record<string, () => unknown> = {
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onHover() {} } as never),
   'plot: onClick is a feature: use: [onClick(cb)]': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onClick() {} } as never),
+  'line: dash takes dashed()': () => line({ x: [0], y: [0], color: 'red', dash: [4, 4] as never }),
+  'line: dashFrom is dashed(list, { fromX })': () =>
+    line({ x: [0], y: [0], color: 'red', dashFrom: 1 } as never),
   'line: hit true is the nearestOnLine import': () =>
     line({ x: [0], y: [0], color: 'red', hit: true as never }),
   'line: fill takes a colour or gradient()': () =>
