@@ -8,6 +8,7 @@ import {
   legend,
   light,
   line,
+  nearestOnLine,
   onClick as onClickOf,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
@@ -203,6 +204,20 @@ test('a dashed line and one dashed from an x are made and updated without a canv
   const c = plot(el, { ...SIZE, marks: dashed(2), use: [legend()] });
   c.update({ marks: dashed(3) });
   expect(el.querySelector<HTMLElement>('span > span')!.style.borderBottom).toContain('dashed');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('a line with nearestOnLine is made, updated and pointed at without a canvas or layout', () => {
+  const seen = errors();
+  const el = host();
+  const onHover = vi.fn();
+  const marks = (n: number) => [line({ x: [0, 1, n], y: [0, 1, n], color: 'red', hit: nearestOnLine })];
+  const c = plot(el, { ...SIZE, marks: marks(2), use: [onHoverOf(onHover)] });
+  c.update({ marks: marks(3) });
+  el.firstElementChild!.dispatchEvent(
+    new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
+  );
   c.destroy();
   expect(seen).toEqual([]);
 });

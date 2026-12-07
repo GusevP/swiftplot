@@ -31,6 +31,7 @@ import {
   light,
   line,
   log,
+  nearestOnLine,
   onClick as onClickOf,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
@@ -21219,7 +21220,7 @@ test.each([1, 2])(
     onTestFinished(() => void vi.unstubAllGlobals());
     const { chart } = internalsOf({
       marks: [
-        line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: true }),
+        line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: nearestOnLine }),
         line({ x: [0, 10], y: [0.9, 0.9], color: BLUE }),
       ],
     });
@@ -21233,7 +21234,9 @@ test.each([1, 2])(
 test('a step line answers in the middle of a plateau with the row that starts it, and on a riser with the last row at its x', () => {
   const { chart } = internalsOf({
     width: 400,
-    marks: [line({ x: [0, 5, 5, 10], y: [0.25, 0.5, 0.75, 0.75], curve: 'step', color: RED, hit: true })],
+    marks: [
+      line({ x: [0, 5, 5, 10], y: [0.25, 0.5, 0.75, 0.75], curve: 'step', color: RED, hit: nearestOnLine }),
+    ],
   });
   const row = (px: number, py: number) => chart.hit(px, py, 20)?.row ?? null;
   expect([row(100, 150), row(200, 120), row(200, 60), row(300, 50), row(100, 120)]).toEqual([
@@ -21249,7 +21252,7 @@ test('a sparse smooth line answers on the curve it draws, away from the chord be
   const { chart } = internalsOf({
     width: 400,
     height: 400,
-    marks: [line({ x: [0, 5, 6], y: [0, 1, 0], curve: 'smooth', color: RED, hit: true })],
+    marks: [line({ x: [0, 5, 6], y: [0, 1, 0], curve: 'smooth', color: RED, hit: nearestOnLine })],
   });
   // Half-way along the first cubic, 22 px from the chord between (0, 400) and (200, 0).
   expect(chart.hit(100, 150, 20)).toMatchObject({ row: 1 });
@@ -21259,7 +21262,7 @@ test('a sparse smooth line answers on the curve it draws, away from the chord be
 test('three rows 0, 100, 0 in one pixel column answer at the spike with the middle one', () => {
   const { chart } = internalsOf({
     y: { domain: [0, 100], label: '' },
-    marks: [line({ x: [0, 5, 5.01, 5.02, 10], y: [0, 0, 90, 0, 0], color: RED, hit: true })],
+    marks: [line({ x: [0, 5, 5.01, 5.02, 10], y: [0, 0, 90, 0, 0], color: RED, hit: nearestOnLine })],
   });
   expect(chart.hit(100, 22, 20)).toMatchObject({ row: 2, y: 90 });
   expect(chart.hit(100, 198, 20)?.row).toBe(1);
@@ -21268,9 +21271,9 @@ test('three rows 0, 100, 0 in one pixel column answer at the spike with the midd
 test('a gap answers nothing, and with join the bridge answers with the input row', () => {
   const x = [0, 2, 5, 8, 10];
   const y = [0.5, 0.5, NaN, 0.5, 0.5];
-  const gap = internalsOf({ marks: [line({ x, y, color: RED, hit: true })] }).chart;
+  const gap = internalsOf({ marks: [line({ x, y, color: RED, hit: nearestOnLine })] }).chart;
   expect([gap.hit(100, 100, 20), gap.hit(50, 100, 20)?.row]).toEqual([null, 1]);
-  const { chart } = internalsOf({ marks: [line({ x, y, color: RED, hit: true, join: true })] });
+  const { chart } = internalsOf({ marks: [line({ x, y, color: RED, hit: nearestOnLine, join: true })] });
   expect([chart.hit(90, 100, 20)?.row, chart.hit(110, 100, 20)?.row, chart.hit(190, 100, 20)?.row]).toEqual([
     1, 3, 4,
   ]);
@@ -21285,12 +21288,12 @@ test.each([false, true])(
   join => {
     const x = [0, 5, 5, 5, 10];
     const linear = internalsOf({
-      marks: [line({ x, y: [0.2, 0.2, NaN, 0.8, 0.8], color: RED, hit: true, join })],
+      marks: [line({ x, y: [0.2, 0.2, NaN, 0.8, 0.8], color: RED, hit: nearestOnLine, join })],
     });
     expect(linear.chart.hit(95, 160, 20)).toMatchObject({ row: 1, y: 0.2, distance: 0 });
     expect(linear.chart.hit(105, 40, 20)).toMatchObject({ row: 3, y: 0.8 });
     const step = internalsOf({
-      marks: [line({ x, y: [0.2, 0.5, NaN, 0.8, 0.8], curve: 'step', color: RED, hit: true, join })],
+      marks: [line({ x, y: [0.2, 0.5, NaN, 0.8, 0.8], curve: 'step', color: RED, hit: nearestOnLine, join })],
     });
     expect(step.chart.hit(100, 130, 20)).toMatchObject({ row: 1, y: 0.5 });
     expect(step.chart.hit(150, 40, 20)).toMatchObject({ row: 3, y: 0.8 });
@@ -21300,7 +21303,13 @@ test.each([false, true])(
 test('a smooth line with a gap answers with the row of the nearer end on each side of it', () => {
   const { chart } = internalsOf({
     marks: [
-      line({ x: [0, 4, 5, 6, 10], y: [0.2, 0.3, NaN, 0.7, 0.8], curve: 'smooth', color: RED, hit: true }),
+      line({
+        x: [0, 4, 5, 6, 10],
+        y: [0.2, 0.3, NaN, 0.7, 0.8],
+        curve: 'smooth',
+        color: RED,
+        hit: nearestOnLine,
+      }),
     ],
   });
   expect([chart.hit(75, 142, 20)?.row, chart.hit(125, 62, 20)?.row, chart.hit(195, 42, 20)?.row]).toEqual([
@@ -21311,8 +21320,8 @@ test('a smooth line with a gap answers with the row of the nearer end on each si
 test('a line answers where it shows: not past the top of the plot, nor wholly above it', () => {
   const { chart } = internalsOf({
     marks: [
-      line({ x: [0, 10], y: [0.5, 1.5], color: RED, hit: true }),
-      line({ x: [0, 10], y: [1.05, 1.05], color: BLUE, hit: true }),
+      line({ x: [0, 10], y: [0.5, 1.5], color: RED, hit: nearestOnLine }),
+      line({ x: [0, 10], y: [1.05, 1.05], color: BLUE, hit: nearestOnLine }),
     ],
   });
   expect(chart.hit(60, 45, 20)).toMatchObject({
@@ -21328,7 +21337,9 @@ test('a line answers where it shows: not past the top of the plot, nor wholly ab
   });
   expect(chart.hit(112, 2, 10)).toBeNull();
   // This one enters through the bottom at (100, 200); the foot (95, 205) is before it.
-  const rising = internalsOf({ marks: [line({ x: [0, 10], y: [-0.5, 0.5], color: RED, hit: true })] }).chart;
+  const rising = internalsOf({
+    marks: [line({ x: [0, 10], y: [-0.5, 0.5], color: RED, hit: nearestOnLine })],
+  }).chart;
   expect(rising.hit(88, 198, 20)).toMatchObject({
     row: 0,
     distance: expect.closeTo(Math.hypot(12, 2) - 0.75, 5),
@@ -21352,7 +21363,7 @@ test.each(
         curve: kind === 'join' ? 'linear' : kind,
         join: kind === 'join',
         color: RED,
-        hit: true,
+        hit: nearestOnLine,
       }),
     ],
   });
@@ -21369,7 +21380,7 @@ test('a long sparse smooth line answers on its curve between any two points and 
     y: Array.from({ length: n }, (_, i) => (i % 2 ? 0.8 : 0.2)),
     curve: 'smooth',
     color: RED,
-    hit: true,
+    hit: nearestOnLine,
   });
   const { chart } = internalsOf({ width: 1980, x: { domain: [0, 66], label: '' }, marks: [mark] });
   for (const v of [0.05, 0.3, 10.37, 20.45, 33.81, 47.2, 65.7, 65.95]) {
@@ -21380,7 +21391,7 @@ test('a long sparse smooth line answers on its curve between any two points and 
 
 test('a lone point between gaps draws nothing and answers nothing', () => {
   const { chart } = internalsOf({
-    marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: true })],
+    marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: nearestOnLine })],
   });
   expect(chart.hit(100, 100, 20)).toBeNull();
 });
@@ -21388,7 +21399,7 @@ test('a lone point between gaps draws nothing and answers nothing', () => {
 test('a line answers alike on a reversed x and a log y, and gives each row its place', () => {
   const reversed = internalsOf({
     x: { domain: [10, 0], label: '' },
-    marks: [line({ x: [0, 4, 10], y: [0.2, 0.8, 0.2], color: RED, hit: true })],
+    marks: [line({ x: [0, 4, 10], y: [0.2, 0.8, 0.2], color: RED, hit: nearestOnLine })],
   }).chart;
   expect([
     reversed.hit(118, 42, 20)?.row,
@@ -21397,7 +21408,7 @@ test('a line answers alike on a reversed x and a log y, and gives each row its p
   ]).toEqual([1, 2, 0]);
   const { chart } = internalsOf({
     y: log({ label: '', domain: [1, 100] }),
-    marks: [line({ x: [0, 4, 10], y: [0, 1, 0], color: RED, hit: true })],
+    marks: [line({ x: [0, 4, 10], y: [0, 1, 0], color: RED, hit: nearestOnLine })],
   });
   expect([chart.hit(82, 102, 20)?.row, chart.hit(5, 198, 20)?.row]).toEqual([1, 0]);
   expect(chart.row(lastMark(chart), 1)).toEqual({ x: 4, y: 1, distance: 0, row: 1, px: 80, py: 100 });
@@ -21422,10 +21433,10 @@ test('a hit line of 200,000 rows answers from its columns, reading two rows of i
   const onHover = vi.fn<(hover: Hover | null) => void>();
   const x = counted(i => i);
   const make = (shift: number) =>
-    line({ x: counted(i => i + shift), y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: true });
+    line({ x: counted(i => i + shift), y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: nearestOnLine });
   const { el, chart, made } = internalsOf({
     x: { domain: [0, n], label: '' },
-    marks: [line({ x, y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: true })],
+    marks: [line({ x, y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: nearestOnLine })],
     use: [onHoverOf(onHover)],
   });
   counting = true;
@@ -21445,7 +21456,7 @@ test.each([
 ] as const)(
   'on %s a dot within reach wins over a hit line through it, whichever is declared first',
   (_, n) => {
-    const through = line({ x: [0, 10], y: [0.5, 0.5], color: BLUE, hit: true, label: 'line' });
+    const through = line({ x: [0, 10], y: [0.5, 0.5], color: BLUE, hit: nearestOnLine, label: 'line' });
     for (const marks of [
       [bubble(n, 5, 3, 'dot'), through],
       [through, bubble(n, 5, 3, 'dot')],
@@ -21459,7 +21470,7 @@ test.each([
 
 test("a combo's hit line gives the bar inside it and answers between bars, in both orders", () => {
   const bars = bar({ x1: [4], x2: [6], y: [0.5], color: RED, label: 'bar' });
-  const through = line({ x: [0, 10], y: [0.3, 0.3], color: BLUE, hit: true, label: 'line' });
+  const through = line({ x: [0, 10], y: [0.3, 0.3], color: BLUE, hit: nearestOnLine, label: 'line' });
   for (const marks of [
     [bars, through],
     [through, bars],
@@ -21471,8 +21482,8 @@ test("a combo's hit line gives the bar inside it and answers between bars, in bo
 });
 
 test('of two hit lines the nearer answers, whichever is drawn on top', () => {
-  const a = line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: true, label: 'a' });
-  const b = line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, hit: true, label: 'b' });
+  const a = line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: nearestOnLine, label: 'a' });
+  const b = line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, hit: nearestOnLine, label: 'b' });
   for (const marks of [
     [a, b],
     [b, a],
@@ -21490,7 +21501,7 @@ test('a hit line answers onHover and the nearest tooltip on plot(), and its rows
     ...frame,
     width: 200,
     height: 200,
-    marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: true, label: 'L' })],
+    marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: nearestOnLine, label: 'L' })],
     use: [onHoverOf(onHover), tooltip(t), a11y(t), table(t)],
   });
   hover(el, 98, 42);
@@ -21502,6 +21513,45 @@ test('a hit line answers onHover and the nearest tooltip on plot(), and its rows
   expect(ringAt(el)).toEqual([expect.closeTo(100, 1), expect.closeTo(40, 1)]);
   viewData(el).click();
   expect(dataOf(el)!.body).toEqual([['L 0 0.2'], ['L 5 0.8'], ['L 10 0.2']]);
+});
+
+test('line() given hit: true, as written for 0.12, throws naming nearestOnLine, and false or none answers nothing', () => {
+  const flat = { x: [0, 10], y: [0.5, 0.5], color: RED };
+  expect(() => line({ ...flat, hit: true as never })).toThrow(
+    new TypeError('line: hit true is the nearestOnLine import'),
+  );
+  for (const hit of [false as never, undefined]) {
+    const { chart } = internalsOf({ marks: [line({ ...flat, hit })] });
+    expect([chart.hit(30, 100, 20), chart.row(lastMark(chart), 0)]).toEqual([null, null]);
+  }
+});
+
+test.each([
+  ['no rows', [], []],
+  ['its rows all past the right of the plot', [20, 30], [0.5, 0.5]],
+])('a line with nearestOnLine and %s answers nothing', (_, x, y) => {
+  const { chart } = internalsOf({
+    x: { domain: [0, 10], label: '' },
+    marks: [line({ x, y, color: RED, hit: nearestOnLine })],
+  });
+  expect([chart.hit(199, 100, 20), chart.row(lastMark(chart), 0)]).toEqual([null, null]);
+});
+
+test('a line with nearestOnLine given to mount() in marks reports its row to onHover and onClick', () => {
+  const [onHover, onClick] = [vi.fn<(hover: Hover | null) => void>(), vi.fn()];
+  const el = host();
+  mount(el, {
+    ...frame,
+    width: 200,
+    height: 200,
+    marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: nearestOnLine })],
+    onHover,
+    onClick,
+  });
+  hover(el, 98, 42);
+  expect(onHover.mock.lastCall![0]!.hit).toMatchObject({ row: 1, x: 5, y: 0.8, px: 100, py: 40 });
+  click(el, 98, 42);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1, x: 5, y: 0.8 });
 });
 
 const easeClock = () =>

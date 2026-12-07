@@ -37,6 +37,7 @@ deepStrictEqual(
     'light',
     'line',
     'log',
+    'nearestOnLine',
     'onClick',
     'onHover',
     'onLayout',

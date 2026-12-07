@@ -148,7 +148,13 @@ export type Curve = 'linear' | 'step' | 'smooth';
  * goes above or below the points it joins: its lean at each is the harmonic mean of the leans
  * either side of it, and level where they turn.
  */
-export function smooth(path: Path2D, xs: ArrayLike<number>, ys: ArrayLike<number>, n: number, back = false) {
+export function smooth(
+  path: Pick<Path2D, 'bezierCurveTo'>,
+  xs: ArrayLike<number>,
+  ys: ArrayLike<number>,
+  n: number,
+  back = false,
+) {
   const at = (k: number) => (back ? n - 1 - k : k);
   const rise = (k: number) => (ys[at(k + 1)]! - ys[at(k)]!) / (xs[at(k + 1)]! - xs[at(k)]! || 1);
   const lean = (k: number) => {
@@ -210,6 +216,8 @@ export function inRing(
 /** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */
 export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN / 4) / TURN) % 1) + 1) % 1;
 
+export type Rows = [Int32Array, Int32Array, Int32Array, Int32Array];
+
 /**
  * One min, max and last y per device-pixel column. x must be ascending.
  * `first` (each column's first y) and `at` (its exact x) are kept only with `straight`;
@@ -217,8 +225,8 @@ export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN 
  * A y that is not finite once projected, or a value of `also` at the same row that is not, ends a
  * run: `runs` holds each run's first column, the column after its last and how many values it
  * kept, and a pixel column a run ends in is split. A run also ends after a row in `cuts`, and is
- * marked as following one when nothing else broke it since. With `tracked`, `rows` holds each column's rows of
- * its first, lo, hi and last value, the earlier on a tie.
+ * marked as following one when nothing else broke it since. Given `rows`, it writes each column's rows of its first,
+ * lo, hi and last value there, the earlier on a tie.
  */
 export function columns(
   x: Col,
@@ -231,12 +239,9 @@ export function columns(
   also?: Col,
   [from, to] = [0, x.length],
   cuts?: Set<number>,
-  tracked = false,
+  rows?: Rows,
 ) {
   const n = to - from;
-  const rows = tracked
-    ? ([0, 0, 0, 0].map(() => new Int32Array(n)) as [Int32Array, Int32Array, Int32Array, Int32Array])
-    : undefined;
   const col = new Int32Array(n);
   const lo = new Float64Array(n);
   const hi = new Float64Array(n);
@@ -278,7 +283,7 @@ export function columns(
     if (rows) rows[3][k] = i;
     if (cuts?.has(i)) cut = bridged = true;
   }
-  return { n: k + 1, col, lo, hi, last, first, at, runs, rows };
+  return { n: k + 1, col, lo, hi, last, first, at, runs };
 }
 
 /** Runs of columns() put together where each follows a cut, for `join` to draw as one. */

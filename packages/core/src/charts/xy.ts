@@ -7,6 +7,7 @@ import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
 import { DASH, line } from '../marks/line.js';
+import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
@@ -912,7 +913,7 @@ export function xy(
                   fill: p.fill,
                   dash: dashes[i],
                   dashFrom: prior && i === 1 ? undefined : dashFrom,
-                  hit: p.hit,
+                  hit: p.hit ? nearestOnLine : undefined,
                   alpha: fade(i),
                   width: p.lineWidth,
                   ...(p.lineWidth === 0 && { stroke: 'transparent' }),

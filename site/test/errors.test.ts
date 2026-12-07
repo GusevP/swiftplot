@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { bar, dots, plot, sankey } from 'swiftplot';
+import { bar, dots, line, plot, sankey } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -340,6 +340,8 @@ const marks: Record<string, () => unknown> = {
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onHover() {} } as never),
   'plot: onClick is a feature: use: [onClick(cb)]': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onClick() {} } as never),
+  'line: hit true is the nearestOnLine import': () =>
+    line({ x: [0], y: [0], color: 'red', hit: true as never }),
   'plot: onPointerChange is a feature: use: [onPointerChange(cb)]': () =>
     plot(document.createElement('div'), {
       width: 100,
