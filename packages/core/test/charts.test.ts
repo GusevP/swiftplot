@@ -71,6 +71,8 @@ import {
   gradient,
   legend,
   line,
+  onClick as onClickOf,
+  onHover as onHoverOf,
   onLayout as onLayoutOf,
   plot,
   sequential,
@@ -115,6 +117,8 @@ import {
   wheel,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
+import { CHARTS, SPECIMENS, answered } from './acceptance.js';
+import * as swiftplot from '../src/index.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -17778,7 +17782,11 @@ test("ticks throw where the axis is text, on bars' categories, beside y2Axis.ali
       () => lineChart.spec({ yAxis: { ticks: [1, Infinity] } }),
       'lineChart: yAxis.ticks takes a list of finite values',
     ],
-    ...[5, {}, { step: 5 }, Float64Array.of(2, 5)].map(
+    [
+      () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: 5 as never } }),
+      'lineChart: yAxis.ticks takes a list of finite values',
+    ],
+    ...[{}, { step: 5 }, Float64Array.of(2, 5)].map(
       ticks =>
         [
           () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: ticks as never } }),
@@ -18156,4 +18164,105 @@ test('each option of 0.12 reaches every kind that takes it, and is absent withou
     const free = axis();
     expect(free?.scale && ticksOn(free, extent), label).not.toEqual(list);
   }
+});
+
+const unsourced = (v: unknown) =>
+  JSON.parse(JSON.stringify(v, (k, x: unknown) => (k === 'source' ? undefined : x)));
+
+test('acceptance: easy charts given the 0.12.0 spellings draw and answer as mount() given their spec and callbacks, and plot() given it and the features, each unlike the chart without the option', () => {
+  for (const [kind, name, props, without] of SPECIMENS) {
+    const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
+    const spec = CHARTS[kind].spec(props as never);
+    const easy = answered((el, calls) => chart(el, { ...props, ...calls }));
+    const mounted = answered((el, calls) => mount(el, { ...spec, ...calls }));
+    const plotted = answered((el, calls) =>
+      plot(el, {
+        ...spec,
+        use: [
+          ...(spec.use ?? []),
+          onHoverOf(calls.onHover),
+          onClickOf(calls.onClick),
+          onLayoutOf(calls.onLayout),
+        ],
+      }),
+    );
+    expect(easy.calls.onLayout, name).toHaveBeenCalled();
+    expect(unsourced(mounted.seen), name).toEqual(unsourced(easy.seen));
+    expect(unsourced(plotted.seen), name).toEqual(unsourced(easy.seen));
+    expect(answered((el, calls) => chart(el, { ...without, ...calls })).seen, name).not.toEqual(easy.seen);
+  }
+});
+
+test('acceptance: each specimen on an easy chart shows what its option does', () => {
+  const seen = Object.fromEntries(
+    SPECIMENS.map(([kind, name, props]) => [
+      name,
+      answered((el, calls) => (CHARTS[kind] as unknown as typeof plot)(el, { ...props, ...calls } as never)),
+    ]),
+  );
+  expect(seen['hit: true']!.calls.onHover.mock.calls[0]![0]).toMatchObject({
+    hit: { x: 5, row: 5, source: 5 },
+  });
+  expect(seen['xAxis.step']!.seen.text).toContain('7.5');
+  expect(seen['a rule with text']!.seen.text).toContain('goal');
+  const layout = seen["y2Axis.align: 'zero'"]!.calls.onLayout.mock.lastCall![0] as Layout;
+  expect(layout.yPx!(0, 'y2')).toBeCloseTo(layout.yPx!(0), 6);
+  const gl = seen['a WebGL scatter']!.seen.canvases;
+  const blank = Object.assign(document.createElement('canvas'), { width: 600, height: 400 });
+  expect(gl).toHaveLength(2);
+  expect(gl[1]).not.toBe(blank.toDataURL());
+});
+
+test('acceptance: the bare API as the plan writes it draws, steps its x ticks and calls its features', () => {
+  const {
+    plot,
+    line,
+    monotoneX,
+    dashed,
+    nearestOnLine,
+    gradient,
+    ticked,
+    sharedZero,
+    onHover,
+    onClick,
+    onLayout,
+  } = swiftplot;
+  const el = host();
+  el.style.cssText = 'width:600px;height:200px';
+  const [x, y] = [
+    [0, 10, 20, 30, 40],
+    [1, -2, 4, 3, 5],
+  ];
+  const [show, open, place] = [vi.fn(), vi.fn(), vi.fn<(layout: Layout) => void>()];
+
+  plot(el, {
+    x: ticked({ domain: 'nice', label: 'Day' }, { step: 5 }),
+    y2: { domain: 'nice', label: '', align: sharedZero },
+    marks: [
+      line({
+        x,
+        y,
+        color: RED,
+        curve: monotoneX,
+        dash: dashed([6, 6], { fromX: 20 }),
+        hit: nearestOnLine,
+        fill: gradient(0.18, 0),
+      }),
+    ],
+    use: [onHover(hit => show(hit)), onClick(hit => open(hit)), onLayout(l => place(l))],
+  });
+
+  expect(axisTextOf(el)).toMatchObject({
+    xTicks: ['0', '5', '10', '15', '20', '25', '30', '35', '40'],
+    xTitle: ['Day'],
+  });
+  expect(place).toHaveBeenCalledTimes(1);
+  const layout = place.mock.lastCall![0];
+  const [px, py] = [layout.xPx!(20), layout.yPx!(4)];
+  hover(el, px, py);
+  expect(show).toHaveBeenCalledTimes(1);
+  expect(show.mock.lastCall![0]).toMatchObject({ hit: { x: 20, y: 4, row: 2 } });
+  click(el, px, py);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open.mock.lastCall![0]).toMatchObject({ x: 20, y: 4, row: 2 });
 });

@@ -47,6 +47,7 @@ import {
   treemapChart,
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
+import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { errors } from './errors.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -1135,3 +1136,48 @@ test.each([
     expect(seen).toEqual([]);
   },
 );
+
+test('acceptance: a chart using each moved piece, and each specimen on an easy chart and mount(), mounts and writes its axis text', () => {
+  const seen = errors();
+  const el = host();
+  const many = new Float64Array(20_000);
+  const c = plot(el, {
+    ...SIZE,
+    x: ticked({ domain: [0, 40], label: 'Day' }, { step: 10 }),
+    y: { domain: 'nice', label: '' },
+    y2: { domain: 'nice', label: '', align: sharedZero },
+    marks: [
+      line({
+        x: [0, 10, 20, 30, 40],
+        y: [1, -2, 4, 3, 5],
+        color: 'red',
+        curve: monotoneX,
+        dash: dashed([6, 6], { fromX: 20 }),
+        hit: nearestOnLine,
+        fill: gradient(0.18, 0),
+      }),
+      line({ x: [0, 40], y: [-10, 30], color: 'blue', yAxis: 'y2' }),
+      ...[1, 2].map(y => bar({ x: [10, 30], y: [y, y], stack: 's', color: 'green', text: () => 'top' })),
+      rule({ y: 2, color: 'blue', text: 'goal' }),
+      dots({
+        x: many.map((_, i) => i % 40),
+        y: many.map((_, i) => i % 5),
+        r: many.map(() => 2),
+        color: 'red',
+      }),
+    ],
+    use: [onHoverOf(vi.fn()), onClickOf(vi.fn()), onLayoutOf(vi.fn())],
+  });
+  expect(leaves(el)).toEqual(expect.arrayContaining(['0', '10', '20', '30', '40', 'Day', 'top', 'goal']));
+  c.destroy();
+
+  const ticks = { line: '10', bar: 'north', scatter: '200' } as const;
+  for (const [kind, specimen, props] of SPECIMENS) {
+    const [easy, mounted] = [host(), host()];
+    (CHARTS[kind] as unknown as Loose)(easy, props);
+    mount(mounted, CHARTS[kind].spec(props as never) as never);
+    for (const made of [easy, mounted])
+      expect(leaves(made), specimen).toContain(specimen === 'xAxis.step' ? '7.5' : ticks[kind]);
+  }
+  expect(seen).toEqual([]);
+});
