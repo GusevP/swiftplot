@@ -11,6 +11,7 @@ import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
+import { blended, gradient } from '../paint.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
@@ -833,6 +834,12 @@ export function xy(
     };
     const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
+      const fill =
+        p.fill === true
+          ? gradient(0.18, 0)
+          : p.fill && typeof p.fill === 'object'
+            ? blended(p.fill)
+            : p.fill || undefined;
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
         if (scatter) {
@@ -906,11 +913,11 @@ export function xy(
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         const drawn = lined
-          ? asChart(name, () =>
-              line(
+          ? asChart(name, () => {
+              const made = line(
                 defined({
                   ...o,
-                  fill: p.fill,
+                  fill,
                   dash: dashes[i],
                   dashFrom: prior && i === 1 ? undefined : dashFrom,
                   hit: p.hit ? nearestOnLine : undefined,
@@ -918,8 +925,10 @@ export function xy(
                   width: p.lineWidth,
                   ...(p.lineWidth === 0 && { stroke: 'transparent' }),
                 }),
-              ),
-            )
+              );
+              // Keyed by the prop as given, as when line() took it: an update keeps the mark as it did on 0.12.
+              return p.fill === undefined ? made : { ...made, options: { ...made.options, fill: p.fill } };
+            })
           : area(
               defined({
                 ...o,

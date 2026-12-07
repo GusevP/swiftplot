@@ -1,9 +1,18 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { barChart, fallback, lineChart, pieChart, sankeyChart, scatterChart } from '../src/charts/index.js';
+import {
+  barChart,
+  boxPlotChart,
+  fallback,
+  funnelChart,
+  lineChart,
+  pieChart,
+  sankeyChart,
+  scatterChart,
+} from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
-import { toBlob, whenSettled } from '../src/index.js';
+import { gradient, toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals } from '../src/types.js';
@@ -1098,6 +1107,31 @@ test('the element eases the dim of a focus, as the chart function does', () => {
   expect(b()).toBeLessThan(full - 10);
   vi.advanceTimersByTime(150);
   expect(Math.abs(b() - full * 0.3)).toBeLessThanOrEqual(1);
+});
+
+test('a gradient in a JSON spec, fill: true on a line, draws what the chart functions draw with gradient(), at build and on a changed spec', () => {
+  define({ line: lineChart, funnel: funnelChart, boxPlot: boxPlotChart });
+  const g = gradient('#ff0000', '#0000ff');
+  const funnelData = { data: [{ v: 3 }, { v: 2 }, { v: 1 }], value: 'v', animate: false };
+  const boxData = { data: [1, 2, 3, 4, 9], animate: false };
+  const cases = [
+    [lineChart, 'line', { ...base, fill: true }, { ...base, fill: gradient(0.18, 0) }, base],
+    [lineChart, 'line', { ...base, fill: g }, { ...base, fill: g }, base],
+    [funnelChart, 'funnel', { ...funnelData, fill: g }, { ...funnelData, fill: g }, funnelData],
+    [boxPlotChart, 'boxPlot', { ...boxData, fill: g }, { ...boxData, fill: g }, boxData],
+  ] as const;
+  for (const [chart, kind, props, made, plain] of cases) {
+    const spec = JSON.stringify({ chart: kind, props });
+    const want = reference(chart as never, made);
+    expect(want, spec).not.toBe(reference(chart as never, plain));
+    const built = element();
+    built.setAttribute('spec', spec);
+    expect(drawn(built), spec).toBe(want);
+    const changed = element();
+    changed.spec = { chart: kind, props: plain } as Spec;
+    changed.setAttribute('spec', spec);
+    expect(drawn(changed), spec).toBe(want);
+  }
 });
 
 test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON spec draw what the chart functions draw, at build and on a changed spec', () => {

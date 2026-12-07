@@ -342,6 +342,10 @@ const marks: Record<string, () => unknown> = {
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onClick() {} } as never),
   'line: hit true is the nearestOnLine import': () =>
     line({ x: [0], y: [0], color: 'red', hit: true as never }),
+  'line: fill takes a colour or gradient()': () =>
+    line({ x: [0], y: [0], color: 'red', fill: true as never }),
+  'line: stroke takes a colour or gradient()': () =>
+    line({ x: [0], y: [0], color: 'red', stroke: { from: 0.4, to: 0, toward: 'down' } as never }),
   'plot: onPointerChange is a feature: use: [onPointerChange(cb)]': () =>
     plot(document.createElement('div'), {
       width: 100,

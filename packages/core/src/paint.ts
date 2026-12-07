@@ -34,8 +34,23 @@ export type Gradient = {
   to: string | number;
   toward: 'down' | 'up' | 'right' | 'left';
 };
+/** What gradient() returns: a Gradient that paints itself, which line() takes as its stroke or fill. */
+export type Blend = Gradient & {
+  /** What to fill or stroke with on the canvas in the mark's colour, given a box of device pixels. */
+  paint(
+    ctx: CanvasRenderingContext2D,
+    color: string,
+  ): (box: number[], turn?: number) => string | CanvasGradient;
+};
 /** What a shape is filled or a line drawn with: a CSS colour, or two blended across the mark. */
 export type Paint = string | Gradient;
+
+function paint(this: Gradient, ctx: CanvasRenderingContext2D, color: string) {
+  return blend(ctx, this, color);
+}
+
+/** The stops of a gradient written as plain data, such as a JSON spec gives, as gradient() returns them. */
+export const blended = (g: Gradient): Blend => ({ ...g, paint });
 
 /**
  * A blend of two stops in a direction on the screen: gradient(0.4, 0) fades a mark's own colour out downwards.
@@ -47,7 +62,7 @@ export const gradient = (
   from: string | number,
   to: string | number,
   toward: Gradient['toward'] = 'down',
-): Gradient => ({ from, to, toward });
+): Blend => blended({ from, to, toward });
 
 /** The brand's blend, cyan to violet, left to right. */
 export const brand = gradient('#06b6d4', '#8b5cf6', 'right');
@@ -97,10 +112,13 @@ function ramp(ctx: CanvasRenderingContext2D, paint: Gradient, color: string) {
  * at both ends when the baseline is between them, and reaches its second stop at the baseline.
  */
 export function painter(ctx: CanvasRenderingContext2D, paint: Paint | undefined, color: string) {
-  if (paint === undefined || typeof paint === 'string') return () => paint ?? color;
-  const blend = ramp(ctx, paint, color);
+  return paint === undefined || typeof paint === 'string' ? () => paint ?? color : blend(ctx, paint, color);
+}
+
+function blend(ctx: CanvasRenderingContext2D, g: Gradient, color: string) {
+  const ramped = ramp(ctx, g, color);
   return (box: number[], turn?: number) => {
-    const [upright, from, to, list] = blend(box, turn);
+    const [upright, from, to, list] = ramped(box, turn);
     // A box that is not a number, such as a bar at zero on a log axis, draws nothing, and a gradient for it would throw.
     if (!Number.isFinite(from + to)) return css(list[0]![1]);
     const made = upright

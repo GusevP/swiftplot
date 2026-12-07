@@ -1,5 +1,5 @@
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { gradient, painter, type Paint } from '../paint.js';
+import type { Blend } from '../paint.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, smooth, span } from './common.js';
 import type { Common, Curve, Rows } from './common.js';
 import { Path } from '../blank.js';
@@ -14,10 +14,13 @@ export type LineOptions = Common & {
   curve?: Curve;
   /** The line's width in CSS pixels. @default 1.5 */
   width?: number;
-  /** Draws the line with something other than its colour: a blend across the plot area, say. */
-  stroke?: Paint;
-  /** Shades down to the bottom of the plot: `true` for a faint fade of the line's colour, or a paint. */
-  fill?: Paint | boolean;
+  /** Draws the line with something other than its colour: a `gradient()` across the plot area, say. */
+  stroke?: string | Blend;
+  /**
+   * Shades down to the bottom of the plot in a colour or a `gradient()`: `gradient(0.18, 0)` is a faint fade of the
+   * line's colour. Throws when `true` or a gradient written by hand.
+   */
+  fill?: string | Blend | false;
   /** Draws the line straight across a value that is not finite, where it would leave a gap. */
   join?: boolean;
   /**
@@ -78,6 +81,11 @@ export function line(o: LineOptions): Mark {
     throw new RangeError('dash takes lengths of 0 or more, not all 0');
   if (dashFrom !== undefined && !Number.isFinite(dashFrom)) throw new RangeError('dashFrom takes a finite x');
   if ((o.hit as unknown) === true) throw new TypeError('line: hit true is the nearestOnLine import');
+  for (const k of ['stroke', 'fill'] as const) {
+    const p = o[k];
+    if (p && typeof p !== 'string' && !p.paint)
+      throw new TypeError(`line: ${k} takes a colour or gradient()`);
+  }
   const dash = o.dash ?? (dashFrom === undefined ? undefined : DASH);
   const [[x, y], cuts, keep] = o.join ? joined(o.x, o.y) : [[o.x, o.y]];
   const end = o.join && !Number.isFinite(o.y[o.y.length - 1]!) ? x[x.length - 1]! : Infinity;
@@ -118,7 +126,9 @@ export function line(o: LineOptions): Mark {
       const path = new Path();
       const groups = chains(c.runs);
       for (const runs of groups) runs.forEach((run, i) => trace(path, run, i > 0));
-      const ink = painter(ctx, o.stroke, color)([left, top, left + wide, top + height]);
+      const painted = (p: string | Blend | undefined, box: number[]) =>
+        typeof p === 'object' ? p.paint(ctx, color)(box) : (p ?? color);
+      const ink = painted(o.stroke, [left, top, left + wide, top + height]);
       let under: Path2D | undefined;
       let shade: string | CanvasGradient = color;
       if (o.fill && c.n) {
@@ -131,11 +141,7 @@ export function line(o: LineOptions): Mark {
           under.closePath();
         }
         const high = Math.min(floor, reach(ys!, [y], oy, ky)[0]);
-        shade = painter(
-          ctx,
-          o.fill === true ? gradient(0.18, 0) : o.fill,
-          color,
-        )([left, high, left + wide, floor]);
+        shade = painted(o.fill, [left, high, left + wide, floor]);
       }
       const { width: w, height: h } = ctx.canvas;
       const seam = dashFrom === undefined ? 0 : Math.min(w, Math.max(0, Math.round(ox + dashFrom * kx)));

@@ -34,7 +34,7 @@ export { fromLinks, sankey } from './marks/sankey.js';
 export { ticks } from './marks/ticks.js';
 export { rule, zone } from './marks/rule.js';
 export { brand, gradient, palette, paletteDark } from './paint.js';
-export type { Gradient, Paint } from './paint.js';
+export type { Blend, Gradient, Paint } from './paint.js';
 export { band } from './scales/band.js';
 export { bare } from './scales/bare.js';
 export { sequential } from './scales/color.js';

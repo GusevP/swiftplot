@@ -62,9 +62,11 @@ import type {
   ArcsOptions,
   Axis,
   BarOptions,
+  Blend,
   ChartRef,
   Col,
   Feature,
+  Gradient,
   Hover,
   Internals,
   Layout,
@@ -2727,7 +2729,10 @@ test('a value missing from an area, or from either of its bounds, leaves it empt
 
 test('a shade under a line and a blended area close one shape per run around a gap', () => {
   const shaded = host();
-  plot(shaded, { ...clear, marks: [line({ x: GAP_X, y: gapped(0.8), color: RED, width: 2, fill: true })] });
+  plot(shaded, {
+    ...clear,
+    marks: [line({ x: GAP_X, y: gapped(0.8), color: RED, width: 2, fill: gradient(0.18, 0) })],
+  });
   expect(pixel(shaded, 20, 60)[3]).toBeGreaterThan(0);
   expect(pixel(shaded, 80, 60)[3]).toBeGreaterThan(0);
   expect(pixel(shaded, 50, 60)[3]).toBe(0);
@@ -8321,6 +8326,60 @@ test('a smooth line curves through its points, and a line drawn with the brand b
   expect(right[1]).toBeLessThan(110);
 });
 
+test('a gradient() and brand on the stroke and fill of a line, and colours, paint as on 0.12.0, on the canvas and through toBlob', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...clear,
+    marks: [
+      line({ x: [0, 10], y: [0.6, 0.6], color: RED, width: 6, stroke: brand, fill: gradient(BLUE, 0.2) }),
+    ],
+  });
+  const at = [
+    [5, 40],
+    [50, 40],
+    [95, 40],
+    [50, 50],
+    [50, 75],
+    [5, 98],
+  ] as const;
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const near = (got: number[][], want: number[][]) =>
+    got.forEach((p, i) =>
+      p.forEach((c, k) =>
+        expect(Math.abs(c - want[i]![k]!), JSON.stringify([at[i], p])).toBeLessThanOrEqual(2),
+      ),
+    );
+  near(
+    at.map(([x, y]) => pixel(el, x, y)),
+    [
+      [14, 177, 214, 255],
+      [73, 136, 229, 255],
+      [134, 97, 245, 255],
+      [44, 0, 210, 219],
+      [152, 0, 105, 134],
+      [250, 0, 9, 56],
+    ],
+  );
+  near(
+    at.map(([x, y]) => png.at(x, y)),
+    [
+      [14, 177, 214, 255],
+      [73, 136, 229, 255],
+      [134, 97, 245, 255],
+      [74, 36, 216, 255],
+      [201, 121, 176, 255],
+      [254, 199, 201, 255],
+    ],
+  );
+
+  const plain = host();
+  plot(plain, {
+    ...clear,
+    marks: [line({ x: [0, 10], y: [0.6, 0.6], color: RED, width: 6, stroke: BLUE, fill: GREEN })],
+  });
+  expect([pixel(plain, 50, 40), pixel(plain, 50, 80)]).toEqual([BLUE_PIXEL, GREEN_PIXEL]);
+});
+
 test('an area fades towards its baseline on both sides of it, and a bare axis shows nothing', () => {
   const el = host();
   plot(el, {
@@ -8395,7 +8454,7 @@ test('below the baseline or on a reversed axis a fade and a blend still run from
 });
 
 test('a line shades what is under it only when asked, fading towards the bottom of the plot area', () => {
-  const under = (fill?: boolean) => {
+  const under = (fill?: Blend) => {
     const el = host();
     plot(el, {
       ...frame,
@@ -8406,7 +8465,7 @@ test('a line shades what is under it only when asked, fading towards the bottom 
     return [pixel(el, 50, 25)[3]!, pixel(el, 50, 95)[3]!];
   };
   expect(under()).toEqual([0, 0]);
-  const [near, far] = under(true);
+  const [near, far] = under(gradient(0.18, 0));
   expect(near).toBeGreaterThan(30);
   expect(near).toBeLessThan(50);
   expect(far).toBeLessThan(6);
@@ -9408,6 +9467,58 @@ test.each(['line', 'area'] as const)('a %s on a reversed x axis draws as it does
   const reversed = draw(false);
   expect(drift(pixels(reversed), pixels(draw(true)))).toBeLessThanOrEqual(8);
   expect(inkedColumn(reversed, 50)).toBe(true);
+});
+
+test('a line takes a colour or gradient() as its stroke and fill: true, a number and a gradient written by hand throw naming gradient()', () => {
+  const plain = JSON.parse(JSON.stringify(gradient(0.4, 0))) as Blend;
+  const made = (o: object) => line({ x: [0, 10], y: [0.5, 0.5], color: RED, ...o });
+  for (const [k, v] of [
+    ['fill', true],
+    ['fill', 0.4],
+    ['fill', plain],
+    ['stroke', true],
+    ['stroke', plain],
+    ['stroke', { from: RED, to: BLUE, toward: 'right' }],
+  ] as const)
+    expect(() => made({ [k]: v }), `${k} ${JSON.stringify(v)}`).toThrow(
+      `line: ${k} takes a colour or gradient()`,
+    );
+  const el = host();
+  const c = plot(el, { ...clear, marks: [made({})] });
+  for (const o of [
+    {},
+    { fill: false },
+    { fill: '' },
+    { stroke: '' },
+    { stroke: 'transparent' },
+    { fill: BLUE },
+  ])
+    expect(() => c.update({ marks: [made(o)] }), JSON.stringify(o)).not.toThrow();
+  expect(() => c.update({ marks: [made({ fill: true })] })).toThrow(
+    'line: fill takes a colour or gradient()',
+  );
+  for (const fill of [false, '', undefined] as const) {
+    const none = host();
+    plot(none, { ...clear, marks: [made({ fill, width: 2 })] });
+    expect(pixel(none, 50, 80)[3], String(fill)).toBe(0);
+  }
+});
+
+test('area, bar, box and funnel given a gradient as plain data paint as they do given gradient()', () => {
+  const stops = [gradient(0.9, 0.1), gradient(RED, BLUE, 'right')];
+  const marks = (fill: Gradient) => [
+    area({ x: [0, 10], y: [1, 1], color: RED, fill }),
+    bar({ x1: [2], x2: [8], y: [1], color: RED, fill }),
+    box({ x: [5], min: [0.1], q1: [0.3], median: [0.5], q3: [0.7], max: [0.9], color: RED, fill }),
+    funnel({ values: [1, 1, 1, 1], colors: [GREEN], fill }),
+  ];
+  for (const g of stops)
+    for (const [i, mark] of marks(g).entries()) {
+      const [given, written] = [host(), host()];
+      plot(given, { ...clear, marks: [mark] });
+      plot(written, { ...clear, marks: [marks(JSON.parse(JSON.stringify(g)) as Gradient)[i]!] });
+      expect(pixels(written), `${i} ${JSON.stringify(g)}`).toEqual(pixels(given));
+    }
 });
 
 test.each(['line', 'area'] as const)(

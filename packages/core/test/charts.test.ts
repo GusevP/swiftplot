@@ -87,7 +87,7 @@ import type { BandAxis } from '../src/scales/band.js';
 import type { BarOptions } from '../src/marks/bar.js';
 import type { ColorScale } from '../src/scales/color.js';
 import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
-import { palette, paletteDark } from '../src/paint.js';
+import { palette, paletteDark, type Gradient } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
   click,
@@ -4735,6 +4735,52 @@ test('lineChart passes fill to the line; an equal copy of fill, rules, zones and
     update.mockClear();
   }
   expect(c.chart).toBe(chart);
+});
+
+test('lineChart fill: true draws the fade it drew on 0.12.0, and a gradient as plain data draws as gradient() does, at build and on update', () => {
+  const props = { ...BOX, data: BOTH, y: 'sun' as const };
+  const plain = (g: Gradient) => JSON.parse(JSON.stringify(g)) as Gradient;
+  const draw = (fill?: boolean | Gradient) => {
+    const el = host();
+    lineChart(el, { ...props, fill });
+    return drawn(el);
+  };
+  const fade = draw(gradient(0.18, 0));
+  const blend = draw(gradient(RED, BLUE, 'right'));
+  expect(draw(true)).toBe(fade);
+  expect(draw(plain(gradient(0.18, 0)))).toBe(fade);
+  expect(draw(plain(gradient(RED, BLUE, 'right')))).toBe(blend);
+  expect(draw()).not.toBe(fade);
+  expect(draw('#00ff00' as never)).not.toBe(draw());
+  const el = host();
+  const c = lineChart(el, props);
+  for (const [fill, want] of [
+    [true, fade],
+    [plain(gradient(RED, BLUE, 'right')), blend],
+    [null, draw()],
+    [false, draw()],
+  ] as const) {
+    c.update({ fill: fill as never });
+    expect(drawn(el), JSON.stringify(fill)).toBe(want);
+  }
+});
+
+test('funnelChart and boxPlotChart given a gradient as plain data draw as given gradient(), at build and on update', () => {
+  const g = gradient(RED, BLUE);
+  const plain = JSON.parse(JSON.stringify(g)) as Gradient;
+  const funnelProps = { ...BOX, data: [{ v: 3 }, { v: 2 }, { v: 1 }], value: 'v' as const };
+  const boxProps = { ...BOX, data: [1, 2, 3, 4, 9] };
+  for (const [chart, props] of [
+    [funnelChart, funnelProps],
+    [boxPlotChart, boxProps],
+  ] as const) {
+    const [given, written, updated] = [host(), host(), host()];
+    (chart as typeof funnelChart)(given, { ...props, fill: g } as never);
+    (chart as typeof funnelChart)(written, { ...props, fill: plain } as never);
+    (chart as typeof funnelChart)(updated, props as never).update({ fill: plain } as never);
+    expect(drawn(written), chart.name).toBe(drawn(given));
+    expect(drawn(updated), chart.name).toBe(drawn(given));
+  }
 });
 
 test('brush reports the range to the newest onBrush, and only a change of brush recreates the chart', () => {
