@@ -825,7 +825,8 @@ Rules of the explicit API:
   categories are indices on a `band({ label, categories })` axis; dates are milliseconds on `time()`.
 - **`line`, `area`, `bar`, `dots` and the other series marks need a `color`**; marks made of parts
   (`arcs`, `funnel`, `treemap`…) take `colors`; `label` names a mark in the legend and tooltip. Use `palette` (eight colours) to give them out in order.
-- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`. `use`
+- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`,
+  and the callbacks `onHover(cb)`, `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)`. `use`
   is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text;
   `mount()` and `<Plot>` also take them, and `tooltip(tip)`, as the props `tooltip`, `a11y` and `table`, which a new
   tip of the same mode, with the same table `label` and `x`, updates without a new chart; another mode, adding or
@@ -836,8 +837,9 @@ Rules of the explicit API:
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
   A click or a tap on the plot pins the tip shown there, until a click elsewhere, a press off the chart, Escape, or
   the chart's next resize or update of anything but `pointer` and the callbacks.
-- **Your own DOM**: `plot()`, `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2).
-  `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
+- **Your own DOM**: `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2); `plot()` takes
+  them as `use: [onLayout(cb), onHover(cb)]`, and its first `onLayout` runs before `plot()` returns, so make your nodes
+  first and append them to `overlay` after. `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
 - **A sparkline**: `compact: true` gives each side with no tick text only what the marks overhang, and keeps the
   grid lines of a hidden axis; hide the axes with `hidden: true` and fit them with `domain: 'data'`. A side `margin` gives
@@ -857,7 +859,7 @@ Rules of the explicit API:
 Marks, each with its smallest call:
 
 ```ts
-line({ x, y, color })                                  // curve: 'step' | 'smooth', join, fill; dash: [4, 4], dashFrom: x; hit: true
+line({ x, y, color })                                  // curve: 'step' | monotoneX, join; fill, stroke: a colour or gradient(); dash: dashed([4, 4], { fromX: x }); hit: nearestOnLine
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
 bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row; maxWidth: the most a bar is across in px
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
@@ -878,14 +880,14 @@ ticks({ x, y, size, color })                           // width in px, default 1
 ```
 
 A second y axis: `y2: { domain, label }` in the options (drawn on the right) and `yAxis: 'y2'` on each
-mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align: 'zero' }` widens them to put zero at one height
+mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align: sharedZero }` widens them to put zero at one height
 (never moving a number in `domain`, not while either has a window, linear axes only); `view`, `onViewChange`, the click's `at`,
 `pointer` and `onPointerChange` carry `y2`; an x tooltip's `value(v, axis, label)` gets `'y'` or `'y2'` and the mark's label.
 Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2Bars` on `comboChart`.
 
-Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
+Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, format?, fit? }`, `time({ label, utc?,
 timeZone?, unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`;
-`ticked(axis, list)` gives a linear, `log()` or `time()` axis exactly the ticks in `list` (real values, ms on `time()`), none thinned, not with `step`, `unit` or `every`, nor on y or y2 with `align: 'zero'`. `rotate` on `x`, on any
+`ticked(axis, { step })` puts a linear axis's ticks on multiples of `step`. `ticked(axis, list)` gives a linear, `log()` or `time()` axis exactly the ticks in `list` (real values, ms on `time()`), none thinned, not with `step`, `unit` or `every`, nor on y or y2 with `align: sharedZero`. `rotate` on `x`, on any
 scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal or not finite
 runs one unit up from its finite end, or from 0 when neither is, on `bare()` as on a linear axis: `[0, 0]` and
 `[0, Math.max()]` give `[0, 1]` and `[5, 5]` gives `[5, 6]`; an end that adding one does not change, such as `1e300`,
@@ -893,6 +895,9 @@ is widened by half its size instead.
 Helpers: `bin(values, count)` for histograms, `cumulate(values, out?)` for running totals, `stack(series)`, `bands(n, { slot, of })`,
 `fiveNumbers(groups)`, `fromTree(tree)`, `fromLinks(links)`, `gradient(from, to, direction)`,
 `sequential({ stops })`.
+Values an option takes, each imported from `swiftplot` and bringing its own code: `monotoneX`, `dashed(list, { fromX })`,
+`nearestOnLine`, `gradient()` (on `line()`, where `fill: true` throws), `sharedZero`. A mark of your own that gives
+`labels` or `rules` gives `annotate` with them, one with `gl` gives `webgl` in it, one with `arrange` gives `arranger`.
 
 ### A pie needs no plot()
 

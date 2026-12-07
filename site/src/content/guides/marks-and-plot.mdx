@@ -479,9 +479,28 @@ Some data needs shaping before a mark takes it. These plain functions do it:
 - `gradient(0.4, 0)` is a fill that fades from 0.4 opacity to none; `sequential({ stops })` is a heatmap's colour
   scale.
 
-A mark of your own is an object with the `Mark` shape from the package's types.
+A mark of your own is an object with the `Mark` shape from the package's types. One whose `prepare()` gives `labels`
+or `rules` gives `annotate` with them, one with `gl` gives `webgl` in it and one with `arrange` gives `arranger` in it,
+each imported from `swiftplot`; a `reach` gives `{ edges, solve }`, as that of `dots()` does.
 
 The package imports in Node, where the marks and helpers such as `bin()` and `stack()` run; `plot()` needs a browser.
+
+## Options that are imports
+
+`plot()` with `line()` is held to a size budget, so an option that most line charts leave out is a value or a feature you
+import, which brings its own code: a chart that does not use it does not load it. The charts from data, `mount()`,
+`<Plot>`, the element and the components import them for you and keep their props.
+
+- `use: [onHover(cb)]`, and `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` the same way
+- `curve: monotoneX` on `line()` and `area()`
+- `dash: dashed([6, 6], { fromX })` on `line()`
+- `hit: nearestOnLine` on `line()`
+- `fill: gradient(0.18, 0)` or `stroke: gradient(...)` on `line()`
+- `ticked(axis, { step: 5 })` for ticks on multiples of a value
+- `y2: { align: sharedZero }`
+
+The spelling an option had before, such as `curve: 'smooth'` on `line()` or `onHover` in the options of `plot()`,
+throws naming the import.
 
 ## Where to go next
 

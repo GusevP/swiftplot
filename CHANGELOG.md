@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- `plot()` and `line()` lose options that most line charts leave out, so `plot-line`, the gzip of the two, is 14,080 B, where 0.12.0 had 19,751 B, and CI's budget is lowered to it. Each comes back as an import that brings its code. Only code calling the bare `plot()`, `line()` and `area()` changes, and marks an app builds with them and hands to `<Plot>` or `mount()` in `marks`: the easy charts, `<Plot>`, `mount()`, the element and the React and Vue components keep their props and their strings. An old spelling throws, naming its import:
+
+  | Was (0.12.0)                                             | Becomes                              | Old spelling                                                                                                                                  |
+  | -------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `plot(el, { onHover: cb })`                              | `use: [onHover(cb)]`                 | throws `plot: onHover is a feature: use: [onHover(cb)]`                                                                                       |
+  | `onClick: cb`                                            | `use: [onClick(cb)]`                 | throws the same for `onClick`                                                                                                                 |
+  | `onPointerChange: cb`                                    | `use: [onPointerChange(cb)]`         | throws the same for `onPointerChange`                                                                                                         |
+  | `onLayout: cb`                                           | `use: [onLayout(cb)]`                | throws the same for `onLayout`                                                                                                                |
+  | `line({ curve: 'smooth' })`, `area({ curve: 'smooth' })` | `curve: monotoneX`                   | throws `line: curve 'smooth' is the monotoneX import` (`area:` on `area()`)                                                                   |
+  | `line({ dash: [6, 6], dashFrom: x })`                    | `dash: dashed([6, 6], { fromX: x })` | a list throws `line: dash takes dashed()`; `dashFrom` throws `line: dashFrom is dashed(list, { fromX })`                                      |
+  | `line({ hit: true })`                                    | `hit: nearestOnLine`                 | throws `line: hit true is the nearestOnLine import`                                                                                           |
+  | `line({ fill: true })`                                   | `fill: gradient(0.18, 0)`            | `true`, a number or a gradient written by hand as `{ from, to, toward }` throws `line: fill takes a colour or gradient()` (`stroke` the same) |
+  | `y2: { align: 'zero' }`                                  | `y2: { align: sharedZero }`          | a string, or any other value that is not an alignment, throws `plot: y2.align '<value>' is the sharedZero import`, on every frame             |
+  | `x: { step: 5 }` on a core axis                          | `x: ticked(axis, { step: 5 })`       | throws `plot: step is ticked(axis, { step })`                                                                                                 |
+
+  The callbacks are read once, as every feature in `use` is: `update({ onHover })` on `plot()` throws, so pass one stable function that reads what may change. `mount()`, `<Plot>` and the easy charts still set and change them in `update()`. A gradient written by hand still paints on `area()`, `bar()`, `box()`, `treemap()` and `funnel()`. An easy chart's `spec()` holds the new spellings, such as `use` for its callbacks and `ticked()` for a step, so it still draws when handed to `plot()`.
+
+- A mark of your own written for 0.12.0 throws, at mount, in `update({ marks })` and once shown, where its contract changed:
+  - One whose `prepare()` gives `labels` or `rules` gives `annotate` with them: `import { annotate } from 'swiftplot'`; `return { labels, annotate, paint }`. Without it, `Prepared.labels and rules need annotate`.
+  - One with `gl` gives `webgl` in it: `import { webgl } from 'swiftplot'`; `gl: { webgl, layer, prepare }`. Without it, `Mark.gl needs webgl`.
+  - One with `arrange` gives `arranger` in it: `import { arranger } from 'swiftplot'`; `arrange: { key, lay, arranger }`. Without it, `Mark.arrange needs arranger`.
+  - A `reach` takes the whole scales and gives `{ edges, solve }`, as that of `dots()` does, where it gave hulls. A 0.12 one throws `Mark.reach gives { edges, solve }`.
+- The easy charts' entries carry what moved out of `plot()` as imports, and grow: `line-chart` 62.5 → 64.6 KB, `all-charts` 84.2 → 86.5, `element-line` 64.2 → 66.3, `element-all` 86.0 → 88.2, `react-line-chart` 64.7 → 66.8, `vue-line-chart` 65.4 → 67.5. `plot-line` is 19.3 → 13.8 KB and `plot-line-features` 26.1 → 20.9.
+
+### Added
+
+- `onHover(cb)`, `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` from `swiftplot`, features for `use` that report as the options did. Two of one kind both report.
+- `monotoneX`, `dashed(list, { fromX })`, `nearestOnLine` and `sharedZero` from `swiftplot`, values for `curve`, `dash`, `hit` and `y2.align`; `gradient()` returns a value that paints itself, which `line()` takes as `fill` and `stroke`. `ticked(axis, { step })` puts a linear axis's ticks on multiples of `step`.
+- `annotate`, `webgl` and `arranger` from `swiftplot`, for a mark of your own with labels, a WebGL layer or a stack.
+
+### Fixed
+
+- A mount no longer reads `document.fonts.ready` when no face is loading, which forced the page's style and layout inside the mount call: 3.5 ms on a first mount of a 100,000-point scatter, 8.7 ms on a page with 3,000 changed nodes. The work moves to the next frame rather than going away, so a mount and its first frame together take the same time. A face that is loading still lays the chart out again once it has loaded.
+- The dots' margins no longer build four hulls over every point. In 0.12.0 the 100,000-point scatter spent 23 ms of the 54 ms of self time its mount profiles there (`hull` 19.3 ms, the loop of `reach` 4.0); `dots()` now hands the margin solver only the dots that can reach an edge, under 5,000 of 100,000 spread at random, and the margins are those of 0.12.0.
+
 ## 0.12.0 - 2026-12-07
 
 ### Behaviour that changes
