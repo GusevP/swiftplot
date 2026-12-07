@@ -1,3 +1,4 @@
+import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
@@ -387,6 +388,7 @@ const dodged = (o: Spread): Mark => {
           const place = ({ kx, ky, dpr }: View) => slid(own.maxWidth, lying ? ky : kx, dpr, slot);
           return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
         }),
+      arranger,
     },
   };
 };
@@ -446,6 +448,7 @@ const decorOn = (o: Decor, stacked: boolean): Mark =>
             const own = members.map(k => k.options as Decor);
             return stack(own.map(k => k.y)).map(({ y2 }, j) => decor(own[j]!, y2));
           },
+          arranger,
         },
       }
     : decor(o);

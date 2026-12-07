@@ -1,3 +1,4 @@
+import { arranger } from '../arrange.js';
 import { stack } from '../transforms.js';
 import type { Col, Mark } from '../types.js';
 import { painter, type Paint } from '../paint.js';
@@ -65,6 +66,7 @@ export function area(o: AreaOptions): Mark {
       arrange: {
         key: stackKey('area', o),
         lay: members => layers(members.map(k => k.options as Stacked)),
+        arranger,
       },
     };
   }

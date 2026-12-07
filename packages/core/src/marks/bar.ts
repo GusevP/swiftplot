@@ -1,3 +1,4 @@
+import { arranger } from '../arrange.js';
 import { annotate } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
@@ -287,6 +288,7 @@ export function bar(o: BarOptions): Mark {
           ? stackKey(a.horizontal ? 'bar:lying' : 'bar', a)
           : `${a.horizontal ? 'bar:lying' : 'bar'}:dodge:${a.dodge}`,
       lay: members => arranged(members.map(k => k.options as Arranged)),
+      arranger,
     },
   };
 }

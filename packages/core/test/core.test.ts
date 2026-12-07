@@ -12663,6 +12663,92 @@ test('update() with equal options keeps the laid-out marks, and hiding and showi
   }
 });
 
+test('a stacked member relaid or replaced by update() moves from the mark drawn for it, taking a focused row along, and the last one removed is released', () => {
+  const prepared: [Mark, Mark | undefined][] = [];
+  const released: Mark[] = [];
+  const watched = (label: string, y: number[]): Mark => {
+    const b = bar({ x: [0, 1], y, stack: 's', color: RED, label });
+    const lay = (members: readonly Mark[]) => b.arrange!.lay(members);
+    // No group, so a focused row is drawn beside the other series.
+    return {
+      ...b,
+      group: undefined,
+      arrange: {
+        ...b.arrange!,
+        lay: members =>
+          lay(members).map(d => {
+            const k: Mark = {
+              ...d,
+              group: undefined,
+              prepare: (v, previous) => (prepared.push([k, previous]), d.prepare(v, previous)),
+              release: g => (released.push(k), d.release?.(g)),
+            };
+            return k;
+          }),
+      },
+    };
+  };
+  const from = (k: Mark) => prepared.findLast(([d]) => d === k)?.[1];
+  const a = watched('A', [1, 1]);
+  const { el, chart, internals } = windowed({
+    x: { domain: [-0.5, 1.5], label: '' },
+    y: { domain: [0, 4], label: '' },
+    dim: 0.2,
+    marks: [a, watched('B', [1, 1])],
+  });
+  const [a0, b0] = internals.marks();
+  internals.focus(null, { mark: b0!, row: 0 });
+  chart.update({ marks: [a, watched('B', [2, 2])] });
+  const [a1, b1] = internals.marks();
+  expect([from(a1!), from(b1!)]).toEqual([a0, b0]);
+  expect(released).toEqual([a0, b0]);
+  expect(pixel(el, 25, 40)[3]).toBe(255);
+  expect(pixel(el, 75, 40)[3]).toBeLessThan(255);
+
+  internals.hide(['A']);
+  const [b2] = internals.marks();
+  expect(from(b2!)).toBe(b1);
+  expect(released).toEqual([a0, b0, a1, b1]);
+  expect(pixel(el, 25, 70)[3]).toBe(255);
+  expect(pixel(el, 75, 70)[3]).toBeLessThan(255);
+
+  const d = dots({ x: [0], y: [1], r: [3], color: RED });
+  chart.update({ marks: [d] });
+  expect(internals.marks()).toEqual([d]);
+  expect(released).toEqual([a0, b0, a1, b1, b2]);
+});
+
+test('a click on a stacked bar or one listed twice reports the mark as listed, not the one drawn in its place', () => {
+  const onClick = vi.fn();
+  const [a, b] = ['A', 'B'].map(label => bar({ x: [0], y: [1], stack: 's', color: RED, label }));
+  const { el } = windowed({
+    x: { domain: [-0.5, 0.5], label: '' },
+    y: { domain: [0, 3], label: '' },
+    marks: [a!, b!, a!],
+    onClick,
+  });
+  click(el, 50, 80);
+  click(el, 50, 50);
+  click(el, 50, 20);
+  expect(onClick.mock.calls.map(([hit]) => hit?.mark)).toEqual([a, b, a]);
+  expect(onClick.mock.calls.every(([hit], i) => hit.mark === [a, b, a][i])).toBe(true);
+});
+
+test('a mark whose arrange has no arranger, as written for 0.12, throws naming it, at mount, in update() and hidden', () => {
+  const old = (label: string) => {
+    const { arrange, ...b } = bar({ x: [0], y: [1], stack: 's', color: RED, label });
+    const { arranger: _, ...was } = arrange!;
+    return { ...b, arrange: was } as never as Mark;
+  };
+  const message = 'Mark.arrange needs arranger';
+  expect(() => windowed({ marks: [old('A')] })).toThrow(message);
+  expect(() => windowed({ hidden: ['A'], marks: [old('A')] })).toThrow(message);
+  const ok = bar({ x: [0], y: [1], stack: 's', color: RED, label: 'B' });
+  expect(() => windowed({ marks: [ok, old('A')] })).toThrow(message);
+  const { chart } = windowed({ marks: [ok] });
+  expect(() => chart.update({ marks: [ok, old('A')] })).toThrow(message);
+});
+
 const ZONED = { ...frame, margin: { top: 10, right: 10, bottom: 10, left: 10 } };
 
 test('a zone is under an opaque line listed before or after it, spans the plot, and is cut to it', () => {

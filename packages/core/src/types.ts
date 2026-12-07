@@ -291,7 +291,28 @@ export type Mark = {
    * Laid out by the chart with the other shown marks of the same key, such as a stack: `lay` is
    * given them in listed order and returns the marks drawn in their place.
    */
-  arrange?: { key: string; lay(members: readonly Mark[]): Mark[] };
+  arrange?: {
+    key: string;
+    lay(members: readonly Mark[]): Mark[];
+    /** `arranger` from 'swiftplot', as the marks of 'swiftplot' give it. */
+    arranger: Arranger;
+  };
+};
+
+/**
+ * Lays out a chart's arranged marks. A mark with `arrange` gives it as `arrange.arranger`; the chart makes one from
+ * the first such mark's, shown or hidden, and keeps it.
+ */
+export type Arranger = () => {
+  /**
+   * The marks drawn for the shown ones, in their order. `moved` is told of each mark drawn before and no longer, with
+   * the one now drawn for its member, which `replaced` then maps to it.
+   */
+  show(shown: readonly Mark[], replaced: Map<Mark, Mark>, moved: (was: Mark, to?: Mark) => void): Mark[];
+  /** The marks drawn for every one, hidden ones too, for an axis that fits them all. */
+  all(marks: readonly Mark[]): Mark[];
+  /** The listed mark a drawn one stands for. */
+  of(drawn: Mark): Mark | undefined;
 };
 
 /** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), at most how many pixels along it one label takes, as a rotated one needs fewer, and the font its labels are measured in: 12px system-ui when left out. */

@@ -12,6 +12,7 @@ deepStrictEqual(
     'annotate',
     'arcs',
     'area',
+    'arranger',
     'band',
     'bands',
     'bar',

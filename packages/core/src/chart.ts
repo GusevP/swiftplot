@@ -9,6 +9,7 @@ import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
 import { light, type Theme } from './theme.js';
 import type {
   Annotate,
+  Arranger,
   Axis,
   Chart,
   Edge,
@@ -219,67 +220,24 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return of.size === to.size && [...of].every(id => to.has(id));
   };
   let hiddenIds = [...(o.hidden ?? [])];
-  type Laid = Map<string, { members: Mark[]; drawn: Mark[] }>;
-  // What arranged marks are drawn as, kept while the shown members of their key stay the same.
-  let laid: Laid = new Map();
-  let declared = new Map<Mark, Mark>();
-  const arrange = (shown: readonly Mark[], kept: Laid = new Map()) => {
-    const next: Laid = new Map();
-    for (const k of shown) {
-      if (!k.arrange) continue;
-      const g = next.get(k.arrange.key);
-      if (g) g.members.push(k);
-      else next.set(k.arrange.key, { members: [k], drawn: [] });
-    }
-    for (const [key, g] of next) {
-      const was = kept.get(key);
-      g.drawn =
-        was && was.members.length === g.members.length && was.members.every((k, i) => k === g.members[i])
-          ? was.drawn
-          : g.members[0]!.arrange!.lay(g.members);
-    }
-    const taken = new Map<string, number>();
-    const list = shown.map(k => {
-      const g = k.arrange && next.get(k.arrange.key);
-      if (!g) return k;
-      const i = taken.get(k.arrange!.key) ?? 0;
-      taken.set(k.arrange!.key, i + 1);
-      return g.drawn[i]!;
-    });
-    return { list, next };
-  };
+  let arranged: ReturnType<Arranger> | undefined;
   const showing = () => {
     const hidden = new Set(hiddenIds);
     const shown = hidden.size ? marks.filter(k => !hidden.has(idOf(k)!)) : marks;
-    const { list, next } = arrange(shown, laid);
+    if (marks.some(k => k.arrange && !k.arrange.arranger)) throw new Error('Mark.arrange needs arranger');
+    arranged ??= marks.find(k => k.arrange)?.arrange!.arranger();
     let relaid = false;
-    const drawn = new Set([...next.values()].flatMap(g => g.drawn));
-    for (const [key, g] of laid) {
-      const now = next.get(key);
-      g.drawn.forEach((d, i) => {
-        if (drawn.has(d)) return;
+    visible =
+      arranged?.show(shown, replaced, (d, to) => {
         relaid = true;
         drop(d);
-        // The mark that now draws the same member, or the member its update replaced, moves from this one.
-        const member = g.members[i]!;
-        let nth = g.members.slice(0, i).filter(k => k === member).length;
-        const j =
-          now?.members.findIndex(k => (k === member || replaced.get(k) === member) && nth-- === 0) ?? -1;
-        const to = j < 0 ? undefined : now!.drawn[j]!;
-        if (!to) return;
-        replaced.set(to, d);
-        if (focusedRow?.mark === d) focusedRow = { ...focusedRow, mark: to };
-      });
-    }
-    laid = next;
-    declared = new Map([...next.values()].flatMap(g => g.drawn.map((d, i) => [d, g.members[i]!])));
-    visible = list;
+        if (to && focusedRow?.mark === d) focusedRow = { ...focusedRow, mark: to };
+      }) ?? shown;
     return relaid;
   };
   let visible: Mark[] = [];
   // Every arranged mark laid out with none hidden, for an axis that fits them all.
-  let everyLaid: Mark[] | undefined;
-  const every = () => (everyLaid ??= marks.some(k => k.arrange) ? arrange(marks, laid).list : marks);
+  const every = () => arranged?.all(marks) ?? marks;
   const reshow = () => {
     const relaid = showing();
     delete extents.x;
@@ -1523,7 +1481,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const on = onAxis(hit.mark);
     return {
       ...hit,
-      mark: declared.get(hit.mark) ?? hit.mark,
+      mark: arranged?.of(hit.mark) ?? hit.mark,
       x: real('x', hit.x),
       y: real(on, hit.y),
       ...(hit.value !== undefined && { value: real(on, hit.value) }),
@@ -1596,7 +1554,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     run(() => density?.removeEventListener('change', redensify));
     track();
     for (const f of features) run(() => f.destroy());
-    for (const k of new Set([...marks, ...declared.keys()])) run(() => free(k));
+    for (const k of new Set([...marks, ...visible])) run(() => free(k));
     run(() => layered?.destroy());
     root.remove();
     if (failed) throw failed.e;
@@ -1678,7 +1636,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
           unshade();
           data = true;
           extents = {};
-          everyLaid = undefined;
           fits.y.last = fits.y2.last = undefined;
           relaid = reshow();
           reshown = true;

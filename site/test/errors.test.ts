@@ -325,6 +325,15 @@ const marks: Record<string, () => unknown> = {
       marks: [{ ...d, gl: { layer: d.gl!.layer, prepare: d.gl!.prepare } } as never],
     });
   },
+  'Mark.arrange needs arranger': () => {
+    const { arrange, ...b } = bar({ x: [0], y: [1], stack: 's', color: 'red' });
+    const { arranger: _, ...was } = arrange!;
+    return plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...b, arrange: was } as never],
+    });
+  },
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,
