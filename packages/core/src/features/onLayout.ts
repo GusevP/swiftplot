@@ -1,7 +1,7 @@
 import { same } from '../shared.js';
 import type { Axis, Feature, Internals, Laid, Layout, Span } from '../types.js';
 
-type Report = (layout: Layout) => void;
+export type LayoutReport = (layout: Layout) => void;
 type YKey = 'y' | 'y2';
 
 // Nothing in it reads the chart later: what is captured are numbers and each axis's own conversions.
@@ -39,7 +39,7 @@ const snapshot = (chart: Internals, { density, circle, axes }: Laid): Layout => 
 const rule = (a: Axis) => (a.to || a.from ? { ...a, domain: String(a.domain), scale: 0, format: 0 } : {});
 
 /** Reports each new layout to what `to` gives, while it gives one; again() reports the layout now, changed or not. */
-export const layouts = (to: () => Report | undefined) => (chart: Internals) => {
+export const layouts = (to: () => LayoutReport | undefined) => (chart: Internals) => {
   let reported: readonly object[] | undefined;
   const report = () => {
     const cb = to();
@@ -68,4 +68,4 @@ export const layouts = (to: () => Report | undefined) => (chart: Internals) => {
  * Calls `cb` with the chart's geometry after the first paint, inside plot(), and whenever the size, the margin, what
  * an axis shows, its ticks or its title change, before onHover. Nothing is called while the chart has no room.
  */
-export const onLayout = (cb: Report): Feature => layouts(() => cb);
+export const onLayout = (cb: LayoutReport): Feature => layouts(() => cb);

@@ -145,7 +145,10 @@ export type Curve = 'linear' | 'step' | Smooth;
 
 /** What curves a line or an area through its points: `monotoneX` from 'swiftplot'. */
 export type Smooth = {
-  /** A curve on from the path's current point through n points, forwards or backwards. */
+  /**
+   * A curve on from the path's current point through n points, forwards or backwards: one `bezierCurveTo` per
+   * pair of neighbouring points, which is how `nearestOnLine` tells the points apart.
+   */
   trace(
     path: Pick<Path2D, 'bezierCurveTo'>,
     xs: ArrayLike<number>,

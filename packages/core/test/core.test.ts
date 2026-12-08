@@ -1470,17 +1470,35 @@ test('a mark on the WebGL layer answers a hit before a canvas mark listed after 
   expect(internals.hit(20, 50, 20)?.mark.label).toBe('canvas');
 });
 
-test('a mark with gl but no gl.webgl, as written for 0.12, throws naming it, at mount, in update() and once shown', () => {
+test('a mark with gl but no gl.webgl, as written for 0.12, throws naming it, at mount and in update() before it changes the chart', () => {
   const old = (n: number, label?: string) => {
     const base = pile(n);
     return { ...base, label, gl: { layer: base.gl!.layer, prepare: base.gl!.prepare } } as never as Mark;
   };
   for (const n of [1, 30_000]) {
     expect(() => plot(host(), { ...frame, marks: [old(n)] })).toThrow('Mark.gl needs webgl');
-    const chart = plot(host(), { ...frame, marks: [flat(0.5)] });
+    const el = host();
+    const chart = plot(el, { ...frame, marks: [flat(0.5)] });
     expect(() => chart.update({ marks: [old(n)] })).toThrow('Mark.gl needs webgl');
-    const hidden = plot(host(), { ...frame, hidden: ['old'], marks: [flat(0.5), old(n, 'old')] });
+    chart.update({ y: { domain: [0, 2], label: '' } });
+    expect(pixel(el, 50, 75)).toEqual([255, 0, 0, 255]);
+    chart.update({ marks: [flat(1.8)] });
+    expect([pixel(el, 50, 10), pixel(el, 50, 75)]).toEqual([
+      [255, 0, 0, 255],
+      [0, 0, 0, 0],
+    ]);
+    let internals!: Internals;
+    const hidden = plot(host(), {
+      ...frame,
+      hidden: ['old'],
+      marks: [flat(0.5), old(n, 'old')],
+      use: [c => ((internals = c), { destroy() {} })],
+    });
+    expect(() => internals.hide([])).toThrow('Mark.gl needs webgl');
+    expect(internals.hidden()).toEqual(['old']);
     expect(() => hidden.update({ hidden: [] })).toThrow('Mark.gl needs webgl');
+    expect(() => hidden.update({ y: { domain: [0, 2], label: '' } })).not.toThrow();
+    expect(() => hidden.update({ hidden: undefined })).toThrow('Mark.gl needs webgl');
   }
 });
 
@@ -2037,6 +2055,21 @@ test('every 20- to 60-day window ticks every Monday or every month start, with n
       }
     }
   }
+});
+
+test('a step axis formats only the ticks it draws, not those of the domain check', () => {
+  const names = ['a', 'b', 'c'];
+  const format = (v: number) => names[v - 1]!.toUpperCase();
+  const x = ticked({ domain: ['data', 3], label: '', format }, { step: 1 });
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    margin: { top: 0, right: 10, bottom: 20, left: 10 },
+    x,
+    marks: [line({ x: [1, 2, 3], y: [0, 1, 0], color: RED })],
+  });
+  expect(el.textContent).toContain('ABC');
+  expect(() => chart.update({ x: { ...x, domain: [1, 'data'] } })).not.toThrow();
 });
 
 /** ticked(axis, { step }) resolved alone, with its ticks as values. */
@@ -13142,7 +13175,7 @@ test('a click on a stacked bar or one listed twice reports the mark as listed, n
   expect(onClick.mock.calls.every(([hit], i) => hit.mark === [a, b, a][i])).toBe(true);
 });
 
-test('a mark whose arrange has no arranger, as written for 0.12, throws naming it, at mount, in update() and hidden', () => {
+test('a mark whose arrange has no arranger, as written for 0.12, throws naming it, at mount, in update() before it changes the chart, and hidden', () => {
   const old = (label: string) => {
     const { arrange, ...b } = bar({ x: [0], y: [1], stack: 's', color: RED, label });
     const { arranger: _, ...was } = arrange!;
@@ -13155,6 +13188,9 @@ test('a mark whose arrange has no arranger, as written for 0.12, throws naming i
   expect(() => windowed({ marks: [ok, old('A')] })).toThrow(message);
   const { chart } = windowed({ marks: [ok] });
   expect(() => chart.update({ marks: [ok, old('A')] })).toThrow(message);
+  expect(() => chart.update({ hidden: ['B'] })).not.toThrow();
+  const other = bar({ x: [0], y: [2], stack: 's', color: RED, label: 'C' });
+  expect(() => chart.update({ hidden: [], marks: [ok, other] })).not.toThrow();
 });
 
 test('the arranger lays out every mark again after the listed marks change, not after hiding or showing one', () => {
@@ -14653,9 +14689,9 @@ test('align zero throws on a y or y2 that is not linear, naming the axis', () =>
   const marks = [level([1, 8]), second([1, 100], { curve: 'linear' })];
   const draw = (y: Axis, y2: Axis) => () =>
     plot(host(), { ...frame, y, y2: { ...y2, align: sharedZero }, marks });
-  expect(draw(nice, log({ label: '' }))).toThrow(/^y2\.align 'zero' needs a linear y2,/);
+  expect(draw(nice, log({ label: '' }))).toThrow(/^y2\.align sharedZero needs a linear y2,/);
   for (const y of [log({ label: '' }), time({ label: '' }), band({ label: '', categories: ['a', 'b'] })])
-    expect(draw(y, nice)).toThrow(/^y2\.align 'zero' needs a linear y,/);
+    expect(draw(y, nice)).toThrow(/^y2\.align sharedZero needs a linear y,/);
   expect(draw(nice, bare('nice'))).not.toThrow();
   const flatOf = (y2: Options['y2']) =>
     windowed({ y: nice, y2, marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })] });
@@ -23060,13 +23096,13 @@ test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's t
     plot(host(), { ...frame, x: ticked(frame.x, [1]), y: nice, y2: aligned, marks }),
   ).not.toThrow();
   expect(() => plot(host(), { ...frame, y: ticked(nice, [1]), y2: aligned, marks })).toThrow(
-    /^y2\.align 'zero' needs a linear y,/,
+    /^y2\.align sharedZero needs a linear y,/,
   );
   expect(() =>
     plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: sharedZero }, marks }),
-  ).toThrow(/^y2\.align 'zero' needs a linear y2,/);
+  ).toThrow(/^y2\.align sharedZero needs a linear y2,/);
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
-  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align 'zero' needs a linear y,/);
+  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align sharedZero needs a linear y,/);
 });
 
 test('ticked() takes a list of finite values, no step, unit or every, and no categories', () => {

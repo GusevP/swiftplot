@@ -4,7 +4,7 @@
 
 ### Behaviour that changes
 
-- `plot()` and `line()` lose options that most line charts leave out, so `plot-line`, the gzip of the two, is 14,080 B, where 0.12.0 had 19,751 B, and CI's budget is lowered to it. Each comes back as an import that brings its code. Only code calling the bare `plot()`, `line()` and `area()` changes, with the marks an app builds with them and the axes (`step`, `y2.align`) it hands to `<Plot>` or `mount()`: the easy charts, as functions, the element or React and Vue components, keep their props and their strings, and `<Plot>` and `mount()` keep their callbacks. An old spelling throws, naming its import:
+- `plot()` and `line()` lose options that most line charts leave out, so `plot-line`, the gzip of the two, is 14,110 B, where 0.12.0 had 19,751 B, and CI's budget is lowered to it. Each comes back as an import that brings its code. Only code calling the bare `plot()`, `line()` and `area()` changes, with the marks an app builds with them and the axes (`step`, `y2.align`) it hands to `<Plot>` or `mount()`: the easy charts, as functions, the element or React and Vue components, keep their props and their strings, and `<Plot>` and `mount()` keep their callbacks. An old spelling throws, naming its import:
 
   | Was (0.12.0)                                             | Becomes                              | Old spelling                                                                                                                                                                                              |
   | -------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -21,17 +21,17 @@
 
   The callbacks are read once, as every feature in `use` is: `update({ onHover })` on `plot()` throws, so pass one stable function that reads what may change. `mount()`, `<Plot>` and the easy charts still set and change them in `update()`. A gradient written by hand still paints on `area()`, `bar()`, `box()`, `treemap()` and `funnel()`. An easy chart's `spec()` holds the new spellings, such as `use` for its callbacks and `ticked()` for a step, so it still draws when handed to `plot()`.
 
-- A mark of your own written for 0.12.0 throws, at mount, in `update({ marks })` and once shown, where its contract changed:
+- A mark of your own written for 0.12.0 throws, at mount, in `update({ marks })` and once shown, where its contract changed; an `update()` that throws for `gl` or `arrange` leaves the chart drawing and updating as before it:
   - One whose `prepare()` gives `labels` or `rules` gives `annotate` with them: `import { annotate } from 'swiftplot'`; `return { labels, annotate, paint }`. Without it, `Prepared.labels and rules need annotate`.
   - One with `gl` gives `webgl` in it: `import { webgl } from 'swiftplot'`; `gl: { webgl, layer, prepare }`. Without it, `Mark.gl needs webgl`.
   - One with `arrange` gives `arranger` in it: `import { arranger } from 'swiftplot'`; `arrange: { key, lay, arranger }`. Without it, `Mark.arrange needs arranger`.
   - A `reach` takes the whole scales and gives `{ edges, solve }`, as that of `dots()` does, where it gave hulls. A 0.12 one throws `Mark.reach gives { edges, solve }`.
-- The easy charts' entries carry what moved out of `plot()` as imports, and grow by 2.2 to 2.3 KB each, a cost taken for this release: `line-chart` 62.5 → 64.7 KB, `all-charts` 84.2 → 86.5, `element-line` 64.2 → 66.4, `element-all` 86.0 → 88.3, `react-line-chart` 64.7 → 66.9, `vue-line-chart` 65.4 → 67.6. `plot-line` is 19.3 → 13.8 KB and `plot-line-features` 26.1 → 20.9.
+- The easy charts' entries carry what moved out of `plot()` as imports, and grow by 2.2 to 2.4 KB each, a cost taken for this release: `line-chart` 62.5 → 64.7 KB, `all-charts` 84.2 → 86.6, `element-line` 64.2 → 66.4, `element-all` 86.0 → 88.3, `react-line-chart` 64.7 → 66.9, `vue-line-chart` 65.4 → 67.6. `plot-line` is 19.3 → 13.8 KB and `plot-line-features` 26.1 → 20.9.
 
 ### Added
 
 - `onHover(cb)`, `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` from `swiftplot`, features for `use` that report as the options did. Two of one kind both report.
-- `monotoneX`, `dashed(list, { fromX })`, `nearestOnLine` and `sharedZero` from `swiftplot`, values for `curve`, `dash`, `hit` and `y2.align`; `gradient()` returns a value that paints itself, which `line()` takes as `fill` and `stroke`. `ticked(axis, { step })` puts a linear axis's ticks on multiples of `step`.
+- `monotoneX`, `dashed(list, { fromX })`, `nearestOnLine` and `sharedZero` from `swiftplot`, values for `curve`, `dash`, `hit` and `y2.align`; `gradient()` returns a value that paints itself, which `line()` takes as `fill` and `stroke`. `ticked(axis, { step })` puts a linear axis's ticks on multiples of `step`. `sharedZero` with a `log()`, `time()` or `band()` y or y2, or one ticked at a list, throws `y2.align sharedZero needs a linear y` (`y2`), where 0.12.0 named `'zero'`.
 - `annotate`, `webgl` and `arranger` from `swiftplot`, for a mark of your own with labels, a WebGL layer or a stack.
 
 ### Fixed

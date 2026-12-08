@@ -56,7 +56,8 @@ function resolve(
 
 function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
   const { tickStep: step } = axis as Stepped;
-  const format = axis.format ?? number ?? String;
+  // The domain check calls this with no room, on a stand-in extent whose ticks are never drawn.
+  const format = room ? (axis.format ?? number ?? String) : String;
   let kept = 0;
   // A step too fine for the 1000 ticks scale() counts would leave ticks at the low end only, so it gives way.
   const { lo, hi, ticks } = scale(

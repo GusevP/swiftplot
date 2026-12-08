@@ -2,7 +2,8 @@ import { a11y } from '../features/a11y.js';
 import { table } from '../features/table.js';
 import { tooltip, type TooltipOptions } from '../features/tooltip.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
-import type { Layout, Options } from '../types.js';
+import type { LayoutReport } from '../features/onLayout.js';
+import type { Options } from '../types.js';
 import { create, PASSED, type Built, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
 
@@ -29,7 +30,7 @@ export type PlotOptions = Omit<Options, 'theme'> &
      * its ticks or its title change; also when it is set where there was none, but not for another function in its
      * place. Nothing is called while the chart has no room.
      */
-    onLayout?: (layout: Layout) => void;
+    onLayout?: LayoutReport;
     /**
      * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of it or a dot it is
      * inside, or null, and the values at the click, y2 among them when there is a second axis. While it is set, the

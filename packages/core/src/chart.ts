@@ -71,9 +71,13 @@ export const gridChecked = (grid: Options['grid']) => {
     throw new Error("grid takes true, false, 'x', 'y' or 'both'");
   return grid;
 };
-const checked = (o: Options) => {
+const checked = (o: Options, hidden = o.hidden) => {
   for (const k of ['onLayout', 'onHover', 'onClick', 'onPointerChange'])
     if ((o as Record<string, unknown>)[k]) throw new Error(`plot: ${k} is a feature: use: [${k}(cb)]`);
+  for (const k of o.marks) {
+    if (k.arrange && !k.arrange.arranger) throw new Error('Mark.arrange needs arranger');
+    if (k.gl && !k.gl.webgl && !hidden?.includes(k.group ?? k.label!)) throw new Error('Mark.gl needs webgl');
+  }
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
   gridChecked(o.grid);
@@ -169,7 +173,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const showing = () => {
     const hidden = new Set(hiddenIds);
     const shown = hidden.size ? marks.filter(k => !hidden.has(idOf(k)!)) : marks;
-    if (marks.some(k => k.arrange && !k.arrange.arranger)) throw new Error('Mark.arrange needs arranger');
     arranged ??= marks.find(k => k.arrange)?.arrange!.arranger();
     let relaid = false;
     visible =
@@ -747,7 +750,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
   };
 
   const prepare = (viewChanged: boolean) => {
-    if (visible.some(k => k.gl && !k.gl.webgl)) throw new Error('Mark.gl needs webgl');
     if (ctx !== blank)
       layered ??= visible
         .find(k => k.gl && !k.backdrop)
@@ -1075,6 +1077,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     hidden: () => hiddenIds,
     hide(ids) {
       if (sameIds(hiddenIds, ids)) return;
+      checked(o, ids);
       unshade();
       letGo();
       hiddenIds = [...ids];
@@ -1330,7 +1333,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const handle: Chart = {
     update(partial) {
       const next = { ...o, ...partial };
-      checked(next);
+      checked(next, 'hidden' in partial ? partial.hidden : hiddenIds);
       const given = partial.theme ?? light;
       const fresh = 'theme' in partial && given !== (o.theme ?? light);
       const refonted = fresh && refont();
