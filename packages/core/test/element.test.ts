@@ -1199,7 +1199,8 @@ const broken = {
 /** A scatter in the element, and the CSS pixel of its dot at (1, 3). */
 const scatterAt = () => {
   define({ scatter: scatterChart });
-  const el = element();
+  const el = element(false);
+  document.body.prepend(el);
   let dot: [number, number] | undefined;
   el.spec = dotted({ onLayout: (l: Layout) => (dot = [l.xPx!(1), l.yPx!(3)]) });
   el.spec = dotted();

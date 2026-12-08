@@ -2376,6 +2376,17 @@ test('callbacks given in an update that fails reach the restored chart at once, 
   expect(onHover.mock.lastCall![0]).toMatchObject({ px: 100, py: 52, hit: { row: 5 } });
   expect(cursorOf(r.el)).toBe('pointer');
   expect(onError).toHaveBeenCalledOnce();
+
+  const kept = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  const restored = canvasOf(r.el);
+  own.value = { xAxis: { ...broken.xAxis }, onError };
+  await nextTick();
+  expect(onError).toHaveBeenCalledTimes(2);
+  expect(canvasOf(r.el)).not.toBe(restored);
+  expect(cursorOf(r.el)).toBe('');
+  await point(r.el, 100, 50);
+  click(r.el, 100, 50);
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(kept);
 });
 
 test('@layout and @hover fire while bound, with a slot and without one', async () => {

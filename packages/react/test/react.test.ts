@@ -1534,6 +1534,18 @@ test('callbacks given in an update that fails reach the restored chart at once, 
   expect(onHover.mock.lastCall![0]).toMatchObject({ px: 50, py: 52, hit: { row: 5 } });
   expect(cursorOf(r.el)).toBe('pointer');
   expect(onError).toHaveBeenCalledOnce();
+
+  const clicks = onClick.mock.calls.length;
+  const restored = canvasOf(r.el);
+  r.rerender(scattered({ xAxis: { ...broken.xAxis }, onError }));
+  expect(onError).toHaveBeenCalledTimes(2);
+  expect(canvasOf(r.el)).not.toBe(restored);
+  expect(cursorOf(r.el)).toBe('');
+  const kept = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  point(r.el, 50, 50);
+  act(() => click(r.el, 50, 50));
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(kept);
+  expect(onClick).toHaveBeenCalledTimes(clicks);
 });
 
 test('with children the app still gets its own onLayout and onHover, the latest ones', () => {
