@@ -275,6 +275,8 @@ export function create<P extends ControllerProps>(
       try {
         change(next, r);
       } catch (e) {
+        // A failed build may have memoized local-time fields in a zone that no commit recorded.
+        zoneMoves++;
         // A build's use() points the live text at it before its features can throw.
         built.adopt?.();
         undo?.();

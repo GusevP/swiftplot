@@ -1183,6 +1183,55 @@ test('a mounted line chart in local time follows a change of the system zone on 
   }
 });
 
+test('a mounted line chart in local time follows a zone change on a retry after a failed update', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const onLayout = vi.fn<(layout: { x?: { domain: readonly number[] } }) => void>();
+    const data = [
+      { x: '2026-01-02', y: 1 },
+      { x: '2026-01-03', y: 2 },
+    ];
+    const c = lineChart(host(), { ...SIZE, data, x: 'x', y: 'y', onLayout });
+    expect(() => c.update({ xAxis: { utc: false }, yAxis: { scale: 'log', step: 1 } })).toThrow(
+      /step does not apply/,
+    );
+    process.env.TZ = 'Asia/Tokyo';
+    c.update({ xAxis: { utc: false } });
+    const tokyo = [Date.UTC(2026, 0, 1, 15), Date.UTC(2026, 0, 2, 15)];
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+    c.update({});
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a mounted line chart in local time follows a zone change on a rebuild for a new theme', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const onLayout = vi.fn<(layout: { x?: { domain: readonly number[] } }) => void>();
+    const el = host();
+    const data = [
+      { x: '2026-01-02', y: 1 },
+      { x: '2026-01-03', y: 2 },
+    ];
+    const c = lineChart(el, { ...SIZE, data, x: 'x', y: 'y', xAxis: { utc: false }, onLayout });
+    process.env.TZ = 'Asia/Tokyo';
+    el.style.setProperty('--swiftplot-text', '#102030');
+    c.refresh();
+    const tokyo = [Date.UTC(2026, 0, 1, 15), Date.UTC(2026, 0, 2, 15)];
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+    c.update({});
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
 /** Counts reads of the system zone: a named zone builds formatters of its own, with arguments. */
 const zoneReads = () => {
   const made = vi.spyOn(Intl, 'DateTimeFormat');
