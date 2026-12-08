@@ -687,6 +687,24 @@ test('a chart with no size is hidden as before: no layout to give, nothing to ca
   expect(captures.get(el.firstElementChild as HTMLElement)!()).toBe(false);
 });
 
+test.each([
+  {
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    next: { width: 0, margin: { top: 0, right: -10, bottom: 0, left: -10 } },
+  },
+  { margin: { top: 0, right: -10, bottom: 0, left: -10 }, next: { width: 0 } },
+])(
+  'a chart with no width is hidden however far its given side margins are below zero: %j',
+  ({ margin, next }) => {
+    const el = host();
+    const chart = plot(el, { ...frame, margin, marks: [line({ x: [0, 10], y: [0, 1], color: RED })] });
+    chart.update(next);
+    const root = el.firstElementChild as HTMLElement;
+    expect(root.style.visibility).toBe('hidden');
+    expect(captures.get(root)!()).toBe(false);
+  },
+);
+
 test.each([{ width: 0 }, { height: 0 }, { width: 0, height: 0 }])(
   'a chart that had a size and has none (%o) answers for its options as given: a second axis taken away, a window proposed',
   size => {

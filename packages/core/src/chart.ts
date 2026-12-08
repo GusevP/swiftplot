@@ -928,7 +928,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const was = asked && shown();
     rescale(false);
     // A chart with no size waits for one, but one mounted with none still lays out once, so that it has a view.
-    if (W * H || !view) {
+    const laying = !!(W * H) || !view;
+    if (laying) {
       layout();
       // The scales were resolved for a guessed room; resolved again for the real one, their ticks or
       // bounds may differ, and then so may the margins. Once more is enough to be right in all but contrived cases.
@@ -943,7 +944,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     }
     if (asked && shown() !== was) also = 'size';
     const viewChanged = viewKey !== before || restyled;
-    drawable = W > m.left + m.right && H > m.top + m.bottom;
+    drawable = laying && W > m.left + m.right && H > m.top + m.bottom;
     root.style.visibility = drawable ? '' : 'hidden';
     // With no view key, growing back always changes the view, so marks replaced while hidden are prepared then.
     if (!drawable) {
