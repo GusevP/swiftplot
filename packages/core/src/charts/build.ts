@@ -201,7 +201,7 @@ const withAxes =
       const values =
         zone === undefined || !Array.isArray(list)
           ? list
-          : list.map(v => (typeof v === 'number' ? v : dateIn(v, zone)));
+          : list.map(v => (typeof v === 'number' ? v : dateIn(v, zone, context.local)));
       options[at] = tickedAs(`${name}: ${k}.ticks`, a, values as number[]);
     }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
@@ -264,7 +264,8 @@ export const zoneKey = (zone: string | false, moves: Context['zoneMoves']) => (z
 export const inZone = (zone: string | false): Zone => (zone === false ? { utc: false } : { timeZone: zone });
 
 /** One x value as its column would read it in the zone: a date, as a Date, ms or ISO text, in ms; NaN for other text. */
-export const dateIn = (v: XValue, zone: string | false): number => {
+export const dateIn = (v: XValue, zone: string | false, local?: () => void): number => {
+  if (zone === false && typeof v === 'string') local?.();
   const c = source([{ v }]).column('v', inZone(zone));
   return c.kind === 'text' ? Number.NaN : c.values[0]!;
 };

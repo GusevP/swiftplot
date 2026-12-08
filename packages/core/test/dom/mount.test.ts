@@ -1195,6 +1195,44 @@ test('a line, a scatter and a candlestick chart on numbers in local time read no
   }
 });
 
+test('a line chart on numbers in local time follows a zone change for dashFrom, zones and ticks given as dates', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const ms = [Date.UTC(2025, 11, 31), Date.UTC(2026, 0, 2)];
+    const c = lineChart(host(), {
+      ...SIZE,
+      data: ms.map((x, i) => ({ x, y: i })),
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      dashFrom: '2026-01-01',
+      zones: [{ x: ['2026-01-01', 1] }],
+    });
+    const onLayout = vi.fn<(layout: { x?: { ticks: readonly { value: number }[] } }) => void>();
+    const empty = lineChart(host(), {
+      ...SIZE,
+      data: [],
+      xAxis: { utc: false, ticks: ['2026-01-01'], domain: [ms[0]!, ms[1]!] },
+      onLayout,
+    });
+    const sent = vi.spyOn(c.chart, 'update');
+    process.env.TZ = 'Asia/Tokyo';
+    c.update({});
+    empty.update({});
+    const marks = sent.mock.calls.findLast(([o]) => o.marks)?.[0].marks ?? [];
+    const tokyo = Date.UTC(2025, 11, 31, 15);
+    expect(
+      marks.map(m => (m.options as { dashFrom?: number }).dashFrom).filter(v => v !== undefined),
+    ).toEqual([tokyo]);
+    expect(marks.map(m => (m.options as { x2?: number }).x2).filter(v => v !== undefined)).toEqual([tokyo]);
+    expect(onLayout.mock.lastCall![0].x!.ticks.map(t => t.value)).toEqual([tokyo]);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
 test('a candlestick chart reads the system zone for dates in local time, not in UTC or a named zone', () => {
   using reads = zoneReads();
   const data = [0, 1].map(i => ({

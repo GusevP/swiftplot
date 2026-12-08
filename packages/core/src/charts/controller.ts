@@ -22,6 +22,8 @@ export type Context = {
   memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T;
   /** How many times the system's zone has moved under a chart showing local time: what `zoneKey` gives it. */
   zoneMoves?: number;
+  /** Told when the build reads a value in the system's zone off the x axis, as a date on an axis of numbers. */
+  local?: () => void;
 };
 type Passed =
   | 'view'
@@ -133,7 +135,12 @@ export function create<P extends ControllerProps>(
   // A chart showing local time reads the system's zone after each build; an update after the zone moved builds again.
   let zone: string | undefined;
   let zoneMoves = 0;
-  const zoneOf = (b: Built) => (zoneOfAxis(b.options.x) === false ? systemZone() : undefined);
+  let local = false;
+  const context = (c: Pick<Context, 'source' | 'theme' | 'palette'>): Context => {
+    local = false;
+    return { ...c, memo, zoneMoves, local: () => (local = true) };
+  };
+  const zoneOf = (b: Built) => (local || zoneOfAxis(b.options.x) === false ? systemZone() : undefined);
   const moved = () => {
     const m = zone !== undefined && systemZone() !== zone;
     if (m) zoneMoves++;
@@ -247,7 +254,7 @@ export function create<P extends ControllerProps>(
   let sent: Record<string, unknown>;
   let chart: Chart;
   try {
-    built = build(props, { source: (read = readSource(props)).source, theme, palette, memo, zoneMoves });
+    built = build(props, context({ source: (read = readSource(props)).source, theme, palette }));
     zone = zoneOf(built);
     refuse(props, built);
     sent = wanted(props, built);
@@ -302,7 +309,7 @@ export function create<P extends ControllerProps>(
     if (r) {
       if (next.theme !== props.theme) ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme));
       try {
-        b = build(next, { source: r.source, theme: th, palette: pa, memo, zoneMoves });
+        b = build(next, context({ source: r.source, theme: th, palette: pa }));
         if (!equal(b.features, built.features)) uses = b.use();
       } catch (e) {
         if (t !== themed) t.dispose();

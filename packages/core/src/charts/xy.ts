@@ -513,7 +513,7 @@ export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
-  return (p, { source: s, theme, palette, memo, zoneMoves }) => {
+  return (p, { source: s, theme, palette, memo, zoneMoves, local }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
     const keyed = zoneKey(zone, zoneMoves);
     const scatter = kind === 'scatter';
@@ -748,7 +748,7 @@ export function xy(
         return i < 0 ? Number.NaN : i;
       };
       if (typeof v === 'string' && ax.kind === 'text') return bySlot(v, categories);
-      const at = dateIn(v, zone);
+      const at = dateIn(v, zone, local);
       return bars ? bySlot(at, bars.slots) : at;
     };
     const { under, over } = overlays(p, name, theme, y, y2, xAt, banded, lying);
