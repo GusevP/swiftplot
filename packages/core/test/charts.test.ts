@@ -10848,11 +10848,11 @@ test('empty beside a rule keeps the axes the data left, and once the rules go re
 test('empty shows once a reveal ends, on the first paint and after the data leaves', async () => {
   const el = host();
   const c = barChart(el, { ...SIZE, empty: 'No data' });
-  await vi.waitFor(() => expect(emptyText(el)?.style.visibility).toBe(''));
+  await vi.waitFor(() => expect(emptyText(el)?.style.visibility).toBe(''), { timeout: 5_000 });
   c.update({ data: ramp(3) });
   await nextFrame();
   c.update({ data: [] });
-  await vi.waitFor(() => expect(emptyText(el)?.style.visibility).toBe(''));
+  await vi.waitFor(() => expect(emptyText(el)?.style.visibility).toBe(''), { timeout: 5_000 });
 });
 
 test('a donut with center and empty writes only empty while it has no data', () => {

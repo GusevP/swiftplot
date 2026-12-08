@@ -59,7 +59,11 @@ export const sharedZero: Align = Object.freeze({
       const a = o[k];
       // oxlint-disable-next-line typescript/unbound-method -- compared, not called
       if (a?.scale && a.scale !== bare && !('tickStep' in a))
-        throw new Error(`y2.align sharedZero needs a linear ${k}, not log(), time() or band()`);
+        throw new Error(
+          'tickList' in a && (a as { wrapped?: unknown }).wrapped === bare
+            ? `y2.align sharedZero does not apply with a tick list on ${k}`
+            : `y2.align sharedZero needs a linear ${k}, not log(), time() or band()`,
+        );
     }
   },
   scale(c, room) {

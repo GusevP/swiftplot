@@ -8719,7 +8719,9 @@ test('a reach handing the same arrays to both sides, or to another side later, t
   const bare = fitted({ marks: [] }).c.margin();
   for (const [i, s] of pairs.entries())
     for (const [j, sides] of layouts.entries()) {
-      const fresh = fitted({ marks: [giving(t => sides(copy(t)), s)] }).c.margin();
+      const fresh = fitted({
+        marks: [giving(t => sides(t).map(copy) as ReturnType<Reach['edges']>, s)],
+      }).c.margin();
       expect(fitted({ marks: [giving(sides, s)] }).c.margin(), `${i} ${j}`).toEqual(fresh);
     }
   const right = fitted({ marks: [giving(s => [s, s], pairs[0]!)] }).c.margin();
@@ -23625,21 +23627,30 @@ test('ticked(): an equal copy of the list sends nothing, and a new list redraws 
   expect(textOf(el, '2')).toBeUndefined();
 });
 
-test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's throw at build and on update", () => {
+test("ticked() on x goes with y2.align 'zero', and a tick list on y or y2 meets the core's throw naming it, at build and on update", () => {
   const nice: Axis = { domain: 'nice', label: '' };
   const aligned = { ...nice, align: sharedZero };
   const marks = [flat(0.5)];
+  const listed = (k: string) => new RegExp(`^y2\\.align sharedZero does not apply with a tick list on ${k}$`);
+  const draw = (y: Axis, y2: Axis) => () =>
+    plot(host(), { ...frame, y, y2: { ...y2, align: sharedZero }, marks });
   expect(() =>
     plot(host(), { ...frame, x: ticked(frame.x, [1]), y: nice, y2: aligned, marks }),
   ).not.toThrow();
-  expect(() => plot(host(), { ...frame, y: ticked(nice, [1]), y2: aligned, marks })).toThrow(
-    /^y2\.align sharedZero needs a linear y,/,
+  expect(draw(ticked(nice, [1]), nice)).toThrow(listed('y'));
+  expect(draw(nice, ticked(nice, [1]))).toThrow(listed('y2'));
+  expect(draw(ticked(nice, [1]), ticked(nice, [2]))).toThrow(listed('y'));
+  expect(draw(ticked(nice, []), nice)).toThrow(listed('y'));
+  expect(draw(ticked(ticked(nice, [1]), [2]), nice)).toThrow(listed('y'));
+  expect(draw(ticked(log({ label: '' }), [1]), nice)).toThrow(
+    'y2.align sharedZero needs a linear y, not log(), time() or band()',
   );
-  expect(() =>
-    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: sharedZero }, marks }),
-  ).toThrow(/^y2\.align sharedZero needs a linear y2,/);
+  expect(draw(nice, ticked(time({ label: '' }), [0]))).toThrow(
+    'y2.align sharedZero needs a linear y2, not log(), time() or band()',
+  );
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
-  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align sharedZero needs a linear y,/);
+  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(listed('y'));
+  expect(() => chart.update({ y2: { ...ticked(nice, [1]), align: sharedZero } })).toThrow(listed('y2'));
 });
 
 test('ticked() takes a list of finite values, no step, unit or every, and no categories', () => {
