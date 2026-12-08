@@ -1322,7 +1322,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     measure();
     for (const feature of o.use ?? []) features.push(feature(internals));
     if (refresh(true)) sync();
-    reloaded();
     observer =
       win.ResizeObserver &&
       new win.ResizeObserver(() => {

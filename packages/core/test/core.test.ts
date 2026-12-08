@@ -89,7 +89,7 @@ import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
-import { mount, type PlotOptions } from '../src/charts/index.js';
+import { histogramChart, mount, scatterChart, type PlotOptions } from '../src/charts/index.js';
 import {
   host,
   uiHost,
@@ -21646,6 +21646,65 @@ const readsOfReady = () => {
   onTestFinished(() => void delete (fonts as { ready?: unknown }).ready);
   return reads;
 };
+
+/** Counts reads of document.fonts and calls of measureText, from here to the test's end. */
+const readsOfFonts = () => {
+  const fonts = Object.getOwnPropertyDescriptor(Document.prototype, 'fonts')!;
+  const reads = { count: 0, measured: vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText') };
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    get() {
+      reads.count++;
+      return fonts.get!.call(document);
+    },
+  });
+  onTestFinished(() => {
+    delete (document as { fonts?: unknown }).fonts;
+    reads.measured.mockRestore();
+  });
+  return reads;
+};
+
+test('a chart of plain numbers, on canvas or WebGL, easy or not, reads document.fonts neither at mount, in its microtasks nor in its first frame', async () => {
+  const reads = readsOfFonts();
+  const numbers = {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+  } satisfies Partial<Options>;
+  plot(host(), { ...numbers, marks: [pile(3)] });
+  const gl = host();
+  plot(gl, { ...numbers, marks: [pile(20_000)] });
+  expect(gl.querySelectorAll('canvas')).toHaveLength(2);
+  const sized = () => Object.assign(host(), { style: 'width:300px;height:200px' });
+  scatterChart(sized(), {
+    data: [
+      { x: 1, y: 2 },
+      { x: 3, y: 4 },
+    ],
+    x: 'x',
+    y: 'y',
+    animate: false,
+  });
+  histogramChart(sized(), { data: [1, 2, 2, 3, 5], bins: 3, animate: false });
+  await Promise.resolve();
+  await twoFrames();
+  expect(reads.measured).not.toHaveBeenCalled();
+  expect(reads.count).toBe(0);
+});
+
+test('a chart that measured a width reads document.fonts once for its layout', async () => {
+  await document.fonts.ready;
+  const reads = readsOfFonts();
+  plot(host(), fruity());
+  expect(reads.measured).toHaveBeenCalled();
+  expect(reads.count).toBe(0);
+  await Promise.resolve();
+  expect(reads.count).toBe(1);
+  await twoFrames();
+  expect(reads.count).toBe(1);
+});
 
 test('with no face loading, a mount, its labels and a refont in update() never read fonts.ready', async () => {
   await document.fonts.ready;
