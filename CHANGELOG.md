@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-08
+
 ### Behaviour that changes
 
 - `plot()` and `line()` lose options that most line charts leave out, so `plot-line`, the gzip of the two, is 14,110 B, where 0.12.0 had 19,751 B, and CI's budget is lowered to it. Each comes back as an import that brings its code. Only code calling the bare `plot()`, `line()` and `area()` changes, with the marks an app builds with them and the axes (`step`, `y2.align`) it hands to `<Plot>` or `mount()`: the easy charts, as functions, the element or React and Vue components, keep their props and their strings, and `<Plot>` and `mount()` keep their callbacks. An old spelling throws, naming its import:
