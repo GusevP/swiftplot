@@ -40,6 +40,7 @@ export const arranger: Arranger = () => {
     show(shown, replaced, moved, marks) {
       if (every && !same(every[0], marks)) every = undefined;
       const { list, next } = arrange(shown);
+      if (list.some(k => k.gl && !k.gl.webgl)) throw new Error('Mark.gl needs webgl');
       const drawn = new Set([...next.values()].flatMap(g => g.drawn));
       for (const [key, g] of laid) {
         const now = next.get(key);

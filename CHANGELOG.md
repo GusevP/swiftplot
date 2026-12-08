@@ -26,7 +26,7 @@
   - One with `gl` gives `webgl` in it: `import { webgl } from 'swiftplot'`; `gl: { webgl, layer, prepare }`. Without it, `Mark.gl needs webgl`.
   - One with `arrange` gives `arranger` in it: `import { arranger } from 'swiftplot'`; `arrange: { key, lay, arranger }`. Without it, `Mark.arrange needs arranger`.
   - A `reach` takes the whole scales and gives `{ edges, solve }`, as that of `dots()` does, where it gave hulls. A 0.12 one throws `Mark.reach gives { edges, solve }`.
-- The easy charts' entries carry what moved out of `plot()` as imports, and grow by 2.2 to 2.4 KB each, a cost taken for this release: `line-chart` 62.5 → 64.7 KB, `all-charts` 84.2 → 86.6, `element-line` 64.2 → 66.4, `element-all` 86.0 → 88.3, `react-line-chart` 64.7 → 66.9, `vue-line-chart` 65.4 → 67.6. `plot-line` is 19.3 → 13.8 KB and `plot-line-features` 26.1 → 20.9.
+- The easy charts' entries carry what moved out of `plot()` as imports, and grow by 2.2 to 2.4 KB each, a cost taken for this release: `line-chart` 62.5 → 64.8 KB, `all-charts` 84.2 → 86.6, `element-line` 64.2 → 66.4, `element-all` 86.0 → 88.4, `react-line-chart` 64.7 → 66.9, `vue-line-chart` 65.4 → 67.7. `plot-line` is 19.3 → 13.8 KB and `plot-line-features` 26.1 → 20.9.
 
 ### Added
 

@@ -7,6 +7,7 @@ import {
   annotate,
   arcs,
   area,
+  arranger,
   band,
   bands,
   bare,
@@ -1499,6 +1500,39 @@ test('a mark with gl but no gl.webgl, as written for 0.12, throws naming it, at 
     expect(() => hidden.update({ hidden: [] })).toThrow('Mark.gl needs webgl');
     expect(() => hidden.update({ y: { domain: [0, 2], label: '' } })).not.toThrow();
     expect(() => hidden.update({ hidden: undefined })).toThrow('Mark.gl needs webgl');
+  }
+});
+
+test('a mark whose lay() returns a gl mark without gl.webgl throws naming it, at mount, in update() and on showing it, and a valid update() draws after', () => {
+  const old = (n: number) => {
+    const base = pile(n);
+    return { ...base, gl: { layer: base.gl!.layer, prepare: base.gl!.prepare } } as never as Mark;
+  };
+  const custom = (n: number, label: string): Mark => ({
+    ...flat(1.8),
+    label,
+    arrange: { key: 'k', arranger, lay: members => members.map(() => old(n)) },
+  });
+  for (const n of [1, 30_000]) {
+    expect(() => plot(host(), { ...frame, marks: [custom(n, 'A')] })).toThrow('Mark.gl needs webgl');
+    const el = host();
+    const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+    expect(() => chart.update({ marks: [custom(n, 'A')] })).toThrow('Mark.gl needs webgl');
+    chart.update({ y: { domain: [0, 2], label: '' }, marks: [flat(1.8)] });
+    expect([pixel(el, 50, 10), pixel(el, 50, 75)]).toEqual([
+      [255, 0, 0, 255],
+      [0, 0, 0, 0],
+    ]);
+    let internals!: Internals;
+    const hidden = plot(host(), {
+      ...frame,
+      hidden: ['A'],
+      marks: [flat(0.5), custom(n, 'A')],
+      use: [c => ((internals = c), { destroy() {} })],
+    });
+    expect(() => internals.hide([])).toThrow('Mark.gl needs webgl');
+    expect(() => hidden.update({ hidden: ['A'] })).not.toThrow();
+    expect(() => hidden.update({ hidden: [] })).toThrow('Mark.gl needs webgl');
   }
 });
 

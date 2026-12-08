@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import {
   area,
+  arranger,
   band,
   bar,
   brand,
@@ -394,6 +395,12 @@ test.each([
     expect(() => c.update({ marks: [{ ...old, gl: { layer, prepare } } as never] })).toThrow(
       'Mark.gl needs webgl',
     );
+    const laid = { ...line({ x: [0, 1], y: [0, 1], color: 'red' }), label: 'A' };
+    const custom = {
+      ...laid,
+      arrange: { key: 'k', arranger, lay: () => [{ ...old, gl: { layer, prepare } } as never] },
+    };
+    expect(() => c.update({ marks: [custom] })).toThrow('Mark.gl needs webgl');
     c.destroy();
     expect(el.childElementCount).toBe(0);
     if (name === 'no canvas') expect(seen).toEqual([]);
