@@ -15,7 +15,7 @@ import { define, type Kind, type Spec } from '../src/element/index.js';
 import { gradient, toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
-import type { Internals } from '../src/types.js';
+import type { Internals, Layout } from '../src/types.js';
 import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
 import { CHARTS, SPECIMENS, answered, answers, picture, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
@@ -1182,4 +1182,92 @@ test('acceptance: each specimen, spelled as on 0.12.0, draws as the chart functi
     given.spec = { chart: kind, props: { ...props, ...calls } } as Spec;
     expect(answers(inner(given), calls), name).toEqual(expected);
   }
+});
+
+const dotted = (props: Record<string, unknown> = {}): Spec => ({
+  chart: 'scatter',
+  props: { data: rows, x: 'x', y: 'a', animate: false, legend: false, tooltip: false, ...props },
+});
+const cursorOf = (el: HTMLElement) => (inner(el).firstElementChild as HTMLElement).style.cursor;
+const broken = {
+  xAxis: {
+    format: () => {
+      throw new Error('boom');
+    },
+  },
+};
+/** A scatter in the element, and the CSS pixel of its dot at (1, 3). */
+const scatterAt = () => {
+  define({ scatter: scatterChart });
+  const el = element();
+  let dot: [number, number] | undefined;
+  el.spec = dotted({ onLayout: (l: Layout) => (dot = [l.xPx!(1), l.yPx!(3)]) });
+  el.spec = dotted();
+  return [el, ...dot!] as const;
+};
+
+test('onClick given and taken away sets the cursor under a resting pointer at once, each time', () => {
+  const [el, x, y] = scatterAt();
+  sendUnder(el, 'pointermove', x, y);
+  expect(cursorOf(el)).toBe('');
+  for (const given of [true, false, true, false]) {
+    el.spec = dotted({ ...(given && { onClick() {} }) });
+    expect(cursorOf(el)).toBe(given ? 'pointer' : '');
+  }
+});
+
+test('callbacks given in an update that makes the chart again report the new chart, and taken in one are not called', () => {
+  const [el, x, y] = scatterAt();
+  const [onLayout, onHover, onClick] = [vi.fn(), vi.fn(), vi.fn()];
+  const canvas = canvasOf(el);
+  el.spec = dotted({ zoom: true, yAxis: { domain: [0, 8] }, onLayout, onHover, onClick });
+  expect(canvasOf(el)).not.toBe(canvas);
+  expect(onLayout).toHaveBeenCalledOnce();
+  expect(onLayout.mock.lastCall![0].y.domain).toEqual([0, 8]);
+  const at = onLayout.mock.lastCall![0].yPx(3);
+  sendUnder(el, 'pointermove', x, at);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ row: 1 });
+  expect(cursorOf(el)).toBe('pointer');
+  sendUnder(el, 'click', x, at);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1 });
+
+  const counts = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  const zoomed = canvasOf(el);
+  el.spec = dotted();
+  expect(canvasOf(el)).not.toBe(zoomed);
+  sendUnder(el, 'pointermove', x, y);
+  expect(cursorOf(el)).toBe('');
+  sendUnder(el, 'click', x, y);
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(counts);
+});
+
+test('callbacks given in an update that fails and is rolled back are not called, and the next good update reports at once', () => {
+  const [el, x, y] = scatterAt();
+  const errors = errorsOf(el);
+  const [onLayout, onHover, onClick] = [vi.fn(), vi.fn(), vi.fn()];
+  const canvas = canvasOf(el);
+  el.spec = dotted({ ...broken, onLayout, onHover, onClick });
+  expect(errors).toEqual(['boom']);
+  expect(canvasOf(el)).not.toBe(canvas);
+  sendUnder(el, 'pointermove', x, y);
+  sendUnder(el, 'click', x, y);
+  expect(cursorOf(el)).toBe('');
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual([0, 0, 0]);
+
+  el.spec = dotted({ onLayout, onHover, onClick });
+  expect(onLayout).toHaveBeenCalledOnce();
+  expect(onHover).toHaveBeenCalledOnce();
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ row: 1 });
+  expect(cursorOf(el)).toBe('pointer');
+
+  const restored = canvasOf(el);
+  el.spec = dotted(broken);
+  expect(errors).toEqual(['boom', 'boom']);
+  expect(canvasOf(el)).not.toBe(restored);
+  onHover.mockClear();
+  sendUnder(el, 'pointermove', x, y);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ row: 1 });
+  expect(cursorOf(el)).toBe('pointer');
+  sendUnder(el, 'click', x, y);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1 });
 });
