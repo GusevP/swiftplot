@@ -43,6 +43,12 @@ const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?
 const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const leap = (y: number) => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
 
+/** Whether s is an ISO 8601 date without an offset, read in the zone of its column; one with an offset is an instant. */
+export const wallTime = (s: string) => {
+  const m = ISO.exec(s);
+  return !!m && !m[8];
+};
+
 /** undefined when s is not ISO 8601, NaN when it names an impossible date */
 function iso(s: string, clock: Calendar): number | undefined {
   const m = ISO.exec(s);

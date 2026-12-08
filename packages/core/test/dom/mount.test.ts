@@ -1233,6 +1233,41 @@ test('a line chart on numbers in local time follows a zone change for dashFrom, 
   }
 });
 
+test('a line chart on numbers in local time reads no zone for instants: dates and text with an offset', () => {
+  using reads = zoneReads();
+  const at = Date.UTC(2026, 0, 1);
+  const c = lineChart(host(), {
+    ...SIZE,
+    data: [at - 864e5, at + 864e5].map((x, i) => ({ x, y: i })),
+    x: 'x',
+    y: 'y',
+    xAxis: { utc: false },
+    dashFrom: '2026-01-01T00:00:00Z',
+    zones: [{ x: [new Date(at), '2026-01-01T00:00:00.000-00:00'] }],
+  });
+  const onLayout = vi.fn<(layout: { x?: { ticks: readonly { value: number }[] } }) => void>();
+  const empty = lineChart(host(), {
+    ...SIZE,
+    data: [],
+    xAxis: {
+      utc: false,
+      ticks: [new Date(at), '2026-01-01T10:00:00+09:00'],
+      domain: [at - 864e5, at + 864e5],
+    },
+    onLayout,
+  });
+  const sent = vi.spyOn(c.chart, 'update');
+  c.update({});
+  c.update({ dashFrom: new Date(at + 36e5) });
+  empty.update({});
+  expect(reads.count()).toBe(0);
+  const marks = sent.mock.calls.findLast(([o]) => o.marks)?.[0].marks ?? [];
+  expect(marks.map(m => (m.options as { dashFrom?: number }).dashFrom).filter(v => v !== undefined)).toEqual([
+    at + 36e5,
+  ]);
+  expect(onLayout.mock.lastCall![0].x!.ticks.map(t => t.value)).toEqual([at, at + 36e5]);
+});
+
 test('a candlestick chart reads the system zone for dates in local time, not in UTC or a named zone', () => {
   using reads = zoneReads();
   const data = [0, 1].map(i => ({

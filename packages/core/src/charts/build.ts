@@ -25,7 +25,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { source, type Data, type Source, type Zone } from './source.js';
+import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
   Axes,
@@ -265,8 +265,9 @@ export const inZone = (zone: string | false): Zone => (zone === false ? { utc: f
 
 /** One x value as its column would read it in the zone: a date, as a Date, ms or ISO text, in ms; NaN for other text. */
 export const dateIn = (v: XValue, zone: string | false, local?: () => void): number => {
-  if (zone === false && typeof v === 'string') local?.();
-  const c = source([{ v }]).column('v', inZone(zone));
+  const wall = typeof v === 'string' && wallTime(v);
+  if (zone === false && wall) local?.();
+  const c = source([{ v }]).column('v', inZone(wall ? zone : 'UTC'));
   return c.kind === 'text' ? Number.NaN : c.values[0]!;
 };
 
