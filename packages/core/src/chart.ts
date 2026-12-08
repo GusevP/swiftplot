@@ -926,19 +926,23 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const before = viewKey;
     const shown = () => [xs.lo, xs.hi, ys.lo, ys.hi, ys2?.lo, ys2?.hi].join();
     const was = asked && shown();
-    rescale(false);
-    layout();
-    // The scales were resolved for a guessed room; resolved again for the real one, their ticks or
-    // bounds may differ, and then so may the margins. Once more is enough to be right in all but contrived cases.
-    const guessed = JSON.stringify([xs, ys, ys2, wholes]);
-    rescale(true);
-    if (JSON.stringify([xs, ys, ys2, wholes]) !== guessed) layout();
+    // A chart with no size waits for one, but one mounted with none still lays out once, so that it has a view.
+    if (W * H || !view) {
+      rescale(false);
+      layout();
+      // The scales were resolved for a guessed room; resolved again for the real one, their ticks or
+      // bounds may differ, and then so may the margins. Once more is enough to be right in all but contrived cases.
+      const guessed = JSON.stringify([xs, ys, ys2, wholes]);
+      rescale(true);
+      if (JSON.stringify([xs, ys, ys2, wholes]) !== guessed) layout();
+    }
     if (asked && shown() !== was) also = 'size';
     const viewChanged = viewKey !== before || restyled;
     drawable = W > m.left + m.right && H > m.top + m.bottom;
     root.style.visibility = drawable ? '' : 'hidden';
-    // Growing back always changes the view, so marks replaced while hidden are prepared then.
+    // With no view key, growing back always changes the view, so marks replaced while hidden are prepared then.
     if (!drawable) {
+      viewKey = '';
       flat = [];
       onGl = [];
       cache.clear();

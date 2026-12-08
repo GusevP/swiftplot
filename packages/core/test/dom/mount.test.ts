@@ -668,6 +668,89 @@ test('with a 2D context from a canvas mock, a host sized by its inline style tak
   expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
 });
 
+const counted = () => {
+  const k = dots({ x: [0, 5, 10], y: [0, 0.5, 1], r: [4, 4, 4], color: 'red' });
+  const seen = { reach: 0 };
+  return { seen, mark: { ...k, reach: (x, y) => (seen.reach++, k.reach!(x, y)) } satisfies typeof k };
+};
+const AXES = {
+  x: { domain: [0, 10] as [number, number], label: '' },
+  y: { domain: [0, 1] as [number, number], label: '' },
+};
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      const made = () => {
+        // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
+        const mock: any = new Proxy(function () {}, {
+          get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+          apply: () => mock,
+          construct: () => mock,
+          set: () => true,
+        });
+        return mock;
+      };
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(made);
+    },
+  ],
+] as const)(
+  'with %s, a host styled to no width, no height or neither lays nothing out, and lays out at its size again',
+  (_, given) => {
+    given();
+    for (const css of ['width:0;height:200px', 'width:300px;height:0', 'width:0;height:0']) {
+      const el = host();
+      el.style.cssText = 'width:300px;height:200px';
+      const { seen, mark } = counted();
+      const onLayout = vi.fn();
+      const c = plot(el, { ...AXES, marks: [mark], use: [onLayoutOf(onLayout)] });
+      const root = el.firstElementChild as HTMLElement;
+      expect(onLayout.mock.lastCall![0], css).toMatchObject(SIZE);
+      el.style.cssText = css;
+      const reached = seen.reach;
+      c.update({});
+      c.update({ marks: [counted().mark] });
+      expect(seen.reach, css).toBe(reached);
+      expect(root.style.visibility, css).toBe('hidden');
+      el.style.cssText = 'width:300px;height:200px';
+      onLayout.mockClear();
+      c.update({});
+      expect(root.style.visibility, css).toBe('');
+      expect(onLayout, css).toHaveBeenCalledTimes(1);
+      expect(onLayout.mock.lastCall![0], css).toMatchObject(SIZE);
+    }
+  },
+);
+
+test('a host with no inline size lays out once at mount, hidden, and at its size once it has one', () => {
+  const el = host();
+  const { seen, mark } = counted();
+  const onLayout = vi.fn();
+  const c = plot(el, { ...AXES, marks: [mark], use: [onLayoutOf(onLayout)] });
+  expect(seen.reach).toBeGreaterThan(0);
+  expect((el.firstElementChild as HTMLElement).style.visibility).toBe('hidden');
+  expect(onLayout).not.toHaveBeenCalled();
+  el.style.cssText = 'width:300px;height:200px';
+  c.update({});
+  expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
+});
+
+test('a mark whose reach gives no solve, given while the host has no size, throws once the chart has a size again', () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const c = plot(el, { ...AXES, marks: [counted().mark] });
+  el.style.width = '0';
+  c.update({});
+  const { mark } = counted();
+  const bad = { ...mark, reach: (x: never, y: never) => ({ ...mark.reach(x, y), solve: undefined }) };
+  c.update({ marks: [bad as never] });
+  el.style.width = '300px';
+  expect(() => c.update({})).toThrow('Mark.reach gives { edges, solve }');
+});
+
 const [DARK, WHITE] = [
   ['rgb(68, 68, 68)', '#444'],
   ['rgb(255, 255, 255)', '#fff'],
