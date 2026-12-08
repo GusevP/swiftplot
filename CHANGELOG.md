@@ -8,7 +8,7 @@
 - The easy charts read the system time zone only where x holds dates shown in local time, where every build and `update()` of every chart read it, a pie's included; `utc: false` on text reads nothing, and on numbers reads it only for a date string without an offset, such as `dashFrom: '2026-01-01'`, a zone's end or a tick, which is placed in local time. A chart in local time still builds again when the system zone moves. On `pieChart` with 6 slices and `barChart` with 12 bars, the 5.3 to 8.9 ms the first draw, or twenty draws after it, spent reading the zone is gone, CPU slowed 4×.
 - A mount reads `document.fonts` only after the chart measured a text width: a chart of plain numbers, whose widths are estimated, reads nothing from mount through its first frame. After a change of font it is read as before. The read took 0.04 to 0.98 ms of a page's first chart, CPU slowed 4×.
 - `y2: { align: sharedZero }` with a linear y or y2 ticked at a list throws `y2.align sharedZero does not apply with a tick list on y` (`y2`), where it said `needs a linear y, not log(), time() or band()`.
-- CI holds `plot-line` at 14,145 B, where 0.13.0 held it at 14,110: +12 B to skip the layout of a chart with no size and +27 B to keep such a chart's given side margins current, raises the owner approved as correctness fixes, and −4 B for the later read of `document.fonts`.
+- CI holds `plot-line` at 14,144 B, where 0.13.0 held it at 14,110: +12 B to skip the layout of a chart with no size and +27 B to keep such a chart's given side margins current, raises the owner approved as correctness fixes, −4 B for the later read of `document.fonts` and −1 B for a shorter read of those margins.
 
 ### Fixed
 
