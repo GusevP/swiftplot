@@ -54,6 +54,17 @@ import { errors } from './errors.js';
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
 const SIZE = { width: 300, height: 200 };
+
+const contextMock = () => {
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
+  const mock: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+    apply: () => mock,
+    construct: () => mock,
+    set: () => true,
+  });
+  return mock;
+};
 const ramp = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i, a: i / (n - 1), b: 1 - i / n }));
 const fruit = () => [
   { name: 'apples', visits: 3 },
@@ -360,15 +371,8 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
-      const mock: any = new Proxy(function () {}, {
-        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
-        apply: () => mock,
-        construct: () => mock,
-        set: () => true,
-      });
       vi.stubGlobal('CanvasRenderingContext2D', class {});
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
     },
   ],
 ] as const)(
@@ -651,15 +655,8 @@ test('without a canvas, a host sized by its inline style takes that size', () =>
 });
 
 test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
-  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
-  const mock: any = new Proxy(function () {}, {
-    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
-    apply: () => mock,
-    construct: () => mock,
-    set: () => true,
-  });
   vi.stubGlobal('CanvasRenderingContext2D', class {});
-  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
   const onLayout = vi.fn();
@@ -683,18 +680,8 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      const made = () => {
-        // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
-        const mock: any = new Proxy(function () {}, {
-          get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
-          apply: () => mock,
-          construct: () => mock,
-          set: () => true,
-        });
-        return mock;
-      };
       vi.stubGlobal('CanvasRenderingContext2D', class {});
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(made);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
 ] as const)(

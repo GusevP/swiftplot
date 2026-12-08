@@ -193,11 +193,8 @@ const withAxes =
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
       stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
       const zone =
-        'utc' in a
-          ? zoneOfAxis(a)
-          : k === 'xAxis' && b.openX
-            ? zoneOfX(name, shown.xAxis as XAxisProps | undefined)
-            : undefined;
+        zoneOfAxis(a) ??
+        (k === 'xAxis' && b.openX ? zoneOfX(name, shown.xAxis as XAxisProps | undefined) : undefined);
       const values =
         zone === undefined || !Array.isArray(list)
           ? list

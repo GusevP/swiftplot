@@ -2321,7 +2321,7 @@ test('@click given and taken away sets the cursor under a resting pointer at onc
 });
 
 test('callbacks given in an update that makes the chart again report the new chart, and taken in one are not called', async () => {
-  const [onLayout, onHover, onClick] = [vi.fn(), vi.fn(), vi.fn()];
+  const { onLayout, onHover, onClick } = spies();
   const { r, own } = scattered();
   const canvas = canvasOf(r.el);
   own.value = { zoom: true, yAxis: { domain: [0, 2] }, onLayout, onHover, onClick };
@@ -2347,7 +2347,8 @@ test('callbacks given in an update that makes the chart again report the new cha
 });
 
 test('callbacks given in an update that fails reach the restored chart at once, and taken in one leave it', async () => {
-  const [onLayout, onHover, onClick, onError] = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+  const { onLayout, onHover, onClick } = spies();
+  const onError = vi.fn();
   const { r, own } = scattered({ onError });
   const canvas = canvasOf(r.el);
   own.value = { ...broken, onError, onLayout, onHover, onClick };

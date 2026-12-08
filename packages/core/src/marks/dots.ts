@@ -226,7 +226,7 @@ export function dots(o: DotsOptions): Mark {
               [[], []],
               [[], []],
             ];
-            const none = Math.min(a, b) >= most && Math.min(c, d) >= most;
+            const none = Math.min(a, b, c, d) >= most;
             for (let i = 0; !none && i < n; i++) {
               const place = p[i]!;
               const t = place - lo;

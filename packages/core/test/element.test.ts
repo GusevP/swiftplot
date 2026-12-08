@@ -1219,7 +1219,7 @@ test('onClick given and taken away sets the cursor under a resting pointer at on
 
 test('callbacks given in an update that makes the chart again report the new chart, and taken in one are not called', () => {
   const [el, x, y] = scatterAt();
-  const [onLayout, onHover, onClick] = [vi.fn(), vi.fn(), vi.fn()];
+  const { onLayout, onHover, onClick } = spies();
   const canvas = canvasOf(el);
   el.spec = dotted({ zoom: true, yAxis: { domain: [0, 8] }, onLayout, onHover, onClick });
   expect(canvasOf(el)).not.toBe(canvas);
@@ -1245,7 +1245,7 @@ test('callbacks given in an update that makes the chart again report the new cha
 test('callbacks given in an update that fails and is rolled back are not called, and the next good update reports at once', () => {
   const [el, x, y] = scatterAt();
   const errors = errorsOf(el);
-  const [onLayout, onHover, onClick] = [vi.fn(), vi.fn(), vi.fn()];
+  const { onLayout, onHover, onClick } = spies();
   const canvas = canvasOf(el);
   el.spec = dotted({ ...broken, onLayout, onHover, onClick });
   expect(errors).toEqual(['boom']);

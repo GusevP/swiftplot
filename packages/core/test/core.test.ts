@@ -21791,7 +21791,6 @@ test('a chart of plain numbers, on canvas or WebGL, easy or not, reads document.
     animate: false,
   });
   histogramChart(sized(), { data: [1, 2, 2, 3, 5], bins: 3, animate: false });
-  await Promise.resolve();
   await twoFrames();
   expect(reads.measured).not.toHaveBeenCalled();
   expect(reads.count).toBe(0);
