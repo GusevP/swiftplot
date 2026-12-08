@@ -10996,9 +10996,8 @@ test('follow() measures half a pixel on the width the chart has now, also while 
   const both = held({ width: 0, height: 0 });
   const wider = held({ width: 200, height: 0 });
   const flat = held({ height: 0 });
-  const squeezed = held({ margin: { left: 60, right: 60, top: 0, bottom: 0 } });
   await nextFrame();
-  for (const c of [gone, both, wider, squeezed]) {
+  for (const c of [gone, both, wider]) {
     expect(c.onViewChange).not.toHaveBeenCalled();
     expect(c.internals.view().x).toEqual([4.98, 9.98]);
   }
@@ -11012,6 +11011,34 @@ test('follow() measures half a pixel on the width the chart has now, also while 
     expect(c.internals.view().x).toEqual([4.98, 9.98]);
   }
 });
+
+const m = (side: number) => ({ left: side, right: side, top: 0, bottom: 0 });
+test.each([
+  // From a plot 100 wide; half a pixel is |window width / (width - left - right)| / 2, and none when that is 0.
+  { change: { height: 0 }, short: 0.02, moves: true },
+  { change: { height: 0, margin: m(25) }, short: 0.04, moves: true },
+  { change: { height: 0, margin: m(25) }, short: 0.06, moves: false },
+  { change: { height: 0, width: 150, margin: m(25) }, short: 0.02, moves: true },
+  { change: { height: 0, width: 150, margin: m(25) }, short: 0.03, moves: false },
+  { change: { width: 0, margin: m(10) }, short: 0.1, moves: true },
+  { change: { width: 0, margin: m(10) }, short: 0.2, moves: false },
+  { change: { width: 0, height: 0, margin: m(10) }, short: 0.1, moves: true },
+  { change: { width: 20, margin: m(10) }, short: 0.1, moves: false },
+  { change: { width: 15, margin: m(10) }, short: 0.4, moves: true },
+  { change: { width: 15, margin: m(10) }, short: 0.6, moves: false },
+  { change: { margin: m(60) }, short: 0.1, moves: true },
+  { change: { margin: m(60) }, short: 0.2, moves: false },
+])(
+  'follow() measures half a pixel on the room a layout would give now: $short short of the end, then $change before its frame',
+  async ({ change, short, moves }) => {
+    const c = following({ view: { x: [5 - short, 10 - short] } });
+    c.to(12);
+    c.chart.update(change);
+    await nextFrame();
+    if (moves) near(c.internals.view().x, [7, 12]);
+    else expect(c.onViewChange).not.toHaveBeenCalled();
+  },
+);
 
 test('follow() on a chart of no width waits until it has room, and then catches up', async () => {
   const hidden = following({ width: 0, view: { x: [5, 10] } });

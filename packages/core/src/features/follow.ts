@@ -42,7 +42,7 @@ export function follow(): Feature {
       // Not xValue(): a chart with no size keeps the transform of its last layout.
       const m = chart.margin();
       const room = chart.size().width - m.left - m.right;
-      const half = room > 0 ? width / room / 2 : 0;
+      const half = room ? Math.abs(width / room) / 2 : 0;
       if (chart.windowed('x') && end > right && right >= was - half)
         chart.propose({ x: a <= b ? [end - width, end] : [end, end - width] });
     };

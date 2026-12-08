@@ -935,6 +935,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const guessed = JSON.stringify([xs, ys, ys2, wholes]);
       rescale(true);
       if (JSON.stringify([xs, ys, ys2, wholes]) !== guessed) layout();
+    } else {
+      // The sides a layout would keep as given, so that margin() gives the room the chart has now.
+      const g = o.margin ?? {};
+      m.left = g.left ?? m.left;
+      m.right = g.right ?? m.right;
     }
     if (asked && shown() !== was) also = 'size';
     const viewChanged = viewKey !== before || restyled;
