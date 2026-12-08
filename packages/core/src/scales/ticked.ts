@@ -112,7 +112,8 @@ export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly nu
  * `time()` a date, with the time of day on every label when any tick drawn is off midnight in its zone.
  * Given `{ step }` instead, a linear axis is ticked at the multiples of the step, thinned to every k-th when
  * their labels do not fit, and 'nice' rounds to it; a step that would give 990 ticks or more across what is
- * shown gives way to the automatic one.
+ * shown gives way to the automatic one. Its `scale()` called without room labels the ticks as plain numbers
+ * (`String`); pass room to have `format` or the chart's text for a number.
  * @param axis A linear axis, or one of `log()` or `time()`; not `band()`, nor an axis with `unit` or `every`.
  * With `{ step }`, a linear axis only.
  * @param list Finite values in any order, real values on `log()` (above zero) and ms on `time()`; or `{ step }`.

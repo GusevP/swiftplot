@@ -378,7 +378,8 @@ export type Axis = {
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
    * called; the room there is for ticks; the chart's text for a number, for an axis with no `format` of its
-   * own; and the chart's `locale`. It runs again whenever that room may have changed.
+   * own; and the chart's `locale`. It runs again whenever that room may have changed. Called without room,
+   * an axis from `ticked(axis, { step })` labels its ticks as plain numbers, with neither `format` nor that text.
    */
   scale?(
     axis: Axis,
