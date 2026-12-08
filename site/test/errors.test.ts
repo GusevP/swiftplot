@@ -1,4 +1,5 @@
-import { plot, sankey } from 'swiftplot';
+// @vitest-environment jsdom
+import { area, bar, dots, line, plot, sankey } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -310,6 +311,75 @@ const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', '
 const marks: Record<string, () => unknown> = {
   'strings, and there are': () =>
     sankey({ nodes: ['a', 'b'], source: [0], target: [1], value: [1], colors: [], text: ['a'] }),
+  'Mark.reach gives { edges, solve }': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...dots({ x: [0], y: [0], r: [5], color: 'red' }), reach: () => [] } as never],
+    }),
+  'Mark.gl needs webgl': () => {
+    const d = dots({ x: [0], y: [0], r: [5], color: 'red' });
+    return plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...d, gl: { layer: d.gl!.layer, prepare: d.gl!.prepare } } as never],
+    });
+  },
+  'Mark.arrange needs arranger': () => {
+    const { arrange, ...b } = bar({ x: [0], y: [1], stack: 's', color: 'red' });
+    const { arranger: _, ...was } = arrange!;
+    return plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...b, arrange: was } as never],
+    });
+  },
+  'plot: onLayout is a feature: use: [onLayout(cb)]': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], onLayout() {} } as never),
+  'plot: onHover is a feature: use: [onHover(cb)]': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], onHover() {} } as never),
+  'plot: onClick is a feature: use: [onClick(cb)]': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], onClick() {} } as never),
+  'line: dash takes dashed()': () => line({ x: [0], y: [0], color: 'red', dash: [4, 4] as never }),
+  'line: dashFrom is dashed(list, { fromX })': () =>
+    line({ x: [0], y: [0], color: 'red', dashFrom: 1 } as never),
+  "line: curve 'smooth' is the monotoneX import": () =>
+    line({ x: [0], y: [0], color: 'red', curve: 'smooth' as never }),
+  "area: curve 'smooth' is the monotoneX import": () =>
+    area({ x: [0], y: [0], color: 'red', curve: 'smooth' as never }),
+  'line: hit true is the nearestOnLine import': () =>
+    line({ x: [0], y: [0], color: 'red', hit: true as never }),
+  'line: fill takes a colour or gradient()': () =>
+    line({ x: [0], y: [0], color: 'red', fill: true as never }),
+  'line: stroke takes a colour or gradient()': () =>
+    line({ x: [0], y: [0], color: 'red', stroke: { from: 0.4, to: 0, toward: 'down' } as never }),
+  'plot: onPointerChange is a feature: use: [onPointerChange(cb)]': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      onPointerChange() {},
+    } as never),
+  'plot: step is ticked(axis, { step })': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      x: { domain: [0, 1], label: '', step: 1 } as never,
+    }),
+  "plot: y2.align 'zero' is the sharedZero import": () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y2: { domain: 'nice', label: '', align: 'zero' } as never,
+    }),
+  'Prepared.labels and rules need annotate': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [{ ...bar({ x: [0], y: [1], color: 'red' }), prepare: () => ({ paint() {}, labels: [] }) }],
+    }),
 };
 
 const names: Record<string, string> = {

@@ -1,4 +1,4 @@
-import { glLayer } from '../gl.js';
+import { glLayer, webgl } from '../gl.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
@@ -146,6 +146,7 @@ export function candlestick(o: CandlestickOptions): Mark {
       };
     },
     gl: {
+      webgl,
       layer: glLayer,
       under: true,
       prepare(view, { gl }) {

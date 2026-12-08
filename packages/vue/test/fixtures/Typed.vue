@@ -56,7 +56,14 @@ const props: [
   { stack: true },
   { stack: true },
   { r: 'api' },
-  { marks: pie, 'onUpdate:view': v => v.x },
+  {
+    marks: pie,
+    'onUpdate:view': v => v.x,
+    onLayout: l => l.xPx?.(1),
+    onHover: h => h?.hit?.px,
+    onClick: (hit, at) => hit?.row ?? at.y2,
+    'onUpdate:pointer': p => p?.x,
+  },
   { label: 'note', value: 'api' },
   { data: tree, shade: 0.5 },
 ];

@@ -58,12 +58,20 @@ export function closed(
     throw new Error(`${who} with one open end does not apply to ${what}`);
 }
 
-/** `of` is the extent of the data, used for each end of the domain that is 'nice' or 'data'. */
+/** The widest of these tick labels in CSS pixels along the axis, 0 on a vertical one. */
+export const widestIn = (labels: string[], room?: Room) =>
+  widestOf(labels, room?.horizontal ? widthIn(room) : () => 0);
+
+/**
+ * `of` is the extent of the data, used for each end of the domain that is 'nice' or 'data'. A `fix` that gives a step
+ * for the span takes the place of the automatic one, and its ticks come back every one, not thinned.
+ */
 export function scale(
   domain: Axis['domain'],
   of: [number, number],
   room?: Room,
-  { step: given, format = String }: Pick<Axis, 'step' | 'format'> = {},
+  format: (v: number) => string = String,
+  fix?: (lo: number, hi: number) => number,
 ) {
   const [first, last] = typeof domain === 'string' ? [domain, domain] : domain;
   const held = (v: number) => Math.max(-Number.MAX_VALUE, Math.min(Number.MAX_VALUE, v));
@@ -94,9 +102,8 @@ export function scale(
   }
   // The bounds are rounded to this step whatever the room, so they hold still when the chart is resized.
   // A span too small to divide is its own step, and a bound rounded past the largest number stays on it.
-  // A step too fine for the 1000 ticks counted below would leave ticks at the low end only.
-  const fixed = Number.isFinite(given) && given! > 0 && (hi - lo) / given! < 990;
-  const step = fixed ? given! : niceStep(hi - lo) || hi - lo;
+  const fixed = fix?.(lo, hi);
+  const step = fixed || niceStep(hi - lo) || hi - lo;
   // Cleaning to 15 digits is undone where it moves a value by more than float error, so it never merges multiples.
   const clean = (v: number, tick: number) => {
     const c = +v.toPrecision(15);
@@ -128,14 +135,9 @@ export function scale(
     }
     return ticks;
   };
-  const widest = () => widestOf(ticks.map(format), room?.horizontal ? widthIn(room) : () => 0);
+  const widest = () => widestIn(ticks.map(format), room);
   let ticks = at(step);
-  if (fixed)
-    return {
-      lo,
-      hi,
-      ticks: spaced(ticks, ticks.length ? widest() : 0, room, (v, _, k) => Math.round(v / step) % k === 0),
-    };
+  if (fixed) return { lo, hi, ticks };
   // Only the ticks thin out, to as few as it takes for their labels not to collide.
   for (let max = 9; room && max > 0 && ticks.length > 1 && !fits(ticks.length, widest(), room); max--) {
     // A coarser step can fall between the bounds and hit nothing; the last ticks found are kept.

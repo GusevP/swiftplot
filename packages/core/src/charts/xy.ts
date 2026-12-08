@@ -1,3 +1,4 @@
+import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
@@ -5,13 +6,18 @@ import { bar } from '../marks/bar.js';
 import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
-import { DASH, line } from '../marks/line.js';
+import { DASH, dashed } from '../marks/dashed.js';
+import { line } from '../marks/line.js';
+import { monotoneX } from '../marks/monotoneX.js';
+import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
+import { blended, gradient } from '../paint.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
+import { sharedZero } from '../scales/sharedZero.js';
 import { bands, cumulate, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
@@ -387,6 +393,7 @@ const dodged = (o: Spread): Mark => {
           const place = ({ kx, ky, dpr }: View) => slid(own.maxWidth, lying ? ky : kx, dpr, slot);
           return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
         }),
+      arranger,
     },
   };
 };
@@ -446,6 +453,7 @@ const decorOn = (o: Decor, stacked: boolean): Mark =>
             const own = members.map(k => k.options as Decor);
             return stack(own.map(k => k.y)).map(({ y2 }, j) => decor(own[j]!, y2));
           },
+          arranger,
         },
       }
     : decor(o);
@@ -720,7 +728,10 @@ export function xy(
               : undefined;
       if (off) throw new Error(`${name}: y2Axis.align 'zero' does not apply to ${off}`);
     }
-    const y2 = assigned.y2 && { ...scaled('y2Axis', assigned.y2), ...(align && { align }) };
+    const y2 = assigned.y2 && {
+      ...scaled('y2Axis', assigned.y2),
+      ...(align === 'zero' && { align: sharedZero }),
+    };
     const totals = cumulative
       ? memo('cumulative', [placed], () => placed.map(r => ({ ...r, y: cumulate(r.y) })))
       : placed;
@@ -751,10 +762,10 @@ export function xy(
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
-    const dashed = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
+    const perLine = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const dashes = lined
-      ? bySeries(prior && Array.isArray(dashed) ? { [ids[0]!]: dashed[0] } : dashed, ids, i =>
-          prior && i ? (p.dash ?? DASH) : p.dash,
+      ? bySeries(prior && Array.isArray(perLine) ? { [ids[0]!]: perLine[0] } : perLine, ids, i =>
+          prior && i ? (p.dash ?? [...DASH]) : p.dash,
         )
       : [];
     const labelOf = (r: Series, i: number) =>
@@ -829,6 +840,7 @@ export function xy(
     };
     const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
+      const fill = p.fill === true ? gradient(0.18, 0) : blended(p.fill || undefined);
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
         if (scatter) {
@@ -857,7 +869,7 @@ export function xy(
           x: r.x,
           y: r.y,
           color: colors[i]!,
-          curve: p.curve,
+          curve: p.curve === 'smooth' ? monotoneX : p.curve,
           join: p.join,
           ...(r.yAxis && { yAxis: r.yAxis }),
         };
@@ -902,20 +914,24 @@ export function xy(
           return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         const drawn = lined
-          ? asChart(name, () =>
-              line(
+          ? asChart(name, () => {
+              const dash = dashes[i];
+              const fromX = prior && i === 1 ? undefined : dashFrom;
+              const made = line(
                 defined({
                   ...o,
-                  fill: p.fill,
-                  dash: dashes[i],
-                  dashFrom: prior && i === 1 ? undefined : dashFrom,
-                  hit: p.hit,
+                  fill,
+                  dash:
+                    dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
+                  hit: p.hit ? nearestOnLine : undefined,
                   alpha: fade(i),
                   width: p.lineWidth,
                   ...(p.lineWidth === 0 && { stroke: 'transparent' }),
                 }),
-              ),
-            )
+              );
+              // Keyed by the props as given, as when line() took them: an update keeps the mark as it did on 0.12.
+              return { ...made, options: defined({ ...made.options, fill: p.fill, dash, dashFrom: fromX }) };
+            })
           : area(
               defined({
                 ...o,

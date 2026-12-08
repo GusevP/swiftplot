@@ -1,13 +1,23 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { barChart, fallback, lineChart, pieChart, sankeyChart, scatterChart } from '../src/charts/index.js';
+import {
+  barChart,
+  boxPlotChart,
+  fallback,
+  funnelChart,
+  lineChart,
+  pieChart,
+  sankeyChart,
+  scatterChart,
+} from '../src/charts/index.js';
 import { define, type Kind, type Spec } from '../src/element/index.js';
-import { toBlob, whenSettled } from '../src/index.js';
+import { gradient, toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals } from '../src/types.js';
 import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
+import { CHARTS, SPECIMENS, answered, answers, picture, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
 
@@ -951,6 +961,28 @@ test('inside the shadow root the legend takes Enter and keeps the focus, and a11
   expect(onHover.mock.lastCall![0]).not.toBeNull();
 });
 
+test('onLayout taken out of spec.props and given back reports the unchanged layout at once, each time', () => {
+  define({ line: lineChart });
+  const el = element();
+  const onLayout = vi.fn();
+  for (const given of [true, false, true, false, true])
+    el.spec = line({ legend: false, ...(given && { onLayout }) });
+  expect(onLayout).toHaveBeenCalledTimes(3);
+  expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
+});
+
+test('onHover taken out of spec.props and given back reports what a resting pointer is over at once, each time', () => {
+  define({ line: lineChart });
+  const el = element();
+  const onHover = vi.fn();
+  el.spec = line({ legend: false, onHover });
+  sendUnder(el, 'pointermove', 200, 140);
+  for (const given of [false, true, false, true])
+    el.spec = line({ legend: false, ...(given && { onHover }) });
+  expect(onHover).toHaveBeenCalledTimes(3);
+  expect(new Set(onHover.mock.calls.map(([h]) => JSON.stringify(h))).size).toBe(1);
+});
+
 test('onLayout and onHover given in spec.props are called, and a spec attribute set afterwards drops them', () => {
   const el = element();
   const [onLayout, onHover] = [vi.fn(), vi.fn()];
@@ -1078,6 +1110,31 @@ test('the element eases the dim of a focus, as the chart function does', () => {
   expect(Math.abs(b() - full * 0.3)).toBeLessThanOrEqual(1);
 });
 
+test('a gradient in a JSON spec, fill: true on a line, draws what the chart functions draw with gradient(), at build and on a changed spec', () => {
+  define({ line: lineChart, funnel: funnelChart, boxPlot: boxPlotChart });
+  const g = gradient('#ff0000', '#0000ff');
+  const funnelData = { data: [{ v: 3 }, { v: 2 }, { v: 1 }], value: 'v', animate: false };
+  const boxData = { data: [1, 2, 3, 4, 9], animate: false };
+  const cases = [
+    [lineChart, 'line', { ...base, fill: true }, { ...base, fill: gradient(0.18, 0) }, base],
+    [lineChart, 'line', { ...base, fill: g }, { ...base, fill: g }, base],
+    [funnelChart, 'funnel', { ...funnelData, fill: g }, { ...funnelData, fill: g }, funnelData],
+    [boxPlotChart, 'boxPlot', { ...boxData, fill: g }, { ...boxData, fill: g }, boxData],
+  ] as const;
+  for (const [chart, kind, props, made, plain] of cases) {
+    const spec = JSON.stringify({ chart: kind, props });
+    const want = reference(chart as never, made);
+    expect(want, spec).not.toBe(reference(chart as never, plain));
+    const built = element();
+    built.setAttribute('spec', spec);
+    expect(drawn(built), spec).toBe(want);
+    const changed = element();
+    changed.spec = { chart: kind, props: plain } as Spec;
+    changed.setAttribute('spec', spec);
+    expect(drawn(changed), spec).toBe(want);
+  }
+});
+
 test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON spec draw what the chart functions draw, at build and on a changed spec', () => {
   define({ line: lineChart, bar: barChart });
   const bars = { data: rows.map((r, i) => ({ ...r, c: `c${i}` })), x: 'c', y: 'a', animate: false };
@@ -1109,4 +1166,20 @@ test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON sp
   ticked.spec = line({ xAxis: { ticks: [1.75] } });
   expect(labels()).toContain('1.75');
   expect(labels()).not.toContain('0.25');
+});
+
+test('acceptance: each specimen, spelled as on 0.12.0, draws as the chart function from a spec attribute and answers as it from spec', () => {
+  define(CHARTS);
+  for (const [kind, name, props] of SPECIMENS) {
+    const { seen: expected } = answered((div, calls) =>
+      (CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown)(div, { ...props, ...calls }),
+    );
+    const attributed = element();
+    attributed.setAttribute('spec', JSON.stringify({ chart: kind, props }));
+    expect(picture(inner(attributed)), name).toEqual({ canvases: expected.canvases, text: expected.text });
+    const given = element();
+    const calls = spies();
+    given.spec = { chart: kind, props: { ...props, ...calls } } as Spec;
+    expect(answers(inner(given), calls), name).toEqual(expected);
+  }
 });

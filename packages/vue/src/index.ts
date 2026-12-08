@@ -48,13 +48,13 @@ export type {
 } from 'swiftplot/charts';
 /** The chart's change callbacks arrive as Vue listeners: `@click`, `@layout`, `@hover`, `@error` and `v-model:view`, `:hidden`, `:pointer`. */
 export type Listeners = {
-  onClick?: Options['onClick'];
-  onLayout?: Options['onLayout'];
-  onHover?: Options['onHover'];
+  onClick?: PlotOptions['onClick'];
+  onLayout?: PlotOptions['onLayout'];
+  onHover?: PlotOptions['onHover'];
   onError?: (error: unknown) => void;
   'onUpdate:view'?: Options['onViewChange'];
   'onUpdate:hidden'?: Options['onHiddenChange'];
-  'onUpdate:pointer'?: Options['onPointerChange'];
+  'onUpdate:pointer'?: PlotOptions['onPointerChange'];
   onViewChange?: never;
   onHiddenChange?: never;
   onPointerChange?: never;

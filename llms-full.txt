@@ -396,17 +396,32 @@ the fields with their kinds and says which prop to pass.
 | scatter | `tickWidth applies to shape 'tick' only` | `tickWidth` with another `shape`, or none | pass `shape: 'tick'`, or leave out `tickWidth` |
 | scatter | `tickWidth takes 0 or more` | a negative or infinite `tickWidth`, or one that is not a number | pass 0 or more |
 | scatter | `shape takes 'circle', 'square', 'triangle' or 'star'` | another string as `shape` or in `shapes` | pass one of those, or `'dot'` or `'tick'` as `shape` |
-| line, combo | `dash takes lengths of 0 or more, not all 0` | a `dash`, or one in `dashes`, that is not a list or is empty, a negative or infinite length, or all lengths 0 | pass a list of lengths of 0 or more, one above 0 |
+| scatter | `Mark.reach gives { edges, solve }` | a mark of your own on `plot()` whose `reach` gives the hulls of 0.12 | give `{ edges, solve }`, as the `reach` of `dots()` does |
+| line, combo | `dash takes lengths of 0 or more, not all 0` | a `dash`, or one in `dashes`, or a list given to `dashed()`, that is not a list or is empty, a negative or infinite length, or all lengths 0 | pass a list of lengths of 0 or more, one above 0 |
 | line, combo, scatter | `takes a list, or an object by series id` | a `dashes` or `shapes` that is one value, not a list or an object | pass a list, or an object by series id |
 | line, area, combo | `points takes true, false or { r, shape }`, `points.r takes 0 or more`, `points.shape takes 'circle', 'square', 'triangle' or 'star'` | `points` that is neither a boolean nor an object, an `r` in it that is negative, infinite or not a number, or another `shape`, with rows or without | pass `true`, `false` or `{ r, shape }` with an `r` of 0 or more and one of those shapes |
 | line, combo | `lineWidth takes 0 or more` | a negative or infinite `lineWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `maxBarWidth takes 0 or more` | a negative or infinite `maxBarWidth`, or one that is not a number, with rows or without | pass 0 or more |
-| line, combo | `dashFrom takes a finite x` | a `dashFrom` that is not a value of the x axis, such as a category it does not have | pass an x of the axis |
+| line, combo | `dashFrom takes a finite x` | a `dashFrom` that is not a value of the x axis, such as a category it does not have, or a `fromX` given to `dashed()` that is not a finite number | pass an x of the axis |
 | line, area, bar, scatter, combo | `takes x, y or y2` | a rule or a zone with none of them | give it `x`, `y` or `y2` |
 | line, area, bar, scatter, combo | `takes y2 on a chart with a second y axis` | a rule or a zone on `y2` on a chart with no `y2` field (`y2Lines` or `y2Bars` on a combo), with data or without | name a field in `y2`, or in `y2Lines` or `y2Bars` on a combo, or move the rule or the zone to `y` |
 | bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y` or `y2`, or a category as its `x` | give it a number as `x` |
 | bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
 | bar | `yAxis.reverse applies to horizontal bars` | `yAxis.reverse` on upright bars, with data or without | pass `horizontal: true`, or leave out `reverse` |
+| bar | `Prepared.labels and rules need annotate` | a mark of your own on `plot()` whose `prepare()` gives `labels` or `rules` without `annotate`, as written for 0.12 | give `annotate`, imported from `swiftplot`, with them, as the marks of `swiftplot` do |
+| scatter | `Mark.gl needs webgl` | a mark of your own on `plot()` whose `gl` has no `webgl`, as written for 0.12 | give `webgl`, imported from `swiftplot`, in `gl`, as the marks of `swiftplot` do |
+| bar | `Mark.arrange needs arranger` | a mark of your own on `plot()` whose `arrange` has no `arranger`, as written for 0.12 | give `arranger`, imported from `swiftplot`, in `arrange`, as the marks of `swiftplot` do |
+| line | `plot: onLayout is a feature: use: [onLayout(cb)]` | `onLayout` given to `plot()` or to its `update()`, as written for 0.12 | pass `use: [onLayout(cb)]`, with `onLayout` imported from `swiftplot`; the easy charts, `<Plot>`, `mount()` and the element still take the prop |
+| line | `plot: onHover is a feature: use: [onHover(cb)]` | `onHover` given to `plot()` or to its `update()`, as written for 0.12 | pass `use: [onHover(cb)]`, with `onHover` imported from `swiftplot`; the easy charts, `<Plot>`, `mount()` and the element still take the prop |
+| line | `plot: onClick is a feature: use: [onClick(cb)]` | `onClick` given to `plot()` or to its `update()`, as written for 0.12 | pass `use: [onClick(cb)]`, with `onClick` imported from `swiftplot`; the easy charts, `<Plot>`, `mount()` and the element still take the prop |
+| line | `line: dash takes dashed()` | a list, or any other value with no `stroke` as `dashed()` makes, given to `line()` as `dash`, as written for 0.12 | pass `dash: dashed(list)`, imported from `swiftplot`; `lineChart` and `comboChart` still take a list |
+| line | `line: dashFrom is dashed(list, { fromX })` | `dashFrom` given to `line()`, as written for 0.12 | pass `dash: dashed(list, { fromX })`, imported from `swiftplot`, with `list` left out for `[6, 6]`; `lineChart` and `comboChart` still take `dashFrom` |
+| line, area | `line: curve 'smooth' is the monotoneX import`, `area: curve 'smooth' is the monotoneX import` | `curve: 'smooth'` given to `line()` or `area()`, as written for 0.12 | pass `curve: monotoneX`, imported from `swiftplot`; `lineChart` and `areaChart` still take `curve: 'smooth'` |
+| line | `line: hit true is the nearestOnLine import` | `hit: true` given to `line()`, as written for 0.12 | pass `hit: nearestOnLine`, imported from `swiftplot`; `lineChart` and `comboChart` still take `hit: true` |
+| line | `line: fill takes a colour or gradient()`, `line: stroke takes a colour or gradient()` | `fill: true`, a non-zero number, or a `{ from, to, toward }` written by hand or read from JSON, given to `line()` as `fill` or `stroke`, as written for 0.12; `fill: 0`, `NaN` or `false` draws no fill and does not throw, which 0.12 did too | pass a CSS colour or `gradient(from, to, toward)`, imported from `swiftplot`, and `gradient(0.18, 0)` for `fill: true`; `lineChart` still takes `fill: true` and a plain gradient |
+| line | `plot: onPointerChange is a feature: use: [onPointerChange(cb)]` | `onPointerChange` given to `plot()` or to its `update()`, as written for 0.12 | pass `use: [onPointerChange(cb)]`, with `onPointerChange` imported from `swiftplot`; the easy charts, `<Plot>`, `mount()` and the element still take the prop |
+| line | `plot: step is ticked(axis, { step })` | `step` on a linear `x`, `y` or `y2` given to `plot()` or to its `update()`, or to `mount()` or `<Plot>`, as written for 0.12 | pass `ticked(axis, { step })` as the axis, with `ticked` imported from `swiftplot`; the easy charts still take `xAxis.step`, `yAxis.step` and `y2Axis.step` |
+| line | `plot: y2.align 'zero' is the sharedZero import` | `y2: { align: 'zero' }` given to `plot()` or to its `update()`, or to `mount()` or `<Plot>`, as written for 0.12 | pass `y2: { align: sharedZero }`, imported from `swiftplot`; the easy charts still take `y2Axis: { align: 'zero' }` |
 | scatter, heatmap | `yAxis.reverse applies to a text y` | `yAxis.reverse` with a `y` of numbers, or of dates on a heatmap | leave out `reverse`: numbers and dates already run up from the bottom |
 | combo | `horizontal does not apply, as a combo's bars stand upright` | `horizontal` on a combo | leave out `horizontal`, or draw a `barChart` |
 | pie, funnel, radial bars, heatmap, sankey | `there is no field of numbers for value` | no number field; often numbers held as text | convert the values with `Number()`, or name `value` |
@@ -810,7 +825,8 @@ Rules of the explicit API:
   categories are indices on a `band({ label, categories })` axis; dates are milliseconds on `time()`.
 - **`line`, `area`, `bar`, `dots` and the other series marks need a `color`**; marks made of parts
   (`arcs`, `funnel`, `treemap`…) take `colors`; `label` names a mark in the legend and tooltip. Use `palette` (eight colours) to give them out in order.
-- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`. `use`
+- **Features are imported and listed in `use`**: `tooltip`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`,
+  and the callbacks `onHover(cb)`, `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)`. `use`
   is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text;
   `mount()` and `<Plot>` also take them, and `tooltip(tip)`, as the props `tooltip`, `a11y` and `table`, which a new
   tip of the same mode, with the same table `label` and `x`, updates without a new chart; another mode, adding or
@@ -821,8 +837,9 @@ Rules of the explicit API:
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
   A click or a tap on the plot pins the tip shown there, until a click elsewhere, a press off the chart, Escape, or
   the chart's next resize or update of anything but `pointer` and the callbacks.
-- **Your own DOM**: `plot()`, `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2).
-  `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
+- **Your own DOM**: `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2); `plot()` takes
+  them as `use: [onLayout(cb), onHover(cb)]`, and its first `onLayout` runs before `plot()` returns, so make your nodes
+  first and append them to `overlay` after. `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
 - **A sparkline**: `compact: true` gives each side with no tick text only what the marks overhang, and keeps the
   grid lines of a hidden axis; hide the axes with `hidden: true` and fit them with `domain: 'data'`. A side `margin` gives
@@ -842,7 +859,7 @@ Rules of the explicit API:
 Marks, each with its smallest call:
 
 ```ts
-line({ x, y, color })                                  // curve: 'step' | 'smooth', join, fill; dash: [4, 4], dashFrom: x; hit: true
+line({ x, y, color })                                  // curve: 'step' | monotoneX, join; fill, stroke: a colour or gradient(); dash: dashed([4, 4], { fromX: x }); hit: nearestOnLine
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
 bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row; maxWidth: the most a bar is across in px
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
@@ -863,14 +880,14 @@ ticks({ x, y, size, color })                           // width in px, default 1
 ```
 
 A second y axis: `y2: { domain, label }` in the options (drawn on the right) and `yAxis: 'y2'` on each
-mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align: 'zero' }` widens them to put zero at one height
+mark that belongs to it; each axis fits its own marks, unless `y2: { ..., align: sharedZero }` widens them to put zero at one height
 (never moving a number in `domain`, not while either has a window, linear axes only); `view`, `onViewChange`, the click's `at`,
 `pointer` and `onPointerChange` carry `y2`; an x tooltip's `value(v, axis, label)` gets `'y'` or `'y2'` and the mark's label.
 Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2Bars` on `comboChart`.
 
-Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, step?, format?, fit? }`, `time({ label, utc?,
+Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, format?, fit? }`, `time({ label, utc?,
 timeZone?, unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`;
-`ticked(axis, list)` gives a linear, `log()` or `time()` axis exactly the ticks in `list` (real values, ms on `time()`), none thinned, not with `step`, `unit` or `every`, nor on y or y2 with `align: 'zero'`. `rotate` on `x`, on any
+`ticked(axis, { step })` puts a linear axis's ticks on multiples of `step`. `ticked(axis, list)` gives a linear, `log()` or `time()` axis exactly the ticks in `list` (real values, ms on `time()`), none thinned, not with `step`, `unit` or `every`, nor on y or y2 with `align: sharedZero`. `rotate` on `x`, on any
 scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal or not finite
 runs one unit up from its finite end, or from 0 when neither is, on `bare()` as on a linear axis: `[0, 0]` and
 `[0, Math.max()]` give `[0, 1]` and `[5, 5]` gives `[5, 6]`; an end that adding one does not change, such as `1e300`,
@@ -878,6 +895,9 @@ is widened by half its size instead.
 Helpers: `bin(values, count)` for histograms, `cumulate(values, out?)` for running totals, `stack(series)`, `bands(n, { slot, of })`,
 `fiveNumbers(groups)`, `fromTree(tree)`, `fromLinks(links)`, `gradient(from, to, direction)`,
 `sequential({ stops })`.
+Values an option takes, each imported from `swiftplot` and bringing its own code: `monotoneX`, `dashed(list, { fromX })`,
+`nearestOnLine`, `gradient()` (on `line()`, where `fill: true` throws), `sharedZero`. A mark of your own that gives
+`labels` or `rules` gives `annotate` with them, one with `gl` gives `webgl` in it, one with `arrange` gives `arranger`.
 
 ### A pie needs no plot()
 

@@ -3,8 +3,10 @@ import {
   legend,
   toBlob,
   type ChartRef,
+  type Hit,
   type Hover,
   type Layout,
+  type Mark,
   type Options,
   type TooltipOptions,
 } from 'swiftplot';
@@ -356,8 +358,19 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<PlotProps>().toEqualTypeOf<PlotOptions & HostProps>();
-  expectTypeOf<Omit<PlotOptions, 'theme' | 'tooltip' | 'a11y' | 'table'>>().toEqualTypeOf<
-    Omit<Options, 'theme'>
+  expectTypeOf<
+    Omit<
+      PlotOptions,
+      'theme' | 'tooltip' | 'a11y' | 'table' | 'onLayout' | 'onClick' | 'onHover' | 'onPointerChange'
+    >
+  >().toEqualTypeOf<Omit<Options, 'theme'>>();
+  expectTypeOf<PlotProps['onLayout']>().toEqualTypeOf<((layout: Layout) => void) | undefined>();
+  expectTypeOf<PlotProps['onHover']>().toEqualTypeOf<((hover: Hover | null) => void) | undefined>();
+  expectTypeOf<PlotProps['onPointerChange']>().toEqualTypeOf<
+    ((pointer: { x: number; y: number; y2?: number } | null) => void) | undefined
+  >();
+  expectTypeOf<Parameters<NonNullable<PlotProps['onClick']>>>().toEqualTypeOf<
+    [hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }]
   >();
   expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
   expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | undefined>();

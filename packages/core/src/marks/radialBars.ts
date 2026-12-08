@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import { scale } from '../scale.js';
 import { rgba } from '../gl.js';
 import type { Label, Col, Mark } from '../types.js';
@@ -116,6 +117,7 @@ export function radialBars(o: RadialBarsOptions): Mark {
       }
       return {
         labels,
+        annotate,
         paint(k, row, rest = 1) {
           ctx.globalAlpha = alpha * k * 0.06;
           ctx.fillStyle = theme.text;

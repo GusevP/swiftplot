@@ -47,7 +47,7 @@ describe('extract()', () => {
       default: "'linear'",
       lines: [
         {
-          type: "LineOptions['curve']",
+          type: "'linear' | 'step' | 'smooth'",
           description: 'How the points are joined: straight, stepped or smooth.',
         },
       ],
@@ -300,10 +300,11 @@ const sample = (over: Partial<EasyExample>): Example =>
 
 test('a type taken from core by index is shown as core writes it, linked to its row there', () => {
   const line = (name: string) => shown.lineChart.find(e => e.name === name)!.lines[0]!;
-  expect(line('curve')).toMatchObject({
-    type: "'linear' | 'step' | 'smooth'",
-    href: '/reference/line#curve',
+  expect(line('view')).toMatchObject({
+    type: '{ x?: Span; y?: Span; y2?: Span }',
+    href: '/reference/plot#view',
   });
+  expect(line('curve')).toEqual({ type: "'linear' | 'step' | 'smooth'", description: expect.any(String) });
   expect(line('xAxis.domain').href).toBe('/reference/scales#Axis.domain');
   const types = Object.values(shown).flatMap(entries => entries.flatMap(e => e.lines.map(l => l.type)));
   expect(types.filter(t => /^\w+\['\w+'\]$/.test(t))).toEqual([]);

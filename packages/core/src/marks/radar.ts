@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import { scale } from '../scale.js';
 import { numberText } from '../text.js';
 import type { Col, Label, Mark, View } from '../types.js';
@@ -118,6 +119,7 @@ export function radar(o: RadarOptions): Mark[] {
       }
       return {
         labels: r && n ? labels : [],
+        annotate,
         paint(k) {
           ctx.globalAlpha = k;
           ctx.strokeStyle = view.theme.grid;

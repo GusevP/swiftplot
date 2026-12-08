@@ -38,7 +38,17 @@ import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { said } from '../../core/test/keyboard.js';
 import { bind } from '../src/bind.js';
-import { BarChart, ComboChart, LineChart, PieChart, Plot, ScatterChart } from '../src/index.js';
+import { mount as mountChart } from 'swiftplot/charts';
+import { CHARTS, SPECIMENS, answered, answers, spies } from '../../core/test/acceptance.js';
+import {
+  BarChart,
+  ComboChart,
+  LineChart,
+  PieChart,
+  Plot,
+  ScatterChart,
+  type PlotProps,
+} from '../src/index.js';
 import {
   act,
   callsWith,
@@ -1419,6 +1429,37 @@ test('a hit given to children names its row in data, counted with a row the char
   expect(r.el.querySelector('s')!.textContent).toBe('6');
 });
 
+test('onLayout taken away and given back reports the unchanged layout at once, each time, on Plot and an easy chart', () => {
+  const data = rows(() => 0.5);
+  const marks = dot();
+  for (const node of [
+    (own: object) => h(Plot, { ...plotted, marks, ...own }),
+    (own: object) => h(LineChart<Row[]>, { data, ...own }),
+  ]) {
+    const onLayout = vi.fn();
+    const r = mount(node({ onLayout }));
+    for (const own of [{}, { onLayout }, {}, { onLayout }]) r.rerender(node(own));
+    expect(onLayout).toHaveBeenCalledTimes(3);
+    expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
+  }
+});
+
+test('onHover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', () => {
+  const data = rows(() => 0.5);
+  const marks = dot();
+  for (const node of [
+    (own: object) => h(Plot, { ...plotted, marks, ...own }),
+    (own: object) => h(LineChart<Row[]>, { data, ...own }),
+  ]) {
+    const onHover = vi.fn();
+    const r = mount(node({ onHover }));
+    point(r.el, 103, 52);
+    for (const own of [{}, { onHover }, {}, { onHover }]) r.rerender(node(own));
+    expect(onHover).toHaveBeenCalledTimes(3);
+    expect(new Set(onHover.mock.calls.map(([h]) => JSON.stringify(h))).size).toBe(1);
+  }
+});
+
 test('with children the app still gets its own onLayout and onHover, the latest ones', () => {
   const [first, second] = [0, 1].map(() => ({ onLayout: vi.fn(), onHover: vi.fn() }));
   const marks = dot();
@@ -2072,3 +2113,26 @@ test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', (
 
 const labelsIn = (el: HTMLElement) =>
   [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
+
+const SPECIMEN_COMPONENTS = { line: LineChart, bar: BarChart, scatter: ScatterChart } as const;
+/** What the core draws and answers for these props: the chart function's, or mount()'s. */
+const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
+  answered((el, calls) => draw(el, { ...props, ...calls })).seen;
+
+test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spelled as on 0.12.0, draw and answer as the chart functions', () => {
+  for (const [kind, name, props] of SPECIMENS) {
+    const calls = spies();
+    const r = mount(h(SPECIMEN_COMPONENTS[kind] as FunctionComponent<object>, { ...props, ...calls }));
+    const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
+    expect(answers(r.el, calls), name).toEqual(answersOf(chart, props));
+  }
+});
+
+test('acceptance: Plot given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()', () => {
+  for (const [kind, name, props] of SPECIMENS) {
+    const spec = CHARTS[kind].spec(props as never);
+    const calls = spies();
+    const r = mount(h(Plot, { ...(spec as PlotProps), ...calls }));
+    expect(answers(r.el, calls), name).toEqual(answersOf(mountChart as never, spec));
+  }
+});

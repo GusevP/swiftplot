@@ -1,9 +1,10 @@
 import type { AnimateOptions } from '../features/animate.js';
 import type { BrushOptions } from '../features/brush.js';
+import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
+import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
-import type { LineOptions } from '../marks/line.js';
 import type { Nested } from '../marks/tree.js';
 import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
@@ -237,15 +238,15 @@ export type Base = {
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
   selected?: Options['selected'];
   /** Called for a click on the plot with what is within 20 px of it or a dot it is inside, or null, and the values there. */
-  onClick?: Options['onClick'];
+  onClick?: ClickReport;
   /** A pointer to show as if the user's were there, such as another chart's. */
   pointer?: Options['pointer'];
   /** Called as the user's pointer moves over the plot, and with null as it leaves; never for update(). */
-  onPointerChange?: Options['onPointerChange'];
+  onPointerChange?: PointerReport;
   /** Called with the chart's geometry after the first paint and whenever it changes, for drawing your own nodes over the chart. */
-  onLayout?: Options['onLayout'];
+  onLayout?: LayoutReport;
   /** Called as the user's pointer moves over the plot, in CSS pixels with what is within 20 px of it or a dot it is inside, and with null as it leaves. */
-  onHover?: Options['onHover'];
+  onHover?: HoverReport;
 };
 
 /** The props of a chart of a single mark, which takes no `focused`. */
@@ -334,7 +335,7 @@ export type Props<D> = { data?: D | null } & (0 extends 1 & D
 
 type Curve = {
   /** How the points are joined: straight, stepped or smooth. @default 'linear' */
-  curve?: LineOptions['curve'];
+  curve?: 'linear' | 'step' | 'smooth';
   /** Draws straight across a missing value instead of leaving a gap. @default false */
   join?: boolean;
 };

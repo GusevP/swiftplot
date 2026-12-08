@@ -1,12 +1,15 @@
+import { annotate } from '../labels.js';
 import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { follow } from '../features/follow.js';
 import { legend } from '../features/legend.js';
+import { onClick, onHover, onPointerChange } from '../features/onHover.js';
+import { onLayout } from '../features/onLayout.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { stepless, tickedAs } from '../scales/ticked.js';
+import { stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
@@ -121,6 +124,7 @@ const blank = (text: string, backdrop: boolean): Built => ({
   places: [],
   prepare: ({ left, top, width, height }) => ({
     labels: [{ x: left + width / 2, y: top + height / 2, text, priority: Infinity }],
+    annotate,
     paint() {},
   }),
 });
@@ -185,7 +189,7 @@ const withAxes =
       const a = options[at];
       if (list === undefined || !a) continue;
       if ('categories' in a) throw new Error(`${name}: ${k}.ticks applies to numbers and dates`);
-      if (k !== 'xAxis' && options.y2?.align === 'zero')
+      if (k !== 'xAxis' && options.y2?.align)
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
       stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
       const zone =
@@ -234,14 +238,15 @@ export const linear = (
   a: Formatted<Omit<YAxisProps, 'ticks'>> | undefined,
   name: string,
   own = false,
-): Axis =>
-  defined({
+): Axis => {
+  const axis = defined({
     domain: a?.domain ?? 'nice',
     ...titleFrom(a?.label, name, own),
-    step: a?.step,
     format: a?.format,
     fit: a?.fit,
   });
+  return a?.step === undefined ? axis : ticked(axis, { step: a.step });
+};
 
 /**
  * The zone of an easy chart's dates: a name, or `false` for the system's zone, read at each build; bars' date
@@ -303,11 +308,22 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
   };
   const b = build(p, context);
   refuse(p, b);
-  const passed = Object.fromEntries(
+  const {
+    onLayout: _,
+    onHover: _h,
+    onClick: _c,
+    onPointerChange: _p,
+    ...passed
+  } = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
   );
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
-  return defined({ ...b.options, theme: given, ...passed, use: b.use() }) as Options;
+  const use = b.use();
+  if (p.onLayout) use.push(onLayout(p.onLayout));
+  if (p.onHover) use.push(onHover(p.onHover));
+  if (p.onClick) use.push(onClick(p.onClick));
+  if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
+  return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 
 export type Kinds<D> = {

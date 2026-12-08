@@ -1,22 +1,23 @@
 import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
-import { copied, keep, sameData } from './equal.js';
-import { owns, position, presses, released, strayed } from './features/pointer.js';
+import { owns, presses } from './features/pointer.js';
 import { circleIn, turnAt, upTo } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
 import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
+import { clamp, same } from './shared.js';
 import { light, type Theme } from './theme.js';
 import type {
+  Aligning,
+  Annotate,
+  Arranger,
   Axis,
   Chart,
   Edge,
   Feature,
-  GlLayer,
   Hit,
-  Hover,
+  Hold,
   Internals,
-  Layout,
   Margin,
   Mark,
   Options,
@@ -24,11 +25,13 @@ import type {
   Prepared,
   Resolved,
   Room,
+  FitSide,
   Span,
   View,
+  Webgl,
+  YFit,
 } from './types.js';
 
-export const NEAREST_PX = 20;
 /** By handle and by root element, gives a chart's internals, repainted now unless quiet: false while it has no room to draw, undefined once destroyed. */
 export const captures = new WeakMap<Chart | Element, (quiet?: boolean) => Internals | false | undefined>();
 const RELEASES = ['pointermove', 'pointerup', 'pointercancel'] as const;
@@ -45,21 +48,6 @@ const LIGHT = new Set([
   'focused',
 ]);
 
-// ponytail: measured crossover is somewhere between 10k and 100k points; tune per device if it matters.
-const GL_FROM = 10_000;
-
-const same = (a: object, b: object) => {
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every(
-      k =>
-        Object.hasOwn(b, k) &&
-        Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
-    )
-  );
-};
-
 type Scaled = Resolved & { lines?: Resolved['ticks'] };
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
@@ -68,17 +56,6 @@ const groupOf = (k: Mark) => k.group;
 const isLit = (k: Mark, lit: Lit | null) => !!lit && !k.backdrop && lit[1](k) === lit[0];
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
 
-/** The edge of a hull with the largest f, which along a hull rises and then falls. */
-export const most = (cs: Edge[], f: (c: Edge) => number) => {
-  let lo = 0;
-  let hi = cs.length - 1;
-  while (lo < hi) {
-    const i = (lo + hi) >> 1;
-    if (f(cs[i]!) < f(cs[i + 1]!)) lo = i + 1;
-    else hi = i;
-  }
-  return cs[lo];
-};
 type YKey = 'y' | 'y2';
 type Key = 'x' | YKey;
 type Window = { x?: Span; y?: Span; y2?: Span };
@@ -89,74 +66,35 @@ const titleOf = (o: Options, which: Key) => {
 };
 const sameAxis = (a: Axis, b: Axis) =>
   same({ ...a, domain: String(a.domain) }, { ...b, domain: String(b.domain) });
-const within = (want: Span | undefined, [lo, hi]: Span, least = (hi - lo) * 1e-6): Span | undefined => {
-  if (!want) return undefined;
-  let [a, b] = want;
-  if (!(a <= b) || !Number.isFinite(a) || !Number.isFinite(b)) return undefined;
-  const w = Math.max(b - a, least);
-  if (w >= hi - lo) return [lo, hi];
-  const narrow = b - a < least;
-  if (narrow) a = (a + b) / 2 - w / 2;
-  const s: Span = !(a >= lo) ? [lo, lo + w] : a + w > hi ? [hi - w, hi] : narrow ? [a, a + w] : [a, b];
-  // Far from zero the floor can be below one float step, so the edges round together.
-  const step = Math.max(-lo, hi) * Number.EPSILON * 4;
-  return s[0] < s[1] || least >= step ? s : within(want, [lo, hi], step);
-};
-const share = ([lo, hi]: Span) => -lo / (hi - lo);
-const towards = ([lo, hi]: Span, f: number): Span => {
-  const r = f / (1 - f);
-  return -lo < r * hi ? [-r * hi, hi] : [lo, -lo / r];
-};
-/** Both spans widened to take in zero at one height, or undefined where that would move an end in `fixed`. */
-const zeroed = (y: Span, y2: Span, fixed: [boolean, boolean][], lead = 0): [Span, Span] | undefined => {
-  // A reversed span is negated, which keeps zero and its height, so the rest works on ascending spans.
-  const turned = [y, y2].map(([lo, hi]) => lo > hi);
-  const turn = (s: Span, i: number): Span => (turned[i] ? [-s[0], -s[1]] : s);
-  const given = [y, y2].map(turn);
-  const pair = given.map(([lo, hi]): Span => [Math.min(lo, 0), Math.max(hi, 0)]) as [Span, Span];
-  const [fy, f2] = pair.map(share) as [number, number];
-  const inside = (f: number) => f > 0 && f < 1;
-  const [first, then] = lead ? [f2, fy] : [fy, f2];
-  const t = inside(first) ? first : inside(then) ? then : 0.5;
-  const out =
-    fy === f2 ? pair : (pair.map((s, i) => ((i ? f2 : fy) === t ? s : towards(s, t))) as [Span, Span]);
-  const moved = out.some((s, i) => s.some((v, end) => v !== given[i]![end] && fixed[i]![end]));
-  return moved ? undefined : (out.map(turn) as [Span, Span]);
-};
-const ends = (domain: Axis['domain']): [boolean, boolean] =>
-  typeof domain === 'string'
-    ? [false, false]
-    : [typeof domain[0] === 'number', typeof domain[1] === 'number'];
-const linearOnly = (o: Options) => {
-  if (o.y2?.align !== 'zero' || bare(o)) return;
-  for (const k of ['y', 'y2'] as const)
-    if (o[k]?.scale && o[k].scale !== bareScale)
-      throw new Error(`y2.align 'zero' needs a linear ${k}, not log(), time() or band()`);
-};
 export const gridChecked = (grid: Options['grid']) => {
   if (typeof grid === 'string' && !['x', 'y', 'both'].includes(grid))
     throw new Error("grid takes true, false, 'x', 'y' or 'both'");
   return grid;
 };
-const checked = (o: Options) => {
+const checked = (o: Options, hidden = o.hidden) => {
+  for (const k of ['onLayout', 'onHover', 'onClick', 'onPointerChange'])
+    if ((o as Record<string, unknown>)[k]) throw new Error(`plot: ${k} is a feature: use: [${k}(cb)]`);
+  for (const k of o.marks) {
+    if (k.arrange && !k.arrange.arranger) throw new Error('Mark.arrange needs arranger');
+    if (k.gl && !k.gl.webgl && !hidden?.includes(k.group ?? k.label!)) throw new Error('Mark.gl needs webgl');
+  }
   numberText(o.locale);
   if (!(Math.abs(o.x?.rotate ?? 0) <= 90)) throw new Error('rotate takes -90 to 90');
   gridChecked(o.grid);
-  linearOnly(o);
+  const align = o.y2?.align;
+  if (align && !align.check)
+    throw new Error(`plot: y2.align '${align as unknown as string}' is the sharedZero import`);
   if (bare(o)) return;
+  align?.check(o);
   for (const k of ['x', 'y', 'y2'] as const) {
     const a = o[k];
+    if (a && !a.scale && (a as { step?: number }).step !== undefined)
+      throw new Error('plot: step is ticked(axis, { step })');
     // The scale itself names a domain it cannot take; asked here, update() fails before it commits anything.
     if (a?.scale && a.scale !== bareScale && typeof a.domain !== 'string' && !fixed(a.domain))
       a.scale(a, () => [0, 1]);
   }
 };
-export const clamp = (want: Span | undefined, [p, q]: Span): Span | undefined => {
-  if (p <= q) return within(want, [p, q]);
-  const s = within(want && [Math.min(...want), Math.max(...want)], [q, p]);
-  return s && [s[1], s[0]];
-};
-
 /**
  * Draws the marks into `el` on the axes given, with the features in `use`, and returns the chart to update or destroy.
  * @param el The element the chart fills.
@@ -170,7 +108,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     let s: Resolved;
     if (a.scale) s = a.scale(a, of, room, number, o.locale);
     else {
-      const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, { step: a.step, format });
+      const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, format);
       s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
     }
     // Compact, a hidden axis loses its text and tick marks, not a grid the app gives.
@@ -192,9 +130,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const added = () => {
     if (asking) return;
     asking = true;
-    void Promise.resolve().then(() => {
+    queueMicrotask(() => {
       asking = false;
-      if ((doc.fonts as FontFaceSet | undefined)?.status === 'loading') reloaded();
+      reloaded();
     });
   };
   let font = fontOf(doc, '', 12, false, added);
@@ -219,9 +157,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const axes = layer('div', 'inset:0');
   canvas.setAttribute('role', 'img');
   axes.ariaHidden = 'true';
-  let glCanvas: HTMLCanvasElement | undefined;
-  let gl: GlLayer | null | undefined;
-  let makeGl: NonNullable<Mark['gl']>['layer'] | undefined;
+  let layered: ReturnType<Webgl> | undefined;
 
   let W = -1;
   let H = -1;
@@ -233,67 +169,28 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return of.size === to.size && [...of].every(id => to.has(id));
   };
   let hiddenIds = [...(o.hidden ?? [])];
-  type Laid = Map<string, { members: Mark[]; drawn: Mark[] }>;
-  // What arranged marks are drawn as, kept while the shown members of their key stay the same.
-  let laid: Laid = new Map();
-  let declared = new Map<Mark, Mark>();
-  const arrange = (shown: readonly Mark[], kept: Laid = new Map()) => {
-    const next: Laid = new Map();
-    for (const k of shown) {
-      if (!k.arrange) continue;
-      const g = next.get(k.arrange.key);
-      if (g) g.members.push(k);
-      else next.set(k.arrange.key, { members: [k], drawn: [] });
-    }
-    for (const [key, g] of next) {
-      const was = kept.get(key);
-      g.drawn =
-        was && was.members.length === g.members.length && was.members.every((k, i) => k === g.members[i])
-          ? was.drawn
-          : g.members[0]!.arrange!.lay(g.members);
-    }
-    const taken = new Map<string, number>();
-    const list = shown.map(k => {
-      const g = k.arrange && next.get(k.arrange.key);
-      if (!g) return k;
-      const i = taken.get(k.arrange!.key) ?? 0;
-      taken.set(k.arrange!.key, i + 1);
-      return g.drawn[i]!;
-    });
-    return { list, next };
-  };
+  let arranged: ReturnType<Arranger> | undefined;
   const showing = () => {
     const hidden = new Set(hiddenIds);
     const shown = hidden.size ? marks.filter(k => !hidden.has(idOf(k)!)) : marks;
-    const { list, next } = arrange(shown, laid);
+    arranged ??= marks.find(k => k.arrange)?.arrange!.arranger();
     let relaid = false;
-    const drawn = new Set([...next.values()].flatMap(g => g.drawn));
-    for (const [key, g] of laid) {
-      const now = next.get(key);
-      g.drawn.forEach((d, i) => {
-        if (drawn.has(d)) return;
-        relaid = true;
-        drop(d);
-        // The mark that now draws the same member, or the member its update replaced, moves from this one.
-        const member = g.members[i]!;
-        let nth = g.members.slice(0, i).filter(k => k === member).length;
-        const j =
-          now?.members.findIndex(k => (k === member || replaced.get(k) === member) && nth-- === 0) ?? -1;
-        const to = j < 0 ? undefined : now!.drawn[j]!;
-        if (!to) return;
-        replaced.set(to, d);
-        if (focusedRow?.mark === d) focusedRow = { ...focusedRow, mark: to };
-      });
-    }
-    laid = next;
-    declared = new Map([...next.values()].flatMap(g => g.drawn.map((d, i) => [d, g.members[i]!])));
-    visible = list;
+    visible =
+      arranged?.show(
+        shown,
+        replaced,
+        (d, to) => {
+          relaid = true;
+          drop(d);
+          if (to && focusedRow?.mark === d) focusedRow = { ...focusedRow, mark: to };
+        },
+        marks,
+      ) ?? shown;
     return relaid;
   };
   let visible: Mark[] = [];
   // Every arranged mark laid out with none hidden, for an axis that fits them all.
-  let everyLaid: Mark[] | undefined;
-  const every = () => (everyLaid ??= marks.some(k => k.arrange) ? arrange(marks, laid).list : marks);
+  const every = () => arranged?.all(marks) ?? marks;
   const reshow = () => {
     const relaid = showing();
     delete extents.x;
@@ -316,8 +213,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let cache = new Map<Mark, { p: Prepared; gl: boolean }>();
   let flat: [Mark, Prepared][] = [];
   let onGl: [Mark, Prepared][] = [];
-  // What holds buffers on the layer: a mark keeps them while hidden or moved to the canvas, until released.
-  const placed = new Set<Mark>();
   let focused: string | null = null;
   let m: Margin = { top: 0, right: 0, bottom: 0, left: 0 };
   let above: Parameters<Internals['reserve']>[0] | undefined;
@@ -333,9 +228,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     // Before any release: finishing a move may still need what release() frees.
     settle();
     cache.delete(k);
-    k.release?.(gl ?? null);
-    placed.delete(k);
+    free(k);
   };
+  const free = (k: Mark) => (layered ? layered.release(k) : k.release?.(null));
   let drawable = false;
 
   const fit = (c: HTMLCanvasElement) => {
@@ -357,7 +252,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     W = w;
     H = h;
     fit(canvas);
-    if (glCanvas) fit(glCanvas);
+    layered?.fit();
     return true;
   };
 
@@ -413,148 +308,17 @@ export function plot(el: HTMLElement, options: Options): Chart {
       .filter(turn => turn < t);
     return [[cx, cy], ray(0), ...passed.map(ray), ray(t)];
   };
-  const inside = (shape: [number, number][], x: number, y: number) => {
-    let within = false;
-    for (let i = 0, j = shape.length - 1; i < shape.length; j = i++) {
-      const [[xi, yi], [xj, yj]] = [shape[i]!, shape[j]!];
-      if (yi > y !== yj > y && x < xi + ((xj - xi) * (y - yi)) / (yj - yi)) within = !within;
-    }
-    return within;
-  };
-  const cross = (a: number[], b: number[], c: number[], d: number[]) => {
-    const side = (p: number[], q: number[], r: number[]) =>
-      Math.sign((q[0]! - p[0]!) * (r[1]! - p[1]!) - (q[1]! - p[1]!) * (r[0]! - p[0]!));
-    return side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
-  };
-  // The whole of a box is uncovered when its corners are and no edge of the outline cuts through
-  // it; the corners alone miss a wedge still to come that passes between them. The box is taken a
-  // little smaller, so that one touching the edge of the plot counts as inside it.
-  const uncovered = (shape: [number, number][], k: { l: number; t: number; r: number; b: number }) => {
-    const [l, t, r, b] = [k.l + 0.5, k.t + 0.5, k.r - 0.5, k.b - 0.5];
-    const corners = [
-      [l, t],
-      [r, t],
-      [r, b],
-      [l, b],
-    ];
-    return (
-      corners.every(([x, y]) => inside(shape, x!, y!)) &&
-      !shape.some((p, i) =>
-        corners.some((q, j) => cross(p, shape[(i + 1) % shape.length]!, q, corners[(j + 1) % 4]!)),
-      )
-    );
-  };
-
-  // The marks' labels, as DOM in a layer made when the first one is asked for.
-  type Box = {
-    l: number;
-    t: number;
-    r: number;
-    b: number;
-    text: string;
-    scale: number;
-    color?: string;
-    font?: string;
-    leader?: number[];
-    muted?: string;
-  };
-  let notes: HTMLDivElement | undefined;
-  let noted = '[]';
-  let boxes: (Box & { el: HTMLElement; lines?: HTMLElement[] })[] = [];
-  // The labels the boxes are of, whose colour a paint() may change; where they sit changes only in prepare().
-  let inks: { color?: string }[] = [];
-  const reink = () =>
-    boxes.forEach((k, i) => {
-      const c = color(inks[i]!.color);
-      if (c !== k.color) k.el.style.color = (k.color = c) ?? '';
-    });
+  let notes: ReturnType<Annotate> | undefined;
   const annotate = () => {
     // In the order of the marks, whichever layer each is drawn on: that order settles a tie.
-    const wanted = [...new Set(visible)].flatMap(k => cache.get(k)?.p.labels ?? []);
-    const kept: Box[] = [];
-    const from: typeof inks = [];
-    for (const label of wanted.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-      const { text, scale = 1 } = label;
-      const [x, y, w] = [
-        label.x / dpr,
-        label.y / dpr,
-        (label.font ? font.in(label.font) : font).width(text) * scale,
-      ];
-      const half = (8 * font.size * scale) / 12;
-      const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
-      const box = {
-        l,
-        t: y - half,
-        r: l + w,
-        b: y + half,
-        text,
-        scale,
-        color: color(label.color),
-        font: label.font,
-        ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme().muted) }),
-      };
-      if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
-      if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
-      kept.push(box);
-      from.push(label);
-    }
-    inks = from;
-    const key = JSON.stringify(kept);
-    if (key === noted) return;
-    noted = key;
-    boxes = kept.map(k => {
-      const el = doc.createElement('div');
-      el.textContent = k.text;
-      el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
-      if (k.color) el.style.color = k.color;
-      if (k.font) el.style.fontFamily = k.font;
-      if (!k.leader) return { ...k, el };
-      const lines = [];
-      for (let j = 2; j < k.leader.length; j += 2) {
-        const [x1, y1, x2, y2] = k.leader.slice(j - 2, j + 2) as [number, number, number, number];
-        const line = doc.createElement('div');
-        const long = Math.hypot(x2 - x1, y2 - y1);
-        line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px solid ${k.muted};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
-        lines.push(line);
-      }
-      return { ...k, el, lines };
-    });
-    notes ??= layer('div', `inset:0;color:${theme().text}`);
-    notes.replaceChildren(...boxes.flatMap(k => [...(k.lines ?? []), k.el]));
-    uncover();
-  };
-
-  // The marks' rules, as DOM between the canvases and the axis text, in a layer made when the first one is asked for.
-  let lines: HTMLDivElement | undefined;
-  let ruled = '[]';
-  const rule = () => {
-    const { left, top, width, height } = view;
-    const wanted = [...new Set(visible)]
-      .flatMap(k => cache.get(k)?.p.rules ?? [])
-      .map(r => ({ ...r, color: color(r.color) }));
-    const key = JSON.stringify(wanted.length ? [wanted, left, top, width, height] : []);
-    if (key === ruled) return;
-    ruled = key;
-    if (!lines) {
-      axes.before((lines = layer('div', 'inset:0')));
-      clipped = '';
-    }
-    lines.replaceChildren(
-      ...wanted.map(r => {
-        const e = doc.createElement('div');
-        const w = Number(r.width) / dpr;
-        const along = (at: number, lo: number, size: number) =>
-          Math.min(Math.max(Math.round(at - r.width / 2) / dpr, lo / dpr), (lo + size) / dpr - w);
-        e.style.cssText =
-          r.y === undefined
-            ? `position:absolute;top:${top / dpr}px;height:${height / dpr}px;width:0;left:${along(r.x!, left, width)}px`
-            : `position:absolute;left:${left / dpr}px;width:${width / dpr}px;height:0;top:${along(r.y, top, height)}px`;
-        const side = r.y === undefined ? 'Left' : 'Top';
-        e.style[`border${side}Width`] = `${w}px`;
-        e.style[`border${side}Style`] = r.dashed ? 'dashed' : 'solid';
-        e.style[`border${side}Color`] = r.color;
-        return e;
-      }),
+    const ps = [...new Set(visible)].flatMap(k => cache.get(k)?.p ?? []).filter(p => p.labels || p.rules);
+    if (ps.some(p => !p.annotate)) throw new Error('Prepared.labels and rules need annotate');
+    notes = (notes ?? ps[0]?.annotate!(layer, axes, color, circle))?.write(
+      ps.flatMap(p => p.labels ?? []),
+      ps.flatMap(p => p.rules ?? []),
+      view,
+      W,
+      H,
     );
     uncover();
   };
@@ -563,33 +327,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
   // calls this with no argument, which must undo neither.
   let shown = 1;
   let faded = 1;
-  let clipped = '';
   const uncover = (reveal = shown, opacity = faded) => {
     [shown, faded] = [reveal, opacity];
     const shape = reveal < 1 ? revealed(reveal) : undefined;
-    if (notes) {
-      notes.style.opacity = opacity === 1 ? '' : String(opacity);
-      // A label shows once the whole of its box is uncovered and the sweep has passed the rim end of its
-      // leader, so it never names what is not there yet. The rim is taken by its turn, as a point on the
-      // plot's edge would never count as inside the outline.
-      const { cx, cy } = circle();
-      for (const k of boxes) {
-        const [x = cx, y = cy] = k.leader ?? [];
-        k.el.style.visibility =
-          !shape || (uncovered(shape, k) && (!k.leader || turnAt(x - cx, y - cy) < reveal)) ? '' : 'hidden';
-        for (const line of k.lines ?? []) line.style.visibility = k.el.style.visibility;
-      }
-    }
-    if (!glCanvas && !lines) return;
     const css = shape
       ? `polygon(${shape.map(([x, y]) => `${x}px ${y}px`).join()})`
       : `inset(${[m.top, m.right, m.bottom, m.left].map(side => `${Math.max(side - overhang(), 0)}px`).join(' ')})`;
-    for (const e of [glCanvas, lines]) {
-      if (!e) continue;
-      if (css !== clipped) e.style.clipPath = css;
-      e.style.opacity = opacity === 1 ? '' : String(opacity);
-    }
-    clipped = css;
+    notes?.uncover(shape, reveal, opacity, css);
+    layered?.uncover(shape, reveal, opacity, css);
   };
 
   // A column set is scanned at most once per list of marks, and only if its axis asks.
@@ -597,16 +342,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
   // With every series hidden an axis keeps the extent it last had.
   const last: Partial<Record<Key, Span>> = {};
   const limits: Record<Key, Span> = { x: [0, 1], y: [0, 1], y2: [0, 1] };
-  // The y spans before zero is aligned, shown whole beside a y or y2 window of its own.
-  let plain: Record<YKey, Span> = { y: [0, 1], y2: [0, 1] };
   const wholes = {} as { x: Resolved; y: Resolved; y2?: Resolved };
   // A proposal's scan is kept for the display of the same window that follows it.
   let scanned: Partial<Record<YKey, { key: string; span: Span | undefined }>> = {};
   // Per y axis: whether it is fitted to the x window, what it fits when it is, and the last fit that found a mark.
-  const fits: Record<
-    YKey,
-    { fitted: boolean; given?: boolean; fit?: { of: () => Span; room: Room }; last?: Span }
-  > = {
+  const fits: Record<YKey, YFit> = {
     y: { fitted: false },
     y2: { fitted: false },
   };
@@ -735,27 +475,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ts.filter(t => t.value >= Math.min(...w) && t.value <= Math.max(...w));
     return { lo: w[0], hi: w[1], ticks: inside(ticks), ...(lines && { lines: inside(lines) }) };
   };
-  const zeroAligned = (
-    y: Span,
-    y2: Span,
-    room: Room,
-    given: (boolean | undefined)[] = [],
-  ): [Resolved, Resolved] | undefined => {
-    const both = zeroed(
-      y,
-      y2,
-      (['y', 'y2'] as const).map((k, i): [boolean, boolean] =>
-        given[i] ? [true, true] : ends(axisOf(o, k).domain),
-      ),
-      given[1] && !given[0] ? 1 : 0,
-    );
-    return (
-      both &&
-      ((['y', 'y2'] as const).map((k, i) =>
-        resolve({ ...axisOf(o, k), domain: both[i]! }, extentOf(k), room),
-      ) as [Resolved, Resolved])
-    );
-  };
+  const aligning: Aligning = { axis: k => axisOf(o, k), resolve, extentOf, fitted, fits, wholes };
   // Before the first layout the room is judged from the margins as given; after it, from the real
   // ones, which is what catches a legend or a wide label taking the room away.
   const rescale = (laidOut: boolean) => {
@@ -767,29 +487,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
       : [W - (g.left ?? 44) - (g.right ?? (has2() ? 44 : 16)), H - (g.top ?? 12) - bottom];
     xs = fitted('x', { length: w, horizontal: true, slot: (22 * k) / turn()[1], font });
     const room = { length: h, horizontal: false, font };
-    if (!has2() || o.y2?.align !== 'zero') {
+    if (!has2() || !o.y2!.align) {
       ys = fitted('y', room);
       ys2 = has2() ? fitted('y2', room) : undefined;
       return;
     }
-    const of = { y: extentOf('y'), y2: extentOf('y2') };
-    const align = (a: Resolved, b: Resolved) => zeroAligned([a.lo, a.hi], [b.lo, b.hi], room) ?? [a, b];
-    const raw = { y: resolve(axisOf(o, 'y'), of.y, room), y2: resolve(axisOf(o, 'y2'), of.y2, room) };
-    const [y, y2] = align(raw.y, raw.y2);
-    ys = fitted('y', room, of.y, y);
-    ys2 = fitted('y2', room, of.y2, y2);
-    plain = { y: [raw.y.lo, raw.y.hi], y2: [raw.y2.lo, raw.y2.hi] };
-    const own = (k: YKey, s: Resolved) => !fits[k].fitted && s !== wholes[k];
-    if (own('y', ys) || own('y2', ys2)) {
-      if (!fits.y.given && ys === wholes.y) ys = raw.y;
-      if (!fits.y2.given && ys2 === wholes.y2) ys2 = raw.y2;
-    } else if (ys !== wholes.y || ys2 !== wholes.y2) {
-      // An axis shown whole holds still, so the span onViewChange reports for it reads back unchanged.
-      const held = [fits.y.given || ys === wholes.y, fits.y2.given || ys2 === wholes.y2];
-      const [y, y2] = zeroAligned([ys.lo, ys.hi], [ys2!.lo, ys2!.hi], room, held) ?? [ys, ys2];
-      if (!held[0]) ys = y;
-      if (!held[1]) ys2 = y2;
-    }
+    [ys, ys2] = o.y2!.align.scale(aligning, room) as [Scaled, Scaled];
   };
 
   // The theme last taken, kept from later writes in place.
@@ -833,14 +536,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     return (s.oy - v * s.ky) / dpr;
   };
 
-  // The dots' reach on x and on y, from the whole domain so that it holds still under a window.
-  let reaches: [unknown[], Edge[][][]] = [[], []];
-  const reached = () => {
-    const key = [visible, o.frame, ...[wholes.x, wholes.y, ys2 && wholes.y2].flatMap(w => [w?.lo, w?.hi])];
-    if (key.every((v, i) => v === reaches[0][i])) return reaches[1];
-    const hulls = visible.flatMap(k => (k.reach && !bare(o) ? [k.reach(wholes.x, wholes[onAxis(k)]!)] : []));
-    return (reaches = [key, [0, 1, 2, 3].map(i => hulls.map(h => h[i]!))])[1];
-  };
   const layout = () => {
     const [xLabel, yLabel] = [titleOf(o, 'x'), titleOf(o, 'y')];
     const [deg, sin, cos] = turn();
@@ -907,51 +602,44 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const q = (1 - b.u) * w - b.half;
       return [(a.u * q - b.u * p) / (a.u - b.u), ((1 - a.u) * q - (1 - b.u) * p) / (a.u - b.u)];
     };
-    // Dots bind as labels do, on both axes. A pass that binds one may cut another, so the passes repeat while a
-    // margin moves; what dots add stops at half the plot the other margins leave, which keeps a plot to draw.
-    const hold = (
-      w: number,
-      g: Span,
-      free: boolean[],
-      lows: Edge[][],
-      highs: Edge[][],
-      ls: Edge[] = [],
-      rs: Edge[] = [],
-    ): Span => {
+    const hold: Hold = (w, g, free, low, high, more) => {
       const [a0, b0] = g;
-      const pick = (cs: Edge[], hulls: Edge[][], f: (c: Edge) => number) =>
-        worst([...cs, ...hulls.flatMap(h => most(h, f) ?? [])], f);
+      const pick = (cs: Edge[], side: number, f: (c: Edge) => number) =>
+        worst([...cs, ...(more?.(side, f) ?? [])], f);
       // Dots up to Number.MAX_VALUE wide would overflow the sums below to Infinity and then NaN.
       const fit = (v: number) => Math.min(Math.max(v, -1e300), 1e300);
-      for (let pass = 0, was = ''; pass < (lows.length ? 8 : 1) && g.join() !== was; pass++) {
-        was = g.join();
-        let a = pick(ls, lows, c => leftOf(c, g[1], w));
-        if (free[0] && a) g[0] = fit(Math.max(g[0], leftOf(a, g[1], w)));
-        const b = pick(rs, highs, c => rightOf(c, g[0], w));
-        if (!free[1] || !b || b.u <= 0) continue;
+      let a = pick(low, 0, c => leftOf(c, g[1], w));
+      if (free[0] && a) g[0] = fit(Math.max(g[0], leftOf(a, g[1], w)));
+      const b = pick(high, 1, c => rightOf(c, g[0], w));
+      if (free[1] && b && b.u > 0) {
         g[1] = fit(Math.max(g[1], rightOf(b, g[0], w)));
-        a = pick(ls, lows, c => leftOf(c, g[1], w));
+        a = pick(low, 0, c => leftOf(c, g[1], w));
         if (free[0] && a && a.u < b.u && leftOf(a, g[1], w) > g[0]) g = both(a, b, w).map(fit) as Span;
       }
-      g = [Math.max(g[0], a0), Math.max(g[1], b0)];
-      const grown = g[0] - a0 + g[1] - b0;
-      const room = lows.length ? Math.max(0, w - a0 - b0) / 2 : Infinity;
-      return grown > room ? [a0 + room * ((g[0] - a0) / grown), b0 + room * ((g[1] - b0) / grown)] : g;
+      return [Math.max(g[0], a0), Math.max(g[1], b0)];
     };
     const ls = edges(deg ? wx.ticks : wx.ticks.slice(0, 1), -1);
     const rs = edges(deg ? wx.ticks : wx.ticks.slice(-1), 1);
     const free = [given.left === undefined, given.right === undefined];
-    const [xl, xh, yl, yh] = reached();
-    [m.left, m.right] = hold(W, hold(W, [m.left, m.right], free, [], [], ls, rs), free, xl!, xh!, ls, rs);
+    // From the whole domain, so that it holds still under a window.
+    const reach = bare(o)
+      ? []
+      : visible.flatMap(k => (k.reach ? [k.reach(wholes.x, wholes[onAxis(k)]!)] : []));
+    if (reach.some(r => !r.solve)) throw new Error('Mark.reach gives { edges, solve }');
+    const solve = reach[0]?.solve;
+    const lx = hold(W, [m.left, m.right], free, ls, rs);
+    [m.left, m.right] = solve ? solve(hold, reach, 0, W, lx, free, ls, rs) : hold(W, lx, free, ls, rs);
     if (given.top === undefined) m.top += visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0) * s;
     m.top += above?.(m.left, W - m.left - m.right) ?? 0;
-    [m.bottom, m.top] = hold(
-      H,
-      [m.bottom, m.top],
-      [given.bottom === undefined, given.top === undefined],
-      yl!,
-      yh!,
-    );
+    if (solve)
+      [m.bottom, m.top] = solve(
+        hold,
+        reach,
+        1,
+        H,
+        [m.bottom, m.top],
+        [given.bottom === undefined, given.top === undefined],
+      );
     const left = m.left * dpr;
     const top = m.top * dpr;
     const width = (W - m.left - m.right) * dpr;
@@ -978,7 +666,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const ky2 = ys2 ? height / (ys2.hi - ys2.lo) : ky;
     view2 = ys2 ? { ...view, ky: ky2, oy: top + height + ys2.lo * ky2 } : view;
     axes.style.color = theme().text;
-    if (notes) notes.style.color = theme().text;
     uncover();
 
     const key = JSON.stringify([
@@ -1062,63 +749,18 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ].join();
   };
 
-  // The browser takes a context away when too many are open, so a lost layer gives its marks back to the canvas.
-  const dropLost = () => {
-    if (!gl?.gl.isContextLost()) return false;
-    for (const k of placed) k.release?.(gl);
-    placed.clear();
-    gl.destroy();
-    gl = null;
-    return true;
-  };
-  const onLost = () => {
-    if (dropLost() && drawable) {
-      prepare(false);
-      paint('size');
-    }
-  };
-
   const prepare = (viewChanged: boolean) => {
-    // A backdrop stays on the canvas: the WebGL layer is dimmed as one when a group is focused.
-    const make = makeGl ?? visible.find(k => k.gl && !k.backdrop)?.gl?.layer;
-    const on = visible.map(k => !!k.gl && !k.backdrop && k.gl.layer === make);
-    // The layer lies over the canvas, so a mark that belongs under those after it stays on the
-    // canvas unless they are all on the layer too. A backdrop is painted under both.
-    for (let at = visible.length - 1, clear = true; at >= 0; at--) {
-      if (visible[at]!.backdrop) continue;
-      if (visible[at]!.gl?.under && !clear) on[at] = false;
-      clear &&= on[at]!;
-    }
-    const layered = new Map<Mark, boolean>();
-    visible.forEach((k, i) => layered.has(k) || layered.set(k, on[i]!));
-    const onLayer = (k: Mark) => layered.get(k)!;
-    // ponytail: WebGL positions are 32-bit, a pixel off past ~4096x, so deeper zoom draws on the
-    // canvas; 64-bit positions in the shader (a high and a low float) would lift this ceiling.
-    const scales: [Resolved, Resolved][] = [
-      [xs, wholes.x],
-      [ys, wholes.y],
-    ];
-    if (ys2) scales.push([ys2, wholes.y2!]);
-    const deep = scales.some(([s, whole]) => (whole.hi - whole.lo) / (s.hi - s.lo) > 4096);
-    // Each mark fills its own share of the threshold, so a mark may ask for the layer sooner or later.
-    let useGl =
-      !deep &&
-      ctx !== blank &&
-      visible.reduce((sum, k) => sum + (onLayer(k) ? k.points / (k.gl!.from ?? GL_FROM) : 0), 0) >= 1;
-    if (useGl && gl === undefined) {
-      makeGl = make!;
-      glCanvas = layer('canvas', 'left:0;top:0');
-      glCanvas.ariaHidden = 'true';
-      canvas.after(glCanvas);
-      fit(glCanvas);
-      clipped = '';
-      uncover();
-      gl = makeGl(glCanvas);
-      glCanvas.addEventListener('webglcontextlost', onLost);
-    }
-    dropLost();
-    useGl &&= !!gl;
-    if (glCanvas) glCanvas.style.display = useGl ? '' : 'none';
+    if (ctx !== blank)
+      layered ??= visible
+        .find(k => k.gl && !k.backdrop)
+        ?.gl!.webgl(layer, canvas, fit, () => {
+          if (drawable) {
+            prepare(false);
+            paint('size');
+          }
+        });
+    const on = layered?.choose(visible, { x: xs, y: ys, y2: ys2 }, wholes);
+    layered = on && layered;
 
     const old = cache;
     cache = new Map();
@@ -1128,13 +770,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
     several = new Set(visible.map(k => k.group).filter(g => g !== undefined)).size > 1;
     let all = paired;
     for (const k of visible) {
-      const g = useGl && onLayer(k);
+      const g = !!on?.(k);
       let e = old.get(k);
       const changed = !e;
       if (!e || viewChanged || e.gl !== g) {
         const v = onAxis(k) === 'y2' ? view2 : view;
-        e = { p: g ? k.gl!.prepare(v, gl!) : k.prepare(v, replaced.get(k)), gl: g };
-        if (g) placed.add(k);
+        e = { p: g ? layered!.prepare(k, v) : k.prepare(v, replaced.get(k)), gl: g };
       }
       if (changed && e.p.morph && replaced.has(k)) morphs.push(e.p);
       else if (changed) all = false;
@@ -1146,7 +787,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     replaced.clear();
     paired = true;
     annotate();
-    rule();
   };
 
   const grid = () => {
@@ -1229,7 +869,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     grid();
     if (!reveal) return;
-    if (onGl.length && dropLost()) prepare(false);
+    if (onGl.length && layered!.drop()) prepare(false);
     // Each mark is cut to the plot area and its own overhang, so a bar beside a point keeps its edge.
     const cut = (k: Mark, draw: () => void) => {
       ctx.save();
@@ -1261,77 +901,25 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const rows = picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
     }
-    if (!onGl.length) return reink();
-    gl!.clear();
-    // What is to be dimmed is drawn first and faded as one, then what is focused goes on top.
-    for (const [k, p] of onGl) if (k !== only?.mark && !isLit(k, lit)) p.paint(1, undefined, others);
-    if (others !== 1) gl!.fade(dim);
-    for (const [k, p] of onGl) {
-      if (k === only?.mark) p.paint(1, only.row, dim);
-      else if (isLit(k, lit)) p.paint(1);
-    }
-    for (const [k, p] of onGl) {
-      const rows = picked?.get(k);
-      if (rows) pick(k, p, rows);
-    }
-    reink();
+    if (onGl.length) layered!.paint(onGl, others, dim, only, k => isLit(k, lit), picked, pick);
+    notes?.ink();
   };
 
   let painter: Painter | undefined;
   const paint = (why: Parameters<Painter>[1]) => (painter ? painter(render, why) : render());
 
-  // Nothing in it reads the chart later: what is captured are numbers and each axis's own conversions.
-  const snapshot = (): Layout => {
-    const frame = o.frame ?? 'axes';
-    const size = { width: W, height: H, margin: Object.freeze({ ...m }), frame };
-    if (frame === 'polar') return Object.freeze({ ...size, ...circle() });
-    if (bare(o)) return Object.freeze(size);
-    const side = (k: Key, { lo, hi, ticks }: Resolved, at: number, by: number) => {
-      const a = axisOf(o, k);
-      const [to, from, density] = [a.to?.bind(a), a.from?.bind(a), dpr];
-      const value = (v: number) => (from ? from(v, a) : v);
-      return {
-        px: (v: number) => (at + (to ? to(v, a) : v) * by) / density,
-        value: (px: number) => value((px * density - at) / by),
-        axis: Object.freeze({
-          domain: Object.freeze<Span>([value(lo), value(hi)]),
-          ticks: Object.freeze(ticks.map(t => Object.freeze({ value: value(t.value), label: t.label }))),
-        }),
-      };
-    };
-    const x = side('x', xs, view.ox, view.kx);
-    const y = side('y', ys, view.oy, -view.ky);
-    const y2 = ys2 && side('y2', ys2, view2.oy, -view2.ky);
-    const on = (axis?: YKey) => (axis === 'y2' && y2 ? y2 : y);
-    return Object.freeze({
-      ...size,
-      x: x.axis,
-      y: y.axis,
-      ...(y2 && { y2: y2.axis }),
-      xPx: x.px,
-      yPx: (v: number, axis?: YKey) => on(axis).px(v),
-      xValue: x.value,
-      yValue: (px: number, axis?: YKey) => on(axis).value(px),
-    });
-  };
   let destroyed = false;
-  let reported: readonly object[] | undefined;
-  const reportLayout = () => {
-    if (!o.onLayout) reported = undefined;
-    if (!o.onLayout || !drawable || destroyed) return;
-    const next = snapshot();
-    // A conversion may read any field of its axis, such as the base of a log(). Not its scale or format, which
-    // an app may give anew in each update: one made from onLayout would then report without end.
-    const rule = (a: Axis) => (a.to || a.from ? { ...a, domain: String(a.domain), scale: 0, format: 0 } : {});
-    const key = [[axesKey, JSON.stringify(next)], ...keys().map(k => rule(axisOf(o, k)))];
-    if (reported?.length === key.length && key.every((r, i) => same(r, reported![i]!))) return;
-    reported = key;
-    o.onLayout(next);
+  const capture = (quiet?: boolean) =>
+    destroyed ? undefined : drawable && (quiet || render(1, true), internals);
+  const reports: (() => void)[][] = [[], [], []];
+  const run = (phase: number) => {
+    for (const f of reports[phase]!) if (!destroyed) f();
   };
+  const aim = () => run(1);
   // It runs the app's code, so each caller calls it last: the app may update or destroy the chart from it.
   const report = () => {
-    reportLayout();
-    reportHover();
+    run(0);
+    run(2);
   };
 
   const refresh = (data: boolean, also?: 'size' | 'focus', restyled = false, asked = false) => {
@@ -1351,7 +939,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     root.style.visibility = drawable ? '' : 'hidden';
     // Growing back always changes the view, so marks replaced while hidden are prepared then.
     if (!drawable) {
-      reported = undefined;
       flat = [];
       onGl = [];
       cache.clear();
@@ -1445,6 +1032,28 @@ export function plot(el: HTMLElement, options: Options): Chart {
       adopt(e);
     },
     layer,
+    onReport(f, phase = 0) {
+      reports[phase]!.push(f);
+    },
+    laid: () =>
+      !destroyed &&
+      drawable && {
+        key: axesKey,
+        density: dpr,
+        ...(o.frame === 'polar' && { circle: circle() }),
+        axes: bare(o)
+          ? []
+          : keys().map(k => {
+              const v = k === 'y2' ? view2 : view;
+              return [
+                k,
+                axisOf(o, k),
+                k === 'x' ? xs : k === 'y' ? ys : ys2!,
+                k === 'x' ? v.ox : v.oy,
+                k === 'x' ? v.kx : -v.ky,
+              ];
+            }),
+      },
     onPaint(p) {
       painter = p;
     },
@@ -1464,9 +1073,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     marks: () => visible,
     listed: () => marks,
+    origin: k => arranged?.of(k) ?? k,
     hidden: () => hiddenIds,
     hide(ids) {
       if (sameIds(hiddenIds, ids)) return;
+      checked(o, ids);
       unshade();
       letGo();
       hiddenIds = [...ids];
@@ -1498,7 +1109,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const next = wanted(loose(linked(asked)));
       const x = clamp(next.x, limits.x) ?? limits.x;
       const isWhole = (s: Span, k: Key) => s[0] === limits[k][0] && s[1] === limits[k][1];
-      const side = (which: YKey): { span: Span; given?: boolean; own?: boolean; moved?: boolean } => {
+      const side = (which: YKey): FitSide => {
         const w = clamp(next[which], limits[which]);
         if (w) return { span: [...w], given: true, own: !isWhole(w, which) };
         const f = fits[which];
@@ -1514,17 +1125,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       const y = side('y');
       if (!ys2) return { x: [...x], y: y.span };
       const y2 = side('y2');
-      if (o.y2?.align === 'zero' && (y.own || y2.own)) {
-        const shown = (s: typeof y, k: YKey): Span => (s.given || s.moved ? s.span : [...plain[k]]);
-        return { x: [...x], y: shown(y, 'y'), y2: shown(y2, 'y2') };
-      }
-      const again =
-        o.y2?.align === 'zero' && (y.moved || y2.moved)
-          ? zeroAligned(y.span, y2.span, fits.y.fit!.room, [!y.moved, !y2.moved])
-          : undefined;
-      if (!again) return { x: [...x], y: y.span, y2: y2.span };
-      const [a, b] = again;
-      return { x: [...x], y: y.moved ? [a.lo, a.hi] : y.span, y2: y2.moved ? [b.lo, b.hi] : y2.span };
+      return { x: [...x], ...(o.y2!.align?.fit(aligning, y, y2) ?? { y: y.span, y2: y2.span }) };
     },
     propose(asked) {
       if (bare(o)) return false;
@@ -1557,7 +1158,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     sync() {
       sync();
-      reportHover();
+      run(2);
     },
     // Topmost first. The nearest hit within max wins, ties to the higher; short of one, the topmost shape or dot the pointer
     // is inside, but a dot gives way to a nearer-centred dot the pointer is inside below it unless a shape lies between.
@@ -1605,92 +1206,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
     focus,
   };
 
-  let pointed = false;
-  const tell = (p: { x: number; y: number; y2?: number } | null) => {
-    if (!p && !pointed) return;
-    pointed = !!p;
-    o.onPointerChange?.(p);
-  };
-  // Not the event itself, which loses its target after its dispatch inside a shadow tree, and not the target, which
-  // the app may take out of the overlay from under the pointer.
-  type Point = { clientX: number; clientY: number; own: boolean; direct: boolean };
-  let at: Point | undefined;
-  let under: ReturnType<typeof clicked>;
-  const aim = () => {
-    under = at && (o.onClick || o.onHover) ? clicked(at) : undefined;
-    root.style.cursor = o.onClick && at?.direct && under?.hit ? 'pointer' : '';
-  };
-  let hoverKey: readonly unknown[] = [];
-  let hoverMark: Mark | undefined;
-  let hoverRow: number | undefined;
-  let hoverData: ReturnType<typeof keep> | undefined;
-  // The values themselves against the mark last seen, and the copy for what was written into that mark's since.
-  const unchanged = (k: Mark) =>
-    k === hoverMark ||
-    (sameData(copied(k.options, hoverRow), hoverData?.data) && sameData(k.options, hoverMark?.options));
-  const reportHover = () => {
-    if (!o.onHover) {
-      hoverKey = [];
-      hoverMark = hoverData = undefined;
-    }
-    if (!o.onHover || destroyed) return;
-    // A press on a child holds the hover, but not over data that no longer has what it names.
-    if (internals.drag.child && at) {
-      const [, , type, id] = hoverKey;
-      const seen = marks.find((k, i) => k.type === type && (k.key ?? i) === id && unchanged(k));
-      if (seen) hoverMark = seen;
-      if (seen || !hoverMark) return;
-    }
-    let next: Hover | null = null;
-    const u = internals.keyed?.() ?? under;
-    if (u && drawable) {
-      const { px, py, hit } = u;
-      next = {
-        px,
-        py,
-        hit: hit && {
-          ...shaped(hit),
-          px: internals.xPx(hit.x),
-          py: internals.yPx(hit.y, onAxis(hit.mark)),
-        },
-      };
-    }
-    const h = next?.hit;
-    const k = h?.mark;
-    // Not the mark itself, which an app may make anew in each update: one made from onHover would report without end.
-    const key = next
-      ? [
-          next.px,
-          next.py,
-          k?.type,
-          k && (k.key ?? marks.indexOf(k)),
-          k?.label,
-          k?.color,
-          h?.row,
-          h?.px,
-          h?.py,
-          h?.x,
-          h?.y,
-          h?.value,
-          h?.color,
-          h?.distance,
-        ]
-      : [];
-    const repeated = same(hoverKey, key) && (!k || unchanged(k));
-    hoverMark = k;
-    if (repeated) return;
-    hoverRow = h?.row;
-    if (k && hoverData?.of === k.options) hoverData.to(hoverRow);
-    else hoverData = k && keep(k.options, hoverRow);
-    hoverKey = key;
-    o.onHover(next);
-  };
-  const pointOf = (e: MouseEvent): Point => ({
-    clientX: e.clientX,
-    clientY: e.clientY,
-    own: owns(internals, e.target),
-    direct: e.target === root,
-  });
   const pressed = () => overlay && presses.get(overlay);
   let tracking = false;
   const track = () => {
@@ -1724,58 +1239,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     p.held.set(e.pointerId, false);
     p.changed();
   };
-  // Apart from release(): an event on the document has lost a target inside a shadow tree.
-  const lifted = (e: PointerEvent) => {
-    if (released(internals, e)) point(e);
-  };
-  const point = (e: PointerEvent) => {
-    if (destroyed || internals.drag.child) return;
-    at = pointOf(e);
-    aim();
-    const { px, py, inside } = position(internals, e.clientX, e.clientY);
-    const over = at.own && inside && internals.frame() === 'axes';
-    tell(over && !internals.drag.active ? valuesAt(px, py) : null);
-    reportHover();
-  };
-  const valuesAt = (px: number, py: number) => ({
-    x: real('x', internals.xValue(px)),
-    y: real('y', internals.yValue(py)),
-    ...(ys2 && { y2: real('y2', internals.yValue(py, 'y2')) }),
-  });
-  const unpoint = () => {
-    at = undefined;
-    aim();
-    tell(null);
-    reportHover();
-  };
   // Capturing, so a child that stops its own events still holds its press; the release and the moves, too.
   root.addEventListener('pointerdown', press, true);
-  root.addEventListener('pointerleave', unpoint);
-  root.addEventListener('pointercancel', unpoint);
-
-  const clicked = (e: Point) => {
-    if (internals.drag.active || !e.own) return undefined;
-    const { px, py, inside } = position(internals, e.clientX, e.clientY);
-    if (!inside) return undefined;
-    return { px, py, hit: internals.hit(px, py, NEAREST_PX) };
-  };
-  const shaped = (hit: Hit & { mark: Mark }) => {
-    const on = onAxis(hit.mark);
-    return {
-      ...hit,
-      mark: declared.get(hit.mark) ?? hit.mark,
-      x: real('x', hit.x),
-      y: real(on, hit.y),
-      ...(hit.value !== undefined && { value: real(on, hit.value) }),
-    };
-  };
-  root.addEventListener('click', e => {
-    if (e.target !== root || strayed(internals, e)) return;
-    const c = o.onClick && clicked(pointOf(e));
-    if (!c) return;
-    const { px, py, hit } = c;
-    o.onClick!(hit && shaped(hit), valuesAt(px, py));
-  });
   showing();
   const features: ReturnType<Feature>[] = [];
   const sync = () => {
@@ -1799,7 +1264,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const redensify = () => {
     dpr = win.devicePixelRatio;
     fit(canvas);
-    if (glCanvas) fit(glCanvas);
+    layered?.fit();
     watch();
     letGo();
     if (refresh(false, 'size')) sync();
@@ -1809,16 +1274,18 @@ export function plot(el: HTMLElement, options: Options): Chart {
     density = win.matchMedia?.(`(resolution: ${dpr}dppx)`);
     density?.addEventListener('change', redensify, { once: true });
   };
-  // A web font still loading is measured as its fallback until then; ready is taken after a layout in a new font asked for it.
+  // A web font still loading is measured as its fallback until then. ready is read only while a face loads, as its getter lays the page out.
   const reloaded = () => {
     const was = font;
-    void (doc.fonts as FontFaceSet | undefined)?.ready.then(() => {
-      if (destroyed || font !== was || !font.remeasure()) return;
-      axesKey = '';
-      letGo();
-      if (refresh(false, 'size', true)) sync();
-      report();
-    });
+    const fonts = doc.fonts as FontFaceSet | undefined;
+    if (fonts?.status === 'loading')
+      void fonts.ready.then(() => {
+        if (destroyed || font !== was || !font.remeasure()) return;
+        axesKey = '';
+        letGo();
+        if (refresh(false, 'size', true)) sync();
+        report();
+      });
   };
   const teardown = () => {
     destroyed = true;
@@ -1834,21 +1301,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
     run(() => density?.removeEventListener('change', redensify));
     track();
     for (const f of features) run(() => f.destroy());
-    for (const k of new Set([...marks, ...declared.keys()])) run(() => k.release?.(gl ?? null));
-    run(() => glCanvas?.removeEventListener('webglcontextlost', onLost));
-    run(() => gl?.destroy());
+    for (const k of new Set([...marks, ...visible])) run(() => free(k));
+    run(() => layered?.destroy());
     root.remove();
     if (failed) throw failed.e;
   };
-  el.appendChild(root);
+  captures.set(el.appendChild(root), capture);
   try {
     refont();
     measure();
     for (const feature of o.use ?? []) features.push(feature(internals));
-    // After the features, whose focus decides which of overlapping marks is on top.
-    root.addEventListener('pointerup', lifted, true);
-    root.addEventListener('pointerdown', point);
-    root.addEventListener('pointermove', point, true);
     if (refresh(true)) sync();
     reloaded();
     observer =
@@ -1871,7 +1333,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const handle: Chart = {
     update(partial) {
       const next = { ...o, ...partial };
-      checked(next);
+      checked(next, 'hidden' in partial ? partial.hidden : hiddenIds);
       const given = partial.theme ?? light;
       const fresh = 'theme' in partial && given !== (o.theme ?? light);
       const refonted = fresh && refont();
@@ -1917,7 +1379,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
           unshade();
           data = true;
           extents = {};
-          everyLaid = undefined;
           fits.y.last = fits.y2.last = undefined;
           relaid = reshow();
           reshown = true;
@@ -1982,8 +1443,6 @@ export function plot(el: HTMLElement, options: Options): Chart {
       return overlay;
     },
   };
-  const capture = (quiet?: boolean) =>
-    destroyed ? undefined : drawable && (quiet || render(1, true), internals);
-  captures.set(handle, capture).set(root, capture);
+  captures.set(handle, capture);
   return handle;
 }

@@ -196,7 +196,7 @@ where what was hit stands for no single row, such as a histogram bin or a stack'
 leave it out. [Click to pin](/examples/click-pin) names each cafe by `source` and picks it out by `row`.
 
 A line answers the pointer only when asked: `hit: true` on `lineChart` and on `comboChart`'s lines, or
-`line({ hit: true })`, gives `onHover`, `onClick` and the cursor the row of the line within 20 px, wherever no other mark
+`line({ hit: nearestOnLine })` with `nearestOnLine` imported from `swiftplot`, gives `onHover`, `onClick` and the cursor the row of the line within 20 px, wherever no other mark
 answers. On a step line that is the row whose level the step holds there, on another line the nearer end of the
 segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still reads at the pointer's x. In
 [Rows from a step line under the pointer](/examples/line-hit) a Kaplan–Meier step gives its month, its share and the
@@ -207,14 +207,15 @@ Error bars answer within 4 px of their stem or caps, ahead of the bar or dot the
 [A forest plot](/examples/forest-plot) a study's interval and its marker reach `onHover` with the same row.
 
 `pointer: { x, y }` makes `tooltip()` show as if the user's pointer were there, and `onPointerChange` reports the
-user's, with `null` as it leaves. Two charts can follow each other that way:
+user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
+`onHover(cb)` and `onLayout(cb)` are; the charts from data, `mount()` and the components take all four as props. Two
+charts can follow each other that way:
 
 ```ts
 const charts = [a, b].map((el, i) =>
   plot(el, {
     ...options,
-    onPointerChange: p => charts[1 - i]!.update({ pointer: p }),
-    use: [tooltip(tip)],
+    use: [tooltip(tip), onPointerChange(p => charts[1 - i]!.update({ pointer: p }))],
   }),
 );
 ```
@@ -234,34 +235,41 @@ corner.
   dot's centre; it is `null` with nothing within 20 px and no dot the pointer is inside, and a line or an area answers
   no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
 
-The first `onLayout` runs inside `plot()`, before you have the chart. To place something in `chart.overlay` from it, take
-the chart first and set it with `update()`, which calls it with the current layout:
+On `plot()` both are features in `use`, read once, and the first `onLayout` runs inside `plot()`, before you
+have the chart. Make your nodes first and put them in `chart.overlay` once it is there:
 
 ```js
-const chart = plot(el, options);
-const marker = chart.overlay.appendChild(document.createElement('span'));
-const tip = chart.overlay.appendChild(document.createElement('div'));
+import { onHover, onLayout, plot } from 'swiftplot';
+
+const marker = document.createElement('span');
+const tip = document.createElement('div');
 marker.style.position = tip.style.position = 'absolute';
 marker.textContent = 'Target';
 
-chart.update({
-  onLayout({ xPx, yPx }) {
-    marker.style.left = `${xPx(20)}px`;
-    marker.style.top = `${yPx(50)}px`;
-  },
-  onHover(hover) {
-    const hit = hover?.hit;
-    tip.hidden = !hit;
-    if (!hit) return;
-    tip.textContent = `${hit.x}, ${hit.y}`;
-    tip.style.left = `${hit.px}px`;
-    tip.style.top = `${hit.py}px`;
-  },
+const chart = plot(el, {
+  ...options,
+  use: [
+    ...(options.use ?? []),
+    onLayout(({ xPx, yPx }) => {
+      if (!xPx || !yPx) return;
+      marker.style.left = `${xPx(20)}px`;
+      marker.style.top = `${yPx(50)}px`;
+    }),
+    onHover(hover => {
+      const hit = hover?.hit;
+      tip.hidden = !hit;
+      if (!hit) return;
+      tip.textContent = `${hit.x}, ${hit.y}`;
+      tip.style.left = `${hit.px}px`;
+      tip.style.top = `${hit.py}px`;
+    }),
+  ],
 });
+chart.overlay.append(marker, tip);
 ```
 
-The charts from data take both callbacks and have the same `overlay`, which stays, with its children, when a changed
-feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) is such a chart.
+The charts from data and `mount()` take both as callbacks, which `update()` may set or change, and have the same
+`overlay`, which stays, with its children, when a changed feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) is such a chart.
 
 Either callback may set the options that draw the chart without looping: data or marks made anew with equal values report
 nothing. An axis's `to` and `from` must stay the same functions, though. `onLayout` compares them by identity, so an axis

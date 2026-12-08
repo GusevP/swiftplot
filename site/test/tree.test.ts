@@ -32,7 +32,12 @@ const tree = {
     y: axis('y', 'linear', { label: 'Value', domain: 'nice' }),
   },
   marks: [
-    mark('v', 'line', { x: col('day', 'time'), y: col('v'), color: '#111111', fill: true }),
+    mark('v', 'line', {
+      x: col('day', 'time'),
+      y: col('v'),
+      color: '#111111',
+      fill: call('gradient', [0.18, 0]),
+    }),
     mark('w', 'line', { x: col('day', 'time'), y: col('w'), color: '#222222', curve: 'linear' }),
   ],
   use: [
@@ -180,13 +185,14 @@ describe('example() for a plot definition', () => {
       kind: 'choice',
       values: ['linear', 'step'],
     } as const;
-    expect(() => example({ ...base, switches: [{ ...choice, target: 'w.curve', value: 'smooth' }] })).toThrow(
-      /switch "c" starts at "smooth"/,
-    );
+    expect(() =>
+      // @ts-expect-error line() takes no curve 'smooth'
+      example({ ...base, switches: [{ ...choice, target: 'w.curve', value: 'smooth' }] }),
+    ).toThrow(/switch "c" starts at "smooth"/);
     expect(() =>
       example({
         ...base,
-        switches: [{ ...choice, target: 'w.curve', value: 'linear', puts: { smooth: 'smooth' } }],
+        switches: [{ ...choice, target: 'w.curve', value: 'linear', puts: { smooth: ref('monotoneX') } }],
       }),
     ).toThrow(/switch "c" puts a value for "smooth"/);
     expect(() =>
@@ -548,7 +554,7 @@ describe('evaluate()', () => {
       x: time({ label: 'Day' }),
       y: { label: 'Value', domain: 'nice' },
       marks: [
-        line({ x, y: Float64Array.of(1, 3, 2), color: '#111111', fill: true }),
+        line({ x, y: Float64Array.of(1, 3, 2), color: '#111111', fill: gradient(0.18, 0) }),
         line({ x, y: Float64Array.of(4, 2, 8), color: '#222222', curve: 'linear' }),
       ],
       use: [zoom()],

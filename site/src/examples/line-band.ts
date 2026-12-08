@@ -1,7 +1,7 @@
 import { siteColors } from '../codegen/index';
 import { forecast } from './data/forecast';
 import { example } from './define';
-import { axis, col, mark, type Tree } from './tree';
+import { axis, col, mark, ref, type Tree } from './tree';
 
 const tree = {
   frame: {
@@ -43,8 +43,8 @@ export default example({
       value: false,
       sets: {
         on: [
-          { target: 'band.curve', value: 'smooth' },
-          { target: 'mean.curve', value: 'smooth' },
+          { target: 'band.curve', value: ref('monotoneX') },
+          { target: 'mean.curve', value: ref('monotoneX') },
         ],
         off: [],
       },

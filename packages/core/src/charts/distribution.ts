@@ -1,6 +1,7 @@
 import { bar } from '../marks/bar.js';
 import type { Grouped } from '../features/tooltip.js';
 import { box } from '../marks/box.js';
+import { blended } from '../paint.js';
 import { band } from '../scales/band.js';
 import { numberText } from '../text.js';
 import { bin, cumulate, fiveNumbers } from '../transforms.js';
@@ -270,7 +271,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
                 x: picked.at,
                 ...picked.five,
                 color,
-                fill: p.fill,
+                fill: blended(p.fill),
               }),
             ),
           ]

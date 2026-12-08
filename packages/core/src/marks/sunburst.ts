@@ -1,3 +1,4 @@
+import { annotate } from '../labels.js';
 import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
 import type { Label, Mark } from '../types.js';
@@ -169,6 +170,7 @@ export function sunburst(o: SunburstOptions): Mark {
       }
       return {
         labels,
+        annotate,
         paint(k, row, rest = 1) {
           const lit = new Map<number, number>();
           if (row !== undefined && row < n) {

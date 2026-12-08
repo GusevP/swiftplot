@@ -2,12 +2,27 @@ import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import {
+  area,
+  arranger,
   band,
+  bar,
+  brand,
+  dashed,
   dots,
+  gradient,
   legend,
   light,
   line,
+  monotoneX,
+  nearestOnLine,
+  onClick as onClickOf,
+  onHover as onHoverOf,
+  onLayout as onLayoutOf,
+  onPointerChange as onPointerChangeOf,
   plot,
+  rule,
+  sharedZero,
+  ticked,
   time,
   toBlob,
   tooltip,
@@ -33,6 +48,7 @@ import {
   treemapChart,
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
+import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { errors } from './errors.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -190,14 +206,112 @@ test('plot() is made, updated and destroyed without a canvas', () => {
 test('a dashed line and one dashed from an x are made and updated without a canvas', () => {
   const seen = errors();
   const el = host();
-  const dashed = (n: number) => [
-    line({ label: 'a', x: [0, 1, n], y: [0, 1, n], color: 'red', dash: [4, 4] }),
-    line({ label: 'b', x: [0, 1, n], y: [1, 0, n], color: 'blue', dashFrom: 0.5 }),
+  const lines = (n: number) => [
+    line({ label: 'a', x: [0, 1, n], y: [0, 1, n], color: 'red', dash: dashed([4, 4]) }),
+    line({ label: 'b', x: [0, 1, n], y: [1, 0, n], color: 'blue', dash: dashed(undefined, { fromX: 0.5 }) }),
   ];
-  const c = plot(el, { ...SIZE, marks: dashed(2), use: [legend()] });
-  c.update({ marks: dashed(3) });
+  const c = plot(el, { ...SIZE, marks: lines(2), use: [legend()] });
+  c.update({ marks: lines(3) });
   expect(el.querySelector<HTMLElement>('span > span')!.style.borderBottom).toContain('dashed');
   c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('a line with nearestOnLine is made, updated and pointed at without a canvas or layout', () => {
+  const seen = errors();
+  const el = host();
+  const onHover = vi.fn();
+  const marks = (n: number) => [line({ x: [0, 1, n], y: [0, 1, n], color: 'red', hit: nearestOnLine })];
+  const c = plot(el, { ...SIZE, marks: marks(2), use: [onHoverOf(onHover)] });
+  c.update({ marks: marks(3) });
+  el.firstElementChild!.dispatchEvent(
+    new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
+  );
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('a line with a gradient stroke and fill, and lineChart with fill: true or a plain gradient, are made and updated without a canvas or layout', () => {
+  const seen = errors();
+  const el = host();
+  const marks = (n: number) => [
+    line({ x: [0, 1, n], y: [0, 1, n], color: 'red', stroke: brand, fill: gradient(0.4, 0) }),
+  ];
+  const c = plot(el, { ...SIZE, marks: marks(2) });
+  c.update({ marks: marks(3) });
+  c.destroy();
+  const easy = lineChart(host(), { ...SIZE, data: ramp(5), y: ['a'], fill: true });
+  easy.update({ fill: { from: 0.4, to: 0, toward: 'down' } });
+  easy.destroy();
+  expect(seen).toEqual([]);
+});
+
+test("a monotoneX line and stacked area, and lineChart and areaChart with curve: 'smooth', are made and updated without a canvas or layout", () => {
+  const seen = errors();
+  const el = host();
+  const marks = (n: number) => [
+    line({ x: [0, 1, n], y: [0, 1, n], color: 'red', curve: monotoneX }),
+    area({ x: [0, 1, n], y: [0, 1, n], color: 'red', curve: monotoneX, stack: 's' }),
+    area({ x: [0, 1, n], y: [1, 0, n], color: 'blue', curve: monotoneX, stack: 's' }),
+  ];
+  const c = plot(el, { ...SIZE, marks: marks(2) });
+  c.update({ marks: marks(3) });
+  c.destroy();
+  for (const chart of [lineChart, areaChart]) {
+    const easy = chart(host(), { ...SIZE, data: ramp(5), y: ['a', 'b'], curve: 'smooth' });
+    easy.update({ curve: 'step' });
+    easy.update({ curve: 'smooth' });
+    easy.destroy();
+  }
+  expect(seen).toEqual([]);
+});
+
+test('a stepped axis through ticked() on plot() and mount(), and lineChart with xAxis.step, are made, write their ticks and update without a canvas or layout', () => {
+  const seen = errors();
+  const texts = (el: HTMLElement) => [...el.querySelectorAll('div')].map(d => d.textContent);
+  const marks = [line({ x: [0, 10], y: [0, 1], color: 'red' })];
+  const x = (step: number) => ticked({ domain: [0, 10], label: '' }, { step });
+  for (const make of [plot, mount]) {
+    const el = host();
+    const c = make(el, { ...SIZE, x: x(2.5), marks });
+    expect(texts(el)).toContain('7.5');
+    c.update({ x: x(4) });
+    expect(texts(el)).toContain('8');
+    expect(texts(el)).not.toContain('7.5');
+    c.destroy();
+  }
+  const el = host();
+  const easy = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a', xAxis: { step: 1.5 } });
+  expect(texts(el)).toContain('1.5');
+  easy.update({ xAxis: { step: 2 } });
+  expect(texts(el)).not.toContain('1.5');
+  easy.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('sharedZero on plot() and lineChart with y2Axis.align zero are made and updated without a canvas or layout', () => {
+  const seen = errors();
+  const marks = [
+    line({ x: [0, 10], y: [-2, 8], color: 'red' }),
+    line({ x: [0, 10], y: [-10, 100], color: 'blue', yAxis: 'y2' }),
+  ];
+  const axis = { domain: 'nice' as const, label: '' };
+  const el = host();
+  const c = plot(el, { ...SIZE, y: axis, y2: { ...axis, align: sharedZero }, marks });
+  c.update({ y2: axis });
+  c.update({ y2: { ...axis, align: sharedZero } });
+  c.destroy();
+  const easy = lineChart(host(), {
+    ...SIZE,
+    data: ramp(5),
+    x: 'x',
+    y: 'a',
+    y2: 'b',
+    y2Axis: { align: 'zero' },
+  });
+  easy.update({ y2Axis: {} });
+  easy.update({ y2Axis: { align: 'zero' } });
+  easy.destroy();
   expect(seen).toEqual([]);
 });
 
@@ -213,6 +327,85 @@ test('glyph dots are made and updated without a canvas, and the legend shows the
   c.destroy();
   expect(seen).toEqual([]);
 });
+
+test('labels and rule lines are written, moved and cleared without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  const ruled = () => [...el.querySelectorAll('div')].filter(d => d.style.borderTopWidth);
+  const marks = (y: number) => [
+    bar({ x1: [0.2], x2: [0.4], y: [y], color: 'red', text: () => 'top' }),
+    rule({ y: y / 2, color: 'blue', text: 'half' }),
+  ];
+  const c = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 4], label: '' },
+    marks: marks(2),
+  });
+  expect(leaves(el)).toEqual(expect.arrayContaining(['top', 'half']));
+  expect(ruled()).toHaveLength(1);
+  const at = ruled()[0]!.style.top;
+  c.update({ marks: marks(3) });
+  expect(ruled()[0]!.style.top).not.toBe(at);
+  c.update({ marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })] });
+  expect(leaves(el)).not.toContain('top');
+  expect(leaves(el)).not.toContain('half');
+  expect(ruled()).toHaveLength(0);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
+      const mock: any = new Proxy(function () {}, {
+        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+        apply: () => mock,
+        construct: () => mock,
+        set: () => true,
+      });
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+    },
+  ],
+] as const)(
+  'with %s, dots past the WebGL threshold are made, updated and destroyed, and a gl mark without webgl throws',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const many = (n: number) => {
+      const fill = new Float64Array(n);
+      return dots({
+        x: fill.map((_, i) => i),
+        y: fill.map((_, i) => i % 7),
+        r: fill.map(() => 2),
+        color: 'red',
+      });
+    };
+    const el = host();
+    const c = plot(el, { ...SIZE, marks: [many(30_000)] });
+    if (name === 'no canvas') expect(el.querySelectorAll('canvas')).toHaveLength(1);
+    c.update({ marks: [many(1)] });
+    c.update({ marks: [many(30_000)], width: 240 });
+    const old = many(30_000);
+    const { layer, prepare } = old.gl!;
+    expect(() => c.update({ marks: [{ ...old, gl: { layer, prepare } } as never] })).toThrow(
+      'Mark.gl needs webgl',
+    );
+    const laid = { ...line({ x: [0, 1], y: [0, 1], color: 'red' }), label: 'A' };
+    const custom = {
+      ...laid,
+      arrange: { key: 'k', arranger, lay: () => [{ ...old, gl: { layer, prepare } } as never] },
+    };
+    expect(() => c.update({ marks: [custom] })).toThrow('Mark.gl needs webgl');
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
 
 test('a two-series line chart lists its series and shows its ticks', () => {
   const el = host();
@@ -665,9 +858,32 @@ test('with no canvas and no document.fonts the chart mounts and lays its labels 
     x: { domain: [0, 1], label: '' },
     y: band({ label: '', categories: ['apples', 'quince jelly'] }),
     marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })],
-    onLayout,
+    use: [onLayoutOf(onLayout)],
   });
   expect(onLayout.mock.lastCall![0].margin.left).toBe(14 + 12 * 7);
+  expect(errored).toEqual([]);
+});
+
+test('a chart with onHover, onClick and onPointerChange mounts, and takes a move, a press, a click and a leave, without layout', () => {
+  const errored = errors();
+  const el = host();
+  const chart = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [0.5], y: [0.5], r: [4], color: 'red' })],
+    use: [
+      onHoverOf(vi.fn()),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      onClickOf(vi.fn()),
+      onPointerChangeOf(vi.fn()),
+    ],
+  });
+  const root = el.firstElementChild!;
+  for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click', 'pointerleave'])
+    root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+  chart.update({ width: 200 });
+  chart.destroy();
   expect(errored).toEqual([]);
 });
 
@@ -927,3 +1143,48 @@ test.each([
     expect(seen).toEqual([]);
   },
 );
+
+test('acceptance: a chart using each moved piece, and each specimen on an easy chart and mount(), mounts and writes its axis text', () => {
+  const seen = errors();
+  const el = host();
+  const many = new Float64Array(20_000);
+  const c = plot(el, {
+    ...SIZE,
+    x: ticked({ domain: [0, 40], label: 'Day' }, { step: 10 }),
+    y: { domain: 'nice', label: '' },
+    y2: { domain: 'nice', label: '', align: sharedZero },
+    marks: [
+      line({
+        x: [0, 10, 20, 30, 40],
+        y: [1, -2, 4, 3, 5],
+        color: 'red',
+        curve: monotoneX,
+        dash: dashed([6, 6], { fromX: 20 }),
+        hit: nearestOnLine,
+        fill: gradient(0.18, 0),
+      }),
+      line({ x: [0, 40], y: [-10, 30], color: 'blue', yAxis: 'y2' }),
+      ...[1, 2].map(y => bar({ x: [10, 30], y: [y, y], stack: 's', color: 'green', text: () => 'top' })),
+      rule({ y: 2, color: 'blue', text: 'goal' }),
+      dots({
+        x: many.map((_, i) => i % 40),
+        y: many.map((_, i) => i % 5),
+        r: many.map(() => 2),
+        color: 'red',
+      }),
+    ],
+    use: [onHoverOf(vi.fn()), onClickOf(vi.fn()), onLayoutOf(vi.fn())],
+  });
+  expect(leaves(el)).toEqual(expect.arrayContaining(['0', '10', '20', '30', '40', 'Day', 'top', 'goal']));
+  c.destroy();
+
+  const ticks = { line: '10', bar: 'north', scatter: '200' } as const;
+  for (const [kind, specimen, props] of SPECIMENS) {
+    const [easy, mounted] = [host(), host()];
+    (CHARTS[kind] as unknown as Loose)(easy, props);
+    mount(mounted, CHARTS[kind].spec(props as never) as never);
+    for (const made of [easy, mounted])
+      expect(leaves(made), specimen).toContain(specimen === 'xAxis.step' ? '7.5' : ticks[kind]);
+  }
+  expect(seen).toEqual([]);
+});

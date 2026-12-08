@@ -1,6 +1,8 @@
 import { a11y } from '../features/a11y.js';
 import { table } from '../features/table.js';
 import { tooltip, type TooltipOptions } from '../features/tooltip.js';
+import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
+import type { LayoutReport } from '../features/onLayout.js';
 import type { Options } from '../types.js';
 import { create, PASSED, type Built, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
@@ -23,6 +25,26 @@ export type PlotOptions = Omit<Options, 'theme'> &
      * A new tip of the same mode is read from then on and keeps the chart; give it here or in `use`, not both.
      */
     table?: TooltipOptions | { tip: TooltipOptions; label?: string; x?: string };
+    /**
+     * Called with the chart's geometry after the first paint and whenever the size, the margin, what an axis shows,
+     * its ticks or its title change; also when it is set where there was none, but not for another function in its
+     * place. Nothing is called while the chart has no room.
+     */
+    onLayout?: LayoutReport;
+    /**
+     * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of it or a dot it is
+     * inside, or null, and the values at the click, y2 among them when there is a second axis. While it is set, the
+     * cursor is a pointer over a hit.
+     */
+    onClick?: ClickReport;
+    /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */
+    onPointerChange?: PointerReport;
+    /**
+     * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
+     * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts; also
+     * when it is set where there was none. Nothing is called twice for the same pointer and hit.
+     */
+    onHover?: HoverReport;
   };
 
 type Ref = { current?: TooltipOptions };

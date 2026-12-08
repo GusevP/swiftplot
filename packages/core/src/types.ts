@@ -65,8 +65,37 @@ export type Label = {
   leader?: number[];
 };
 
+/**
+ * Writes the labels and rules of a chart's marks as DOM; the chart makes one writer per chart from it and hands that
+ * the labels and rules of every shown mark in order, after each prepare(). Positions are device pixels, as a mark gives
+ * them; width and height are the chart's in CSS pixels.
+ */
+export type Annotate = (
+  layer: Internals['layer'],
+  axes: HTMLElement,
+  color: <T>(css: T) => T | string,
+  circle: () => { cx: number; cy: number },
+) => Notes;
+
+type Notes = {
+  /** Returns the writer, or nothing once it was given none and has removed its layers: the chart then makes a new one. */
+  write(
+    labels: Label[],
+    rules: NonNullable<Prepared['rules']>,
+    view: View,
+    width: number,
+    height: number,
+  ): Notes | undefined;
+  /** Reads each label's colour again, after a paint(). */
+  ink(): void;
+  /** Shows what a reveal has uncovered: `shape` is its outline, none when whole, and `clip` that as CSS. */
+  uncover(shape: [number, number][] | undefined, reveal: number, opacity: number, clip: string): void;
+};
+
 export type Prepared = {
   labels?: Label[];
+  /** What writes `labels` and `rules`, given with either: `annotate` from 'swiftplot'. */
+  annotate?: Annotate;
   /** The circle a polar mark drew in, centre and radius, where it is not the one `Layout` gives by default. */
   circle?: readonly [cx: number, cy: number, r: number];
   /** Lines across the whole plot at a device pixel, drawn as DOM over every canvas and never dimmed. */
@@ -106,6 +135,46 @@ export type GlLayer = {
 };
 
 /**
+ * Puts a chart's marks on one WebGL layer, over its canvas. A mark with `gl` gives it as `gl.webgl`; at each prepare
+ * the chart asks the first such mark's which marks the layer draws, and keeps that one once it has asked for a layer.
+ */
+export type Webgl = (
+  /** The mark's `gl`, whose `layer` makes the layer and picks the marks drawn on it. */
+  this: NonNullable<Mark['gl']>,
+  layer: Internals['layer'],
+  canvas: HTMLCanvasElement,
+  fit: (canvas: HTMLCanvasElement) => void,
+  lost: () => void,
+) => {
+  /**
+   * Which of the shown marks the layer draws now; the layer is made the first time any is. Undefined until then: the
+   * chart drops this coordinator and takes the next first shown mark's, so the coordinator and its factory stay a pair.
+   */
+  choose(
+    visible: Mark[],
+    shown: Record<'x' | 'y' | 'y2', Resolved | undefined>,
+    wholes: Partial<Record<'x' | 'y' | 'y2', Resolved>>,
+  ): ((k: Mark) => boolean) | undefined;
+  prepare(k: Mark, view: View): Prepared;
+  release(k: Mark): void;
+  /** True when the browser took the context away: its marks are released and the chart prepares them again. */
+  drop(): boolean;
+  /** Draws what is dimmed, fades it as one, then what is focused and what is selected at full strength. */
+  paint(
+    list: [Mark, Prepared][],
+    others: number,
+    dim: number,
+    only: { mark: Mark; row: number } | undefined,
+    lit: (k: Mark) => boolean,
+    picked: Map<Mark, number[]> | undefined,
+    pick: (k: Mark, p: Prepared, rows: number[]) => void,
+  ): void;
+  uncover(shape: unknown, reveal: number, opacity: number, clip: string): void;
+  fit(): void;
+  destroy(): void;
+};
+
+/**
  * Where a filled mark lies at an x. Its value is the real distance between the edges for a band,
  * else `value`, else y2.
  */
@@ -118,7 +187,7 @@ export type DotShape = 'circle' | 'square' | 'triangle' | 'star';
 export type Swatch = {
   /** An outline in this CSS colour, round the mark's colour or round nothing where that is `'none'`. */
   outline?: string;
-  /** A line dashed in this pattern, as `line({ dash })` takes it; dotted where every dash is 0. */
+  /** A line dashed in this pattern, as `dashed()` takes it; dotted where every dash is 0. */
   dash?: number[];
   /** A dot's glyph, filled in the mark's colour. */
   shape?: DotShape;
@@ -161,6 +230,8 @@ export type Mark = {
    * The first such mark's `layer` makes the chart's layer; a mark with another `layer` stays on canvas.
    */
   gl?: {
+    /** `webgl` from 'swiftplot', as the marks of 'swiftplot' give it. */
+    webgl: Webgl;
     layer: (canvas: HTMLCanvasElement) => GlLayer | null;
     prepare: (view: View, layer: GlLayer) => Prepared;
     /** The points at which this mark alone asks for the layer: 10,000 when left out. Marks add up by their shares. */
@@ -199,11 +270,10 @@ export type Mark = {
    */
   overhang?: number;
   /**
-   * How far the mark's rows reach from their places, for the whole domains the axes give, as the upper hulls of
-   * their edges: on x those below u 1, those above u 0, then the same on y. The margins the chart sizes grow to keep
-   * them whole.
+   * How far the mark's rows reach from their places, for the whole domains the axes give: the margins the chart sizes
+   * grow to keep them whole. One that gives the hulls of 0.12 throws.
    */
-  reach?(x: Resolved, y: Resolved): Edge[][];
+  reach?(x: Resolved, y: Resolved): Reach;
   /** CSS pixels the mark writes above the plot at a 12px font, which a top margin the chart sizes makes room for at its own size. */
   above?: number;
   /** A reveal uncovers the chart downwards when a mark asks for it; otherwise from the left. */
@@ -221,7 +291,65 @@ export type Mark = {
    * Laid out by the chart with the other shown marks of the same key, such as a stack: `lay` is
    * given them in listed order and returns the marks drawn in their place.
    */
-  arrange?: { key: string; lay(members: readonly Mark[]): Mark[] };
+  arrange?: {
+    key: string;
+    lay(members: readonly Mark[]): Mark[];
+    /** `arranger` from 'swiftplot', as the marks of 'swiftplot' give it. */
+    arranger: Arranger;
+  };
+};
+
+/**
+ * Lays out a chart's arranged marks. A mark with `arrange` gives it as `arrange.arranger`; the chart makes one from
+ * the first such mark's, shown or hidden, and keeps it.
+ */
+export type Arranger = () => {
+  /**
+   * The marks drawn for the shown ones, in their order. `moved` is told of each mark drawn before and no longer, with
+   * the one now drawn for its member, which `replaced` then maps to it. `marks` are all listed, hidden ones too.
+   */
+  show(
+    shown: readonly Mark[],
+    replaced: Map<Mark, Mark>,
+    moved: (was: Mark, to?: Mark) => void,
+    marks: readonly Mark[],
+  ): Mark[];
+  /** The marks drawn for every one, hidden ones too, for an axis that fits them all. */
+  all(marks: readonly Mark[]): Mark[];
+  /** The listed mark a drawn one stands for. */
+  of(drawn: Mark): Mark | undefined;
+};
+
+/** One y axis' fit to the x window as the chart keeps it; `plain` is the span an aligned axis is shown whole at beside a window of the other's own. */
+export type YFit = {
+  fitted: boolean;
+  given?: boolean;
+  fit?: { of: () => Span; room: Room };
+  last?: Span;
+  plain?: Span;
+};
+
+/** One y axis as `Internals.fit` would show it: a window given, one of its own (not whole), or moved to fit the x window. */
+export type FitSide = { span: Span; given?: boolean; own?: boolean; moved?: boolean };
+
+/** What the chart hands `y2.align`: the axes as given, its own resolve, extents and fitting, and what they keep. */
+export type Aligning = {
+  axis(k: 'y' | 'y2'): Axis;
+  resolve(a: Axis, of: () => Span, room: Room): Resolved;
+  extentOf(k: 'y' | 'y2'): () => Span;
+  fitted(k: 'y' | 'y2', room: Room, of: () => Span, whole: Resolved): Resolved;
+  fits: Record<'y' | 'y2', YFit>;
+  wholes: { y?: Resolved; y2?: Resolved };
+};
+
+/** What `y2.align` takes: `sharedZero` from 'swiftplot'. */
+export type Align = {
+  /** Throws where y or y2 of these options cannot be aligned; at build and on update. */
+  check(o: Options): void;
+  /** y and y2 laid out in `room`. */
+  scale(c: Aligning, room: Room): [Resolved, Resolved];
+  /** The y and y2 spans `Internals.fit` gives for these sides. */
+  fit(c: Aligning, y: FitSide, y2: FitSide): { y: Span; y2: Span };
 };
 
 /** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), at most how many pixels along it one label takes, as a rotated one needs fewer, and the font its labels are measured in: 12px system-ui when left out. */
@@ -250,7 +378,8 @@ export type Axis = {
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
    * called; the room there is for ticks; the chart's text for a number, for an axis with no `format` of its
-   * own; and the chart's `locale`. It runs again whenever that room may have changed.
+   * own; and the chart's `locale`. It runs again whenever that room may have changed. Called without room,
+   * an axis from `ticked(axis, { step })` labels its ticks as plain numbers, with neither `format` nor that text.
    */
   scale?(
     axis: Axis,
@@ -265,11 +394,6 @@ export type Axis = {
    * while there is one and y has no window of its own.
    */
   fit?: 'shown' | 'all' | 'window';
-  /**
-   * Ticks at the multiples of this, thinned to every k-th when their labels do not fit; 'nice' rounds to it.
-   * A step that would give 990 ticks or more across what is shown gives way to the automatic one.
-   */
-  step?: number;
   /** The text of each tick, on the built-in scale and on time(); define it once, not anew in each update. */
   format?: (value: number) => string;
   /** A transformed axis, such as log(): a real value in the space the marks' columns are in, and back. */
@@ -281,6 +405,40 @@ export type Margin = { top: number; right: number; bottom: number; left: number 
 export type Span = [number, number];
 /** A thing at fraction u of an axis, 0 at its low end, that reaches half CSS pixels to either side of its place. */
 export type Edge = { u: number; half: number };
+/**
+ * One pass over the margins g at the two ends of an axis w CSS pixels long: each free side grows to keep whole the
+ * edge of `low` or `high`, or of what `more` gives for that side (0 low, 1 high), that needs the most of it.
+ */
+export type Hold = (
+  w: number,
+  g: Span,
+  free: boolean[],
+  low: Edge[],
+  high: Edge[],
+  more?: (side: number, f: (c: Edge) => number) => Edge[],
+) => Span;
+/** Sizes the margins g on x (axis 0) or y (1) from the tick text's edges `low` and `high` and what each reach gives. */
+export type Solve = (
+  hold: Hold,
+  reaches: Reach[],
+  axis: 0 | 1,
+  w: number,
+  g: Span,
+  free: boolean[],
+  low?: Edge[],
+  high?: Edge[],
+) => Span;
+/** What Mark.reach gives: the edges that may bind a margin, and the solver every mark of a chart shares. */
+export type Reach = {
+  /**
+   * On x (axis 0) or y (1), the edges for the low side and for the high, each as their u and half. `near` holds, for
+   * the low side and then the high, how far past its place an edge must reach at u 0 and at u 1 to be kept; 0s keep all.
+   * Edges that reach less far may come too. The solver keeps the hulls it builds from the arrays given, so the same
+   * arrays come again only while they hold the same edges.
+   */
+  edges(axis: 0 | 1, near: readonly Span[]): [low: [number[], number[]], high: [number[], number[]]];
+  solve: Solve;
+};
 
 /** The geometry of a chart, for an app drawing its own nodes over it; each change gives a new one, never mutated. Pixels are CSS pixels relative to the chart. */
 export type Layout = {
@@ -310,6 +468,13 @@ export type Layout = {
   readonly cy?: number;
   readonly r?: number;
 };
+/** A pixel on an axis is (at + its `to` of the value × by) / density; `key` changes with the axes' text, titles and font. */
+export type Laid = {
+  key: string;
+  density: number;
+  circle?: { cx: number; cy: number; r: number };
+  axes: [key: 'x' | 'y' | 'y2', axis: Axis, shown: Resolved, at: number, by: number][];
+};
 export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: readonly Readonly<Tick>[] };
 
 /**
@@ -337,12 +502,12 @@ export type Options = {
    */
   y2?: Axis & {
     /**
-     * 'zero' puts zero at the same height on y and y2, widening y2, and y where y2 cannot reach, to take it in;
+     * `sharedZero` puts zero at the same height on y and y2, widening y2, and y where y2 cannot reach, to take it in;
      * with x zoomed, an axis fitted to the window widens and the other stays as shown.
      * It moves no number given in a `domain` and waits while either axis has a window of its own;
      * both axes must be linear.
      */
-    align?: 'zero';
+    align?: Align;
   };
   /**
    * Which grid lines to draw: 'x' at the x ticks, 'y' at the y ticks, 'both', `true` those of the value axis (`y`, or `x` when
@@ -417,31 +582,11 @@ export type Options = {
    */
   selected?: { id: string; rows: number[] }[] | null;
   /**
-   * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of
-   * it or a dot it is inside, or null, and the values at the click, y2 among them when there is a
-   * second axis. A hit's y is on its mark's own axis. While it is set, the cursor is a pointer over a hit.
-   */
-  onClick?(hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }): void;
-  /**
    * A pointer to show as if the user's were there, such as another chart's: a tooltip shows at it
    * while the user's own is not on the chart. Without y, an x tooltip focuses no series and a
    * nearest one shows nothing. The height may be given on the second axis instead, as y2; with both, y2 is used.
    */
   pointer?: { x: number; y?: number; y2?: number } | null;
-  /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */
-  onPointerChange?(pointer: { x: number; y: number; y2?: number } | null): void;
-  /**
-   * Called with the chart's geometry after the first paint, inside plot(), and whenever the size, the
-   * margin, what an axis shows, its ticks or its title change; also when it is set where there was
-   * none, but not for another function in its place. Nothing is called while the chart has no room.
-   */
-  onLayout?(layout: Layout): void;
-  /**
-   * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
-   * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
-   * that answers no pointer, such as a line without `hit`, gives a null hit. Nothing is called twice for the same pointer and hit.
-   */
-  onHover?(hover: Hover | null): void;
 };
 
 export type Chart = {
@@ -478,6 +623,15 @@ export type Internals = {
   /** One painter per chart; the last one set wins. */
   onPaint(painter: Painter | undefined): void;
   /**
+   * Calls `report` after each change the app may hear of, once the features' update() has run: in phase 0, the
+   * default, for a layout; in phase 2, after those, for a hover, which sync() also calls. Phase 1 runs at the end of
+   * every update() of the features, before what the app hears, for what the pointer is over. The app may update or
+   * destroy the chart from phases 0 and 2; nothing runs once it is destroyed.
+   */
+  onReport(report: () => void, phase?: 0 | 1 | 2): void;
+  /** What a Layout is made from, as the chart stands now: false while it has no room to draw and once it is destroyed. */
+  laid(): false | Laid;
+  /**
    * Moves the marks changed by the last update between their previous shape (0) and their own (1).
    * False, and nothing moves, unless every changed mark can morph and none was added or removed.
    */
@@ -509,6 +663,8 @@ export type Internals = {
   marks(): readonly Mark[];
   /** Every mark in `marks`, hidden or not. */
   listed(): readonly Mark[];
+  /** The listed mark that a mark hit() gives is drawn for: stacking and dodging draw a mark of their own. */
+  origin(mark: Mark): Mark;
   hidden(): readonly string[];
   /** Hides these ids, shows the rest, and passes them to onHiddenChange; nothing when they are already hidden. */
   hide(ids: string[]): void;

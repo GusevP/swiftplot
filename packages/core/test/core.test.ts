@@ -4,14 +4,17 @@ import { userEvent } from 'vitest/browser';
 import {
   a11y,
   animate,
+  annotate,
   arcs,
   area,
+  arranger,
   band,
   bands,
   bare,
   brand,
   brush,
   dark,
+  dashed,
   gradient,
   bar,
   bin,
@@ -30,6 +33,12 @@ import {
   light,
   line,
   log,
+  monotoneX,
+  nearestOnLine,
+  onClick as onClickOf,
+  onHover as onHoverOf,
+  onLayout as onLayoutOf,
+  onPointerChange as onPointerChangeOf,
   palette,
   paletteDark,
   plot,
@@ -38,6 +47,7 @@ import {
   rule,
   sankey,
   sequential,
+  sharedZero,
   stack,
   sunburst,
   table,
@@ -47,6 +57,7 @@ import {
   toBlob,
   tooltip,
   treemap,
+  webgl,
   whenSettled,
   zone,
   zoom,
@@ -55,23 +66,29 @@ import type {
   ArcsOptions,
   Axis,
   BarOptions,
+  Blend,
   ChartRef,
   Col,
+  Feature,
+  Gradient,
   Hover,
   Internals,
   Layout,
   Mark,
   Options,
+  Smooth,
 } from '../src/index.js';
-import type { GlLayer, Prepared, Span } from '../src/types.js';
+import type { Annotate, GlLayer, Margin, Prepared, Reach, Room, Span } from '../src/types.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
-import { most } from '../src/chart.js';
+import { glLayer } from '../src/gl.js';
+import { most } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
+import { mount, type PlotOptions } from '../src/charts/index.js';
 import {
   host,
   uiHost,
@@ -426,7 +443,7 @@ test.each([
   doc.documentElement.style.cssText = html;
   el.style.cssText = `${host}width:400px;height:200px`;
   const onLayout = vi.fn<(layout: Layout) => void>();
-  plot(el, { ...unsized, marks: [flat(0.5)], onLayout });
+  plot(el, { ...unsized, marks: [flat(0.5)], use: [onLayoutOf(onLayout)] });
   expect(onLayout).not.toHaveBeenCalled();
 });
 
@@ -1326,7 +1343,7 @@ test('a mark with another WebGL layer than the chart uses stays on canvas', () =
     channels: { x: [], y: [] },
     places: [],
     prepare: () => (calls.push('canvas'), { paint() {} }),
-    gl: { layer: () => null, prepare: () => (calls.push('gl'), { paint() {} }) },
+    gl: { webgl, layer: () => null, prepare: () => (calls.push('gl'), { paint() {} }) },
   };
   plot(host(), { ...frame, marks: [pile(30_000), other] });
   expect(calls).toEqual(['canvas']);
@@ -1334,6 +1351,189 @@ test('a mark with another WebGL layer than the chart uses stays on canvas', () =
   const el = host();
   plot(el, { ...frame, marks: [pile(1), other] });
   expect(el.querySelectorAll('canvas')).toHaveLength(1);
+});
+
+test('the WebGL coordinator and its factory come from the first gl mark until a layer is asked for, then stay', () => {
+  const calls: string[] = [];
+  const other = (name: string, made: (canvas: HTMLCanvasElement) => GlLayer | null): Mark => {
+    const base = pile(30_000);
+    return {
+      ...base,
+      prepare: v => (calls.push(name + ' canvas'), base.prepare(v)),
+      gl: {
+        ...base.gl!,
+        webgl(...a) {
+          calls.push(name + ' webgl');
+          return webgl.apply(this, a);
+        },
+        layer: canvas => (calls.push(name + ' layer'), made(canvas)),
+      },
+    };
+  };
+
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [pile(1)] });
+  chart.update({ marks: [other('b', glLayer)] });
+  expect(calls).toEqual(['b webgl', 'b layer']);
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+  chart.update({ marks: [other('c', glLayer)] });
+  expect(calls).toEqual(['b webgl', 'b layer', 'c canvas']);
+
+  calls.length = 0;
+  const nulled = plot(host(), { ...frame, marks: [other('a', () => null)] });
+  nulled.update({ marks: [other('b', glLayer)] });
+  expect(calls).toEqual(['a webgl', 'a layer', 'a canvas', 'b canvas']);
+});
+
+test('a WebGL layer whose factory gives null is asked once, and its marks draw on the canvas through updates', () => {
+  let asked = 0;
+  const base = pile(30_000);
+  const mark: Mark = { ...base, gl: { ...base.gl!, layer: () => (asked++, null) } };
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [mark] });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('none');
+  expect(pixel(el, 50, 50)).toEqual([255, 0, 0, 255]);
+  chart.update({ marks: [{ ...mark }] });
+  chart.update({ width: 120 });
+  expect(asked).toBe(1);
+  expect(pixel(el, 60, 50)).toEqual([255, 0, 0, 255]);
+});
+
+test('a WebGL context lost and then restored leaves the marks on the canvas, and no layer is made again', async () => {
+  let made = 0;
+  const mark = wrapped(layer => (made++, layer));
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [mark] });
+  const { layer, lost, lose } = losing(el);
+  const ext = layer.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+  lose();
+  await lost;
+  ext.restoreContext();
+  await nextFrame();
+  chart.update({ marks: [{ ...mark }] });
+  chart.update({ width: 120 });
+  expect(made).toBe(1);
+  expect(layer.style.display).toBe('none');
+  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  expect(pixel(el, 60, 50)).toEqual([255, 0, 0, 255]);
+});
+
+test('a WebGL mark listed twice goes where its first listing puts it, under a canvas mark or on the layer', () => {
+  const base = pile(30_000, BLUE);
+  const under: Mark = { ...base, gl: { ...base.gl!, under: true } };
+  const el = host();
+  plot(el, { ...frame, marks: [under, flat(0.5), under] });
+  expect(el.querySelectorAll('canvas')).toHaveLength(1);
+  expect(pixel(el, 50, 50)).toEqual(BLUE_PIXEL);
+
+  const on = host();
+  plot(on, { ...frame, marks: [flat(0.5), under, under] });
+  expect(on.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(on, 50, 50, 1)).toEqual(BLUE_PIXEL);
+
+  const none = host();
+  plot(none, { ...frame, marks: [flat(0.5)] });
+  expect(none.querySelectorAll('canvas')).toHaveLength(1);
+});
+
+test('a mark on the WebGL layer answers a hit before a canvas mark listed after it, as it is drawn over it', () => {
+  let internals!: Internals;
+  const n = 30_000;
+  const el = host();
+  const fill = new Float64Array(n);
+  plot(el, {
+    ...frame,
+    marks: [
+      dots({
+        x: fill.map(() => 5),
+        y: fill.map(() => 0.5),
+        r: fill.map(() => 3),
+        color: RED,
+        label: 'layer',
+      }),
+      {
+        type: 'everywhere',
+        label: 'canvas',
+        color: BLUE,
+        options: {},
+        points: 1,
+        channels: { x: [], y: [] },
+        places: [],
+        prepare: () => ({ paint() {}, hit: (x, y) => ({ x, y, distance: 0, inside: true }) }),
+      },
+    ],
+    use: [c => ((internals = c), { destroy() {} })],
+  });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+  expect(internals.hit(50, 50, 20)?.mark.label).toBe('layer');
+  expect(internals.hit(20, 50, 20)?.mark.label).toBe('canvas');
+});
+
+test('a mark with gl but no gl.webgl, as written for 0.12, throws naming it, at mount and in update() before it changes the chart', () => {
+  const old = (n: number, label?: string) => {
+    const base = pile(n);
+    return { ...base, label, gl: { layer: base.gl!.layer, prepare: base.gl!.prepare } } as never as Mark;
+  };
+  for (const n of [1, 30_000]) {
+    expect(() => plot(host(), { ...frame, marks: [old(n)] })).toThrow('Mark.gl needs webgl');
+    const el = host();
+    const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+    expect(() => chart.update({ marks: [old(n)] })).toThrow('Mark.gl needs webgl');
+    chart.update({ y: { domain: [0, 2], label: '' } });
+    expect(pixel(el, 50, 75)).toEqual([255, 0, 0, 255]);
+    chart.update({ marks: [flat(1.8)] });
+    expect([pixel(el, 50, 10), pixel(el, 50, 75)]).toEqual([
+      [255, 0, 0, 255],
+      [0, 0, 0, 0],
+    ]);
+    let internals!: Internals;
+    const hidden = plot(host(), {
+      ...frame,
+      hidden: ['old'],
+      marks: [flat(0.5), old(n, 'old')],
+      use: [c => ((internals = c), { destroy() {} })],
+    });
+    expect(() => internals.hide([])).toThrow('Mark.gl needs webgl');
+    expect(internals.hidden()).toEqual(['old']);
+    expect(() => hidden.update({ hidden: [] })).toThrow('Mark.gl needs webgl');
+    expect(() => hidden.update({ y: { domain: [0, 2], label: '' } })).not.toThrow();
+    expect(() => hidden.update({ hidden: undefined })).toThrow('Mark.gl needs webgl');
+  }
+});
+
+test('a mark whose lay() returns a gl mark without gl.webgl throws naming it, at mount, in update() and on showing it, and a valid update() draws after', () => {
+  const old = (n: number) => {
+    const base = pile(n);
+    return { ...base, gl: { layer: base.gl!.layer, prepare: base.gl!.prepare } } as never as Mark;
+  };
+  const custom = (n: number, label: string): Mark => ({
+    ...flat(1.8),
+    label,
+    arrange: { key: 'k', arranger, lay: members => members.map(() => old(n)) },
+  });
+  for (const n of [1, 30_000]) {
+    expect(() => plot(host(), { ...frame, marks: [custom(n, 'A')] })).toThrow('Mark.gl needs webgl');
+    const el = host();
+    const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+    expect(() => chart.update({ marks: [custom(n, 'A')] })).toThrow('Mark.gl needs webgl');
+    chart.update({ y: { domain: [0, 2], label: '' }, marks: [flat(1.8)] });
+    expect([pixel(el, 50, 10), pixel(el, 50, 75)]).toEqual([
+      [255, 0, 0, 255],
+      [0, 0, 0, 0],
+    ]);
+    let internals!: Internals;
+    const hidden = plot(host(), {
+      ...frame,
+      hidden: ['A'],
+      marks: [flat(0.5), custom(n, 'A')],
+      use: [c => ((internals = c), { destroy() {} })],
+    });
+    expect(() => internals.hide([])).toThrow('Mark.gl needs webgl');
+    expect(() => hidden.update({ hidden: ['A'] })).not.toThrow();
+    expect(() => hidden.update({ hidden: [] })).toThrow('Mark.gl needs webgl');
+  }
 });
 
 test('a point outside the plot area is not offered by the nearest tooltip', () => {
@@ -1891,30 +2091,52 @@ test('every 20- to 60-day window ticks every Monday or every month start, with n
   }
 });
 
+test('a step axis formats only the ticks it draws, not those of the domain check', () => {
+  const names = ['a', 'b', 'c'];
+  const format = (v: number) => names[v - 1]!.toUpperCase();
+  const x = ticked({ domain: ['data', 3], label: '', format }, { step: 1 });
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    margin: { top: 0, right: 10, bottom: 20, left: 10 },
+    x,
+    marks: [line({ x: [1, 2, 3], y: [0, 1, 0], color: RED })],
+  });
+  expect(el.textContent).toContain('ABC');
+  expect(() => chart.update({ x: { ...x, domain: [1, 'data'] } })).not.toThrow();
+});
+
+/** ticked(axis, { step }) resolved alone, with its ticks as values. */
+const stepped = (domain: Axis['domain'], of: Span, room: Room | undefined, step: number) => {
+  const a: Axis = ticked({ domain, label: '' }, { step });
+  const { lo, hi, ticks } = a.scale!(a, () => of, room);
+  return { lo, hi, ticks: ticks.map(t => t.value) };
+};
+
 test('a step puts ticks on its multiples, rounds a nice domain to them and thins to every k-th', () => {
-  expect(scale([0, 10], [0, 1], undefined, { step: 2.5 }).ticks).toEqual([0, 2.5, 5, 7.5, 10]);
-  expect(scale('nice', [3, 9], undefined, { step: 2.5 })).toEqual({
+  expect(stepped([0, 10], [0, 1], undefined, 2.5).ticks).toEqual([0, 2.5, 5, 7.5, 10]);
+  expect(stepped('nice', [3, 9], undefined, 2.5)).toEqual({
     lo: 2.5,
     hi: 10,
     ticks: [2.5, 5, 7.5, 10],
   });
-  expect(scale([0, 1], [0, 1], undefined, { step: 0.1 }).ticks).toEqual([
+  expect(stepped([0, 1], [0, 1], undefined, 0.1).ticks).toEqual([
     0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1,
   ]);
-  expect(scale([0, 0.3], [0, 1], undefined, { step: 0.1 }).ticks).toEqual([0, 0.1, 0.2, 0.3]);
-  expect(scale([2.1, 3], [0, 1], undefined, { step: 0.3 }).ticks).toEqual([2.1, 2.4, 2.7, 3]);
-  expect(scale('nice', [0.3, 0.6], undefined, { step: 0.1 })).toEqual({
+  expect(stepped([0, 0.3], [0, 1], undefined, 0.1).ticks).toEqual([0, 0.1, 0.2, 0.3]);
+  expect(stepped([2.1, 3], [0, 1], undefined, 0.3).ticks).toEqual([2.1, 2.4, 2.7, 3]);
+  expect(stepped('nice', [0.3, 0.6], undefined, 0.1)).toEqual({
     lo: 0.3,
     hi: 0.6,
     ticks: [0.3, 0.4, 0.5, 0.6],
   });
-  expect(scale('nice', [0.07, 0.09], undefined, { step: 0.01 })).toEqual({
+  expect(stepped('nice', [0.07, 0.09], undefined, 0.01)).toEqual({
     lo: 0.07,
     hi: 0.09,
     ticks: [0.07, 0.08, 0.09],
   });
-  expect(scale('nice', [0.01, 0.07], undefined, { step: 0.01 })).toMatchObject({ lo: 0.01, hi: 0.07 });
-  const wide = scale('nice', [1e15 + 0.75, 1e15 + 4.25], undefined, { step: 1 });
+  expect(stepped('nice', [0.01, 0.07], undefined, 0.01)).toMatchObject({ lo: 0.01, hi: 0.07 });
+  const wide = stepped('nice', [1e15 + 0.75, 1e15 + 4.25], undefined, 1);
   expect(wide).toMatchObject({ lo: 1e15, hi: 1e15 + 5 });
   expect(wide.lo).toBeLessThanOrEqual(1e15 + 0.75);
   expect(wide.hi).toBeGreaterThanOrEqual(1e15 + 4.25);
@@ -1924,19 +2146,19 @@ test('a step puts ticks on its multiples, rounds a nice domain to them and thins
     [-1e15 - 0.75, -1e15 + 0.5, 0.3],
     [3e15 + 0.5, 3e15 + 3, 1],
   ] as const) {
-    const { lo, hi } = scale('nice', [a, b], undefined, { step });
+    const { lo, hi } = stepped('nice', [a, b], undefined, step);
     expect(lo).toBeLessThanOrEqual(a);
     expect(hi).toBeGreaterThanOrEqual(b);
     expect(a - lo).toBeLessThan(step);
     expect(hi - b).toBeLessThan(step);
   }
-  expect(scale([1e15 + 1, 1e15 + 4], [0, 1], undefined, { step: 1 })).toEqual({
+  expect(stepped([1e15 + 1, 1e15 + 4], [0, 1], undefined, 1)).toEqual({
     lo: 1e15 + 1,
     hi: 1e15 + 4,
     ticks: [1e15 + 1, 1e15 + 2, 1e15 + 3, 1e15 + 4],
   });
   for (const step of [0, -2, NaN, Infinity]) {
-    expect(scale('nice', [3, 97], { length: 300, horizontal: true }, { step })).toEqual(
+    expect(stepped('nice', [3, 97], { length: 300, horizontal: true }, step)).toEqual(
       scale('nice', [3, 97], { length: 300, horizontal: true }),
     );
   }
@@ -1945,7 +2167,7 @@ test('a step puts ticks on its multiples, rounds a nice domain to them and thins
   plot(el, {
     ...frame,
     width: 150,
-    x: { domain: [0, 10], label: '', step: 2.5 },
+    x: ticked({ domain: [0, 10], label: '' }, { step: 2.5 }),
     y: { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) },
     marks: [],
   });
@@ -2029,7 +2251,7 @@ test('with a window, stepped ticks are the multiples of the step inside it', () 
     ...frame,
     height: 300,
     x: { domain: [0, 10], label: '', scale: () => ({ lo: 0, hi: 10, ticks: [] }) },
-    y: { domain: [0, 100], label: '', step: 7 },
+    y: ticked({ domain: [0, 100], label: '' }, { step: 7 }),
     view: { y: [20, 50] },
     marks: [],
   });
@@ -2046,8 +2268,8 @@ test('with a window, stepped ticks are the multiples of the step inside it', () 
 
 test('a pan keeps the same stepped ticks where the windows overlap', () => {
   const room = { length: 80, horizontal: false };
-  expect(scale([20, 50], [0, 1], room, { step: 7 }).ticks).toEqual([28, 42]);
-  expect(scale([21.5, 51.5], [0, 1], room, { step: 7 }).ticks).toEqual([28, 42]);
+  expect(stepped([20, 50], [0, 1], room, 7).ticks).toEqual([28, 42]);
+  expect(stepped([21.5, 51.5], [0, 1], room, 7).ticks).toEqual([28, 42]);
 
   const days = time({ label: '', every: 1, unit: 'day' });
   const shown = (from: number) =>
@@ -2150,15 +2372,15 @@ test('an update with a new axis of the same step and format, or a new equal time
     prepare: () => (prepares++, { paint: () => paints++ }),
   };
   const format = (v: number) => v + '%';
-  const y = () => ({ domain: [0, 1], label: '', step: 0.25, format }) satisfies Axis;
+  const y = (step = 0.25, f = format) => ticked({ domain: [0, 1], label: '', format: f }, { step });
   const x = () => time({ label: '', domain: [0, 1e10], every: 3, unit: 'month' });
   const chart = plot(host(), { ...frame, x: x(), y: y(), marks: [mark] });
   [prepares, paints] = [0, 0];
   chart.update({ x: x(), y: y() });
   expect([prepares, paints]).toEqual([0, 0]);
-  chart.update({ y: { ...y(), step: 0.5 } });
+  chart.update({ y: y(0.5) });
   expect(paints).toBe(1);
-  chart.update({ y: { ...y(), step: 0.5, format: v => v + '%' } });
+  chart.update({ y: y(0.5, v => v + '%') });
   expect(paints).toBe(2);
   chart.update({ x: time({ label: '', domain: [0, 1e10], every: 2, unit: 'month' }) });
   expect(paints).toBe(3);
@@ -2356,6 +2578,7 @@ const fakeClock = () =>
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
 
 const CURVES = ['linear', 'step', 'smooth'] as const;
+const curved = (c: 'linear' | 'step' | 'smooth') => (c === 'smooth' ? monotoneX : c);
 const GAP_X = [0, 2, 4, 5, 6, 8, 10];
 const clear = { ...frame, x: bare([0, 10]), y: bare([0, 1]) };
 const gapped = (v: number, missing = NaN) => [v, v, v, missing, v, v, v];
@@ -2366,7 +2589,7 @@ test('a value that is not finite leaves a gap in a line, whatever its curve', ()
       const el = host();
       plot(el, {
         ...clear,
-        marks: [line({ x: GAP_X, y: gapped(0.5, missing), curve, color: RED, width: 4 })],
+        marks: [line({ x: GAP_X, y: gapped(0.5, missing), curve: curved(curve), color: RED, width: 4 })],
       });
       expect(pixel(el, 20, 50), curve).toEqual(RED_PIXEL);
       expect(pixel(el, 80, 50), curve).toEqual(RED_PIXEL);
@@ -2376,14 +2599,24 @@ test('a value that is not finite leaves a gap in a line, whatever its curve', ()
     const ends = host();
     plot(ends, {
       ...clear,
-      marks: [line({ x: [0, 2, 8, 10], y: [NaN, 0.5, 0.5, NaN], curve, color: RED, width: 4 })],
+      marks: [
+        line({ x: [0, 2, 8, 10], y: [NaN, 0.5, 0.5, NaN], curve: curved(curve), color: RED, width: 4 }),
+      ],
     });
     expect(pixel(ends, 50, 50), curve).toEqual(RED_PIXEL);
 
     const lone = host();
     plot(lone, {
       ...clear,
-      marks: [line({ x: [0, 2, 5, 8, 10], y: [0.5, NaN, 0.5, NaN, 0.5], curve, color: RED, width: 4 })],
+      marks: [
+        line({
+          x: [0, 2, 5, 8, 10],
+          y: [0.5, NaN, 0.5, NaN, 0.5],
+          curve: curved(curve),
+          color: RED,
+          width: 4,
+        }),
+      ],
     });
     for (const at of [1, 30, 50, 70, 99]) expect(pixel(lone, at, 50)[3], `${curve} ${at}`).toBe(0);
   }
@@ -2394,7 +2627,7 @@ test('a smooth line curves each run between gaps on its own', () => {
   plot(el, {
     ...clear,
     width: 400,
-    marks: [line({ x: GAP_X, y: [0, 1, 0, NaN, 0, 1, 0], curve: 'smooth', color: RED, width: 4 })],
+    marks: [line({ x: GAP_X, y: [0, 1, 0, NaN, 0, 1, 0], curve: monotoneX, color: RED, width: 4 })],
   });
   for (const at of [40, 120, 280, 360]) {
     expect(pixel(el, at, 50), `straight at ${at}`).toEqual([0, 0, 0, 0]);
@@ -2410,7 +2643,7 @@ test('a smooth line curves each run between gaps on its own', () => {
       line({
         x: [0, 0.01, 1, 2, 4, 6, 8],
         y: [0, 1, 0, NaN, 0, 1, 0],
-        curve: 'smooth',
+        curve: monotoneX,
         color: RED,
         width: 4,
       }),
@@ -2422,7 +2655,7 @@ test('a smooth line curves each run between gaps on its own', () => {
 
 const inked = (el: HTMLElement, from: number, to: number, y = 50) =>
   Array.from({ length: to - from }, (_, i) => pixel(el, from + i, y)[3]! > 0);
-const dashed = (o: Partial<Parameters<typeof line>[0]>, more: Partial<Options> = {}) => {
+const dashedLine = (o: Partial<Parameters<typeof line>[0]>, more: Partial<Options> = {}) => {
   const el = host();
   plot(el, {
     ...clear,
@@ -2439,7 +2672,7 @@ test('dash leaves gaps along a straight, a step and a smooth line, at dpr 1 and 
       Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
       for (const curve of CURVES) {
         // [4, 4] at width 2: a dash inks 8k - 1 to 8k + 5 with its round caps, leaving 8k + 5 to 8k + 7.
-        const el = dashed({ curve, dash: [4, 4] });
+        const el = dashedLine({ curve: curved(curve), dash: dashed([4, 4]) });
         const at = `${curve} at dpr ${dpr}`;
         expect([pixel(el, 2, 50), pixel(el, 10, 50), pixel(el, 42, 50)], at).toEqual([
           RED_PIXEL,
@@ -2455,7 +2688,7 @@ test('dash leaves gaps along a straight, a step and a smooth line, at dpr 1 and 
 });
 
 test('dash [0, 6] at width 3 draws round dots', () => {
-  const el = dashed({ dash: [0, 6], width: 3 });
+  const el = dashedLine({ dash: dashed([0, 6]), width: 3 });
   expect([6, 12, 48].map(x => pixel(el, x, 50)[3]! > 0)).toEqual([true, true, true]);
   expect([3, 9, 45].map(x => pixel(el, x, 50)[3])).toEqual([0, 0, 0]);
 });
@@ -2465,7 +2698,7 @@ test('without dash a line ends square at its last point, unbroken, beside a dash
   plot(el, {
     ...clear,
     marks: [
-      line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, dash: [4, 4] }),
+      line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, dash: dashed([4, 4]) }),
       line({ x: [2, 8], y: [0.25, 0.25], color: RED, width: 4 }),
     ],
   });
@@ -2475,7 +2708,7 @@ test('without dash a line ends square at its last point, unbroken, beside a dash
 
 test('dashFrom draws solid before its x and dashed after it, in dash or else a default', () => {
   for (const dash of [[4, 4], undefined]) {
-    const el = dashed({ dash, dashFrom: 5 });
+    const el = dashedLine({ dash: dashed(dash, { fromX: 5 }) });
     expect(inked(el, 0, 50).every(Boolean), String(dash)).toBe(true);
     expect(
       inked(el, 50, 100).some(on => !on),
@@ -2486,7 +2719,7 @@ test('dashFrom draws solid before its x and dashed after it, in dash or else a d
 });
 
 test('dashFrom dashes where x is above it, on a reversed axis too', () => {
-  const el = dashed({ dashFrom: 5 }, { x: bare([10, 0]) });
+  const el = dashedLine({ dash: dashed(undefined, { fromX: 5 }) }, { x: bare([10, 0]) });
   expect(inked(el, 50, 100).every(Boolean)).toBe(true);
   expect(inked(el, 0, 50).some(on => !on)).toBe(true);
   expect(inked(el, 0, 50).some(Boolean)).toBe(true);
@@ -2498,8 +2731,8 @@ test('a dashFrom far past either end of the axis draws the line all solid or all
     [10, 0],
   ] satisfies [number, number][]) {
     const more = { x: bare(domain) };
-    const solid = pixels(dashed({}, more));
-    const dashes = pixels(dashed({ dash: [6, 6] }, more));
+    const solid = pixels(dashedLine({}, more));
+    const dashes = pixels(dashedLine({ dash: dashed([6, 6]) }, more));
     expect(solid).not.toEqual(dashes);
     for (const [dashFrom, like] of [
       [Number.MAX_VALUE, solid],
@@ -2507,7 +2740,10 @@ test('a dashFrom far past either end of the axis draws the line all solid or all
       [1e6, solid],
       [-1e6, dashes],
     ] as const)
-      expect(pixels(dashed({ dashFrom }, more)), `${dashFrom} on [${domain.join(', ')}]`).toEqual(like);
+      expect(
+        pixels(dashedLine({ dash: dashed(undefined, { fromX: dashFrom }) }, more)),
+        `${dashFrom} on [${domain.join(', ')}]`,
+      ).toEqual(like);
   }
 });
 
@@ -2515,7 +2751,7 @@ test('dashFrom holds across a gap in the data and moves with a zoom', () => {
   const el = host();
   plot(el, {
     ...clear,
-    marks: [line({ x: GAP_X, y: gapped(0.5), color: RED, width: 2, dash: [4, 4], dashFrom: 3 })],
+    marks: [line({ x: GAP_X, y: gapped(0.5), color: RED, width: 2, dash: dashed([4, 4], { fromX: 3 }) })],
   });
   expect(inked(el, 0, 30).every(Boolean)).toBe(true);
   expect(inked(el, 30, 40).some(on => !on)).toBe(true);
@@ -2523,28 +2759,24 @@ test('dashFrom holds across a gap in the data and moves with a zoom', () => {
   expect(inked(el, 60, 100).some(on => !on)).toBe(true);
   expect(inked(el, 60, 100).some(Boolean)).toBe(true);
 
-  const zoomed = dashed({ dash: [4, 4], dashFrom: 7.5 }, { view: { x: [5, 10] } });
+  const zoomed = dashedLine({ dash: dashed([4, 4], { fromX: 7.5 }) }, { view: { x: [5, 10] } });
   expect(inked(zoomed, 0, 50).every(Boolean)).toBe(true);
   expect(inked(zoomed, 50, 100).some(on => !on)).toBe(true);
 });
 
 test.each([[], [-1, 4], [NaN, 4], [Infinity, 4], [0], [0, 0]].map(d => [`[${d.join(', ')}]`, d] as const))(
-  'line({ dash: %s }) throws',
+  'dashed(%s) throws',
   (_, dash) => {
-    expect(() => line({ x: [0], y: [0], color: RED, dash })).toThrow(
-      'dash takes lengths of 0 or more, not all 0',
-    );
+    expect(() => dashed(dash)).toThrow('dash takes lengths of 0 or more, not all 0');
   },
 );
 
-test.each([4, '4', 0, {}])('line({ dash: %j }), not a list, throws', dash => {
-  expect(() => line({ x: [0], y: [0], color: RED, dash: dash as never })).toThrow(
-    'dash takes lengths of 0 or more, not all 0',
-  );
+test.each([4, '4', 0, {}])('dashed(%j), not a list, throws', dash => {
+  expect(() => dashed(dash as never)).toThrow('dash takes lengths of 0 or more, not all 0');
 });
 
-test.each([NaN, Infinity, -Infinity])('line({ dashFrom: %s }) throws', dashFrom => {
-  expect(() => line({ x: [0], y: [0], color: RED, dashFrom })).toThrow('dashFrom takes a finite x');
+test.each([NaN, Infinity, -Infinity])('dashed(list, { fromX: %s }) throws', fromX => {
+  expect(() => dashed([4, 4], { fromX })).toThrow('dashFrom takes a finite x');
 });
 
 test('the legend swatch of a dashed line is a dashed line, dotted for dots, and solid with dashFrom', () => {
@@ -2558,12 +2790,55 @@ test('the legend swatch of a dashed line is a dashed line, dotted for dots, and 
     const s = el.querySelector<HTMLElement>('span > span')!;
     return [s.style.borderBottom, s.style.backgroundColor, getComputedStyle(s).width];
   };
-  expect(swatch({ dash: [4, 4] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
-  expect(swatch({ dash: [4] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
-  expect(swatch({ dash: [0, 6] })).toEqual(['2px dotted rgb(255, 0, 0)', '', '10px']);
-  expect(swatch({ dash: [0, 6, 0] })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
-  for (const o of [{}, { dashFrom: 5 }, { dash: [4, 4], dashFrom: 5 }])
+  expect(swatch({ dash: dashed([4, 4]) })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: dashed([4]) })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: dashed([0, 6]) })).toEqual(['2px dotted rgb(255, 0, 0)', '', '10px']);
+  expect(swatch({ dash: dashed([0, 6, 0]) })).toEqual(['2px dashed rgb(255, 0, 0)', '', '10px']);
+  for (const o of [{}, { dash: dashed(undefined, { fromX: 5 }) }, { dash: dashed([4, 4], { fromX: 5 }) }])
     expect(swatch(o)).toEqual(['', 'rgb(255, 0, 0)', '10px']);
+});
+
+test.each([[[4, 4]], [4], ['4'], [0], [{}], [[]], [true]])(
+  'line({ dash: %j }) throws, naming dashed()',
+  dash => {
+    expect(() => line({ x: [0], y: [0], color: RED, dash: dash as never })).toThrow(
+      'line: dash takes dashed()',
+    );
+  },
+);
+
+test.each([5, 0, NaN, null])('line({ dashFrom: %s }) throws, naming dashed(list, { fromX })', dashFrom => {
+  expect(() => line({ x: [0], y: [0], color: RED, dash: dashed([4, 4]), dashFrom } as never)).toThrow(
+    'line: dashFrom is dashed(list, { fromX })',
+  );
+});
+
+test('line() takes dash null or undefined, and a dashFrom of undefined, as no dash', () => {
+  const plain = pixels(dashedLine({}));
+  for (const o of [{ dash: null }, { dash: undefined }, { dashFrom: undefined }])
+    expect(pixels(dashedLine(o as never)), JSON.stringify(o)).toEqual(plain);
+});
+
+test('dashed() is [6, 6] when left out, and takes a fromX of undefined as none, with the swatch', () => {
+  expect(pixels(dashedLine({ dash: dashed() }))).toEqual(pixels(dashedLine({ dash: dashed([6, 6]) })));
+  expect(dashed([4, 4], { fromX: undefined }).swatch).toEqual({ dash: [4, 4] });
+  expect(dashed([4, 4], { fromX: 0 }).swatch).toBeUndefined();
+  expect(() => dashed([4, 4], { fromX: null as never })).toThrow('dashFrom takes a finite x');
+});
+
+test('each dashed() has its own list, so changing one leaves the others', () => {
+  const list = [4, 4];
+  const given = dashed(list);
+  const [a, b] = [dashed(), dashed(undefined, { fromX: 5 })];
+  a.dash.fill(0);
+  a.swatch!.dash!.fill(0);
+  list.fill(0);
+  expect([given.dash, b.dash, dashed().dash, dashed().swatch!.dash]).toEqual([
+    [4, 4],
+    [6, 6],
+    [6, 6],
+    [6, 6],
+  ]);
 });
 
 test('a value missing from an area, or from either of its bounds, leaves it empty there', () => {
@@ -2575,7 +2850,7 @@ test('a value missing from an area, or from either of its bounds, leaves it empt
       { y1: gapped(0.2, Number.MAX_VALUE), y2: gapped(0.8, 0.8) },
     ]) {
       const el = host();
-      plot(el, { ...clear, marks: [area({ x: GAP_X, ...o, curve, color: RED })] });
+      plot(el, { ...clear, marks: [area({ x: GAP_X, ...o, curve: curved(curve), color: RED })] });
       expect(pixel(el, 20, 60), curve).toEqual(RED_PIXEL);
       expect(pixel(el, 80, 60), curve).toEqual(RED_PIXEL);
       expect(pixel(el, 50, 60)[3], `${curve} ${Object.keys(o).join()}`).toBe(0);
@@ -2585,7 +2860,10 @@ test('a value missing from an area, or from either of its bounds, leaves it empt
 
 test('a shade under a line and a blended area close one shape per run around a gap', () => {
   const shaded = host();
-  plot(shaded, { ...clear, marks: [line({ x: GAP_X, y: gapped(0.8), color: RED, width: 2, fill: true })] });
+  plot(shaded, {
+    ...clear,
+    marks: [line({ x: GAP_X, y: gapped(0.8), color: RED, width: 2, fill: gradient(0.18, 0) })],
+  });
   expect(pixel(shaded, 20, 60)[3]).toBeGreaterThan(0);
   expect(pixel(shaded, 80, 60)[3]).toBeGreaterThan(0);
   expect(pixel(shaded, 50, 60)[3]).toBe(0);
@@ -2677,7 +2955,9 @@ test.each(['linear', 'step', 'smooth'] as const)(
     const el = host();
     plot(el, {
       ...raised,
-      marks: [area({ x: [2, 8], y: [0.5, 0.5], curve, color: RED, stroke: BLUE, strokeWidth: 2 })],
+      marks: [
+        area({ x: [2, 8], y: [0.5, 0.5], curve: curved(curve), color: RED, stroke: BLUE, strokeWidth: 2 }),
+      ],
     });
     expect([pixel(el, 50, 23)[3], pixel(el, 50, 24), pixel(el, 50, 25), pixel(el, 50, 26)]).toEqual([
       0,
@@ -2802,7 +3082,7 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
     const el = host();
     plot(el, {
       ...clear,
-      marks: [line({ x: GAP_X, y: gapped(0.5), curve, join: true, color: RED, width: 4 })],
+      marks: [line({ x: GAP_X, y: gapped(0.5), curve: curved(curve), join: true, color: RED, width: 4 })],
     });
     expect(pixel(el, 50, 50), curve).toEqual(RED_PIXEL);
 
@@ -2812,7 +3092,10 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
       { y1: gapped(0.2, 0.2), y2: gapped(0.8) },
     ]) {
       const filled = host();
-      plot(filled, { ...clear, marks: [area({ x: GAP_X, ...o, curve, join: true, color: RED })] });
+      plot(filled, {
+        ...clear,
+        marks: [area({ x: GAP_X, ...o, curve: curved(curve), join: true, color: RED })],
+      });
       expect(pixel(filled, 50, 60), `${curve} ${Object.keys(o).join()}`).toEqual(RED_PIXEL);
     }
 
@@ -2820,7 +3103,14 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
     plot(ends, {
       ...clear,
       marks: [
-        line({ x: [0, 2, 5, 8, 10], y: [NaN, 0.5, NaN, 0.5, NaN], curve, join: true, color: RED, width: 4 }),
+        line({
+          x: [0, 2, 5, 8, 10],
+          y: [NaN, 0.5, NaN, 0.5, NaN],
+          curve: curved(curve),
+          join: true,
+          color: RED,
+          width: 4,
+        }),
       ],
     });
     expect(pixel(ends, 50, 50), curve).toEqual(RED_PIXEL);
@@ -2829,7 +3119,7 @@ test('a joined line or area is drawn straight across a gap, whatever its curve, 
     const none = host();
     plot(none, {
       ...clear,
-      marks: [line({ x: [0, 10], y: [NaN, NaN], curve, join: true, color: RED, width: 4 })],
+      marks: [line({ x: [0, 10], y: [NaN, NaN], curve: curved(curve), join: true, color: RED, width: 4 })],
     });
     for (const at of [1, 50, 99]) expect(pixel(none, at, 50)[3], `${curve} ${at}`).toBe(0);
   }
@@ -2840,18 +3130,18 @@ test('a joined line or area is drawn straight across a sloped gap, and with its 
   const y = [0.2, 0.2, NaN, 0.8, 1];
   for (const curve of CURVES) {
     const el = host();
-    plot(el, { ...clear, marks: [line({ x, y, curve, join: true, color: RED, width: 4 })] });
+    plot(el, { ...clear, marks: [line({ x, y, curve: curved(curve), join: true, color: RED, width: 4 })] });
     expect(pixel(el, 50, 50), curve).toEqual(RED_PIXEL);
     expect(pixel(el, 90, 20)[3], curve).toBe(curve === 'step' ? 255 : 0);
 
     const filled = host();
-    plot(filled, { ...clear, marks: [area({ x, y, curve, join: true, color: RED })] });
+    plot(filled, { ...clear, marks: [area({ x, y, curve: curved(curve), join: true, color: RED })] });
     expect(pixel(filled, 50, 55), curve).toEqual(RED_PIXEL);
     expect(pixel(filled, 50, 45)[3], curve).toBe(0);
 
     const band = host();
     const y1 = [0, 0, NaN, 0.6, 0.8];
-    plot(band, { ...clear, marks: [area({ x, y1, y2: y, curve, join: true, color: RED })] });
+    plot(band, { ...clear, marks: [area({ x, y1, y2: y, curve: curved(curve), join: true, color: RED })] });
     expect(pixel(band, 50, 60), curve).toEqual(RED_PIXEL);
     for (const at of [45, 75]) expect(pixel(band, 50, at)[3], `${curve} ${at}`).toBe(0);
   }
@@ -2861,12 +3151,25 @@ test('a joined line or area bridges a gap from and to its actual end points when
   const x = [0, 2, 5, 8, 8.001, 10];
   const row = (v: number) => 100 - v * 100;
   for (const curve of CURVES) {
-    const mark = line({ x, y: [0.2, 0.2, NaN, 0.8, 0.2, 0.2], curve, join: true, color: RED, width: 4 });
+    const mark = line({
+      x,
+      y: [0.2, 0.2, NaN, 0.8, 0.2, 0.2],
+      curve: curved(curve),
+      join: true,
+      color: RED,
+      width: 4,
+    });
     const el = host();
     plot(el, { ...clear, marks: [mark] });
     expect(pixel(el, 50, row(mark.sampleAtX!(5) as number)), curve).toEqual(RED_PIXEL);
 
-    const under = area({ x, y: [0.2, 0.2, NaN, 0.2, 0.8, 0.8], curve, join: true, color: RED });
+    const under = area({
+      x,
+      y: [0.2, 0.2, NaN, 0.2, 0.8, 0.8],
+      curve: curved(curve),
+      join: true,
+      color: RED,
+    });
     const filled = host();
     plot(filled, { ...clear, marks: [under] });
     const top = row((under.sampleAtX!(5) as { y2: number }).y2);
@@ -2878,7 +3181,7 @@ test('a joined line or area bridges a gap from and to its actual end points when
       x,
       y1,
       y2: x.map((_, i) => (i === 2 ? NaN : 0.9)),
-      curve,
+      curve: curved(curve),
       join: true,
       color: RED,
     });
@@ -2895,11 +3198,11 @@ test('a joined line or area still breaks where a finite value overflows once pro
   const y = [0.2, Number.MAX_VALUE, 0.8];
   for (const curve of CURVES) {
     const el = host();
-    plot(el, { ...clear, marks: [line({ x, y, curve, join: true, color: RED, width: 4 })] });
+    plot(el, { ...clear, marks: [line({ x, y, curve: curved(curve), join: true, color: RED, width: 4 })] });
     expect(pixel(el, 50, 50)[3], curve).toBe(0);
 
     const filled = host();
-    plot(filled, { ...clear, marks: [area({ x, y, curve, join: true, color: RED })] });
+    plot(filled, { ...clear, marks: [area({ x, y, curve: curved(curve), join: true, color: RED })] });
     expect(pixel(filled, 50, 90)[3], curve).toBe(0);
   }
 });
@@ -2911,18 +3214,18 @@ test('a joined line or area is sampled across a gap as it is drawn, and not past
   expect([3, 4, 5].map(v => joined('linear').sampleAtX!(v))).toEqual([4.25, 5.5, 6.75]);
   for (const curve of CURVES) {
     expect(
-      [3, 4, 5].map(v => joined(curve).sampleAtX!(v)),
+      [3, 4, 5].map(v => joined(curved(curve)).sampleAtX!(v)),
       curve,
     ).toEqual([4.25, 5.5, 6.75]);
-    expect(area({ x, y, curve, join: true, color: RED }).sampleAtX!(4), curve).toEqual({
+    expect(area({ x, y, curve: curved(curve), join: true, color: RED }).sampleAtX!(4), curve).toEqual({
       y1: 0,
       y2: 5.5,
       band: false,
     });
   }
   expect(joined('step').sampleAtX!(7)).toBe(8);
-  const long = { x: [0, 2, 4, 6, 8, 10], y: [1, 3, NaN, 8, 9, 9.5], curve: 'smooth' as const, color: RED };
-  const run = line({ x: [6, 8, 10], y: [8, 9, 9.5], curve: 'smooth', color: RED });
+  const long = { x: [0, 2, 4, 6, 8, 10], y: [1, 3, NaN, 8, 9, 9.5], curve: monotoneX, color: RED };
+  const run = line({ x: [6, 8, 10], y: [8, 9, 9.5], curve: monotoneX, color: RED });
   expect(line({ ...long, join: true }).sampleAtX!(7)).toBe(run.sampleAtX!(7));
   expect(run.sampleAtX!(7)).not.toBe(8.5);
   expect(
@@ -2931,14 +3234,91 @@ test('a joined line or area is sampled across a gap as it is drawn, and not past
 
   const open = [NaN, 3, NaN, 8, NaN];
   for (const curve of CURVES) {
-    const mark = line({ x, y: open, curve, join: true, color: RED });
+    const mark = line({ x, y: open, curve: curved(curve), join: true, color: RED });
     expect(mark.sampleAtX!(4), curve).toBeDefined();
     for (const v of [1, 7, 9]) expect(mark.sampleAtX!(v), `${curve} ${v}`).toBeUndefined();
-    const filled = area({ x, y: open, curve, join: true, color: RED });
+    const filled = area({ x, y: open, curve: curved(curve), join: true, color: RED });
     for (const v of [1, 7, 9]) expect(filled.sampleAtX!(v), `area ${curve} ${v}`).toBeUndefined();
-    expect(line({ x, y: x.map(() => NaN), curve, join: true, color: RED }).sampleAtX!(4)).toBeUndefined();
+    expect(
+      line({ x, y: x.map(() => NaN), curve: curved(curve), join: true, color: RED }).sampleAtX!(4),
+    ).toBeUndefined();
   }
 });
+
+test("curve: monotoneX traces and samples as 'smooth' did on 0.12, across a gap and past either end", () => {
+  const traced = (xs: number[], ys: number[], back?: boolean) => {
+    const out: number[][] = [];
+    monotoneX.trace({ bezierCurveTo: (...a) => out.push(a) }, xs, ys, xs.length, back);
+    return out;
+  };
+  const near = (rows: number[][]) => rows.map(r => r.map(v => expect.closeTo(v, 12)));
+  const third = 1 / 3;
+  expect(traced([0, 1, 3, 4], [0, 2, 2, 5])).toEqual(
+    near([
+      [third, 2 * third, 2 / 3, 2, 1, 2],
+      [5 / 3, 2, 7 / 3, 2, 3, 2],
+      [10 / 3, 2, 11 / 3, 4, 4, 5],
+    ]),
+  );
+  expect(traced([0, 1, 3, 4], [0, 2, 2, 5], true)).toEqual(
+    near([
+      [11 / 3, 4, 10 / 3, 2, 3, 2],
+      [7 / 3, 2, 5 / 3, 2, 1, 2],
+      [2 / 3, 2, third, 2 * third, 0, 0],
+    ]),
+  );
+  expect(traced([0, 0, 2], [1, 3, 0])).toEqual(
+    near([
+      [0, 1, 0, 3, 0, 3],
+      [2 / 3, 3, 4 / 3, 1, 2, 0],
+    ]),
+  );
+  expect(traced([0, 2], [1, 3])).toEqual(near([[2 / 3, 5 / 3, 4 / 3, 7 / 3, 2, 3]]));
+  expect(traced([0], [1])).toEqual([]);
+
+  const x = [0, 1, 2, 3, 4, 5, 6];
+  const y = [0, 2, 1, NaN, 3, 5, 4];
+  const at = [-1, 0, 0.5, 1, 1.5, 2, 2.5, 3.5, 4, 4.5, 5.5, 6, 6.5];
+  const was = [undefined, 0, 1.25, 2, 1.625, 1, undefined, undefined, 3, 4.25, 4.625, 4, undefined];
+  expect(at.map(v => line({ x, y, curve: monotoneX, color: RED }).sampleAtX!(v))).toEqual(was);
+  expect(
+    at.map(
+      v => (area({ x, y, curve: monotoneX, color: RED }).sampleAtX!(v) as { y2: number } | undefined)?.y2,
+    ),
+  ).toEqual(was);
+  expect(line({ x, y, curve: monotoneX, color: RED }).sampleAtX!(0.5, true)).toBe(1);
+});
+
+test.each([
+  [
+    'line',
+    (curve: unknown) =>
+      line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], curve: curve as Curve, color: RED, width: 4 }),
+  ],
+  [
+    'area',
+    (curve: unknown) => area({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], curve: curve as Curve, color: RED }),
+  ],
+  [
+    'stacked area',
+    (curve: unknown) =>
+      area({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], curve: curve as Curve, color: RED, stack: 's' }),
+  ],
+] as const)(
+  "%s() throws on curve: 'smooth', naming monotoneX, and draws null or another string straight",
+  (kind, make) => {
+    expect(() => make('smooth')).toThrow(`${kind.split(' ').at(-1)}: curve 'smooth' is the monotoneX import`);
+    const drawn = (curve: unknown) => {
+      const el = host();
+      plot(el, { ...clear, marks: [make(curve), make(curve)] });
+      return pixels(el);
+    };
+    const straight = drawn('linear');
+    for (const curve of [undefined, null, 'curly']) expect(drawn(curve), String(curve)).toEqual(straight);
+    expect(drawn(monotoneX)).not.toEqual(straight);
+    expect(make(null).sampleAtX!(2.5)).toEqual(make('linear').sampleAtX!(2.5));
+  },
+);
 
 test("with enter: 'fade' marks appear together, over a grid that is there from the start", () => {
   fakeClock();
@@ -5487,7 +5867,11 @@ test("a mark's labels are placed in CSS pixels whatever the density, dropped whe
     points: 0,
     channels: { x: [], y: [] },
     places: [],
-    prepare: ({ dpr }) => ({ paint() {}, labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })) }),
+    prepare: ({ dpr }) => ({
+      paint() {},
+      labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })),
+      annotate,
+    }),
   });
   const el = host();
   const chart = plot(el, {
@@ -5547,6 +5931,7 @@ test('a label appears when the reveal has uncovered all of it, as the pixel unde
         ctx.fillRect(140 * dpr, 40 * dpr, 20 * dpr, 20 * dpr);
       },
       labels: [{ x: 150 * dpr, y: 50 * dpr, text: 'here' }],
+      annotate,
     }),
   };
   const chart = plot(el, { ...frame, width: 300, marks: [noted], use: [animate({ duration: 600 })] });
@@ -5584,6 +5969,7 @@ const labelled = (
       ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     },
     labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })),
+    annotate,
   }),
   ...extra,
 });
@@ -5637,7 +6023,7 @@ test('a ring too thin to hold its label writes it outside', () => {
     width: 300,
     height: 300,
     marks: [arcs({ values: [1], colors: [RED], inner: 0.99, text: true })],
-    onLayout: l => (layout = l),
+    use: [onLayoutOf(l => (layout = l))],
   });
   const [thin] = labelsOf(el);
   expect(thin!.textContent).toBe('100%');
@@ -5662,8 +6048,7 @@ const laidPie = (mark: Mark, o: Partial<Options> = {}) => {
     width: 300,
     height: 300,
     marks: [mark],
-    onLayout: l => (layout = l),
-    use: [c => ((chart = c), { destroy() {} })],
+    use: [onLayoutOf(l => (layout = l)), c => ((chart = c), { destroy() {} })],
     ...o,
   });
   return { el, ref, chart, circle: () => circleOf(layout), layout: () => layout };
@@ -5959,8 +6344,7 @@ test('the entrance shows a leader with its label, and turns about the circle dra
     width: 300,
     height: 300,
     marks: [arcs({ values: [1, 1, 1, 1, 96], colors: [RED], text: row => `s${row}` })],
-    onLayout: l => (layout = l),
-    use: [animate({ duration: 600 })],
+    use: [onLayoutOf(l => (layout = l)), animate({ duration: 600 })],
   });
   const [ox, oy, or] = circleOf(layout);
   const rim = (turn: number) =>
@@ -7566,7 +7950,7 @@ test("a dot at the domain's minimum beside a given left margin of 0 is cut on th
   expect(isRed(pixel(big.el, big.c.xPx(0) + 1, big.c.yPx(0.5) - 30))).toBe(true);
 });
 
-test('200,000 dots are read once per data change, and a pan visits a few edges of their hull per query', () => {
+test('200,000 dots are read once per data change, and a pan scans them for no new edges and hands the solver only a few', () => {
   const n = 200_000;
   const x = Float64Array.from({ length: n }, (_, i) => (10 * i) / (n - 1));
   const y = Float64Array.from({ length: n }, (_, i) => (i / (n - 1)) ** 3);
@@ -7576,22 +7960,26 @@ test('200,000 dots are read once per data change, and a pan visits a few edges o
     growing: Float64Array.from({ length: n }, (_, i) => 0.2 + 4 * Math.sqrt(i / (n - 1))),
   };
   for (const [name, r] of Object.entries(sizes)) {
-    const counted = { reads: 0, queries: 0, visits: 0 };
+    const counted = { reads: 0, handed: 0 };
+    // A scan of the dots gives new arrays, and the solver builds a hull for each.
+    const scans = new Set<unknown>();
     const mark = (sized = r) => {
       const k = dots({ x, y, r: sized, color: RED });
       const reach = k.reach!.bind(k);
+      const seen = new Set<Reach>();
       k.reach = (wx, wy) => {
-        counted.reads++;
-        return reach(wx, wy).map(
-          h =>
-            new Proxy(h, {
-              get(t, p, receiver) {
-                if (p === 'length') counted.queries++;
-                else if (typeof p === 'string' && /^\d+$/.test(p)) counted.visits++;
-                return Reflect.get(t, p, receiver) as unknown;
-              },
-            }),
-        ) as ReturnType<typeof reach>;
+        const got = reach(wx, wy);
+        if (!seen.has(got)) counted.reads++;
+        seen.add(got);
+        return {
+          ...got,
+          edges(axis, near) {
+            const sides = got.edges(axis, near);
+            counted.handed += sides[0][0].length + sides[1][0].length;
+            scans.add(sides[0]).add(sides[1]);
+            return sides;
+          },
+        };
       };
       return k;
     };
@@ -7601,7 +7989,8 @@ test('200,000 dots are read once per data change, and a pan visits a few edges o
     });
     expect(counted.reads, name).toBe(1);
     const lefts = new Set([c.margin().left]);
-    Object.assign(counted, { queries: 0, visits: 0 });
+    const scanned = scans.size;
+    counted.handed = 0;
     for (const view of [
       [0, 1],
       [4, 6],
@@ -7612,11 +8001,372 @@ test('200,000 dots are read once per data change, and a pan visits a few edges o
     }
     expect(counted.reads, name).toBe(1);
     expect(lefts.size, name).toBeGreaterThan(1);
-    expect(counted.queries, name).toBeGreaterThan(0);
-    expect(counted.visits / counted.queries, name).toBeLessThanOrEqual(2 * Math.ceil(Math.log2(n)) + 2);
+    expect(scans.size, name).toBe(scanned);
+    expect(counted.handed, name).toBeLessThan(100);
     chart.update({ marks: [mark(r.map(v => v + 1))] });
     expect(counted.reads, name).toBe(2);
   }
+});
+
+test("the dots' reach reads no dot until edges() asks, and then reads each dot's place on that axis once", () => {
+  const n = 10_000;
+  const reads = { x: 0, y: 0, r: 0 };
+  const counted = (name: keyof typeof reads, a: Float64Array) =>
+    new Proxy(a, {
+      get(t, k) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) reads[name]++;
+        return Reflect.get(t, k);
+      },
+    });
+  const x = counted(
+    'x',
+    Float64Array.from({ length: n }, (_, i) => ((i * 7919) % n) / n),
+  );
+  const y = counted(
+    'y',
+    Float64Array.from({ length: n }, (_, i) => ((i * 104_729) % n) / n),
+  );
+  const r = counted('r', new Float64Array(n).fill(4));
+  const k = dots({ x, y, r, color: RED });
+  Object.assign(reads, { x: 0, y: 0, r: 0 });
+  const whole = { lo: 0, hi: 1, ticks: [] };
+  const reach = k.reach!(whole, whole);
+  expect(reads).toEqual({ x: 0, y: 0, r: 0 });
+  const sides = reach.edges(0, [
+    [0, 400],
+    [400, 0],
+  ]);
+  expect(sides[0][0].length).toBeGreaterThan(0);
+  expect(sides[1][0].length).toBeGreaterThan(0);
+  expect(reads.x).toBe(n);
+  expect(reads.r).toBeLessThan(n / 10);
+  expect(reads.y).toBeLessThan(n / 10);
+});
+
+test.each([
+  ['spread', 200, (i: number) => 1 + (i % 5), 0, [0, 1], [0, 1]],
+  ['a ring', 200, () => 2, 3, [0, 1], [0, 1]],
+  ['no dots', 0, () => 2, 0, [0, 1], [0, 1]],
+  ['every r 0', 50, () => 0, 0, [0, 1], [0, 1]],
+  ['r not a number or infinite', 60, (i: number) => [NaN, Infinity, 3][i % 3]!, 0, [0, 1], [0, 1]],
+  ['dots past the domain', 100, () => 3, 0, [0.25, 0.75], [0.25, 0.75]],
+  ['a domain whose ends are equal', 40, () => 3, 0, [0.5, 0.5], [0, 1]],
+] as const)(
+  "the dots' edges with %s are those past half the line asked, in order",
+  (_, n, rOf, ring, dx, dy) => {
+    const x = Float64Array.from({ length: n }, (_, i) => ((i * 37) % n) / n);
+    const y = Float64Array.from({ length: n }, (_, i) => ((i * 53) % n) / n);
+    const r = Float64Array.from({ length: n }, (_, i) => rOf(i));
+    const [wx, wy] = [dx, dy].map(([lo, hi]) => ({ lo, hi, ticks: [] }));
+    const at = (v: number, w: { lo: number; hi: number }) => (v - w.lo) / (w.hi - w.lo || 1);
+    for (const near of [
+      [
+        [4, 300],
+        [300, 4],
+      ],
+      [
+        [2, 3],
+        [3, 2],
+      ],
+      [
+        [0, 0],
+        [0, 0],
+      ],
+    ] as Span[][])
+      for (const axis of [0, 1] as const) {
+        const expected = near.map(s => {
+          const [a, b] = s.map(v => Math.min(v, v / 2)) as Span;
+          const side: [number[], number[]] = [[], []];
+          for (let i = 0; i < n; i++) {
+            const [u, v, half] = [at(x[i]!, wx!), at(y[i]!, wy!), r[i]! + ring / 2];
+            const p = axis ? v : u;
+            if (
+              r[i]! > 0 &&
+              half < Infinity &&
+              u >= 0 &&
+              u <= 1 &&
+              v >= 0 &&
+              v <= 1 &&
+              half > a + p * (b - a)
+            ) {
+              side[0].push(p);
+              side[1].push(half);
+            }
+          }
+          return side;
+        });
+        expect(dots({ x, y, r, ring, color: RED }).reach!(wx!, wy!).edges(axis, near)).toEqual(expected);
+      }
+  },
+);
+
+const onBare = (options: Partial<Options>) =>
+  fitted({ x: bare([0, 10]), y: bare([0, 1]), ...options }).c.margin();
+const sortedDots = () => {
+  const x = Array.from({ length: 41 }, (_, i) => i / 4);
+  return { x, y: x.map(v => (v * 7) % 1), r: x.map((_, i) => 2 + ((i * 13) % 37)) };
+};
+const pinCases = (): [string, () => Margin][] => [
+  ['corner', () => onBare({ marks: [dots({ x: [0], y: [0], r: [40], color: RED })] })],
+  [
+    'ends',
+    () =>
+      onBare({
+        width: 200,
+        height: 150,
+        marks: [dots({ x: [0, 10], y: [0, 1], r: [130, 130], color: RED })],
+      }),
+  ],
+  ['sorted', () => onBare({ marks: [dots({ ...sortedDots(), color: RED })] })],
+  [
+    'unsorted',
+    () => {
+      const { x, y, r } = sortedDots();
+      const order = x.map((_, i) => (i * 17) % x.length);
+      return onBare({
+        marks: [
+          dots({ x: order.map(i => x[i]!), y: order.map(i => y[i]!), r: order.map(i => r[i]!), color: RED }),
+        ],
+      });
+    },
+  ],
+  [
+    'y2',
+    () =>
+      onBare({
+        y2: bare([0, 100]),
+        marks: [
+          dots({ x: [2], y: [0], r: [30], color: RED }),
+          dots({ x: [8, 9], y: [100, 0], r: [45, 20], color: RED, yAxis: 'y2' }),
+        ],
+      }),
+  ],
+  [
+    'opposite',
+    () =>
+      onBare({
+        marks: [
+          dots({ x: [0.5], y: [0.1], r: [50], color: RED }),
+          dots({ x: [9.8], y: [0.95], r: [35], color: BLUE }),
+        ],
+      }),
+  ],
+  [
+    'given after resize',
+    () => {
+      const { chart, c } = fitted({
+        x: bare([0, 10]),
+        y: bare([0, 1]),
+        margin: { left: 5 },
+        marks: [dots({ x: [0, 10, 5], y: [0.5, 0.5, 1], r: [60, 40, 25], color: RED })],
+      });
+      chart.update({ width: 240 });
+      return c.margin();
+    },
+  ],
+];
+// Margins 0.12.0 gave for each case, measured on it; the axes write no text, so they hold on every platform.
+const PINNED: Record<string, Margin> = {
+  corner: { top: 12, right: 16, bottom: 40, left: 40 },
+  ends: {
+    top: 41.765765765765764,
+    right: 58.130434782608695,
+    bottom: 52.234234234234236,
+    left: 56.869565217391305,
+  },
+  sorted: { top: 12, right: 21.405405405405418, bottom: 33, left: 14.810810810810812 },
+  unsorted: { top: 12, right: 21.405405405405418, bottom: 33, left: 14.810810810810812 },
+  y2: { top: 45, right: 14, bottom: 30, left: 14 },
+  opposite: { top: 22.42105263157896, right: 30.376344086021525, bottom: 26, left: 38.44086021505377 },
+  'given after resize': { top: 25, right: 40, bottom: 26, left: 5 },
+};
+const closeTo = (m: Margin, want: Margin, what: string) => {
+  for (const side of ['top', 'right', 'bottom', 'left'] as const)
+    expect(m[side], `${what} ${side}`).toBeCloseTo(want[side], 9);
+};
+// The same dots handing the solver every edge, as 0.12.0 did, and a count of what a reach hands it.
+const unfiltered = (k: Mark): Mark => ({
+  ...k,
+  reach(x, y) {
+    const got = k.reach!(x, y);
+    return {
+      ...got,
+      edges: axis =>
+        got.edges(axis, [
+          [0, 0],
+          [0, 0],
+        ]),
+    };
+  },
+});
+const counting = (k: Mark) => {
+  const handed: number[] = [];
+  const mark: Mark = {
+    ...k,
+    reach(x, y) {
+      const got = k.reach!(x, y);
+      return {
+        ...got,
+        edges(axis, near) {
+          const sides = got.edges(axis, near);
+          handed.push(sides[0][0].length + sides[1][0].length);
+          return sides;
+        },
+      };
+    },
+  };
+  return { mark, handed };
+};
+
+test('the margins dots take are those of 0.12.0, in a corner, past the cap, sorted or not, on y2, from two marks and given on one side', () => {
+  for (const [name, margins] of pinCases()) closeTo(margins(), PINNED[name]!, name);
+});
+
+test('dots against a turned x label take the margins every edge gives', () => {
+  const x = {
+    domain: [0, 10],
+    label: 'x',
+    rotate: -40,
+    format: (v: number) => `a long tick ${v}`,
+  } satisfies Axis;
+  const mark = dots({ x: [0.3, 1, 9.7], y: [0.2, 0.5, 0.9], r: [90, 70, 30], color: RED });
+  const margins = (k: Mark) => fitted({ x, marks: [k] }).c.margin();
+  const all = margins(unfiltered(mark));
+  expect(all.left).toBeGreaterThan(fitted({ x, marks: [] }).c.margin().left);
+  expect(margins(mark)).toEqual(all);
+});
+
+test('100,000 dots at random hand the solver fewer than 5,000 edges and take the margins every edge gives', () => {
+  let seed = 11;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const n = 100_000;
+  const column = (f: () => number) => Float64Array.from({ length: n }, f);
+  const mark = dots({
+    x: column(() => 10 * random()),
+    y: column(random),
+    r: column(() => 1 + 9 * random()),
+    color: RED,
+  });
+  const options = { width: 1060, height: 640, x: bare([0, 10]), y: bare([0, 1]) };
+  const { mark: counted, handed } = counting(mark);
+  const { c } = fitted({ ...options, marks: [counted] });
+  expect(1060 - c.margin().left - c.margin().right).toBeGreaterThan(1000);
+  expect(handed.length).toBeGreaterThan(0);
+  for (const h of handed) expect(h).toBeLessThan(5000);
+  expect(c.margin()).toEqual(fitted({ ...options, marks: [unfiltered(mark)] }).c.margin());
+});
+
+test('100,000 dots on one corner point are all handed to the solver and take the margins one dot takes', () => {
+  const n = 100_000;
+  const mark = dots({
+    x: new Float64Array(n),
+    y: new Float64Array(n),
+    r: new Float64Array(n).fill(40),
+    color: RED,
+  });
+  const { mark: counted, handed } = counting(mark);
+  closeTo(onBare({ marks: [counted] }), PINNED.corner!, 'corner');
+  expect(handed).toContain(n);
+});
+
+test('dots outside an explicit domain are never handed to the solver', () => {
+  const n = 1000;
+  const mark = dots({
+    x: [...Array<number>(n).fill(-100), 0, ...Array<number>(n).fill(5)],
+    y: [...Array<number>(n).fill(0.5), 0, ...Array<number>(n).fill(-100)],
+    r: Array<number>(2 * n + 1).fill(5),
+    color: RED,
+  });
+  const { mark: counted, handed } = counting(mark);
+  onBare({ margin: { top: 0, right: 0, bottom: 0, left: 0 }, marks: [counted] });
+  expect(handed.length).toBeGreaterThan(0);
+  expect(Math.max(...handed)).toBe(1);
+});
+
+test('dots on WebGL take the margins they take on the canvas', () => {
+  const n = 20_004;
+  const [x, y, r] = [new Float64Array(n).fill(5), new Float64Array(n).fill(0.5), new Float64Array(n).fill(1)];
+  x.set([0, 10, 0.4, 9.9]);
+  y.set([0, 1, 0.95, 0.03]);
+  r.set([32, 20, 45, 38]);
+  const mark = dots({ x, y, r, color: RED });
+  const { el, c } = fitted({ x: bare([0, 10]), y: bare([0, 1]), marks: [mark] });
+  expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  const canvas = fitted({ x: bare([0, 10]), y: bare([0, 1]), marks: [{ ...mark, gl: undefined }] });
+  expect(canvas.el.querySelectorAll('canvas')).toHaveLength(1);
+  expect(c.margin()).toEqual(canvas.c.margin());
+});
+
+test('dots solve their margins again for new data, a resize and a hidden series, as every edge gives them', () => {
+  const a = dots({ x: [0, 10], y: [0, 1], r: [30, 20], color: RED, label: 'a' });
+  const b = dots({ x: [0.2, 9], y: [0.9, 0.1], r: [50, 60], color: BLUE, label: 'b' });
+  const both = (shown: Mark[]) => fitted({ x: bare([0, 10]), y: bare([0, 1]), marks: shown });
+  const { chart, c } = both([a]);
+  const steps: [Partial<Options>, () => Margin][] = [
+    [{ marks: [a, b] }, () => both([unfiltered(a), unfiltered(b)]).c.margin()],
+    [{ hidden: ['b'] }, () => both([unfiltered(a)]).c.margin()],
+    [
+      { hidden: [], width: 180 },
+      () => {
+        const wide = both([unfiltered(a), unfiltered(b)]);
+        wide.chart.update({ width: 180 });
+        return wide.c.margin();
+      },
+    ],
+  ];
+  for (const [update, want] of steps) {
+    const before = c.margin();
+    chart.update(update);
+    expect(c.margin(), JSON.stringify(update)).not.toEqual(before);
+    expect(c.margin(), JSON.stringify(update)).toEqual(want());
+  }
+});
+
+test('a reach handing the same arrays to both sides, or to another side later, takes the margins fresh arrays give', () => {
+  const pairs: [number[], number[]][] = [
+    [[1], [40]],
+    [[0], [40]],
+    [
+      [0, 0.5, 1],
+      [40, 10, 30],
+    ],
+  ];
+  const giving = (
+    sides: (s: [number[], number[]]) => ReturnType<Reach['edges']>,
+    s: [number[], number[]],
+  ): Mark => {
+    const k = dots({ x: [5], y: [0.5], r: [0], color: RED });
+    return { ...k, reach: (x, y) => ({ ...k.reach!(x, y), edges: () => sides(s) }) };
+  };
+  const copy = (s: [number[], number[]]) => [[...s[0]], [...s[1]]] as [number[], number[]];
+  const none: [number[], number[]] = [[], []];
+  const layouts: ((s: [number[], number[]]) => ReturnType<Reach['edges']>)[] = [
+    s => [s, s],
+    s => [s, none],
+    s => [none, s],
+  ];
+  const bare = fitted({ marks: [] }).c.margin();
+  for (const [i, s] of pairs.entries())
+    for (const [j, sides] of layouts.entries()) {
+      const fresh = fitted({ marks: [giving(t => sides(copy(t)), s)] }).c.margin();
+      expect(fitted({ marks: [giving(sides, s)] }).c.margin(), `${i} ${j}`).toEqual(fresh);
+    }
+  const right = fitted({ marks: [giving(s => [s, s], pairs[0]!)] }).c.margin();
+  expect(right.right).toBeGreaterThan(bare.right);
+  expect(right.left).toBe(bare.left);
+});
+
+test('a mark whose reach gives the hulls of 0.12 throws naming the new contract, at mount, in update() and once shown', () => {
+  const old = {
+    ...dots({ x: [0], y: [0], r: [5], color: RED, label: 'old' }),
+    reach: () => [[], [], [], []],
+  } as unknown as Mark;
+  const message = 'Mark.reach gives { edges, solve }';
+  expect(() => fitted({ marks: [old] })).toThrow(message);
+  const { chart } = fitted({ marks: [] });
+  expect(() => chart.update({ marks: [old] })).toThrow(message);
+  const hidden = fitted({ hidden: ['old'], marks: [old] });
+  expect(() => hidden.chart.update({ hidden: [] })).toThrow(message);
 });
 
 test('the nearest tooltip takes the colour of the node it names', () => {
@@ -7883,7 +8633,7 @@ test('a smooth line curves through its points, and a line drawn with the brand b
     ...frame,
     x: bare([0, 10]),
     y: bare([0, 1]),
-    marks: [line({ x: [0, 5, 10], y: [0, 1, 0], curve: 'smooth', color: RED, width: 4 })],
+    marks: [line({ x: [0, 5, 10], y: [0, 1, 0], curve: monotoneX, color: RED, width: 4 })],
   });
   // Straight, the line is half-way up a quarter of the way along; curved, it is already higher.
   expect(pixel(el, 25, 50)).toEqual([0, 0, 0, 0]);
@@ -7899,6 +8649,60 @@ test('a smooth line curves through its points, and a line drawn with the brand b
   expect(left[1]).toBeGreaterThan(160);
   expect(right[0]).toBeGreaterThan(120);
   expect(right[1]).toBeLessThan(110);
+});
+
+test('a gradient() and brand on the stroke and fill of a line, and colours, paint as on 0.12.0, on the canvas and through toBlob', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...clear,
+    marks: [
+      line({ x: [0, 10], y: [0.6, 0.6], color: RED, width: 6, stroke: brand, fill: gradient(BLUE, 0.2) }),
+    ],
+  });
+  const at = [
+    [5, 40],
+    [50, 40],
+    [95, 40],
+    [50, 50],
+    [50, 75],
+    [5, 98],
+  ] as const;
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const near = (got: number[][], want: number[][]) =>
+    got.forEach((p, i) =>
+      p.forEach((c, k) =>
+        expect(Math.abs(c - want[i]![k]!), JSON.stringify([at[i], p])).toBeLessThanOrEqual(2),
+      ),
+    );
+  near(
+    at.map(([x, y]) => pixel(el, x, y)),
+    [
+      [14, 177, 214, 255],
+      [73, 136, 229, 255],
+      [134, 97, 245, 255],
+      [44, 0, 210, 219],
+      [152, 0, 105, 134],
+      [250, 0, 9, 56],
+    ],
+  );
+  near(
+    at.map(([x, y]) => png.at(x, y)),
+    [
+      [14, 177, 214, 255],
+      [73, 136, 229, 255],
+      [134, 97, 245, 255],
+      [74, 36, 216, 255],
+      [201, 121, 176, 255],
+      [254, 199, 201, 255],
+    ],
+  );
+
+  const plain = host();
+  plot(plain, {
+    ...clear,
+    marks: [line({ x: [0, 10], y: [0.6, 0.6], color: RED, width: 6, stroke: BLUE, fill: GREEN })],
+  });
+  expect([pixel(plain, 50, 40), pixel(plain, 50, 80)]).toEqual([BLUE_PIXEL, GREEN_PIXEL]);
 });
 
 test('an area fades towards its baseline on both sides of it, and a bare axis shows nothing', () => {
@@ -7975,7 +8779,7 @@ test('below the baseline or on a reversed axis a fade and a blend still run from
 });
 
 test('a line shades what is under it only when asked, fading towards the bottom of the plot area', () => {
-  const under = (fill?: boolean) => {
+  const under = (fill?: Blend) => {
     const el = host();
     plot(el, {
       ...frame,
@@ -7986,7 +8790,7 @@ test('a line shades what is under it only when asked, fading towards the bottom 
     return [pixel(el, 50, 25)[3]!, pixel(el, 50, 95)[3]!];
   };
   expect(under()).toEqual([0, 0]);
-  const [near, far] = under(true);
+  const [near, far] = under(gradient(0.18, 0));
   expect(near).toBeGreaterThan(30);
   expect(near).toBeLessThan(50);
   expect(far).toBeLessThan(6);
@@ -8257,8 +9061,7 @@ test("plot() draws grid: 'x', 'y' and 'both' by the screen's axes, true by value
     ...axes(),
     marks: [line({ x: [0, 10], y: [0.05, 0.05], color: RED })],
     grid: 'x',
-    onLayout,
-    use: [c => ((chart = c), { destroy() {} })],
+    use: [onLayoutOf(onLayout), c => ((chart = c), { destroy() {} })],
   });
   const { x, y } = onLayout.mock.lastCall![0];
   const [a, b] = [x!.ticks[1]!.value, x!.ticks[2]!.value].map(v => chart.xPx(v));
@@ -8309,8 +9112,7 @@ test('an axis given hidden draws no ticks, tick text or grid lines and keeps the
     margin: { top: 10, right: 10, bottom: 20, left: 20 },
     ...axes(),
     marks: [line({ x: [0, 9.3], y: [0.2, 0.93], color: RED })],
-    onLayout,
-    use: [c => ((chart = c), { destroy() {} })],
+    use: [onLayoutOf(onLayout), c => ((chart = c), { destroy() {} })],
   });
   const { x, y } = onLayout.mock.lastCall![0];
   const [across, up] = [x!.ticks[1]!.value, y!.ticks[1]!.value];
@@ -8953,7 +9755,10 @@ test.each([
         const el = host();
         const x = Float64Array.from({ length: 11 }, (_, i) => i).slice(from, to);
         const y = Float64Array.from(wavy).slice(from, to);
-        const mark = kind === 'line' ? line({ x, y, curve, color: RED }) : area({ x, y, curve, color: RED });
+        const mark =
+          kind === 'line'
+            ? line({ x, y, curve: curved(curve), color: RED })
+            : area({ x, y, curve: curved(curve), color: RED });
         plot(el, { ...frame, y: bare([0, 1]), view: { x: [lo, hi] }, marks: [all ? everyRow(mark) : mark] });
         return el;
       };
@@ -8992,6 +9797,58 @@ test.each(['line', 'area'] as const)('a %s on a reversed x axis draws as it does
   expect(inkedColumn(reversed, 50)).toBe(true);
 });
 
+test('a line takes a colour or gradient() as its stroke and fill: true, a number and a gradient written by hand throw naming gradient()', () => {
+  const plain = JSON.parse(JSON.stringify(gradient(0.4, 0))) as Blend;
+  const made = (o: object) => line({ x: [0, 10], y: [0.5, 0.5], color: RED, ...o });
+  for (const [k, v] of [
+    ['fill', true],
+    ['fill', 0.4],
+    ['fill', plain],
+    ['stroke', true],
+    ['stroke', plain],
+    ['stroke', { from: RED, to: BLUE, toward: 'right' }],
+  ] as const)
+    expect(() => made({ [k]: v }), `${k} ${JSON.stringify(v)}`).toThrow(
+      `line: ${k} takes a colour or gradient()`,
+    );
+  const el = host();
+  const c = plot(el, { ...clear, marks: [made({})] });
+  for (const o of [
+    {},
+    { fill: false },
+    { fill: '' },
+    { stroke: '' },
+    { stroke: 'transparent' },
+    { fill: BLUE },
+  ])
+    expect(() => c.update({ marks: [made(o)] }), JSON.stringify(o)).not.toThrow();
+  expect(() => c.update({ marks: [made({ fill: true })] })).toThrow(
+    'line: fill takes a colour or gradient()',
+  );
+  for (const fill of [false, '', undefined] as const) {
+    const none = host();
+    plot(none, { ...clear, marks: [made({ fill, width: 2 })] });
+    expect(pixel(none, 50, 80)[3], String(fill)).toBe(0);
+  }
+});
+
+test('area, bar, box and funnel given a gradient as plain data paint as they do given gradient()', () => {
+  const stops = [gradient(0.9, 0.1), gradient(RED, BLUE, 'right')];
+  const marks = (fill: Gradient) => [
+    area({ x: [0, 10], y: [1, 1], color: RED, fill }),
+    bar({ x1: [2], x2: [8], y: [1], color: RED, fill }),
+    box({ x: [5], min: [0.1], q1: [0.3], median: [0.5], q3: [0.7], max: [0.9], color: RED, fill }),
+    funnel({ values: [1, 1, 1, 1], colors: [GREEN], fill }),
+  ];
+  for (const g of stops)
+    for (const [i, mark] of marks(g).entries()) {
+      const [given, written] = [host(), host()];
+      plot(given, { ...clear, marks: [mark] });
+      plot(written, { ...clear, marks: [marks(JSON.parse(JSON.stringify(g)) as Gradient)[i]!] });
+      expect(pixels(written), `${i} ${JSON.stringify(g)}`).toEqual(pixels(given));
+    }
+});
+
 test.each(['line', 'area'] as const)(
   'a %s filled with a blend spans the rows it draws, though a value beyond them overflows once projected',
   kind => {
@@ -9028,7 +9885,7 @@ test.each(['line', 'area'] as const)(
 test.each(['line', 'area'] as const)(
   'a zoomed smooth %s curves through the points in its window though rows outside it share a pixel column',
   kind => {
-    const draw = (from: number, curve: Curve = 'smooth', all = false) => {
+    const draw = (from: number, curve: Curve = monotoneX, all = false) => {
       const el = host();
       const x = Float64Array.from([
         ...Array.from({ length: 100 }, (_, i) => i / 100),
@@ -9040,7 +9897,7 @@ test.each(['line', 'area'] as const)(
       return el;
     };
     const whole = draw(0);
-    expect(drift(pixels(whole), pixels(draw(100, 'smooth', true)))).toBeLessThanOrEqual(8);
+    expect(drift(pixels(whole), pixels(draw(100, monotoneX, true)))).toBeLessThanOrEqual(8);
     expect(drift(pixels(whole), pixels(draw(0, 'linear')))).toBeGreaterThan(8);
   },
 );
@@ -10412,7 +11269,11 @@ test('a series hidden from the start is not drawn, sampled, hit or labelled, and
     points: 0,
     channels: { x: [], y: [] },
     places: [],
-    prepare: view => ({ paint() {}, labels: [{ x: 50 * view.dpr, y: 50 * view.dpr, text: 'note' }] }),
+    prepare: view => ({
+      paint() {},
+      labels: [{ x: 50 * view.dpr, y: 50 * view.dpr, text: 'note' }],
+      annotate,
+    }),
   };
   const marks = [
     series('A', 0.25),
@@ -10755,7 +11616,7 @@ test("fit: 'window' panned from bars or an area to an empty gap keeps their fit,
 const dataY = { domain: 'data', label: '', fit: 'window' } satisfies Axis;
 
 test('a smooth line samples and fits as it is drawn, and a step line has no value past its end', () => {
-  const curved = line({ x: [0, 1, 2], y: [0, 10, 0], curve: 'smooth', color: RED });
+  const curved = line({ x: [0, 1, 2], y: [0, 10, 0], curve: monotoneX, color: RED });
   expect(curved.sampleAtX!(0.5)).toBe(6.25);
   expect(windowed({ y: dataY, view: { x: [0, 0.5] }, marks: [curved] }).internals.view().y).toEqual([
     0, 6.25,
@@ -10771,7 +11632,7 @@ test('a smooth line samples and fits as it is drawn, and a step line has no valu
 });
 
 test("fit: 'window' counts a smooth line's straight value at an edge where its rows share a pixel column", () => {
-  const dense = line({ x: [0, 0.0001, 1, 2], y: [0, 0, 10, 0], curve: 'smooth', color: RED });
+  const dense = line({ x: [0, 0.0001, 1, 2], y: [0, 0, 10, 0], curve: monotoneX, color: RED });
   expect(dense.sampleAtX!(0.25)).toBeCloseTo(1.56, 2);
   const { internals } = windowed({ y: dataY, view: { x: [0, 0.25] }, marks: [dense] });
   expect(internals.view().y[1]).toBeCloseTo(2.5, 2);
@@ -10800,7 +11661,7 @@ test("a smooth band's tangents stop at a row where its other outline is missing"
     [gap, peak, 'y2'],
     [peak, gap, 'y1'],
   ] as const) {
-    const band = area({ x, y1, y2, curve: 'smooth', color: RED });
+    const band = area({ x, y1, y2, curve: monotoneX, color: RED });
     expect(band.sampleAtX!(1.5)).toMatchObject({ [edge]: 6.25 });
     expect(band.sampleAtX!(1.5, true)).toMatchObject({ [edge]: 5 });
     expect(windowed({ y: dataY, view: { x: [1, 1.5] }, marks: [band] }).internals.view().y).toEqual([
@@ -10835,7 +11696,7 @@ test('fit previews the y a proposed x window or a cleared y window would show', 
   expect(internals.view().y).toEqual([100, 180]);
 });
 
-const clickable = (options: Partial<Options> = {}) => {
+const clickable = (options: Partial<Options> = {}, { click = true } = {}) => {
   const onClick = vi.fn();
   const dot = dots({ x: [2, 5], y: [0.9, 0.5], r: [3, 3], color: RED, label: 'A' });
   const block = bar({ x1: [1], x2: [2], y1: [0], y2: [0.3], color: RED, label: 'B' });
@@ -10844,8 +11705,8 @@ const clickable = (options: Partial<Options> = {}) => {
     height: 120,
     margin: { top: 10, right: 10, bottom: 10, left: 10 },
     marks: [dot, block],
-    onClick,
     ...options,
+    use: [...(click ? [onClickOf(onClick)] : []), ...(options.use ?? [])],
   });
   return { ...made, onClick, dot, block };
 };
@@ -10891,10 +11752,26 @@ test('a click on the legend, in the margin, or ending a pan or a brush calls not
   expect(twice.onClick).toHaveBeenCalledTimes(2);
 });
 
-test('update({ onClick: other }) makes the next click call other only', () => {
-  const { el, chart, onClick } = clickable();
-  const other = vi.fn();
-  chart.update({ onClick: other });
+/** clickable()'s chart through mount(), whose controller owns whether a callback is there. */
+const mounted = (props: Partial<PlotOptions> = {}) => {
+  const el = host();
+  const dot = dots({ x: [2, 5], y: [0.9, 0.5], r: [3, 3], color: RED, label: 'A' });
+  const block = bar({ x1: [1], x2: [2], y1: [0], y2: [0.3], color: RED, label: 'B' });
+  const m = mount(el, {
+    ...frame,
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 10, left: 10 },
+    marks: [dot, block],
+    ...props,
+  });
+  return { el, m, dot, block, root: el.firstElementChild as HTMLElement };
+};
+
+test('update({ onClick: other }) through mount() makes the next click call other only', () => {
+  const [onClick, other] = [vi.fn(), vi.fn()];
+  const { el, m } = mounted({ onClick });
+  m.update({ onClick: other });
   click(el, 90, 30);
   expect(onClick).not.toHaveBeenCalled();
   expect(other).toHaveBeenCalledTimes(1);
@@ -10914,7 +11791,7 @@ const leave = (el: HTMLElement) =>
 
 test('onPointerChange gets real values over the plot, null once for the margin, a leave or a drag, and nothing for update()', async () => {
   const onPointerChange = vi.fn();
-  const { el, chart } = clickable({ onPointerChange, view: { x: [2, 6] }, use: [zoom()] });
+  const { el, chart } = clickable({ view: { x: [2, 6] }, use: [onPointerChangeOf(onPointerChange), zoom()] });
   const values = () => onPointerChange.mock.calls.map(([p]) => p);
   hover(el, 75, 60);
   hover(el, 5, 60);
@@ -11016,8 +11893,7 @@ test('two charts that pass each other their pointer both show it, and each callb
       plot(el, {
         ...frame,
         marks: twoLines(),
-        onPointerChange: p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p })),
-        use: [xTip()],
+        use: [onPointerChangeOf(p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p }))), xTip()],
       }),
     );
   }
@@ -11041,8 +11917,7 @@ test('a chart passed a pointer whose y is outside its y range still shows the cr
     ...frame,
     y: { domain: [0, 1000], label: '' },
     marks: twoLines(),
-    onPointerChange: p => other.update({ pointer: p }),
-    use: [xTip()],
+    use: [onPointerChangeOf(p => other.update({ pointer: p })), xTip()],
   });
   hover(a, 30, 50);
   expect(crossOf(b).style.display).toBe('');
@@ -11173,7 +12048,7 @@ test('a tip held by a tap survives updates of the pointer or callbacks alone, an
   const tap = () => touch(root, box.left + 55, box.top + 52);
   tap();
   chart.update({ pointer: null });
-  chart.update({ onClick: vi.fn() });
+  chart.update({ onViewChange: vi.fn() });
   expect(root.innerText).toContain('A at 5, 0.5');
   chart.update({});
   expect(root.innerText).not.toContain('A at');
@@ -11183,7 +12058,7 @@ test('a tip held by a tap survives updates of the pointer or callbacks alone, an
   expect(root.innerText).not.toContain('A at');
 });
 
-const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}) => {
+const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}, before: Feature[] = []) => {
   const el = host();
   let internals!: Internals;
   const chart = plot(el, {
@@ -11195,6 +12070,7 @@ const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}) => {
     ],
     ...options,
     use: [
+      ...before,
       tip === 'x' ? xTip() : tooltip({ mode: 'nearest', text: (label, x) => `${label} at ${x}` }),
       grab(c => (internals = c)),
       ...(options.use ?? []),
@@ -11267,7 +12143,7 @@ test('a pinned tip keeps its focus: a legend entry pointed at takes it, the plot
   shows('A at 2');
   entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
   chart.update({ pointer: null });
-  chart.update({ onClick: vi.fn() });
+  chart.update({ onViewChange: vi.fn() });
   expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'B']);
   chart.update({ dim: 0.2 });
   expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'B']);
@@ -11325,18 +12201,23 @@ test('a click on a legend entry pins no tip', () => {
   shows(second);
 });
 
-test('onClick gets the click that pins the tip, and an update it makes keeps the pin', () => {
-  let chart!: ReturnType<typeof plot>;
-  const onClick = vi.fn<NonNullable<Options['onClick']>>(() => chart.update({ dim: 0.5 }));
-  const made = pinned('nearest', { onClick });
-  chart = made.chart;
-  const { el, a, b, first, shows } = made;
-  hover(el, ...a);
-  click(el, ...a);
-  expect(onClick.mock.calls[0]![0]).toMatchObject({ x: 2, y: 0.5 });
-  hover(el, ...b);
-  shows(first);
-});
+test.each([false, true])(
+  'onClick gets the click that pins the tip, and an update it makes keeps the pin (listed before the tooltip: %s)',
+  before => {
+    let chart!: ReturnType<typeof plot>;
+    const onClick = vi.fn<Parameters<typeof onClickOf>[0]>(() => chart.update({ dim: 0.5 }));
+    const made = before
+      ? pinned('nearest', {}, [onClickOf(onClick)])
+      : pinned('nearest', { use: [onClickOf(onClick)] });
+    chart = made.chart;
+    const { el, a, b, first, shows } = made;
+    hover(el, ...a);
+    click(el, ...a);
+    expect(onClick.mock.calls[0]![0]).toMatchObject({ x: 2, y: 0.5 });
+    hover(el, ...b);
+    shows(first);
+  },
+);
 
 test('a clicked tip is let go by an update of the marks and not by one of the pointer, and goes with destroy()', () => {
   const { el, chart, root, a, b, first, second, shows, shown } = pinned('nearest');
@@ -11502,8 +12383,7 @@ test('a hovered mark focuses over a selection, leaving shows it again, and updat
     selected: [{ id: 'a', rows: [2] }],
     onViewChange,
     onHiddenChange,
-    onPointerChange,
-    use: [tooltip({ mode: 'nearest', text: label => label })],
+    use: [onPointerChangeOf(onPointerChange), tooltip({ mode: 'nearest', text: label => label })],
   });
   const alphas = () => [5, 45, 65, 85].map(x => pixel(el, x, 75)[3]! > 200);
   hover(el, 65, 75);
@@ -11547,16 +12427,30 @@ test("with onClick the root's cursor is a pointer over a dot or bar within reach
   leave(el);
   expect(root.style.cursor).toBe('');
   hover(el, 75, 60);
-  chart.update({ onClick: undefined });
-  expect(root.style.cursor).toBe('');
-  chart.update({ onClick: vi.fn() });
   expect(root.style.cursor).toBe('pointer');
   chart.update({ marks: [block] });
   expect(root.style.cursor).toBe('');
-  const plain = clickable({ onClick: undefined });
+  const plain = clickable({}, { click: false });
   hover(plain.el, 75, 60);
   hover(plain.el, 25, 95);
   expect((plain.el.firstElementChild as HTMLElement).style.cursor).toBe('');
+});
+
+test('onClick through mount() taken away and given back sets the cursor over a resting pointer at once, each time', () => {
+  const onClick = vi.fn();
+  const { el, m, root } = mounted({ onClick });
+  hover(el, 75, 60);
+  const cursors = [root.style.cursor];
+  for (const next of [undefined, onClick, undefined, onClick, vi.fn()]) {
+    m.update({ onClick: next });
+    cursors.push(root.style.cursor);
+  }
+  expect(cursors).toEqual(['pointer', '', 'pointer', '', 'pointer', 'pointer']);
+  m.update({ onClick: undefined, dim: 0.5 });
+  expect(root.style.cursor).toBe('');
+  m.update({ onClick, dim: 0.4 });
+  expect(root.style.cursor).toBe('pointer');
+  expect(onClick).not.toHaveBeenCalled();
 });
 
 test('the cursor follows what a resting pointer is over after hidden, view, a wheel zoom or a resize', async () => {
@@ -11715,7 +12609,7 @@ test('the x tooltip and onClick report a layer its own value, and the legend sti
     x: { domain: [-0.5, 0.5], label: '' },
     y: { domain: [0, 4], label: '' },
     marks: [bar({ x: [0], y: [1], stack: 's', color: RED, label: 'A' }), top],
-    onClick,
+    use: [onClickOf(onClick)],
   });
   click(clicked.el, 50, 50);
   expect(onClick.mock.calls[0]![0]).toMatchObject({ mark: top, row: 0, y: 3, value: 2 });
@@ -11786,7 +12680,7 @@ test('stacks in one dodge stand side by side in each category, each from the bas
     const { el, internals } = windowed({
       ...(horizontal ? { x: GROUPED.y, y: GROUPED.x } : GROUPED),
       marks,
-      onClick,
+      use: [onClickOf(onClick)],
     });
     return { el, internals, marks, onClick };
   };
@@ -11828,7 +12722,7 @@ test('members of stacks declared interleaved keep their own hits, rows, focus an
     grouped('A2', [2, -2], GREEN, { stack: 'a', dodge: 'd' }),
   ];
   const onClick = vi.fn();
-  const { el, internals } = windowed({ ...GROUPED, marks, onClick });
+  const { el, internals } = windowed({ ...GROUPED, marks, use: [onClickOf(onClick)] });
   for (const [px, py, mark, hit] of [
     [15, 25, marks[2], { row: 0, value: 2, y: 3 }],
     [65, 70, marks[2], { row: 1, value: -2, y: -3 }],
@@ -11942,7 +12836,7 @@ test('in a dodge, stacks on y and on y2 take separate slots, and a plain dodged 
     const { el } = windowed({
       ...GROUPED,
       marks: [grouped('A', [1, 1], RED, a), grouped('B', [1, 1], BLUE, b), p],
-      onClick,
+      use: [onClickOf(onClick)],
     });
     const at = el.getBoundingClientRect();
     click(el, 37, 30);
@@ -12095,7 +12989,7 @@ test('a lying dodged or stacked bar answers hit, row and select for the bar unde
       x: { domain: [0, 1], label: '' },
       y: { domain: [-0.5, 1.5], label: '' },
       marks,
-      onClick,
+      use: [onClickOf(onClick)],
       dim: 0.3,
       selected: [{ id: 'B', rows: [1] }],
     });
@@ -12115,7 +13009,7 @@ test('a bar given four bounds and horizontal reports its value end on x, as a ly
     const onClick = vi.fn();
     const { el } = windowed({
       marks: [bar({ x1: [2], x2: [8], y1: [0.4], y2: [0.6], horizontal, color: RED })],
-      onClick,
+      use: [onClickOf(onClick)],
     });
     click(el, 50, 50);
     expect(onClick.mock.calls[0]![0]).toMatchObject({ row: 0, ...hit });
@@ -12242,6 +13136,120 @@ test('update() with equal options keeps the laid-out marks, and hiding and showi
     created.mockRestore();
     deleted.mockRestore();
   }
+});
+
+test('a stacked member relaid or replaced by update() moves from the mark drawn for it, taking a focused row along, and the last one removed is released', () => {
+  const prepared: [Mark, Mark | undefined][] = [];
+  const released: Mark[] = [];
+  const watched = (label: string, y: number[]): Mark => {
+    const b = bar({ x: [0, 1], y, stack: 's', color: RED, label });
+    const lay = (members: readonly Mark[]) => b.arrange!.lay(members);
+    // No group, so a focused row is drawn beside the other series.
+    return {
+      ...b,
+      group: undefined,
+      arrange: {
+        ...b.arrange!,
+        lay: members =>
+          lay(members).map(d => {
+            const k: Mark = {
+              ...d,
+              group: undefined,
+              prepare: (v, previous) => (prepared.push([k, previous]), d.prepare(v, previous)),
+              release: g => (released.push(k), d.release?.(g)),
+            };
+            return k;
+          }),
+      },
+    };
+  };
+  const from = (k: Mark) => prepared.findLast(([d]) => d === k)?.[1];
+  const a = watched('A', [1, 1]);
+  const { el, chart, internals } = windowed({
+    x: { domain: [-0.5, 1.5], label: '' },
+    y: { domain: [0, 4], label: '' },
+    dim: 0.2,
+    marks: [a, watched('B', [1, 1])],
+  });
+  const [a0, b0] = internals.marks();
+  internals.focus(null, { mark: b0!, row: 0 });
+  chart.update({ marks: [a, watched('B', [2, 2])] });
+  const [a1, b1] = internals.marks();
+  expect([from(a1!), from(b1!)]).toEqual([a0, b0]);
+  expect(released).toEqual([a0, b0]);
+  expect(pixel(el, 25, 40)[3]).toBe(255);
+  expect(pixel(el, 75, 40)[3]).toBeLessThan(255);
+
+  internals.hide(['A']);
+  const [b2] = internals.marks();
+  expect(from(b2!)).toBe(b1);
+  expect(released).toEqual([a0, b0, a1, b1]);
+  expect(pixel(el, 25, 70)[3]).toBe(255);
+  expect(pixel(el, 75, 70)[3]).toBeLessThan(255);
+
+  const d = dots({ x: [0], y: [1], r: [3], color: RED });
+  chart.update({ marks: [d] });
+  expect(internals.marks()).toEqual([d]);
+  expect(released).toEqual([a0, b0, a1, b1, b2]);
+});
+
+test('a click on a stacked bar or one listed twice reports the mark as listed, not the one drawn in its place', () => {
+  const onClick = vi.fn();
+  const [a, b] = ['A', 'B'].map(label => bar({ x: [0], y: [1], stack: 's', color: RED, label }));
+  const { el } = windowed({
+    x: { domain: [-0.5, 0.5], label: '' },
+    y: { domain: [0, 3], label: '' },
+    marks: [a!, b!, a!],
+    use: [onClickOf(onClick)],
+  });
+  click(el, 50, 80);
+  click(el, 50, 50);
+  click(el, 50, 20);
+  expect(onClick.mock.calls.map(([hit]) => hit?.mark)).toEqual([a, b, a]);
+  expect(onClick.mock.calls.every(([hit], i) => hit.mark === [a, b, a][i])).toBe(true);
+});
+
+test('a mark whose arrange has no arranger, as written for 0.12, throws naming it, at mount, in update() before it changes the chart, and hidden', () => {
+  const old = (label: string) => {
+    const { arrange, ...b } = bar({ x: [0], y: [1], stack: 's', color: RED, label });
+    const { arranger: _, ...was } = arrange!;
+    return { ...b, arrange: was } as never as Mark;
+  };
+  const message = 'Mark.arrange needs arranger';
+  expect(() => windowed({ marks: [old('A')] })).toThrow(message);
+  expect(() => windowed({ hidden: ['A'], marks: [old('A')] })).toThrow(message);
+  const ok = bar({ x: [0], y: [1], stack: 's', color: RED, label: 'B' });
+  expect(() => windowed({ marks: [ok, old('A')] })).toThrow(message);
+  const { chart } = windowed({ marks: [ok] });
+  expect(() => chart.update({ marks: [ok, old('A')] })).toThrow(message);
+  expect(() => chart.update({ hidden: ['B'] })).not.toThrow();
+  const other = bar({ x: [0], y: [2], stack: 's', color: RED, label: 'C' });
+  expect(() => chart.update({ hidden: [], marks: [ok, other] })).not.toThrow();
+});
+
+test('the arranger lays out every mark again after the listed marks change, not after hiding or showing one', () => {
+  let laid = 0;
+  const counted = (label: string): Mark => {
+    const b = bar({ x: [0], y: [1], stack: 's', color: RED, label });
+    return { ...b, arrange: { ...b.arrange!, lay: members => (laid++, b.arrange!.lay(members)) } };
+  };
+  const marks = [counted('A'), counted('B')];
+  const a = marks[0]!.arrange!.arranger();
+  const none = () => {};
+  a.show(marks, new Map(), none, marks);
+  const all = a.all(marks);
+  expect(laid).toBe(1);
+  a.show(marks.slice(1), new Map(), none, marks);
+  a.show(marks, new Map(), none, marks);
+  expect(a.all([...marks])).toBe(all);
+  expect(laid).toBe(3);
+  a.show([], new Map(), none, []);
+  expect(a.all(marks)).not.toBe(all);
+  expect(laid).toBe(4);
+  const d = dots({ x: [0], y: [1], r: [3], color: RED });
+  a.show([d], new Map(), none, [d]);
+  a.all(marks);
+  expect(laid).toBe(5);
 });
 
 const ZONED = { ...frame, margin: { top: 10, right: 10, bottom: 10, left: 10 } };
@@ -12617,6 +13625,164 @@ test('a rule draws its text wholly inside the plot or not at all, in either dire
   }
 });
 
+const noting = (
+  labels: { x: number; y: number; text: string; priority?: number }[],
+  group?: string,
+): Mark => ({
+  type: 'noting',
+  group,
+  color: RED,
+  options: {},
+  points: 0,
+  channels: { x: [], y: [] },
+  places: [],
+  prepare: ({ dpr }) => ({
+    paint() {},
+    labels: labels.map(l => ({ ...l, x: l.x * dpr, y: l.y * dpr })),
+    annotate,
+  }),
+});
+
+test("a later mark's stronger label wins over an earlier mark's, and a tie goes to the mark listed first, on either layer", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    width: 300,
+    marks: [
+      noting([{ x: 100, y: 50, text: 'weak' }]),
+      noting([{ x: 104, y: 52, text: 'strong', priority: 1 }]),
+    ],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['strong']);
+
+  // The bar on WebGL labels '0.5' at x 30, its middle 8 px below a top of 34, at the priority of its value. A bar keeps
+  // the layer only with nothing but a backdrop after it on the canvas.
+  const bars = () =>
+    bar({ x1: padded(2, 6), x2: padded(4, 8), y: padded(0.5, 1), color: BLUE, text: (_, v) => `${v}` });
+  const rival = () => ({
+    ...noting([{ x: 30, y: 42, text: 'rival', priority: 0.5 }]),
+    backdrop: true as const,
+  });
+  for (const [marks, kept] of [
+    [[rival(), bars()], 'rival'],
+    [[bars(), rival()], '0.5'],
+  ] as const) {
+    const tied = host();
+    plot(tied, { ...frame, marks: [...marks] });
+    expect(tied.querySelectorAll('canvas')[1]!.style.display).toBe('');
+    const texts = labelsOf(tied).map(d => d.textContent);
+    expect(texts).toContain(kept);
+    expect(texts).not.toContain(kept === 'rival' ? '0.5' : 'rival');
+  }
+});
+
+test('hiding the last mark with labels clears them, removing the last with rules clears both, and showing it writes them again', () => {
+  const el = host();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...RULED,
+    marks: [
+      bar({ x1: [2], x2: [4], y: [6], color: BLUE, label: 'b', text: (_, v) => `${v}` }),
+      rule({ y: 3, color: RED }),
+    ],
+    use: [grab(c => (internals = c))],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['6']);
+  expect(rulesOf(el)).toHaveLength(1);
+  internals.hide(['b']);
+  expect(labelsOf(el)).toEqual([]);
+  expect(rulesOf(el)).toHaveLength(1);
+  internals.hide([]);
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['6']);
+  chart.update({ marks: [line({ x: [0, 10], y: [1, 2], color: RED })] });
+  expect(labelsOf(el)).toEqual([]);
+  expect(rulesOf(el)).toEqual([]);
+  chart.update({ marks: [rule({ y: 3, color: RED, text: 'again' })] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['again']);
+  expect(rulesOf(el)).toHaveLength(1);
+});
+
+test('a chart left with no labels or rules clears them once, not on every resize, and writes them again when they return', () => {
+  const writes: number[] = [];
+  const counting: Annotate = (...a) => {
+    const notes = annotate(...a);
+    const writer: ReturnType<Annotate> = {
+      ...notes,
+      write: (labels, rules, ...rest) => (
+        writes.push(labels.length + rules.length),
+        notes.write(labels, rules, ...rest) && writer
+      ),
+    };
+    return writer;
+  };
+  const ruled = (text: string): Mark => {
+    const r = rule({ y: 3, color: RED, text });
+    return { ...r, prepare: v => ({ ...r.prepare(v), annotate: counting }) };
+  };
+  const el = host();
+  const chart = plot(el, { ...RULED, marks: [ruled('r')] });
+  expect(writes).toEqual([2]);
+  chart.update({ marks: [line({ x: [0, 10], y: [1, 2], color: RED })] });
+  chart.update({ width: 250 });
+  chart.update({ width: 0 });
+  chart.update({ width: 300 });
+  expect(writes).toEqual([2, 0]);
+  const layers = el.querySelectorAll('div').length;
+  chart.update({ marks: [ruled('again')] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['again']);
+  expect(rulesOf(el)).toHaveLength(1);
+  chart.update({ marks: [] });
+  chart.update({ width: 200 });
+  expect(writes).toEqual([2, 0, 2, 0]);
+  expect(el.querySelectorAll('div')).toHaveLength(layers);
+});
+
+test('two plots on one page keep their own labels and rules, from one mark or from their own', () => {
+  const shared = rule({ y: 5, color: BLUE, text: 'shared' });
+  const [a, b] = [host(), host()];
+  const one = plot(a, { ...RULED, marks: [shared] });
+  plot(b, { ...RULED, height: 200, marks: [shared, noting([{ x: 50, y: 150, text: 'own' }])] });
+  expect(labelsOf(a).map(d => d.textContent)).toEqual(['shared']);
+  expect(
+    labelsOf(b)
+      .map(d => d.textContent)
+      .sort(),
+  ).toEqual(['own', 'shared']);
+  expect(boxOf(a, rulesOf(a)[0]!).top).toBe(50);
+  expect(boxOf(b, rulesOf(b)[0]!).top).toBe(100);
+  one.update({ marks: [] });
+  expect(labelsOf(a)).toEqual([]);
+  expect(rulesOf(a)).toEqual([]);
+  expect(
+    labelsOf(b)
+      .map(d => d.textContent)
+      .sort(),
+  ).toEqual(['own', 'shared']);
+  expect(rulesOf(b)).toHaveLength(1);
+});
+
+test('a mark that gives labels or rules without annotate throws naming it, at mount, in update() and once shown', () => {
+  const message = 'Prepared.labels and rules need annotate';
+  const bare = (p: Partial<Prepared>, group?: string): Mark => ({
+    ...noting([], group),
+    prepare: () => ({ paint() {}, ...p }),
+  });
+  const label = { x: 10, y: 10, text: 'old' };
+  const ruled = { y: 20, color: RED, width: 1, dashed: false };
+  for (const p of [{ labels: [label] }, { labels: [] }, { rules: [ruled] }])
+    expect(() => plot(host(), { ...frame, marks: [bare(p)] }), JSON.stringify(p)).toThrow(message);
+  const chart = plot(host(), { ...frame, marks: [noting([label])] });
+  expect(() => chart.update({ marks: [noting([label]), bare({ labels: [label] })] })).toThrow(message);
+  let internals!: Internals;
+  plot(host(), {
+    ...frame,
+    hidden: ['old'],
+    marks: [bare({ labels: [label] }, 'old')],
+    use: [grab(c => (internals = c))],
+  });
+  expect(() => internals.hide([])).toThrow(message);
+});
+
 const LOG_FRAME = { ...frame, x: bare([0, 10]) } satisfies Partial<Options>;
 /** The y tick labels and their heights, on a chart whose x axis is bare. */
 const yTicksOf = (el: HTMLElement) =>
@@ -12730,7 +13896,12 @@ test('on a log axis every value the app is given or gives is a real one', async 
   const onClick = vi.fn();
   const onPointerChange = vi.fn();
   const onViewChange = vi.fn();
-  const { el, internals } = windowed({ ...options, marks: [dot], onClick, onPointerChange, onViewChange });
+  const { el, internals } = windowed({
+    ...options,
+    marks: [dot],
+    onViewChange,
+    use: [onClickOf(onClick), onPointerChangeOf(onPointerChange)],
+  });
   click(el, 50, 50);
   const [hit, at] = onClick.mock.calls.at(-1)! as [{ y: number }, { y: number }];
   expect(hit.y).toBe(100);
@@ -12777,7 +13948,7 @@ test('on a log axis a band reports the real distance between its edges, a y-only
   hover(windowed({ ...options, marks: [stacked], use: [tooltip({ mode: 'nearest', text })] }).el, 50, 50);
   expect(text.mock.calls.at(-1)![2]).toBeCloseTo(1000, 9);
   const onClick = vi.fn();
-  click(windowed({ ...options, marks: [stacked], onClick }).el, 50, 50);
+  click(windowed({ ...options, marks: [stacked], use: [onClickOf(onClick)] }).el, 50, 50);
   expect(onClick.mock.calls.at(-1)![0].value).toBeCloseTo(1000, 9);
 });
 
@@ -13031,7 +14202,7 @@ test('a click on a polar or a blank frame calls onClick with the slice under it,
       frame: f,
       margin: { top: 10, right: 10, bottom: 10, left: 10 },
       marks: [slice],
-      onClick,
+      use: [onClickOf(onClick)],
     });
     click(el, 50, 50);
     click(el, 5, 50);
@@ -13084,11 +14255,11 @@ test.each(['down', 'right'] as const)(
 
 test('a step or a time unit too fine for the span gives way to the automatic ticks, and one just fine enough is kept', () => {
   const room = { length: 300, horizontal: true };
-  const fine = scale([0, 989], [0, 1], room, { step: 1 });
+  const fine = stepped([0, 989], [0, 1], room, 1);
   expect(fine.ticks).not.toEqual(scale([0, 989], [0, 1], room).ticks);
   expect(fine.ticks.at(-1)).toBeGreaterThan(800);
   for (const hi of [990, 5000])
-    expect(scale([0, hi], [0, 1], room, { step: 1 }), String(hi)).toEqual(scale([0, hi], [0, 1], room));
+    expect(stepped([0, hi], [0, 1], room, 1), String(hi)).toEqual(scale([0, hi], [0, 1], room));
 
   const lo = Date.UTC(2026, 0, 1);
   const ticks = (axis: ReturnType<typeof time>, s: number) =>
@@ -13252,7 +14423,7 @@ test('a click anywhere on a candle, its wick or the space beside the wick names 
   const el = host();
   const onClick = vi.fn();
   let chart!: Internals;
-  plot(el, { ...frame, marks: [candles()], onClick, use: [c => ((chart = c), { destroy() {} })] });
+  plot(el, { ...frame, marks: [candles()], use: [onClickOf(onClick), c => ((chart = c), { destroy() {} })] });
   click(el, 30, 25);
   click(el, 72, 15);
   click(el, 65, 50);
@@ -13316,7 +14487,7 @@ test('a candle with a number missing draws nothing and answers no pointer', () =
         color: RED,
       }),
     ],
-    onClick,
+    use: [onClickOf(onClick)],
   });
   expect(pixel(el, 25, 60)[3]).toBe(0);
   expect(pixel(el, 65, 50)).toEqual(RED_PIXEL);
@@ -13400,7 +14571,7 @@ test('with fit window each y axis fits its own marks inside the x window, and ne
   expect(onViewChange).toHaveBeenLastCalledWith({ x: [0, 2.5] });
 });
 
-const aligned = { domain: 'nice', label: '', align: 'zero' } satisfies Options['y2'];
+const aligned = { domain: 'nice', label: '', align: sharedZero } satisfies Options['y2'];
 const zeroes = (internals: Internals): [number, number] => [internals.yPx(0), internals.yPx(0, 'y2')];
 const level = (y: number[]) => line({ x: [0, 10], y, curve: 'linear', color: RED });
 const nice = { domain: 'nice', label: '' } satisfies Axis;
@@ -13551,20 +14722,39 @@ test('align zero holds on a reversed y without moving its fixed ends', () => {
 test('align zero throws on a y or y2 that is not linear, naming the axis', () => {
   const marks = [level([1, 8]), second([1, 100], { curve: 'linear' })];
   const draw = (y: Axis, y2: Axis) => () =>
-    plot(host(), { ...frame, y, y2: { ...y2, align: 'zero' }, marks });
-  expect(draw(nice, log({ label: '' }))).toThrow(/^y2\.align 'zero' needs a linear y2,/);
+    plot(host(), { ...frame, y, y2: { ...y2, align: sharedZero }, marks });
+  expect(draw(nice, log({ label: '' }))).toThrow(/^y2\.align sharedZero needs a linear y2,/);
   for (const y of [log({ label: '' }), time({ label: '' }), band({ label: '', categories: ['a', 'b'] })])
-    expect(draw(y, nice)).toThrow(/^y2\.align 'zero' needs a linear y,/);
+    expect(draw(y, nice)).toThrow(/^y2\.align sharedZero needs a linear y,/);
   expect(draw(nice, bare('nice'))).not.toThrow();
   const flatOf = (y2: Options['y2']) =>
     windowed({ y: nice, y2, marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })] });
-  const { el, internals: flat } = flatOf({ ...bare('nice'), align: 'zero' });
+  const { el, internals: flat } = flatOf({ ...bare('nice'), align: sharedZero });
   const [a, b] = zeroes(flat);
   expect(el.textContent).toBe(flatOf(bare('nice')).el.textContent);
   expect(b).toBeCloseTo(a);
   expect(flat.domain().y2![0]).toBeCloseTo(-25);
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
-  expect(() => chart.update({ y2: { ...log({ label: '' }), align: 'zero' } })).toThrow(/linear y2,/);
+  expect(() => chart.update({ y2: { ...log({ label: '' }), align: sharedZero } })).toThrow(/linear y2,/);
+});
+
+test("a step on y and on y2 goes with y2.align 'zero': zero sits at one height and each axis keeps its step", () => {
+  const { layout } = laidOut({
+    height: 300,
+    y: ticked(nice, { step: 3 }),
+    y2: { ...ticked(nice, { step: 40 }), align: sharedZero },
+    marks: [level([-2, 8]), second([-10, 100], { curve: 'linear' })],
+  });
+  const { y, y2, yPx } = layout();
+  expect(yPx!(0, 'y2')).toBeCloseTo(yPx!(0));
+  expect([y!.domain, y!.ticks.map(t => t.label)]).toEqual([
+    [-3, 9],
+    ['-3', '0', '3', '6', '9'],
+  ]);
+  expect([y2!.domain, y2!.ticks.map(t => t.label)]).toEqual([
+    [-40, 120],
+    ['-40', '0', '40', '80', '120'],
+  ]);
 });
 
 test('align zero holds after the marks change and while the x window moves', () => {
@@ -13606,6 +14796,53 @@ test('fit predicts the aligned spans shown while the x window moves, so a propos
   }
 });
 
+test('y2.align as a string or any truthy value without check throws naming sharedZero at build and on update, which keeps the chart; undefined aligns nothing', () => {
+  const marks = [level([-2, 8]), second([-10, 100], { curve: 'linear' })];
+  const old = (align: string) => ({ ...nice, align }) as never;
+  const zero = "plot: y2.align 'zero' is the sharedZero import";
+  expect(() => plot(host(), { ...frame, y: nice, y2: old('zero'), marks })).toThrow(zero);
+  expect(() => plot(host(), { ...frame, y: nice, y2: old('middle'), marks })).toThrow(
+    "plot: y2.align 'middle' is the sharedZero import",
+  );
+  expect(() => plot(host(), { ...frame, frame: 'blank', y2: old('zero'), marks })).toThrow(zero);
+  for (const align of [true, 1, {}])
+    expect(() => plot(host(), { ...frame, y: nice, y2: old(align as never), marks })).toThrow(
+      /^plot: y2\.align '.*' is the sharedZero import$/,
+    );
+  expect(windowed({ y: nice, y2: old(null as never), marks }).internals.domain().y2).toEqual([-20, 100]);
+  const { chart, internals } = windowed({ y: nice, y2: aligned, marks });
+  const shown = internals.view();
+  expect(() => chart.update({ y2: old('zero') })).toThrow(zero);
+  expect(internals.view()).toEqual(shown);
+  const [a, b] = zeroes(internals);
+  expect(b).toBeCloseTo(a);
+  const unset = windowed({ y: nice, y2: { ...nice, align: undefined }, marks }).internals;
+  expect(unset.domain().y2).toEqual([-20, 100]);
+});
+
+test('sharedZero set, cleared and set again by update() aligns, parts and aligns zero, with x whole or windowed', () => {
+  const marks = [level([-2, 8]), second([-10, 100], { curve: 'linear' })];
+  for (const x of [undefined, [5, 10] as [number, number]]) {
+    const at = x ? 'x windowed' : 'x whole';
+    const axis = { ...nice, fit: 'window' as const };
+    const { chart, internals } = windowed({ y: axis, y2: axis, marks, ...(x && { view: { x } }) });
+    const apart = () => {
+      const [a, b] = zeroes(internals);
+      return Math.abs(a - b);
+    };
+    expect(apart(), at).toBeGreaterThan(1);
+    chart.update({ y2: { ...axis, align: sharedZero } });
+    expect(apart(), at).toBeLessThan(0.01);
+    expect(internals.fit({ ...(x && { x }) }), at).toEqual(internals.view());
+    chart.update({ y2: axis });
+    expect(apart(), at).toBeGreaterThan(1);
+    chart.update({ y2: { ...axis, align: sharedZero } });
+    expect(apart(), at).toBeLessThan(0.01);
+    chart.update({ view: { ...(x && { x }), y: [0, 4] } });
+    expect(internals.fit({ ...(x && { x }), y: [0, 4] }), at).toEqual(internals.view());
+  }
+});
+
 test('a tooltip, a click and the pointer give a value on its mark’s own axis, and the values at the pointer on both', () => {
   const value = vi.fn((v: number) => String(v));
   const onClick = vi.fn();
@@ -13617,9 +14854,11 @@ test('a tooltip, a click and the pointer give a value on its mark’s own axis, 
       second([25, 25]),
       dots({ x: [5], y: [25], r: [3], color: BLUE, label: 'dot', yAxis: 'y2' }),
     ],
-    use: [tooltip({ mode: 'x', title: String, value })],
-    onClick,
-    onPointerChange,
+    use: [
+      onClickOf(onClick),
+      onPointerChangeOf(onPointerChange),
+      tooltip({ mode: 'x', title: String, value }),
+    ],
   });
   hover(el, 50, 40);
   expect(value.mock.calls).toEqual([
@@ -13710,8 +14949,9 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
     second([50, 50]),
     zone({ y1: 0, y2: 10, yAxis: 'y2', color: RED, alpha: 1 }),
   ];
-  const options = { y, y2, marks, onClick, onPointerChange, onViewChange } satisfies Partial<Options>;
-  const near = windowed({ ...options, use: [tooltip({ mode: 'nearest', text })] });
+  const options = { y, y2, marks, onViewChange } satisfies Partial<Options>;
+  const told = [onClickOf(onClick), onPointerChangeOf(onPointerChange)];
+  const near = windowed({ ...options, use: [...told, tooltip({ mode: 'nearest', text })] });
   expect(pixel(near.el, 20, 95)).toEqual(RED_PIXEL);
   expect(pixel(near.el, 20, 85)[3]).toBe(0);
   hover(near.el, 50, 75);
@@ -13728,10 +14968,10 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
   near.internals.propose({ y: [1, 3] });
   expect(onViewChange).toHaveBeenLastCalledWith({ x: [0, 10], y: [10, 1000], y2: [25, 75] });
 
-  hover(windowed({ ...options, use: [tooltip({ mode: 'x', title: String, value })] }).el, 50, 40);
+  hover(windowed({ ...options, use: [...told, tooltip({ mode: 'x', title: String, value })] }).el, 50, 40);
   expect(value).toHaveBeenCalledWith(50, 'y2', 'second');
 
-  const brushed = windowed({ ...options, use: [brush({ axes: 'xy', onSelect })] });
+  const brushed = windowed({ ...options, use: [...told, brush({ axes: 'xy', onSelect })] });
   drag(brushed.el, [20, 20], [60, 60]);
   expect(onSelect.mock.calls[0]![0].y2.map((v: number) => +v.toFixed(6))).toEqual([40, 80]);
 });
@@ -14040,6 +15280,7 @@ test.each(['var(--missing)', 'var(--word)', 'var(--channels)', 'var('])(
       places: [],
       prepare: ({ dpr }) => ({
         labels: [{ x: 100 * dpr, y: 60 * dpr, text: 'limit', color }],
+        annotate,
         paint() {},
       }),
     };
@@ -14202,7 +15443,7 @@ test('a missing variable throws nothing on the frames of an animation', async ()
 
 const laidOut = (options: Partial<Options> = {}) => {
   const onLayout = vi.fn<(layout: Layout) => void>();
-  const made = windowed({ onLayout, ...options });
+  const made = windowed({ ...options, use: [onLayoutOf(onLayout), ...(options.use ?? [])] });
   const layout = () => onLayout.mock.calls.at(-1)![0];
   return { ...made, onLayout, layout };
 };
@@ -14218,7 +15459,7 @@ test('onLayout fires once after the first paint, with the size, margin, domains 
     y: { domain: [0, 1], label: '', format: v => `y ${v}` },
     y2: { domain: [0, 100], label: 'Right' },
     marks: [flat(0.5)],
-    onLayout,
+    use: [onLayoutOf(onLayout)],
   });
   expect(onLayout).toHaveBeenCalledTimes(1);
   expect(painted).toEqual([RED_PIXEL]);
@@ -14295,32 +15536,92 @@ test('onLayout fires once per update that changes the geometry, and for a featur
   expect(layout().x!.domain).toEqual([3, 5]);
 });
 
-test('onLayout does not fire for what leaves the geometry alone, and fires when set where there was none', () => {
+test('onLayout does not fire for what leaves the geometry alone', () => {
   const { chart, internals, onLayout } = laidOut({ marks: [flat(0.5)] });
   onLayout.mockClear();
-  const other = vi.fn();
   chart.update({ marks: [flat(0.25)] });
   chart.update({ dim: 0.5 });
   internals.focus('A');
   chart.update({ pointer: { x: 3 } });
   chart.update({ theme: { ...light, grid: '#ff0000' } });
-  chart.update({ onLayout: other });
   expect(onLayout).not.toHaveBeenCalled();
-  expect(other).not.toHaveBeenCalled();
   chart.update({ width: 200 });
-  expect(onLayout).not.toHaveBeenCalled();
-  expect(other).toHaveBeenCalledTimes(1);
-  chart.update({ onLayout: undefined });
-  chart.update({ onLayout });
   expect(onLayout).toHaveBeenCalledTimes(1);
-  expect(onLayout.mock.calls[0]![0].width).toBe(200);
 });
 
-test('an update of onLayout alone lets nothing go', () => {
+test('onLayout given as an option throws at plot() and at update(), naming the feature; undefined is let through and lets no gesture go', () => {
+  const message = 'plot: onLayout is a feature: use: [onLayout(cb)]';
+  const given = { onLayout: vi.fn() } as Partial<Options>;
+  expect(() => plot(host(), { ...frame, marks: [], ...given })).toThrow(message);
   const letGo = vi.fn();
-  const { chart } = laidOut({ use: [() => ({ letGo, destroy() {} })] });
-  chart.update({ onLayout: vi.fn() });
+  const { chart, onLayout } = laidOut({ use: [() => ({ letGo, destroy() {} })] });
+  onLayout.mockClear();
+  expect(() => chart.update({ width: 200, ...given })).toThrow(message);
+  expect(onLayout).not.toHaveBeenCalled();
+  expect((given as { onLayout: () => void }).onLayout).not.toHaveBeenCalled();
+  expect(() => plot(host(), { ...frame, marks: [], onLayout: undefined } as Options)).not.toThrow();
+  letGo.mockClear();
+  chart.update({ onLayout: undefined } as Partial<Options>);
+  chart.update({ onLayout: undefined, onHover: undefined } as Partial<Options>);
   expect(letGo).not.toHaveBeenCalled();
+  chart.update({ width: 200 });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+});
+
+test('onLayout reports after the features have updated and before onHover, wherever it stands in use', () => {
+  for (const first of [true, false]) {
+    const order: string[] = [];
+    const say = (what: string) => () => void order.push(what);
+    const sync = () => ({ update: say('sync'), destroy() {} });
+    const laid = onLayoutOf(say('layout'));
+    const { el, chart } = pointed(
+      { use: [...(first ? [laid, sync] : [sync, laid]), onHoverOf(say('hover'))] },
+      { hover: false },
+    );
+    hover(el, 60, 60);
+    order.length = 0;
+    chart.update({ width: 130 });
+    expect(order, String(first)).toEqual(['sync', 'layout', 'hover']);
+  }
+});
+
+test('two onLayout features both report, each once, in the order of use', () => {
+  const order: string[] = [];
+  const { chart } = laidOut({
+    use: [onLayoutOf(l => void order.push(`a ${l.width}`)), onLayoutOf(l => void order.push(`b ${l.width}`))],
+  });
+  chart.update({ width: 200 });
+  chart.update({ dim: 0.5 });
+  expect(order).toEqual(['a 100', 'b 100', 'a 200', 'b 200']);
+});
+
+test('a destroy() from one onLayout feature silences the next; an update() from it reports the new layout to both', () => {
+  const second = vi.fn<(layout: Layout) => void>();
+  const gone = laidOut({
+    use: [onLayoutOf(({ width }) => width === 200 && gone.chart.destroy()), onLayoutOf(second)],
+  });
+  second.mockClear();
+  gone.chart.update({ width: 200 });
+  expect(gone.onLayout.mock.lastCall![0].width).toBe(200);
+  expect(second).not.toHaveBeenCalled();
+  const widths: number[] = [];
+  const grown = laidOut({
+    use: [onLayoutOf(({ width }) => width === 200 && grown.chart.update({ width: 300 })), onLayoutOf(second)],
+  });
+  grown.onLayout.mockClear();
+  second.mockClear();
+  second.mockImplementation(({ width }) => void widths.push(width));
+  grown.chart.update({ width: 200 });
+  expect(widths).toEqual([300]);
+  expect(grown.onLayout.mock.calls.map(([l]) => l.width)).toEqual([200, 300]);
+});
+
+test('a layout kept by the app converts with the axes it was made for after destroy()', () => {
+  const { chart, layout } = laidOut({ y: log({ label: '', domain: [1, 1000] }) });
+  const kept = layout();
+  const [x, y] = [kept.xPx!(5), kept.yPx!(10)];
+  chart.destroy();
+  expect([kept.xPx!(5), kept.yPx!(10), kept.yValue!(y)]).toEqual([x, y, expect.closeTo(10, 9)]);
 });
 
 test('an earlier layout converts by its own geometry and its own rule', () => {
@@ -14389,9 +15690,10 @@ test('onLayout reports a changed parameter of a conversion that leaves the bound
 
 test('a conversion may read the standard fields of its axis, and fresh but equal ones report nothing', () => {
   const ends = { lo: 0, hi: 1, ticks: [0, 1].map(value => ({ value, label: String(value) })) };
-  const to = (v: number, a: Axis) => v ** a.step!;
-  const from = (v: number, a: Axis) => v ** (1 / a.step!);
-  const power = (step: number): Axis => ({
+  type Powered = Axis & { step: number };
+  const to = (v: number, a: Axis) => v ** (a as Powered).step;
+  const from = (v: number, a: Axis) => v ** (1 / (a as Powered).step);
+  const power = (step: number): Powered => ({
     domain: [0, 1],
     label: '',
     step,
@@ -14432,8 +15734,7 @@ test('onLayout is called after the features are up to date and onViewChange or o
     margin: {},
     marks: [flat(0.5), line({ x: [0, 10], y: [0, 100], label: 'B', color: RED })],
     y: { domain: 'data', label: '' },
-    use: [() => ({ update: say('sync'), destroy() {} })],
-    onLayout: say('layout'),
+    use: [() => ({ update: say('sync'), destroy() {} }), onLayoutOf(say('layout'))],
     onViewChange: say('view'),
     onHiddenChange: say('hidden'),
   });
@@ -14527,12 +15828,6 @@ test('onLayout does not fire while the chart has no room, and fires when it gets
   expect(onLayout).toHaveBeenCalledTimes(1);
   chart.update({ width: 100 });
   expect(onLayout).toHaveBeenCalledTimes(2);
-  // Taken away and set again while there is no room: the next layout is reported though it is as before.
-  chart.update({ width: 0 });
-  chart.update({ onLayout: undefined });
-  chart.update({ onLayout });
-  chart.update({ width: 100 });
-  expect(onLayout).toHaveBeenCalledTimes(3);
 });
 
 test('an update made from onLayout reports its own layout, once', () => {
@@ -14544,9 +15839,12 @@ test('an update made from onLayout reports its own layout, once', () => {
   expect(layout()).toMatchObject({ width: 200, height: 200 });
 });
 
-const pointed = (options: Partial<Options> = {}) => {
+const pointed = (options: Partial<Options> = {}, { click = false, hover = true } = {}) => {
   const onHover = vi.fn<(hover: Hover | null) => void>();
-  const made = clickable({ onClick: undefined, onHover, ...options });
+  const made = clickable(
+    { ...options, use: [...(hover ? [onHoverOf(onHover)] : []), ...(options.use ?? [])] },
+    { click },
+  );
   const last = () => onHover.mock.lastCall![0]!;
   const reports = () => onHover.mock.calls.map(([h]) => h && [h.px, h.py, h.hit && h.hit.row]);
   return { ...made, onHover, last, reports };
@@ -14635,8 +15933,7 @@ test('under a resting pointer onHover reports the new hit after a zoom, a pan, n
   expect(last()).toBeNull();
 });
 
-test('onHover does not report an update that leaves what is under the pointer alone, nor another callback', () => {
-  const other = vi.fn();
+test('onHover does not report an update that leaves what is under the pointer alone', () => {
   const { el, chart, dot, block, onHover } = pointed();
   hover(el, 60, 60);
   onHover.mockClear();
@@ -14647,16 +15944,31 @@ test('onHover does not report an update that leaves what is under the pointer al
     margin: { top: 10, right: 10, bottom: 10, left: 10 },
   });
   chart.update({ dim: 0.5 });
-  chart.update({ onHover: other });
   expect(onHover).not.toHaveBeenCalled();
+});
+
+test('onHover through mount(): another function in its place reports nothing, and set where there was none reports what a resting pointer is over', () => {
+  const [onHover, other] = [vi.fn<(hover: Hover | null) => void>(), vi.fn()];
+  const { el, m } = mounted({ onHover });
+  hover(el, 60, 60);
+  onHover.mockClear();
+  m.update({ onHover: other });
   expect(other).not.toHaveBeenCalled();
-  chart.update({ onHover: undefined });
-  chart.update({ onHover });
-  expect(onHover).toHaveBeenCalledTimes(1);
+  for (const _ of [1, 2]) {
+    m.update({ onHover: undefined });
+    m.update({ onHover });
+  }
+  expect(onHover.mock.calls.map(([h]) => h && [h.px, h.py])).toEqual([
+    [60, 60],
+    [60, 60],
+  ]);
+  m.update({ onHover: undefined, dim: 0.5 });
+  m.update({ onHover, dim: 0.4 });
+  expect(onHover).toHaveBeenCalledTimes(3);
   leave(el);
-  chart.update({ onHover: undefined });
-  chart.update({ onHover });
-  expect(onHover.mock.calls.slice(1)).toEqual([[null]]);
+  m.update({ onHover: undefined });
+  m.update({ onHover });
+  expect(onHover.mock.calls.slice(3)).toEqual([[null]]);
 });
 
 test('onHover does not report marks and data made anew with equal values, also from an update it makes itself', () => {
@@ -14768,20 +16080,42 @@ test.each<[string, 'polar' | 'box', [number, number], (v: Float64Array) => Mark]
 );
 
 test('onHover keeps no data of a mark it left, or with no listener, to compare a later one with', () => {
-  const ways: ((
-    chart: ReturnType<typeof plot>,
-    mark: Mark,
-    onHover: Options['onHover'],
-  ) => [() => void, () => void])[] = [
-    (chart, mark) => [() => chart.update({ marks: [] }), () => chart.update({ marks: [mark] })],
-    (chart, _, onHover) => [() => chart.update({ onHover: undefined }), () => chart.update({ onHover })],
+  type Way = {
+    el: HTMLElement;
+    chart: { update(o: { marks: Mark[] }): void };
+    leave: () => void;
+    back: () => void;
+  };
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  const last = () => onHover.mock.lastCall![0]!;
+  const ways: ((mark: Mark) => Way)[] = [
+    mark => {
+      const { el, chart } = pointed(
+        { frame: 'polar', marks: [mark], use: [onHoverOf(onHover)] },
+        { hover: false },
+      );
+      return {
+        el,
+        chart,
+        leave: () => chart.update({ marks: [] }),
+        back: () => chart.update({ marks: [mark] }),
+      };
+    },
+    mark => {
+      const { el, m } = mounted({ frame: 'polar', marks: [mark], onHover });
+      return {
+        el,
+        chart: m,
+        leave: () => m.update({ onHover: undefined }),
+        back: () => m.update({ onHover }),
+      };
+    },
   ];
   for (const way of ways) {
     const v = Float64Array.of(1, 1, 1, 1);
     const make = (values: Float64Array) => arcs({ values, colors: [RED, BLUE, GREEN, RED] });
     const mark = make(v);
-    const { el, chart, onHover, last } = pointed({ frame: 'polar', marks: [mark] });
-    const [leave, back] = way(chart, mark, onHover);
+    const { el, chart, leave, back } = way(mark);
     hover(el, 40, 60);
     leave();
     v.fill(2);
@@ -14943,19 +16277,27 @@ test('during a press on an overlay child onHover compares with the mark last see
   expect(onHover).toHaveBeenCalledTimes(2);
 });
 
-test('onHover names the bar on top once the tooltip has focused its series, from the first move', () => {
-  const whole = (group: string, color: string) =>
-    bar({ x1: [0], x2: [10], y1: [0], y2: [1], color, label: group, group });
-  const [under, over] = [whole('A', RED), whole('B', BLUE)];
-  const near = line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'near', group: 'A' });
-  const { el, last } = pointed({
-    dim: 0.3,
-    marks: [under, over, near],
-    use: [tooltip({ mode: 'x', title: String, value: String })],
-  });
-  hover(el, 60, 60);
-  expect(last().hit!.mark).toBe(under);
-});
+test.each([false, true])(
+  'onHover names the bar on top once the tooltip has focused its series, from the first move (listed after it: %s)',
+  after => {
+    const whole = (group: string, color: string) =>
+      bar({ x1: [0], x2: [10], y1: [0], y2: [1], color, label: group, group });
+    const [under, over] = [whole('A', RED), whole('B', BLUE)];
+    const near = line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'near', group: 'A' });
+    const onHover = vi.fn<(hover: Hover | null) => void>();
+    const tip = tooltip({ mode: 'x', title: String, value: String });
+    const { el } = pointed(
+      {
+        dim: 0.3,
+        marks: [under, over, near],
+        use: after ? [tip, onHoverOf(onHover)] : [onHoverOf(onHover), tip],
+      },
+      { hover: false },
+    );
+    hover(el, 60, 60);
+    expect(onHover.mock.lastCall![0]!.hit!.mark).toBe(under);
+  },
+);
 
 test('onHover reports the new value of a hit whose pixels a changed conversion leaves where they are', () => {
   const fixed = () => ({ lo: 0, hi: 1, ticks: [] });
@@ -14986,21 +16328,21 @@ test('onHover works beside a tooltip and onClick, and costs no hit test over wha
     places: [],
     prepare: () => ({ paint() {}, hit }),
   };
-  const perMove = (options: Partial<Options>) => {
-    const { el } = pointed({ marks: [custom], onHover: undefined, ...options });
+  const perMove = (use: Feature[]) => {
+    const { el } = pointed({ marks: [custom], use }, { hover: false });
     hit.mockClear();
     hover(el, 70, 60);
     return hit.mock.calls.length;
   };
   const onHover = vi.fn();
-  expect(perMove({})).toBe(0);
-  expect(perMove({ onHover })).toBe(1);
-  expect(perMove({ onClick() {} })).toBe(1);
-  expect(perMove({ onClick() {}, onHover })).toBe(1);
+  expect(perMove([])).toBe(0);
+  expect(perMove([onHoverOf(onHover)])).toBe(1);
+  expect(perMove([onClickOf(() => {})])).toBe(1);
+  expect(perMove([onClickOf(() => {}), onHoverOf(onHover)])).toBe(1);
 
   const onClick = vi.fn();
   const use = [tooltip({ mode: 'nearest', text: label => label })];
-  const { el, chart, ...made } = pointed({ marks: [custom], onClick, use });
+  const { el, chart, ...made } = pointed({ marks: [custom], use: [onClickOf(onClick), ...use] });
   expect(hover(el, 70, 60).innerText).toContain('counted');
   click(el, 70, 60);
   expect(onClick).toHaveBeenCalledTimes(1);
@@ -15012,14 +16354,19 @@ test('onHover works beside a tooltip and onClick, and costs no hit test over wha
 test('onHover is called last: after the features, onViewChange or onHiddenChange, onPointerChange and onLayout', () => {
   const order: string[] = [];
   const say = (what: string) => () => void order.push(what);
-  const { el, chart, internals } = pointed({
-    use: [() => ({ update: say('sync'), destroy() {} })],
-    onPointerChange: say('pointer'),
-    onViewChange: say('view'),
-    onHiddenChange: say('hidden'),
-    onLayout: say('layout'),
-    onHover: say('hover'),
-  });
+  const { el, chart, internals } = pointed(
+    {
+      use: [
+        onPointerChangeOf(say('pointer')),
+        onHoverOf(say('hover')),
+        () => ({ update: say('sync'), destroy() {} }),
+        onLayoutOf(say('layout')),
+      ],
+      onViewChange: say('view'),
+      onHiddenChange: say('hidden'),
+    },
+    { hover: false },
+  );
   order.length = 0;
   hover(el, 60, 60);
   expect(order.splice(0)).toEqual(['pointer', 'hover']);
@@ -15038,20 +16385,131 @@ test('an update made from onHover reports its own hover, once, and a destroyed c
   expect(onHover).toHaveBeenCalledTimes(2);
   expect(last().hit).toMatchObject({ px: 65 });
 
-  const gone = pointed({ onPointerChange: () => gone.chart.destroy() });
+  const gone = pointed({ use: [onPointerChangeOf(() => gone.chart.destroy())] });
   hover(gone.el, 60, 60);
   expect(gone.onHover).not.toHaveBeenCalled();
-  const dropped = pointed({ onLayout: ({ width }) => width === 130 && dropped.chart.destroy() });
+  const dropped = pointed({ use: [onLayoutOf(({ width }) => width === 130 && dropped.chart.destroy())] });
   hover(dropped.el, 60, 60);
   dropped.chart.update({ width: 130 });
   expect(dropped.onHover).toHaveBeenCalledTimes(1);
+});
+
+test('onHover, onClick and onPointerChange given as options throw at plot() and at update(), naming the feature; undefined is let through', () => {
+  for (const k of ['onHover', 'onClick', 'onPointerChange']) {
+    const message = `plot: ${k} is a feature: use: [${k}(cb)]`;
+    const given = { [k]: vi.fn() } as Partial<Options>;
+    expect(() => plot(host(), { ...frame, marks: [], ...given })).toThrow(message);
+    const letGo = vi.fn();
+    const { chart } = pointed({ use: [() => ({ letGo, destroy() {} })] });
+    expect(() => chart.update({ width: 200, ...given })).toThrow(message);
+    expect(Object.values(given)[0]).not.toHaveBeenCalled();
+    expect(() => plot(host(), { ...frame, marks: [], [k]: undefined } as Options)).not.toThrow();
+    letGo.mockClear();
+    chart.update({ [k]: undefined } as Partial<Options>);
+    expect(letGo).not.toHaveBeenCalled();
+  }
+});
+
+test('two of each pointer feature both fire, in the order of use, and a destroy() from the first silences the second', () => {
+  const calls: string[] = [];
+  const say = (what: string) => () => void calls.push(what);
+  const { el, chart } = pointed(
+    {
+      use: [
+        onHoverOf(say('hover a')),
+        onClickOf(say('click a')),
+        onPointerChangeOf(say('pointer a')),
+        onHoverOf(say('hover b')),
+        onClickOf(say('click b')),
+        onPointerChangeOf(say('pointer b')),
+      ],
+    },
+    { hover: false },
+  );
+  hover(el, 75, 60);
+  expect(calls).toEqual(['pointer a', 'pointer b', 'hover a', 'hover b']);
+  click(el, 75, 60);
+  expect(calls.filter(c => c.startsWith('click'))).toEqual(['click a', 'click b']);
+  const second = vi.fn();
+  const ways = [
+    [onHoverOf, hover],
+    [onClickOf, click],
+    [onPointerChangeOf, hover],
+  ] as [(cb: () => void) => Feature, typeof hover][];
+  for (const [feature, act] of ways) {
+    const gone = pointed({ use: [feature(() => gone.chart.destroy()), feature(second)] }, { hover: false });
+    act(gone.el, 75, 60);
+    expect(second).not.toHaveBeenCalled();
+  }
+  chart.destroy();
+});
+
+test('a pointer event during destroy(), or on the root put back after it, reaches no pointer feature', () => {
+  const ways = [
+    [onHoverOf, hover],
+    [onClickOf, click],
+    [onPointerChangeOf, hover],
+  ] as [(cb: () => void) => Feature, typeof hover][];
+  for (const [feature, act] of ways) {
+    const cb = vi.fn();
+    const made = pointed(
+      { use: [feature(cb), () => ({ destroy: () => act(made.el, 75, 60) })] },
+      { hover: false },
+    );
+    const root = made.el.firstElementChild!;
+    made.chart.destroy();
+    made.el.appendChild(root);
+    act(made.el, 75, 60);
+    expect(cb).not.toHaveBeenCalled();
+    let [el, orphan]: HTMLElement[] = [];
+    const during = (chart: Internals) => ({
+      destroy: () => {
+        [el, orphan] = [chart.root.parentElement!, chart.root];
+        act(el, 75, 60);
+        leave(el);
+      },
+    });
+    const failed = () => {
+      throw new Error('layout');
+    };
+    expect(() => pointed({ use: [feature(cb), onLayoutOf(failed), during] }, { hover: false })).toThrow(
+      'layout',
+    );
+    expect(orphan!.parentNode).toBeNull();
+    el!.appendChild(orphan!);
+    act(el!, 75, 60);
+    leave(el!);
+    expect(cb).not.toHaveBeenCalled();
+  }
+});
+
+test('an update() from the first of two onHover features reports the new hover to both, the second only that one', () => {
+  const second = vi.fn<(hover: Hover | null) => void>();
+  const { el, chart, onHover } = pointed({ use: [onHoverOf(second)] });
+  onHover.mockImplementationOnce(() => chart.update({ width: 130 }));
+  hover(el, 60, 60);
+  expect(onHover.mock.calls.map(([h]) => h?.hit?.px)).toEqual([60, 65]);
+  expect(second.mock.calls.map(([h]) => h?.hit?.px)).toEqual([65]);
+});
+
+test('a sync() from a feature torn down before the others reports no hover', () => {
+  let sync = () => {};
+  const { el, chart, onHover } = pointed({
+    use: [c => ((sync = () => c.sync()), { destroy: () => sync() })],
+  });
+  hover(el, 60, 60);
+  onHover.mockClear();
+  chart.update({ width: 130 });
+  onHover.mockClear();
+  chart.destroy();
+  expect(onHover).not.toHaveBeenCalled();
 });
 
 test('onHover keeps a resting pointer in a shadow tree through an update', () => {
   const shadow = host().attachShadow({ mode: 'open' });
   const el = shadow.appendChild(document.createElement('div'));
   const onHover = vi.fn();
-  const chart = plot(el, { ...frame, marks: [pile(1)], onHover });
+  const chart = plot(el, { ...frame, marks: [pile(1)], use: [onHoverOf(onHover)] });
   hover(el, 50, 50);
   chart.update({ dim: 0.5 });
   expect(onHover.mock.calls.map(([h]) => h && h.px)).toEqual([50]);
@@ -15071,11 +16529,10 @@ const sendUnder = (el: HTMLElement, type: string, x: number, y: number, init: Mo
   return target;
 };
 const overlaid = (pointerEvents: 'none' | 'auto', options: Partial<Options> = {}) => {
-  const onClick = vi.fn();
-  const made = pointed({ onClick, ...options });
+  const made = pointed(options, { click: true });
   const child = made.chart.overlay.appendChild(document.createElement('div'));
   child.style.cssText = `position:absolute;left:50px;top:50px;width:20px;height:20px;pointer-events:${pointerEvents}`;
-  return { ...made, onClick, child };
+  return { ...made, child };
 };
 
 test('overlay is one div over the whole chart, above all it draws and under its tooltip, until destroy', () => {
@@ -15161,8 +16618,7 @@ test.each([true, false])(
       margin: { top: 10, right: 10, bottom: 10, left: 10 },
       height: 140,
       dim: 0.3,
-      onPointerChange,
-      use: first ? use : use.reverse(),
+      use: [onPointerChangeOf(onPointerChange), ...(first ? use : use.reverse())],
     });
     child.addEventListener('pointermove', e => e.stopPropagation());
     child.style.top = `${internals.yPx(0.5) - 10}px`;
@@ -15189,7 +16645,7 @@ test('a hover on an overlay child stays when the child goes from under the point
 
 test('over an overlay child the cursor is its own and onPointerChange goes on', () => {
   const onPointerChange = vi.fn();
-  const { el, child } = overlaid('auto', { onPointerChange });
+  const { el, child } = overlaid('auto', { use: [onPointerChangeOf(onPointerChange)] });
   sendUnder(el, 'pointermove', 47, 60);
   expect(getComputedStyle(el.firstElementChild!).cursor).toBe('pointer');
   expect(sendUnder(el, 'pointermove', 60, 60)).toBe(child);
@@ -15296,8 +16752,7 @@ test('a click on an overlay child reaches the child and not onClick, wherever it
 test('while a press on an overlay child is held no hover is reported and the tooltip is down', () => {
   const onPointerChange = vi.fn();
   const { el, chart, child, reports } = overlaid('auto', {
-    onPointerChange,
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [onPointerChangeOf(onPointerChange), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   child.addEventListener('pointerdown', e => e.stopPropagation());
   const tip = tipOf(el);
@@ -15362,8 +16817,7 @@ test.each(['pointercancel', 'pointermove'])(
     const onPointerChange = vi.fn();
     const { el, reports } = overlaid('auto', {
       pointer: { x: 5, y: 0.5 },
-      onPointerChange,
-      use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+      use: [onPointerChangeOf(onPointerChange), tooltip({ mode: 'nearest', text: () => 'tip' })],
     });
     const tip = tipOf(el);
     const off = (pointerId: number, buttons: number, of = type) =>
@@ -15441,7 +16895,7 @@ test("locale writes a linear and a log axis's ticks in its separators, to every 
     width: 400,
     height: 300,
     x: log({ label: '', domain: [1, 10_000] }),
-    y: { domain: [1000, 1001] as [number, number], step: 0.25, label: '' },
+    y: ticked({ domain: [1000, 1001], label: '' }, { step: 0.25 }),
     marks: [],
   };
   const c = plot(el, options);
@@ -15835,9 +17289,7 @@ test.each([
       const onHover = vi.fn();
       const { el, chart } = internalsOf({
         marks: [bubble(n, 5, 32)],
-        onClick,
-        onHover,
-        use: [tooltip({ mode: 'nearest', text: label => label })],
+        use: [onClickOf(onClick), onHoverOf(onHover), tooltip({ mode: 'nearest', text: label => label })],
       });
       expect(el.querySelectorAll('canvas').length).toBe(n > 1 ? 2 : 1);
       expect(chart.hit(130, 100, 20)).toMatchObject({ row: 0, distance: 30 });
@@ -16485,8 +17937,7 @@ const keyedChart = (options: Partial<Options> = {}) => {
     ...frame,
     dim: 0.3,
     marks: keyedLines(),
-    onHover,
-    use: [tooltip(xText), a11y(xText), grab(c => (internals = c))],
+    use: [onHoverOf(onHover), tooltip(xText), a11y(xText), grab(c => (internals = c))],
     ...options,
   });
   const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
@@ -16558,8 +18009,7 @@ test("onHover gets the keyed row's hit where its mark answers the row lookup", a
     ...frame,
     x: spec.x,
     y: spec.y,
-    onHover,
-    use: [a11y(xText), grab(c => (internals = c))],
+    use: [onHoverOf(onHover), a11y(xText), grab(c => (internals = c))],
   });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
@@ -16581,7 +18031,7 @@ test("a dodged bar's ring and onHover stand on that bar, not on its category's m
     x: 'd',
     bars: ['a', 'b'],
   });
-  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, onHover, use: [a11y(xText)] });
+  plot(el, { ...spec, ...frame, x: spec.x, y: spec.y, use: [onHoverOf(onHover), a11y(xText)] });
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
   const a = onHover.mock.lastCall![0]!;
@@ -16681,7 +18131,10 @@ test.each<(typeof ROW_MARKS)[number]>([
   "a11y() steps the rows of %s in order, passing those not drawn, and reads the tooltip's text there",
   async (_, options, rows) => {
     const onHover = vi.fn<(hover: Hover | null) => void>();
-    const { el, chart } = internalsOf({ ...options, onHover, use: [tooltip(nearText), a11y(nearText)] });
+    const { el, chart } = internalsOf({
+      ...options,
+      use: [onHoverOf(onHover), tooltip(nearText), a11y(nearText)],
+    });
     const mark = chart.marks().find(k => chart.row(k, rows[0]!) !== null)!;
     groupOf(el).focus();
     const step = async (key: string, i: number) => {
@@ -16707,7 +18160,7 @@ test.each([2, 20_000])(
   'two of %i dots on one pixel are two key steps, and onHover reports each row',
   async n => {
     const onHover = vi.fn<(hover: Hover | null) => void>();
-    const { el } = internalsOf({ marks: [pile(n)], onHover, use: [a11y(nearText)] });
+    const { el } = internalsOf({ marks: [pile(n)], use: [onHoverOf(onHover), a11y(nearText)] });
     groupOf(el).focus();
     const row = () => onHover.mock.lastCall![0]!.hit;
     await keys('{ArrowRight}');
@@ -16769,12 +18222,14 @@ test('a11y() in mode nearest steps the new marks after the app updates the chart
   const chart = plot(el, {
     ...frame,
     marks: [p(0.5)],
-    onHover: () => {
-      if (updated) return;
-      updated = true;
-      chart.update({ marks: [p(0.25)] });
-    },
-    use: [a11y(nearText)],
+    use: [
+      onHoverOf(() => {
+        if (updated) return;
+        updated = true;
+        chart.update({ marks: [p(0.25)] });
+      }),
+      a11y(nearText),
+    ],
   });
   groupOf(el).focus();
   await keys('{ArrowRight}');
@@ -17111,7 +18566,7 @@ test('toBlob draws the dashed swatch of a dashed line', async () => {
   const chart = plot(el, {
     width: 300,
     height: 200,
-    marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 2, dash: [4, 4], label: 'a' })],
+    marks: [line({ x: [0, 10], y: [0, 1], color: RED, width: 2, dash: dashed([4, 4]), label: 'a' })],
     use: [legend()],
   });
   const png = await decode(await toBlob(chart, { scale: 1 }));
@@ -18127,8 +19582,8 @@ const rotatedBand = (rotate: number | undefined, extra: Partial<Options> = {}) =
     x: { ...band({ label: '', categories }), ...(rotate !== undefined && { rotate }) },
     y: { domain: [0, 1], label: '' },
     marks: [],
-    onLayout,
     ...extra,
+    use: [onLayoutOf(onLayout), ...(extra.use ?? [])],
   });
   return { el, chart, categories, ticks: xTicksIn(el, categories), layout: () => onLayout.mock.lastCall![0] };
 };
@@ -18715,7 +20170,7 @@ test.each([
       x: { domain: [0, 10], label },
       y: { domain: [0, 1], label },
       marks: [bar({ x: [5], y: [0], color: RED, text: () => 'zero' })],
-      onLayout: l => (bottom = l.height - l.margin.bottom),
+      use: [onLayoutOf(l => (bottom = l.height - l.margin.bottom))],
     });
     expect(bottom % 1).not.toBe(0);
     const zero = labelsOf(el).find(d => d.textContent === 'zero')!;
@@ -19252,7 +20707,7 @@ const fruity = (onLayout?: (l: Layout) => void): Options => ({
   x: { domain: [0, 10], label: '' },
   y: band({ label: '', categories: FRUIT }),
   marks: [line({ x: [0, 10], y: [0, 2], color: RED, label: 'fruit' })],
-  onLayout,
+  use: onLayout && [onLayoutOf(onLayout)],
 });
 const leftOf = (onLayout: ReturnType<typeof vi.fn>) => (onLayout.mock.lastCall![0] as Layout).margin.left;
 /** Every element with text of its own: a text node among its children. */
@@ -19316,7 +20771,7 @@ test('margins, thinning and legend rows are measured in the family of the chart,
       x: band({ label: '', categories: names }),
       y: { domain: [0, 1], label: '' },
       marks: [],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const { margin } = onLayout.mock.lastCall![0] as Layout;
     return [
@@ -19373,7 +20828,7 @@ test('--swiftplot-font-size sets the size of the text, the estimate and the labe
       x: { domain: [0, 10], label: '' },
       y: { domain: [0, 1000], label: '' },
       marks: [labelled([{ x: 150, y: 100, text: 'note' }])],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const tick = textLeaves(el).find(e => e.textContent === '1000')!;
     const note = textLeaves(el).find(e => e.textContent === 'note')!;
@@ -19562,7 +21017,7 @@ test('at 6px and 36px the y and y2 tick labels and the axis titles sit inside th
       y: { domain: [0, 1000], label: '' },
       y2: { domain: [0, 1000], label: '' },
       marks: [],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const { margin } = onLayout.mock.lastCall![0] as Layout;
     const at = el.firstElementChild!.getBoundingClientRect();
@@ -19616,10 +21071,10 @@ test('at 24px and 36px every x tick label stays inside the chart: wide and narro
     plot(el, {
       width: 1000,
       height: 600,
-      x: { domain: [0, 10], label: '', rotate, step: 10, format: ends(wide) },
+      x: ticked({ domain: [0, 10], label: '', rotate, format: ends(wide) }, { step: 10 }),
       y: { domain: [0, 1], label: '' },
       marks: [],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
       ...(view && { view: { x: view } }),
     });
     const at = el.firstElementChild!.getBoundingClientRect();
@@ -19656,7 +21111,7 @@ test('an upright bar label at 24px gets its whole box above the plot from the au
       height: 300,
       margin: margin as Options['margin'],
       marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text: () => '10' })],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     const [label] = labelsOf(el);
     return {
@@ -19820,7 +21275,7 @@ test('once a wider web font loads, a windowed chart with fixed margins drops the
     width: 800,
     height: 100,
     margin: { top: 0, right, bottom: 20, left: 100 },
-    x: { domain: [0, 20], label: '', step: 10, format: v => (v === 10 ? edge : 'a') },
+    x: ticked({ domain: [0, 20], label: '', format: v => (v === 10 ? edge : 'a') }, { step: 10 }),
     y: bare([0, 1]),
     view: { x: [0, 10] },
     marks: [],
@@ -19831,6 +21286,56 @@ test('once a wider web font loads, a windowed chart with fixed margins drops the
   await document.fonts.ready;
   await nextFrame();
   expect(shown()).toBe(false);
+});
+
+/** Counts reads of document.fonts.ready, whose getter lays the page out at once (Chromium), from here to the test's end. */
+const readsOfReady = () => {
+  const fonts = document.fonts;
+  const ready = Object.getOwnPropertyDescriptor(FontFaceSet.prototype, 'ready')!;
+  const reads = { count: 0 };
+  Object.defineProperty(fonts, 'ready', {
+    configurable: true,
+    get() {
+      reads.count++;
+      return ready.get!.call(fonts);
+    },
+  });
+  onTestFinished(() => void delete (fonts as { ready?: unknown }).ready);
+  return reads;
+};
+
+test('with no face loading, a mount, its labels and a refont in update() never read fonts.ready', async () => {
+  await document.fonts.ready;
+  expect(document.fonts.status).toBe('loaded');
+  const reads = readsOfReady();
+  const onLayout = vi.fn();
+  const el = inFamily(UI);
+  const chart = plot(el, fruity(onLayout));
+  await nextFrame();
+  el.style.fontFamily = 'monospace';
+  chart.update({ theme: { ...light } });
+  await nextFrame();
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  chart.destroy();
+  expect(document.fonts.status).toBe('loaded');
+  expect(reads.count).toBe(0);
+});
+
+test('a face already loading when the chart mounts lays the chart out once more when it has loaded', async () => {
+  const name = `Loading${Math.random().toString(36).slice(2)}`;
+  const face = new FontFace(name, `url(${FIGTREE})`);
+  document.fonts.add(face);
+  onTestFinished(() => void document.fonts.delete(face));
+  const loading = face.load();
+  expect(document.fonts.status).toBe('loading');
+  const onLayout = vi.fn();
+  plot(inFamily(`${name}, monospace`), fruity(onLayout));
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn('monospace', FRUIT)));
+  await loading;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(widestIn(`${name}, monospace`, FRUIT)));
 });
 
 test('a web font picked by update() after the first font settled lays the chart out again once it loads, and a chart destroyed meanwhile does not', async () => {
@@ -20224,7 +21729,7 @@ test.each([1, 2])(
     onTestFinished(() => void vi.unstubAllGlobals());
     const { chart } = internalsOf({
       marks: [
-        line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: true }),
+        line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: nearestOnLine }),
         line({ x: [0, 10], y: [0.9, 0.9], color: BLUE }),
       ],
     });
@@ -20238,7 +21743,9 @@ test.each([1, 2])(
 test('a step line answers in the middle of a plateau with the row that starts it, and on a riser with the last row at its x', () => {
   const { chart } = internalsOf({
     width: 400,
-    marks: [line({ x: [0, 5, 5, 10], y: [0.25, 0.5, 0.75, 0.75], curve: 'step', color: RED, hit: true })],
+    marks: [
+      line({ x: [0, 5, 5, 10], y: [0.25, 0.5, 0.75, 0.75], curve: 'step', color: RED, hit: nearestOnLine }),
+    ],
   });
   const row = (px: number, py: number) => chart.hit(px, py, 20)?.row ?? null;
   expect([row(100, 150), row(200, 120), row(200, 60), row(300, 50), row(100, 120)]).toEqual([
@@ -20254,17 +21761,35 @@ test('a sparse smooth line answers on the curve it draws, away from the chord be
   const { chart } = internalsOf({
     width: 400,
     height: 400,
-    marks: [line({ x: [0, 5, 6], y: [0, 1, 0], curve: 'smooth', color: RED, hit: true })],
+    marks: [line({ x: [0, 5, 6], y: [0, 1, 0], curve: monotoneX, color: RED, hit: nearestOnLine })],
   });
   // Half-way along the first cubic, 22 px from the chord between (0, 400) and (200, 0).
   expect(chart.hit(100, 150, 20)).toMatchObject({ row: 1 });
   expect(chart.hit(100, 150, 20)!.distance).toBeLessThan(1);
 });
 
+test('a custom Smooth answers where its cubic is drawn, x controls and all', () => {
+  const pulled: Smooth = {
+    trace(path, xs, ys, n) {
+      for (let k = 1; k < n; k++)
+        path.bezierCurveTo(xs[k - 1]!, ys[k - 1]!, xs[k - 1]!, ys[k]!, xs[k]!, ys[k]!);
+    },
+    sample: (x, y, a, t) => y[a - 1]! + t * (y[a]! - y[a - 1]!),
+  };
+  const { chart } = internalsOf({
+    width: 400,
+    height: 400,
+    marks: [line({ x: [0, 10], y: [0, 1], curve: pulled, color: RED, hit: nearestOnLine })],
+  });
+  // From (0, 400) to (400, 0) with controls (0, 400) and (0, 0): drawn through (50, 200), not (200, 200).
+  expect(chart.hit(50, 200, 2)!.distance).toBeLessThan(1);
+  expect(chart.hit(200, 200, 2)).toBeNull();
+});
+
 test('three rows 0, 100, 0 in one pixel column answer at the spike with the middle one', () => {
   const { chart } = internalsOf({
     y: { domain: [0, 100], label: '' },
-    marks: [line({ x: [0, 5, 5.01, 5.02, 10], y: [0, 0, 90, 0, 0], color: RED, hit: true })],
+    marks: [line({ x: [0, 5, 5.01, 5.02, 10], y: [0, 0, 90, 0, 0], color: RED, hit: nearestOnLine })],
   });
   expect(chart.hit(100, 22, 20)).toMatchObject({ row: 2, y: 90 });
   expect(chart.hit(100, 198, 20)?.row).toBe(1);
@@ -20273,9 +21798,9 @@ test('three rows 0, 100, 0 in one pixel column answer at the spike with the midd
 test('a gap answers nothing, and with join the bridge answers with the input row', () => {
   const x = [0, 2, 5, 8, 10];
   const y = [0.5, 0.5, NaN, 0.5, 0.5];
-  const gap = internalsOf({ marks: [line({ x, y, color: RED, hit: true })] }).chart;
+  const gap = internalsOf({ marks: [line({ x, y, color: RED, hit: nearestOnLine })] }).chart;
   expect([gap.hit(100, 100, 20), gap.hit(50, 100, 20)?.row]).toEqual([null, 1]);
-  const { chart } = internalsOf({ marks: [line({ x, y, color: RED, hit: true, join: true })] });
+  const { chart } = internalsOf({ marks: [line({ x, y, color: RED, hit: nearestOnLine, join: true })] });
   expect([chart.hit(90, 100, 20)?.row, chart.hit(110, 100, 20)?.row, chart.hit(190, 100, 20)?.row]).toEqual([
     1, 3, 4,
   ]);
@@ -20290,12 +21815,12 @@ test.each([false, true])(
   join => {
     const x = [0, 5, 5, 5, 10];
     const linear = internalsOf({
-      marks: [line({ x, y: [0.2, 0.2, NaN, 0.8, 0.8], color: RED, hit: true, join })],
+      marks: [line({ x, y: [0.2, 0.2, NaN, 0.8, 0.8], color: RED, hit: nearestOnLine, join })],
     });
     expect(linear.chart.hit(95, 160, 20)).toMatchObject({ row: 1, y: 0.2, distance: 0 });
     expect(linear.chart.hit(105, 40, 20)).toMatchObject({ row: 3, y: 0.8 });
     const step = internalsOf({
-      marks: [line({ x, y: [0.2, 0.5, NaN, 0.8, 0.8], curve: 'step', color: RED, hit: true, join })],
+      marks: [line({ x, y: [0.2, 0.5, NaN, 0.8, 0.8], curve: 'step', color: RED, hit: nearestOnLine, join })],
     });
     expect(step.chart.hit(100, 130, 20)).toMatchObject({ row: 1, y: 0.5 });
     expect(step.chart.hit(150, 40, 20)).toMatchObject({ row: 3, y: 0.8 });
@@ -20305,7 +21830,13 @@ test.each([false, true])(
 test('a smooth line with a gap answers with the row of the nearer end on each side of it', () => {
   const { chart } = internalsOf({
     marks: [
-      line({ x: [0, 4, 5, 6, 10], y: [0.2, 0.3, NaN, 0.7, 0.8], curve: 'smooth', color: RED, hit: true }),
+      line({
+        x: [0, 4, 5, 6, 10],
+        y: [0.2, 0.3, NaN, 0.7, 0.8],
+        curve: monotoneX,
+        color: RED,
+        hit: nearestOnLine,
+      }),
     ],
   });
   expect([chart.hit(75, 142, 20)?.row, chart.hit(125, 62, 20)?.row, chart.hit(195, 42, 20)?.row]).toEqual([
@@ -20316,8 +21847,8 @@ test('a smooth line with a gap answers with the row of the nearer end on each si
 test('a line answers where it shows: not past the top of the plot, nor wholly above it', () => {
   const { chart } = internalsOf({
     marks: [
-      line({ x: [0, 10], y: [0.5, 1.5], color: RED, hit: true }),
-      line({ x: [0, 10], y: [1.05, 1.05], color: BLUE, hit: true }),
+      line({ x: [0, 10], y: [0.5, 1.5], color: RED, hit: nearestOnLine }),
+      line({ x: [0, 10], y: [1.05, 1.05], color: BLUE, hit: nearestOnLine }),
     ],
   });
   expect(chart.hit(60, 45, 20)).toMatchObject({
@@ -20333,7 +21864,9 @@ test('a line answers where it shows: not past the top of the plot, nor wholly ab
   });
   expect(chart.hit(112, 2, 10)).toBeNull();
   // This one enters through the bottom at (100, 200); the foot (95, 205) is before it.
-  const rising = internalsOf({ marks: [line({ x: [0, 10], y: [-0.5, 0.5], color: RED, hit: true })] }).chart;
+  const rising = internalsOf({
+    marks: [line({ x: [0, 10], y: [-0.5, 0.5], color: RED, hit: nearestOnLine })],
+  }).chart;
   expect(rising.hit(88, 198, 20)).toMatchObject({
     row: 0,
     distance: expect.closeTo(Math.hypot(12, 2) - 0.75, 5),
@@ -20354,10 +21887,10 @@ test.each(
       line({
         x: Array.from({ length: n }, (_, i) => i),
         y: Array.from({ length: n }, (_, i) => (i % 4 === 3 ? NaN : 0.5)),
-        curve: kind === 'join' ? 'linear' : kind,
+        curve: kind === 'join' ? 'linear' : curved(kind),
         join: kind === 'join',
         color: RED,
-        hit: true,
+        hit: nearestOnLine,
       }),
     ],
   });
@@ -20372,9 +21905,9 @@ test('a long sparse smooth line answers on its curve between any two points and 
   const mark = line({
     x: Array.from({ length: n }, (_, i) => i),
     y: Array.from({ length: n }, (_, i) => (i % 2 ? 0.8 : 0.2)),
-    curve: 'smooth',
+    curve: monotoneX,
     color: RED,
-    hit: true,
+    hit: nearestOnLine,
   });
   const { chart } = internalsOf({ width: 1980, x: { domain: [0, 66], label: '' }, marks: [mark] });
   for (const v of [0.05, 0.3, 10.37, 20.45, 33.81, 47.2, 65.7, 65.95]) {
@@ -20385,7 +21918,7 @@ test('a long sparse smooth line answers on its curve between any two points and 
 
 test('a lone point between gaps draws nothing and answers nothing', () => {
   const { chart } = internalsOf({
-    marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: true })],
+    marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: nearestOnLine })],
   });
   expect(chart.hit(100, 100, 20)).toBeNull();
 });
@@ -20393,7 +21926,7 @@ test('a lone point between gaps draws nothing and answers nothing', () => {
 test('a line answers alike on a reversed x and a log y, and gives each row its place', () => {
   const reversed = internalsOf({
     x: { domain: [10, 0], label: '' },
-    marks: [line({ x: [0, 4, 10], y: [0.2, 0.8, 0.2], color: RED, hit: true })],
+    marks: [line({ x: [0, 4, 10], y: [0.2, 0.8, 0.2], color: RED, hit: nearestOnLine })],
   }).chart;
   expect([
     reversed.hit(118, 42, 20)?.row,
@@ -20402,7 +21935,7 @@ test('a line answers alike on a reversed x and a log y, and gives each row its p
   ]).toEqual([1, 2, 0]);
   const { chart } = internalsOf({
     y: log({ label: '', domain: [1, 100] }),
-    marks: [line({ x: [0, 4, 10], y: [0, 1, 0], color: RED, hit: true })],
+    marks: [line({ x: [0, 4, 10], y: [0, 1, 0], color: RED, hit: nearestOnLine })],
   });
   expect([chart.hit(82, 102, 20)?.row, chart.hit(5, 198, 20)?.row]).toEqual([1, 0]);
   expect(chart.row(lastMark(chart), 1)).toEqual({ x: 4, y: 1, distance: 0, row: 1, px: 80, py: 100 });
@@ -20427,11 +21960,11 @@ test('a hit line of 200,000 rows answers from its columns, reading two rows of i
   const onHover = vi.fn<(hover: Hover | null) => void>();
   const x = counted(i => i);
   const make = (shift: number) =>
-    line({ x: counted(i => i + shift), y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: true });
+    line({ x: counted(i => i + shift), y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: nearestOnLine });
   const { el, chart, made } = internalsOf({
     x: { domain: [0, n], label: '' },
-    marks: [line({ x, y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: true })],
-    onHover,
+    marks: [line({ x, y: counted(i => 0.25 + (i % 2) / 2), color: RED, hit: nearestOnLine })],
+    use: [onHoverOf(onHover)],
   });
   counting = true;
   const hit = chart.hit(100, 100, 20)!;
@@ -20450,7 +21983,7 @@ test.each([
 ] as const)(
   'on %s a dot within reach wins over a hit line through it, whichever is declared first',
   (_, n) => {
-    const through = line({ x: [0, 10], y: [0.5, 0.5], color: BLUE, hit: true, label: 'line' });
+    const through = line({ x: [0, 10], y: [0.5, 0.5], color: BLUE, hit: nearestOnLine, label: 'line' });
     for (const marks of [
       [bubble(n, 5, 3, 'dot'), through],
       [through, bubble(n, 5, 3, 'dot')],
@@ -20464,7 +21997,7 @@ test.each([
 
 test("a combo's hit line gives the bar inside it and answers between bars, in both orders", () => {
   const bars = bar({ x1: [4], x2: [6], y: [0.5], color: RED, label: 'bar' });
-  const through = line({ x: [0, 10], y: [0.3, 0.3], color: BLUE, hit: true, label: 'line' });
+  const through = line({ x: [0, 10], y: [0.3, 0.3], color: BLUE, hit: nearestOnLine, label: 'line' });
   for (const marks of [
     [bars, through],
     [through, bars],
@@ -20476,8 +22009,8 @@ test("a combo's hit line gives the bar inside it and answers between bars, in bo
 });
 
 test('of two hit lines the nearer answers, whichever is drawn on top', () => {
-  const a = line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: true, label: 'a' });
-  const b = line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, hit: true, label: 'b' });
+  const a = line({ x: [0, 10], y: [0.5, 0.5], color: RED, hit: nearestOnLine, label: 'a' });
+  const b = line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, hit: nearestOnLine, label: 'b' });
   for (const marks of [
     [a, b],
     [b, a],
@@ -20495,9 +22028,8 @@ test('a hit line answers onHover and the nearest tooltip on plot(), and its rows
     ...frame,
     width: 200,
     height: 200,
-    marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: true, label: 'L' })],
-    onHover,
-    use: [tooltip(t), a11y(t), table(t)],
+    marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: nearestOnLine, label: 'L' })],
+    use: [onHoverOf(onHover), tooltip(t), a11y(t), table(t)],
   });
   hover(el, 98, 42);
   expect(onHover.mock.lastCall![0]!.hit).toMatchObject({ row: 1, x: 5, y: 0.8, px: 100, py: 40 });
@@ -20508,6 +22040,45 @@ test('a hit line answers onHover and the nearest tooltip on plot(), and its rows
   expect(ringAt(el)).toEqual([expect.closeTo(100, 1), expect.closeTo(40, 1)]);
   viewData(el).click();
   expect(dataOf(el)!.body).toEqual([['L 0 0.2'], ['L 5 0.8'], ['L 10 0.2']]);
+});
+
+test('line() given hit: true, as written for 0.12, throws naming nearestOnLine, and false or none answers nothing', () => {
+  const flat = { x: [0, 10], y: [0.5, 0.5], color: RED };
+  expect(() => line({ ...flat, hit: true as never })).toThrow(
+    new TypeError('line: hit true is the nearestOnLine import'),
+  );
+  for (const hit of [false, undefined] as const) {
+    const { chart } = internalsOf({ marks: [line({ ...flat, hit })] });
+    expect([chart.hit(30, 100, 20), chart.row(lastMark(chart), 0)]).toEqual([null, null]);
+  }
+});
+
+test.each([
+  ['no rows', [], []],
+  ['its rows all past the right of the plot', [20, 30], [0.5, 0.5]],
+])('a line with nearestOnLine and %s answers nothing', (_, x, y) => {
+  const { chart } = internalsOf({
+    x: { domain: [0, 10], label: '' },
+    marks: [line({ x, y, color: RED, hit: nearestOnLine })],
+  });
+  expect([chart.hit(199, 100, 20), chart.row(lastMark(chart), 0)]).toEqual([null, null]);
+});
+
+test('a line with nearestOnLine given to mount() in marks reports its row to onHover and onClick', () => {
+  const [onHover, onClick] = [vi.fn<(hover: Hover | null) => void>(), vi.fn()];
+  const el = host();
+  mount(el, {
+    ...frame,
+    width: 200,
+    height: 200,
+    marks: [line({ x: [0, 5, 10], y: [0.2, 0.8, 0.2], color: RED, hit: nearestOnLine })],
+    onHover,
+    onClick,
+  });
+  hover(el, 98, 42);
+  expect(onHover.mock.lastCall![0]!.hit).toMatchObject({ row: 1, x: 5, y: 0.8, px: 100, py: 40 });
+  click(el, 98, 42);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1, x: 5, y: 0.8 });
 });
 
 const easeClock = () =>
@@ -21094,7 +22665,12 @@ test.each([
     ];
     const onHover = vi.fn<(h: Hover | null) => void>();
     const onLayout = vi.fn<(l: Layout) => void>();
-    const { el, chart } = windowed({ ...CATEGORY, dim: 0.2, marks: two(20), onHover, onLayout });
+    const { el, chart } = windowed({
+      ...CATEGORY,
+      dim: 0.2,
+      marks: two(20),
+      use: [onHoverOf(onHover), onLayoutOf(onLayout)],
+    });
     expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
     hover(el, 29, 75);
     expect(onHover.mock.lastCall![0]?.hit).toBeNull();
@@ -21121,7 +22697,7 @@ test.each([
     plot(wide, { ...CATEGORY, marks: two(undefined, () => 'ab') });
     expect(barLabels(wide).map(l => l.mid)).toEqual([30]);
     const uncapped = vi.fn<(l: Layout) => void>();
-    windowed({ ...CATEGORY, marks: two(), onLayout: uncapped });
+    windowed({ ...CATEGORY, marks: two(), use: [onLayoutOf(uncapped)] });
     expect(JSON.stringify(uncapped.mock.lastCall![0])).toBe(JSON.stringify(capped));
     const fit = (o: BarOptions) => {
       const at = host();
@@ -21182,8 +22758,7 @@ test('a capped bar shared by two WebGL plots of different widths repaints the fi
     ...frame,
     dim: 0.2,
     marks: [shared],
-    onHover,
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [onHoverOf(onHover), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   plot(wide, { ...frame, width: 200, marks: [shared] });
   expect(runOf(wide, 50, 1, bluish)).toEqual([40, 60]);
@@ -21290,7 +22865,7 @@ test('a WebGL zoom under a binding cap cuts no columns until a hit asks for one'
     ...frame,
     x: bare([-2, 2]),
     marks: [bar({ x: padded(0), y: padded(1), dodge: 'd', color: RED, maxWidth: 40 })],
-    onHover,
+    use: [onHoverOf(onHover)],
   });
   const n = padded(0).length;
   const from = vi.spyOn(Float64Array, 'from');
@@ -21357,7 +22932,7 @@ test('ticked() draws eleven touching labels where step thins them, and an empty 
     plot(el, { ...frame, width: 200, margin: undefined, x, y: { ...frame.y, hidden: true }, marks: [] });
     return values.filter(v => textOf(el, String(v))).length;
   };
-  expect(drawn({ domain: [0, 10], label: '', step: 1 })).toBeLessThan(11);
+  expect(drawn(ticked({ domain: [0, 10], label: '' }, { step: 1 }))).toBeLessThan(11);
   expect(drawn(ticked({ domain: [0, 10], label: '' }, values))).toBe(11);
   expect(drawn(ticked({ domain: [0, 10], label: '' }, []))).toBe(0);
 });
@@ -21549,19 +23124,19 @@ test('ticked(): an equal copy of the list sends nothing, and a new list redraws 
 
 test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's throw at build and on update", () => {
   const nice: Axis = { domain: 'nice', label: '' };
-  const aligned = { ...nice, align: 'zero' as const };
+  const aligned = { ...nice, align: sharedZero };
   const marks = [flat(0.5)];
   expect(() =>
     plot(host(), { ...frame, x: ticked(frame.x, [1]), y: nice, y2: aligned, marks }),
   ).not.toThrow();
   expect(() => plot(host(), { ...frame, y: ticked(nice, [1]), y2: aligned, marks })).toThrow(
-    /^y2\.align 'zero' needs a linear y,/,
+    /^y2\.align sharedZero needs a linear y,/,
   );
   expect(() =>
-    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: 'zero' }, marks }),
-  ).toThrow(/^y2\.align 'zero' needs a linear y2,/);
+    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: sharedZero }, marks }),
+  ).toThrow(/^y2\.align sharedZero needs a linear y2,/);
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
-  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align 'zero' needs a linear y,/);
+  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align sharedZero needs a linear y,/);
 });
 
 test('ticked() takes a list of finite values, no step, unit or every, and no categories', () => {
@@ -21569,6 +23144,7 @@ test('ticked() takes a list of finite values, no step, unit or every, and no cat
   const list = 'ticked() takes a list of finite values';
   for (const bad of [1, '1', null, [1, NaN], [Infinity], [1, '2'], Array(2)])
     expect(() => ticked(axis, bad as never), String(bad)).toThrow(list);
+  for (const bad of [{}, Float64Array.of(2, 5)]) expect(() => ticked(axis, bad as never)).toThrow(list);
   expect(() => ticked({ ...axis, step: 1 }, [1])).toThrow('ticked() does not apply with step');
   expect(() => ticked(time({ label: '', unit: 'day' }), [1])).toThrow('ticked() does not apply with unit');
   expect(() => ticked({ ...time({ label: '' }), every: 2 }, [1])).toThrow(
@@ -21577,4 +23153,71 @@ test('ticked() takes a list of finite values, no step, unit or every, and no cat
   expect(() => ticked(band({ label: '', categories: ['a'] }), [0])).toThrow(
     'ticked() does not apply to categories',
   );
+});
+
+test('step on a linear axis throws naming ticked() at build and on update; an axis with a scale of its own may carry it', () => {
+  const old = (axis: object) => axis as Axis;
+  const named = 'plot: step is ticked(axis, { step })';
+  for (const k of ['x', 'y', 'y2'] as const)
+    expect(
+      () => plot(host(), { ...frame, [k]: old({ domain: [0, 10], label: '', step: 5 }), marks: [] }),
+      k,
+    ).toThrow(named);
+  const chart = plot(host(), { ...frame, marks: [] });
+  expect(() => chart.update({ y: old({ domain: [0, 1], label: '', step: 0 }) })).toThrow(named);
+  for (const y of [
+    old({ domain: [0, 1], label: '', step: undefined }),
+    old({ ...bare([0, 1]), step: 5 }),
+    old({ domain: [0, 1], label: '', step: 5, scale: () => ({ lo: 0, hi: 1, ticks: [] }) }),
+  ])
+    expect(() => plot(host(), { ...frame, y, marks: [] })).not.toThrow();
+});
+
+test('ticked() with a step takes a linear axis alone, steps again in place of its step, and refuses a list after it', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  const linearOnly = 'ticked() with step takes a linear axis';
+  for (const a of [log({ label: '' }), time({ label: '' }), ticked(axis, [1])])
+    expect(() => ticked(a, { step: 1 })).toThrow(linearOnly);
+  expect(() => ticked(band({ label: '', categories: ['a'] }), { step: 1 })).toThrow(
+    'ticked() does not apply to categories',
+  );
+  expect(() => ticked(time({ label: '', unit: 'day' }), { step: 1 })).toThrow(
+    'ticked() does not apply with unit',
+  );
+  expect(() => ticked(ticked(axis, { step: 2 }), [1])).toThrow('ticked() does not apply with step');
+  const again = ticked(ticked(axis, { step: 2 }), { step: 5 });
+  expect(tickedAt(again, [0, 10]).map(t => t.value)).toEqual([0, 5, 10]);
+  expect(tickedAt(ticked(bare([0, 10]), { step: 5 }), [0, 10]).map(t => t.label)).toEqual(['0', '5', '10']);
+});
+
+test('ticked() with a step: a half-open domain rounds its open end to the step on x, y and y2, and a window on y2 shows the multiples inside it', () => {
+  const marks = [line({ x: [1, 23], y: [1, 23], color: RED }), second([1, 23], { x: [1, 23] })];
+  const { layout } = laidOut({
+    height: 300,
+    width: 300,
+    x: ticked({ domain: [0, 'nice'], label: '' }, { step: 7 }),
+    y: ticked({ domain: ['nice', 30], label: '' }, { step: 7 }),
+    y2: ticked({ domain: [0, 'data'], label: '' }, { step: 7 }),
+    marks,
+  });
+  const l = layout();
+  expect([l.x!.domain, l.x!.ticks.map(t => t.value)]).toEqual([
+    [0, 28],
+    [0, 7, 14, 21, 28],
+  ]);
+  expect([l.y!.domain, l.y!.ticks.map(t => t.value)]).toEqual([
+    [0, 30],
+    [0, 7, 14, 21, 28],
+  ]);
+  expect([l.y2!.domain, l.y2!.ticks.map(t => t.value)]).toEqual([
+    [0, 23],
+    [0, 7, 14, 21],
+  ]);
+  const zoomed = laidOut({
+    height: 300,
+    y2: ticked({ domain: [0, 100], label: '' }, { step: 7 }),
+    view: { y2: [20, 50] },
+    marks: [second([0, 100])],
+  }).layout().y2!;
+  expect(zoomed.ticks.map(t => t.value)).toEqual([21, 28, 35, 42, 49]);
 });

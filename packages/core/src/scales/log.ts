@@ -87,12 +87,7 @@ function resolve(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
   if (powers.length > 1) return ordered(spaced(powers, widest(powers), room));
   // A window inside one power of the base offers its power, its 1-2-5 ticks, then the linear ticks of its
   // real values, and keeps each whose label clears those already kept where they sit in log space.
-  const real = linear(
-    [Math.min(base ** a, base ** b), Math.max(base ** a, base ** b)],
-    [0, 1],
-    undefined,
-    axis,
-  );
+  const real = linear([Math.min(base ** a, base ** b), Math.max(base ** a, base ** b)], [0, 1]);
   const offered = [
     ...powers,
     ...all,

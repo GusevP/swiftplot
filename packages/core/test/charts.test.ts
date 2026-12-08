@@ -14,6 +14,7 @@ import {
   type BarChartProps,
   type EasyChart as PublicChart,
   type LineChartProps,
+  type PlotOptions,
   type ScaledY2AxisProps,
   type ScaledYAxisProps,
   type ScatterChartProps,
@@ -70,8 +71,12 @@ import {
   gradient,
   legend,
   line,
+  onClick as onClickOf,
+  onHover as onHoverOf,
+  onLayout as onLayoutOf,
   plot,
   sequential,
+  sharedZero,
   table as tableOf,
   ticked,
   time,
@@ -83,9 +88,10 @@ import {
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
 import type { BarOptions } from '../src/marks/bar.js';
+import { dashed } from '../src/marks/dashed.js';
 import type { ColorScale } from '../src/scales/color.js';
 import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
-import { palette, paletteDark } from '../src/paint.js';
+import { palette, paletteDark, type Gradient } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
   click,
@@ -111,6 +117,8 @@ import {
   wheel,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
+import { CHARTS, SPECIMENS, answered } from './acceptance.js';
+import * as swiftplot from '../src/index.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -1322,7 +1330,7 @@ test('a pointer-only or onClick-only update builds nothing, reads no column and 
   c.update({ pointer: { x: 5 } });
   c.update({ onClick: () => {} });
   expect([reads, builds]).toEqual([r, b]);
-  expect(keysOf(spy)).toEqual([['pointer'], ['onClick']]);
+  expect(keysOf(spy)).toEqual([['pointer']]);
 });
 
 test('uncontrolled, a zoomed window and a hidden series stay through updates that send no state', async () => {
@@ -2057,7 +2065,7 @@ test('lineChart axis props reach the axes by x kind, and the chart props reach p
     data: [0, 5, 9].map(t => ({ t, v: t })),
     xAxis: { label: 'T', domain: [0, 10], step: 2, format: xFormat },
   });
-  expect(numeric.x).toEqual({ label: 'T', domain: [0, 10], step: 2, format: xFormat });
+  expect(numeric.x).toEqual(ticked({ label: 'T', domain: [0, 10], format: xFormat }, { step: 2 }));
 
   const timed = lineChart.spec({
     data: days(3, i => ({ v: i })),
@@ -2071,7 +2079,7 @@ test('lineChart axis props reach the axes by x kind, and the chart props reach p
     unit: 'day',
     every: 2,
   });
-  expect(timed.x!.step).toBeUndefined();
+  for (const k of ['step', 'tickStep']) expect(timed.x).not.toHaveProperty(k);
 
   const yAxis = { label: 'Y', domain: [0, 2] as [number, number], step: 0.5, format: yFormat };
   const spec = lineChart.spec({
@@ -2085,7 +2093,8 @@ test('lineChart axis props reach the axes by x kind, and the chart props reach p
     margin: ZERO,
     description: 'Latency',
   });
-  expect(spec.y).toEqual(yAxis);
+  const { step, ...stepless } = yAxis;
+  expect(spec.y).toEqual(ticked(stepless, { step }));
   expect(optionsOf(spec.marks[0]!)).toMatchObject({ color: RED, curve: 'step', join: true });
   expect(spec).toMatchObject({ width: 120, height: 80, margin: ZERO, description: 'Latency' });
 
@@ -2229,6 +2238,48 @@ test('areaChart keeps its marks for a label-only update and builds them again fo
     c.update(p);
     expect(marks()).not.toBe(before);
   }
+});
+
+test("lineChart takes xAxis.step, yAxis.step and y2Axis.step, with y2Axis.align 'zero' too, and draws the stepped ticks", () => {
+  const data = [0, 4, 9].map(t => ({ t, v: t - 2, w: t * 10 }));
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  lineChart(host(), {
+    data,
+    y: 'v',
+    y2: 'w',
+    ...BOX,
+    height: 300,
+    xAxis: { step: 3 },
+    yAxis: { step: 3 },
+    y2Axis: { step: 40, align: 'zero' },
+    onLayout,
+  });
+  const { x, y, y2, yPx } = onLayout.mock.lastCall![0];
+  expect(x!.ticks.map(t => t.value)).toEqual([0, 3, 6, 9]);
+  expect([y!.domain, y!.ticks.map(t => t.value)]).toEqual([
+    [-3, 9],
+    [-3, 0, 3, 6, 9],
+  ]);
+  expect(y2!.ticks.map(t => t.value)).toEqual([-40, 0, 40, 80, 120]);
+  expect(yPx!(0, 'y2')).toBeCloseTo(yPx!(0));
+  expect(() => lineChart.spec({ data, y: 'v', xAxis: { step: 3, ticks: [1] } })).toThrow(
+    'lineChart: xAxis.ticks does not apply with step',
+  );
+});
+
+test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, stacked areas too", () => {
+  const data = [0, 10, 0].map((v, t) => ({ t, v, w: v }));
+  const sampled = (o: Options) => o.marks.map(m => m.sampleAtX!(0.5));
+  expect(sampled(lineChart.spec({ data, y: 'v', curve: 'smooth' }))).toEqual([6.25]);
+  expect(sampled(lineChart.spec({ data, y: 'v' }))).toEqual([5]);
+  expect(sampled(areaChart.spec({ data, y: 'v', curve: 'smooth' }))).toEqual([
+    { y1: 0, y2: 6.25, band: false },
+  ]);
+  const stacked = { data, y: ['v', 'w'], stack: true, ...BOX } as const;
+  const [smooth, straight] = [host(), host()];
+  areaChart(smooth, { ...stacked, curve: 'smooth' });
+  areaChart(straight, stacked);
+  expect(drawn(smooth)).not.toBe(drawn(straight));
 });
 
 test('areaChart unstacked: a missing y is a gap that join bridges; curve, sorting and long data are as for lineChart', () => {
@@ -2708,7 +2759,7 @@ test('scatterChart and plot() with dots() fit the same margins to dots at the co
   const own = margins((el, onLayout) =>
     plot(el, {
       ...spec,
-      onLayout,
+      use: [onLayoutOf(onLayout)],
       marks: [dots({ x: [0, 0, 10, 10], y: [0, 10, 0, 10], r: [32, 32, 32, 32], color: RED })],
     }),
   );
@@ -4024,7 +4075,7 @@ test('y2 adds series on a right-hand axis with its own settings, and its fields 
     ]);
     expect(spec.marks.map(m => m.color)).toEqual([RED, BLUE]);
     expect(spec.y).toMatchObject({ label: 'sun', domain: 'nice' });
-    expect(spec.y2).toEqual({ label: 'rain', title: false, domain: 'nice', step: 10 });
+    expect(spec.y2).toEqual(ticked({ label: 'rain', title: false, domain: 'nice' }, { step: 10 }));
     expect(chart.spec({ data: BOTH, y: 'sun', y2Axis: { step: 10 } })).not.toHaveProperty('y2');
     expect(chart.spec({ data: BOTH, y: 'sun', y2: [] })).not.toHaveProperty('y2');
     expect(axesOf(chart.spec({ data: BOTH, y: 'sun', y2: ['rain', 'wind'] }))).toEqual([
@@ -4735,6 +4786,52 @@ test('lineChart passes fill to the line; an equal copy of fill, rules, zones and
   expect(c.chart).toBe(chart);
 });
 
+test('lineChart fill: true draws the fade it drew on 0.12.0, and a gradient as plain data draws as gradient() does, at build and on update', () => {
+  const props = { ...BOX, data: BOTH, y: 'sun' as const };
+  const plain = (g: Gradient) => JSON.parse(JSON.stringify(g)) as Gradient;
+  const draw = (fill?: boolean | Gradient) => {
+    const el = host();
+    lineChart(el, { ...props, fill });
+    return drawn(el);
+  };
+  const fade = draw(gradient(0.18, 0));
+  const blend = draw(gradient(RED, BLUE, 'right'));
+  expect(draw(true)).toBe(fade);
+  expect(draw(plain(gradient(0.18, 0)))).toBe(fade);
+  expect(draw(plain(gradient(RED, BLUE, 'right')))).toBe(blend);
+  expect(draw()).not.toBe(fade);
+  expect(draw('#00ff00' as never)).not.toBe(draw());
+  const el = host();
+  const c = lineChart(el, props);
+  for (const [fill, want] of [
+    [true, fade],
+    [plain(gradient(RED, BLUE, 'right')), blend],
+    [null, draw()],
+    [false, draw()],
+  ] as const) {
+    c.update({ fill: fill as never });
+    expect(drawn(el), JSON.stringify(fill)).toBe(want);
+  }
+});
+
+test('funnelChart and boxPlotChart given a gradient as plain data draw as given gradient(), at build and on update', () => {
+  const g = gradient(RED, BLUE);
+  const plain = JSON.parse(JSON.stringify(g)) as Gradient;
+  const funnelProps = { ...BOX, data: [{ v: 3 }, { v: 2 }, { v: 1 }], value: 'v' as const };
+  const boxProps = { ...BOX, data: [1, 2, 3, 4, 9] };
+  for (const [chart, props] of [
+    [funnelChart, funnelProps],
+    [boxPlotChart, boxProps],
+  ] as const) {
+    const [given, written, updated] = [host(), host(), host()];
+    (chart as typeof funnelChart)(given, { ...props, fill: g } as never);
+    (chart as typeof funnelChart)(written, { ...props, fill: plain } as never);
+    (chart as typeof funnelChart)(updated, props as never).update({ fill: plain } as never);
+    expect(drawn(written), chart.name).toBe(drawn(given));
+    expect(drawn(updated), chart.name).toBe(drawn(given));
+  }
+});
+
 test('brush reports the range to the newest onBrush, and only a change of brush recreates the chart', () => {
   const calls = [vi.fn(), vi.fn(), vi.fn()];
   for (const chart of [lineChart, areaChart, barChart, scatterChart]) {
@@ -5349,7 +5446,7 @@ test('a failed update recovers: the last good options draw, answer hits and keep
   el.style.cssText = 'width:200px;height:100px';
   const onPointerChange = vi.fn();
   const r = new Float64Array(11).fill(3);
-  const good = (): Options => ({
+  const good = (): PlotOptions => ({
     ...explicit(),
     onPointerChange,
     width: undefined,
@@ -6471,8 +6568,8 @@ test('histogramChart passes the axis settings on and zooms', async () => {
     yAxis: { label: 'Pages', step: 2 },
   };
   expect(histogramChart.spec(props)).toMatchObject({
-    x: { label: 'Load', step: 1, format },
-    y: { label: 'Pages', step: 2 },
+    x: { label: 'Load', tickStep: 1, format },
+    y: { label: 'Pages', tickStep: 2 },
   });
   const el = host();
   const onViewChange = vi.fn();
@@ -6885,7 +6982,7 @@ test('boxPlotChart takes axis settings and a fill, and sends nothing for an iden
   });
   expect(boxPlotChart.spec({ ...props(), xAxis: { label: 'Day' } })).toMatchObject({
     x: { label: 'Day' },
-    y: { label: 'Min', step: 5 },
+    y: { label: 'Min', tickStep: 5 },
     marks: [{ options: { fill: gradient(0.6, 0.05) } }],
   });
   expect(only(boxPlotChart.spec({ data })).options).not.toHaveProperty('fill');
@@ -7171,7 +7268,7 @@ test('candlestickChart passes the axis settings on, reads local time with utc fa
   });
   expect(spec).toMatchObject({
     x: { label: 'Day', unit: 'day', every: 2, utc: false },
-    y: { label: 'Price', step: 20, format },
+    y: { label: 'Price', tickStep: 20, format },
   });
   expect(candlesOf(spec).x[0]).toBe(new Date(2026, 10, 3).getTime());
   const weeks = candles().map((r, i) => ({ ...r, date: `week ${i}` }));
@@ -8209,12 +8306,12 @@ test('lineChart and comboChart pass y2Axis align on to the second axis, and zero
       }),
     ).toThrow(/^lineChart: y2Axis\.align 'zero' does not apply to a log (scale|y)$/);
   expect(lineChart.spec({ data: BOTH, y: 'sun', y2: 'rain', y2Axis: { align: 'zero' } }).y2).toMatchObject({
-    align: 'zero',
+    align: sharedZero,
   });
   expect(
     comboChart.spec({ data: CLIMATE, lines: 'temperature', y2Bars: 'rain', y2Axis: { align: 'zero' } }).y2,
   ).toMatchObject({
-    align: 'zero',
+    align: sharedZero,
   });
   const onLayout = vi.fn<(layout: Layout) => void>();
   lineChart(host(), {
@@ -8227,6 +8324,17 @@ test('lineChart and comboChart pass y2Axis align on to the second axis, and zero
   });
   const layout = onLayout.mock.lastCall![0];
   expect(layout.yPx!(0, 'y2')).toBeCloseTo(layout.yPx!(0));
+});
+
+test("lineChart maps y2Axis.align 'zero' to sharedZero and leaves out any other string, as 0.12 ignored it", () => {
+  const spec = (align: unknown) =>
+    lineChart.spec({ data: BOTH, y: 'sun', y2: 'rain', y2Axis: { align } as never }).y2!;
+  expect(spec('zero').align).toBe(sharedZero);
+  expect(spec('middle')).not.toHaveProperty('align');
+  expect(spec(undefined)).not.toHaveProperty('align');
+  expect(() =>
+    lineChart(host(), { ...BOX, data: BOTH, y: 'sun', y2: 'rain', y2Axis: { align: 'middle' } as never }),
+  ).not.toThrow();
 });
 
 test('comboChart takes all four props, one field or a list, with the bars first and colours in prop order', () => {
@@ -8639,7 +8747,11 @@ test('lineChart and mount pass onLayout on, and a chart recreated for a changed 
   expect(onLayout.mock.calls[0]![0]).toMatchObject({ frame: 'axes', x: { domain: [0, 10] } });
   c.update({ zoom: true });
   expect(onLayout).toHaveBeenCalledTimes(2);
-  expect(lineChart.spec({ data: pair(), y: 'a', onLayout })).toHaveProperty('onLayout', onLayout);
+  const spec = lineChart.spec({ data: pair(), y: 'a', ...BOX, onLayout });
+  expect(spec).not.toHaveProperty('onLayout');
+  plot(host(), spec);
+  expect(onLayout).toHaveBeenCalledTimes(3);
+  expect(onLayout.mock.lastCall![0]).toMatchObject({ frame: 'axes', x: { domain: [0, 10] } });
 
   const mounted = vi.fn<(layout: Layout) => void>();
   const m = mount(host(), { ...explicit(), onLayout: mounted });
@@ -8659,6 +8771,83 @@ test('a new inline onLayout on every update is not called for it, and the newest
   c.update({ onLayout: undefined });
   c.update({ onLayout: fns[0] });
   expect(fns.map(f => f.mock.calls.length)).toEqual([2, 0, 1]);
+});
+
+test('onLayout turned off and on through mount() and an easy chart reports the layout at once, unchanged or not, and nothing while off', () => {
+  type Made = { update(p: { onLayout?: (l: Layout) => void; width?: number; zoom?: boolean }): void };
+  const makers: [string, (onLayout: (l: Layout) => void) => Made][] = [
+    ['mount', onLayout => mount(host(), { ...explicit(), onLayout }) as Made],
+    ['lineChart', onLayout => lineChart(host(), { data: pair(), y: 'a', ...BOX, onLayout }) as Made],
+  ];
+  for (const [name, make] of makers) {
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    const c = make(onLayout);
+    c.update({ onLayout: undefined });
+    c.update({ width: 300 });
+    expect(onLayout, name).toHaveBeenCalledTimes(1);
+    c.update({ onLayout });
+    expect(onLayout, name).toHaveBeenCalledTimes(2);
+    expect(onLayout.mock.lastCall![0].width, name).toBe(300);
+    c.update({ onLayout: undefined });
+    c.update({ onLayout });
+    expect(onLayout, name).toHaveBeenCalledTimes(3);
+    expect(onLayout.mock.lastCall![0].width, name).toBe(300);
+    c.update({ onLayout: undefined });
+    c.update({ onLayout, width: 320 });
+    expect(onLayout.mock.calls.map(([l]) => l.width).slice(3), name).toEqual([320]);
+  }
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = lineChart(host(), { data: pair(), y: 'a', ...BOX });
+  c.update({ onLayout, zoom: true });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  c.update({ onLayout: undefined, zoom: false });
+  c.update({ onLayout, zoom: true });
+  expect(onLayout).toHaveBeenCalledTimes(2);
+});
+
+test('onLayout swapped for another function through mount() and an easy chart: the old one is not called again, the new one is', () => {
+  type Made = { update(p: { onLayout?: (l: Layout) => void; width?: number }): void };
+  const makers: [string, (onLayout: (l: Layout) => void) => Made][] = [
+    ['mount', onLayout => mount(host(), { ...explicit(), onLayout }) as Made],
+    ['lineChart', onLayout => lineChart(host(), { data: pair(), y: 'a', ...BOX, onLayout }) as Made],
+  ];
+  for (const [name, make] of makers) {
+    const first = vi.fn<(layout: Layout) => void>();
+    const next = vi.fn<(layout: Layout) => void>();
+    const c = make(first);
+    expect(first, name).toHaveBeenCalledTimes(1);
+    c.update({ onLayout: next });
+    expect(next, name).not.toHaveBeenCalled();
+    c.update({ width: 300 });
+    expect(first, name).toHaveBeenCalledTimes(1);
+    expect(next, name).toHaveBeenCalledTimes(1);
+    expect(next.mock.lastCall![0].width, name).toBe(300);
+  }
+});
+
+test('onLayout set by mount() while the chart has no room reports once it has room, and a failed update that sets it reports nothing', () => {
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const m = mount(host(), { ...explicit(), onLayout });
+  m.update({ width: 0 });
+  m.update({ onLayout: undefined });
+  m.update({ onLayout });
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  m.update({ width: 200 });
+  expect(onLayout).toHaveBeenCalledTimes(2);
+  const late = vi.fn<(layout: Layout) => void>();
+  const n = mount(host(), explicit());
+  expect(() => n.update({ onLayout: late, marks: [throwing] })).toThrow('boom');
+  expect(late).not.toHaveBeenCalled();
+  n.update({ onLayout: late });
+  expect(late).toHaveBeenCalledTimes(1);
+});
+
+test('an update of onLayout alone through mount() lets nothing go', () => {
+  const letGo = vi.fn();
+  const m = mount(host(), { ...explicit(), use: [() => ({ letGo, destroy() {} })] });
+  m.update({ onLayout: vi.fn() });
+  m.update({ onLayout: undefined });
+  expect(letGo).not.toHaveBeenCalled();
 });
 
 test('an update made from onLayout applies on top of the update that reported it, recreated or not', () => {
@@ -8736,7 +8925,12 @@ test('lineChart and mount pass onHover on, and a new inline one on every update 
   expect(fns[1]).not.toHaveBeenCalled();
   hover(el, 61, 60);
   expect(fns.map(f => f.mock.calls.length)).toEqual([1, 1]);
-  expect(lineChart.spec({ data: pair(), y: 'a', onHover: fns[0] })).toHaveProperty('onHover', fns[0]);
+  const spec = lineChart.spec({ data: pair(), y: 'a', ...BOX, onHover: fns[0] });
+  expect(spec).not.toHaveProperty('onHover');
+  const bare = host();
+  plot(bare, spec);
+  hover(bare, 60, 60);
+  expect(fns[0]!.mock.lastCall).toEqual([{ px: 60, py: 60, hit: null }]);
 
   const mounted = vi.fn();
   const box = host();
@@ -12142,7 +12336,17 @@ test('a row the data does not have gives no source, and spec() passes onClick an
   }
 
   const [f, g] = [vi.fn(), vi.fn()];
-  expect(barChart.spec({ data: [1, 2], onClick: f, onHover: g })).toMatchObject({ onClick: f, onHover: g });
+  const p = vi.fn();
+  const spec = barChart.spec({ data: [1, 2], ...SIZE, onClick: f, onHover: g, onPointerChange: p });
+  for (const k of ['onClick', 'onHover', 'onPointerChange']) expect(spec).not.toHaveProperty(k);
+  const bare = host();
+  plot(bare, spec);
+  hover(bare, 25, 90);
+  expect([g, p].map(fn => fn.mock.calls.length)).toEqual([1, 1]);
+  click(bare, 25, 90);
+  expect(f).toHaveBeenCalledTimes(1);
+  expect(f.mock.lastCall![0]).toMatchObject({ row: 0 });
+  expect(g.mock.lastCall![0]).toMatchObject({ px: 25, py: 90, hit: { row: 0 } });
 });
 
 const RISE = [
@@ -12616,7 +12820,7 @@ test('plot() and mount() draw no title for an axis with title: false, which its 
       x: { domain: 'nice', label: 'Across', ...(title === false && { title }) },
       y: { domain: 'nice', label: 'Up', ...(title === false && { title }) },
       marks: [line({ x: [0, 1], y: [0, 1], label: 'a', color: RED })],
-      onLayout,
+      use: [onLayoutOf(onLayout)],
     });
     return {
       text: axisTextOf(el),
@@ -15983,7 +16187,7 @@ test("a sparkline's spec draws through plot() with the same layout, and plot() t
     const props = { ...TILE, data: SPARK, x: 'x', y: ['a', 'b'], ...extra } as const;
     const spec = lineChart.spec(props);
     expect(spec.compact).toBe(true);
-    expect(margins((el, onLayout) => plot(el, { ...spec, onLayout }))).toEqual(
+    expect(margins((el, onLayout) => plot(el, { ...spec, use: [onLayoutOf(onLayout)] }))).toEqual(
       margins((el, onLayout) => lineChart(el, { ...props, onLayout })),
     );
   }
@@ -15996,7 +16200,7 @@ test("a sparkline's spec draws through plot() with the same layout, and plot() t
     x: hidden,
     y: hidden,
     marks: [line({ x: [0, 1], y: [0, 1], color: RED })],
-    onLayout,
+    use: [onLayoutOf(onLayout)],
   };
   const c = plot(host(), options);
   const full = onLayout.mock.lastCall![0].margin;
@@ -16005,7 +16209,7 @@ test("a sparkline's spec draws through plot() with the same layout, and plot() t
   c.update({ compact: false });
   expect(onLayout.mock.lastCall![0].margin).toEqual(full);
   expect(full).not.toEqual({ top: 0.75, right: 0.75, bottom: 0.75, left: 0.75 });
-  plot(host(), { ...options, compact: true, frame: 'blank', onLayout });
+  plot(host(), { ...options, compact: true, frame: 'blank', use: [onLayoutOf(onLayout)] });
   expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 8, right: 8, bottom: 8, left: 8 });
   expectTypeOf({ compact: true, marks: [] } satisfies Options).toMatchTypeOf<Options>();
 });
@@ -16098,6 +16302,13 @@ test('compare draws the newest days as the series and the days before at the sam
   expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Previous']);
   c.update({ compare: { days: 30, label: 'Last month' } });
   expect(entriesOf(el).map(e => e.textContent)).toEqual(['v', 'Last month']);
+});
+
+test("changing the earlier line's default dash in one spec leaves the next spec and dashed()", () => {
+  const data = daily(60, i => i);
+  (linesOf(lineChart.spec({ data, ...COMPARED }))[1]!.options as Dashed).dash!.fill(0);
+  expect((linesOf(lineChart.spec({ data, ...COMPARED }))[1]!.options as Dashed).dash).toEqual([6, 6]);
+  expect(dashed().dash).toEqual([6, 6]);
 });
 
 test('a new compare label keeps the id and the shifted rows', () => {
@@ -17595,6 +17806,13 @@ test("ticks throw where the axis is text, on bars' categories, beside y2Axis.ali
       () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: 5 as never } }),
       'lineChart: yAxis.ticks takes a list of finite values',
     ],
+    ...[{}, { step: 5 }, Float64Array.of(2, 5)].map(
+      ticks =>
+        [
+          () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { ticks: ticks as never } }),
+          'lineChart: yAxis.ticks takes a list of finite values',
+        ] as const,
+    ),
     [
       () => lineChart.spec({ data: POINTS, x: 'at', y: 'v', yAxis: { scale: 'log', ticks: [0] } }),
       'lineChart: yAxis.ticks takes a list of finite values',
@@ -17966,4 +18184,107 @@ test('each option of 0.12 reaches every kind that takes it, and is absent withou
     const free = axis();
     expect(free?.scale && ticksOn(free, extent), label).not.toEqual(list);
   }
+});
+
+const unsourced = (v: unknown) =>
+  JSON.parse(JSON.stringify(v, (k, x: unknown) => (k === 'source' ? undefined : x)));
+
+test('acceptance: easy charts given the 0.12.0 spellings draw and answer as mount() given their spec and callbacks, and plot() given it and the features, each unlike the chart without the option', () => {
+  for (const [kind, name, props, without] of SPECIMENS) {
+    const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
+    const spec = CHARTS[kind].spec(props as never);
+    const easy = answered((el, calls) => chart(el, { ...props, ...calls }));
+    const mounted = answered((el, calls) => mount(el, { ...spec, ...calls }));
+    const plotted = answered((el, calls) =>
+      plot(el, {
+        ...spec,
+        use: [
+          ...(spec.use ?? []),
+          onHoverOf(calls.onHover),
+          onClickOf(calls.onClick),
+          onLayoutOf(calls.onLayout),
+        ],
+      }),
+    );
+    expect(easy.calls.onLayout, name).toHaveBeenCalled();
+    expect(unsourced(mounted.seen), name).toEqual(unsourced(easy.seen));
+    expect(unsourced(plotted.seen), name).toEqual(unsourced(easy.seen));
+    expect(answered((el, calls) => chart(el, { ...without, ...calls })).seen, name).not.toEqual(easy.seen);
+  }
+});
+
+test('acceptance: each specimen on an easy chart shows what its option does', () => {
+  const seen = Object.fromEntries(
+    SPECIMENS.map(([kind, name, props]) => [
+      name,
+      answered((el, calls) => (CHARTS[kind] as unknown as typeof plot)(el, { ...props, ...calls } as never)),
+    ]),
+  );
+  expect(seen['hit: true']!.calls.onHover.mock.calls[0]![0]).toMatchObject({
+    hit: { x: 5, row: 5, source: 5 },
+  });
+  expect(seen['xAxis.step']!.seen.text).toContain('7.5');
+  expect(seen['a rule with text']!.seen.text).toContain('goal');
+  const layout = seen["y2Axis.align: 'zero'"]!.calls.onLayout.mock.lastCall![0] as Layout;
+  expect(layout.yPx!(0, 'y2')).toBeCloseTo(layout.yPx!(0), 6);
+  expect(seen['a WebGL scatter']!.seen.canvases).toHaveLength(2);
+  const el = host();
+  scatterChart(el, SPECIMENS.find(([, name]) => name === 'a WebGL scatter')![2] as never);
+  const gl = el.querySelectorAll('canvas')[1]!;
+  const blank = Object.assign(document.createElement('canvas'), { width: gl.width, height: gl.height });
+  expect(gl.toDataURL()).not.toBe(blank.toDataURL());
+});
+
+test('acceptance: the bare API as the plan writes it draws, steps its x ticks and calls its features', () => {
+  const {
+    plot,
+    line,
+    monotoneX,
+    dashed,
+    nearestOnLine,
+    gradient,
+    ticked,
+    sharedZero,
+    onHover,
+    onClick,
+    onLayout,
+  } = swiftplot;
+  const el = host();
+  el.style.cssText = 'width:600px;height:200px';
+  const [x, y] = [
+    [0, 10, 20, 30, 40],
+    [1, -2, 4, 3, 5],
+  ];
+  const [show, open, place] = [vi.fn(), vi.fn(), vi.fn<(layout: Layout) => void>()];
+
+  plot(el, {
+    x: ticked({ domain: 'nice', label: 'Day' }, { step: 5 }),
+    y2: { domain: 'nice', label: '', align: sharedZero },
+    marks: [
+      line({
+        x,
+        y,
+        color: RED,
+        curve: monotoneX,
+        dash: dashed([6, 6], { fromX: 20 }),
+        hit: nearestOnLine,
+        fill: gradient(0.18, 0),
+      }),
+    ],
+    use: [onHover(hit => show(hit)), onClick(hit => open(hit)), onLayout(l => place(l))],
+  });
+
+  expect(axisTextOf(el)).toMatchObject({
+    xTicks: ['0', '5', '10', '15', '20', '25', '30', '35', '40'],
+    xTitle: ['Day'],
+  });
+  expect(place).toHaveBeenCalledTimes(1);
+  const layout = place.mock.lastCall![0];
+  const [px, py] = [layout.xPx!(20), layout.yPx!(4)];
+  hover(el, px, py);
+  expect(show).toHaveBeenCalledTimes(1);
+  expect(show.mock.lastCall![0]).toMatchObject({ hit: { x: 20, y: 4, row: 2 } });
+  click(el, px, py);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open.mock.lastCall![0]).toMatchObject({ x: 20, y: 4, row: 2 });
 });

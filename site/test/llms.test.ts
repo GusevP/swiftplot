@@ -71,6 +71,28 @@ test('llms-full.txt gives the explicit API the overlay, its callbacks and the ax
     expect(section).toContain(`\`${name}\``);
 });
 
+test('llms-full.txt gives the explicit API the imports of 0.13 and none of the spellings they replace', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  const section = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))!;
+  for (const name of [
+    'onHover(cb)',
+    'onClick(cb)',
+    'onPointerChange(cb)',
+    'onLayout(cb)',
+    'monotoneX',
+    'nearestOnLine',
+    'sharedZero',
+    'annotate',
+    'webgl',
+    'arranger',
+  ])
+    expect(section).toContain(name);
+  expect(section).toContain('dashed([4, 4], { fromX: x })');
+  expect(section).toContain('ticked(axis, { step })');
+  for (const old of ["'smooth'", 'dashFrom', 'hit: true', "align: 'zero'", 'step?'])
+    expect(section).not.toContain(old);
+});
+
 test('llms-full.txt has a section for each feature of 0.7, a Testing section, and their props in the props table', () => {
   const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   for (const heading of [

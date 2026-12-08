@@ -1,4 +1,4 @@
-import { clamp } from '../chart.js';
+import { clamp } from '../shared.js';
 import type { Internals, Span } from '../types.js';
 
 export const SLOP_PX = 4;

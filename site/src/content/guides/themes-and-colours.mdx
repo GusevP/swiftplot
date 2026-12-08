@@ -220,8 +220,8 @@ and `'down'` when left out. A stop is a CSS colour, or a number for the mark's o
 `gradient(0.4, 0)` fades a mark's colour out downwards. `brand` is the cyan-to-violet blend, from left to right.
 
 A blend goes in `area({ fill })`, `bar({ fill })`, `box({ fill })`, `line({ stroke })` and `line({ fill })`.
-`line({ fill: true })` is a faint fade of the line's own colour under it. `color` stays the one colour that a legend
-and a tooltip show.
+`line({ fill: gradient(0.18, 0) })` is a faint fade of the line's own colour under it. `color` stays the one colour that
+a legend and a tooltip show.
 
 ```js
 import { area, gradient } from 'swiftplot';

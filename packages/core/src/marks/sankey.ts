@@ -1,4 +1,5 @@
-import { glLayer, program, rgba, stop } from '../gl.js';
+import { annotate } from '../labels.js';
+import { glLayer, program, rgba, stop, webgl } from '../gl.js';
 import type { Col, GlLayer, Label, Mark, Prepared, View } from '../types.js';
 import { worth, type Built } from './common.js';
 import { Path } from '../blank.js';
@@ -404,6 +405,7 @@ export function sankeyOf(
     let drawn = '';
     return {
       labels,
+      annotate,
       paint(k, row, rest = 1) {
         const { vao, buffers } = held;
         if (drawn !== (drawn = `${k} ${row} ${rest}`)) {
@@ -448,6 +450,7 @@ export function sankeyOf(
           });
       return {
         labels,
+        annotate,
         paint(k, row, rest = 1) {
           ribbons.forEach((path, i) => {
             if (!path) return;
@@ -465,7 +468,7 @@ export function sankeyOf(
         row,
       };
     },
-    gl: { layer: glLayer, from: GL_FROM, prepare: prepareGl },
+    gl: { webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
     release(layer) {
       const held = layer && holds.get(layer.gl);
       if (!held) return;

@@ -34,7 +34,9 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
+import { mount as mountChart } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
+import { CHARTS, SPECIMENS, answered, answers, spies } from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
@@ -2244,6 +2246,53 @@ test('a hit given to the slot names its row in data, counted with a row the char
   expect(r.el.querySelector('s')!.textContent).toBe('6');
 });
 
+test('@layout taken away and given back reports the unchanged layout at once, each time, on Plot and an easy chart', async () => {
+  const marks = dot();
+  const data = rows(() => 0.5);
+  for (const [chart, props] of [
+    [Plot, { ...plotted, marks }],
+    [LineChart, { data }],
+  ] as [Component, object][]) {
+    const onLayout = vi.fn();
+    const own = ref<object>({ onLayout });
+    slotted(
+      chart,
+      () => ({ ...props, ...own.value }),
+      () => undefined,
+    );
+    for (const next of [{}, { onLayout }, {}, { onLayout }]) {
+      own.value = next;
+      await nextTick();
+    }
+    expect(onLayout).toHaveBeenCalledTimes(3);
+    expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
+  }
+});
+
+test('@hover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', async () => {
+  const marks = dot();
+  const data = rows(() => 0.5);
+  for (const [chart, props] of [
+    [Plot, { ...plotted, marks }],
+    [LineChart, { data }],
+  ] as [Component, object][]) {
+    const onHover = vi.fn();
+    const own = ref<object>({ onHover });
+    const r = slotted(
+      chart,
+      () => ({ ...props, ...own.value }),
+      () => undefined,
+    );
+    await point(r.el, 103, 52);
+    for (const next of [{}, { onHover }, {}, { onHover }]) {
+      own.value = next;
+      await nextTick();
+    }
+    expect(onHover).toHaveBeenCalledTimes(3);
+    expect(new Set(onHover.mock.calls.map(([h]) => JSON.stringify(h))).size).toBe(1);
+  }
+});
+
 test('@layout and @hover fire while bound, with a slot and without one', async () => {
   const marks = dot();
   for (const slots of [undefined, { default: marked }]) {
@@ -3022,3 +3071,26 @@ test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', (
 
 const labelsIn = (el: HTMLElement) =>
   [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
+
+const SPECIMEN_COMPONENTS = { line: LineChart, bar: BarChart, scatter: ScatterChart } as const;
+/** What the core draws and answers for these props: the chart function's, or mount()'s. */
+const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
+  answered((el, calls) => draw(el, { ...props, ...calls })).seen;
+
+test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spelled as on 0.12.0, draw and answer as the chart functions', () => {
+  for (const [kind, name, props] of SPECIMENS) {
+    const calls = spies();
+    const r = mount(SPECIMEN_COMPONENTS[kind] as Component, () => ({ ...props, ...calls }));
+    const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
+    expect(answers(r.el, calls), name).toEqual(answersOf(chart, props));
+  }
+});
+
+test('acceptance: Plot given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()', () => {
+  for (const [kind, name, props] of SPECIMENS) {
+    const spec = CHARTS[kind].spec(props as never);
+    const calls = spies();
+    const r = mount(Plot, () => ({ ...spec, ...calls }));
+    expect(answers(r.el, calls), name).toEqual(answersOf(mountChart as never, spec));
+  }
+});
