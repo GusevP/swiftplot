@@ -8257,6 +8257,50 @@ test("the dots' reach reads no dot until edges() asks, and then reads each dot's
 });
 
 test.each([
+  ['not a number', NaN],
+  ['infinite', Infinity],
+  ['missing', undefined],
+])(
+  'one radius %s among 100,000 dots in 800 by 400 leaves the reach reading few radii and the edges as they were',
+  (_, odd) => {
+    const n = 100_000;
+    let reads = 0;
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const x = Float64Array.from({ length: n }, random);
+    const y = Float64Array.from({ length: n }, random);
+    const radii = (last: number | undefined) => {
+      const r = new Float64Array(n).fill(2);
+      const sized = last === undefined ? r.subarray(0, n - 1) : (r.fill(last, n - 1), r);
+      return new Proxy(sized, {
+        get(t, k) {
+          if (typeof k === 'string' && /^\d+$/.test(k)) reads++;
+          return Reflect.get(t, k);
+        },
+      });
+    };
+    const whole = { lo: 0, hi: 1, ticks: [] };
+    // The lines plot() asks of each axis at 800 by 400.
+    const near: Span[][] = [
+      [
+        [35, 409.5],
+        [390.5, 16],
+      ],
+      [
+        [26, 207],
+        [193, 12],
+      ],
+    ];
+    const reach = dots({ x, y, r: radii(odd), color: RED }).reach!(whole, whole);
+    reads = 0;
+    const got = ([0, 1] as const).map(axis => reach.edges(axis, near[axis]!));
+    expect(reads).toBeLessThan(n / 10);
+    const plain = dots({ x, y, r: radii(0), color: RED }).reach!(whole, whole);
+    expect(got).toEqual(([0, 1] as const).map(axis => plain.edges(axis, near[axis]!)));
+  },
+);
+
+test.each([
   ['spread', 200, (i: number) => 1 + (i % 5), 0, [0, 1], [0, 1]],
   ['a ring', 200, () => 2, 3, [0, 1], [0, 1]],
   ['no dots', 0, () => 2, 0, [0, 1], [0, 1]],
@@ -8494,6 +8538,19 @@ test('dots outside an explicit domain are never handed to the solver', () => {
   onBare({ margin: { top: 0, right: 0, bottom: 0, left: 0 }, marks: [counted] });
   expect(handed.length).toBeGreaterThan(0);
   expect(Math.max(...handed)).toBe(1);
+});
+
+test.each([
+  ['small dots', [0, 5, 10], [0, 0.5, 1], [3, 3, 3]],
+  ['large dots', [0, 5, 10], [0, 0.5, 1], [40, 60, 30]],
+  ['dots with one larger than the plot', [0, 5], [0, 0.5], [3, 400]],
+  ['dots all on one edge', [0, 0, 0, 0], [0, 0.3, 0.6, 1], [10, 20, 30, 15]],
+  ['no dots', [], [], []],
+  ['dots with a radius not a number', [0, 5, 10], [0, 0.5, 1], [40, NaN, 30]],
+  ['dots with an infinite radius', [0, 5, 10], [0, 0.5, 1], [40, Infinity, 30]],
+])('%s take the margins every edge gives', (_, x, y, r) => {
+  const mark = dots({ x, y, r, color: RED });
+  expect(onBare({ marks: [mark] })).toEqual(onBare({ marks: [unfiltered(mark)] }));
 });
 
 test('dots on WebGL take the margins they take on the canvas', () => {

@@ -73,7 +73,12 @@ export function dots(o: DotsOptions): Mark {
     : 1;
   const buffers = new WeakMap<WebGL2RenderingContext, WebGLBuffer>();
   let widest = 0;
-  for (let i = 0; i < n; i++) widest = Math.max(widest, r[i]!);
+  let usable = 0;
+  for (let i = 0; i < n; i++) {
+    const size = r[i]!;
+    widest = Math.max(widest, size);
+    if (size > usable && size < Infinity) usable = size;
+  }
   const rim = (o.ring ?? 0) / 2 / near;
   const overhang = widest + rim;
   // From the whole domains, which a window leaves as they are.
@@ -202,8 +207,9 @@ export function dots(o: DotsOptions): Mark {
       const ends = [wx.lo, wx.hi, wy.lo, wy.hi].join();
       if (reached?.[0] === ends) return reached[1];
       const at = (v: number, { lo, hi }: Resolved) => (v - lo) / (hi - lo || 1);
-      // No dot reaches past the overhang, so a dot whose place alone puts it under both lines is passed over unread.
-      const most = overhang >= 0 ? overhang : Infinity;
+      // No dot edges() keeps reaches further, so a dot whose place alone puts it under both lines is passed over unread.
+      // Not the overhang: one radius that is NaN or infinite makes it NaN or infinite, and every dot would be read.
+      const most = usable + rim >= 0 ? usable + rim : Infinity;
       // Each axis keeps the dots past a line half as far as asked, a superset of what any line above it keeps: a pan
       // that moves a margin by less than half reuses them, and the solver the hulls it built from them.
       const kept: [Span[], ReturnType<Reach['edges']>][] = [];
