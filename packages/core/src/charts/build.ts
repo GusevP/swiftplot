@@ -10,10 +10,10 @@ import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { stepless, ticked, tickedAs } from '../scales/ticked.js';
-import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
+import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
-import { systemZone, zoneFrom } from '../zone.js';
+import { zoneFrom } from '../zone.js';
 import {
   create,
   PASSED,
@@ -194,7 +194,7 @@ const withAxes =
       stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
       const zone =
         'utc' in a
-          ? ((a as TimeAxis).timeZone ?? ((a as TimeAxis).utc ? 'UTC' : false))
+          ? zoneOfAxis(a)
           : k === 'xAxis' && b.openX
             ? zoneOfX(name, shown.xAxis as XAxisProps | undefined)
             : undefined;
@@ -258,8 +258,8 @@ export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): 
   return zone === true ? 'UTC' : zone;
 };
 
-/** A memo key for a zone: the system's zone, read through Date, is not the same formatter as its name. */
-export const zoneKey = (zone: string | false): string => (zone === false ? `${systemZone()} local` : zone);
+/** A memo key for a zone: the system's zone, read through Date, is not the same formatter as its name, and moves. */
+export const zoneKey = (zone: string | false, moves: Context['zoneMoves']) => (zone === false ? moves : zone);
 
 export const inZone = (zone: string | false): Zone => (zone === false ? { utc: false } : { timeZone: zone });
 

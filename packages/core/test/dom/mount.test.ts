@@ -1113,6 +1113,109 @@ test('a mounted line chart in local time follows a change of the system zone on 
   }
 });
 
+/** Counts reads of the system zone: a named zone builds formatters of its own, with arguments. */
+const zoneReads = () => {
+  const made = vi.spyOn(Intl, 'DateTimeFormat');
+  return {
+    count: () => made.mock.calls.filter(a => a.length === 0).length,
+    all: () => made.mock.calls.length,
+    [Symbol.dispose]: () => made.mockRestore(),
+  };
+};
+const days = (n = 2) =>
+  Array.from({ length: n }, (_, i) => ({ x: new Date(Date.UTC(2026, 0, 1, 18 + 24 * i)), y: i + 1 }));
+const firstCell = (el: HTMLElement) => {
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const cell = el.querySelector('tbody tr')!.children[0]!.textContent;
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  return cell;
+};
+
+test('a pie and a bar chart on text build and update without making an Intl.DateTimeFormat', () => {
+  using reads = zoneReads();
+  const pie = pieChart(host(), { ...SIZE, data: fruit(), value: 'visits', label: 'name' });
+  const bar = barChart(host(), { ...SIZE, data: fruit(), x: 'name', y: 'visits' });
+  pie.update({ data: fruit().reverse() });
+  bar.update({ data: fruit().reverse() });
+  pie.update({});
+  bar.update({});
+  expect(reads.all()).toBe(0);
+});
+
+test('a line chart on dates reads the system zone only in local time, at build and at update()', () => {
+  using reads = zoneReads();
+  for (const xAxis of [{ utc: true }, { timeZone: 'Europe/Paris' }]) {
+    const c = lineChart(host(), { ...SIZE, data: days(), x: 'x', y: 'y', xAxis });
+    c.update({});
+    c.update({ data: days(3) });
+  }
+  expect(reads.count()).toBe(0);
+  const c = lineChart(host(), { ...SIZE, data: days(), x: 'x', y: 'y', xAxis: { utc: false } });
+  const built = reads.count();
+  expect(built).toBeGreaterThan(0);
+  c.update({});
+  expect(reads.count()).toBeGreaterThan(built);
+});
+
+test('a line, a scatter and a candlestick chart on numbers in local time read no zone, until an update gives dates', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    using reads = zoneReads();
+    const numbers: { x: number | Date; y: number }[] = [
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+    ];
+    const el = host();
+    const charts = [
+      lineChart(el, { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false }, table: true }),
+    ];
+    charts.push(scatterChart(host(), { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false } }));
+    candlestickChart(host(), {
+      ...SIZE,
+      data: [1, 2].map(x => ({ x, open: 1, high: 2, low: 0, close: 1 })),
+      x: 'x',
+      xAxis: { utc: false },
+    }).update({});
+    for (const c of charts) c.update({});
+    expect(reads.count()).toBe(0);
+    charts[0]!.update({ data: days() });
+    expect(reads.count()).toBeGreaterThan(0);
+    expect(firstCell(el)).toBe('2026-01-01');
+    process.env.TZ = 'Asia/Tokyo';
+    charts[0]!.update({});
+    expect(firstCell(el)).toBe('2026-01-02');
+    charts[0]!.update({ data: numbers });
+    const after = reads.count();
+    charts[0]!.update({});
+    expect(reads.count()).toBe(after);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a candlestick chart reads the system zone for dates in local time, not in UTC or a named zone', () => {
+  using reads = zoneReads();
+  const data = [0, 1].map(i => ({
+    x: new Date(Date.UTC(2026, 0, 1 + i)),
+    open: 1,
+    high: 2,
+    low: 0,
+    close: 1,
+  }));
+  for (const xAxis of [{ utc: true }, { timeZone: 'Europe/Paris' }]) {
+    const c = candlestickChart(host(), { ...SIZE, data, x: 'x', xAxis });
+    c.update({});
+  }
+  expect(reads.count()).toBe(0);
+  const c = candlestickChart(host(), { ...SIZE, data, x: 'x', xAxis: { utc: false } });
+  const built = reads.count();
+  expect(built).toBeGreaterThan(0);
+  c.update({});
+  expect(reads.count()).toBeGreaterThan(built);
+});
+
 test.each([
   [
     'lineChart',

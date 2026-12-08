@@ -8,6 +8,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
+import { zoneOfAxis } from '../scales/time.js';
 import { systemZone } from '../zone.js';
 
 export type ControllerProps = Omit<Base, 'tooltip' | 'a11y' | 'table'> &
@@ -19,6 +20,8 @@ export type Context = {
   palette?: readonly string[];
   /** make() runs again only when deps differ, element by element, from the last call under this name. */
   memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T;
+  /** How many times the system's zone has moved under a chart showing local time: what `zoneKey` gives it. */
+  zoneMoves?: number;
 };
 type Passed =
   | 'view'
@@ -127,6 +130,15 @@ export function create<P extends ControllerProps>(
     memos.set(name, { deps, value });
     return value;
   };
+  // A chart showing local time reads the system's zone after each build; an update after the zone moved builds again.
+  let zone: string | undefined;
+  let zoneMoves = 0;
+  const zoneOf = (b: Built) => (zoneOfAxis(b.options.x) === false ? systemZone() : undefined);
+  const moved = () => {
+    const m = zone !== undefined && systemZone() !== zone;
+    if (m) zoneMoves++;
+    return m;
+  };
 
   let internals: Internals | undefined;
   let overlay: HTMLElement | undefined;
@@ -222,6 +234,7 @@ export function create<P extends ControllerProps>(
       const was = [theme, palette] as const;
       theme = t;
       palette = p;
+      moved();
       apply(props, read, () => ([theme, palette] = was));
       if (fresh) return;
     }
@@ -233,10 +246,9 @@ export function create<P extends ControllerProps>(
   let built: Built;
   let sent: Record<string, unknown>;
   let chart: Chart;
-  // A chart in the system's zone reads it at each build; an update after the zone moved builds again.
-  let zone = systemZone();
   try {
-    built = build(props, { source: (read = readSource(props)).source, theme, palette, memo });
+    built = build(props, { source: (read = readSource(props)).source, theme, palette, memo, zoneMoves });
+    zone = zoneOf(built);
     refuse(props, built);
     sent = wanted(props, built);
     chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
@@ -290,7 +302,7 @@ export function create<P extends ControllerProps>(
     if (r) {
       if (next.theme !== props.theme) ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme));
       try {
-        b = build(next, { source: r.source, theme: th, palette: pa, memo });
+        b = build(next, { source: r.source, theme: th, palette: pa, memo, zoneMoves });
         if (!equal(b.features, built.features)) uses = b.use();
       } catch (e) {
         if (t !== themed) t.dispose();
@@ -335,7 +347,10 @@ export function create<P extends ControllerProps>(
     };
     const commit = (s: Record<string, unknown>) => {
       props = next;
-      if (r) read = r;
+      if (r) {
+        read = r;
+        zone = zoneOf(b);
+      }
       built = b;
       theme = th;
       palette = pa;
@@ -411,13 +426,11 @@ export function create<P extends ControllerProps>(
     update(partial) {
       if (destroyed) return;
       const next = { ...props, ...partial };
-      const now = systemZone();
       const changed =
-        now !== zone ||
+        moved() ||
         Object.keys(partial).some(k => !PASSED.has(k) && props[k as keyof P] !== next[k as keyof P]);
       const r = readSource(next);
       apply(next, changed || r !== read ? r : undefined);
-      zone = now;
       // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
       if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
     },

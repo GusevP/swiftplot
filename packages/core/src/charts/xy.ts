@@ -513,9 +513,9 @@ export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
-  return (p, { source: s, theme, palette, memo }) => {
+  return (p, { source: s, theme, palette, memo, zoneMoves }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
-    const keyed = zoneKey(zone);
+    const keyed = zoneKey(zone, zoneMoves);
     const scatter = kind === 'scatter';
     const rField = typeof p.r === 'number' ? undefined : p.r;
     const ticked = scatter && p.shape === 'tick';

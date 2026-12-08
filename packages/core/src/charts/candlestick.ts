@@ -115,7 +115,7 @@ function xAxis(
   return kind === 'number' ? linear(shown, label) : dates(shown, label, zone);
 }
 
-export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, palette, memo }) => {
+export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, palette, memo, zoneMoves }) => {
   if (s.length)
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
@@ -123,7 +123,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
   const unit = p.xAxis?.unit;
   const picked = memo(
     'fields',
-    [s, p.x, ...PRICES.map(k => p[k]), zoneKey(zone), String(p.locale), unit],
+    [s, p.x, ...PRICES.map(k => p[k]), zoneKey(zone, zoneMoves), String(p.locale), unit],
     () => pick(s, p, zone, p.locale, unit),
   );
   if (picked?.categories && p.follow !== undefined)
