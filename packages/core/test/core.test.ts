@@ -1619,11 +1619,20 @@ test('a WebGL context lost and then restored leaves the marks on the canvas, and
   const el = host();
   const chart = plot(el, { ...frame, marks: [mark] });
   const { layer, lost, lose } = losing(el);
-  const ext = layer.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+  const context = layer.getContext('webgl2')!;
+  const ext = context.getExtension('WEBGL_lose_context')!;
+  // Without preventDefault on the loss, restoreContext() does nothing.
+  layer.addEventListener('webglcontextlost', e => e.preventDefault(), { once: true });
+  const restored = new Promise(resolve =>
+    layer.addEventListener('webglcontextrestored', resolve, { once: true }),
+  );
   lose();
   await lost;
+  // The loss is cancelled only once its dispatch ends, after the microtasks that `await lost` resumes in.
+  await new Promise(resolve => setTimeout(resolve));
   ext.restoreContext();
-  await nextFrame();
+  await restored;
+  expect(context.isContextLost()).toBe(false);
   chart.update({ marks: [{ ...mark }] });
   chart.update({ width: 120 });
   expect(made).toBe(1);
