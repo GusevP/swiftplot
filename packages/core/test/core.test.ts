@@ -10984,6 +10984,35 @@ test('follow() takes a window within half a pixel of the newest x as at its end,
   expect(flatBack.onViewChange).not.toHaveBeenCalled();
 });
 
+test('follow() measures half a pixel on the width the chart has now, also while it has no size', async () => {
+  // 0.02 short of the end: within half a pixel of a plot 100 wide (0.025), not of one 200 wide (0.0125) or of none.
+  const held = (size: Partial<Options>) => {
+    const c = following({ view: { x: [4.98, 9.98] } });
+    c.to(12);
+    c.chart.update(size);
+    return c;
+  };
+  const gone = held({ width: 0 });
+  const both = held({ width: 0, height: 0 });
+  const wider = held({ width: 200, height: 0 });
+  const flat = held({ height: 0 });
+  const squeezed = held({ margin: { left: 60, right: 60, top: 0, bottom: 0 } });
+  await nextFrame();
+  for (const c of [gone, both, wider, squeezed]) {
+    expect(c.onViewChange).not.toHaveBeenCalled();
+    expect(c.internals.view().x).toEqual([4.98, 9.98]);
+  }
+  near(flat.internals.view().x, [7, 12]);
+  // Back to a size, the window stays where it was held.
+  gone.chart.update({ width: 100 });
+  both.chart.update({ width: 100, height: 100 });
+  await nextFrame();
+  for (const c of [gone, both]) {
+    expect(c.onViewChange).not.toHaveBeenCalled();
+    expect(c.internals.view().x).toEqual([4.98, 9.98]);
+  }
+});
+
 test('follow() on a chart of no width waits until it has room, and then catches up', async () => {
   const hidden = following({ width: 0, view: { x: [5, 10] } });
   hidden.to(12);

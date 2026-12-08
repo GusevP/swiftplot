@@ -39,8 +39,10 @@ export function follow(): Feature {
       const end = (base = newest());
       const [a, b] = chart.view().x;
       const [right, width] = [Math.max(a, b), Math.abs(b - a)];
-      // A plot of no width has no pixels to measure half of.
-      const half = Math.abs(chart.xValue(0.5) - chart.xValue(0)) || 0;
+      // Not xValue(): a chart with no size keeps the transform of its last layout.
+      const m = chart.margin();
+      const room = chart.size().width - m.left - m.right;
+      const half = room > 0 ? width / room / 2 : 0;
       if (chart.windowed('x') && end > right && right >= was - half)
         chart.propose({ x: a <= b ? [end - width, end] : [end, end - width] });
     };
