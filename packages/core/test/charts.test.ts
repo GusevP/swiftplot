@@ -8805,6 +8805,26 @@ test('onLayout turned off and on through mount() and an easy chart reports the l
   expect(onLayout).toHaveBeenCalledTimes(2);
 });
 
+test('onLayout swapped for another function through mount() and an easy chart: the old one is not called again, the new one is', () => {
+  type Made = { update(p: { onLayout?: (l: Layout) => void; width?: number }): void };
+  const makers: [string, (onLayout: (l: Layout) => void) => Made][] = [
+    ['mount', onLayout => mount(host(), { ...explicit(), onLayout }) as Made],
+    ['lineChart', onLayout => lineChart(host(), { data: pair(), y: 'a', ...BOX, onLayout }) as Made],
+  ];
+  for (const [name, make] of makers) {
+    const first = vi.fn<(layout: Layout) => void>();
+    const next = vi.fn<(layout: Layout) => void>();
+    const c = make(first);
+    expect(first, name).toHaveBeenCalledTimes(1);
+    c.update({ onLayout: next });
+    expect(next, name).not.toHaveBeenCalled();
+    c.update({ width: 300 });
+    expect(first, name).toHaveBeenCalledTimes(1);
+    expect(next, name).toHaveBeenCalledTimes(1);
+    expect(next.mock.lastCall![0].width, name).toBe(300);
+  }
+});
+
 test('onLayout set by mount() while the chart has no room reports once it has room, and a failed update that sets it reports nothing', () => {
   const onLayout = vi.fn<(layout: Layout) => void>();
   const m = mount(host(), { ...explicit(), onLayout });

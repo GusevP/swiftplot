@@ -26,7 +26,7 @@
   - One with `gl` gives `webgl` in it: `import { webgl } from 'swiftplot'`; `gl: { webgl, layer, prepare }`. Without it, `Mark.gl needs webgl`.
   - One with `arrange` gives `arranger` in it: `import { arranger } from 'swiftplot'`; `arrange: { key, lay, arranger }`. Without it, `Mark.arrange needs arranger`.
   - A `reach` takes the whole scales and gives `{ edges, solve }`, as that of `dots()` does, where it gave hulls. A 0.12 one throws `Mark.reach gives { edges, solve }`.
-- The easy charts' entries carry what moved out of `plot()` as imports, and grow: `line-chart` 62.5 → 64.6 KB, `all-charts` 84.2 → 86.5, `element-line` 64.2 → 66.3, `element-all` 86.0 → 88.2, `react-line-chart` 64.7 → 66.8, `vue-line-chart` 65.4 → 67.5. `plot-line` is 19.3 → 13.8 KB and `plot-line-features` 26.1 → 20.9.
+- The easy charts' entries carry what moved out of `plot()` as imports, and grow by 2.2 to 2.3 KB each, a cost taken for this release: `line-chart` 62.5 → 64.7 KB, `all-charts` 84.2 → 86.5, `element-line` 64.2 → 66.4, `element-all` 86.0 → 88.3, `react-line-chart` 64.7 → 66.9, `vue-line-chart` 65.4 → 67.6. `plot-line` is 19.3 → 13.8 KB and `plot-line-features` 26.1 → 20.9.
 
 ### Added
 
@@ -37,7 +37,7 @@
 ### Fixed
 
 - A mount no longer reads `document.fonts.ready` when no face is loading, which forced the page's style and layout inside the mount call: 3.5 ms on a first mount of a 100,000-point scatter, 8.7 ms on a page with 3,000 changed nodes. The work moves to the next frame rather than going away, so a mount and its first frame together take the same time. A face that is loading still lays the chart out again once it has loaded.
-- The dots' margins no longer build four hulls over every point. In 0.12.0 the 100,000-point scatter spent 23 ms of the 54 ms of self time its mount profiles there (`hull` 19.3 ms, the loop of `reach` 4.0); `dots()` now hands the margin solver only the dots that can reach an edge, under 5,000 of 100,000 spread at random, and the margins are those of 0.12.0.
+- The dots' margins no longer build four hulls over every point. In 0.12.0 the 100,000-point scatter spent 23 ms of the 54 ms of self time its mount profiles there (`hull` 19.3 ms, the loop of `reach` 4.0); `dots()` now hands the margin solver only the dots that can reach an edge, under 5,000 of 100,000 spread at random, reading each dot's place once per axis and keeping no array per dot, and the margins are those of 0.12.0.
 
 ## 0.12.0 - 2026-12-07
 

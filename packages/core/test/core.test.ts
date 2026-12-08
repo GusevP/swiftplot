@@ -7941,6 +7941,98 @@ test('200,000 dots are read once per data change, and a pan scans them for no ne
   }
 });
 
+test("the dots' reach reads no dot until edges() asks, and then reads each dot's place on that axis once", () => {
+  const n = 10_000;
+  const reads = { x: 0, y: 0, r: 0 };
+  const counted = (name: keyof typeof reads, a: Float64Array) =>
+    new Proxy(a, {
+      get(t, k) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) reads[name]++;
+        return Reflect.get(t, k);
+      },
+    });
+  const x = counted(
+    'x',
+    Float64Array.from({ length: n }, (_, i) => ((i * 7919) % n) / n),
+  );
+  const y = counted(
+    'y',
+    Float64Array.from({ length: n }, (_, i) => ((i * 104_729) % n) / n),
+  );
+  const r = counted('r', new Float64Array(n).fill(4));
+  const k = dots({ x, y, r, color: RED });
+  Object.assign(reads, { x: 0, y: 0, r: 0 });
+  const whole = { lo: 0, hi: 1, ticks: [] };
+  const reach = k.reach!(whole, whole);
+  expect(reads).toEqual({ x: 0, y: 0, r: 0 });
+  const sides = reach.edges(0, [
+    [0, 400],
+    [400, 0],
+  ]);
+  expect(sides[0][0].length).toBeGreaterThan(0);
+  expect(sides[1][0].length).toBeGreaterThan(0);
+  expect(reads.x).toBe(n);
+  expect(reads.r).toBeLessThan(n / 10);
+  expect(reads.y).toBeLessThan(n / 10);
+});
+
+test.each([
+  ['spread', 200, (i: number) => 1 + (i % 5), 0, [0, 1], [0, 1]],
+  ['a ring', 200, () => 2, 3, [0, 1], [0, 1]],
+  ['no dots', 0, () => 2, 0, [0, 1], [0, 1]],
+  ['every r 0', 50, () => 0, 0, [0, 1], [0, 1]],
+  ['r not a number or infinite', 60, (i: number) => [NaN, Infinity, 3][i % 3]!, 0, [0, 1], [0, 1]],
+  ['dots past the domain', 100, () => 3, 0, [0.25, 0.75], [0.25, 0.75]],
+  ['a domain whose ends are equal', 40, () => 3, 0, [0.5, 0.5], [0, 1]],
+] as const)(
+  "the dots' edges with %s are those past half the line asked, in order",
+  (_, n, rOf, ring, dx, dy) => {
+    const x = Float64Array.from({ length: n }, (_, i) => ((i * 37) % n) / n);
+    const y = Float64Array.from({ length: n }, (_, i) => ((i * 53) % n) / n);
+    const r = Float64Array.from({ length: n }, (_, i) => rOf(i));
+    const [wx, wy] = [dx, dy].map(([lo, hi]) => ({ lo, hi, ticks: [] }));
+    const at = (v: number, w: { lo: number; hi: number }) => (v - w.lo) / (w.hi - w.lo || 1);
+    for (const near of [
+      [
+        [4, 300],
+        [300, 4],
+      ],
+      [
+        [2, 3],
+        [3, 2],
+      ],
+      [
+        [0, 0],
+        [0, 0],
+      ],
+    ] as Span[][])
+      for (const axis of [0, 1] as const) {
+        const expected = near.map(s => {
+          const [a, b] = s.map(v => Math.min(v, v / 2)) as Span;
+          const side: [number[], number[]] = [[], []];
+          for (let i = 0; i < n; i++) {
+            const [u, v, half] = [at(x[i]!, wx!), at(y[i]!, wy!), r[i]! + ring / 2];
+            const p = axis ? v : u;
+            if (
+              r[i]! > 0 &&
+              half < Infinity &&
+              u >= 0 &&
+              u <= 1 &&
+              v >= 0 &&
+              v <= 1 &&
+              half > a + p * (b - a)
+            ) {
+              side[0].push(p);
+              side[1].push(half);
+            }
+          }
+          return side;
+        });
+        expect(dots({ x, y, r, ring, color: RED }).reach!(wx!, wy!).edges(axis, near)).toEqual(expected);
+      }
+  },
+);
+
 const onBare = (options: Partial<Options>) =>
   fitted({ x: bare([0, 10]), y: bare([0, 1]), ...options }).c.margin();
 const sortedDots = () => {

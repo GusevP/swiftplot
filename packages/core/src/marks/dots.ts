@@ -202,34 +202,44 @@ export function dots(o: DotsOptions): Mark {
       const ends = [wx.lo, wx.hi, wy.lo, wy.hi].join();
       if (reached?.[0] === ends) return reached[1];
       const at = (v: number, { lo, hi }: Resolved) => (v - lo) / (hi - lo || 1);
-      const [us, vs, hs] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
-      for (let i = 0; i < n; i++) {
-        const half = r[i]! + rim;
-        const u = (us[i] = at(x[i]!, wx));
-        const v = (vs[i] = at(y[i]!, wy));
-        hs[i] = r[i]! > 0 && half < Infinity && u >= 0 && u <= 1 && v >= 0 && v <= 1 ? half : 0;
-      }
+      // No dot reaches past the overhang, so a dot whose place alone puts it under both lines is passed over unread.
+      const most = overhang >= 0 ? overhang : Infinity;
       // Each axis keeps the dots past a line half as far as asked, a superset of what any line above it keeps: a pan
       // that moves a margin by less than half reuses them, and the solver the hulls it built from them.
       const kept: [Span[], ReturnType<Reach['edges']>][] = [];
       const reach: Reach = {
         solve,
         edges(axis, near) {
-          const p = axis ? vs : us;
           if (!kept[axis] || near.some((s, j) => s.some((v, e) => v < kept[axis]![0][j]![e]!))) {
             const loose = near.map(s => s.map(v => Math.min(v, v / 2)) as Span);
-            kept[axis] = [
-              loose,
-              loose.map(([a, b]) => {
-                const side: [number[], number[]] = [[], []];
-                for (let i = 0; i < n; i++)
-                  if (hs[i]! > 0 && hs[i]! > a + p[i]! * (b - a)) {
-                    side[0].push(p[i]!);
-                    side[1].push(hs[i]!);
-                  }
-                return side;
-              }) as ReturnType<Reach['edges']>,
+            const [[a, b], [c, d]] = loose as [Span, Span];
+            const [p, q, wp, wq] = axis ? [y, x, wy, wx] : [x, y, wx, wy];
+            const { lo, hi } = wp;
+            const [ka, kc] = [(b - a) / (hi - lo || 1), (d - c) / (hi - lo || 1)];
+            const sides: ReturnType<Reach['edges']> = [
+              [[], []],
+              [[], []],
             ];
+            for (let i = 0; i < n; i++) {
+              const place = p[i]!;
+              const t = place - lo;
+              if (a + t * ka >= most && c + t * kc >= most) continue;
+              const size = r[i]!;
+              const half = size + rim;
+              const u = at(place, wp);
+              const low = half > a + u * (b - a);
+              const high = half > c + u * (d - c);
+              if (!(low || high)) continue;
+              const v = at(q[i]!, wq);
+              if (!(size > 0 && half > 0 && half < Infinity && u >= 0 && u <= 1 && v >= 0 && v <= 1))
+                continue;
+              for (const [side, on] of [low, high].entries())
+                if (on) {
+                  sides[side]![0].push(u);
+                  sides[side]![1].push(half);
+                }
+            }
+            kept[axis] = [loose, sides];
           }
           return kept[axis][1];
         },
