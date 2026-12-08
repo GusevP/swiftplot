@@ -687,6 +687,24 @@ test('a chart with no size is hidden as before: no layout to give, nothing to ca
   expect(captures.get(el.firstElementChild as HTMLElement)!()).toBe(false);
 });
 
+test.each([{ width: 0 }, { height: 0 }, { width: 0, height: 0 }])(
+  'a chart that had a size and has none (%o) answers for its options as given: a second axis taken away, a window proposed',
+  size => {
+    const calls: unknown[] = [];
+    const { chart, internals } = windowed({
+      y2: { domain: [0, 100], label: '' },
+      onViewChange: v => calls.push(v),
+    });
+    chart.update({ ...size, y2: undefined });
+    expect(internals.view()).toEqual({ x: [0, 10], y: [0, 1] });
+    expect(internals.domain()).toEqual({ x: [0, 10], y: [0, 1] });
+    expect(internals.fit({})).toEqual({ x: [0, 10], y: [0, 1] });
+    expect(internals.propose({ x: [2, 4] })).toBe(true);
+    expect(calls).toEqual([{ x: [2, 4], y: [0, 1] }]);
+    expect(internals.view().x).toEqual([2, 4]);
+  },
+);
+
 test('a chart mounted into a host with no size lays out once, is hidden, and draws as a fresh chart once it has a size', async () => {
   const el = host();
   el.style.cssText = 'width:0;height:0';
@@ -10975,6 +10993,23 @@ test('follow() on a chart of no width waits until it has room, and then catches 
   await nextFrame();
   expect(hidden.moves()).toEqual([[7, 12]]);
 });
+
+test.each([{ width: 0 }, { height: 0 }, { width: 0, height: 0 }])(
+  'follow() synced with new data while a chart that had a size has none (%o) moves to the new end, and stays there once the size returns',
+  async size => {
+    const c = following({ view: { x: [5, 10] } });
+    c.chart.update(size);
+    c.to(12);
+    // As the easy charts' controller does after an update.
+    c.internals.sync();
+    await nextFrame();
+    expect(c.moves()).toEqual([[7, 12]]);
+    c.chart.update({ width: 100, height: 100 });
+    await nextFrame();
+    expect(c.internals.view().x).toEqual([7, 12]);
+    expect(c.moves()).toEqual([[7, 12]]);
+  },
+);
 
 test('follow() takes no step for the first data of an empty chart, only for the next, and none once destroyed', async () => {
   const empty = following({ view: { x: [5, 10] }, x: { domain: [0, 20], label: '' }, marks: [] });
