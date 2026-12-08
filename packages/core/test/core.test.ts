@@ -78,11 +78,11 @@ import type {
   Options,
   Smooth,
 } from '../src/index.js';
-import type { Annotate, GlLayer, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
+import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
-import { most } from '../src/marks/reach.js';
+import { most, solve } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
@@ -8308,6 +8308,8 @@ test.each([
   ['r not a number or infinite', 60, (i: number) => [NaN, Infinity, 3][i % 3]!, 0, [0, 1], [0, 1]],
   ['dots past the domain', 100, () => 3, 0, [0.25, 0.75], [0.25, 0.75]],
   ['a domain whose ends are equal', 40, () => 3, 0, [0.5, 0.5], [0, 1]],
+  ['every r negative', 50, () => -2, 0, [0, 1], [0, 1]],
+  ['every r 0 and a ring', 50, () => 0, 4, [0, 1], [0, 1]],
 ] as const)(
   "the dots' edges with %s are those past half the line asked, in order",
   (_, n, rOf, ring, dx, dy) => {
@@ -8328,6 +8330,15 @@ test.each([
       [
         [0, 0],
         [0, 0],
+      ],
+      // Past every dot, then halves of 3 on the near ends: equal to the largest radius of some rows, under others.
+      [
+        [20, 300],
+        [300, 20],
+      ],
+      [
+        [10, 6],
+        [6, 10],
       ],
     ] as Span[][])
       for (const axis of [0, 1] as const) {
@@ -8356,6 +8367,71 @@ test.each([
       }
   },
 );
+
+test("the dots' reach reads no dot when every line asked lies past the largest radius, and gives no edge", () => {
+  const n = 10_000;
+  let reads = 0;
+  const counted = (a: Float64Array) =>
+    new Proxy(a, {
+      get(t, k) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) reads++;
+        return Reflect.get(t, k);
+      },
+    });
+  const column = (f: (i: number) => number) => counted(Float64Array.from({ length: n }, (_, i) => f(i)));
+  const x = column(i => ((i * 7919) % n) / n);
+  const y = column(i => ((i * 104_729) % n) / n);
+  const whole = { lo: 0, hi: 1, ticks: [] };
+  const none: ReturnType<Reach['edges']> = [
+    [[], []],
+    [[], []],
+  ];
+  for (const r of [
+    column(() => 2),
+    column(i => [NaN, Infinity, -1, 0, 2][i % 5]!),
+    2 as unknown as Float64Array,
+  ]) {
+    const reach = dots({ x, y, r, color: RED }).reach!(whole, whole);
+    reads = 0;
+    expect(
+      reach.edges(0, [
+        [35, 409.5],
+        [390.5, 16],
+      ]),
+    ).toEqual(none);
+    expect(
+      reach.edges(1, [
+        [26, 207],
+        [193, 12],
+      ]),
+    ).toEqual(none);
+    expect(reads).toBe(0);
+  }
+});
+
+test('the solver asks for no more edges than the ticks give when no mark gives one', () => {
+  const empty: Reach = {
+    solve,
+    edges: () => [
+      [[], []],
+      [[], []],
+    ],
+  };
+  const one: Reach = {
+    solve,
+    edges: () => [
+      [[0.5], [40]],
+      [[], []],
+    ],
+  };
+  const asked: boolean[] = [];
+  const hold: Hold = (_w, g, _free, _low, _high, more) => (asked.push(more !== undefined), g);
+  expect(solve(hold, [empty, empty], 0, 400, [10, 12], [true, true])).toEqual([10, 12]);
+  expect(asked).toEqual([false]);
+  asked.length = 0;
+  solve(hold, [empty, one], 0, 400, [10, 12], [true, true]);
+  expect(asked).toEqual([true]);
+});
 
 const onBare = (options: Partial<Options>) =>
   fitted({ x: bare([0, 10]), y: bare([0, 1]), ...options }).c.margin();
@@ -8491,6 +8567,22 @@ test('dots against a turned x label take the margins every edge gives', () => {
   const all = margins(unfiltered(mark));
   expect(all.left).toBeGreaterThan(fitted({ x, marks: [] }).c.margin().left);
   expect(margins(mark)).toEqual(all);
+});
+
+test.each([
+  ['under tick labels', {}],
+  [
+    'under turned long labels',
+    { x: { domain: [0, 10], label: 'x', rotate: -40, format: (v: number) => `a long tick ${v}` } },
+  ],
+  [
+    'on a chart the labels alone fill past the cap',
+    { width: 70, height: 50, x: { domain: [0, 10], label: 'x', format: (v: number) => `a long tick ${v}` } },
+  ],
+] as [string, Partial<Options>][])('small dots %s take the margins every edge gives', (_, options) => {
+  const mark = dots({ x: [0, 5, 10], y: [0, 0.5, 1], r: [2, 3, 2], color: RED });
+  const margins = (k: Mark) => fitted({ ...options, marks: [k] }).c.margin();
+  expect(margins(mark)).toEqual(margins(unfiltered(mark)));
 });
 
 test('100,000 dots at random hand the solver fewer than 5,000 edges and take the margins every edge gives', () => {

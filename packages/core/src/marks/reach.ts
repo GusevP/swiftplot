@@ -1,4 +1,4 @@
-import type { Edge, Solve, Span } from '../types.js';
+import type { Edge, Hold, Solve, Span } from '../types.js';
 import { hull } from './common.js';
 
 /** The edge of a hull with the largest f, which along a hull rises and then falls. */
@@ -29,14 +29,17 @@ export const solve: Solve = (hold, reaches, axis, w, [a0, b0], free, low = [], h
   const room = Math.max(0, w - a0 - b0) / 2;
   const run = (near: Span[]) => {
     // An edge at the far end binds no margin on its own side, and on a hull it would hide those below it.
-    const hulls = reaches.map(r => {
+    const hulls = reaches.flatMap(r => {
       const [l, h] = r.edges(axis, near);
-      return [hullOf(l, 0), hullOf(h, 1)];
+      return l[0].length || h[0].length ? [[hullOf(l, 0), hullOf(h, 1)]] : [];
     });
+    const more: Parameters<Hold>[5] = hulls.length
+      ? (side, f) => hulls.flatMap(h => most(h[side]!, f) ?? [])
+      : undefined;
     let g: Span = [a0, b0];
     for (let pass = 0, was = ''; pass < 8 && g.join() !== was; pass++) {
       was = g.join();
-      g = hold(w, g, free, low, high, (side, f) => hulls.flatMap(h => most(h[side]!, f) ?? []));
+      g = hold(w, g, free, low, high, more);
     }
     return [g, g[0] - a0 + g[1] - b0] as const;
   };
