@@ -15882,6 +15882,7 @@ test('a missing variable throws nothing on the frames of an animation', async ()
   await new Promise(done => setTimeout(done, 60));
   chart.update({ marks: [flow(2)] });
   await new Promise(done => setTimeout(done, 60));
+  await whenSettled(chart);
   removeEventListener('error', failed);
   expect(errors).toEqual([]);
   expect(pixel(el, 5, 50)).toEqual(MUTED);
