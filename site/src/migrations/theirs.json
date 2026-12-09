@@ -1,0 +1,40 @@
+{
+  "generated": "by node site/scripts/migration-snippets.mjs from chart-bench; do not edit",
+  "commit": "399df40258b425b5a0a7900e9e429ab70429225b",
+  "libraries": {
+    "chartjs": {
+      "version": "4.6.1",
+      "charts": {
+        "area": {
+          "path": "apps/bench/src/migration/chartjs/area.ts",
+          "code": "import 'chartjs-adapter-luxon';\nimport {\n  Chart,\n  Filler,\n  LinearScale,\n  LineController,\n  LineElement,\n  PointElement,\n  TimeScale,\n  Tooltip,\n} from 'chart.js';\n\nChart.register(LineController, LineElement, PointElement, TimeScale, LinearScale, Filler, Tooltip);\n\nnew Chart(document.querySelector('canvas')!, {\n  type: 'line',\n  data: {\n    labels: [\n      '2026-01-05',\n      '2026-01-12',\n      '2026-01-19',\n      '2026-01-26',\n      '2026-02-02',\n      '2026-02-09',\n      '2026-02-16',\n      '2026-02-23',\n    ],\n    datasets: [\n      {\n        label: 'Sessions',\n        data: [1240, 1385, 1302, 1518, 1647, 1590, 1723, 1866],\n        borderColor: '#2563eb',\n        backgroundColor: '#93c5fd',\n        fill: 'origin',\n        tension: 0.4,\n      },\n    ],\n  },\n  options: {\n    interaction: { mode: 'index', intersect: false },\n    scales: {\n      x: {\n        type: 'time',\n        time: { unit: 'week', tooltipFormat: 'MMM d, yyyy', displayFormats: { week: 'MMM d' } },\n      },\n      y: { beginAtZero: true },\n    },\n  },\n});\n"
+        },
+        "line": {
+          "path": "apps/bench/src/migration/chartjs/line.ts",
+          "code": "import {\n  CategoryScale,\n  Chart,\n  Legend,\n  LinearScale,\n  LineController,\n  LineElement,\n  PointElement,\n  Tooltip,\n} from 'chart.js';\n\nChart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Legend);\n\nnew Chart(document.querySelector('canvas')!, {\n  type: 'line',\n  data: {\n    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'],\n    datasets: [\n      {\n        label: 'Desktop',\n        data: [186, 305, 237, 73, 209, 214, 268, 291],\n        borderColor: '#2563eb',\n        backgroundColor: '#2563eb',\n        tension: 0.4,\n      },\n      {\n        label: 'Mobile',\n        data: [80, 200, 120, 190, 130, 140, 175, 162],\n        borderColor: '#f97316',\n        backgroundColor: '#f97316',\n        tension: 0.4,\n      },\n    ],\n  },\n  options: {\n    interaction: { mode: 'index', intersect: false },\n  },\n});\n"
+        },
+        "stacked-bar": {
+          "path": "apps/bench/src/migration/chartjs/stacked-bar.ts",
+          "code": "import { BarController, BarElement, CategoryScale, Chart, Legend, LinearScale, Tooltip } from 'chart.js';\n\nChart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);\n\nnew Chart(document.querySelector('canvas')!, {\n  type: 'bar',\n  data: {\n    labels: ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026', 'Q2 2026', 'Q3 2026', 'Q4 2026'],\n    datasets: [\n      { label: 'Online', data: [420, 465, 512, 630, 548, 587, 641, 772], backgroundColor: '#2563eb' },\n      { label: 'Retail', data: [310, 298, 284, 352, 266, 259, 247, 305], backgroundColor: '#f97316' },\n    ],\n  },\n  options: {\n    interaction: { mode: 'index', intersect: false },\n    scales: {\n      x: { stacked: true },\n      y: { stacked: true },\n    },\n  },\n});\n"
+        }
+      }
+    },
+    "recharts": {
+      "version": "3.10.1",
+      "charts": {
+        "area": {
+          "path": "apps/bench/src/migration/recharts/area.tsx",
+          "code": "import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';\n\nconst data = [\n  { date: '2026-01-05', sessions: 1240 },\n  { date: '2026-01-12', sessions: 1385 },\n  { date: '2026-01-19', sessions: 1302 },\n  { date: '2026-01-26', sessions: 1518 },\n  { date: '2026-02-02', sessions: 1647 },\n  { date: '2026-02-09', sessions: 1590 },\n  { date: '2026-02-16', sessions: 1723 },\n  { date: '2026-02-23', sessions: 1866 },\n];\n\nconst formatDate = (date: string) =>\n  new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });\n\nexport default function Chart() {\n  return (\n    <ResponsiveContainer width=\"100%\" height={300}>\n      <AreaChart data={data}>\n        <CartesianGrid strokeDasharray=\"3 3\" />\n        <XAxis dataKey=\"date\" tickFormatter={formatDate} />\n        <YAxis />\n        <Tooltip labelFormatter={label => formatDate(String(label))} />\n        <Area type=\"monotone\" dataKey=\"sessions\" name=\"Sessions\" stroke=\"#2563eb\" fill=\"#93c5fd\" />\n      </AreaChart>\n    </ResponsiveContainer>\n  );\n}\n"
+        },
+        "line": {
+          "path": "apps/bench/src/migration/recharts/line.tsx",
+          "code": "import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';\n\nconst data = [\n  { month: 'Jan', desktop: 186, mobile: 80 },\n  { month: 'Feb', desktop: 305, mobile: 200 },\n  { month: 'Mar', desktop: 237, mobile: 120 },\n  { month: 'Apr', desktop: 73, mobile: 190 },\n  { month: 'May', desktop: 209, mobile: 130 },\n  { month: 'Jun', desktop: 214, mobile: 140 },\n  { month: 'Jul', desktop: 268, mobile: 175 },\n  { month: 'Aug', desktop: 291, mobile: 162 },\n];\n\nexport default function Chart() {\n  return (\n    <ResponsiveContainer width=\"100%\" height={300}>\n      <LineChart data={data}>\n        <CartesianGrid strokeDasharray=\"3 3\" />\n        <XAxis dataKey=\"month\" />\n        <YAxis />\n        <Tooltip />\n        <Legend />\n        <Line type=\"monotone\" dataKey=\"desktop\" name=\"Desktop\" stroke=\"#2563eb\" />\n        <Line type=\"monotone\" dataKey=\"mobile\" name=\"Mobile\" stroke=\"#f97316\" />\n      </LineChart>\n    </ResponsiveContainer>\n  );\n}\n"
+        },
+        "stacked-bar": {
+          "path": "apps/bench/src/migration/recharts/stacked-bar.tsx",
+          "code": "import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';\n\nconst data = [\n  { quarter: 'Q1 2025', online: 420, retail: 310 },\n  { quarter: 'Q2 2025', online: 465, retail: 298 },\n  { quarter: 'Q3 2025', online: 512, retail: 284 },\n  { quarter: 'Q4 2025', online: 630, retail: 352 },\n  { quarter: 'Q1 2026', online: 548, retail: 266 },\n  { quarter: 'Q2 2026', online: 587, retail: 259 },\n  { quarter: 'Q3 2026', online: 641, retail: 247 },\n  { quarter: 'Q4 2026', online: 772, retail: 305 },\n];\n\nexport default function Chart() {\n  return (\n    <ResponsiveContainer width=\"100%\" height={300}>\n      <BarChart data={data}>\n        <CartesianGrid vertical={false} />\n        <XAxis dataKey=\"quarter\" />\n        <YAxis />\n        <Tooltip />\n        <Legend />\n        <Bar dataKey=\"online\" name=\"Online\" stackId=\"sales\" fill=\"#2563eb\" />\n        <Bar dataKey=\"retail\" name=\"Retail\" stackId=\"sales\" fill=\"#f97316\" />\n      </BarChart>\n    </ResponsiveContainer>\n  );\n}\n"
+        }
+      }
+    }
+  }
+}
