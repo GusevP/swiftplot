@@ -59,7 +59,7 @@ export const chartjs: Migration = {
         {
           theirs: 'parsing',
           ours: ['x', 'y'],
-          note: 'Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws.',
+          note: "Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A nested key such as `'metrics.sales'` is a function, `(row) => row.metrics.sales`: a string names one field of the row. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws.",
         },
         {
           theirs: 'datasets[].borderColor',
@@ -128,7 +128,11 @@ export const chartjs: Migration = {
           ours: false,
           note: 'Dates are read without an adapter. A date with no zone is read in UTC unless `xAxis.utc` is `false` or `xAxis.timeZone` names a zone; the adapters read it in local time.',
         },
-        { theirs: 'scales.x.time.unit', ours: ['xAxis.unit'] },
+        {
+          theirs: 'scales.x.time.unit',
+          ours: ['xAxis.unit'],
+          note: "`'year'`, `'month'`, `'day'`, `'hour'`, `'minute'` or `'second'`; leave it out for `'week'` and `'quarter'`.",
+        },
         {
           theirs: 'scales.x.ticks.stepSize',
           ours: ['xAxis.every', 'xAxis.step'],
@@ -170,7 +174,11 @@ export const chartjs: Migration = {
           note: 'On numbers and dates; text, as the months above, is written as it is.',
         },
         { theirs: 'scales.y.ticks.stepSize', ours: ['yAxis.step'] },
-        { theirs: 'scales.x.ticks.minRotation', ours: ['xAxis.rotate'], note: 'A fixed angle, -90 to 90.' },
+        {
+          theirs: 'scales.x.ticks.minRotation',
+          ours: ['xAxis.rotate'],
+          note: 'A fixed angle with the opposite sign: `minRotation: 45` is `rotate: -45`.',
+        },
         { theirs: 'scales.x.title, scales.y.title', ours: ['xAxis.label', 'yAxis.label'] },
         {
           theirs: 'scales.x.grid.display',
@@ -324,7 +332,7 @@ export const chartjs: Migration = {
     "`stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.",
     'A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.',
     'A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.',
-    'A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`): swiftplot sets them for the whole chart; colours and dashes go per series.',
+    'A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
     "A bar tooltip that lists every bar of the category (`interaction.mode: 'index'`): swiftplot's names the bar nearest the pointer.",
     'Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.',
     'A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.',

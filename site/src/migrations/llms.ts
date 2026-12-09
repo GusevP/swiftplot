@@ -74,8 +74,10 @@ export const llmsSection = (migrations: readonly Migration[]): string =>
     ...migrations.map(library),
   ].join('\n\n') + '\n';
 
-/** `full` with everything from the section's heading to its end replaced by `section`, or `section` appended when there is no such heading. */
+/** `full` with the section, from its heading to the next `## ` heading or the end, replaced by `section`. */
 export function splice(full: string, section: string): string {
   const at = full.indexOf(`\n${HEADING}\n`);
-  return at === -1 ? `${full.trimEnd()}\n\n${section}` : full.slice(0, at + 1) + section;
+  if (at === -1) throw new Error(`llms-full.txt has no line "${HEADING}"`);
+  const next = full.indexOf('\n## ', at + 1);
+  return full.slice(0, at + 1) + section + (next === -1 ? '' : `\n${full.slice(next + 1)}`);
 }

@@ -1186,7 +1186,7 @@ On `lineChart`:
 | --- | --- | --- |
 | `<LineChart data>` | `data` | The same rows. |
 | `<XAxis dataKey>` | `x` |  |
-| `<Line dataKey>` | `y` | One field, or a list of them for several lines. |
+| `<Line dataKey>` | `y` | One field, or a list of them for several lines. A path such as `'sales.eu'`, here or in `<XAxis dataKey>`, is a function, `(row) => row.sales.eu`: a string names one field of the row. |
 | `<Line name>` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
 | `<ResponsiveContainer>` | not needed | The chart follows its container when `width` and `height` are left out; a number fixes either. |
 | `<LineChart width height>` | `width`, `height` |  |
@@ -1201,7 +1201,7 @@ On `lineChart`:
 | `<CartesianGrid />` | `grid` | On by default with the horizontal lines; `'both'` adds the vertical ones. |
 | `<XAxis tickFormatter>` | `xAxis.format` | On numbers and dates; dates are written as `Jan 5` already. |
 | `<YAxis tickFormatter>` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. |
-| `<YAxis domain>` | `yAxis.domain` | Recharts starts a y axis at zero unless told not to, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero, fixing one end and fitting the other. |
+| `<YAxis domain>` | `yAxis.domain` | Recharts starts a y axis at zero and widens it to take in values below zero, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero when no value is below zero. With any value below zero leave `domain` out, as Recharts then fits the data too. |
 | `<YAxis scale="log">` | `yAxis.scale` |  |
 | `<XAxis angle>` | `xAxis.rotate` |  |
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
@@ -1224,7 +1224,7 @@ On `barChart`:
 | Recharts | swiftplot | Note |
 | --- | --- | --- |
 | `<Bar stackId>` | `stack`, `group` | `stack: true` stacks every series; `group` stands several stacks side by side, as different `stackId`s do. |
-| `<Tooltip />` | not yet | A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category. |
+| `<Tooltip />` | `tooltip` | On by default. A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category. |
 | `<BarChart layout="vertical">` | `horizontal` |  |
 | `<Bar maxBarSize>` | `maxBarWidth` |  |
 | `<Bar fill>` | `colors` |  |
@@ -1253,7 +1253,7 @@ On `areaChart`:
 - A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.
 - A bar tooltip that lists every bar of the category, as Recharts' does by default: swiftplot's names the bar nearest the pointer.
 - A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.
-- A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`): swiftplot sets them for the whole chart; colours and dashes go per series.
+- A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 
 ### From Chart.js 4.6.1
 
@@ -1502,7 +1502,7 @@ On `lineChart`:
 | `data.labels` | `x` | A field of each row, after the reshape below each pair. |
 | `datasets[].data` | `data`, `y` | The rows go in `data`; `y` names the field of each series, a list of them for several lines. |
 | `datasets[].label` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
-| `parsing` | `x`, `y` | Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws. |
+| `parsing` | `x`, `y` | Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A nested key such as `'metrics.sales'` is a function, `(row) => row.metrics.sales`: a string names one field of the row. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws. |
 | `datasets[].borderColor` | `colors` | A list in the order of the series, or an object by series name. |
 | `datasets[].backgroundColor` | `colors`, `fill` | A line's points and fill take its colour; `fill` also takes a gradient, `{ from, to, toward: 'down' }`, whose stops are CSS colours or opacities of the line's. |
 | `datasets[].borderWidth` | `lineWidth` |  |
@@ -1518,7 +1518,7 @@ On `lineChart`:
 | `datasets[].yAxisID` | `y2`, `y2Axis` | The fields in `y2` go on a second axis on the right, with its options in `y2Axis`. |
 | `scales.x.type: 'time'` | not needed | Dates in `x` make a time axis: ISO strings such as `'2026-01-05'`, as in the area above, or `Date`s. |
 | `chartjs-adapter-luxon` | not needed | Dates are read without an adapter. A date with no zone is read in UTC unless `xAxis.utc` is `false` or `xAxis.timeZone` names a zone; the adapters read it in local time. |
-| `scales.x.time.unit` | `xAxis.unit` |  |
+| `scales.x.time.unit` | `xAxis.unit` | `'year'`, `'month'`, `'day'`, `'hour'`, `'minute'` or `'second'`; leave it out for `'week'` and `'quarter'`. |
 | `scales.x.ticks.stepSize` | `xAxis.every`, `xAxis.step` | On dates, a tick every this many of `xAxis.unit` is `every`; on numbers, `step`. |
 | `scales.x.time.displayFormats` | `xAxis.format` | A function of the date in ms; left out, dates are written as `Jan 5` in the chart's `locale`. |
 | `scales.x.time.tooltipFormat` | `xAxis.unit`, `locale` | The tooltip's title writes the date to `xAxis.unit` in the chart's `locale`; a format of your own is not taken. |
@@ -1528,7 +1528,7 @@ On `lineChart`:
 | `scales.y.ticks.callback` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. It writes the tooltip's values too. |
 | `scales.x.ticks.callback` | `xAxis.format` | On numbers and dates; text, as the months above, is written as it is. |
 | `scales.y.ticks.stepSize` | `yAxis.step` |  |
-| `scales.x.ticks.minRotation` | `xAxis.rotate` | A fixed angle, -90 to 90. |
+| `scales.x.ticks.minRotation` | `xAxis.rotate` | A fixed angle with the opposite sign: `minRotation: 45` is `rotate: -45`. |
 | `scales.x.title, scales.y.title` | `xAxis.label`, `yAxis.label` |  |
 | `scales.x.grid.display` | `grid` | swiftplot draws the horizontal lines, where Chart.js draws both: `'both'` adds the vertical ones, `false` leaves them out. |
 | `scales.x.display: false` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
@@ -1589,7 +1589,7 @@ On `areaChart`:
 - `stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.
 - A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.
 - A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.
-- A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`): swiftplot sets them for the whole chart; colours and dashes go per series.
+- A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 - A bar tooltip that lists every bar of the category (`interaction.mode: 'index'`): swiftplot's names the bar nearest the pointer.
 - Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.
 - A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.

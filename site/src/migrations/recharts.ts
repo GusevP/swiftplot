@@ -16,7 +16,11 @@ export const recharts: Migration = {
       rows: [
         { theirs: '<LineChart data>', ours: ['data'], note: 'The same rows.' },
         { theirs: '<XAxis dataKey>', ours: ['x'] },
-        { theirs: '<Line dataKey>', ours: ['y'], note: 'One field, or a list of them for several lines.' },
+        {
+          theirs: '<Line dataKey>',
+          ours: ['y'],
+          note: "One field, or a list of them for several lines. A path such as `'sales.eu'`, here or in `<XAxis dataKey>`, is a function, `(row) => row.sales.eu`: a string names one field of the row.",
+        },
         { theirs: '<Line name>', ours: ['y'], note: "`{ field: 'desktop', label: 'Desktop' }` in `y`." },
         {
           theirs: '<ResponsiveContainer>',
@@ -70,7 +74,7 @@ export const recharts: Migration = {
         {
           theirs: '<YAxis domain>',
           ours: ['yAxis.domain'],
-          note: "Recharts starts a y axis at zero unless told not to, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero, fixing one end and fitting the other.",
+          note: "Recharts starts a y axis at zero and widens it to take in values below zero, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero when no value is below zero. With any value below zero leave `domain` out, as Recharts then fits the data too.",
         },
         { theirs: '<YAxis scale="log">', ours: ['yAxis.scale'] },
         { theirs: '<XAxis angle>', ours: ['xAxis.rotate'] },
@@ -132,8 +136,8 @@ export const recharts: Migration = {
         },
         {
           theirs: '<Tooltip />',
-          ours: null,
-          note: "A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category.",
+          ours: ['tooltip'],
+          note: "On by default. A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category.",
         },
         { theirs: '<BarChart layout="vertical">', ours: ['horizontal'] },
         { theirs: '<Bar maxBarSize>', ours: ['maxBarWidth'] },
@@ -172,6 +176,6 @@ export const recharts: Migration = {
     'A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.',
     "A bar tooltip that lists every bar of the category, as Recharts' does by default: swiftplot's names the bar nearest the pointer.",
     'A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.',
-    'A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`): swiftplot sets them for the whole chart; colours and dashes go per series.',
+    'A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
   ],
 };

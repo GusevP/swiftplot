@@ -13,16 +13,21 @@ test(`the end of llms-full.txt, from "${HEADING}", is llmsSection(migrations)`, 
   expect(readFileSync(root, 'utf8') === expected, `llms-full.txt is stale: run ${COMMAND}`).toBe(true);
 });
 
-test('splice appends the section after one blank line, replaces only a heading at a line start, and is stable', () => {
+test('splice replaces the section up to the next heading, keeps what follows, and is stable', () => {
   const section = `${HEADING}\n\nnew\n`;
-  expect(splice('# t\n\n## 7. Testing\n\nend\n\n', section)).toBe(
-    `# t\n\n## 7. Testing\n\nend\n\n${section}`,
-  );
-  const inline = `# t\n\nsee ${HEADING}\n`;
-  expect(splice(inline, section)).toBe(`${inline}\n${section}`);
   const once = splice(`# t\n\n${HEADING}\n\nold\nmore\n`, section);
   expect(once).toBe(`# t\n\n${section}`);
   expect(splice(once, section)).toBe(once);
+  const between = splice(`# t\n\n${HEADING}\n\nold\n\n## 9. Next\n\nkept\n`, section);
+  expect(between).toBe(`# t\n\n${section}\n## 9. Next\n\nkept\n`);
+  expect(splice(between, section)).toBe(between);
+});
+
+test('splice throws when no line is the heading, rather than appending a second section', () => {
+  const section = `${HEADING}\n\nnew\n`;
+  expect(() => splice('# t\n\n## 7. Testing\n\nend\n', section)).toThrow(`has no line "${HEADING}"`);
+  expect(() => splice(`# t\n\nsee ${HEADING}\n`, section)).toThrow(`has no line "${HEADING}"`);
+  expect(() => splice(`# t\n\n## 8. Migrating\n\nold\n`, section)).toThrow(`has no line "${HEADING}"`);
 });
 
 test('llmsSection writes "not yet", "not needed", an empty note and an escaped pipe, and no reshape where there is none', () => {

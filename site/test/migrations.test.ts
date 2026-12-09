@@ -290,11 +290,32 @@ describe('what a literal port must be told', () => {
   });
 
   test('Recharts: the zero of its y axis, its shared bar tooltip and reversed axes are named', () => {
-    expect(row('recharts', 'lineChart', '<YAxis domain>').note).toContain('starts a y axis at zero');
-    expect(row('recharts', 'barChart', '<Tooltip />').ours).toBeNull();
+    const domain = row('recharts', 'lineChart', '<YAxis domain>').note!;
+    expect(domain).toContain("`[0, 'nice']` keeps the zero when no value is below zero");
+    expect(domain).toContain('With any value below zero leave `domain` out');
+    expect(row('recharts', 'barChart', '<Tooltip />').ours).toEqual(['tooltip']);
+    expect(row('recharts', 'barChart', '<Tooltip />').note).toMatch(/^On by default\. /);
     const gaps = page('recharts').gaps.join('\n');
     expect(gaps).toContain('lists every bar of the category');
     expect(gaps).toContain('(`reversed`)');
+  });
+
+  test("Chart.js: rotation flips its sign, a unit outside swiftplot's is left out, a nested key is a function", () => {
+    expect(row('chartjs', 'lineChart', 'scales.x.ticks.minRotation').note).toContain(
+      '`minRotation: 45` is `rotate: -45`',
+    );
+    expect(row('chartjs', 'lineChart', 'scales.x.time.unit').note).toContain(
+      "leave it out for `'week'` and `'quarter'`",
+    );
+    expect(row('chartjs', 'lineChart', 'parsing').note).toContain('(row) => row.metrics.sales');
+    expect(row('recharts', 'lineChart', '<Line dataKey>').note).toContain('(row) => row.sales.eu');
+  });
+
+  test('per-series styles are a gap of the easy charts only, with plot() named', () => {
+    for (const id of ['recharts', 'chartjs'])
+      expect(page(id).gaps.find(g => g.includes('for the whole chart'))).toContain(
+        'the explicit API, `plot()`, sets them per mark',
+      );
   });
 
   test('Chart.js: plain JavaScript needs a height, the wrappers fall back to 300 px', () => {
