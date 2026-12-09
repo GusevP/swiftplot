@@ -52,6 +52,18 @@ test('llmsSection writes "not yet", "not needed", an empty note and an escaped p
   expect(text.endsWith('- g\n')).toBe(true);
 });
 
+test('the intro names only columns every table has, and every table heads its first column with the library', () => {
+  const intro = llmsSection(migrations).split('\n\n')[1];
+  const named = [...intro.matchAll(/"([^"]+)" column/g)].map(m => m[1]);
+  expect(named).toEqual(['swiftplot', 'Note']);
+  expect(intro).not.toMatch(/\b(left|right|middle|first|last) column/);
+  for (const migration of migrations) {
+    const headers = [...llmsSection([migration]).matchAll(/^\| (.+) \|\n\| --- \|/gm)];
+    expect(headers).toHaveLength(migration.options.length);
+    for (const [, header] of headers) expect(header.split(' | ')).toEqual([migration.name, ...named]);
+  }
+});
+
 test('every json fence in llmsSection parses, and holds the first two rows', () => {
   const fences = [...llmsSection(migrations).matchAll(/```json\n([\s\S]*?)\n```/g)].map(m => m[1]);
   expect(fences.length).toBe(migrations.reduce((n, m) => n + m.charts.length, 0));

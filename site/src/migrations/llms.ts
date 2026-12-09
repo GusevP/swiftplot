@@ -70,7 +70,7 @@ function library(m: Migration): string {
 export const llmsSection = (migrations: readonly Migration[]): string =>
   [
     HEADING,
-    "Port one chart at a time: find the pair below closest to it, map each prop through the table under it, and check what swiftplot does not do before promising a feature. The other library's code and the left column of each table are what you replace: take the swiftplot spelling from the right column, even where a name is the same, and read the note for how the behaviour differs. The swiftplot code leaves `colors` out, so the chart takes the default palette.",
+    'Port one chart at a time: find the pair below closest to it, map each prop through the table under it, and check what swiftplot does not do before promising a feature. The other library\'s code, and the column of each table headed with its name, are what you replace: take the swiftplot spelling from the "swiftplot" column, even where a name is the same, and read the "Note" column for how the behaviour differs. The swiftplot code leaves `colors` out, so the chart takes the default palette.',
     ...migrations.map(library),
   ].join('\n\n') + '\n';
 
