@@ -102,7 +102,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | entry              | imports                                                 |   KB |
 | ------------------ | ------------------------------------------------------- | ---: |
 | plot-line          | `plot` and `line` from `swiftplot`                      | 13.8 |
-| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 21.0 |
+| plot-line-features | the same with `tooltip`, `legend`, `zoom` and `animate` | 20.9 |
 | line-chart         | `lineChart` from `swiftplot/charts`                     | 65.1 |
 | all-charts         | every chart of `swiftplot/charts`                       | 86.9 |
 | react-line-chart   | `LineChart` from `@swiftplot/react`, React not counted  | 67.2 |
@@ -112,11 +112,11 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 
-Script time of one pan step, `propose()` of a window moved by a hundredth of its width (at the whole domain, one narrowed by a thousandth), median ms of 50, on an 800 × 400 chart, 2026-11-22, Apple M3 Pro, Chrome on Metal. Before → after is the remedy of the same date: a line or an area reads only the rows its window shows, and points on the canvas skip those that cannot reach the plot. The line, whole cell at 1,000,000 points is from 2026-12-09 with 0.13.1; 0.6.1 measured 5.8 ms on the same page that day. The other rows, and the table below, were not measured again.
+Script time of one pan step, `propose()` of a window moved by a hundredth of its width (at the whole domain, one narrowed by a thousandth), median ms of 50, on an 800 × 400 chart, 2026-11-22, Apple M3 Pro, Chrome on Metal. Before → after is the remedy of the same date: a line or an area reads only the rows its window shows, and points on the canvas skip those that cannot reach the plot. The line, whole cell at 1,000,000 points is from 2026-12-09 with 0.13.2; on the same page that day 0.13.1 measured 8.5 ms and 0.9.1 5.6. The other rows, and the table below, were not measured again.
 
 | case               |    100,000 |   1,000,000 |
 | ------------------ | ---------: | ----------: |
-| line, whole        |        0.9 |         8.9 |
+| line, whole        |        0.9 |         5.5 |
 | line, 10×          |        0.2 |         0.8 |
 | line, 5000×        |  3.5 → 0.1 |  40.0 → 0.1 |
 | area, whole        |        0.8 |         5.0 |

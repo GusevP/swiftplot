@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- A line that is only drawn no longer pays for `hit`. Since 0.10.0 `line()` noted, for every row it read, which rows a pixel column's first, lowest, highest and last values came from, whether or not the line had `hit`. `nearestOnLine` now reads the rows of the one column under the pointer when it answers, so a hit on a line with many rows to a pixel reads that column's rows, where it read two. One pan step of a 1,000,000-point line takes 5.5 ms of script, where 0.13.1 took 8.5 and 0.9.1 took 5.6: an 800 × 400 chart, Chrome on an Apple M3 Pro, unminified. `LineHit`, the type of `nearestOnLine`, is the function that makes a line's `hit` and `row`, where it gave the arrays to fill and that function. `plot-line` is 14,116 B, and CI's budget is lowered to it from 14,144.
+
 ### Docs
 
 - Migrating from another library lists the guides for a port and how a coding assistant can do one. Two of them, From Recharts and From Chart.js, set code in each library beside swiftplot's for a line chart, stacked bars and an area over time, with each swiftplot chart drawn live, a table of the common props and options with the swiftplot prop for each, and what the library does that swiftplot does not. The guide for AI assistants, `llms-full.txt`, carries the same pairs and tables in its section 8, Migrating from another library.

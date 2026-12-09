@@ -3,7 +3,7 @@ import sizes from '../../scripts/size/sizes.json';
 export const source = 'https://github.com/GusevP/swiftplot#measured';
 export const machine = 'Chrome on an Apple M3 Pro';
 
-export const pan = { date: '2026-12-09', row: 'line, whole', points: '1,000,000', ms: 8.9 };
+export const pan = { date: '2026-12-09', row: 'line, whole', points: '1,000,000', ms: 5.5 };
 
 export const firstDraw = {
   date: '2026-12-09',
