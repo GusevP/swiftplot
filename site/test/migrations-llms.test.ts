@@ -1,0 +1,65 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { migrations } from '../src/migrations/index';
+import { COMMAND, HEADING, llmsSection, splice } from '../src/migrations/llms';
+import type { Migration } from '../src/migrations/types';
+
+const root = new URL('../../llms-full.txt', import.meta.url);
+
+test(`the end of llms-full.txt, from "${HEADING}", is llmsSection(migrations)`, () => {
+  const full = readFileSync(root, 'utf8');
+  const expected = splice(full, llmsSection(migrations));
+  if (process.env.MIGRATIONS_WRITE === '1' && full !== expected) writeFileSync(root, expected);
+  expect(readFileSync(root, 'utf8') === expected, `llms-full.txt is stale: run ${COMMAND}`).toBe(true);
+});
+
+test('splice appends the section after one blank line, replaces only a heading at a line start, and is stable', () => {
+  const section = `${HEADING}\n\nnew\n`;
+  expect(splice('# t\n\n## 7. Testing\n\nend\n\n', section)).toBe(
+    `# t\n\n## 7. Testing\n\nend\n\n${section}`,
+  );
+  const inline = `# t\n\nsee ${HEADING}\n`;
+  expect(splice(inline, section)).toBe(`${inline}\n${section}`);
+  const once = splice(`# t\n\n${HEADING}\n\nold\nmore\n`, section);
+  expect(once).toBe(`# t\n\n${section}`);
+  expect(splice(once, section)).toBe(once);
+});
+
+test('llmsSection writes "not yet", "not needed", an empty note and an escaped pipe, and no reshape where there is none', () => {
+  const one: Migration = {
+    ...migrations.find(m => m.id === 'recharts')!,
+    charts: [{ id: 'line', title: 'A line', ours: 'migrate-line' }],
+    options: [
+      {
+        chart: 'lineChart',
+        rows: [
+          { theirs: 'a | b', ours: null },
+          { theirs: 'c', ours: false, note: 'x | y' },
+          { theirs: 'd', ours: ['x', 'yAxis.format'] },
+        ],
+      },
+    ],
+    gaps: ['g'],
+  };
+  const text = llmsSection([one]);
+  expect(text).toContain('| `a \\| b` | not yet |  |\n');
+  expect(text).toContain('| `c` | not needed | x \\| y |\n');
+  expect(text).toContain('| `d` | `x`, `yAxis.format` |  |\n');
+  expect(text).not.toContain('into those rows');
+  expect(text).not.toMatch(/colors[=:]/);
+  expect(text).toContain("import { LineChart } from '@swiftplot/react';");
+  expect(text).toContain('{"month":"Jan","desktop":186,"mobile":80},\n  {"month":"Feb"');
+  expect(text.endsWith('- g\n')).toBe(true);
+});
+
+test('llmsSection writes plain JavaScript and the reshape for Chart.js, and refuses an id that is no example', () => {
+  const chartjs = migrations.find(m => m.id === 'chartjs')!;
+  const text = llmsSection([chartjs]);
+  expect(text).toContain("import { lineChart } from 'swiftplot/charts';");
+  expect(text).toContain(
+    'The lines that turn the Chart.js data into those rows:\n\n```js\nconst rows = data.labels.map(',
+  );
+  expect(() =>
+    llmsSection([{ ...chartjs, charts: [{ id: 'line', title: 'A line', ours: 'nope' }] }]),
+  ).toThrow('the Chart.js migration draws "nope", which is not an easy example');
+});

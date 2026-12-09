@@ -1,4 +1,5 @@
 ---
+import { unmapped } from '../migrations/index';
 import type { Migration } from '../migrations/types';
 import Prose from './Prose.astro';
 
@@ -24,11 +25,9 @@ const headers = [migration.name, 'swiftplot', 'Note'] as const;
           <tr>
             <td><code>{row.theirs}</code></td>
             <td data-label={headers[1]}>
-              {row.ours === null
-                ? 'not yet'
-                : row.ours === false
-                  ? 'not needed'
-                  : row.ours.map((path, i) => [i > 0 && ', ', <code>{path}</code>])}
+              {row.ours === null || row.ours === false
+                ? unmapped(row.ours)
+                : row.ours.map((path, i) => [i > 0 && ', ', <code>{path}</code>])}
             </td>
             <td data-label={row.note ? headers[2] : undefined}>{row.note && <Prose text={row.note} />}</td>
           </tr>

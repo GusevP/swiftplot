@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, test } from 'vitest';
 import { CHARTS, COMMIT, GENERATED, LIBRARIES, snippets } from '../scripts/migration-snippets.mjs';
 import type { ChartName } from '../src/examples/define';
-import { examples, unlisted } from '../src/examples/index';
+import { findExample as lookup } from '../src/examples/index';
 import { contents } from '../src/examples/tree';
 import { migrations } from '../src/migrations/index';
 import { prose } from '../src/migrations/prose';
@@ -16,7 +16,6 @@ import theirsJson from '../src/migrations/theirs.json';
 import { reference } from '../src/reference/index';
 
 const theirs: Theirs = theirsJson;
-const lookup = (id: string) => examples.get(id) ?? unlisted.find(e => e.id === id);
 
 describe('theirs.json', () => {
   test('is generated from the pinned chart-bench commit', () => {

@@ -148,3 +148,5 @@ export const unlisted = [
   migrateStackedBar,
   migrateArea,
 ];
+
+export const findExample = (id: string) => examples.get(id) ?? unlisted.find(e => e.id === id);

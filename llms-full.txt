@@ -1006,3 +1006,612 @@ read once, so give the tooltip there or as the prop, not both.
 - `lineChart.spec(props)` (each easy chart has `.spec`) returns the explicit options in Node, with no DOM.
 - Pixels, colours, WebGL and `toBlob` need a real browser (Vitest browser mode, Playwright). `await whenSettled(chart)`
   before reading pixels or a screenshot, or pass `animate: false`.
+
+## 8. Migrating from another library
+
+Port one chart at a time: find the pair below closest to it, map each prop through the table under it, and check what swiftplot does not do before promising a feature. The other library's code and the left column of each table are what you replace: none of it is a swiftplot prop. The swiftplot code leaves `colors` out, so the chart takes the default palette.
+
+### From Recharts 3.10.1
+
+Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.
+
+#### A line chart with a tooltip and a legend
+
+Recharts:
+
+```tsx
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+
+const data = [
+  { month: 'Jan', desktop: 186, mobile: 80 },
+  { month: 'Feb', desktop: 305, mobile: 200 },
+  { month: 'Mar', desktop: 237, mobile: 120 },
+  { month: 'Apr', desktop: 73, mobile: 190 },
+  { month: 'May', desktop: 209, mobile: 130 },
+  { month: 'Jun', desktop: 214, mobile: 140 },
+  { month: 'Jul', desktop: 268, mobile: 175 },
+  { month: 'Aug', desktop: 291, mobile: 162 },
+];
+
+export default function Chart() {
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <LineChart data={data}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="month" />
+        <YAxis />
+        <Tooltip />
+        <Legend />
+        <Line type="monotone" dataKey="desktop" name="Desktop" stroke="#2563eb" />
+        <Line type="monotone" dataKey="mobile" name="Mobile" stroke="#f97316" />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+```
+
+swiftplot:
+
+```tsx
+import { LineChart } from '@swiftplot/react';
+import rows from './devices.json';
+
+export function Chart() {
+  return <LineChart data={rows} x="month" y={[
+    { field: 'desktop', label: 'Desktop' },
+    { field: 'mobile', label: 'Mobile' },
+  ]} curve="smooth" />;
+}
+```
+
+`devices.json` holds the same rows, starting:
+
+```json
+[
+  {"month":"Jan","desktop":186,"mobile":80},
+  {"month":"Feb","desktop":305,"mobile":200},
+  ...
+]
+```
+
+#### Stacked bars
+
+Recharts:
+
+```tsx
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+
+const data = [
+  { quarter: 'Q1 2025', online: 420, retail: 310 },
+  { quarter: 'Q2 2025', online: 465, retail: 298 },
+  { quarter: 'Q3 2025', online: 512, retail: 284 },
+  { quarter: 'Q4 2025', online: 630, retail: 352 },
+  { quarter: 'Q1 2026', online: 548, retail: 266 },
+  { quarter: 'Q2 2026', online: 587, retail: 259 },
+  { quarter: 'Q3 2026', online: 641, retail: 247 },
+  { quarter: 'Q4 2026', online: 772, retail: 305 },
+];
+
+export default function Chart() {
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <BarChart data={data}>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="quarter" />
+        <YAxis />
+        <Tooltip />
+        <Legend />
+        <Bar dataKey="online" name="Online" stackId="sales" fill="#2563eb" />
+        <Bar dataKey="retail" name="Retail" stackId="sales" fill="#f97316" />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+```
+
+swiftplot:
+
+```tsx
+import { BarChart } from '@swiftplot/react';
+import rows from './channels.json';
+
+export function Chart() {
+  return <BarChart data={rows} x="quarter" y={[
+    { field: 'online', label: 'Online' },
+    { field: 'retail', label: 'Retail' },
+  ]} stack />;
+}
+```
+
+`channels.json` holds the same rows, starting:
+
+```json
+[
+  {"quarter":"Q1 2025","online":420,"retail":310},
+  {"quarter":"Q2 2025","online":465,"retail":298},
+  ...
+]
+```
+
+#### An area over time
+
+Recharts:
+
+```tsx
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+
+const data = [
+  { date: '2026-01-05', sessions: 1240 },
+  { date: '2026-01-12', sessions: 1385 },
+  { date: '2026-01-19', sessions: 1302 },
+  { date: '2026-01-26', sessions: 1518 },
+  { date: '2026-02-02', sessions: 1647 },
+  { date: '2026-02-09', sessions: 1590 },
+  { date: '2026-02-16', sessions: 1723 },
+  { date: '2026-02-23', sessions: 1866 },
+];
+
+const formatDate = (date: string) =>
+  new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+export default function Chart() {
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <AreaChart data={data}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="date" tickFormatter={formatDate} />
+        <YAxis />
+        <Tooltip labelFormatter={label => formatDate(String(label))} />
+        <Area type="monotone" dataKey="sessions" name="Sessions" stroke="#2563eb" fill="#93c5fd" />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+```
+
+swiftplot:
+
+```tsx
+import { AreaChart } from '@swiftplot/react';
+import rows from './sessions.json';
+
+export function Chart() {
+  return <AreaChart data={rows} x="date" y={{ field: 'sessions', label: 'Sessions' }} curve="smooth" />;
+}
+```
+
+`sessions.json` holds the same rows, starting:
+
+```json
+[
+  {"date":"2026-01-05","sessions":1240},
+  {"date":"2026-01-12","sessions":1385},
+  ...
+]
+```
+
+#### Options
+
+On `lineChart`:
+
+| Recharts | swiftplot | Note |
+| --- | --- | --- |
+| `<LineChart data>` | `data` | The same rows. |
+| `<XAxis dataKey>` | `x` |  |
+| `<Line dataKey>` | `y` | One field, or a list of them for several lines. |
+| `<Line name>` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
+| `<ResponsiveContainer>` | not needed | The chart follows its container when `width` and `height` are left out; a number fixes either. |
+| `<LineChart width height>` | `width`, `height` |  |
+| `<LineChart margin>` | `margin` | A side left out is sized from its labels. |
+| `<Tooltip />` | `tooltip` | On by default. |
+| `<Tooltip formatter>` | `yAxis.format` | The tooltip writes each value in the format of its axis. |
+| `<Tooltip labelFormatter>` | `locale` | Dates in the tooltip title are written in the chart's `locale`; a function of your own is not taken. |
+| `<Tooltip content>` | not yet | The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own. |
+| `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
+| `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
+| `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot. |
+| `<CartesianGrid />` | `grid` | On by default with the horizontal lines; `'both'` adds the vertical ones. |
+| `<XAxis tickFormatter>` | `xAxis.format` | On numbers and dates; dates are written as `Jan 5` already. |
+| `<YAxis tickFormatter>` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. |
+| `<YAxis domain>` | `yAxis.domain` | `[0, 'nice']` fixes one end and fits the other. |
+| `<YAxis scale="log">` | `yAxis.scale` |  |
+| `<XAxis angle>` | `xAxis.rotate` |  |
+| `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
+| `<YAxis yAxisId orientation="right">` | `y2`, `y2Axis` | The fields in `y2` go on a second axis on the right. |
+| `<Line type>` | `curve` | `'monotone'` is `'smooth'` and `'stepAfter'` is `'step'`; the other d3 curves are not taken. |
+| `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. |
+| `<Line connectNulls>` | `join` |  |
+| `<Line strokeWidth>` | `lineWidth` |  |
+| `<Line strokeDasharray>` | `dash` |  |
+| `<Line stroke>` | `colors` | A list in the order of the series, or an object by series name. |
+| `isAnimationActive` | `animate` |  |
+| `syncId` | `pointer`, `onPointerChange` | Pass the value one chart's `onPointerChange` reports, `null` when the pointer leaves, on to the other's `pointer`. |
+| `<Brush>` | `brush`, `zoom`, `view` | A drag on the plot itself marks out a range, reported to `onBrush`; `zoom` and `view` zoom and pan the plot. There is no strip under the chart. |
+| `<ReferenceLine>` | `rules` |  |
+| `<ReferenceArea>` | `zones` |  |
+| `<LineChart onClick>` | `onClick` |  |
+
+On `barChart`:
+
+| Recharts | swiftplot | Note |
+| --- | --- | --- |
+| `<Bar stackId>` | `stack`, `group` | `stack: true` stacks every series; `group` stands several stacks side by side, as different `stackId`s do. |
+| `<BarChart layout="vertical">` | `horizontal` |  |
+| `<Bar maxBarSize>` | `maxBarWidth` |  |
+| `<Bar fill>` | `colors` |  |
+| `<Cell fill>` | `color` | A field of CSS colours, or `(row, index) => string`. Not with several y stacked, as in the stacked bars above: there `colors` sets the series, and a colour per row needs long-form data with one `y` and `series`. |
+| `<LabelList>` | `text` | A stack gets one label, the net sum of its shown series, where Recharts labels each segment. |
+
+On `areaChart`:
+
+| Recharts | swiftplot | Note |
+| --- | --- | --- |
+| `<Area stackId>` | `stack` | Stacks every series of an axis. |
+| `<Area type>` | `curve` |  |
+| `<Area stroke fill>` | `colors` | One colour per series. |
+
+#### What Recharts does that swiftplot does not
+
+- Custom React components for shapes, dots, labels and the tooltip's `content`: swiftplot draws its marks on a canvas, and nodes of your own go over the chart with `onLayout`.
+- SVG you can style with CSS or save as a file: swiftplot draws on a canvas and exports a PNG with `toBlob`.
+- More than two y axes, or more than one x axis (`yAxisId`, `xAxisId`): swiftplot has `y` and `y2`.
+- The d3 curves other than straight, step-after and smooth, such as `'natural'`, `'basis'`, `'stepBefore'`, or `'step'`, which changes value halfway between points.
+- A log or custom scale on x in an easy chart: the explicit API, `plot()`, has a log x axis.
+- A `<Brush>` strip under the chart with a small copy of the series: swiftplot zooms and pans the plot itself.
+- A line or an area laid on its side (`layout="vertical"`): only `barChart` takes `horizontal`.
+- Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.
+- `<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.
+- A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.
+
+### From Chart.js 4.6.1
+
+Chart.js takes `labels` and an array of values per dataset; swiftplot takes an array of rows, one object per x, so a few lines under each pair below turn `data.labels` and `datasets[].data` into rows. The function you call names the chart (`lineChart`, `barChart`, `areaChart`), `x` and `y` name the fields, and the tooltip, the axes and, with two or more series, the legend are there with nothing to register. With react-chartjs-2 or vue-chartjs, the `data` and `options` you pass map the same way: `@swiftplot/react` and `@swiftplot/vue` have a component for each chart, such as `<LineChart>`, taking the props of its function.
+
+#### A line chart with a tooltip and a legend
+
+Chart.js:
+
+```ts
+import {
+  CategoryScale,
+  Chart,
+  Legend,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  Tooltip,
+} from 'chart.js';
+
+Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Legend);
+
+new Chart(document.querySelector('canvas')!, {
+  type: 'line',
+  data: {
+    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'],
+    datasets: [
+      {
+        label: 'Desktop',
+        data: [186, 305, 237, 73, 209, 214, 268, 291],
+        borderColor: '#2563eb',
+        backgroundColor: '#2563eb',
+        tension: 0.4,
+      },
+      {
+        label: 'Mobile',
+        data: [80, 200, 120, 190, 130, 140, 175, 162],
+        borderColor: '#f97316',
+        backgroundColor: '#f97316',
+        tension: 0.4,
+      },
+    ],
+  },
+  options: {
+    interaction: { mode: 'index', intersect: false },
+  },
+});
+```
+
+swiftplot:
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import rows from './devices.json';
+
+const el = document.getElementById('chart');
+if (el) {
+  lineChart(el, {
+    data: rows,
+    x: 'month',
+    y: [
+      { field: 'desktop', label: 'Desktop' },
+      { field: 'mobile', label: 'Mobile' },
+    ],
+    curve: 'smooth',
+  });
+}
+```
+
+`devices.json` holds the same rows, starting:
+
+```json
+[
+  {"month":"Jan","desktop":186,"mobile":80},
+  {"month":"Feb","desktop":305,"mobile":200},
+  ...
+]
+```
+
+The lines that turn the Chart.js data into those rows:
+
+```js
+const rows = data.labels.map((month, i) => ({
+  month,
+  desktop: data.datasets[0].data[i],
+  mobile: data.datasets[1].data[i],
+}));
+```
+
+#### Stacked bars
+
+Chart.js:
+
+```ts
+import { BarController, BarElement, CategoryScale, Chart, Legend, LinearScale, Tooltip } from 'chart.js';
+
+Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
+
+new Chart(document.querySelector('canvas')!, {
+  type: 'bar',
+  data: {
+    labels: ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025', 'Q1 2026', 'Q2 2026', 'Q3 2026', 'Q4 2026'],
+    datasets: [
+      { label: 'Online', data: [420, 465, 512, 630, 548, 587, 641, 772], backgroundColor: '#2563eb' },
+      { label: 'Retail', data: [310, 298, 284, 352, 266, 259, 247, 305], backgroundColor: '#f97316' },
+    ],
+  },
+  options: {
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      x: { stacked: true },
+      y: { stacked: true },
+    },
+  },
+});
+```
+
+swiftplot:
+
+```js
+import { barChart } from 'swiftplot/charts';
+import rows from './channels.json';
+
+const el = document.getElementById('chart');
+if (el) {
+  barChart(el, {
+    data: rows,
+    x: 'quarter',
+    y: [
+      { field: 'online', label: 'Online' },
+      { field: 'retail', label: 'Retail' },
+    ],
+    stack: true,
+  });
+}
+```
+
+`channels.json` holds the same rows, starting:
+
+```json
+[
+  {"quarter":"Q1 2025","online":420,"retail":310},
+  {"quarter":"Q2 2025","online":465,"retail":298},
+  ...
+]
+```
+
+The lines that turn the Chart.js data into those rows:
+
+```js
+const rows = data.labels.map((quarter, i) => ({
+  quarter,
+  online: data.datasets[0].data[i],
+  retail: data.datasets[1].data[i],
+}));
+```
+
+#### An area over time
+
+Chart.js:
+
+```ts
+import 'chartjs-adapter-luxon';
+import {
+  Chart,
+  Filler,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  TimeScale,
+  Tooltip,
+} from 'chart.js';
+
+Chart.register(LineController, LineElement, PointElement, TimeScale, LinearScale, Filler, Tooltip);
+
+new Chart(document.querySelector('canvas')!, {
+  type: 'line',
+  data: {
+    labels: [
+      '2026-01-05',
+      '2026-01-12',
+      '2026-01-19',
+      '2026-01-26',
+      '2026-02-02',
+      '2026-02-09',
+      '2026-02-16',
+      '2026-02-23',
+    ],
+    datasets: [
+      {
+        label: 'Sessions',
+        data: [1240, 1385, 1302, 1518, 1647, 1590, 1723, 1866],
+        borderColor: '#2563eb',
+        backgroundColor: '#93c5fd',
+        fill: 'origin',
+        tension: 0.4,
+      },
+    ],
+  },
+  options: {
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      x: {
+        type: 'time',
+        time: { unit: 'week', tooltipFormat: 'MMM d, yyyy', displayFormats: { week: 'MMM d' } },
+      },
+      y: { beginAtZero: true },
+    },
+  },
+});
+```
+
+swiftplot:
+
+```js
+import { areaChart } from 'swiftplot/charts';
+import rows from './sessions.json';
+
+const el = document.getElementById('chart');
+if (el) {
+  areaChart(el, {
+    data: rows,
+    x: 'date',
+    y: { field: 'sessions', label: 'Sessions' },
+    curve: 'smooth',
+  });
+}
+```
+
+`sessions.json` holds the same rows, starting:
+
+```json
+[
+  {"date":"2026-01-05","sessions":1240},
+  {"date":"2026-01-12","sessions":1385},
+  ...
+]
+```
+
+The lines that turn the Chart.js data into those rows:
+
+```js
+const rows = data.labels.map((date, i) => ({
+  date,
+  sessions: data.datasets[0].data[i],
+}));
+```
+
+#### Options
+
+On `lineChart`:
+
+| Chart.js | swiftplot | Note |
+| --- | --- | --- |
+| `type: 'line'` | not needed | The function or component names the chart: `lineChart`, `areaChart`, `barChart`. Datasets of different types, lines over bars, are `comboChart`. |
+| `data.labels` | `x` | A field of each row, after the reshape below each pair. |
+| `datasets[].data` | `data`, `y` | The rows go in `data`; `y` names the field of each series, a list of them for several lines. |
+| `datasets[].label` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
+| `parsing` | `x`, `y` | Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. |
+| `datasets[].borderColor` | `colors` | A list in the order of the series, or an object by series name. |
+| `datasets[].backgroundColor` | `colors`, `fill` | A line's points and fill take its colour; `fill` also takes a gradient, `{ from, to, toward: 'down' }`, whose stops are CSS colours or opacities of the line's. |
+| `datasets[].borderWidth` | `lineWidth` |  |
+| `datasets[].borderDash` | `dash` |  |
+| `datasets[].pointRadius` | `points` | Chart.js draws a point of radius 3 on each value; swiftplot draws none until `points: true`, or `{ r }` for another radius. |
+| `datasets[].pointStyle` | `points` | `{ shape }`: `'circle'`, `'square'`, `'triangle'` or `'star'`. |
+| `datasets[].tension` | `curve` | Any `tension` above 0 is `curve: 'smooth'`, a monotone curve that does not overshoot the points; its bend is fixed. |
+| `cubicInterpolationMode: 'monotone'` | `curve` | `'smooth'`. |
+| `datasets[].stepped` | `curve` | `true` and `'before'`, which hold each value until the next point, are `'step'`; `'after'` and `'middle'` are not taken. |
+| `datasets[].spanGaps` | `join` | `true` only: a number, the longest gap to span, is not taken. |
+| `datasets[].fill` | `fill` | `fill: true` here shades down to the bottom of the plot, as `'start'` does. Down to zero (`'origin'`, or `true` in Chart.js) is `areaChart`, as in the area above. |
+| `datasets[].hidden` | `hidden`, `onHiddenChange` | The series hidden, by id; `onHiddenChange` reports what a legend click changed. |
+| `datasets[].yAxisID` | `y2`, `y2Axis` | The fields in `y2` go on a second axis on the right, with its options in `y2Axis`. |
+| `scales.x.type: 'time'` | not needed | Dates in `x` make a time axis: ISO strings such as `'2026-01-05'`, as in the area above, or `Date`s. |
+| `chartjs-adapter-luxon` | not needed | Dates are read without an adapter. A date with no zone is read in UTC unless `xAxis.utc` is `false` or `xAxis.timeZone` names a zone; the adapters read it in local time. |
+| `scales.x.time.unit` | `xAxis.unit` |  |
+| `scales.x.ticks.stepSize` | `xAxis.every`, `xAxis.step` | On dates, a tick every this many of `xAxis.unit` is `every`; on numbers, `step`. |
+| `scales.x.time.displayFormats` | `xAxis.format` | A function of the date in ms; left out, dates are written as `Jan 5` in the chart's `locale`. |
+| `scales.x.time.tooltipFormat` | `xAxis.unit`, `locale` | The tooltip's title writes the date to `xAxis.unit` in the chart's `locale`; a format of your own is not taken. |
+| `scales.y.min, scales.y.max` | `yAxis.domain` | `[min, max]`; `[0, 'nice']` fixes one end and fits the other. |
+| `scales.x.min, scales.x.max` | `xAxis.domain` | On numbers, and on dates as ms; text x ignores it. |
+| `scales.y.beginAtZero` | `yAxis.domain` | `[0, 'nice']` for values above zero, and `['nice', 0]` for values below it, where Chart.js ends the axis at zero; values on both sides need neither, as Chart.js changes nothing then. |
+| `scales.y.ticks.callback` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. It writes the tooltip's values too. |
+| `scales.x.ticks.callback` | `xAxis.format` | On numbers and dates; text, as the months above, is written as it is. |
+| `scales.y.ticks.stepSize` | `yAxis.step` |  |
+| `scales.x.ticks.minRotation` | `xAxis.rotate` | A fixed angle, -90 to 90. |
+| `scales.x.title, scales.y.title` | `xAxis.label`, `yAxis.label` |  |
+| `scales.x.grid.display` | `grid` | swiftplot draws the horizontal lines, where Chart.js draws both: `'both'` adds the vertical ones, `false` leaves them out. |
+| `scales.x.display: false` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
+| `scales.y.type: 'logarithmic'` | `yAxis.scale` | `'log'`. |
+| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the x under the pointer. |
+| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, where `intersect: false` reaches any distance; the tooltip still lists every series at the pointer's x. |
+| `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns it off. |
+| `plugins.tooltip.callbacks.label` | `yAxis.format` | The tooltip writes each value in the format of its axis. |
+| `plugins.tooltip.external` | not yet | The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own. |
+| `plugins.legend` | `legend` | On with two or more series, where Chart.js shows one for a single dataset too; a click hides or shows a series. |
+| `plugins.legend.onClick` | `hidden`, `onHiddenChange` |  |
+| `plugins.legend.position` | not yet | The legend sits in rows above the plot. |
+| `responsive` | not needed | The chart follows its container when `width` and `height` are left out; a number fixes either. |
+| `maintainAspectRatio` | not needed | The height comes from the container or `height`, not from the width: in a container with no height of its own the chart is 300 px tall. |
+| `layout.padding` | `margin` | A side left out is sized from its labels. |
+| `animation` | `animate` | `false` turns it off; `{ duration }` in ms. |
+| `locale` | `locale` |  |
+| `onClick` | `onClick` |  |
+| `onHover` | `onHover` |  |
+| `chart.update()` | `data`, `dataVersion` | Pass new props: `chart.update({ data })`, or new props to the component. Data changed in place is read again when `dataVersion` changes. |
+| `Chart.register(...)` | not needed | Importing a chart, such as `lineChart`, brings everything it draws. |
+| `chartjs-plugin-zoom` | `zoom`, `view` |  |
+| `chartjs-plugin-annotation` | `rules`, `zones` | Lines across the plot in `rules`, bands in `zones`. |
+
+On `barChart`:
+
+| Chart.js | swiftplot | Note |
+| --- | --- | --- |
+| `scales.x.stacked, scales.y.stacked` | `stack` | `stack: true` stacks every series; not with `y2`. |
+| `datasets[].stack` | `stack`, `group` | `group`, from series id to stack name, stands several stacks side by side, as different `stack` names do; it needs `stack: true`. |
+| `indexAxis: 'y'` | `horizontal` |  |
+| `datasets[].backgroundColor` | `colors` | One colour per series. |
+| `datasets[].backgroundColor: [...]` | `color` | A field of CSS colours, or `(row, index) => string`. Not with several y stacked, as in the stacked bars above: there `colors` sets the series, and a colour per row needs long-form data with one `y` and `series`. |
+| `datasets[].maxBarThickness` | `maxBarWidth` |  |
+| `barPercentage, categoryPercentage` | not yet | `maxBarWidth` caps a bar's width in pixels. |
+| `scales.y.beginAtZero` | not needed | Bars start at zero. |
+| `interaction: { mode: 'index' }` | not yet | A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category. |
+| `chartjs-plugin-datalabels` | `text` | The value over each bar; a stack gets one label, the net sum of its shown series, where datalabels labels each segment. |
+
+On `areaChart`:
+
+| Chart.js | swiftplot | Note |
+| --- | --- | --- |
+| `datasets[].fill: 'origin'` | not needed | `areaChart` fills each series down to zero. |
+| `scales.y.stacked` | `stack` | Stacks every series of an axis; unstacked areas overlap, half transparent. |
+| `datasets[].borderColor, backgroundColor` | `colors` | One colour per series, for its line and its fill. |
+| `datasets[].tension` | `curve` | `'smooth'`. |
+| `datasets[].pointRadius` | `points` |  |
+| `scales.y.beginAtZero` | not needed | Areas start at zero. |
+
+#### What Chart.js does that swiftplot does not
+
+- Plugins of your own that draw on the chart's canvas (`plugins: [{ afterDraw }]`): swiftplot takes none, and nodes of your own go over the chart with `onLayout`.
+- Scriptable options, a function of the context for any option, such as a colour per point: swiftplot takes functions in a few places, such as the axis `format` and a bar's `color`.
+- More than two y axes, or more than one x axis: swiftplot has `y` and `y2`.
+- A fill to another dataset (`'-1'`, `'+1'`, an index), to a value or to the top (`'end'`), and different colours above and below (`fill.above`, `fill.below`): a line fills down to the bottom of the plot and an area down to zero.
+- A fill colour of an area's own, apart from its line's (`backgroundColor` beside `borderColor`): an area takes one colour per series.
+- `stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.
+- A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.
+- A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.
+- A bar tooltip that lists every bar of the category (`interaction.mode: 'index'`): swiftplot's names the bar nearest the pointer.
+- Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.
+- A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.
+- A title and a subtitle drawn on the chart (`plugins.title`, `plugins.subtitle`): a heading in the page names the chart, and `description` is what assistive technology reads.
+- Easing and per-property animations (`animation.easing`, `animations`): `animate` takes a `duration` and how the marks enter.
+- Point styles other than a circle, square, triangle or star, such as `'rectRot'`, `'cross'` or an image.
