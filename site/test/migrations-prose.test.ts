@@ -33,4 +33,16 @@ describe('prose', () => {
       { code: false, text: ' `b' },
     ]);
   });
+
+  test('an empty pair before a span stays text and the span after it is still code', () => {
+    expect(prose('a `` then `stackId`')).toEqual([
+      { code: false, text: 'a `` then ' },
+      { code: true, text: 'stackId' },
+    ]);
+    expect(prose('```')).toEqual([{ code: false, text: '```' }]);
+    expect(prose('```a`')).toEqual([
+      { code: false, text: '``' },
+      { code: true, text: 'a' },
+    ]);
+  });
 });
