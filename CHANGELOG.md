@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.1 - 2026-12-09
+
 ### Behaviour that changes
 
 - A chart measured at zero width or height, its element removed from the page or under `display: none`, lays out once at mount for its first view and then does no layout until it has a size again, when it lays out as before; it laid itself out at zero size on every resize and `update()`. A width or height given to the chart is its size, measured or not. Its scales still follow each `update()`, so `view()`, `domain()`, `fit()` and `onViewChange` answer as before, and a mark given while it has no size meets the layout's checks, such as `Mark.reach gives { edges, solve }`, when the size returns, not in that `update()`. On a 100,000-point `scatterChart` whose element is removed, the margins' work under the resize observer is gone: `hull` took 59.4 to 63.8 ms, `edges` 39.6 to 43.3 and `hullOf` 8.3 to 9.8 in two runs, CPU slowed 4×, and none of the three is sampled under the observer now.
