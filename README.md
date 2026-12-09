@@ -68,29 +68,29 @@ Each point comes from profiling uPlot, the fastest of the other twelve libraries
 
 ## Measured
 
-Mount time in chart-bench, median ms, 2026-11-26, Apple M3 Pro that was not idle. Each cell is one run of nine loads, each load a new page; the tables of 2026-11-24 were the mean of two runs with the libraries taking turns to go first. The 3 × 200, 6 × 1,000, 500 and 10,000 rows come from the run of all fourteen arms, whose [full table](https://github.com/gusevp/chart-bench#results) has the other libraries; the 10 × 10,000 and 100,000 rows from a [separate run of the two libraries](https://github.com/gusevp/chart-bench#large-data-swiftplot-and-uplot) on the same day. 4× is Chrome's CPU slowdown.
+Mount time in chart-bench, median ms, 2026-12-09, swiftplot 0.13.1 and uPlot 1.6.32, Apple M3 Pro that was not idle. Each cell is one run of nine loads, each load a new page. The 3 × 200, 6 × 1,000, 500 and 10,000 rows come from the run of all fourteen arms, whose [full table](https://github.com/gusevp/chart-bench#results) has the other libraries; the 10 × 10,000 and 100,000 rows from a [separate run of the two libraries](https://github.com/gusevp/chart-bench#large-data-swiftplot-and-uplot) straight after it. 4× is Chrome's CPU slowdown.
 
 | case                     | swiftplot | uPlot | swiftplot, 4× | uPlot, 4× |
 | ------------------------ | --------: | ----: | ------------: | --------: |
-| survival, 3 × 200 points |      31.0 |  23.5 |          41.6 |      55.3 |
-| survival, 6 × 1,000      |      26.1 |  28.4 |          50.7 |      69.0 |
-| survival, 10 × 10,000    |      30.4 |  53.9 |          85.0 |     202.1 |
-| scatter, 500             |      27.9 |  27.4 |          37.0 |      57.9 |
-| scatter, 10,000          |      26.3 |  30.4 |          45.6 |      76.3 |
-| scatter, 100,000         |      26.2 |  35.1 |          68.7 |     135.2 |
+| survival, 3 × 200 points |      28.3 |  21.6 |          46.2 |      55.1 |
+| survival, 6 × 1,000      |      28.3 |  27.2 |          59.1 |      73.2 |
+| survival, 10 × 10,000    |      31.2 |  52.8 |          98.8 |     205.4 |
+| scatter, 500             |      26.7 |  22.2 |          44.7 |      50.2 |
+| scatter, 10,000          |      26.8 |  28.4 |          54.9 |      61.4 |
+| scatter, 100,000         |      27.1 |  33.6 |          71.9 |     148.5 |
 
-An empty page measured 20.6–25.4 ms at native speed and 15.0–23.2 ms at 4×, and the clock stops two frames after the chart is done, so a gap under one frame (16.7 ms) is a tie, and so, as chart-bench reads it, is a gap under 20% on a heavy chart. At native speed the two tie on every case but the 10 × 10,000 survival chart, where swiftplot is ahead. At 4× swiftplot is ahead on every case but the 3 × 200 survival chart, a tie.
+An empty page measured 20.2–29.5 ms at native speed and 13.9–20.8 ms at 4×, and the clock stops two frames after the chart is done, so a gap under one frame (16.7 ms) is a tie, and so, as chart-bench reads it, is a gap under 20% on a heavy chart. At native speed the two tie on every case but the 10 × 10,000 survival chart, where swiftplot is ahead. At 4× swiftplot is ahead on the two largest cases, the 10 × 10,000 survival chart and the 100,000-point scatter, and the other four are ties.
 
 Time until the chart's own code has finished, which leaves out the wait for the next frame:
 
 | case                     | swiftplot | uPlot | swiftplot, 4× | uPlot, 4× |
 | ------------------------ | --------: | ----: | ------------: | --------: |
-| survival, 3 × 200 points |       6.3 |  10.6 |          24.1 |      43.4 |
-| survival, 6 × 1,000      |       9.1 |  13.8 |          31.2 |      56.2 |
-| survival, 10 × 10,000    |      18.5 |  49.3 |          65.6 |     186.8 |
-| scatter, 500             |       4.7 |   9.1 |          19.4 |      45.2 |
-| scatter, 10,000          |       7.7 |  12.3 |          28.7 |      60.9 |
-| scatter, 100,000         |      15.6 |  30.4 |          48.7 |     118.4 |
+| survival, 3 × 200 points |       6.6 |  12.2 |          26.9 |      43.8 |
+| survival, 6 × 1,000      |       9.2 |  14.0 |          37.8 |      61.0 |
+| survival, 10 × 10,000    |      19.9 |  48.9 |          77.0 |     191.0 |
+| scatter, 500             |       5.6 |   8.7 |          23.8 |      39.1 |
+| scatter, 10,000          |       8.5 |  12.3 |          34.7 |      49.5 |
+| scatter, 100,000         |      17.2 |  29.1 |          53.1 |     127.0 |
 
 - Every load is the first chart on a new page. The clock starts when the harness asks the loaded page to mount the chart, so loading and evaluating the library's code is not counted: these are first-mount times, not page startup.
 - The 100k scatter runs on WebGL, where the draw call returns before the GPU finishes, so its numbers flatter swiftplot.
@@ -110,13 +110,13 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | element-line       | `define` from `swiftplot/element` with `lineChart`      | 66.7 |
 | element-all        | `swiftplot/element/all`, every chart as `<swift-plot>`  | 88.6 |
 
-On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.5.0 adds 19.3 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
+On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 
-Script time of one pan step, `propose()` of a window moved by a hundredth of its width (at the whole domain, one narrowed by a thousandth), median ms of 50, on an 800 × 400 chart, 2026-11-22, Apple M3 Pro, Chrome on Metal. Before → after is the remedy of the same date: a line or an area reads only the rows its window shows, and points on the canvas skip those that cannot reach the plot.
+Script time of one pan step, `propose()` of a window moved by a hundredth of its width (at the whole domain, one narrowed by a thousandth), median ms of 50, on an 800 × 400 chart, 2026-11-22, Apple M3 Pro, Chrome on Metal. Before → after is the remedy of the same date: a line or an area reads only the rows its window shows, and points on the canvas skip those that cannot reach the plot. The line, whole cell at 1,000,000 points is from 2026-12-09 with 0.13.1; 0.6.1 measured 5.8 ms on the same page that day. The other rows, and the table below, were not measured again.
 
 | case               |    100,000 |   1,000,000 |
 | ------------------ | ---------: | ----------: |
-| line, whole        |        0.9 |         5.1 |
+| line, whole        |        0.9 |         8.9 |
 | line, 10×          |        0.2 |         0.8 |
 | line, 5000×        |  3.5 → 0.1 |  40.0 → 0.1 |
 | area, whole        |        0.8 |         5.0 |
