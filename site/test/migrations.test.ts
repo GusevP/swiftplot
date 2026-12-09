@@ -5,7 +5,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 import { CHARTS, COMMIT, GENERATED, LIBRARIES, snippets } from '../scripts/migration-snippets.mjs';
-import type { Theirs } from '../src/migrations/types';
+import { examples, unlisted } from '../src/examples/index';
+import { contents } from '../src/examples/tree';
+import type { MigrationChartId, Theirs } from '../src/migrations/types';
 import theirsJson from '../src/migrations/theirs.json';
 
 const theirs: Theirs = theirsJson;
@@ -27,6 +29,34 @@ describe('theirs.json', () => {
         expect(code.trim()).not.toBe('');
       }
     }
+  });
+});
+
+describe('the swiftplot examples the pairs draw', () => {
+  const literal = (code: string, value: unknown) =>
+    new RegExp(`(?<![\\w#.])${String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.])`).test(code);
+
+  test.each(CHARTS as MigrationChartId[])(
+    'migrate-%s is found as GuideExample finds it, and draws the rows of both snippets',
+    async chart => {
+      const id = `migrate-${chart}`;
+      const definition = examples.get(id) ?? unlisted.find(e => e.id === id);
+      expect(definition?.id).toBe(id);
+      expect((await import(`../src/examples/${id}.ts`)).default).toBe(definition);
+      const rows = contents(definition!.data) as Record<string, unknown>[];
+      expect(rows).toHaveLength(8);
+      for (const library of Object.values(theirs.libraries)) {
+        const { code } = library.charts[chart];
+        const missing = rows.flatMap(row => Object.values(row)).filter(v => !literal(code, v));
+        expect(missing).toEqual([]);
+      }
+    },
+  );
+
+  test('a value matches only as a whole literal', () => {
+    expect(literal("x: '#f97316', y: 1.73", 73)).toBe(false);
+    expect(literal('[186, 73, 209]', 73)).toBe(true);
+    expect(literal("{ date: '2026-01-05' }", '2026-01-05')).toBe(true);
   });
 });
 

@@ -51,6 +51,9 @@ import lineLive from './line-live';
 import lineLog from './line-log';
 import lineLongData from './line-long-data';
 import lineZoom from './line-zoom';
+import migrateArea from './migrate-area';
+import migrateLine from './migrate-line';
+import migrateStackedBar from './migrate-stacked-bar';
 import pieDonut from './pie-donut';
 import pieBinary from './pie-binary';
 import pieOutsideLabels from './pie-outside-labels';
@@ -141,4 +144,7 @@ export const unlisted = [
   guideAnnotated,
   guideLog,
   guideTicks,
+  migrateLine,
+  migrateStackedBar,
+  migrateArea,
 ];
