@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, test } from 'vitest';
 import { CHARTS, COMMIT, GENERATED, LIBRARIES, snippets } from '../scripts/migration-snippets.mjs';
 import type { ChartName } from '../src/examples/define';
@@ -232,6 +233,25 @@ describe('the migration data', () => {
           prose(text).filter(p => !p.code && p.text.includes('`')),
           text,
         ).toEqual([]);
+    },
+  );
+
+  test.each(CHARTS as MigrationChartId[])(
+    "chartjs: the reshape of %s turns the snippet's labels and datasets into the rows swiftplot draws",
+    chart => {
+      const pair = migrations.find(m => m.id === 'chartjs')!.charts.find(c => c.id === chart)!;
+      expect(pair.reshape).toBeTruthy();
+      let config: { data?: unknown } = {};
+      const Chart = function (_canvas: unknown, c: typeof config) {
+        config = c;
+      };
+      const body = theirs.libraries.chartjs.charts[chart].code
+        .replace(/^(import|Chart\.register)[\s\S]*?;$/gm, '')
+        .replace("querySelector('canvas')!", "querySelector('canvas')");
+      runInNewContext(body, { Chart, document: { querySelector: () => null } });
+      expect(config.data).toBeDefined();
+      const rows: unknown = runInNewContext(`${pair.reshape}\nrows`, { data: config.data });
+      expect(rows).toEqual(contents(lookup(pair.ours)!.data));
     },
   );
 

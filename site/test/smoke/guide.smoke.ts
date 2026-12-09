@@ -107,6 +107,7 @@ const guides = [
   'custom-element',
   'dashboard',
   'from-recharts',
+  'from-chartjs',
 ];
 const chartless = new Set([
   'mantine',
