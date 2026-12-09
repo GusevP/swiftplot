@@ -83,7 +83,7 @@ export const recharts: Migration = {
         {
           theirs: '<Line type>',
           ours: ['curve'],
-          note: "`'monotone'` is `'smooth'`, `'step'` is `'step'`; the other d3 curves are not taken.",
+          note: "`'monotone'` is `'smooth'` and `'stepAfter'` is `'step'`; the other d3 curves are not taken.",
         },
         {
           theirs: '<Line dot>',
@@ -102,12 +102,12 @@ export const recharts: Migration = {
         {
           theirs: 'syncId',
           ours: ['pointer', 'onPointerChange'],
-          note: "Pass one chart's `onPointerChange` to the other's `pointer`.",
+          note: "Pass the value one chart's `onPointerChange` reports, `null` when the pointer leaves, on to the other's `pointer`.",
         },
         {
           theirs: '<Brush>',
-          ours: ['zoom', 'view'],
-          note: 'Zoom and pan on the plot itself, and `view` for the window shown; there is no strip under the chart.',
+          ours: ['brush', 'zoom', 'view'],
+          note: 'A drag on the plot itself marks out a range, reported to `onBrush`; `zoom` and `view` zoom and pan the plot. There is no strip under the chart.',
         },
         { theirs: '<ReferenceLine>', ours: ['rules'] },
         { theirs: '<ReferenceArea>', ours: ['zones'] },
@@ -128,9 +128,13 @@ export const recharts: Migration = {
         {
           theirs: '<Cell fill>',
           ours: ['color'],
-          note: 'A field of CSS colours, or `(row, index) => string`.',
+          note: 'A field of CSS colours, or `(row, index) => string`. Not with several y stacked, as in the stacked bars above: there `colors` sets the series, and a colour per row needs long-form data with one `y` and `series`.',
         },
-        { theirs: '<LabelList>', ours: ['text'] },
+        {
+          theirs: '<LabelList>',
+          ours: ['text'],
+          note: 'A stack gets one label, the net sum of its shown series, where Recharts labels each segment.',
+        },
       ],
     },
     {
@@ -146,7 +150,7 @@ export const recharts: Migration = {
     "Custom React components for shapes, dots, labels and the tooltip's `content`: swiftplot draws its marks on a canvas, and nodes of your own go over the chart with `onLayout`.",
     'SVG you can style with CSS or save as a file: swiftplot draws on a canvas and exports a PNG with `toBlob`.',
     'More than two y axes, or more than one x axis (`yAxisId`, `xAxisId`): swiftplot has `y` and `y2`.',
-    "The d3 curves other than straight, stepped and smooth, such as `'natural'`, `'basis'` or `'stepBefore'`.",
+    "The d3 curves other than straight, step-after and smooth, such as `'natural'`, `'basis'`, `'stepBefore'`, or `'step'`, which changes value halfway between points.",
     'A log or custom scale on x in an easy chart: the explicit API, `plot()`, has a log x axis.',
     'A `<Brush>` strip under the chart with a small copy of the series: swiftplot zooms and pans the plot itself.',
     'A line or an area laid on its side (`layout="vertical"`): only `barChart` takes `horizontal`.',
