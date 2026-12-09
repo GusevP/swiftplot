@@ -22479,6 +22479,22 @@ test('a hit line of 200,000 rows answers from its columns, reading the rows of o
   const hit = chart.hit(100, 100, 20)!;
   counting = false;
   expect(reads).toBeLessThan(n / 100);
+  const tail = internalsOf({
+    x: { domain: [0, n], label: '' },
+    marks: [
+      line({
+        x,
+        y: counted(i => (i < n / 4 ? [0.5, 0.6, 0.4, 0.55][Math.max(0, i - 49_996)]! : NaN)),
+        color: RED,
+        hit: nearestOnLine,
+      }),
+    ],
+  }).chart;
+  reads = 0;
+  counting = true;
+  const end = tail.hit(52, 100, 400)!;
+  counting = false;
+  expect([end.row, reads < n / 100]).toEqual([49_999, true]);
   expect(Math.abs(hit.row! / 1000 - 100)).toBeLessThanOrEqual(0.5);
   hover(el, 100, 100);
   expect(onHover.mock.lastCall![0]!.hit!.row).toBe(hit.row);

@@ -17,14 +17,14 @@ export const nearestOnLine: LineHit = (
   keep,
   src,
 ) => {
-  // The row of column k's first (0), lowest (1), highest (2) or last (3) value, the earlier on a tie: read from the
-  // column's own rows on a hit, so a line that is only drawn keeps no track of them.
-  const rowOf = (k: number, which: number) => {
+  // The first of column k's rows whose value is drawn at ey, or its last row.
+  const rowOf = (k: number, ey?: number) => {
     let at = c.start[k]!;
-    let best = oy - y[at]! * ky;
-    for (let i = at + 1; which && i < c.start[k + 1]!; i++) {
+    for (let i = at; i < c.start[k + 1]!; i++) {
       const v = oy - y[i]! * ky;
-      if (Number.isFinite(v) && (which > 2 || (which > 1 ? v > best : v < best))) [at, best] = [i, v];
+      if (!Number.isFinite(v)) break;
+      if (v === ey) return i;
+      if (ey === undefined) at = i;
     }
     return at;
   };
@@ -89,8 +89,7 @@ export const nearestOnLine: LineHit = (
       if (!end) return null;
       const [, ey, k] = end as [number, number, number];
       // A point is the earliest of the column's rows drawn there.
-      const j = [c.first, c.lo, c.hi].findIndex(v => v[k] === ey);
-      const at = rowOf(k, step || j < 0 ? 3 : j);
+      const at = rowOf(k, step || ![c.first, c.lo, c.hi].some(v => v[k] === ey) ? undefined : ey);
       return {
         x: x[at]!,
         y: y[at]!,
