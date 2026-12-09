@@ -1,16 +1,21 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 import { CHARTS, COMMIT, GENERATED, LIBRARIES, snippets } from '../scripts/migration-snippets.mjs';
+import type { ChartName } from '../src/examples/define';
 import { examples, unlisted } from '../src/examples/index';
 import { contents } from '../src/examples/tree';
+import { migrations } from '../src/migrations/index';
+import { prose } from '../src/migrations/prose';
 import type { MigrationChartId, Theirs } from '../src/migrations/types';
 import theirsJson from '../src/migrations/theirs.json';
+import { reference } from '../src/reference/index';
 
 const theirs: Theirs = theirsJson;
+const lookup = (id: string) => examples.get(id) ?? unlisted.find(e => e.id === id);
 
 describe('theirs.json', () => {
   test('is generated from the pinned chart-bench commit', () => {
@@ -40,7 +45,7 @@ describe('the swiftplot examples the pairs draw', () => {
     'migrate-%s is found as GuideExample finds it, and draws the rows of both snippets',
     async chart => {
       const id = `migrate-${chart}`;
-      const definition = examples.get(id) ?? unlisted.find(e => e.id === id);
+      const definition = lookup(id);
       expect(definition?.id).toBe(id);
       expect((await import(`../src/examples/${id}.ts`)).default).toBe(definition);
       const rows = contents(definition!.data) as Record<string, unknown>[];
@@ -163,5 +168,80 @@ describe('migration-snippets.mjs', () => {
     expect(out.status).toBe(1);
     expect(out.stderr).toContain(`migration-snippets: no chart-bench repository at ${dir}`);
     expect(readFileSync(new URL('../src/migrations/theirs.json', import.meta.url), 'utf8')).toBe(before);
+  });
+});
+
+describe('the migration data', () => {
+  const guides = new URL('../src/content/guides/', import.meta.url);
+  const mdx = (id: string) => readFileSync(new URL(`from-${id}.mdx`, guides), 'utf8');
+
+  test('a data file for every from-*.mdx page, and a page for every data file', () => {
+    const pages = readdirSync(guides)
+      .filter(f => /^from-.+\.mdx$/.test(f))
+      .map(f => f.slice('from-'.length, -'.mdx'.length));
+    expect(pages.toSorted()).toEqual(migrations.map(m => m.id).toSorted());
+  });
+
+  test.each(migrations)(
+    '$id: each chart has its own h2 and component on the page, and draws an example',
+    m => {
+      expect(m.charts.map(c => c.id).toSorted()).toEqual(CHARTS);
+      for (const chart of m.charts) {
+        expect(mdx(m.id)).toContain(
+          `\n## ${chart.title}\n\n<MigrationChart migration={${m.id}} chart="${chart.id}" />\n`,
+        );
+        expect(lookup(chart.ours)?.id, chart.ours).toBe(chart.ours);
+      }
+    },
+  );
+
+  /** A path the reference of the chart does not have: the whole path where its first segment has entries of its own, as the axes do, else the first segment. */
+  const unresolved = (chart: ChartName, paths: string[]) => {
+    const names = reference[chart].map(e => e.name);
+    return paths.filter(path => {
+      const head = path.split('.')[0]!;
+      return !names.includes(names.some(n => n.startsWith(`${head}.`)) ? path : head);
+    });
+  };
+
+  test.each(migrations)(
+    '$id: every swiftplot prop of the option table is in the reference of its chart',
+    m => {
+      for (const { chart, rows } of m.options)
+        expect(
+          unresolved(
+            chart,
+            rows.flatMap(row => row.ours || []),
+          ),
+          chart,
+        ).toEqual([]);
+    },
+  );
+
+  test.each(migrations)(
+    '$id: no empty mapping, a reason for every "not needed", and no stray backtick',
+    m => {
+      for (const { rows } of m.options)
+        for (const row of rows) {
+          expect(row.ours, row.theirs).not.toEqual([]);
+          if (row.ours === false) expect(row.note, row.theirs).toBeTruthy();
+        }
+      const texts = [m.intro, ...m.gaps, ...m.options.flatMap(o => o.rows.flatMap(r => r.note ?? []))];
+      for (const text of texts)
+        expect(
+          prose(text).filter(p => !p.code && p.text.includes('`')),
+          text,
+        ).toEqual([]);
+    },
+  );
+
+  test('a path resolves by its first segment, or whole where that segment has entries of its own', () => {
+    expect(unresolved('barChart', ['stack', 'yAxis.format', 'legend.toggle', 'xAxis'])).toEqual([]);
+    expect(unresolved('barChart', ['yAxis.scale', 'curve', 'nope.toggle', ''])).toEqual([
+      'yAxis.scale',
+      'curve',
+      'nope.toggle',
+      '',
+    ]);
   });
 });

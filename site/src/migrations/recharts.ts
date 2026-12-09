@@ -1,0 +1,157 @@
+import type { Migration } from './types';
+
+export const recharts: Migration = {
+  id: 'recharts',
+  name: 'Recharts',
+  intro:
+    "Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.",
+  charts: [
+    { id: 'line', title: 'A line chart with a tooltip and a legend', ours: 'migrate-line' },
+    { id: 'stacked-bar', title: 'Stacked bars', ours: 'migrate-stacked-bar' },
+    { id: 'area', title: 'An area over time', ours: 'migrate-area' },
+  ],
+  options: [
+    {
+      chart: 'lineChart',
+      rows: [
+        { theirs: '<LineChart data>', ours: ['data'], note: 'The same rows.' },
+        { theirs: '<XAxis dataKey>', ours: ['x'] },
+        { theirs: '<Line dataKey>', ours: ['y'], note: 'One field, or a list of them for several lines.' },
+        { theirs: '<Line name>', ours: ['y'], note: "`{ field: 'desktop', label: 'Desktop' }` in `y`." },
+        {
+          theirs: '<ResponsiveContainer>',
+          ours: false,
+          note: 'The chart follows its container when `width` and `height` are left out; a number fixes either.',
+        },
+        { theirs: '<LineChart width height>', ours: ['width', 'height'] },
+        { theirs: '<LineChart margin>', ours: ['margin'], note: 'A side left out is sized from its labels.' },
+        { theirs: '<Tooltip />', ours: ['tooltip'], note: 'On by default.' },
+        {
+          theirs: '<Tooltip formatter>',
+          ours: ['yAxis.format'],
+          note: 'The tooltip writes each value in the format of its axis.',
+        },
+        {
+          theirs: '<Tooltip labelFormatter>',
+          ours: ['locale'],
+          note: "Dates in the tooltip title are written in the chart's `locale`; a function of your own is not taken.",
+        },
+        {
+          theirs: '<Tooltip content>',
+          ours: null,
+          note: "The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own.",
+        },
+        {
+          theirs: '<Legend />',
+          ours: ['legend'],
+          note: 'On with two or more series; a click hides or shows one.',
+        },
+        { theirs: '<Legend onClick>', ours: ['hidden', 'onHiddenChange'] },
+        { theirs: '<Legend verticalAlign>', ours: null, note: 'The legend sits in rows above the plot.' },
+        {
+          theirs: '<CartesianGrid />',
+          ours: ['grid'],
+          note: "On by default with the horizontal lines; `'both'` adds the vertical ones.",
+        },
+        {
+          theirs: '<XAxis tickFormatter>',
+          ours: ['xAxis.format'],
+          note: 'On numbers and dates; dates are written as `Jan 5` already.',
+        },
+        {
+          theirs: '<YAxis tickFormatter>',
+          ours: ['yAxis.format'],
+          note: "A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`.",
+        },
+        {
+          theirs: '<YAxis domain>',
+          ours: ['yAxis.domain'],
+          note: "`[0, 'nice']` fixes one end and fits the other.",
+        },
+        { theirs: '<YAxis scale="log">', ours: ['yAxis.scale'] },
+        { theirs: '<XAxis angle>', ours: ['xAxis.rotate'] },
+        {
+          theirs: '<XAxis hide />',
+          ours: ['xAxis'],
+          note: '`xAxis: false`, and `yAxis: false` for the y axis.',
+        },
+        {
+          theirs: '<YAxis yAxisId orientation="right">',
+          ours: ['y2', 'y2Axis'],
+          note: 'The fields in `y2` go on a second axis on the right.',
+        },
+        {
+          theirs: '<Line type>',
+          ours: ['curve'],
+          note: "`'monotone'` is `'smooth'`, `'step'` is `'step'`; the other d3 curves are not taken.",
+        },
+        {
+          theirs: '<Line dot>',
+          ours: ['points'],
+          note: 'Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`.',
+        },
+        { theirs: '<Line connectNulls>', ours: ['join'] },
+        { theirs: '<Line strokeWidth>', ours: ['lineWidth'] },
+        { theirs: '<Line strokeDasharray>', ours: ['dash'] },
+        {
+          theirs: '<Line stroke>',
+          ours: ['colors'],
+          note: 'A list in the order of the series, or an object by series name.',
+        },
+        { theirs: 'isAnimationActive', ours: ['animate'] },
+        {
+          theirs: 'syncId',
+          ours: ['pointer', 'onPointerChange'],
+          note: "Pass one chart's `onPointerChange` to the other's `pointer`.",
+        },
+        {
+          theirs: '<Brush>',
+          ours: ['zoom', 'view'],
+          note: 'Zoom and pan on the plot itself, and `view` for the window shown; there is no strip under the chart.',
+        },
+        { theirs: '<ReferenceLine>', ours: ['rules'] },
+        { theirs: '<ReferenceArea>', ours: ['zones'] },
+        { theirs: '<LineChart onClick>', ours: ['onClick'] },
+      ],
+    },
+    {
+      chart: 'barChart',
+      rows: [
+        {
+          theirs: '<Bar stackId>',
+          ours: ['stack', 'group'],
+          note: '`stack: true` stacks every series; `group` stands several stacks side by side, as different `stackId`s do.',
+        },
+        { theirs: '<BarChart layout="vertical">', ours: ['horizontal'] },
+        { theirs: '<Bar maxBarSize>', ours: ['maxBarWidth'] },
+        { theirs: '<Bar fill>', ours: ['colors'] },
+        {
+          theirs: '<Cell fill>',
+          ours: ['color'],
+          note: 'A field of CSS colours, or `(row, index) => string`.',
+        },
+        { theirs: '<LabelList>', ours: ['text'] },
+      ],
+    },
+    {
+      chart: 'areaChart',
+      rows: [
+        { theirs: '<Area stackId>', ours: ['stack'], note: 'Stacks every series of an axis.' },
+        { theirs: '<Area type>', ours: ['curve'] },
+        { theirs: '<Area stroke fill>', ours: ['colors'], note: 'One colour per series.' },
+      ],
+    },
+  ],
+  gaps: [
+    "Custom React components for shapes, dots, labels and the tooltip's `content`: swiftplot draws its marks on a canvas, and nodes of your own go over the chart with `onLayout`.",
+    'SVG you can style with CSS or save as a file: swiftplot draws on a canvas and exports a PNG with `toBlob`.',
+    'More than two y axes, or more than one x axis (`yAxisId`, `xAxisId`): swiftplot has `y` and `y2`.',
+    "The d3 curves other than straight, stepped and smooth, such as `'natural'`, `'basis'` or `'stepBefore'`.",
+    'A log or custom scale on x in an easy chart: the explicit API, `plot()`, has a log x axis.',
+    'A `<Brush>` strip under the chart with a small copy of the series: swiftplot zooms and pans the plot itself.',
+    'A line or an area laid on its side (`layout="vertical"`): only `barChart` takes `horizontal`.',
+    'Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.',
+    '`<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.',
+    'A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.',
+  ],
+};

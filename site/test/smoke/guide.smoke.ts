@@ -61,6 +61,7 @@ test('a recipe guide shows its own install line under every framework, in the pa
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   for (const [id, packages] of [
+    ['from-recharts', 'swiftplot @swiftplot/react'],
     ['mantine', 'swiftplot @swiftplot/react'],
     ['chakra', 'swiftplot @swiftplot/react'],
     ['json-render', 'swiftplot @swiftplot/react @json-render/core @json-render/react zod'],
@@ -105,6 +106,7 @@ const guides = [
   'export',
   'custom-element',
   'dashboard',
+  'from-recharts',
 ];
 const chartless = new Set([
   'mantine',
