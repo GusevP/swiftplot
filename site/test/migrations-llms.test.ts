@@ -52,6 +52,12 @@ test('llmsSection writes "not yet", "not needed", an empty note and an escaped p
   expect(text.endsWith('- g\n')).toBe(true);
 });
 
+test('every json fence in llmsSection parses, and holds the first two rows', () => {
+  const fences = [...llmsSection(migrations).matchAll(/```json\n([\s\S]*?)\n```/g)].map(m => m[1]);
+  expect(fences.length).toBe(migrations.reduce((n, m) => n + m.charts.length, 0));
+  for (const body of fences) expect(JSON.parse(body)).toHaveLength(2);
+});
+
 test('llmsSection writes plain JavaScript and the reshape for Chart.js, and refuses an id that is no example', () => {
   const chartjs = migrations.find(m => m.id === 'chartjs')!;
   const text = llmsSection([chartjs]);

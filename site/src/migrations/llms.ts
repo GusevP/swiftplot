@@ -39,8 +39,8 @@ function library(m: Migration): string {
       fence(extension, theirCode),
       'swiftplot:',
       fence(framework === 'react' ? 'tsx' : 'js', text(shown)),
-      `\`${definition.data.file}\` holds the same rows, starting:`,
-      fence('json', `[\n  ${rows.join(',\n  ')},\n  ...\n]`),
+      `\`${definition.data.file}\` holds the same rows; its first two:`,
+      fence('json', `[\n  ${rows.join(',\n  ')}\n]`),
       ...(pair.reshape
         ? [`The lines that turn the ${m.name} data into those rows:`, fence('js', pair.reshape)]
         : []),
@@ -70,7 +70,7 @@ function library(m: Migration): string {
 export const llmsSection = (migrations: readonly Migration[]): string =>
   [
     HEADING,
-    "Port one chart at a time: find the pair below closest to it, map each prop through the table under it, and check what swiftplot does not do before promising a feature. The other library's code and the left column of each table are what you replace: none of it is a swiftplot prop. The swiftplot code leaves `colors` out, so the chart takes the default palette.",
+    "Port one chart at a time: find the pair below closest to it, map each prop through the table under it, and check what swiftplot does not do before promising a feature. The other library's code and the left column of each table are what you replace: take the swiftplot spelling from the right column, even where a name is the same, and read the note for how the behaviour differs. The swiftplot code leaves `colors` out, so the chart takes the default palette.",
     ...migrations.map(library),
   ].join('\n\n') + '\n';
 
