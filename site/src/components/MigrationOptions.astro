@@ -1,0 +1,39 @@
+---
+import type { Migration } from '../migrations/types';
+import Prose from './Prose.astro';
+
+interface Props {
+  migration: Migration;
+}
+
+const { migration } = Astro.props;
+const headers = [migration.name, 'swiftplot', 'Note'] as const;
+---
+
+{
+  migration.options.map(group => (
+    <table class="props stack options">
+      {migration.options.length > 1 && (
+        <caption>
+          <code>{group.chart}</code>
+        </caption>
+      )}
+      <thead><tr>{headers.map(h => <th>{h}</th>)}</tr></thead>
+      <tbody>
+        {group.rows.map(row => (
+          <tr>
+            <td><code>{row.theirs}</code></td>
+            <td data-label={headers[1]}>
+              {row.ours === null
+                ? 'not yet'
+                : row.ours === false
+                  ? 'not needed'
+                  : row.ours.map((path, i) => [i > 0 && ', ', <code>{path}</code>])}
+            </td>
+            <td data-label={row.note ? headers[2] : undefined}>{row.note && <Prose text={row.note} />}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ))
+}

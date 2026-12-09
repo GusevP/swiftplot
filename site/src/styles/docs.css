@@ -282,6 +282,22 @@
 .whole {
   white-space: nowrap;
 }
+.options td:nth-child(3) {
+  white-space: normal;
+}
+.options caption {
+  text-align: left;
+  padding-bottom: 0.4rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0 24px;
+  align-items: start;
+}
+.pair > * {
+  min-width: 0;
+}
 .props .shape {
   margin-right: 0.4rem;
   font-size: var(--step-small);

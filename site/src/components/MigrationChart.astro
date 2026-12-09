@@ -1,0 +1,31 @@
+---
+import { tokenize } from '../codegen/tokens';
+import theirsJson from '../migrations/theirs.json';
+import type { Migration, MigrationChartId, Theirs } from '../migrations/types';
+import Code from './Code.astro';
+import GuideExample from './GuideExample.astro';
+
+interface Props {
+  migration: Migration;
+  chart: MigrationChartId;
+}
+
+const { migration, chart } = Astro.props;
+const theirs: Theirs = theirsJson;
+const pair = migration.charts.find(c => c.id === chart);
+if (!pair) throw new Error(`the ${migration.name} migration has no "${chart}" chart`);
+const library = theirs.libraries[migration.id];
+const { path, code } = library.charts[chart];
+---
+
+<div class="pair">
+  <div>
+    <Code label={`${migration.name} ${library.version}`} tokens={tokenize(code)} />
+    <p>
+      <a href={`https://github.com/gusevp/chart-bench/blob/${theirs.commit}/${path}`}>{path.split('/').pop()}</a> in
+      chart-bench, where it is type-checked and drawn.
+    </p>
+  </div>
+  <GuideExample id={pair.ours} />
+</div>
+{pair.reshape && <Code label="Reshaping the data" tokens={tokenize(pair.reshape)} />}
