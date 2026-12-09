@@ -207,8 +207,6 @@ export function inRing(
 /** How far round the clock from twelve the point (dx, dy) from the centre is, from 0 up to 1. */
 export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN / 4) / TURN) % 1) + 1) % 1;
 
-export type Rows = [Int32Array, Int32Array, Int32Array, Int32Array];
-
 /**
  * One min, max and last y per device-pixel column. x must be ascending.
  * `first` (each column's first y) and `at` (its exact x) are kept only with `straight`;
@@ -216,8 +214,8 @@ export type Rows = [Int32Array, Int32Array, Int32Array, Int32Array];
  * A y that is not finite once projected, or a value of `also` at the same row that is not, ends a
  * run: `runs` holds each run's first column, the column after its last and how many values it
  * kept, and a pixel column a run ends in is split. A run also ends after a row in `cuts`, and is
- * marked as following one when nothing else broke it since. Given `rows`, it writes each column's rows of its first,
- * lo, hi and last value there, the earlier on a tie.
+ * marked as following one when nothing else broke it since. `start` holds each column's first row, and the row
+ * after the last column's.
  */
 export function columns(
   x: Col,
@@ -230,10 +228,10 @@ export function columns(
   also?: Col,
   [from, to] = [0, x.length],
   cuts?: Set<number>,
-  rows?: Rows,
 ) {
   const n = to - from;
   const col = new Int32Array(n);
+  const start = new Int32Array(n + 1);
   const lo = new Float64Array(n);
   const hi = new Float64Array(n);
   const last = new Float64Array(n);
@@ -260,21 +258,16 @@ export function columns(
       run[1] = k + 1;
       cut = false;
       col[k] = c;
+      start[k] = i;
       at[k] = p;
       first[k] = lo[k] = hi[k] = v;
-      rows?.forEach(r => (r[k] = i));
-    } else if (v < lo[k]!) {
-      lo[k] = v;
-      if (rows) rows[1][k] = i;
-    } else if (v > hi[k]!) {
-      hi[k] = v;
-      if (rows) rows[2][k] = i;
-    }
+    } else if (v < lo[k]!) lo[k] = v;
+    else if (v > hi[k]!) hi[k] = v;
     last[k] = v;
-    if (rows) rows[3][k] = i;
     if (cuts?.has(i)) cut = bridged = true;
   }
-  return { n: k + 1, col, lo, hi, last, first, at, runs };
+  start[k + 1] = to;
+  return { n: k + 1, col, start, lo, hi, last, first, at, runs };
 }
 
 /** Runs of columns() put together where each follows a cut, for `join` to draw as one. */

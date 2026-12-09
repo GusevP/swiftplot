@@ -22452,7 +22452,7 @@ test('a line answers alike on a reversed x and a log y, and gives each row its p
   expect([plain.hit(30, 100, 20), plain.row(lastMark(plain), 0)]).toEqual([null, null]);
 });
 
-test('a hit line of 200,000 rows answers from its columns, reading two rows of its data', () => {
+test('a hit line of 200,000 rows answers from its columns, reading the rows of one column of its data', () => {
   const n = 200_000;
   let reads = 0;
   let counting = false;
@@ -22478,7 +22478,23 @@ test('a hit line of 200,000 rows answers from its columns, reading two rows of i
   counting = true;
   const hit = chart.hit(100, 100, 20)!;
   counting = false;
-  expect(reads).toBeLessThan(16);
+  expect(reads).toBeLessThan(n / 100);
+  const tail = internalsOf({
+    x: { domain: [0, n], label: '' },
+    marks: [
+      line({
+        x,
+        y: counted(i => (i < n / 4 ? [0.5, 0.6, 0.4, 0.55][Math.max(0, i - 49_996)]! : NaN)),
+        color: RED,
+        hit: nearestOnLine,
+      }),
+    ],
+  }).chart;
+  reads = 0;
+  counting = true;
+  const end = tail.hit(52, 100, 400)!;
+  counting = false;
+  expect([end.row, reads < n / 100]).toEqual([49_999, true]);
   expect(Math.abs(hit.row! / 1000 - 100)).toBeLessThanOrEqual(0.5);
   hover(el, 100, 100);
   expect(onHover.mock.lastCall![0]!.hit!.row).toBe(hit.row);

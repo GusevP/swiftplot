@@ -2,7 +2,7 @@ import type { Col, Mark, Prepared, View } from '../types.js';
 import type { Blend } from '../paint.js';
 import type { Dash } from './dashed.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, span } from './common.js';
-import type { Common, Curve, Rows } from './common.js';
+import type { Common, Curve } from './common.js';
 import { Path } from '../blank.js';
 
 /** A line through points in ascending x; a y that is not finite leaves a gap unless `join` is set. */
@@ -48,26 +48,21 @@ export type Pen = Pick<Path2D, 'bezierCurveTo'> & {
 };
 
 /**
- * What lets a line answer the pointer: `nearestOnLine` from 'swiftplot'. Given how many rows the line reads, it gives
- * the arrays columns() writes each column's rows to, and what makes the line's `hit` and `row` from them.
+ * What lets a line answer the pointer: `nearestOnLine` from 'swiftplot'. Given the columns the line draws, it makes
+ * the line's `hit` and `row`.
  */
 export type LineHit = (
-  n: number,
-) => [
-  rows: Rows,
-  answer: (
-    view: View,
-    c: Columns,
-    cx: Float64Array | Int32Array,
-    trace: (pen: Pen, run: Columns['runs'][number], on: boolean, from: number, to: number) => void,
-    step: boolean,
-    width: number,
-    x: Col,
-    y: Col,
-    keep: number[] | undefined,
-    src: { x: Col; y: Col },
-  ) => Pick<Prepared, 'hit' | 'row'>,
-];
+  view: View,
+  c: Columns,
+  cx: Float64Array | Int32Array,
+  trace: (pen: Pen, run: Columns['runs'][number], on: boolean, from: number, to: number) => void,
+  step: boolean,
+  width: number,
+  x: Col,
+  y: Col,
+  keep: number[] | undefined,
+  src: { x: Col; y: Col },
+) => Pick<Prepared, 'hit' | 'row'>;
 
 export function line(o: LineOptions): Mark {
   const { color, curve = 'linear', width = 1.5, alpha = 1 } = o;
@@ -94,8 +89,7 @@ export function line(o: LineOptions): Mark {
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height } = view;
       const rows = span(x, ox, kx, left - width * dpr, left + wide + width * dpr, bend ? 2 : 1);
-      const track = o.hit ? o.hit(rows[1] - rows[0]) : undefined;
-      const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts, track?.[0]);
+      const c = columns(x, y, ox, kx, oy, ky, !step || o.join, undefined, rows, cuts);
       const cx = step ? c.col : c.at;
       const trace = (path: Pen, [a, b, kept]: (typeof c.runs)[number], on = false, from = 0, to = b) => {
         const go = on && a > from ? 'lineTo' : 'moveTo';
@@ -139,7 +133,7 @@ export function line(o: LineOptions): Mark {
         shade = painted(o.fill, [left, high, left + wide, floor]);
       }
       const dashes = o.dash?.stroke(view, path);
-      const answers = track?.[1](view, c, cx, trace, step, width, x, y, keep, o);
+      const answers = o.hit ? o.hit(view, c, cx, trace, step, width, x, y, keep, o) : undefined;
       return {
         paint(a) {
           ctx.globalAlpha = alpha * a;
