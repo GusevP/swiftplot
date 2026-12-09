@@ -1186,7 +1186,7 @@ On `lineChart`:
 | --- | --- | --- |
 | `<LineChart data>` | `data` | The same rows. |
 | `<XAxis dataKey>` | `x` |  |
-| `<Line dataKey>` | `y` | One field, or a list of them for several lines. A path such as `'sales.eu'`, here or in `<XAxis dataKey>`, is a function, `(row) => row.sales.eu`: a string names one field of the row. |
+| `<Line dataKey>` | `y` | One field, or a list of them for several lines. A path such as `'sales.eu'` is a function, as a string names one field of the row: in `y`, `{ field: (row) => row.sales?.eu, label: 'sales.eu' }` keeps the name Recharts shows; in `x`, the function alone. `?.` leaves a row without `sales` a gap, as Recharts does. |
 | `<Line name>` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
 | `<ResponsiveContainer>` | not needed | The chart follows its container when `width` and `height` are left out; a number fixes either. |
 | `<LineChart width height>` | `width`, `height` |  |
@@ -1502,7 +1502,7 @@ On `lineChart`:
 | `data.labels` | `x` | A field of each row, after the reshape below each pair. |
 | `datasets[].data` | `data`, `y` | The rows go in `data`; `y` names the field of each series, a list of them for several lines. |
 | `datasets[].label` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
-| `parsing` | `x`, `y` | Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A nested key such as `'metrics.sales'` is a function, `(row) => row.metrics.sales`: a string names one field of the row. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws. |
+| `parsing` | `x`, `y` | Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A nested key such as `'metrics.sales'` is a function, as a string names one field of the row: in `y`, `{ field: (row) => row.metrics?.sales, label: 'Sales' }` with the dataset's label; in `x`, the function alone. `?.` leaves a row without `metrics` a gap, as Chart.js does. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws. |
 | `datasets[].borderColor` | `colors` | A list in the order of the series, or an object by series name. |
 | `datasets[].backgroundColor` | `colors`, `fill` | A line's points and fill take its colour; `fill` also takes a gradient, `{ from, to, toward: 'down' }`, whose stops are CSS colours or opacities of the line's. |
 | `datasets[].borderWidth` | `lineWidth` |  |

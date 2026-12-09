@@ -59,7 +59,7 @@ export const chartjs: Migration = {
         {
           theirs: 'parsing',
           ours: ['x', 'y'],
-          note: "Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A nested key such as `'metrics.sales'` is a function, `(row) => row.metrics.sales`: a string names one field of the row. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws.",
+          note: "Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A nested key such as `'metrics.sales'` is a function, as a string names one field of the row: in `y`, `{ field: (row) => row.metrics?.sales, label: 'Sales' }` with the dataset's label; in `x`, the function alone. `?.` leaves a row without `metrics` a gap, as Chart.js does. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws.",
         },
         {
           theirs: 'datasets[].borderColor',

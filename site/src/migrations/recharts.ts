@@ -19,7 +19,7 @@ export const recharts: Migration = {
         {
           theirs: '<Line dataKey>',
           ours: ['y'],
-          note: "One field, or a list of them for several lines. A path such as `'sales.eu'`, here or in `<XAxis dataKey>`, is a function, `(row) => row.sales.eu`: a string names one field of the row.",
+          note: "One field, or a list of them for several lines. A path such as `'sales.eu'` is a function, as a string names one field of the row: in `y`, `{ field: (row) => row.sales?.eu, label: 'sales.eu' }` keeps the name Recharts shows; in `x`, the function alone. `?.` leaves a row without `sales` a gap, as Recharts does.",
         },
         { theirs: '<Line name>', ours: ['y'], note: "`{ field: 'desktop', label: 'Desktop' }` in `y`." },
         {

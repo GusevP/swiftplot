@@ -307,8 +307,12 @@ describe('what a literal port must be told', () => {
     expect(row('chartjs', 'lineChart', 'scales.x.time.unit').note).toContain(
       "leave it out for `'week'` and `'quarter'`",
     );
-    expect(row('chartjs', 'lineChart', 'parsing').note).toContain('(row) => row.metrics.sales');
-    expect(row('recharts', 'lineChart', '<Line dataKey>').note).toContain('(row) => row.sales.eu');
+    expect(row('chartjs', 'lineChart', 'parsing').note).toContain(
+      "{ field: (row) => row.metrics?.sales, label: 'Sales' }",
+    );
+    expect(row('recharts', 'lineChart', '<Line dataKey>').note).toContain(
+      "{ field: (row) => row.sales?.eu, label: 'sales.eu' }",
+    );
   });
 
   test('per-series styles are a gap of the easy charts only, with plot() named', () => {
