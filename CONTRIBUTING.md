@@ -37,7 +37,7 @@ The site is the Astro project in `site/`. `pnpm --filter swiftplot-site dev` ser
 
 The hooks to compose through, beside `Axis.scale`: on a mark, `Mark.reach` (`{ edges, solve }`, the margin solver dots bring), `Prepared.annotate` (the writer of labels and rule lines), `Mark.gl.webgl` (the WebGL layer's choice, passes and loss) and `Mark.arrange.arranger` (stacking and dodging); on a feature, `Internals.onReport(report, phase)`, `Internals.laid()` and `Internals.origin(mark)`, which `onLayout()` and `onHover()` use; on a value, a `curve` with `trace` and `sample` (`monotoneX`), a `dash` with `stroke` (`dashed()`), a `hit` that is a `LineHit` (`nearestOnLine`), a `fill` or `stroke` with `paint` (`gradient()`) and a `y2.align` with `check`, `scale` and `fit` (`sharedZero`). A stepped axis is `ticked(axis, { step })`, an `Axis.scale`.
 
-The budget is `site/scripts/size/budget.json`. `pnpm size` fails when `plot-line` measures more than it, naming both numbers, and lowers the file when it measures less: commit the lowered file, or CI fails on the diff. CI also fails when the commit's budget is higher than its base's (the pull request's base, the previous `main` on a push, `main` on a run by hand). Only the owner raises the number, by merging over that red step.
+The budget is `site/scripts/size/budget.json`. `pnpm size` fails when `plot-line` measures more than it, naming both numbers, and lowers the file when it measures less: commit the lowered file, or CI fails on the diff. Only the owner raises the number: the raise is a change to `budget.json` in the same commit, named in the changelog.
 
 ## Releasing
 
