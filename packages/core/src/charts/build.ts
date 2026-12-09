@@ -10,10 +10,10 @@ import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { stepless, ticked, tickedAs } from '../scales/ticked.js';
-import { time, type TimeAxis, type TimeOptions } from '../scales/time.js';
+import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
-import { systemZone, zoneFrom } from '../zone.js';
+import { zoneFrom } from '../zone.js';
 import {
   create,
   PASSED,
@@ -25,7 +25,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { source, type Data, type Source, type Zone } from './source.js';
+import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
   Axes,
@@ -193,15 +193,12 @@ const withAxes =
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
       stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
       const zone =
-        'utc' in a
-          ? ((a as TimeAxis).timeZone ?? ((a as TimeAxis).utc ? 'UTC' : false))
-          : k === 'xAxis' && b.openX
-            ? zoneOfX(name, shown.xAxis as XAxisProps | undefined)
-            : undefined;
+        zoneOfAxis(a) ??
+        (k === 'xAxis' && b.openX ? zoneOfX(name, shown.xAxis as XAxisProps | undefined) : undefined);
       const values =
         zone === undefined || !Array.isArray(list)
           ? list
-          : list.map(v => (typeof v === 'number' ? v : dateIn(v, zone)));
+          : list.map(v => (typeof v === 'number' ? v : dateIn(v, zone, context.local)));
       options[at] = tickedAs(`${name}: ${k}.ticks`, a, values as number[]);
     }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
@@ -258,14 +255,16 @@ export const zoneOfX = (name: string, a: XAxisProps | undefined, bars = false): 
   return zone === true ? 'UTC' : zone;
 };
 
-/** A memo key for a zone: the system's zone, read through Date, is not the same formatter as its name. */
-export const zoneKey = (zone: string | false): string => (zone === false ? `${systemZone()} local` : zone);
+/** A memo key for a zone: the system's zone, read through Date, is not the same formatter as its name, and moves. */
+export const zoneKey = (zone: string | false, moves: Context['zoneMoves']) => (zone === false ? moves : zone);
 
 export const inZone = (zone: string | false): Zone => (zone === false ? { utc: false } : { timeZone: zone });
 
 /** One x value as its column would read it in the zone: a date, as a Date, ms or ISO text, in ms; NaN for other text. */
-export const dateIn = (v: XValue, zone: string | false): number => {
-  const c = source([{ v }]).column('v', inZone(zone));
+export const dateIn = (v: XValue, zone: string | false, local?: () => void): number => {
+  const wall = typeof v === 'string' && wallTime(v);
+  if (zone === false && wall) local?.();
+  const c = source([{ v }]).column('v', inZone(wall ? zone : 'UTC'));
   return c.kind === 'text' ? Number.NaN : c.values[0]!;
 };
 

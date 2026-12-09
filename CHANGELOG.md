@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- A chart measured at zero width or height, its element removed from the page or under `display: none`, lays out once at mount for its first view and then does no layout until it has a size again, when it lays out as before; it laid itself out at zero size on every resize and `update()`. A width or height given to the chart is its size, measured or not. Its scales still follow each `update()`, so `view()`, `domain()`, `fit()` and `onViewChange` answer as before, and a mark given while it has no size meets the layout's checks, such as `Mark.reach gives { edges, solve }`, when the size returns, not in that `update()`. On a 100,000-point `scatterChart` whose element is removed, the margins' work under the resize observer is gone: `hull` took 59.4 to 63.8 ms, `edges` 39.6 to 43.3 and `hullOf` 8.3 to 9.8 in two runs, CPU slowed 4×, and none of the three is sampled under the observer now.
+- The easy charts read the system time zone only where x holds dates shown in local time, where every build and `update()` of every chart read it, a pie's included; `utc: false` on text reads nothing, and on numbers reads it only for a date string without an offset, such as `dashFrom: '2026-01-01'`, a zone's end or a tick, which is placed in local time. A chart in local time still builds again when the system zone moves. On `pieChart` with 6 slices and `barChart` with 12 bars, the 5.3 to 8.9 ms the first draw, or twenty draws after it, spent reading the zone is gone, CPU slowed 4×.
+- A mount reads `document.fonts` only after the chart measured a text width: a chart of plain numbers, whose widths are estimated, reads nothing from mount through its first frame. After a change of font it is read as before. The read took 0.04 to 0.98 ms of a page's first chart, CPU slowed 4×.
+- `y2: { align: sharedZero }` with a linear y or y2 ticked at a list throws `y2.align sharedZero does not apply with a tick list on y` (`y2`), where it said `needs a linear y, not log(), time() or band()`.
+- CI holds `plot-line` at 14,144 B, where 0.13.0 held it at 14,110: +12 B to skip the layout of a chart with no size and +27 B to keep such a chart's given side margins current, raises the owner approved as correctness fixes, −4 B for the later read of `document.fonts` and −1 B for a shorter read of those margins.
+
+### Fixed
+
+- A radius in `dots()` that is not a number, infinite or missing no longer makes the margins read every dot on both axes: the dots far from an edge are passed over as with finite radii, and the margins do not change. On 100,000 dots whose radii are all missing, the margin solver of a `plot()` call took 17.6 ms and takes 0.9, CPU slowed 4×. The speed page's `plotDots, 100,000` case, which passes `r: 2`, a number where `r` takes a column, so that every radius is missing, draws again in 51.0 ms, against 47.0 on 0.7.0 (1.09×).
+- The dots' margins skip their loop over the dots when none can reach past the margins the axes leave, and the margin solver skips its marks' edges when no mark gives one; the margins do not change. `plot()` with 100,000 dots and a column of radii first draws in 67.0 ms, where it took 72.1 (0.7.0: 63.1), and a `scatterChart` of 500 dots draws again in 7.3 ms, where it took 8.3; CPU slowed 4×, unminified bundles.
+
 ## 0.13.0 - 2026-12-08
 
 ### Behaviour that changes

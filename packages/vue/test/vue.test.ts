@@ -2293,6 +2293,103 @@ test('@hover taken away and given back reports what a resting pointer is over at
   }
 });
 
+const half = rows(() => 0.5);
+/** A ScatterChart whose own props the returned ref replaces. */
+const scattered = (first: object = {}) => {
+  const own = shallowRef<object>(first);
+  const r = mount(ScatterChart, () => ({ data: half, ...size, ...look, onError() {}, ...own.value }));
+  return { r, own };
+};
+const cursorOf = (el: HTMLElement) => (el.firstElementChild as HTMLElement).style.cursor;
+const broken = {
+  xAxis: {
+    format: () => {
+      throw new Error('boom');
+    },
+  },
+};
+
+test('@click given and taken away sets the cursor under a resting pointer at once, each time', async () => {
+  const { r, own } = scattered();
+  await point(r.el, 103, 52);
+  expect(cursorOf(r.el)).toBe('');
+  for (const given of [true, false, true, false]) {
+    own.value = given ? { onClick() {} } : {};
+    await nextTick();
+    expect(cursorOf(r.el)).toBe(given ? 'pointer' : '');
+  }
+});
+
+test('callbacks given in an update that makes the chart again report the new chart, and taken in one are not called', async () => {
+  const { onLayout, onHover, onClick } = spies();
+  const { r, own } = scattered();
+  const canvas = canvasOf(r.el);
+  own.value = { zoom: true, yAxis: { domain: [0, 2] }, onLayout, onHover, onClick };
+  await nextTick();
+  expect(canvasOf(r.el)).not.toBe(canvas);
+  expect(onLayout).toHaveBeenCalledOnce();
+  expect(onLayout.mock.lastCall![0].y.domain).toEqual([0, 2]);
+  await point(r.el, 100, 75);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ row: 5 });
+  expect(cursorOf(r.el)).toBe('pointer');
+  click(r.el, 100, 75);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 5 });
+
+  const counts = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  const zoomed = canvasOf(r.el);
+  own.value = {};
+  await nextTick();
+  expect(canvasOf(r.el)).not.toBe(zoomed);
+  await point(r.el, 100, 50);
+  expect(cursorOf(r.el)).toBe('');
+  click(r.el, 100, 50);
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(counts);
+});
+
+test('callbacks given in an update that fails reach the restored chart at once, and taken in one leave it', async () => {
+  const { onLayout, onHover, onClick } = spies();
+  const onError = vi.fn();
+  const { r, own } = scattered({ onError });
+  const canvas = canvasOf(r.el);
+  own.value = { ...broken, onError, onLayout, onHover, onClick };
+  await nextTick();
+  expect(onError).toHaveBeenCalledOnce();
+  expect(canvasOf(r.el)).not.toBe(canvas);
+  expect(onLayout).toHaveBeenCalledOnce();
+  await point(r.el, 100, 50);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ row: 5 });
+  expect(cursorOf(r.el)).toBe('pointer');
+  click(r.el, 100, 50);
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 5 });
+
+  const counts = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  own.value = { ...broken, onError };
+  await nextTick();
+  expect(cursorOf(r.el)).toBe('');
+  await point(r.el, 100, 52);
+  click(r.el, 100, 52);
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(counts);
+
+  own.value = { onError, onLayout, onHover, onClick };
+  await nextTick();
+  expect(onLayout).toHaveBeenCalledTimes(counts[0]! + 1);
+  expect(onHover).toHaveBeenCalledTimes(counts[1]! + 1);
+  expect(onHover.mock.lastCall![0]).toMatchObject({ px: 100, py: 52, hit: { row: 5 } });
+  expect(cursorOf(r.el)).toBe('pointer');
+  expect(onError).toHaveBeenCalledOnce();
+
+  const kept = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  const restored = canvasOf(r.el);
+  own.value = { xAxis: { ...broken.xAxis }, onError };
+  await nextTick();
+  expect(onError).toHaveBeenCalledTimes(2);
+  expect(canvasOf(r.el)).not.toBe(restored);
+  expect(cursorOf(r.el)).toBe('');
+  await point(r.el, 100, 50);
+  click(r.el, 100, 50);
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(kept);
+});
+
 test('@layout and @hover fire while bound, with a slot and without one', async () => {
   const marks = dot();
   for (const slots of [undefined, { default: marked }]) {

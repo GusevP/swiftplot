@@ -54,6 +54,17 @@ import { errors } from './errors.js';
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
 const SIZE = { width: 300, height: 200 };
+
+const contextMock = () => {
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
+  const mock: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+    apply: () => mock,
+    construct: () => mock,
+    set: () => true,
+  });
+  return mock;
+};
 const ramp = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i, a: i / (n - 1), b: 1 - i / n }));
 const fruit = () => [
   { name: 'apples', visits: 3 },
@@ -360,15 +371,8 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
-      const mock: any = new Proxy(function () {}, {
-        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
-        apply: () => mock,
-        construct: () => mock,
-        set: () => true,
-      });
       vi.stubGlobal('CanvasRenderingContext2D', class {});
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
     },
   ],
 ] as const)(
@@ -651,21 +655,87 @@ test('without a canvas, a host sized by its inline style takes that size', () =>
 });
 
 test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
-  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
-  const mock: any = new Proxy(function () {}, {
-    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
-    apply: () => mock,
-    construct: () => mock,
-    set: () => true,
-  });
   vi.stubGlobal('CanvasRenderingContext2D', class {});
-  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
   const onLayout = vi.fn();
   lineChart(el, { data: ramp(5), x: 'x', y: ['a'], animate: false, onLayout });
   expect(get).toHaveBeenCalledWith('2d');
   expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
+});
+
+const counted = () => {
+  const k = dots({ x: [0, 5, 10], y: [0, 0.5, 1], r: [4, 4, 4], color: 'red' });
+  const seen = { reach: 0 };
+  return { seen, mark: { ...k, reach: (x, y) => (seen.reach++, k.reach!(x, y)) } satisfies typeof k };
+};
+const AXES = {
+  x: { domain: [0, 10] as [number, number], label: '' },
+  y: { domain: [0, 1] as [number, number], label: '' },
+};
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    },
+  ],
+] as const)(
+  'with %s, a host styled to no width, no height or neither lays nothing out, and lays out at its size again',
+  (_, given) => {
+    given();
+    for (const css of ['width:0;height:200px', 'width:300px;height:0', 'width:0;height:0']) {
+      const el = host();
+      el.style.cssText = 'width:300px;height:200px';
+      const { seen, mark } = counted();
+      const onLayout = vi.fn();
+      const c = plot(el, { ...AXES, marks: [mark], use: [onLayoutOf(onLayout)] });
+      const root = el.firstElementChild as HTMLElement;
+      expect(onLayout.mock.lastCall![0], css).toMatchObject(SIZE);
+      el.style.cssText = css;
+      const reached = seen.reach;
+      c.update({});
+      c.update({ marks: [counted().mark] });
+      expect(seen.reach, css).toBe(reached);
+      expect(root.style.visibility, css).toBe('hidden');
+      el.style.cssText = 'width:300px;height:200px';
+      onLayout.mockClear();
+      c.update({});
+      expect(root.style.visibility, css).toBe('');
+      expect(onLayout, css).toHaveBeenCalledTimes(1);
+      expect(onLayout.mock.lastCall![0], css).toMatchObject(SIZE);
+    }
+  },
+);
+
+test('a host with no inline size lays out once at mount, hidden, and at its size once it has one', () => {
+  const el = host();
+  const { seen, mark } = counted();
+  const onLayout = vi.fn();
+  const c = plot(el, { ...AXES, marks: [mark], use: [onLayoutOf(onLayout)] });
+  expect(seen.reach).toBeGreaterThan(0);
+  expect((el.firstElementChild as HTMLElement).style.visibility).toBe('hidden');
+  expect(onLayout).not.toHaveBeenCalled();
+  el.style.cssText = 'width:300px;height:200px';
+  c.update({});
+  expect(onLayout.mock.lastCall![0]).toMatchObject(SIZE);
+});
+
+test('a mark whose reach gives no solve, given while the host has no size, throws once the chart has a size again', () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const c = plot(el, { ...AXES, marks: [counted().mark] });
+  el.style.width = '0';
+  c.update({});
+  const { mark } = counted();
+  const bad = { ...mark, reach: (x: never, y: never) => ({ ...mark.reach(x, y), solve: undefined }) };
+  c.update({ marks: [bad as never] });
+  el.style.width = '300px';
+  expect(() => c.update({})).toThrow('Mark.reach gives { edges, solve }');
 });
 
 const [DARK, WHITE] = [
@@ -1111,6 +1181,231 @@ test('a mounted line chart in local time follows a change of the system zone on 
     if (was === undefined) delete process.env.TZ;
     else process.env.TZ = was;
   }
+});
+
+test('a mounted line chart in local time follows a zone change on a retry after a failed update', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const onLayout = vi.fn<(layout: { x?: { domain: readonly number[] } }) => void>();
+    const data = [
+      { x: '2026-01-02', y: 1 },
+      { x: '2026-01-03', y: 2 },
+    ];
+    const c = lineChart(host(), { ...SIZE, data, x: 'x', y: 'y', onLayout });
+    expect(() => c.update({ xAxis: { utc: false }, yAxis: { scale: 'log', step: 1 } })).toThrow(
+      /step does not apply/,
+    );
+    process.env.TZ = 'Asia/Tokyo';
+    c.update({ xAxis: { utc: false } });
+    const tokyo = [Date.UTC(2026, 0, 1, 15), Date.UTC(2026, 0, 2, 15)];
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+    c.update({});
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a mounted line chart in local time follows a zone change on a rebuild for a new theme', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const onLayout = vi.fn<(layout: { x?: { domain: readonly number[] } }) => void>();
+    const el = host();
+    const data = [
+      { x: '2026-01-02', y: 1 },
+      { x: '2026-01-03', y: 2 },
+    ];
+    const c = lineChart(el, { ...SIZE, data, x: 'x', y: 'y', xAxis: { utc: false }, onLayout });
+    process.env.TZ = 'Asia/Tokyo';
+    el.style.setProperty('--swiftplot-text', '#102030');
+    c.refresh();
+    const tokyo = [Date.UTC(2026, 0, 1, 15), Date.UTC(2026, 0, 2, 15)];
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+    c.update({});
+    expect(onLayout.mock.lastCall![0].x!.domain).toEqual(tokyo);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+/** Counts reads of the system zone: a named zone builds formatters of its own, with arguments. */
+const zoneReads = () => {
+  const made = vi.spyOn(Intl, 'DateTimeFormat');
+  return {
+    count: () => made.mock.calls.filter(a => a.length === 0).length,
+    all: () => made.mock.calls.length,
+    [Symbol.dispose]: () => made.mockRestore(),
+  };
+};
+const days = (n = 2) =>
+  Array.from({ length: n }, (_, i) => ({ x: new Date(Date.UTC(2026, 0, 1, 18 + 24 * i)), y: i + 1 }));
+const firstCell = (el: HTMLElement) => {
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const cell = el.querySelector('tbody tr')!.children[0]!.textContent;
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  return cell;
+};
+
+test('a pie and a bar chart on text build and update without making an Intl.DateTimeFormat', () => {
+  using reads = zoneReads();
+  const pie = pieChart(host(), { ...SIZE, data: fruit(), value: 'visits', label: 'name' });
+  const bar = barChart(host(), { ...SIZE, data: fruit(), x: 'name', y: 'visits' });
+  pie.update({ data: fruit().reverse() });
+  bar.update({ data: fruit().reverse() });
+  pie.update({});
+  bar.update({});
+  expect(reads.all()).toBe(0);
+});
+
+test('a line chart on dates reads the system zone only in local time, at build and at update()', () => {
+  using reads = zoneReads();
+  for (const xAxis of [{ utc: true }, { timeZone: 'Europe/Paris' }]) {
+    const c = lineChart(host(), { ...SIZE, data: days(), x: 'x', y: 'y', xAxis });
+    c.update({});
+    c.update({ data: days(3) });
+  }
+  expect(reads.count()).toBe(0);
+  const c = lineChart(host(), { ...SIZE, data: days(), x: 'x', y: 'y', xAxis: { utc: false } });
+  const built = reads.count();
+  expect(built).toBeGreaterThan(0);
+  c.update({});
+  expect(reads.count()).toBeGreaterThan(built);
+});
+
+test('a line, a scatter and a candlestick chart on numbers in local time read no zone, until an update gives dates', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    using reads = zoneReads();
+    const numbers: { x: number | Date; y: number }[] = [
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+    ];
+    const el = host();
+    const charts = [
+      lineChart(el, { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false }, table: true }),
+    ];
+    charts.push(scatterChart(host(), { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false } }));
+    candlestickChart(host(), {
+      ...SIZE,
+      data: [1, 2].map(x => ({ x, open: 1, high: 2, low: 0, close: 1 })),
+      x: 'x',
+      xAxis: { utc: false },
+    }).update({});
+    for (const c of charts) c.update({});
+    expect(reads.count()).toBe(0);
+    charts[0]!.update({ data: days() });
+    expect(reads.count()).toBeGreaterThan(0);
+    expect(firstCell(el)).toBe('2026-01-01');
+    process.env.TZ = 'Asia/Tokyo';
+    charts[0]!.update({});
+    expect(firstCell(el)).toBe('2026-01-02');
+    charts[0]!.update({ data: numbers });
+    const after = reads.count();
+    charts[0]!.update({});
+    expect(reads.count()).toBe(after);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a line chart on numbers in local time follows a zone change for dashFrom, zones and ticks given as dates', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    const ms = [Date.UTC(2025, 11, 31), Date.UTC(2026, 0, 2)];
+    const c = lineChart(host(), {
+      ...SIZE,
+      data: ms.map((x, i) => ({ x, y: i })),
+      x: 'x',
+      y: 'y',
+      xAxis: { utc: false },
+      dashFrom: '2026-01-01',
+      zones: [{ x: ['2026-01-01', 1] }],
+    });
+    const onLayout = vi.fn<(layout: { x?: { ticks: readonly { value: number }[] } }) => void>();
+    const empty = lineChart(host(), {
+      ...SIZE,
+      data: [],
+      xAxis: { utc: false, ticks: ['2026-01-01'], domain: [ms[0]!, ms[1]!] },
+      onLayout,
+    });
+    const sent = vi.spyOn(c.chart, 'update');
+    process.env.TZ = 'Asia/Tokyo';
+    c.update({});
+    empty.update({});
+    const marks = sent.mock.calls.findLast(([o]) => o.marks)?.[0].marks ?? [];
+    const tokyo = Date.UTC(2025, 11, 31, 15);
+    expect(
+      marks.map(m => (m.options as { dashFrom?: number }).dashFrom).filter(v => v !== undefined),
+    ).toEqual([tokyo]);
+    expect(marks.map(m => (m.options as { x2?: number }).x2).filter(v => v !== undefined)).toEqual([tokyo]);
+    expect(onLayout.mock.lastCall![0].x!.ticks.map(t => t.value)).toEqual([tokyo]);
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
+test('a line chart on numbers in local time reads no zone for instants: dates and text with an offset', () => {
+  using reads = zoneReads();
+  const at = Date.UTC(2026, 0, 1);
+  const c = lineChart(host(), {
+    ...SIZE,
+    data: [at - 864e5, at + 864e5].map((x, i) => ({ x, y: i })),
+    x: 'x',
+    y: 'y',
+    xAxis: { utc: false },
+    dashFrom: '2026-01-01T00:00:00Z',
+    zones: [{ x: [new Date(at), '2026-01-01T00:00:00.000-00:00'] }],
+  });
+  const onLayout = vi.fn<(layout: { x?: { ticks: readonly { value: number }[] } }) => void>();
+  const empty = lineChart(host(), {
+    ...SIZE,
+    data: [],
+    xAxis: {
+      utc: false,
+      ticks: [new Date(at), '2026-01-01T10:00:00+09:00'],
+      domain: [at - 864e5, at + 864e5],
+    },
+    onLayout,
+  });
+  const sent = vi.spyOn(c.chart, 'update');
+  c.update({});
+  c.update({ dashFrom: new Date(at + 36e5) });
+  empty.update({});
+  expect(reads.count()).toBe(0);
+  const marks = sent.mock.calls.findLast(([o]) => o.marks)?.[0].marks ?? [];
+  expect(marks.map(m => (m.options as { dashFrom?: number }).dashFrom).filter(v => v !== undefined)).toEqual([
+    at + 36e5,
+  ]);
+  expect(onLayout.mock.lastCall![0].x!.ticks.map(t => t.value)).toEqual([at, at + 36e5]);
+});
+
+test('a candlestick chart reads the system zone for dates in local time, not in UTC or a named zone', () => {
+  using reads = zoneReads();
+  const data = [0, 1].map(i => ({
+    x: new Date(Date.UTC(2026, 0, 1 + i)),
+    open: 1,
+    high: 2,
+    low: 0,
+    close: 1,
+  }));
+  for (const xAxis of [{ utc: true }, { timeZone: 'Europe/Paris' }]) {
+    const c = candlestickChart(host(), { ...SIZE, data, x: 'x', xAxis });
+    c.update({});
+  }
+  expect(reads.count()).toBe(0);
+  const c = candlestickChart(host(), { ...SIZE, data, x: 'x', xAxis: { utc: false } });
+  const built = reads.count();
+  expect(built).toBeGreaterThan(0);
+  c.update({});
+  expect(reads.count()).toBeGreaterThan(built);
 });
 
 test.each([

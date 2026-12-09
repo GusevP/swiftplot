@@ -14,6 +14,9 @@ export type TimeAxis = Axis & {
   /** The unit whose boundaries the ticks fall on. */
   unit?: (typeof UNITS)[number];
 };
+/** The zone an axis of dates reads them in, `false` for the system's; undefined for any other axis. */
+export const zoneOfAxis = (a: Axis | undefined): string | false | undefined =>
+  a && 'utc' in a ? ((a as TimeAxis).timeZone ?? ((a as TimeAxis).utc ? 'UTC' : false)) : undefined;
 export type TimeOptions = {
   /** The axis title; an empty string shows none. */
   label: string;

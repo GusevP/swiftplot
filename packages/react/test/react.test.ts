@@ -52,6 +52,7 @@ import {
 import {
   act,
   callsWith,
+  click,
   decode,
   failingOnB,
   fake,
@@ -1458,6 +1459,94 @@ test('onHover taken away and given back reports what a resting pointer is over a
     expect(onHover).toHaveBeenCalledTimes(3);
     expect(new Set(onHover.mock.calls.map(([h]) => JSON.stringify(h))).size).toBe(1);
   }
+});
+
+const half = rows(() => 0.5);
+const scattered = (own: object = {}) =>
+  h(ScatterChart<Row[]>, { data: half, width: 100, height: 100, ...look, onError() {}, ...own });
+const cursorOf = (el: HTMLElement) => (el.firstElementChild as HTMLElement).style.cursor;
+const broken = {
+  xAxis: {
+    format: () => {
+      throw new Error('boom');
+    },
+  },
+};
+
+test('onClick given and taken away sets the cursor under a resting pointer at once, each time', () => {
+  const r = mount(scattered());
+  point(r.el, 50, 50);
+  expect(cursorOf(r.el)).toBe('');
+  for (const given of [true, false, true, false]) {
+    r.rerender(scattered(given ? { onClick() {} } : {}));
+    expect(cursorOf(r.el)).toBe(given ? 'pointer' : '');
+  }
+});
+
+test('callbacks given in an update that makes the chart again report the new chart, and taken in one are not called', () => {
+  const { onLayout, onHover, onClick } = spies();
+  const r = mount(scattered());
+  const canvas = canvasOf(r.el);
+  r.rerender(scattered({ zoom: true, yAxis: { domain: [0, 2] }, onLayout, onHover, onClick }));
+  expect(canvasOf(r.el)).not.toBe(canvas);
+  expect(onLayout).toHaveBeenCalledOnce();
+  expect(onLayout.mock.lastCall![0].y.domain).toEqual([0, 2]);
+  point(r.el, 50, 75);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ row: 5 });
+  expect(cursorOf(r.el)).toBe('pointer');
+  act(() => click(r.el, 50, 75));
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 5 });
+
+  const counts = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  const zoomed = canvasOf(r.el);
+  r.rerender(scattered());
+  expect(canvasOf(r.el)).not.toBe(zoomed);
+  point(r.el, 50, 50);
+  expect(cursorOf(r.el)).toBe('');
+  act(() => click(r.el, 50, 50));
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(counts);
+});
+
+test('callbacks given in an update that fails reach the restored chart at once, and taken in one leave it', () => {
+  const { onLayout, onHover, onClick } = spies();
+  const onError = vi.fn();
+  const r = mount(scattered({ onError }));
+  const canvas = canvasOf(r.el);
+  r.rerender(scattered({ ...broken, onError, onLayout, onHover, onClick }));
+  expect(onError).toHaveBeenCalledOnce();
+  expect(canvasOf(r.el)).not.toBe(canvas);
+  expect(onLayout).toHaveBeenCalledOnce();
+  point(r.el, 50, 50);
+  expect(onHover.mock.lastCall![0].hit).toMatchObject({ row: 5 });
+  expect(cursorOf(r.el)).toBe('pointer');
+  act(() => click(r.el, 50, 50));
+  expect(onClick.mock.lastCall![0]).toMatchObject({ row: 5 });
+
+  const counts = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  r.rerender(scattered({ ...broken, onError }));
+  expect(cursorOf(r.el)).toBe('');
+  point(r.el, 50, 52);
+  act(() => click(r.el, 50, 52));
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(counts);
+
+  r.rerender(scattered({ onError, onLayout, onHover, onClick }));
+  expect(onLayout).toHaveBeenCalledTimes(counts[0]! + 1);
+  expect(onHover).toHaveBeenCalledTimes(counts[1]! + 1);
+  expect(onHover.mock.lastCall![0]).toMatchObject({ px: 50, py: 52, hit: { row: 5 } });
+  expect(cursorOf(r.el)).toBe('pointer');
+  expect(onError).toHaveBeenCalledOnce();
+
+  const clicks = onClick.mock.calls.length;
+  const restored = canvasOf(r.el);
+  r.rerender(scattered({ xAxis: { ...broken.xAxis }, onError }));
+  expect(onError).toHaveBeenCalledTimes(2);
+  expect(canvasOf(r.el)).not.toBe(restored);
+  expect(cursorOf(r.el)).toBe('');
+  const kept = [onLayout, onHover, onClick].map(f => f.mock.calls.length);
+  point(r.el, 50, 50);
+  act(() => click(r.el, 50, 50));
+  expect([onLayout, onHover, onClick].map(f => f.mock.calls.length)).toEqual(kept);
+  expect(onClick).toHaveBeenCalledTimes(clicks);
 });
 
 test('with children the app still gets its own onLayout and onHover, the latest ones', () => {

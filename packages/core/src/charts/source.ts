@@ -43,6 +43,12 @@ const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?
 const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const leap = (y: number) => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
 
+/** Whether s is an ISO 8601 date without an offset, read in the zone of its column; one with an offset is an instant. */
+export const wallTime = (s: string) => {
+  const m = ISO.exec(s);
+  return !!m && !m[8];
+};
+
 /** undefined when s is not ISO 8601, NaN when it names an impossible date */
 function iso(s: string, clock: Calendar): number | undefined {
   const m = ISO.exec(s);
@@ -205,9 +211,11 @@ function make<R>(
       return k === 'unplottable' ? undefined : k;
     },
     column(field, zone) {
-      const clock = calendar(zone?.timeZone ?? zone?.utc ?? true);
+      let c0: Calendar | undefined;
+      // The system's zone is read only for dates.
+      const clock = () => (c0 ??= calendar(zone?.timeZone ?? zone?.utc ?? true));
       const [zone0, hit] = (typeof field === 'string' && cache.get(field)) || [];
-      if (hit && (zone0 === clock.zone || zone0 === '')) return hit;
+      if (hit && (zone0 === '' || zone0 === clock().zone)) return hit;
       const own = typeof field === 'string' ? borrow(field) : undefined;
       const usable = own && !infinite(own);
       const c: Column = usable
@@ -215,7 +223,7 @@ function make<R>(
         : convert(field, reader(field), length, scan, clock);
       // an accessor is often a new inline function on each update, so caching it by identity would leak
       // A column of numbers or text reads the same in every zone, kept under ''; one of dates, for the last zone only.
-      if (typeof field === 'string') cache.set(field, [c.kind === 'time' ? clock.zone : '', c]);
+      if (typeof field === 'string') cache.set(field, [c.kind === 'time' ? clock().zone : '', c]);
       return c;
     },
   };
@@ -226,7 +234,7 @@ function convert<R>(
   read: Read,
   length: number,
   scan: (read: Read) => Kind | 'unplottable' | undefined,
-  clock: Calendar,
+  clock: () => Calendar,
 ): Column {
   const raw = Array.from({ length }, (_, i) => read(i));
   const kind = scan(i => raw[i]) ?? 'number';
@@ -249,7 +257,7 @@ function convert<R>(
     if (kind === 'number') {
       if (typeof v === 'number' && Number.isFinite(v)) values[i] = v;
     } else if (v instanceof Date) values[i] = v.getTime();
-    else if (typeof v === 'string') values[i] = iso(v, clock) ?? Number.NaN;
+    else if (typeof v === 'string') values[i] = iso(v, clock()) ?? Number.NaN;
   });
   return { kind, values };
 }

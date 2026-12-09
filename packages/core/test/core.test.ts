@@ -78,17 +78,18 @@ import type {
   Options,
   Smooth,
 } from '../src/index.js';
-import type { Annotate, GlLayer, Margin, Prepared, Reach, Room, Span } from '../src/types.js';
+import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
+import { captures } from '../src/chart.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
-import { most } from '../src/marks/reach.js';
+import { most, solve } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
-import { mount, type PlotOptions } from '../src/charts/index.js';
+import { histogramChart, mount, scatterChart, type PlotOptions } from '../src/charts/index.js';
 import {
   host,
   uiHost,
@@ -525,6 +526,218 @@ test('a chart with no room for its tick labels is hidden and draws nothing, and 
   c.update({ width: 400, height: 300 });
   expect(root.style.visibility).toBe('');
   expect(pixel(el, Math.round(chart.xPx(5)), Math.round(chart.yPx(0.5)))).toEqual([255, 0, 0, 255]);
+});
+
+// A mark whose reach() counts its calls and whose prepare() keeps the numbers of the view it was last given.
+const watched = (k: Mark) => {
+  const seen = { reach: 0, view: undefined as Omit<View, 'ctx' | 'theme' | 'font'> | undefined };
+  const keep = ({ ctx: _c, theme: _t, font: _f, ...v }: View) => void (seen.view = v);
+  const mark: Mark = {
+    ...k,
+    reach: (x, y) => (seen.reach++, k.reach!(x, y)),
+    prepare: (v, was) => (keep(v), k.prepare(v, was)),
+    ...(k.gl && { gl: { ...k.gl, prepare: (v, gl) => (keep(v), k.gl!.prepare(v, gl)) } }),
+  };
+  return { mark, seen };
+};
+const SIZES = {
+  'no width': 'width:0;height:200px',
+  'no height': 'width:300px;height:0',
+  'no width or height': 'width:0;height:0',
+};
+// Every pixel of every canvas, drawn now, so that a WebGL canvas is read in the task that drew it.
+const drawn = (el: HTMLElement) => {
+  captures.get(el.firstElementChild as HTMLElement)!();
+  return [...el.querySelectorAll('canvas')].map(c => {
+    const copy = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height });
+    copy.getContext('2d')!.drawImage(c, 0, 0);
+    return copy.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.join();
+  });
+};
+const spread = (n: number) =>
+  dots({
+    x: Float64Array.from({ length: n }, (_, i) => (10 * i) / (n - 1)),
+    y: Float64Array.from({ length: n }, (_, i) => (i % 7) / 6),
+    r: new Float64Array(n).fill(6),
+    color: RED,
+  });
+// A fresh chart of the given size, and what it lays out and draws, to hold a chart that grew back against.
+const freshAt = (css: string, k: Mark, more: Partial<Options> = {}) => {
+  const el = host();
+  el.style.cssText = css;
+  const { mark, seen } = watched(k);
+  let c!: Internals;
+  plot(el, {
+    ...unsized,
+    margin: undefined,
+    ...more,
+    marks: [mark],
+    use: [x => ((c = x), { destroy() {} })],
+  });
+  return { view: seen.view, margin: c.margin(), pixels: drawn(el) };
+};
+const shrunk = async (n: number, css: string) => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const { mark, seen } = watched(spread(n));
+  let c!: Internals;
+  const reported = vi.fn();
+  const chart = plot(el, {
+    ...unsized,
+    margin: undefined,
+    marks: [mark],
+    use: [x => ((c = x), x.onReport(reported), { destroy() {} })],
+  });
+  const root = el.firstElementChild as HTMLElement;
+  expect(root.style.visibility).toBe('');
+  const reached = seen.reach;
+  el.style.cssText = css;
+  await expect.poll(() => root.style.visibility).toBe('hidden');
+  await twoFrames();
+  return { el, root, chart, c, seen, reached, reported };
+};
+
+test.each(
+  Object.entries(SIZES).flatMap(([name, css]) => [
+    [`${name}, on the canvas`, 40, css],
+    [`${name}, with a WebGL mark`, 30_000, css],
+  ]),
+)('a chart resized to %s lays nothing out', async (_, n, css) => {
+  const { seen, reached } = await shrunk(n as number, css as string);
+  expect(seen.reach).toBe(reached);
+});
+
+test.each([
+  ['to the size it had, on the canvas', 40, 'width:300px;height:200px'],
+  ['to another size, on the canvas', 40, 'width:360px;height:240px'],
+  ['to the size it had, with a WebGL mark', 30_000, 'width:300px;height:200px'],
+  ['to another size, with a WebGL mark', 30_000, 'width:360px;height:240px'],
+] as const)(
+  'a chart with no size grown back %s lays out, prepares and draws as a fresh chart',
+  async (_, n, css) => {
+    const { el, root, c, seen, reported } = await shrunk(n, 'width:0;height:0');
+    reported.mockClear();
+    el.style.cssText = css;
+    await expect.poll(() => root.style.visibility).toBe('');
+    await twoFrames();
+    expect(reported).toHaveBeenCalledTimes(1);
+    const fresh = freshAt(css, spread(n));
+    expect(seen.view).toEqual(fresh.view);
+    expect(c.margin()).toEqual(fresh.margin);
+    expect(drawn(el)).toEqual(fresh.pixels);
+  },
+);
+
+test.each([
+  ['on the canvas', 40],
+  ['with a WebGL mark', 30_000],
+] as const)(
+  'an update to a chart with no size lays nothing out, and the chart shows it once it has a size, %s',
+  async (_, n) => {
+    const { el, root, chart, c, seen, reached } = await shrunk(n, 'width:0;height:0');
+    const { mark: next, seen: nextSeen } = watched(spread(n + 1));
+    chart.update({ marks: [next], x: { domain: [0, 20], label: '' } });
+    expect(seen.reach).toBe(reached);
+    expect(nextSeen.reach).toBe(0);
+    expect(root.style.visibility).toBe('hidden');
+    el.style.cssText = 'width:300px;height:200px';
+    await expect.poll(() => root.style.visibility).toBe('');
+    const fresh = freshAt('width:300px;height:200px', spread(n + 1), { x: { domain: [0, 20], label: '' } });
+    expect(nextSeen.view).toEqual(fresh.view);
+    expect(c.margin()).toEqual(fresh.margin);
+    expect(drawn(el)).toEqual(fresh.pixels);
+  },
+);
+
+test('a chart with no size is hidden as before: no layout to give, nothing to capture, its labels cleared and its moves finished', () => {
+  fakeClock();
+  const el = host();
+  const morphed: number[] = [];
+  const noted = (key: string): Mark => ({
+    type: 'noted',
+    key: 'n',
+    color: RED,
+    options: { key },
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: ({ dpr }) => ({
+      paint() {},
+      morph: t => void morphed.push(t),
+      labels: [{ x: 50 * dpr, y: 50 * dpr, text: key }],
+      annotate,
+    }),
+  });
+  let c!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    marks: [noted('a')],
+    use: [animate({ duration: 600 }), x => ((c = x), { destroy() {} })],
+  });
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: [noted('b')] });
+  vi.advanceTimersByTime(150);
+  expect(morphed.at(-1)).toBeLessThan(1);
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['b']);
+  chart.update({ width: 0 });
+  expect((el.firstElementChild as HTMLElement).style.visibility).toBe('hidden');
+  expect(morphed.at(-1)).toBe(1);
+  expect(labelsOf(el)).toHaveLength(0);
+  expect(c.laid()).toBe(false);
+  expect(captures.get(el.firstElementChild as HTMLElement)!()).toBe(false);
+});
+
+test.each([
+  {
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    next: { width: 0, margin: { top: 0, right: -10, bottom: 0, left: -10 } },
+  },
+  { margin: { top: 0, right: -10, bottom: 0, left: -10 }, next: { width: 0 } },
+])(
+  'a chart with no width is hidden however far its given side margins are below zero: %j',
+  ({ margin, next }) => {
+    const el = host();
+    const chart = plot(el, { ...frame, margin, marks: [line({ x: [0, 10], y: [0, 1], color: RED })] });
+    chart.update(next);
+    const root = el.firstElementChild as HTMLElement;
+    expect(root.style.visibility).toBe('hidden');
+    expect(captures.get(root)!()).toBe(false);
+  },
+);
+
+test.each([{ width: 0 }, { height: 0 }, { width: 0, height: 0 }])(
+  'a chart that had a size and has none (%o) answers for its options as given: a second axis taken away, a window proposed',
+  size => {
+    const calls: unknown[] = [];
+    const { chart, internals } = windowed({
+      y2: { domain: [0, 100], label: '' },
+      onViewChange: v => calls.push(v),
+    });
+    chart.update({ ...size, y2: undefined });
+    expect(internals.view()).toEqual({ x: [0, 10], y: [0, 1] });
+    expect(internals.domain()).toEqual({ x: [0, 10], y: [0, 1] });
+    expect(internals.fit({})).toEqual({ x: [0, 10], y: [0, 1] });
+    expect(internals.propose({ x: [2, 4] })).toBe(true);
+    expect(calls).toEqual([{ x: [2, 4], y: [0, 1] }]);
+    expect(internals.view().x).toEqual([2, 4]);
+  },
+);
+
+test('a chart mounted into a host with no size lays out once, is hidden, and draws as a fresh chart once it has a size', async () => {
+  const el = host();
+  el.style.cssText = 'width:0;height:0';
+  const { mark, seen } = watched(spread(40));
+  let c!: Internals;
+  plot(el, { ...unsized, margin: undefined, marks: [mark], use: [x => ((c = x), { destroy() {} })] });
+  const root = el.firstElementChild as HTMLElement;
+  expect(root.style.visibility).toBe('hidden');
+  expect(seen.reach).toBeGreaterThan(0);
+  el.style.cssText = 'width:300px;height:200px';
+  await expect.poll(() => root.style.visibility).toBe('');
+  const fresh = freshAt('width:300px;height:200px', spread(40));
+  expect(seen.view).toEqual(fresh.view);
+  expect(c.margin()).toEqual(fresh.margin);
+  expect(drawn(el)).toEqual(fresh.pixels);
 });
 
 test('at a fractional pixel density the canvas is rounded, not truncated, to whole device pixels', () => {
@@ -1406,11 +1619,20 @@ test('a WebGL context lost and then restored leaves the marks on the canvas, and
   const el = host();
   const chart = plot(el, { ...frame, marks: [mark] });
   const { layer, lost, lose } = losing(el);
-  const ext = layer.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+  const context = layer.getContext('webgl2')!;
+  const ext = context.getExtension('WEBGL_lose_context')!;
+  // Without preventDefault on the loss, restoreContext() does nothing.
+  layer.addEventListener('webglcontextlost', e => e.preventDefault(), { once: true });
+  const restored = new Promise(resolve =>
+    layer.addEventListener('webglcontextrestored', resolve, { once: true }),
+  );
   lose();
   await lost;
+  // The loss is cancelled only once its dispatch ends, after the microtasks that `await lost` resumes in.
+  await new Promise(resolve => setTimeout(resolve));
   ext.restoreContext();
-  await nextFrame();
+  await restored;
+  expect(context.isContextLost()).toBe(false);
   chart.update({ marks: [{ ...mark }] });
   chart.update({ width: 120 });
   expect(made).toBe(1);
@@ -8044,6 +8266,50 @@ test("the dots' reach reads no dot until edges() asks, and then reads each dot's
 });
 
 test.each([
+  ['not a number', NaN],
+  ['infinite', Infinity],
+  ['missing', undefined],
+])(
+  'one radius %s among 100,000 dots in 800 by 400 leaves the reach reading few radii and the edges as they were',
+  (_, odd) => {
+    const n = 100_000;
+    let reads = 0;
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const x = Float64Array.from({ length: n }, random);
+    const y = Float64Array.from({ length: n }, random);
+    const radii = (last: number | undefined) => {
+      const r = new Float64Array(n).fill(2);
+      const sized = last === undefined ? r.subarray(0, n - 1) : (r.fill(last, n - 1), r);
+      return new Proxy(sized, {
+        get(t, k) {
+          if (typeof k === 'string' && /^\d+$/.test(k)) reads++;
+          return Reflect.get(t, k);
+        },
+      });
+    };
+    const whole = { lo: 0, hi: 1, ticks: [] };
+    // The lines plot() asks of each axis at 800 by 400.
+    const near: Span[][] = [
+      [
+        [35, 409.5],
+        [390.5, 16],
+      ],
+      [
+        [26, 207],
+        [193, 12],
+      ],
+    ];
+    const reach = dots({ x, y, r: radii(odd), color: RED }).reach!(whole, whole);
+    reads = 0;
+    const got = ([0, 1] as const).map(axis => reach.edges(axis, near[axis]!));
+    expect(reads).toBeLessThan(n / 10);
+    const plain = dots({ x, y, r: radii(0), color: RED }).reach!(whole, whole);
+    expect(got).toEqual(([0, 1] as const).map(axis => plain.edges(axis, near[axis]!)));
+  },
+);
+
+test.each([
   ['spread', 200, (i: number) => 1 + (i % 5), 0, [0, 1], [0, 1]],
   ['a ring', 200, () => 2, 3, [0, 1], [0, 1]],
   ['no dots', 0, () => 2, 0, [0, 1], [0, 1]],
@@ -8051,6 +8317,8 @@ test.each([
   ['r not a number or infinite', 60, (i: number) => [NaN, Infinity, 3][i % 3]!, 0, [0, 1], [0, 1]],
   ['dots past the domain', 100, () => 3, 0, [0.25, 0.75], [0.25, 0.75]],
   ['a domain whose ends are equal', 40, () => 3, 0, [0.5, 0.5], [0, 1]],
+  ['every r negative', 50, () => -2, 0, [0, 1], [0, 1]],
+  ['every r 0 and a ring', 50, () => 0, 4, [0, 1], [0, 1]],
 ] as const)(
   "the dots' edges with %s are those past half the line asked, in order",
   (_, n, rOf, ring, dx, dy) => {
@@ -8071,6 +8339,15 @@ test.each([
       [
         [0, 0],
         [0, 0],
+      ],
+      // Past every dot, then halves of 3 on the near ends: equal to the largest radius of some rows, under others.
+      [
+        [20, 300],
+        [300, 20],
+      ],
+      [
+        [10, 6],
+        [6, 10],
       ],
     ] as Span[][])
       for (const axis of [0, 1] as const) {
@@ -8099,6 +8376,71 @@ test.each([
       }
   },
 );
+
+test("the dots' reach reads no dot when every line asked lies past the largest radius, and gives no edge", () => {
+  const n = 10_000;
+  let reads = 0;
+  const counted = (a: Float64Array) =>
+    new Proxy(a, {
+      get(t, k) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) reads++;
+        return Reflect.get(t, k);
+      },
+    });
+  const column = (f: (i: number) => number) => counted(Float64Array.from({ length: n }, (_, i) => f(i)));
+  const x = column(i => ((i * 7919) % n) / n);
+  const y = column(i => ((i * 104_729) % n) / n);
+  const whole = { lo: 0, hi: 1, ticks: [] };
+  const none: ReturnType<Reach['edges']> = [
+    [[], []],
+    [[], []],
+  ];
+  for (const r of [
+    column(() => 2),
+    column(i => [NaN, Infinity, -1, 0, 2][i % 5]!),
+    2 as unknown as Float64Array,
+  ]) {
+    const reach = dots({ x, y, r, color: RED }).reach!(whole, whole);
+    reads = 0;
+    expect(
+      reach.edges(0, [
+        [35, 409.5],
+        [390.5, 16],
+      ]),
+    ).toEqual(none);
+    expect(
+      reach.edges(1, [
+        [26, 207],
+        [193, 12],
+      ]),
+    ).toEqual(none);
+    expect(reads).toBe(0);
+  }
+});
+
+test('the solver asks for no more edges than the ticks give when no mark gives one', () => {
+  const empty: Reach = {
+    solve,
+    edges: () => [
+      [[], []],
+      [[], []],
+    ],
+  };
+  const one: Reach = {
+    solve,
+    edges: () => [
+      [[0.5], [40]],
+      [[], []],
+    ],
+  };
+  const asked: boolean[] = [];
+  const hold: Hold = (_w, g, _free, _low, _high, more) => (asked.push(more !== undefined), g);
+  expect(solve(hold, [empty, empty], 0, 400, [10, 12], [true, true])).toEqual([10, 12]);
+  expect(asked).toEqual([false]);
+  asked.length = 0;
+  solve(hold, [empty, one], 0, 400, [10, 12], [true, true]);
+  expect(asked).toEqual([true]);
+});
 
 const onBare = (options: Partial<Options>) =>
   fitted({ x: bare([0, 10]), y: bare([0, 1]), ...options }).c.margin();
@@ -8236,6 +8578,22 @@ test('dots against a turned x label take the margins every edge gives', () => {
   expect(margins(mark)).toEqual(all);
 });
 
+test.each([
+  ['under tick labels', {}],
+  [
+    'under turned long labels',
+    { x: { domain: [0, 10], label: 'x', rotate: -40, format: (v: number) => `a long tick ${v}` } },
+  ],
+  [
+    'on a chart the labels alone fill past the cap',
+    { width: 70, height: 50, x: { domain: [0, 10], label: 'x', format: (v: number) => `a long tick ${v}` } },
+  ],
+] as [string, Partial<Options>][])('small dots %s take the margins every edge gives', (_, options) => {
+  const mark = dots({ x: [0, 5, 10], y: [0, 0.5, 1], r: [2, 3, 2], color: RED });
+  const margins = (k: Mark) => fitted({ ...options, marks: [k] }).c.margin();
+  expect(margins(mark)).toEqual(margins(unfiltered(mark)));
+});
+
 test('100,000 dots at random hand the solver fewer than 5,000 edges and take the margins every edge gives', () => {
   let seed = 11;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -8281,6 +8639,19 @@ test('dots outside an explicit domain are never handed to the solver', () => {
   onBare({ margin: { top: 0, right: 0, bottom: 0, left: 0 }, marks: [counted] });
   expect(handed.length).toBeGreaterThan(0);
   expect(Math.max(...handed)).toBe(1);
+});
+
+test.each([
+  ['small dots', [0, 5, 10], [0, 0.5, 1], [3, 3, 3]],
+  ['large dots', [0, 5, 10], [0, 0.5, 1], [40, 60, 30]],
+  ['dots with one larger than the plot', [0, 5], [0, 0.5], [3, 400]],
+  ['dots all on one edge', [0, 0, 0, 0], [0, 0.3, 0.6, 1], [10, 20, 30, 15]],
+  ['no dots', [], [], []],
+  ['dots with a radius not a number', [0, 5, 10], [0, 0.5, 1], [40, NaN, 30]],
+  ['dots with an infinite radius', [0, 5, 10], [0, 0.5, 1], [40, Infinity, 30]],
+])('%s take the margins every edge gives', (_, x, y, r) => {
+  const mark = dots({ x, y, r, color: RED });
+  expect(onBare({ marks: [mark] })).toEqual(onBare({ marks: [unfiltered(mark)] }));
 });
 
 test('dots on WebGL take the margins they take on the canvas', () => {
@@ -8348,7 +8719,9 @@ test('a reach handing the same arrays to both sides, or to another side later, t
   const bare = fitted({ marks: [] }).c.margin();
   for (const [i, s] of pairs.entries())
     for (const [j, sides] of layouts.entries()) {
-      const fresh = fitted({ marks: [giving(t => sides(copy(t)), s)] }).c.margin();
+      const fresh = fitted({
+        marks: [giving(t => sides(t).map(copy) as ReturnType<Reach['edges']>, s)],
+      }).c.margin();
       expect(fitted({ marks: [giving(sides, s)] }).c.margin(), `${i} ${j}`).toEqual(fresh);
     }
   const right = fitted({ marks: [giving(s => [s, s], pairs[0]!)] }).c.margin();
@@ -10789,6 +11162,62 @@ test('follow() takes a window within half a pixel of the newest x as at its end,
   expect(flatBack.onViewChange).not.toHaveBeenCalled();
 });
 
+test('follow() measures half a pixel on the width the chart has now, also while it has no size', async () => {
+  // 0.02 short of the end: within half a pixel of a plot 100 wide (0.025), not of one 200 wide (0.0125) or of none.
+  const held = (size: Partial<Options>) => {
+    const c = following({ view: { x: [4.98, 9.98] } });
+    c.to(12);
+    c.chart.update(size);
+    return c;
+  };
+  const gone = held({ width: 0 });
+  const both = held({ width: 0, height: 0 });
+  const wider = held({ width: 200, height: 0 });
+  const flat = held({ height: 0 });
+  await nextFrame();
+  for (const c of [gone, both, wider]) {
+    expect(c.onViewChange).not.toHaveBeenCalled();
+    expect(c.internals.view().x).toEqual([4.98, 9.98]);
+  }
+  near(flat.internals.view().x, [7, 12]);
+  // Back to a size, the window stays where it was held.
+  gone.chart.update({ width: 100 });
+  both.chart.update({ width: 100, height: 100 });
+  await nextFrame();
+  for (const c of [gone, both]) {
+    expect(c.onViewChange).not.toHaveBeenCalled();
+    expect(c.internals.view().x).toEqual([4.98, 9.98]);
+  }
+});
+
+const m = (side: number) => ({ left: side, right: side, top: 0, bottom: 0 });
+test.each([
+  // From a plot 100 wide; half a pixel is |window width / (width - left - right)| / 2, and none when that is 0.
+  { change: { height: 0 }, short: 0.02, moves: true },
+  { change: { height: 0, margin: m(25) }, short: 0.04, moves: true },
+  { change: { height: 0, margin: m(25) }, short: 0.06, moves: false },
+  { change: { height: 0, width: 150, margin: m(25) }, short: 0.02, moves: true },
+  { change: { height: 0, width: 150, margin: m(25) }, short: 0.03, moves: false },
+  { change: { width: 0, margin: m(10) }, short: 0.1, moves: true },
+  { change: { width: 0, margin: m(10) }, short: 0.2, moves: false },
+  { change: { width: 0, height: 0, margin: m(10) }, short: 0.1, moves: true },
+  { change: { width: 20, margin: m(10) }, short: 0.1, moves: false },
+  { change: { width: 15, margin: m(10) }, short: 0.4, moves: true },
+  { change: { width: 15, margin: m(10) }, short: 0.6, moves: false },
+  { change: { margin: m(60) }, short: 0.1, moves: true },
+  { change: { margin: m(60) }, short: 0.2, moves: false },
+])(
+  'follow() measures half a pixel on the room a layout would give now: $short short of the end, then $change before its frame',
+  async ({ change, short, moves }) => {
+    const c = following({ view: { x: [5 - short, 10 - short] } });
+    c.to(12);
+    c.chart.update(change);
+    await nextFrame();
+    if (moves) near(c.internals.view().x, [7, 12]);
+    else expect(c.onViewChange).not.toHaveBeenCalled();
+  },
+);
+
 test('follow() on a chart of no width waits until it has room, and then catches up', async () => {
   const hidden = following({ width: 0, view: { x: [5, 10] } });
   hidden.to(12);
@@ -10798,6 +11227,23 @@ test('follow() on a chart of no width waits until it has room, and then catches 
   await nextFrame();
   expect(hidden.moves()).toEqual([[7, 12]]);
 });
+
+test.each([{ width: 0 }, { height: 0 }, { width: 0, height: 0 }])(
+  'follow() synced with new data while a chart that had a size has none (%o) moves to the new end, and stays there once the size returns',
+  async size => {
+    const c = following({ view: { x: [5, 10] } });
+    c.chart.update(size);
+    c.to(12);
+    // As the easy charts' controller does after an update.
+    c.internals.sync();
+    await nextFrame();
+    expect(c.moves()).toEqual([[7, 12]]);
+    c.chart.update({ width: 100, height: 100 });
+    await nextFrame();
+    expect(c.internals.view().x).toEqual([7, 12]);
+    expect(c.moves()).toEqual([[7, 12]]);
+  },
+);
 
 test('follow() takes no step for the first data of an empty chart, only for the next, and none once destroyed', async () => {
   const empty = following({ view: { x: [5, 10] }, x: { domain: [0, 20], label: '' }, marks: [] });
@@ -15436,6 +15882,7 @@ test('a missing variable throws nothing on the frames of an animation', async ()
   await new Promise(done => setTimeout(done, 60));
   chart.update({ marks: [flow(2)] });
   await new Promise(done => setTimeout(done, 60));
+  await whenSettled(chart);
   removeEventListener('error', failed);
   expect(errors).toEqual([]);
   expect(pixel(el, 5, 50)).toEqual(MUTED);
@@ -21304,6 +21751,64 @@ const readsOfReady = () => {
   return reads;
 };
 
+/** Counts reads of document.fonts and calls of measureText, from here to the test's end. */
+const readsOfFonts = () => {
+  const fonts = Object.getOwnPropertyDescriptor(Document.prototype, 'fonts')!;
+  const reads = { count: 0, measured: vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText') };
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    get() {
+      reads.count++;
+      return fonts.get!.call(document);
+    },
+  });
+  onTestFinished(() => {
+    delete (document as { fonts?: unknown }).fonts;
+    reads.measured.mockRestore();
+  });
+  return reads;
+};
+
+test('a chart of plain numbers, on canvas or WebGL, easy or not, reads document.fonts neither at mount, in its microtasks nor in its first frame', async () => {
+  const reads = readsOfFonts();
+  const numbers = {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+  } satisfies Partial<Options>;
+  plot(host(), { ...numbers, marks: [pile(3)] });
+  const gl = host();
+  plot(gl, { ...numbers, marks: [pile(20_000)] });
+  expect(gl.querySelectorAll('canvas')).toHaveLength(2);
+  const sized = () => Object.assign(host(), { style: 'width:300px;height:200px' });
+  scatterChart(sized(), {
+    data: [
+      { x: 1, y: 2 },
+      { x: 3, y: 4 },
+    ],
+    x: 'x',
+    y: 'y',
+    animate: false,
+  });
+  histogramChart(sized(), { data: [1, 2, 2, 3, 5], bins: 3, animate: false });
+  await twoFrames();
+  expect(reads.measured).not.toHaveBeenCalled();
+  expect(reads.count).toBe(0);
+});
+
+test('a chart that measured a width reads document.fonts once for its layout', async () => {
+  await document.fonts.ready;
+  const reads = readsOfFonts();
+  plot(host(), fruity());
+  expect(reads.measured).toHaveBeenCalled();
+  expect(reads.count).toBe(0);
+  await Promise.resolve();
+  expect(reads.count).toBe(1);
+  await twoFrames();
+  expect(reads.count).toBe(1);
+});
+
 test('with no face loading, a mount, its labels and a refont in update() never read fonts.ready', async () => {
   await document.fonts.ready;
   expect(document.fonts.status).toBe('loaded');
@@ -23122,21 +23627,30 @@ test('ticked(): an equal copy of the list sends nothing, and a new list redraws 
   expect(textOf(el, '2')).toBeUndefined();
 });
 
-test("ticked() on x goes with y2.align 'zero', and on y or y2 meets the core's throw at build and on update", () => {
+test("ticked() on x goes with y2.align 'zero', and a tick list on y or y2 meets the core's throw naming it, at build and on update", () => {
   const nice: Axis = { domain: 'nice', label: '' };
   const aligned = { ...nice, align: sharedZero };
   const marks = [flat(0.5)];
+  const listed = (k: string) => new RegExp(`^y2\\.align sharedZero does not apply with a tick list on ${k}$`);
+  const draw = (y: Axis, y2: Axis) => () =>
+    plot(host(), { ...frame, y, y2: { ...y2, align: sharedZero }, marks });
   expect(() =>
     plot(host(), { ...frame, x: ticked(frame.x, [1]), y: nice, y2: aligned, marks }),
   ).not.toThrow();
-  expect(() => plot(host(), { ...frame, y: ticked(nice, [1]), y2: aligned, marks })).toThrow(
-    /^y2\.align sharedZero needs a linear y,/,
+  expect(draw(ticked(nice, [1]), nice)).toThrow(listed('y'));
+  expect(draw(nice, ticked(nice, [1]))).toThrow(listed('y2'));
+  expect(draw(ticked(nice, [1]), ticked(nice, [2]))).toThrow(listed('y'));
+  expect(draw(ticked(nice, []), nice)).toThrow(listed('y'));
+  expect(draw(ticked(ticked(nice, [1]), [2]), nice)).toThrow(listed('y'));
+  expect(draw(ticked(log({ label: '' }), [1]), nice)).toThrow(
+    'y2.align sharedZero needs a linear y, not log(), time() or band()',
   );
-  expect(() =>
-    plot(host(), { ...frame, y: nice, y2: { ...ticked(nice, [1]), align: sharedZero }, marks }),
-  ).toThrow(/^y2\.align sharedZero needs a linear y2,/);
+  expect(draw(nice, ticked(time({ label: '' }), [0]))).toThrow(
+    'y2.align sharedZero needs a linear y2, not log(), time() or band()',
+  );
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
-  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(/^y2\.align sharedZero needs a linear y,/);
+  expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(listed('y'));
+  expect(() => chart.update({ y2: { ...ticked(nice, [1]), align: sharedZero } })).toThrow(listed('y2'));
 });
 
 test('ticked() takes a list of finite values, no step, unit or every, and no categories', () => {

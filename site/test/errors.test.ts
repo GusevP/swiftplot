@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { area, bar, dots, line, plot, sankey } from 'swiftplot';
+import { area, bar, dots, line, plot, sankey, sharedZero, ticked } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -373,6 +373,21 @@ const marks: Record<string, () => unknown> = {
       height: 100,
       marks: [],
       y2: { domain: 'nice', label: '', align: 'zero' } as never,
+    }),
+  'y2.align sharedZero does not apply with a tick list on y': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y: ticked({ domain: 'nice', label: '' }, [1]),
+      y2: { domain: 'nice', label: '', align: sharedZero },
+    }),
+  'y2.align sharedZero does not apply with a tick list on y2': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y2: { ...ticked({ domain: 'nice', label: '' }, [1]), align: sharedZero },
     }),
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
