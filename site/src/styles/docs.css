@@ -282,8 +282,12 @@
 .whole {
   white-space: nowrap;
 }
+.options td:first-child,
 .options td:nth-child(3) {
   white-space: normal;
+}
+.options td {
+  overflow-wrap: anywhere;
 }
 .options caption {
   text-align: left;
@@ -291,7 +295,7 @@
 }
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: 0 24px;
   align-items: start;
 }
