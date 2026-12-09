@@ -1,7 +1,7 @@
 ---
 import { defaults } from '../codegen/index';
 import { fixtures } from '../examples/fixtures';
-import { examples, unlisted } from '../examples/index';
+import { findExample } from '../examples/index';
 import { reference } from '../reference/index';
 import DataDownload from './DataDownload.astro';
 import Example from './Example.astro';
@@ -13,7 +13,7 @@ interface Props {
 }
 
 const { id, prefix } = Astro.props;
-const definition = examples.get(id) ?? [...unlisted, ...fixtures].find(e => e.id === id);
+const definition = findExample(id) ?? fixtures.find(e => e.id === id);
 if (!definition) throw new Error(`the guide embeds "${id}", which is not an example`);
 const chartDefaults = definition.kind === 'plot' ? {} : defaults(reference[definition.chart]);
 const { file } = definition.data;

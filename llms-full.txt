@@ -1067,10 +1067,7 @@ export function Chart() {
 `devices.json` holds the same rows; its first two:
 
 ```json
-[
-  {"month":"Jan","desktop":186,"mobile":80},
-  {"month":"Feb","desktop":305,"mobile":200}
-]
+[{"month":"Jan","desktop":186,"mobile":80},{"month":"Feb","desktop":305,"mobile":200}]
 ```
 
 #### Stacked bars
@@ -1125,10 +1122,7 @@ export function Chart() {
 `channels.json` holds the same rows; its first two:
 
 ```json
-[
-  {"quarter":"Q1 2025","online":420,"retail":310},
-  {"quarter":"Q2 2025","online":465,"retail":298}
-]
+[{"quarter":"Q1 2025","online":420,"retail":310},{"quarter":"Q2 2025","online":465,"retail":298}]
 ```
 
 #### An area over time
@@ -1181,10 +1175,7 @@ export function Chart() {
 `sessions.json` holds the same rows; its first two:
 
 ```json
-[
-  {"date":"2026-01-05","sessions":1240},
-  {"date":"2026-01-12","sessions":1385}
-]
+[{"date":"2026-01-05","sessions":1240},{"date":"2026-01-12","sessions":1385}]
 ```
 
 #### Options
@@ -1332,10 +1323,7 @@ if (el) {
 `devices.json` holds the same rows; its first two:
 
 ```json
-[
-  {"month":"Jan","desktop":186,"mobile":80},
-  {"month":"Feb","desktop":305,"mobile":200}
-]
+[{"month":"Jan","desktop":186,"mobile":80},{"month":"Feb","desktop":305,"mobile":200}]
 ```
 
 The lines that turn the Chart.js data into those rows:
@@ -1399,10 +1387,7 @@ if (el) {
 `channels.json` holds the same rows; its first two:
 
 ```json
-[
-  {"quarter":"Q1 2025","online":420,"retail":310},
-  {"quarter":"Q2 2025","online":465,"retail":298}
-]
+[{"quarter":"Q1 2025","online":420,"retail":310},{"quarter":"Q2 2025","online":465,"retail":298}]
 ```
 
 The lines that turn the Chart.js data into those rows:
@@ -1491,10 +1476,7 @@ if (el) {
 `sessions.json` holds the same rows; its first two:
 
 ```json
-[
-  {"date":"2026-01-05","sessions":1240},
-  {"date":"2026-01-12","sessions":1385}
-]
+[{"date":"2026-01-05","sessions":1240},{"date":"2026-01-12","sessions":1385}]
 ```
 
 The lines that turn the Chart.js data into those rows:

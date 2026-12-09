@@ -48,7 +48,10 @@ test('llmsSection writes "not yet", "not needed", an empty note and an escaped p
   expect(text).not.toContain('into those rows');
   expect(text).not.toMatch(/colors[=:]/);
   expect(text).toContain("import { LineChart } from '@swiftplot/react';");
-  expect(text).toContain('{"month":"Jan","desktop":186,"mobile":80},\n  {"month":"Feb"');
+  expect(JSON.parse(/```json\n(.*)\n```/.exec(text)![1])).toEqual([
+    { month: 'Jan', desktop: 186, mobile: 80 },
+    { month: 'Feb', desktop: 305, mobile: 200 },
+  ]);
   expect(text.endsWith('- g\n')).toBe(true);
 });
 

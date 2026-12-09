@@ -32,7 +32,7 @@ function library(m: Migration): string {
       {},
       defaults(reference[definition.chart]),
     );
-    const rows = (contents(definition.data) as unknown[]).slice(0, 2).map(row => JSON.stringify(row));
+    const sample = JSON.stringify((contents(definition.data) as unknown[]).slice(0, 2));
     return [
       `#### ${pair.title}`,
       `${m.name}:`,
@@ -40,7 +40,7 @@ function library(m: Migration): string {
       'swiftplot:',
       fence(framework === 'react' ? 'tsx' : 'js', text(shown)),
       `\`${definition.data.file}\` holds the same rows; its first two:`,
-      fence('json', `[\n  ${rows.join(',\n  ')}\n]`),
+      fence('json', sample),
       ...(pair.reshape
         ? [`The lines that turn the ${m.name} data into those rows:`, fence('js', pair.reshape)]
         : []),

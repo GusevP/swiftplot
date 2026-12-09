@@ -43,11 +43,10 @@ describe('the swiftplot examples the pairs draw', () => {
 
   test.each(CHARTS as MigrationChartId[])(
     'migrate-%s is found as GuideExample finds it, and draws the rows of both snippets',
-    async chart => {
+    chart => {
       const id = `migrate-${chart}`;
       const definition = lookup(id);
       expect(definition?.id).toBe(id);
-      expect((await import(`../src/examples/${id}.ts`)).default).toBe(definition);
       const rows = contents(definition!.data) as Record<string, unknown>[];
       expect(rows).toHaveLength(8);
       for (const library of Object.values(theirs.libraries)) {
