@@ -150,7 +150,11 @@ export const chartjs: Migration = {
           ours: ['xAxis.domain'],
           note: 'On numbers, and on dates as ms; text x ignores it.',
         },
-        { theirs: 'scales.y.beginAtZero', ours: ['yAxis.domain'], note: "`[0, 'nice']`." },
+        {
+          theirs: 'scales.y.beginAtZero',
+          ours: ['yAxis.domain'],
+          note: "`[0, 'nice']` for values above zero, and `['nice', 0]` for values below it, where Chart.js ends the axis at zero; values on both sides need neither, as Chart.js changes nothing then.",
+        },
         {
           theirs: 'scales.y.ticks.callback',
           ours: ['yAxis.format'],
@@ -183,7 +187,7 @@ export const chartjs: Migration = {
         {
           theirs: "interaction: { mode: 'nearest' }",
           ours: ['hit'],
-          note: "`onHover` and `onClick` get the row of the line nearest the pointer; the tooltip still lists every series at the pointer's x.",
+          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, where `intersect: false` reaches any distance; the tooltip still lists every series at the pointer's x.",
         },
         {
           theirs: 'plugins.tooltip',
@@ -310,7 +314,7 @@ export const chartjs: Migration = {
     "A fill to another dataset (`'-1'`, `'+1'`, an index), to a value or to the top (`'end'`), and different colours above and below (`fill.above`, `fill.below`): a line fills down to the bottom of the plot and an area down to zero.",
     "A fill colour of an area's own, apart from its line's (`backgroundColor` beside `borderColor`): an area takes one colour per series.",
     "`stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.",
-    'A log y axis on bars or areas, which swiftplot refuses as they start at zero: only `lineChart` takes `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.',
+    'A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.',
     'A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.',
     "A bar tooltip that lists every bar of the category (`interaction.mode: 'index'`): swiftplot's names the bar nearest the pointer.",
     'Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.',
