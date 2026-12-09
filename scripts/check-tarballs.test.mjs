@@ -249,6 +249,21 @@ test("lockedVersion reads the version a workspace package locks, beside a floor 
     '        specifier: 18.3.0',
     '        version: 18.3.0',
     '',
+    '  apps/bench:',
+    '    devDependencies:',
+    '      chart-js:',
+    '        specifier: 9.9.9',
+    '        version: 9.9.9',
+    '      chart.js:',
+    '        specifier: ^4.5.1',
+    '        version: 4.5.1',
+    '',
+    '  apps/other:',
+    '    devDependencies:',
+    '      chart-js:',
+    '        specifier: 9.9.9',
+    '        version: 9.9.9',
+    '',
     'packages:',
     '  react@18.3.0:',
     '  react@19.3.1:',
@@ -259,6 +274,8 @@ test("lockedVersion reads the version a workspace package locks, beside a floor 
   assert.equal(lockedVersion(lockfile, 'tests/react-18', 'react'), '18.3.0');
   assert.throws(() => lockedVersion(lockfile, 'packages/vue', 'svelte'), /svelte for packages\/vue.*none/);
   assert.throws(() => lockedVersion(lockfile, 'packages/svelte', 'svelte'), /found none/);
+  assert.equal(lockedVersion(lockfile, 'apps/bench', 'chart.js'), '4.5.1');
+  assert.throws(() => lockedVersion(lockfile, 'apps/other', 'chart.js'), /chart\.js for apps\/other.*none/);
 });
 
 for (const [what, size, problem] of [

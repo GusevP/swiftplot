@@ -263,6 +263,10 @@ test.each([
   },
 );
 
+test("['nice', 0] keeps data below zero, ending the axis at zero", () => {
+  expect(scale(['nice', 0], [-47, -13])).toMatchObject({ lo: -50, hi: 0 });
+});
+
 test('a fixed end that is not finite beside an open one takes the end of the data', () => {
   expect(scale([Infinity, 'nice'], [13, 47])).toMatchObject({ lo: 13, hi: 50 });
   expect(scale([NaN, 'data'], [13, 47])).toMatchObject({ lo: 13, hi: 47 });

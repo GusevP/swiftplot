@@ -1,0 +1,22 @@
+---
+import type { Migration } from '../migrations/types';
+import Prose from './Prose.astro';
+
+interface Props {
+  migration: Migration;
+}
+
+const { gaps } = Astro.props.migration;
+---
+
+{
+  gaps.length > 0 && (
+    <ul>
+      {gaps.map(gap => (
+        <li>
+          <Prose text={gap} />
+        </li>
+      ))}
+    </ul>
+  )
+}

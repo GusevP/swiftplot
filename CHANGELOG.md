@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Docs
+
+- Migrating from another library lists the guides for a port and how a coding assistant can do one. Two of them, From Recharts and From Chart.js, set code in each library beside swiftplot's for a line chart, stacked bars and an area over time, with each swiftplot chart drawn live, a table of the common props and options with the swiftplot prop for each, and what the library does that swiftplot does not. The guide for AI assistants, `llms-full.txt`, carries the same pairs and tables in its section 8, Migrating from another library.
+
 ## 0.13.1 - 2026-12-09
 
 ### Behaviour that changes

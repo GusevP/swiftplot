@@ -1,0 +1,41 @@
+---
+title: From Recharts
+summary: Recharts code beside swiftplot's for a line chart, stacked bars and an area over time, with each swiftplot chart drawn live, the common Recharts props and components in swiftplot's terms, and what Recharts does that swiftplot does not.
+llms: A port from Recharts to swiftplot - three charts in both libraries, a table of Recharts props and components with the swiftplot prop for each, and the Recharts features swiftplot lacks.
+order: 19
+---
+
+import Install from '../../components/Install.astro';
+import MigrationChart from '../../components/MigrationChart.astro';
+import MigrationGaps from '../../components/MigrationGaps.astro';
+import MigrationOptions from '../../components/MigrationOptions.astro';
+import Prose from '../../components/Prose.astro';
+import { recharts } from '../../migrations/recharts';
+
+<p>
+  <Prose text={recharts.intro} />
+</p>
+
+## Install
+
+<Install packages="swiftplot @swiftplot/react" />
+
+## A line chart with a tooltip and a legend
+
+<MigrationChart migration={recharts} chart="line" />
+
+## Stacked bars
+
+<MigrationChart migration={recharts} chart="stacked-bar" />
+
+## An area over time
+
+<MigrationChart migration={recharts} chart="area" />
+
+## Options
+
+<MigrationOptions migration={recharts} />
+
+## What Recharts does that swiftplot does not
+
+<MigrationGaps migration={recharts} />

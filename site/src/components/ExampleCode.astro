@@ -8,14 +8,15 @@ interface Props {
   definition: Example;
   defaults: Defaults;
   live?: boolean;
+  prefix?: string;
 }
 
-const { definition, defaults, live } = Astro.props;
+const { definition, defaults, live, prefix = '' } = Astro.props;
 ---
 
 {
   (Object.keys(frameworks) as Framework[]).map(fw => (
-    <Code label={frameworks[fw].file} tokens={code(fw, definition, {}, defaults)} for={fw} live={live} />
+    <Code label={prefix + frameworks[fw].file} tokens={code(fw, definition, {}, defaults)} for={fw} live={live} />
   ))
 }
 <p class="palette">The colours in the code are this site's light palette.</p>

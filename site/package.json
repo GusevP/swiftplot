@@ -9,7 +9,8 @@
     "test": "vitest run",
     "test:smoke": "playwright test",
     "size": "node scripts/size.mjs",
-    "schema": "node scripts/schema.ts && cd ../packages/core && oxfmt schema.json"
+    "schema": "node scripts/schema.ts && cd ../packages/core && oxfmt schema.json",
+    "migrations:llms": "MIGRATIONS_WRITE=1 vitest run test/migrations-llms.test.ts"
   },
   "dependencies": {
     "@astrojs/mdx": "8.1.6",

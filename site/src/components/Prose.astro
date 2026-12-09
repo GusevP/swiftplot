@@ -1,4 +1,6 @@
 ---
+import { prose } from '../migrations/prose';
+
 interface Props {
   text: string;
 }
@@ -6,4 +8,4 @@ interface Props {
 const { text } = Astro.props;
 ---
 
-{text.split('`').map((part, i) => (i % 2 ? <code>{part}</code> : part))}
+{prose(text).map(p => (p.code ? <code>{p.text}</code> : p.text))}

@@ -1,0 +1,41 @@
+---
+title: From Chart.js
+summary: Chart.js code beside swiftplot's for a line chart, stacked bars and an area over time, with each swiftplot chart drawn live, the lines that turn labels and datasets into rows, the common Chart.js options in swiftplot's terms, and what Chart.js does that swiftplot does not.
+llms: A port from Chart.js to swiftplot - three charts in both libraries, the reshape from labels and datasets to rows, a table of Chart.js options with the swiftplot prop for each, and the Chart.js features swiftplot lacks.
+order: 20
+---
+
+import Install from '../../components/Install.astro';
+import MigrationChart from '../../components/MigrationChart.astro';
+import MigrationGaps from '../../components/MigrationGaps.astro';
+import MigrationOptions from '../../components/MigrationOptions.astro';
+import Prose from '../../components/Prose.astro';
+import { chartjs } from '../../migrations/chartjs';
+
+<p>
+  <Prose text={chartjs.intro} />
+</p>
+
+## Install
+
+<Install />
+
+## A line chart with a tooltip and a legend
+
+<MigrationChart migration={chartjs} chart="line" />
+
+## Stacked bars
+
+<MigrationChart migration={chartjs} chart="stacked-bar" />
+
+## An area over time
+
+<MigrationChart migration={chartjs} chart="area" />
+
+## Options
+
+<MigrationOptions migration={chartjs} />
+
+## What Chart.js does that swiftplot does not
+
+<MigrationGaps migration={chartjs} />

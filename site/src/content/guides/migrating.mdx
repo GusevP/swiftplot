@@ -1,0 +1,37 @@
+---
+title: Migrating from another library
+summary: The guides for moving charts from another charting library to swiftplot, what each one holds, and how a coding assistant can do the port.
+llms: The index of the migration guides - one per charting library, each with code from both libraries, an option table and the gaps.
+order: 18
+---
+
+import theirs from '../../migrations/theirs.json';
+import { migrations } from '../../migrations';
+
+## The guides
+
+<ul>
+  {migrations.map(m => (
+    <li>
+      <a href={`/guides/from-${m.id}`}>From {m.name}</a>, checked against {m.name}{' '}
+      {theirs.libraries[m.id].version}
+    </li>
+  ))}
+</ul>
+
+## What a guide holds
+
+- Three charts most apps have, a line chart with a tooltip and a legend, stacked bars and an area over time, with the
+  other library's code beside swiftplot's and the swiftplot chart drawn live.
+- A table of the other library's props and options, each with the swiftplot prop that does the same, "not needed"
+  where swiftplot does it on its own, or "not yet".
+- The few lines that reshape the data, where the other library wants it in another shape.
+- What the other library does that swiftplot does not.
+
+The other library's code comes from [chart-bench](https://github.com/gusevp/chart-bench), where it is type-checked and
+drawn at the version named above.
+
+## Porting with an assistant
+
+Section 8 of [`llms-full.txt`](/llms-full.txt), "Migrating from another library", holds the same mapping as text. Give
+it to a coding assistant with the chart to port, and it can write the swiftplot version one chart at a time.

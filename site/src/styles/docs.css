@@ -282,6 +282,56 @@
 .whole {
   white-space: nowrap;
 }
+.options td:first-child,
+.options td:nth-child(3) {
+  white-space: normal;
+}
+.options td {
+  overflow-wrap: break-word;
+}
+.doc:has(.options) {
+  container-type: inline-size;
+}
+@container (max-width: 38rem) {
+  .options thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .options td[data-label]::before {
+    content: attr(data-label) ': ';
+    font-size: var(--step-small);
+    color: var(--muted);
+  }
+  .options tr,
+  .options td {
+    display: block;
+  }
+  .options td {
+    border: 0;
+    padding: 0.2rem 0;
+  }
+  .options tr {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--tone);
+  }
+}
+.options caption {
+  text-align: left;
+  padding-bottom: 0.4rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 0 24px;
+  align-items: start;
+}
+.pair > * {
+  min-width: 0;
+}
 .props .shape {
   margin-right: 0.4rem;
   font-size: var(--step-small);
