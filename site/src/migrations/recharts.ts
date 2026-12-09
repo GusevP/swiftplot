@@ -4,7 +4,7 @@ export const recharts: Migration = {
   id: 'recharts',
   name: 'Recharts',
   intro:
-    "Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.",
+    "Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. A text field the chart does not name, such as an `id`, has to be left out of the rows: swiftplot reads it as the series of long data and throws. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.",
   charts: [
     { id: 'line', title: 'A line chart with a tooltip and a legend', ours: 'migrate-line' },
     { id: 'stacked-bar', title: 'Stacked bars', ours: 'migrate-stacked-bar' },
@@ -24,7 +24,11 @@ export const recharts: Migration = {
           note: 'The chart follows its container when `width` and `height` are left out; a number fixes either.',
         },
         { theirs: '<LineChart width height>', ours: ['width', 'height'] },
-        { theirs: '<LineChart margin>', ours: ['margin'], note: 'A side left out is sized from its labels.' },
+        {
+          theirs: '<LineChart margin>',
+          ours: ['margin'],
+          note: "swiftplot's `margin` holds the axis labels too, where Recharts adds it outside them: leave it out to port, or add the labels' room to each side. A side left out is sized from its labels.",
+        },
         { theirs: '<Tooltip />', ours: ['tooltip'], note: 'On by default.' },
         {
           theirs: '<Tooltip formatter>',
@@ -66,7 +70,7 @@ export const recharts: Migration = {
         {
           theirs: '<YAxis domain>',
           ours: ['yAxis.domain'],
-          note: "`[0, 'nice']` fixes one end and fits the other.",
+          note: "Recharts starts a y axis at zero unless told not to, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero, fixing one end and fitting the other.",
         },
         { theirs: '<YAxis scale="log">', ours: ['yAxis.scale'] },
         { theirs: '<XAxis angle>', ours: ['xAxis.rotate'] },
@@ -92,7 +96,11 @@ export const recharts: Migration = {
         },
         { theirs: '<Line connectNulls>', ours: ['join'] },
         { theirs: '<Line strokeWidth>', ours: ['lineWidth'] },
-        { theirs: '<Line strokeDasharray>', ours: ['dash'] },
+        {
+          theirs: '<Line strokeDasharray>',
+          ours: ['dash', 'dashes'],
+          note: '`dash` for every line, `dashes` per series.',
+        },
         {
           theirs: '<Line stroke>',
           ours: ['colors'],
@@ -121,6 +129,11 @@ export const recharts: Migration = {
           theirs: '<Bar stackId>',
           ours: ['stack', 'group'],
           note: '`stack: true` stacks every series; `group` stands several stacks side by side, as different `stackId`s do.',
+        },
+        {
+          theirs: '<Tooltip />',
+          ours: null,
+          note: "A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category.",
         },
         { theirs: '<BarChart layout="vertical">', ours: ['horizontal'] },
         { theirs: '<Bar maxBarSize>', ours: ['maxBarWidth'] },
@@ -157,5 +170,8 @@ export const recharts: Migration = {
     'Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.',
     '`<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.',
     'A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.',
+    "A bar tooltip that lists every bar of the category, as Recharts' does by default: swiftplot's names the bar nearest the pointer.",
+    'A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.',
+    'A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`): swiftplot sets them for the whole chart; colours and dashes go per series.',
   ],
 };

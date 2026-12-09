@@ -59,7 +59,7 @@ export const chartjs: Migration = {
         {
           theirs: 'parsing',
           ours: ['x', 'y'],
-          note: 'Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`.',
+          note: 'Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws.',
         },
         {
           theirs: 'datasets[].borderColor',
@@ -72,7 +72,11 @@ export const chartjs: Migration = {
           note: "A line's points and fill take its colour; `fill` also takes a gradient, `{ from, to, toward: 'down' }`, whose stops are CSS colours or opacities of the line's.",
         },
         { theirs: 'datasets[].borderWidth', ours: ['lineWidth'] },
-        { theirs: 'datasets[].borderDash', ours: ['dash'] },
+        {
+          theirs: 'datasets[].borderDash',
+          ours: ['dash', 'dashes'],
+          note: '`dash` for every line, `dashes` per series.',
+        },
         {
           theirs: 'datasets[].pointRadius',
           ours: ['points'],
@@ -219,9 +223,13 @@ export const chartjs: Migration = {
         {
           theirs: 'maintainAspectRatio',
           ours: false,
-          note: 'The height comes from the container or `height`, not from the width: in a container with no height of its own the chart is 300 px tall.',
+          note: 'The height comes from the container or `height`, not from the width. In plain JavaScript a container with no height of its own draws nothing until it gets one, so give it a height or pass `height`; the React and Vue components and the custom element are 300 px tall there.',
         },
-        { theirs: 'layout.padding', ours: ['margin'], note: 'A side left out is sized from its labels.' },
+        {
+          theirs: 'layout.padding',
+          ours: ['margin'],
+          note: "swiftplot's `margin` holds the axis labels too, where Chart.js adds it outside them: leave it out to port, or add the labels' room to each side. A side left out is sized from its labels.",
+        },
         { theirs: 'animation', ours: ['animate'], note: '`false` turns it off; `{ duration }` in ms.' },
         { theirs: 'locale', ours: ['locale'] },
         { theirs: 'onClick', ours: ['onClick'] },
@@ -316,6 +324,7 @@ export const chartjs: Migration = {
     "`stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.",
     'A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.',
     'A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.',
+    'A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`): swiftplot sets them for the whole chart; colours and dashes go per series.',
     "A bar tooltip that lists every bar of the category (`interaction.mode: 'index'`): swiftplot's names the bar nearest the pointer.",
     'Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.',
     'A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.',

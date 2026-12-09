@@ -1013,7 +1013,7 @@ Port one chart at a time: find the pair below closest to it, map each prop throu
 
 ### From Recharts 3.10.1
 
-Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.
+Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. A text field the chart does not name, such as an `id`, has to be left out of the rows: swiftplot reads it as the series of long data and throws. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.
 
 #### A line chart with a tooltip and a legend
 
@@ -1190,7 +1190,7 @@ On `lineChart`:
 | `<Line name>` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
 | `<ResponsiveContainer>` | not needed | The chart follows its container when `width` and `height` are left out; a number fixes either. |
 | `<LineChart width height>` | `width`, `height` |  |
-| `<LineChart margin>` | `margin` | A side left out is sized from its labels. |
+| `<LineChart margin>` | `margin` | swiftplot's `margin` holds the axis labels too, where Recharts adds it outside them: leave it out to port, or add the labels' room to each side. A side left out is sized from its labels. |
 | `<Tooltip />` | `tooltip` | On by default. |
 | `<Tooltip formatter>` | `yAxis.format` | The tooltip writes each value in the format of its axis. |
 | `<Tooltip labelFormatter>` | `locale` | Dates in the tooltip title are written in the chart's `locale`; a function of your own is not taken. |
@@ -1201,7 +1201,7 @@ On `lineChart`:
 | `<CartesianGrid />` | `grid` | On by default with the horizontal lines; `'both'` adds the vertical ones. |
 | `<XAxis tickFormatter>` | `xAxis.format` | On numbers and dates; dates are written as `Jan 5` already. |
 | `<YAxis tickFormatter>` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. |
-| `<YAxis domain>` | `yAxis.domain` | `[0, 'nice']` fixes one end and fits the other. |
+| `<YAxis domain>` | `yAxis.domain` | Recharts starts a y axis at zero unless told not to, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero, fixing one end and fitting the other. |
 | `<YAxis scale="log">` | `yAxis.scale` |  |
 | `<XAxis angle>` | `xAxis.rotate` |  |
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
@@ -1210,7 +1210,7 @@ On `lineChart`:
 | `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. |
 | `<Line connectNulls>` | `join` |  |
 | `<Line strokeWidth>` | `lineWidth` |  |
-| `<Line strokeDasharray>` | `dash` |  |
+| `<Line strokeDasharray>` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |
 | `<Line stroke>` | `colors` | A list in the order of the series, or an object by series name. |
 | `isAnimationActive` | `animate` |  |
 | `syncId` | `pointer`, `onPointerChange` | Pass the value one chart's `onPointerChange` reports, `null` when the pointer leaves, on to the other's `pointer`. |
@@ -1224,6 +1224,7 @@ On `barChart`:
 | Recharts | swiftplot | Note |
 | --- | --- | --- |
 | `<Bar stackId>` | `stack`, `group` | `stack: true` stacks every series; `group` stands several stacks side by side, as different `stackId`s do. |
+| `<Tooltip />` | not yet | A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category. |
 | `<BarChart layout="vertical">` | `horizontal` |  |
 | `<Bar maxBarSize>` | `maxBarWidth` |  |
 | `<Bar fill>` | `colors` |  |
@@ -1250,6 +1251,9 @@ On `areaChart`:
 - Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.
 - `<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.
 - A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.
+- A bar tooltip that lists every bar of the category, as Recharts' does by default: swiftplot's names the bar nearest the pointer.
+- A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.
+- A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`): swiftplot sets them for the whole chart; colours and dashes go per series.
 
 ### From Chart.js 4.6.1
 
@@ -1498,11 +1502,11 @@ On `lineChart`:
 | `data.labels` | `x` | A field of each row, after the reshape below each pair. |
 | `datasets[].data` | `data`, `y` | The rows go in `data`; `y` names the field of each series, a list of them for several lines. |
 | `datasets[].label` | `y` | `{ field: 'desktop', label: 'Desktop' }` in `y`. |
-| `parsing` | `x`, `y` | Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. |
+| `parsing` | `x`, `y` | Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws. |
 | `datasets[].borderColor` | `colors` | A list in the order of the series, or an object by series name. |
 | `datasets[].backgroundColor` | `colors`, `fill` | A line's points and fill take its colour; `fill` also takes a gradient, `{ from, to, toward: 'down' }`, whose stops are CSS colours or opacities of the line's. |
 | `datasets[].borderWidth` | `lineWidth` |  |
-| `datasets[].borderDash` | `dash` |  |
+| `datasets[].borderDash` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |
 | `datasets[].pointRadius` | `points` | Chart.js draws a point of radius 3 on each value; swiftplot draws none until `points: true`, or `{ r }` for another radius. |
 | `datasets[].pointStyle` | `points` | `{ shape }`: `'circle'`, `'square'`, `'triangle'` or `'star'`. |
 | `datasets[].tension` | `curve` | Any `tension` above 0 is `curve: 'smooth'`, a monotone curve that does not overshoot the points; its bend is fixed. |
@@ -1538,8 +1542,8 @@ On `lineChart`:
 | `plugins.legend.onClick` | `hidden`, `onHiddenChange` |  |
 | `plugins.legend.position` | not yet | The legend sits in rows above the plot. |
 | `responsive` | not needed | The chart follows its container when `width` and `height` are left out; a number fixes either. |
-| `maintainAspectRatio` | not needed | The height comes from the container or `height`, not from the width: in a container with no height of its own the chart is 300 px tall. |
-| `layout.padding` | `margin` | A side left out is sized from its labels. |
+| `maintainAspectRatio` | not needed | The height comes from the container or `height`, not from the width. In plain JavaScript a container with no height of its own draws nothing until it gets one, so give it a height or pass `height`; the React and Vue components and the custom element are 300 px tall there. |
+| `layout.padding` | `margin` | swiftplot's `margin` holds the axis labels too, where Chart.js adds it outside them: leave it out to port, or add the labels' room to each side. A side left out is sized from its labels. |
 | `animation` | `animate` | `false` turns it off; `{ duration }` in ms. |
 | `locale` | `locale` |  |
 | `onClick` | `onClick` |  |
@@ -1585,6 +1589,7 @@ On `areaChart`:
 - `stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.
 - A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.
 - A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.
+- A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`): swiftplot sets them for the whole chart; colours and dashes go per series.
 - A bar tooltip that lists every bar of the category (`interaction.mode: 'index'`): swiftplot's names the bar nearest the pointer.
 - Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.
 - A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.

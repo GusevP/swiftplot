@@ -14,6 +14,8 @@ import { prose } from '../src/migrations/prose';
 import type { MigrationChartId, Theirs } from '../src/migrations/types';
 import theirsJson from '../src/migrations/theirs.json';
 import { reference } from '../src/reference/index';
+import { assign } from '../../packages/core/src/charts/fields';
+import { source } from '../../packages/core/src/charts/source';
 
 const theirs: Theirs = theirsJson;
 
@@ -261,5 +263,43 @@ describe('the migration data', () => {
       'nope.toggle',
       '',
     ]);
+  });
+});
+
+describe('what a literal port must be told', () => {
+  const page = (id: string) => migrations.find(m => m.id === id)!;
+  const row = (id: string, chart: string, theirs: string) =>
+    page(id)
+      .options.find(o => o.chart === chart)!
+      .rows.find(r => r.theirs === theirs)!;
+
+  test('rows with a text field the chart does not name throw, and both pages say so', () => {
+    const rows = [{ month: 'Jan', desktop: 186, mobile: 80, id: 'a1' }];
+    expect(() => assign(source(rows), { x: 'month', y: ['desktop', 'mobile'] }, 'xy', 'lineChart')).toThrow(
+      '"id" is text',
+    );
+    expect(page('recharts').intro).toContain('has to be left out of the rows');
+    expect(row('chartjs', 'lineChart', 'parsing').note).toContain('has to be left out of the rows');
+  });
+
+  test('a dash per series maps to dashes, and margin warns that it holds the labels', () => {
+    expect(row('recharts', 'lineChart', '<Line strokeDasharray>').ours).toEqual(['dash', 'dashes']);
+    expect(row('chartjs', 'lineChart', 'datasets[].borderDash').ours).toEqual(['dash', 'dashes']);
+    expect(row('recharts', 'lineChart', '<LineChart margin>').note).toContain('holds the axis labels');
+    expect(row('chartjs', 'lineChart', 'layout.padding').note).toContain('holds the axis labels');
+  });
+
+  test('Recharts: the zero of its y axis, its shared bar tooltip and reversed axes are named', () => {
+    expect(row('recharts', 'lineChart', '<YAxis domain>').note).toContain('starts a y axis at zero');
+    expect(row('recharts', 'barChart', '<Tooltip />').ours).toBeNull();
+    const gaps = page('recharts').gaps.join('\n');
+    expect(gaps).toContain('lists every bar of the category');
+    expect(gaps).toContain('(`reversed`)');
+  });
+
+  test('Chart.js: plain JavaScript needs a height, the wrappers fall back to 300 px', () => {
+    expect(row('chartjs', 'lineChart', 'maintainAspectRatio').note).toMatch(
+      /plain JavaScript.*draws nothing/,
+    );
   });
 });
