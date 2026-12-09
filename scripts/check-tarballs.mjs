@@ -165,7 +165,8 @@ export function verify(dir) {
 /** The version of name that the workspace package at importer is tested with; the floor suites lock older ones. */
 export function lockedVersion(lockfile, importer, name) {
   const block = lockfile.split(/^(?=  \S)/m).find(b => b.startsWith(`  ${importer}:\n`)) ?? '';
-  const version = block.match(new RegExp(`^      ${name}:\\n.*\\n        version: ([^(\\s]+)`, 'm'))?.[1];
+  const key = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const version = block.match(new RegExp(`^      ${key}:\\n.*\\n        version: ([^(\\s]+)`, 'm'))?.[1];
   if (!version || !isVersion(version))
     throw new Error(
       `expected a version of ${name} for ${importer} in pnpm-lock.yaml, found ${version ?? 'none'}`,
