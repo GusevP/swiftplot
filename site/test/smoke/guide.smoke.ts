@@ -106,10 +106,12 @@ const guides = [
   'export',
   'custom-element',
   'dashboard',
+  'migrating',
   'from-recharts',
   'from-chartjs',
 ];
 const chartless = new Set([
+  'migrating',
   'mantine',
   'chakra',
   'mcp-apps',
