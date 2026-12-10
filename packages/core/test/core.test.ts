@@ -5094,11 +5094,22 @@ test('a short axis labels both its ends in even steps, or even steps from a zero
   expect(at([0, 0.1 + 0.2], [0, 1], 3).ticks).toEqual([0, 0.15, 0.3]);
 });
 
-test('an axis whose end is not on a tick thins as before, grid lines and all', () => {
-  const at = (domain: Axis['domain'], of: Span) => scale(domain, of, { length: 93, horizontal: false });
-  expect(at([0, 170], [0, 1])).toEqual({ lo: 0, hi: 170, ticks: [0, 50, 100, 150] });
-  expect(at('data', [0, 175])).toEqual({ lo: 0, hi: 175, ticks: [0, 50, 100, 150] });
-  expect(at([0, 'data'], [-5, 175]).ticks).toEqual([0, 50, 100, 150]);
+test('an axis whose end is not on a tick thins its labels as before and keeps its grid lines', () => {
+  const at = (domain: Axis['domain'], of: Span, length = 93) =>
+    scale(domain, of, { length, horizontal: false });
+  const lines = [0, 20, 40, 60, 80, 100, 120, 140, 160];
+  const ticks = [0, 50, 100, 150];
+  expect(at([0, 170], [0, 1])).toEqual({ lo: 0, hi: 170, ticks, lines });
+  expect(at('data', [0, 175])).toEqual({ lo: 0, hi: 175, ticks, lines });
+  expect(at([0, 'data'], [-5, 175])).toEqual({ lo: 0, hi: 175, ticks, lines });
+  expect(at([0, 170], [0, 1], 0)).toEqual({ lo: 0, hi: 170, ticks: [0], lines });
+  expect(at([0, 170], [0, 1], 400)).toEqual({ lo: 0, hi: 170, ticks: lines });
+  expect(at([-5, 165], [0, 1])).toEqual({ lo: -5, hi: 165, ticks, lines });
+  expect(scale([0, 170], [0, 1], { length: 93, horizontal: false }, String, () => 20)).toEqual({
+    lo: 0,
+    hi: 170,
+    ticks: lines,
+  });
 });
 
 test('a short axis keeps a grid line at every step, zoomed, or hidden where compact keeps the grid', () => {
@@ -5116,7 +5127,10 @@ test('a short axis keeps a grid line at every step, zoomed, or hidden where comp
   const all = [10, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90];
   expect(drawn(y)).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
   expect(drawn(y, { view: { y: [0.2, 0.7] } })).toMatchObject({ lines: all, labels: [0.2, 0.45, 0.7] });
+  const between = all.slice(0, -1).map(at => at + 4);
+  expect(drawn(y, { view: { y: [0.225, 0.725] } })).toMatchObject({ lines: between, labels: [0.4, 0.6] });
   expect(drawn(ticked(y, { step: 0 }))).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
+  expect(drawn(ticked(y, { step: 0 }), { view: { y: [0.225, 0.725] } }).lines).toEqual(between);
   expect(drawn({ ...y, hidden: true })).toMatchObject({ lines: [], labels: [] });
   expect(drawn({ ...y, hidden: true }, { compact: true })).toMatchObject({ lines: all, labels: [] });
   expect(drawn({ ...y, hidden: true }, { compact: true, view: { y: [0.2, 0.7] } }).lines).toEqual(all);
@@ -5528,6 +5542,7 @@ test('a heatmap colours each cell by its value, leaves a missing one empty and a
   const auto = { domain: 'data' as const, label: '' };
   plot(el, {
     ...frame,
+    grid: false,
     x: auto,
     y: auto,
     marks: [

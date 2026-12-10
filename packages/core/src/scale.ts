@@ -159,18 +159,19 @@ export function scale(
     return ticks;
   };
   const widest = () => widestIn(ticks.map(format), room);
-  let ticks = at(step);
+  const all = at(step);
+  let ticks = all;
   if (fixed || !room) return { lo, hi, ticks };
-  if (ticks[0]! - lo < step * 1e-9 && hi - ticks.at(-1)! < step * 1e-9) {
-    const shown = ended(ticks, room, format);
-    return { lo, hi, ticks: shown, lines: shown.length < ticks.length ? ticks : undefined };
+  if (all[0]! - lo < step * 1e-9 && hi - all.at(-1)! < step * 1e-9) ticks = ended(all, room, format);
+  else {
+    // Only the ticks thin out, to as few as it takes for their labels not to collide.
+    for (let max = 9; max > 0 && ticks.length > 1 && !fits(ticks.length, widest(), room); max--) {
+      // A coarser step can fall between the bounds and hit nothing; the last ticks found are kept.
+      const coarser = at(Math.max(step, niceStep(hi - lo, max)));
+      if (!coarser.length) break;
+      ticks = coarser;
+    }
+    ticks = thin(ticks, ticks.length ? widest() : 0, room);
   }
-  // Only the ticks thin out, to as few as it takes for their labels not to collide.
-  for (let max = 9; max > 0 && ticks.length > 1 && !fits(ticks.length, widest(), room); max--) {
-    // A coarser step can fall between the bounds and hit nothing; the last ticks found are kept.
-    const coarser = at(Math.max(step, niceStep(hi - lo, max)));
-    if (!coarser.length) break;
-    ticks = coarser;
-  }
-  return { lo, hi, ticks: thin(ticks, ticks.length ? widest() : 0, room) };
+  return { lo, hi, ticks, lines: ticks.length < all.length ? all : undefined };
 }
