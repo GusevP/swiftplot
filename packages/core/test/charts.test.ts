@@ -12404,6 +12404,151 @@ test('the default text of mount() gives each part of a tree and a sankey its nam
   }
 });
 
+test('the default text of mount() reads a band without the error of taking one end from the other', async () => {
+  const x = [0, 5, 10];
+  const each = (v: number) => [v, v, v];
+  const on = (hi: number): Axis => ({ domain: [0, hi], label: '' });
+  const rows = (y: Axis, marks: Mark[]) => pointed(100, 50, { y, marks })!.slice(1);
+  const layer = (label: string, v: number) =>
+    swiftplot.area({ label, x, y: each(v), stack: 's', color: RED });
+  const band = (y1: number, y2: number) =>
+    swiftplot.area({ label: 'a', x, y1: each(y1), y2: each(y2), color: RED });
+
+  const el = host();
+  mount(el, framed({ animate: false, y: on(110), marks: [layer('a', 100.1), layer('b', 0.2)] }));
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 100.1', 'b: 0.2']);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(expect.arrayContaining(['a: 100.1', 'b: 0.2']));
+
+  expect(rows(on(2e6), [layer('a', 1000000.1), layer('b', 0.2)])).toEqual(['a: 1000000.1', 'b: 0.2']);
+  expect(rows(on(110), [band(100.1, 100.3)])).toEqual(['a: 0.2']);
+  expect(rows(on(110), [band(100.3, 100.1)])).toEqual(['a: -0.2']);
+  expect(rows(on(110), [band(100.1, 100.1)])).toEqual(['a: 0']);
+  expect(rows(on(110), [band(0, 0)])).toEqual(['a: 0']);
+  expect(rows(on(4e-200), [band(1e-200, 3e-200)])).toEqual(['a: 2e-200']);
+  expect(pointed(100, 50, { y: on(1), locale: 'en-US', marks: [band(0.1 + 0.2, 0.3)] })![1]).toBe('a: 0');
+  const most = Number.MAX_SAFE_INTEGER;
+  expect(rows(on(2 * most), [band(0, most)])).toEqual([`a: ${most}`]);
+  const y = swiftplot.log({ label: '', domain: [1, 1000] });
+  const at = (v: number) => y.to(v, y);
+  expect(rows(y, [band(at(100.1), at(100.3))])).toEqual(['a: 0.2']);
+});
+
+test('the default text of mount() tells the rows of a time axis apart', async () => {
+  const noon = Date.UTC(2026, 0, 1, 12);
+  const titles = (ts: number[], o: object = {}, locale?: string) => {
+    const x = time({ label: '', domain: [ts[0]!, ts.at(-1)!], ...o });
+    return ts.map(
+      (t, i) =>
+        pointed((200 * i) / (ts.length - 1), 50, {
+          x,
+          ...(locale && { locale }),
+          marks: [line({ label: 'a', x: ts, y: ts.map(() => 2), color: RED })],
+        })![0],
+    );
+  };
+  const close = [noon + 1e3, noon + 45e3];
+  const seconds = ['2026-01-01 12:00:01', '2026-01-01 12:00:45'];
+  expect(titles(close, { unit: 'second' })).toEqual(seconds);
+  expect(titles(close)).toEqual(seconds);
+  expect(titles(close, {}, 'en-GB')).toEqual(['1 Jan 2026, 12:00:01', '1 Jan 2026, 12:00:45']);
+  expect(titles([noon, noon + 1])).toEqual(['2026-01-01 12:00:00.000', '2026-01-01 12:00:00.001']);
+  expect(titles([noon, noon + 6e4])).toEqual(['2026-01-01 12:00', '2026-01-01 12:01']);
+  expect(titles([noon, noon + 864e5])).toEqual(['2026-01-01', '2026-01-02']);
+  const fold = [Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 1, 6, 30)];
+  for (const zone of [{ utc: false }, { timeZone: 'America/New_York' }])
+    expect(titles(fold, zone)).toEqual(['2026-11-01 01:30 UTC-04:00', '2026-11-01 01:30 UTC-05:00']);
+
+  const el = host();
+  const x = time({ label: '', domain: [noon, noon + 6e4] });
+  const at = (label: string, t: number) => line({ label, x: [t], y: [2], color: RED });
+  mount(el, framed({ animate: false, x, marks: [at('a', close[0]!), at('b', close[1]!)] }));
+  hover(el, 5, 50);
+  expect(tipRows(el)![0]).toBe(seconds[0]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toContain(seconds[0]);
+
+  const spot = (px: number, o: Partial<PlotOptions>, marks: Mark[]) => pointed(px, 50, { ...o, marks });
+  const dot = (label: string, t: number) => dots({ label, x: [t], y: [2], r: [6], color: RED });
+  expect(spot(150, { x }, [dot('a', close[0]!), dot('b', close[1]!)])).toEqual([`${seconds[1]} · b: 2 kg`]);
+  const y = time({ label: '', domain: close as Span });
+  const up = dots({ label: 'a', x: [5, 5], y: close, r: [6, 6], color: RED });
+  expect(pointed(100, 98, { y, marks: [up] })).toEqual([`5 · a: ${seconds[0]}`]);
+});
+
+test('the default text of mount() adds up a tree and a sankey once for all reads, and again after an update', () => {
+  const bare = { x: undefined, y: undefined, frame: 'blank', animate: false } as const;
+  let reads = 0;
+  const counted = (of: number[]) =>
+    new Proxy(of, {
+      get: (c, k) => {
+        if (typeof k === 'string' && /^\d+$/.test(k)) reads++;
+        return Reflect.get(c, k);
+      },
+    });
+  const parent = counted([-1, 0, 0, 0, 0]);
+  const tree = (value: number[]) =>
+    swiftplot.treemap({ nodes: ['r', 'a', 'b', 'c', 'd'], parent, value, colors: [RED], text: false });
+  const el = host();
+  const m = mount(el, framed({ ...bare, marks: [tree([0, 1, 1, 1, 1])] }));
+  const text = (px: number, py: number) => {
+    hover(el, px, py);
+    return tipRows(el)![0]!;
+  };
+  expect(text(20, 20)).toMatch(/^[abcd]: 1$/);
+  reads = 0;
+  for (const [px, py] of [
+    [22, 22],
+    [180, 80],
+    [20, 80],
+    [180, 20],
+  ] as const)
+    expect(text(px, py)).toMatch(/^[abcd]: 1$/);
+  expect(reads).toBe(0);
+  m.update({ marks: [tree([0, 2, 2, 2, 2])] });
+  expect(text(20, 20)).toMatch(/^[abcd]: 2$/);
+
+  const source = counted([0, 0]);
+  const flow = (value: number[]) =>
+    swiftplot.sankey({ nodes: ['A', 'B', 'C'], source, target: [1, 2], value, colors: [RED], text: false });
+  m.update({ marks: [flow([5, 3])] });
+  expect(text(5, 50)).toBe('A: 8');
+  reads = 0;
+  expect(text(5, 52)).toBe('A: 8');
+  const unread = reads;
+  m.update({ marks: [flow([6, 3])] });
+  expect(text(5, 50)).toBe('A: 9');
+  expect(unread).toBe(0);
+});
+
+test('the default text of mount() gives a total without the error of adding up, and one value in full', () => {
+  const bare = { x: undefined, y: undefined, frame: 'polar' } as const;
+  const rings = (value: number[]) =>
+    swiftplot.sunburst({
+      nodes: ['root', ...value.map((_, i) => `n${i}`)],
+      parent: [-1, ...value.map(() => 0)],
+      value: [0, ...value],
+      colors: [RED],
+      text: false,
+    });
+  const root = (value: number[]) => pointed(100, 50, { ...bare, marks: [rings(value)] });
+  expect(root(Array<number>(1000).fill(0.1))).toEqual(['root: 100']);
+  expect(root([1234567890123, 1])).toEqual(['root: 1234567890124']);
+  expect(root([1234567890123, 0.5])).toEqual(['root: 1234567890123.5']);
+  expect(root([0, -1])).toEqual([]);
+  const alone = swiftplot.sunburst({
+    nodes: ['one'],
+    parent: [-1],
+    value: [1700000000.125],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(100, 50, { ...bare, marks: [alone] })).toEqual(['one: 1700000000.125']);
+});
+
 /** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
 const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([name, chart, given]) => {
   const several: Record<string, object> = {

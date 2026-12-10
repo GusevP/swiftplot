@@ -4,7 +4,7 @@ import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
 import { dateText, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
-import { calendar, type Calendar } from '../zone.js';
+import { calendar, hourly, type Calendar } from '../zone.js';
 import type { Col, Span } from '../types.js';
 import type { Context } from './controller.js';
 import type { Kind } from './source.js';
@@ -81,6 +81,18 @@ function daily(columns: readonly Col[], clock: Calendar): boolean {
   });
 }
 
+/** The finite times of the columns, in order. */
+function ascending(columns: readonly Col[]): Float64Array {
+  const distinct = [...new Set(columns)];
+  const times = new Float64Array(distinct.reduce((n, xs) => n + xs.length, 0));
+  let n = 0;
+  every(distinct, t => {
+    times[n++] = t;
+    return true;
+  });
+  return times.subarray(0, n).sort();
+}
+
 const DATES = new Set(['year', 'month', 'day']);
 
 /**
@@ -103,23 +115,34 @@ export function timeTitle(
   };
   const dateOnly =
     step === 'midnight' ? every(columns, midnight) : step ? DATES.has(step) : daily(columns, clock);
-  const times = new Set<number>();
   // A unit of a day or more writes several times of one date alike, whatever their offsets.
   const byDate = dateOnly && (utc || step !== 'midnight');
-  if (distinct && !byDate) every(columns, t => !!times.add(t));
-  const offsets = Array.from(times, t => [t, clock.offset(t)] as const);
+  const times = distinct && !byDate ? ascending(columns) : new Float64Array();
+  const offset = hourly(t => clock.offset(t));
   // A fold's two times share a wall time; their offsets tell them apart.
   const collide = (unit: number) =>
-    new Set(offsets.map(([t, o]) => `${Math.floor((t + o) / unit)} ${o}`)).size < times.size;
+    times.some((t, i) => {
+      const last = times[i - 1]!;
+      if (!(t > last && t - last < unit)) return false;
+      const o = offset(t);
+      return o === offset(last) && Math.floor((t + o) / unit) === Math.floor((last + o) / unit);
+    });
   const width = !collide(6e4) ? 5 : !collide(1e3) ? 8 : 12;
   const unit = dateOnly ? DAY : width === 5 ? 6e4 : width === 8 ? 1e3 : 1;
   const walls = new Map<number, number>();
   let zoned = false;
+  let near = false;
+  let at: number | undefined;
   if (!utc && !byDate)
-    for (const [t, offset] of offsets) {
-      const wall = Math.floor((t + offset) / unit);
-      zoned ||= (walls.get(wall) ?? offset) !== offset;
-      walls.set(wall, offset);
+    for (const t of times) {
+      const hour = Math.floor(t / 36e5);
+      // Two times of one wall time are within a day of the change that repeats it.
+      if (hour !== at) [at, near] = [hour, offset(t - 2 * DAY) !== offset(t + 2 * DAY)];
+      if (!near) continue;
+      const o = offset(t);
+      const wall = Math.floor((t + o) / unit);
+      zoned ||= (walls.get(wall) ?? o) !== o;
+      walls.set(wall, o);
     }
   if (locale !== undefined) {
     return dateText(locale, clock, {

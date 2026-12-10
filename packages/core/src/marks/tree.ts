@@ -53,18 +53,24 @@ export function fromTree(tree: Nested | Nested[]) {
   return { nodes, parent, value };
 }
 
-/** What the nodes without children at or under this one come to, as `grow` counts them. */
-export function totalAt({ parent, value }: TreeColumns, row: number) {
-  const kids: number[][] = [];
-  for (let i = 0; i < parent.length; i++) if (parent[i]! >= 0) (kids[parent[i]!] ??= []).push(i);
-  let sum = 0;
-  const todo = [row];
-  for (let node = todo.pop(); node !== undefined; node = todo.pop()) {
-    const below = kids[node];
-    if (below) for (const kid of below) todo.push(kid);
-    else sum += worth(value[node]!);
+/** What the nodes without children at or under each node come to, as `grow` counts them, whatever order the rows are in. */
+export function totalsUnder({ parent, value }: TreeColumns) {
+  const left = new Uint32Array(parent.length);
+  for (let i = 0; i < parent.length; i++) if (parent[i]! >= 0) left[parent[i]!]!++;
+  const totals = new Float64Array(parent.length);
+  const done: number[] = [];
+  left.forEach((kids, i) => {
+    if (kids) return;
+    totals[i] = worth(value[i]!);
+    done.push(i);
+  });
+  for (let k = 0; k < done.length; k++) {
+    const above = parent[done[k]!]!;
+    if (above < 0) continue;
+    totals[above]! += totals[done[k]!]!;
+    if (!--left[above]!) done.push(above);
   }
-  return sum;
+  return totals;
 }
 
 /** The `count` first of `list` in the order `before` gives, without sorting all of it. */

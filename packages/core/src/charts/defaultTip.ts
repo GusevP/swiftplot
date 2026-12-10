@@ -1,7 +1,7 @@
 import { lies, type Laid } from '../marks/bar.js';
 import { nearest, worth } from '../marks/common.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
-import { totalAt, type TreeColumns } from '../marks/tree.js';
+import { totalsUnder, type TreeColumns } from '../marks/tree.js';
 import { readable, xsOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
@@ -12,14 +12,18 @@ import { bandTitle, timeTitle } from './defaults.js';
 
 type Text = (v: number) => string;
 
-/** A value as the axis writes it at a tick; a date on an axis with no format as the easy charts title it. */
+/**
+ * A value as the axis writes it at a tick, and a date on an axis with no format as the easy charts title it. Two rows
+ * apart read apart, unless the app's own format or a `unit` of a day or more writes them alike; and a number is written
+ * as its data has it, so one worked out from several must come here without their rounding error.
+ */
 function textOf(a: Axis | undefined, columns: () => Col[], locale: Options['locale']): Text {
   if (a && 'categories' in a) return v => bandTitle((a as BandAxis).categories, v) ?? '';
   if (a?.format) return v => a.format!(v);
   const zone = zoneOfAxis(a);
-  if (zone !== undefined) return timeTitle(columns(), zone, false, locale, (a as TimeAxis).unit);
+  if (zone !== undefined) return timeTitle(columns(), zone, true, locale, (a as TimeAxis).unit);
   const number = numberText(locale);
-  // A value back from a logarithm, or a sum of fractions, is off by a few ulps.
+  // A value back from a logarithm, or one such as 0.1 + 0.2, is off by a few ulps.
   return v => number(a?.from ? +v.toPrecision(13) : Number.isInteger(v) ? v : +v.toPrecision(15));
 }
 
@@ -39,19 +43,31 @@ const standing = (k: Mark, on: 'x' | 'y' | 'y2'): Col[] => {
   return isBar(k) && lies(k.options) && 'y' in k.options ? [k.options.y] : k.channels.y;
 };
 
+const totals = new WeakMap<Mark, Float64Array>();
+/** A row's total, from all of the mark's, added up on the first read of it: a mark's rows never change. */
+const totalOf = (k: Mark, row: number, make: () => Float64Array) => {
+  let made = totals.get(k);
+  if (!made) totals.set(k, (made = make()));
+  return made[row]!;
+};
+/** A sum without the error that adding up fractions leaves. */
+const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(v < 1e12 ? 12 : 15));
+
 /** The name and the value of a row of a mark drawn without axes, where its options hold them. */
-function partOf({ type, options }: Mark, row: number): [name?: string, value?: number] {
+function partOf(k: Mark, row: number): [name?: string, value?: number] {
+  const { type, options } = k;
   if (type === 'sankey') {
     const o = options as SankeyOptions;
     const link = row - o.nodes.length;
     const name = (ends: Col) => o.nodes[ends[link]!]!;
     return link < 0
-      ? [o.nodes[row], totalsOf(o)[row]]
+      ? [o.nodes[row], summed(totalOf(k, row, () => totalsOf(o)))]
       : [`${name(o.source)} → ${name(o.target)}`, worth(o.value[link]!)];
   }
   if (type === 'treemap' || type === 'sunburst') {
     const o = options as TreeColumns;
-    return [o.nodes[row], totalAt(o, row)];
+    const total = totalOf(k, row, () => totalsUnder(o));
+    return [o.nodes[row], total === o.value[row] ? total : summed(total)];
   }
   return [undefined, (options as { values?: Col }).values?.[row]];
 }

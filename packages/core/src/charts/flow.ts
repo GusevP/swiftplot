@@ -2,7 +2,7 @@ import { worth } from '../marks/common.js';
 import { checkOrder, flowOf, fromLinks, sankeyOf, totalsOf } from '../marks/sankey.js';
 import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
-import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
+import { fromTree, totalsUnder, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
 import { plain } from '../equal.js';
 import { percent } from '../text.js';
@@ -244,18 +244,11 @@ function grown(data: TreeInput['data'], name: string): Tree | undefined {
       throw e instanceof TypeError ? bad(e) : e;
     }
   });
-  const { nodes, parent, value } = tree;
-  const totals = new Float64Array(nodes.length);
-  const leaf = new Uint8Array(nodes.length).fill(1);
-  for (const at of parent) if (at >= 0) leaf[at] = 0;
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    if (leaf[i]) totals[i] = worth(value[i]!);
-    if (parent[i]! >= 0) totals[parent[i]!]! += totals[i]!;
-  }
+  const { nodes, parent } = tree;
   const below = (at: number) => nodes.filter((_, i) => parent[i] === at);
   const roots = below(-1);
   const children = roots.length === 1 ? below(0) : [];
-  return { ...tree, totals, tops: children.length ? children : roots };
+  return { ...tree, totals: totalsUnder(tree), tops: children.length ? children : roots };
 }
 
 function trees(
