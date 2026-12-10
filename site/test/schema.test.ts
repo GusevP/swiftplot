@@ -28,6 +28,7 @@ const kinds: Record<keyof Kinds<never>, true> = {
   treemap: true,
   sunburst: true,
 };
+const NUMBERS = ['line', 'area', 'bar', 'scatter', 'combo'];
 const validate = new Ajv2020({ strict: true }).compile(committed);
 const at = (path: string) => path.split('/').reduce((o, k) => o?.[k], committed);
 
@@ -141,6 +142,28 @@ describe('schema.json', () => {
 });
 
 describe('the fixtures', () => {
+  test.each([
+    ['crosshair', ['line', 'area', 'combo'], { crosshair: false }],
+    ['hoverColor', ['bar', 'combo'], { hoverColor: 'red' }],
+    ...(['integer', 'maxTicks'] as const).flatMap(option => {
+      const axis = { [option]: option === 'integer' ? true : 5 };
+      return [
+        [`xAxis.${option}`, [...NUMBERS, 'histogram', 'candlestick'], { xAxis: axis }],
+        [`yAxis.${option}`, [...NUMBERS, 'histogram', 'boxPlot', 'candlestick'], { yAxis: axis }],
+        [`y2Axis.${option}`, NUMBERS, { y2Axis: axis }],
+      ] as [string, string[], object][];
+    }),
+  ] as [string, string[], object][])(
+    '%s is taken by the kinds that draw it and refused on the rest',
+    (_, takers, extra) => {
+      const taken = Object.keys(kinds).filter(kind => {
+        const { props } = fixtures.valid.find(f => f.chart === kind)!;
+        return validate({ chart: kind, props: { ...props, ...extra } });
+      });
+      expect(taken.sort()).toEqual([...takers].sort());
+    },
+  );
+
   test.each(fixtures.valid.map(f => [`${f.chart} ${JSON.stringify(f.props).slice(0, 60)}`, f]))(
     'validate: %s',
     (_, f) => {

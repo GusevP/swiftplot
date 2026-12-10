@@ -122,7 +122,8 @@ import {
   wheel,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
-import { CHARTS, SPECIMENS, answered } from './acceptance.js';
+import schema from '../schema.json';
+import { ALL_SPECIMENS, CHARTS, SPECIMENS, SPECIMENS_14, answered, specOf } from './acceptance.js';
 import * as swiftplot from '../src/index.js';
 
 afterEach(() => {
@@ -12707,8 +12708,13 @@ const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([n
   return name === 'mount' ? [] : [[name, chart as unknown as Loose, drawnOf, along]];
 });
 
+test('the hover kinds are every easy kind', () => {
+  const names = Object.keys(schema.$defs).map(kind => `${kind}Chart`);
+  expect(HOVER_KINDS.map(([name]) => name).sort()).toEqual(names.sort());
+});
+
 test.each(HOVER_KINDS)(
-  '%s dims and draws its crosshair the same without its tooltip',
+  '%s without its tooltip dims, draws its crosshair and calls onHover the same, with no tooltip box',
   (_, chart, given, along) => {
     const made = (props: object) => {
       const el = host();
@@ -12738,9 +12744,19 @@ test.each(HOVER_KINDS)(
       for (const dim of [false, 1]) expect(seen({ ...more, dim })).toEqual(['rest', line]);
       expect(seen({ ...more, dim: false, crosshair: false })).toEqual(['rest', 0]);
     }
-    const bare = made({ tooltip: false });
-    hover(bare, ...at);
-    expect(tipRows(bare)).toBeUndefined();
+    const told = [vi.fn(), vi.fn()];
+    const full = made({ onHover: told[0] });
+    const bare = made({ tooltip: false, onHover: told[1] });
+    for (const [x, y] of [...spots.filter((_, i) => i % 29 === 14), at] as [number, number][]) {
+      hover(full, x, y);
+      hover(bare, x, y);
+      expect([drawn(bare), linesShown(bare)]).toEqual([drawn(full), linesShown(full)]);
+    }
+    expect(drawn(bare)).toBe(dimmed);
+    expect(tipBoxes(bare)).toBe(0);
+    expect(told[1]!.mock.calls.some(([report]) => report)).toBe(true);
+    const places = told.map(f => f.mock.calls.map(([r]) => r && [r.x, r.y, r.hit?.row, r.hit?.label]));
+    expect(places[1]).toEqual(places[0]);
     bare.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave'));
     expect([drawn(bare) === rest, linesShown(bare)]).toEqual([true, 0]);
   },
@@ -19398,10 +19414,10 @@ test('each option of 0.12 reaches every kind that takes it, and is absent withou
 const unsourced = (v: unknown) =>
   JSON.parse(JSON.stringify(v, (k, x: unknown) => (k === 'source' ? undefined : x)));
 
-test('acceptance: easy charts given the 0.12.0 spellings draw and answer as mount() given their spec and callbacks, and plot() given it and the features, each unlike the chart without the option', () => {
-  for (const [kind, name, props, without] of SPECIMENS) {
+test('acceptance: easy charts given each specimen draw and answer as mount() given their spec and callbacks, and plot() given it and the features, each unlike the chart without the option', () => {
+  for (const [kind, name, props, without] of ALL_SPECIMENS) {
     const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
-    const spec = CHARTS[kind].spec(props as never);
+    const spec = specOf(kind, props);
     const easy = answered((el, calls) => chart(el, { ...props, ...calls }));
     const mounted = answered((el, calls) => mount(el, { ...spec, animate: false, ...calls }));
     const plotted = answered((el, calls) =>
@@ -19442,6 +19458,151 @@ test('acceptance: each specimen on an easy chart shows what its option does', ()
   const gl = el.querySelectorAll('canvas')[1]!;
   const blank = Object.assign(document.createElement('canvas'), { width: gl.width, height: gl.height });
   expect(gl.toDataURL()).not.toBe(blank.toDataURL());
+});
+
+const AXES = ['x', 'y', 'y2'] as const;
+/** Each kind the schema gives this option, with the axes that take it, or none for an option of the chart. */
+const takers = (option: string) => {
+  type Part = { properties?: Record<string, Part>; anyOf?: Part[] };
+  const kinds = schema.$defs as unknown as Record<string, Part>;
+  const has = (p: Part | undefined, key: string): boolean =>
+    !!p && (key in (p.properties ?? {}) || !!p.anyOf?.some(q => has(q, key)));
+  const part = (p: Part, key: string) => [p, ...(p.anyOf ?? [])].flatMap(q => q.properties?.[key] ?? []);
+  return Object.entries(kinds).flatMap(([kind, def]) => {
+    const axes = AXES.filter(a => part(def, `${a}Axis`).some(axis => has(axis, option)));
+    return has(def, option) || axes.length ? [[kind, ...axes].join(' ')] : [];
+  });
+};
+
+test('acceptance: the specimens of 0.14 cover every kind and axis the schema gives each option', () => {
+  for (const option of ['crosshair', 'hoverColor', 'integer', 'maxTicks']) {
+    const covered = new Map<string, Set<string>>();
+    for (const [kind, name, props] of SPECIMENS_14.filter(([, name]) => name.endsWith(option))) {
+      const axes = AXES.filter(a => `${a}Axis` in props);
+      if (axes.length) expect(name).toMatch(/integer|maxTicks/);
+      covered.set(kind, new Set([...(covered.get(kind) ?? []), ...axes]));
+    }
+    const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
+    expect(rows.sort(), option).toEqual(takers(option).sort());
+  }
+});
+
+test('acceptance: each specimen of 0.14 on an easy chart shows what its option does', () => {
+  const whole = (ticks: number[]) => ticks.every(Number.isInteger);
+  const few = (ticks: number[]) => ticks.length <= 3;
+  for (const [kind, name, props, without] of SPECIMENS_14) {
+    const [on, off] = [props, without].map(p =>
+      answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls })),
+    ) as [ReturnType<typeof answered>, ReturnType<typeof answered>];
+    const lines = [on, off].map(({ seen }) => seen.lit.map(l => l.crosshairs));
+    if (name.endsWith('crosshair'))
+      expect(lines, name).toEqual([
+        [0, 0],
+        [1, 1],
+      ]);
+    if (name.endsWith('hoverColor')) {
+      expect(on.seen.canvases, name).toEqual(off.seen.canvases);
+      expect(on.seen.lit[0]!.canvases, name).not.toEqual(off.seen.lit[0]!.canvases);
+    }
+    const shows = name.endsWith('integer') ? whole : few;
+    for (const a of AXES.filter(a => `${a}Axis` in props)) {
+      const ticks = [on, off].map(({ calls }) =>
+        (calls.onLayout.mock.lastCall![0] as Layout)[a]!.ticks.map(t => t.value),
+      );
+      expect(ticks.map(shows), `${name} ${a}: ${ticks.join(' / ')}`).toEqual([true, false]);
+    }
+  }
+});
+
+const upTo = (low: number, top: number) =>
+  [low, (low + top) / 2, top].map((v, i) => ({ n: v, v, w: v, c: `c${i}` }));
+/** Each easy kind with the linear axes it ends on its data, and its props for values from low to top. */
+const LINEAR: [string, Loose, readonly (typeof AXES)[number][], (low: number, top: number) => object][] = [
+  ['lineChart', lineChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
+  ['areaChart', areaChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
+  ['barChart', barChart as never, ['y', 'y2'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v', y2: 'w' })],
+  ['barChart', barChart as never, ['x'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v', horizontal: true })],
+  ['scatterChart', scatterChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
+  [
+    'comboChart',
+    comboChart as never,
+    AXES,
+    (...v) => ({ data: upTo(...v), x: 'n', lines: 'v', y2Lines: 'w' }),
+  ],
+  ['histogramChart', histogramChart as never, ['x'], (...v) => ({ data: upTo(...v).map(r => r.v) })],
+  ['histogramChart', histogramChart as never, ['y'], (low, top) => ({ data: Array(top).fill(low) })],
+  ['boxPlotChart', boxPlotChart as never, ['y'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v' })],
+  [
+    'candlestickChart',
+    candlestickChart as never,
+    ['y'],
+    (...v) => ({ data: upTo(...v), x: 'n', open: 'v', high: 'v', low: 'v', close: 'v' }),
+  ],
+];
+/** An axis of a chart at 120 px and at 600 px: its ends and its labels. */
+const axisAt = (chart: Loose, props: object, a: (typeof AXES)[number]) =>
+  [120, 600].map(size => {
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    chart(host(), { ...BOX, legend: false, ...props, width: size, height: size, onLayout });
+    const { domain, ticks } = onLayout.mock.lastCall![0][a]!;
+    return { domain, labels: ticks.map(t => t.value) };
+  });
+
+test('the kinds with a linear axis are those that take integer', () => {
+  const kinds = takers('integer').map(k => `${k.split(' ')[0]}Chart`);
+  expect([...new Set(LINEAR.map(([name]) => name))].sort()).toEqual(kinds.sort());
+});
+
+test.each(LINEAR.map(row => [`${row[0]} ${row[2].join(', ')}`, ...row] as const))(
+  '%s: a linear axis has the same end at 120 px and at 600 px, labelled at both',
+  (_, name, chart, axes, propsOf) => {
+    for (const [top, end, along, up] of [
+      [175, 180, [0, 80, 180], [0, 60, 120, 180]],
+      [140, 140, [0, 60, 140], [0, 40, 80, 140]],
+      [101, 120, [0, 60, 120], [0, 40, 80, 120]],
+      [99, 100, [0, 50, 100], [0, 50, 100]],
+    ] as const) {
+      for (const a of axes) {
+        const [short, tall] = axisAt(chart, propsOf(0, top), a);
+        expect([short!.domain, tall!.domain], a).toEqual([
+          [0, end],
+          [0, end],
+        ]);
+        expect(short!.labels, a).toEqual(a === 'x' ? along : up);
+        expect(tall!.labels.at(-1), a).toBe(end);
+      }
+    }
+    // The exceptions: zero inside the axis, and an end off a tick. Even labels from zero, and the end may have none.
+    for (const a of axes) {
+      const ends = name === 'histogramChart' && a === 'y' ? [] : axisAt(chart, propsOf(-20, 90), a);
+      for (const { domain } of ends) expect(domain, a).toEqual([-20, 100]);
+      if (ends.length) expect(ends[0]!.labels, a).toEqual([0, 40, 80]);
+      const given = { ...propsOf(0, 150), [`${a}Axis`]: { domain: [0, 170] } };
+      const [short, tall] = axisAt(chart, given, a);
+      expect([short!.domain, tall!.domain], a).toEqual([
+        [0, 170],
+        [0, 170],
+      ]);
+      expect(short!.labels, a).toEqual(a === 'x' ? [0, 60, 120] : [0, 40, 80, 120, 160]);
+      expect(tall!.labels.at(-1), a).toBe(160);
+    }
+  },
+);
+
+test('a radar writes the value of its rim, the same at 120 px and at 600 px', () => {
+  for (const size of [120, 600]) {
+    const el = host();
+    radarChart(el, {
+      ...BOX,
+      data: [10, 175, 20].map((v, i) => ({ f: 'abc'[i]!, v })),
+      x: 'f',
+      y: 'v',
+      width: size,
+      height: size,
+    });
+    const texts = [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
+    expect(texts).toContain('180');
+  }
 });
 
 test('acceptance: the bare API as the plan writes it draws, steps its x ticks and calls its features', () => {

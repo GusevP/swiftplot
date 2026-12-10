@@ -36,7 +36,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import { mount as mountChart, mountBare } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
-import { CHARTS, SPECIMENS, answered, answers, spies } from '../../core/test/acceptance.js';
+import { ALL_SPECIMENS, CHARTS, answered, answers, specOf, spies } from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
 import { BarePlot } from '../src/bare.js';
 import { bind, type Declared } from '../src/bind.js';
@@ -44,6 +44,7 @@ import {
   AreaChart,
   BarChart,
   BoxPlotChart,
+  CandlestickChart,
   ComboChart,
   HeatmapChart,
   HistogramChart,
@@ -3275,13 +3276,22 @@ test.each(DOORS)('a %s takes a ticked() axis and a bar() with maxWidth, and draw
 const labelsIn = (el: HTMLElement) =>
   [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
 
-const SPECIMEN_COMPONENTS = { line: LineChart, bar: BarChart, scatter: ScatterChart } as const;
+const SPECIMEN_COMPONENTS = {
+  line: LineChart,
+  area: AreaChart,
+  bar: BarChart,
+  scatter: ScatterChart,
+  combo: ComboChart,
+  histogram: HistogramChart,
+  boxPlot: BoxPlotChart,
+  candlestick: CandlestickChart,
+} as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
   answered((el, calls) => draw(el, { ...props, ...calls })).seen;
 
-test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spelled as on 0.12.0, draw and answer as the chart functions', () => {
-  for (const [kind, name, props] of SPECIMENS) {
+test('acceptance: each component given its specimens draws and answers as the chart function', () => {
+  for (const [kind, name, props] of ALL_SPECIMENS) {
     const calls = spies();
     const r = mount(SPECIMEN_COMPONENTS[kind] as Component, () => ({ ...props, ...calls }));
     const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
@@ -3292,9 +3302,9 @@ test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spel
 test.each(DOORS)(
   'acceptance: %s given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()',
   (title, Plot, door) => {
-    for (const [kind, name, props] of SPECIMENS) {
+    for (const [kind, name, props] of ALL_SPECIMENS) {
       const spec = {
-        ...CHARTS[kind].spec(props as never),
+        ...specOf(kind, props),
         ...(title === 'Plot' && { animate: false }),
       };
       const calls = spies();

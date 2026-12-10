@@ -17,7 +17,7 @@ import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
 import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
-import { CHARTS, SPECIMENS, answered, answers, picture, spies } from './acceptance.js';
+import { ALL_SPECIMENS, CHARTS, answered, answers, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
 
@@ -1206,15 +1206,20 @@ test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON sp
   expect(labels()).not.toContain('0.25');
 });
 
-test('acceptance: each specimen, spelled as on 0.12.0, draws as the chart function from a spec attribute and answers as it from spec', () => {
+test('acceptance: each specimen draws as the chart function from a spec attribute and answers as it from spec', () => {
   define(CHARTS);
-  for (const [kind, name, props] of SPECIMENS) {
+  for (const [kind, name, props] of ALL_SPECIMENS) {
     const { seen: expected } = answered((div, calls) =>
       (CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown)(div, { ...props, ...calls }),
     );
     const attributed = element();
     attributed.setAttribute('spec', JSON.stringify({ chart: kind, props }));
-    expect(picture(inner(attributed)), name).toEqual({ canvases: expected.canvases, text: expected.text });
+    const { canvases, text, lit } = answers(inner(attributed), spies());
+    expect({ canvases, text, lit }, name).toEqual({
+      canvases: expected.canvases,
+      text: expected.text,
+      lit: expected.lit,
+    });
     const given = element();
     const calls = spies();
     given.spec = { chart: kind, props: { ...props, ...calls } } as Spec;

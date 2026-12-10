@@ -1,19 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { expectChartDrawn, watch } from './charts';
+import { drawing, expectChartDrawn, watch } from './charts';
 
-const cdn = new URL('../../../packages/core/dist/cdn/', import.meta.url);
+const built = new URL('../../../packages/core/dist/', import.meta.url);
 const CHART = '<div id="chart" style="width: 600px; height: 300px"></div>';
 
 async function open(page: Page, body: string) {
-  await page.route('**/cdn/*', route => {
-    const name = new URL(route.request().url()).pathname.slice('/cdn/'.length);
-    return name === 'page.html'
+  await page.route('**/core/**', route => {
+    const name = new URL(route.request().url()).pathname.slice('/core/'.length);
+    return name === 'cdn/page.html'
       ? route.fulfill({ body: `<!doctype html><body>${body}</body>`, contentType: 'text/html' })
-      : route.fulfill({ body: readFileSync(new URL(name, cdn), 'utf8'), contentType: 'text/javascript' });
+      : route.fulfill({ body: readFileSync(new URL(name, built), 'utf8'), contentType: 'text/javascript' });
   });
   const errors = watch(page);
-  await page.goto('/cdn/page.html');
+  await page.goto('/core/cdn/page.html');
   return errors;
 }
 
@@ -46,4 +46,36 @@ test('the small file gives plot and line to a module on a page with no bundler',
   );
   await expectChartDrawn(page, page.locator('#chart'));
   expect(errors).toEqual([]);
+});
+
+test.describe(() => {
+  test.use({ deviceScaleFactor: 1 });
+
+  test('the global file draws the same lineChart as the module build, pixel for pixel', async ({ page }) => {
+    const props = `{
+  data: [[120, 60], [180, 90], [150, 140]].map(([visits, signups], i) => ({ day: '2026-11-0' + (i + 1), visits, signups })),
+  animate: false,
+}`;
+    const drawn = async (script: string) => {
+      const errors = await open(page, `${CHART}\n${script}`);
+      const chart = page.locator('#chart');
+      await expectChartDrawn(page, chart);
+      expect(errors).toEqual([]);
+      const isGlobal = await page.evaluate(() => 'swiftplot' in window);
+      return { isGlobal, canvas: await drawing(chart), shot: await chart.screenshot() };
+    };
+    const global = await drawn(
+      `<script src="swiftplot.charts.global.js"></script>
+<script>swiftplot.lineChart(document.getElementById('chart'), ${props});</script>`,
+    );
+    const module = await drawn(
+      `<script type="module">
+  import { lineChart } from '../charts/index.js';
+  lineChart(document.getElementById('chart'), ${props});
+</script>`,
+    );
+    expect([global.isGlobal, module.isGlobal]).toEqual([true, false]);
+    expect(module.canvas === global.canvas).toBe(true);
+    expect(module.shot.equals(global.shot)).toBe(true);
+  });
 });
