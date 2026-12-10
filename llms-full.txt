@@ -926,7 +926,7 @@ Exactly two y axes. On the easy charts it is the `y2` prop, or `y2Lines` and `y2
 
 Axes: `{ domain: 'nice' | 'data' | [lo, hi] | [lo, 'nice' | 'data'] | ['nice' | 'data', hi], label, format?, fit? }`, `time({ label, utc?,
 timeZone?, unit?, every?, format? })`, `band({ label, categories, reverse? })`, `log({ label, base? })`, `bare()`;
-`ticked(axis, { step })` puts a linear axis's ticks on multiples of `step`; `{ integer: true }` keeps the step at 1 or more, and `{ maxTicks: n }` gives at most `n` ticks, its ends rounded to their step, alone or together. `ticked(axis, list)` gives a linear, `log()` or `time()` axis exactly the ticks in `list` (real values, ms on `time()`), none thinned, not with `step`, `integer`, `maxTicks`, `unit` or `every`, nor on y or y2 with `align: sharedZero`. `rotate` on `x`, on any
+`ticked(axis, { step })` puts a linear axis's ticks on multiples of `step`; `{ integer: true }` keeps the step at 1 or more, and `{ maxTicks: n }` gives at most `n` ticks (3 where `n` is 2 and zero lies between the ends), its ends rounded to their step, alone or together. `ticked(axis, list)` gives a linear, `log()` or `time()` axis exactly the ticks in `list` (real values, ms on `time()`), none thinned, not with `step`, `integer`, `maxTicks`, `unit` or `every`, nor on y or y2 with `align: sharedZero`. `rotate` on `x`, on any
 scale, turns the bottom tick text by -90 to 90 degrees. A fixed `domain` whose ends are equal or not finite
 runs one unit up from its finite end, or from 0 when neither is, on `bare()` as on a linear axis: `[0, 0]` and
 `[0, Math.max()]` give `[0, 1]` and `[5, 5]` gives `[5, 6]`; an end that adding one does not change, such as `1e300`,
@@ -1250,7 +1250,7 @@ On `lineChart`:
 | `<YAxis tickFormatter>` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. |
 | `<YAxis domain>` | `yAxis.domain` | Recharts starts a y axis at zero and widens it to take in values below zero, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero when no value is below zero. With any value below zero leave `domain` out, as Recharts then fits the data too. |
 | `<YAxis tickCount>` | `yAxis.maxTicks` | The most ticks, from 2 up, where Recharts takes a count; left out, as many as have room. |
-| `<YAxis allowDecimals={false}>` | `yAxis.integer` | `integer: true`. |
+| `<YAxis allowDecimals>` | `yAxis.integer` | `integer: true` keeps the ticks of a count on whole numbers, as `false` does in Recharts. |
 | `<YAxis scale="log">` | `yAxis.scale` |  |
 | `<XAxis angle>` | `xAxis.rotate` |  |
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |

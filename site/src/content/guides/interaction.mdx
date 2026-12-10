@@ -116,8 +116,9 @@ crosshair and `onHover` at the point they step to, until the pointer moves again
 `mount()` and `<Plot>` come with a tooltip that writes what the axes do, and take `tooltip` as a prop beside `a11y` and
 `table`, given the tooltip's options, for a text of your own. A `text` or a `title` that closes over the data then
 follows it: a new tip of the same mode is read from then on, the open tooltip writes the new text and the chart stays; a
-tip of the other mode makes the features again. `false` removes the tooltip, and left out or `undefined` it is the
-chart's own again; on `mountBare()` and `<BarePlot>` there is then none. One tip can serve all three:
+tip of the other mode makes the features again. `false` removes the tooltip, and `undefined`, or
+a component's prop left out, gives the chart's own again; on `mountBare()` and `<BarePlot>` there is then none. One tip
+can serve all three:
 
 ```js
 import { mount } from 'swiftplot/charts';

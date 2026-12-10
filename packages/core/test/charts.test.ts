@@ -12146,6 +12146,32 @@ test('update() turns the defaults of mount() off and on, and reads the axes and 
   expect([tipBoxes(el), groupOf(el).tabIndex]).toEqual([1, 0]);
 });
 
+test('mount() keeps a tooltip and an a11y that an update leaves out, gives its own for undefined and none for false', () => {
+  const el = host();
+  const m = mount(
+    el,
+    framed({ marks: [lineA()], animate: false, tooltip: tipFrom('p'), a11y: tipFrom('p') }),
+  );
+  const shown = (px: number) => {
+    hover(el, px, 50);
+    const tip = tipRows(el);
+    press(el, 'Home');
+    return [tip, said(el)];
+  };
+  m.update({ grid: false });
+  expect(shown(100)).toEqual([
+    ['p5', 'a: p2'],
+    ['p0', 'a: p2'],
+  ]);
+  m.update({ tooltip: undefined, a11y: undefined });
+  expect(shown(180)).toEqual([
+    ['10', 'a: 2 kg'],
+    ['0', 'a: 2 kg'],
+  ]);
+  m.update({ tooltip: false, a11y: false });
+  expect([tipBoxes(el), groupOf(el)]).toEqual([0, null]);
+});
+
 test('with defaults: false what is given is on, and nothing else', () => {
   const seen = (o: Partial<PlotOptions>) => {
     const el = host();

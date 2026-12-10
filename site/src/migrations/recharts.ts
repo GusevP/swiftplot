@@ -87,9 +87,9 @@ export const recharts: Migration = {
           note: 'The most ticks, from 2 up, where Recharts takes a count; left out, as many as have room.',
         },
         {
-          theirs: '<YAxis allowDecimals={false}>',
+          theirs: '<YAxis allowDecimals>',
           ours: ['yAxis.integer'],
-          note: '`integer: true`.',
+          note: '`integer: true` keeps the ticks of a count on whole numbers, as `false` does in Recharts.',
         },
         { theirs: '<YAxis scale="log">', ours: ['yAxis.scale'] },
         { theirs: '<XAxis angle>', ours: ['xAxis.rotate'] },

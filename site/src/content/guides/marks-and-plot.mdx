@@ -44,12 +44,12 @@ a plain object or array.
 
 `plot()` does only what it is told. The other ways in turn on more:
 
-| Way in                                                    | Animation            | Dim on hover                        | Tooltip and crosshair                      | Keyboard             | Legend                           | Theme     |
-| --------------------------------------------------------- | -------------------- | ----------------------------------- | ------------------------------------------ | -------------------- | -------------------------------- | --------- |
-| The charts from data, their components and `<swift-plot>` | yes                  | to 0.3                              | yes; the crosshair on line, area and combo | yes                  | with two or more series or parts | `'auto'`  |
-| `mount()` and `<Plot>`                                    | yes                  | to 0.3                              | yes; the crosshair in mode `'x'`           | yes                  | `legend()` in `use`              | `'auto'`  |
-| `mountBare()` and `<BarePlot>`                            | `animate()` in `use` | `dim: 0.3`, with `tooltip`          | the `tooltip` prop                         | the `a11y` prop      | `legend()` in `use`              | `'auto'`  |
-| `plot()`                                                  | `animate()` in `use` | `dim: 0.3`, with `hover()` in `use` | `hover(tip)` in `use`                      | `a11y(tip)` in `use` | `legend()` in `use`              | `'light'` |
+| Way in                                                    | Animation            | Dim on hover                        | Tooltip and crosshair                      | Keyboard             | Legend                                                                                                 | Theme     |
+| --------------------------------------------------------- | -------------------- | ----------------------------------- | ------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------ | --------- |
+| The charts from data, their components and `<swift-plot>` | yes                  | to 0.3                              | yes; the crosshair on line, area and combo | yes                  | with two or more series or named parts; a heatmap's colour strip; none on sankey, treemap and sunburst | `'auto'`  |
+| `mount()` and `<Plot>`                                    | yes                  | to 0.3                              | yes; the crosshair in mode `'x'`           | yes                  | `legend()` in `use`                                                                                    | `'auto'`  |
+| `mountBare()` and `<BarePlot>`                            | `animate()` in `use` | `dim: 0.3`, with `tooltip`          | the `tooltip` prop                         | the `a11y` prop      | `legend()` in `use`                                                                                    | `'auto'`  |
+| `plot()`                                                  | `animate()` in `use` | `dim: 0.3`, with `hover()` in `use` | `hover(tip)` in `use`                      | `a11y(tip)` in `use` | `legend()` in `use`                                                                                    | `'light'` |
 
 What you give `mount()` or `<Plot>` replaces its default: `animate`, `dim`, `tooltip`, `crosshair` or `a11y`, each
 `false` to turn it off, or a feature of the same kind in `use`, such as `hover(tip)`. `defaults: false`,
