@@ -250,18 +250,23 @@ On `plot()` both are features in `use`, read once, and the first `onLayout` runs
 have the chart. Make your nodes first and put them in `chart.overlay` once it is there:
 
 ```js
-import { onHover, onLayout, plot } from 'swiftplot';
+import { onHover, onLayout, place, plot } from 'swiftplot';
 
 const marker = document.createElement('span');
 const tip = document.createElement('div');
 marker.style.position = tip.style.position = 'absolute';
+tip.style.left = tip.style.top = '0';
+tip.style.width = 'max-content';
 marker.textContent = 'Target';
+
+let room = { width: 0, height: 0 };
 
 const chart = plot(el, {
   ...options,
   use: [
     ...(options.use ?? []),
-    onLayout(({ xPx, yPx }) => {
+    onLayout(({ width, height, xPx, yPx }) => {
+      room = { width, height };
       if (!xPx || !yPx) return;
       marker.style.left = `${xPx(20)}px`;
       marker.style.top = `${yPx(50)}px`;
@@ -271,13 +276,17 @@ const chart = plot(el, {
       tip.hidden = !hit;
       if (!hit) return;
       tip.textContent = `${hit.x}, ${hit.y}`;
-      tip.style.left = `${hit.px}px`;
-      tip.style.top = `${hit.py}px`;
+      const { left, top } = place(hit.px, hit.py, tip.offsetWidth, tip.offsetHeight, room);
+      tip.style.translate = `${left}px ${top}px`;
     }),
   ],
 });
 chart.overlay.append(marker, tip);
 ```
+
+`place(px, py, w, h, bounds)` is the rule the built-in tooltip stands by: a box of that size goes 12 px right of the point
+and below it, left of it in the right half of the chart and above it in the lower half, and stays inside `bounds`, the layout
+or any `{ width, height }`. A box larger than they are starts at 0. Measure the box once its content is set.
 
 The charts from data and `mount()` take both as callbacks, which `update()` may set or change, and have the same
 `overlay`, which stays, with its children, when a changed feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) is such a chart.

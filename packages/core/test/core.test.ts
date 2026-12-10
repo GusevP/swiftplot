@@ -44,6 +44,7 @@ import {
   onPointerChange as onPointerChangeOf,
   palette,
   paletteDark,
+  place,
   plot,
   radar,
   radialBars,
@@ -5836,6 +5837,61 @@ test.each(['none', 'scale(0.5)'])(
     }
   },
 );
+
+test.each([
+  ['beside the point', 50, 30, 20, 10, 62, 42],
+  ['exactly at both middles', 100, 50, 20, 10, 112, 62],
+  ['just past both middles', 100.5, 50.5, 20, 10, 68.5, 28.5],
+  ['at the left edge', 0, 30, 20, 10, 12, 42],
+  ['at the right edge', 200, 30, 20, 10, 168, 42],
+  ['at the top edge', 50, 0, 20, 10, 62, 12],
+  ['at the bottom edge', 50, 100, 20, 10, 62, 78],
+  ['in the top left corner', 0, 0, 20, 10, 12, 12],
+  ['in the top right corner', 200, 0, 20, 10, 168, 12],
+  ['in the bottom left corner', 0, 100, 20, 10, 12, 78],
+  ['in the bottom right corner', 200, 100, 20, 10, 168, 78],
+  ['past the top left', -40, -40, 20, 10, 0, 0],
+  ['past the bottom right', 240, 140, 20, 10, 180, 90],
+  ['too long to fit on its own side, right of the point', 90, 30, 120, 10, 80, 42],
+  ['too long to fit on its own side, left of the point', 110, 30, 120, 10, 0, 42],
+  ['as large as the bounds', 50, 70, 200, 100, 0, 0],
+  ['wider than the bounds', 150, 30, 300, 10, 0, 42],
+  ['higher than the bounds', 50, 70, 20, 150, 62, 0],
+  ['larger both ways', 50, 30, 300, 150, 0, 0],
+  ['of a fractional size', 180.25, 80.5, 33.3, 17.7, 134.95, 50.8],
+  ['of no size', 50, 30, 0, 0, 62, 42],
+])('place() of a box %s', (_, px, py, w, h, left, top) => {
+  const at = place(px, py, w, h, { width: 200, height: 100 });
+  expect(at).toEqual({ left: expect.closeTo(left, 9), top: expect.closeTo(top, 9) });
+});
+
+test('place() in bounds of no size puts the box at 0', () => {
+  expect(place(0, 0, 20, 10, { width: 0, height: 0 })).toEqual({ left: 0, top: 0 });
+});
+
+test('the built-in tooltip stands where place() puts a box of its size', () => {
+  const el = host();
+  const layouts: Layout[] = [];
+  const at = [0.1, 2, 5, 5.5, 9.9];
+  const ys = [0.95, 0.6, 0.5, 0.4, 0.05];
+  plot(el, {
+    ...frame,
+    width: 200,
+    marks: [dots({ x: at, y: ys, r: at.map(() => 3), color: RED, label: 'A' })],
+    use: [
+      tooltip({ mode: 'nearest', text: (_, x) => `tip at ${x}` }),
+      onLayoutOf(layout => layouts.push(layout)),
+    ],
+  });
+  for (const [i, x] of at.entries()) {
+    const [px, py] = [x * 20, (1 - ys[i]!) * 100];
+    const box = hover(el, px, py).getBoundingClientRect();
+    const tip = tipRow(el, `tip at ${x}`)!.parentElement!.getBoundingClientRect();
+    const { left, top } = place(px, py, tip.width, tip.height, layouts.at(-1)!);
+    expect(tip.left - box.left).toBeCloseTo(left, 1);
+    expect(tip.top - box.top).toBeCloseTo(top, 1);
+  }
+});
 
 test('a tooltip with text wider than the chart wraps inside it at either edge, even under nowrap', () => {
   const el = host();

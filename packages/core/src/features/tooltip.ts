@@ -1,3 +1,4 @@
+import { before, GAP } from '../place.js';
 import type { Feature } from '../types.js';
 import { atX, nearest, type Cell } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
@@ -107,11 +108,10 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
           return e;
         }),
       );
-      const fx = x > width / 2;
-      const fy = y > height / 2;
       tip.style.display = '';
-      const left = fx ? `${x - 12}px - 100%` : `${x + 12}px`;
-      const top = fy ? `${y - 12}px - 100%` : `${y + 12}px`;
+      // place()'s rule in CSS, which needs no measuring of the box.
+      const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
+      const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
       tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
     };
     const following = follows(

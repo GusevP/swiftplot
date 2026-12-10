@@ -190,21 +190,27 @@ uses `chart.overlay`:
 ```ts
 const chart = scatterChart(el, { data: rows, x: 'price', y: 'rating', tooltip: false });
 const tip = chart.overlay.appendChild(document.createElement('div'));
-tip.style.position = 'absolute';
+tip.style.cssText = 'position:absolute;left:0;top:0;width:max-content';
+let room = { width: 0, height: 0 };
 chart.update({
-  onLayout: ({ xPx, yPx }) => {
+  onLayout: ({ width, height, xPx, yPx }) => {
+    room = { width, height };
     /* place markers at xPx?.(x), yPx?.(y) */
   },
   onHover: hover => {
     tip.hidden = !hover?.hit;
     if (!hover?.hit) return;
     tip.textContent = String(hover.hit.y);
-    tip.style.left = `${hover.hit.px}px`;
-    tip.style.top = `${hover.hit.py}px`;
+    // beside the point and inside the chart, as the built-in tooltip; place is imported from 'swiftplot'
+    const { left, top } = place(hover.hit.px, hover.hit.py, tip.offsetWidth, tip.offsetHeight, room);
+    tip.style.translate = `${left}px ${top}px`;
   },
 });
 ```
 
+- `place(px, py, w, h, bounds)`, from `swiftplot`, `@swiftplot/react` or `@swiftplot/vue`, gives the `{ left, top }` of a
+  box of that size beside the point: 12 px right of it and below, left of it in the right half and above it in the lower
+  half, kept inside `bounds` (the layout, or any `{ width, height }`). Measure the box after its content is set.
 - `xPx`, `yPx`, `xValue` and `yValue` are there only on a chart with axes.
 - Neither callback loops on data made anew with equal values.
 - A child with `pointer-events: auto` passes the hover, `onPointerChange` and the built-in tooltip to the chart. Clicks,
@@ -717,6 +723,8 @@ export function Requests({ rows }: { rows: Row[] }) {
   chart's props plus `className`, `style`, `id`, `onError` and `children`.
 - `children` is a function `(layout, hover) => nodes`, rendered over the chart with the layout it has taken:
   `{(layout, hover) => hover?.hit && <div style={{ position: 'absolute', left: hover.hit.px, top: hover.hit.py }}>…</div>}`.
+  To keep such a card inside the chart, render a component whose `useLayoutEffect`, with no dependencies, measures it and
+  sets its `translate` from `place(px, py, w, h, layout)`.
   While an update fails the last good function stays.
 - Field names are type-checked against `data` in JSX.
 - With no height from `height`, `style` or CSS, the chart fills a parent that has a height, else is
@@ -805,7 +813,8 @@ const failed = ref<unknown>();
 - **Keep data in a `shallowRef` and replace the array** (`rows.value = next`). Pushing into it is not
   noticed unless `dataVersion` changes.
 - The default slot, `v-slot="{ layout, hover }"`, is rendered over the chart with the layout it has taken. While an update
-  fails, a slot whose hover or layout changed is hidden.
+  fails, a slot whose hover or layout changed is hidden. To keep a card in it inside the chart, set the card's `translate`
+  from `place(px, py, w, h, layout)` in a function ref, `:ref="card => …"`, which runs again on each update.
 - `class`, `style` and `id` go to the chart's `div`.
 - A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from, and
   `chart.value.refresh()` reads the chart's styles again; call it from a `watch` with `flush: 'post'`.
@@ -859,7 +868,7 @@ Rules of the explicit API:
   the chart's next resize or update of anything but `pointer` and the callbacks.
 - **Your own DOM**: `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2); `plot()` takes
   them as `use: [onLayout(cb), onHover(cb)]`, and its first `onLayout` runs before `plot()` returns, so make your nodes
-  first and append them to `overlay` after. `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
+  first and append them to `overlay` after. `place()` (section 2) puts a tooltip of yours beside the point. `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
 - **A sparkline**: `compact: true` gives each side with no tick text only what the marks overhang, and keeps the
   grid lines of a hidden axis; hide the axes with `hidden: true` and fit them with `domain: 'data'`. A side `margin` gives

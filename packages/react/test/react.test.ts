@@ -6,6 +6,8 @@ import {
   lazy,
   StrictMode,
   Suspense,
+  useLayoutEffect,
+  useRef,
   useState,
   type FunctionComponent,
   type ReactNode,
@@ -47,6 +49,7 @@ import {
   PieChart,
   Plot,
   ScatterChart,
+  place,
   type PlotProps,
 } from '../src/index.js';
 import {
@@ -1451,6 +1454,45 @@ test('a hit given to children names its row in data, counted with a row the char
   );
   point(r.el, 103, 52);
   expect(r.el.querySelector('s')!.textContent).toBe('6');
+});
+
+test('a card measured in a layout effect follows the hover where place() puts it', () => {
+  type At = { hit: NonNullable<Hover['hit']>; layout: Layout };
+  const sizes: number[][] = [];
+  const Card: FunctionComponent<At> = ({ hit, layout }) => {
+    const ref = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+      const card = ref.current!;
+      sizes.push([hit.px, hit.py, card.offsetWidth, card.offsetHeight]);
+      const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, layout);
+      card.style.translate = `${left}px ${top}px`;
+    });
+    return h(
+      'i',
+      { ref, style: { position: 'absolute', left: 0, top: 0, width: 'max-content' } },
+      'wide '.repeat(hit.row! + 1),
+    );
+  };
+  const r = mount(
+    h(ScatterChart<Row[]>, {
+      data: rows(x => x / 10),
+      width: 300,
+      height: 200,
+      ...look,
+      tooltip: false,
+      children: (layout: Layout, hover: Hover | null) => hover?.hit && h(Card, { hit: hover.hit, layout }),
+    }),
+  );
+  const box = r.el.getBoundingClientRect();
+  for (const row of [1, 4, 6, 9]) {
+    point(r.el, 30 * row, 200 - 20 * row);
+    const card = r.el.querySelector('i')!.getBoundingClientRect();
+    const [px, py, w, high] = sizes.at(-1)! as [number, number, number, number];
+    expect(w).toBeGreaterThan(20 * row);
+    const { left, top } = place(px, py, w, high, { width: 300, height: 200 });
+    near([card.left - box.left, card.top - box.top], [left, top]);
+  }
+  expect(new Set(sizes.map(([px]) => px)).size).toBe(4);
 });
 
 test('onLayout taken away and given back reports the unchanged layout at once, each time, on Plot and an easy chart', () => {

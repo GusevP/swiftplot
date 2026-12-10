@@ -117,19 +117,29 @@ Every component renders nodes of yours over its chart, with the layout and the h
 pointer behaves. In React give a function as children:
 
 ```tsx
-import { ScatterChart } from '@swiftplot/react';
+import { place, ScatterChart } from '@swiftplot/react';
+import { useLayoutEffect, useRef } from 'react';
+import type { Hover, Layout } from 'swiftplot';
 import rows from './points.json';
+
+function Card({ hit, layout }: { hit: NonNullable<Hover['hit']>; layout: Layout }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const card = ref.current!;
+    const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, layout);
+    card.style.translate = `${left}px ${top}px`;
+  });
+  return (
+    <div ref={ref} style={{ position: 'absolute', left: 0, top: 0, width: 'max-content' }}>
+      {hit.x}, {hit.y}
+    </div>
+  );
+}
 
 export function Points() {
   return (
     <ScatterChart data={rows} tooltip={false}>
-      {(layout, hover) =>
-        hover?.hit && (
-          <div style={{ position: 'absolute', left: hover.hit.px, top: hover.hit.py }}>
-            {hover.hit.x}, {hover.hit.y}
-          </div>
-        )
-      }
+      {(layout, hover) => hover?.hit && <Card hit={hover.hit} layout={layout} />}
     </ScatterChart>
   );
 }
@@ -139,21 +149,33 @@ In Vue it is the default slot:
 
 ```vue
 <script setup lang="ts">
-import { ScatterChart } from '@swiftplot/vue';
+import { place, ScatterChart } from '@swiftplot/vue';
+import type { Hover, Layout } from 'swiftplot';
 import rows from './points.json';
+
+const put = (card: unknown, hover: Hover | null, layout: Layout) => {
+  if (!(card instanceof HTMLElement) || !hover?.hit) return;
+  const { left, top } = place(hover.hit.px, hover.hit.py, card.offsetWidth, card.offsetHeight, layout);
+  card.style.translate = `${left}px ${top}px`;
+};
 </script>
 
 <template>
-  <ScatterChart :data="rows" :tooltip="false" v-slot="{ hover }">
+  <ScatterChart :data="rows" :tooltip="false" v-slot="{ layout, hover }">
     <div
       v-if="hover?.hit"
-      :style="{ position: 'absolute', left: `${hover.hit.px}px`, top: `${hover.hit.py}px` }"
+      :ref="card => put(card, hover, layout)"
+      style="position: absolute; left: 0; top: 0; width: max-content"
     >
       {{ hover.hit.x }}, {{ hover.hit.y }}
     </div>
   </ScatterChart>
 </template>
 ```
+
+[`place`](/guides/interaction#drawing-over-the-chart) puts the card beside the point and keeps it inside the chart, as the
+built-in tooltip is. It takes the card's size, so each example calls it once the card is drawn: React from a layout effect,
+Vue from a function ref, which runs again on each update.
 
 - `layout.xPx` and `layout.yPx` are there only on a chart with axes. On a pie, radial bars or a sunburst, `layout.cx`,
   `layout.cy` and `layout.r` give the centre of the circle they fill and its radius, in CSS pixels; a radar draws

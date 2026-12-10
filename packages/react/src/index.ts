@@ -39,6 +39,7 @@ import {
 
 import { bind, type HostProps, type Mount } from './bind.js';
 
+export { place } from 'swiftplot';
 export type { HostProps };
 export type {
   ScaledY2AxisProps,

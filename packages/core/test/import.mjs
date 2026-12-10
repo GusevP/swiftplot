@@ -49,6 +49,7 @@ deepStrictEqual(
     'onPointerChange',
     'palette',
     'paletteDark',
+    'place',
     'plot',
     'radar',
     'radialBars',

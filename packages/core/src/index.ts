@@ -1,4 +1,5 @@
 export { plot } from './chart.js';
+export { place } from './place.js';
 export { toBlob, whenSettled } from './export.js';
 export { annotate } from './labels.js';
 export { webgl } from './gl.js';

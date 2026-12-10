@@ -51,6 +51,7 @@ import {
   Plot,
   SankeyChart,
   ScatterChart,
+  place,
 } from '../src/index.js';
 import {
   callsWith,
@@ -2311,6 +2312,44 @@ test('@layout taken away and given back reports the unchanged layout at once, ea
     expect(onLayout).toHaveBeenCalledTimes(3);
     expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
   }
+});
+
+test('a card measured in a function ref follows the hover where place() puts it', async () => {
+  const sizes: number[][] = [];
+  const put = (card: unknown, hit: NonNullable<Hover['hit']>, layout: Layout) => {
+    if (!(card instanceof HTMLElement)) return;
+    sizes.push([hit.px, hit.py, card.offsetWidth, card.offsetHeight]);
+    const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, layout);
+    card.style.translate = `${left}px ${top}px`;
+  };
+  const style = 'position: absolute; left: 0; top: 0; width: max-content';
+  const r = render(() =>
+    h(
+      ScatterChart<Row[]>,
+      { data: rows(x => x / 10), width: 300, height: 200, ...look, tooltip: false } as never,
+      {
+        default: ({ layout, hover: at }: Scope) => {
+          const hit = at?.hit;
+          return hit
+            ? h('i', { style, ref: card => put(card, hit, layout) }, 'wide '.repeat(hit.row! + 1))
+            : [];
+        },
+      },
+    ),
+  );
+  mounted.push(r.unmount);
+  await nextTick();
+  const box = r.el.getBoundingClientRect();
+  for (const row of [1, 4, 6, 9]) {
+    await point(r.el, 30 * row, 200 - 20 * row);
+    const card = r.el.querySelector('i')!.getBoundingClientRect();
+    const [px, py, w, high] = sizes.at(-1)! as [number, number, number, number];
+    expect(w).toBeGreaterThan(20 * row);
+    const { left, top } = place(px, py, w, high, { width: 300, height: 200 });
+    expect(card.left - box.left).toBeCloseTo(left, 1);
+    expect(card.top - box.top).toBeCloseTo(top, 1);
+  }
+  expect(new Set(sizes.map(([px]) => px)).size).toBe(4);
 });
 
 test('@hover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', async () => {

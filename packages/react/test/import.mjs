@@ -27,6 +27,7 @@ deepStrictEqual(
     'ScatterChart',
     'SunburstChart',
     'TreemapChart',
+    'place',
   ],
   'exports',
 );
@@ -36,7 +37,7 @@ const rows = [
   { date: '2026-11-01', api: 1 },
   { date: '2026-11-02', api: 3 },
 ];
-for (const name of Object.keys(lib).filter(name => name !== 'Plot')) {
+for (const name of Object.keys(lib).filter(name => name.endsWith('Chart'))) {
   strictEqual(
     renderToString(h(lib[name], { data: rows, width: 400, height: 200 })),
     '<div style="width:400px;height:200px"></div>',

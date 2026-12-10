@@ -39,6 +39,7 @@ import type { AllowedComponentProps, VNode, VNodeProps } from 'vue';
 
 import { bind, type Mount, type OverlaySlot } from './bind.js';
 
+export { place } from 'swiftplot';
 export type {
   ScaledY2AxisProps,
   ScaledYAxisProps,
