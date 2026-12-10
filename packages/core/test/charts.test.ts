@@ -12435,6 +12435,10 @@ test('the default text of mount() reads a band without the error of taking one e
   const y = swiftplot.log({ label: '', domain: [1, 1000] });
   const at = (v: number) => y.to(v, y);
   expect(rows(y, [band(at(100.1), at(100.3))])).toEqual(['a: 0.2']);
+  const own = swiftplot.log({ label: '', domain: [1, 1000], format: v => `${v} own` });
+  const exact = own.from(at(100.3), own) - own.from(at(100.1), own);
+  expect(exact).not.toBe(0.2);
+  expect(rows(own, [band(at(100.1), at(100.3))])).toEqual([`a: ${exact} own`]);
 });
 
 const FAR = 1e14;
@@ -12484,6 +12488,20 @@ test.each(BANDS_READ)(
     mount(y2Axis, framed({ animate: false, y2: y, marks: right }));
     hover(y2Axis, 100, 50);
     expect(tipRows(y2Axis)![1]).toBe(`a: ${text}`);
+
+    for (const on of ['y', 'y2'] as const) {
+      const format = vi.fn((v: number) => (Object.is(v, y2 - y1) ? 'measured' : String(v)));
+      const own = host();
+      const given = marks.map(k => ({ ...k, yAxis: on }));
+      mount(own, framed({ animate: false, locale: 'en-US', [on]: { ...y, format }, marks: given }));
+      format.mockClear();
+      hover(own, 100, 50);
+      expect(tipRows(own)![1]).toBe('a: measured');
+      expect(format).toHaveBeenLastCalledWith(y2 - y1);
+      groupOf(own).focus();
+      await keys('{Home}', '{ArrowRight}');
+      expect(said(own).slice(1)).toEqual(['a: measured', 'a, passed over: measured to measured']);
+    }
   },
 );
 

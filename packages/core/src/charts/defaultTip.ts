@@ -10,12 +10,13 @@ import { numberText } from '../text.js';
 import type { Axis, Col, Mark, Options } from '../types.js';
 import { bandTitle, timeTitle } from './defaults.js';
 
-type Text = (v: number) => string;
+/** `size` is given for a difference of two values: the larger of them, whatever its sign. */
+type Text = (v: number, size?: number) => string;
 
 /**
  * A value as the axis writes it at a tick, and a date on an axis with no format as the easy charts title it. Two rows
- * apart read apart, unless the app's own format or a `unit` of a day or more writes them alike; and a number is written
- * as its data has it, so one worked out from several must come here without their rounding error.
+ * apart read apart, unless the app's own format or a `unit` of a day or more writes them alike. Only a number with no
+ * format loses its rounding error here: the app's format is given the value as it is.
  */
 function textOf(a: Axis | undefined, columns: () => Col[], locale: Options['locale']): Text {
   if (a && 'categories' in a) return v => bandTitle((a as BandAxis).categories, v) ?? '';
@@ -23,14 +24,15 @@ function textOf(a: Axis | undefined, columns: () => Col[], locale: Options['loca
   const zone = zoneOfAxis(a);
   if (zone !== undefined) return timeTitle(columns(), zone, true, locale, (a as TimeAxis).unit);
   const number = numberText(locale);
-  // A value back from a logarithm, or one such as 0.1 + 0.2, is off by a few ulps.
-  return v => number(a?.from ? +v.toPrecision(13) : Number.isInteger(v) ? v : +v.toPrecision(15));
+  // Off by a few ulps: a sum such as 0.1 + 0.2, and by more a value back from a logarithm.
+  const [digits, ulp] = a?.from ? [13, 1e-13] : [15, Number.EPSILON];
+  return (v, size = 0) => number(!a?.from && Number.isInteger(v) ? v + 0 : shortest(v, size * ulp, digits));
 }
 
 /** textOf() made on its first call, as it reads the columns of a time axis. */
 const lazy = (make: () => Text): Text => {
   let made: Text | undefined;
-  return v => (made ??= make())(v);
+  return (v, size) => (made ??= make())(v, size);
 };
 
 const isBar = (k: Mark): k is Mark & { options: Laid } => k.type === 'bar';
@@ -53,15 +55,14 @@ const totalOf = (k: Mark, row: number, make: () => Float64Array) => {
 /** A sum without the error that adding up fractions leaves. */
 const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(v < 1e12 ? 12 : 15));
 
-/** The shortest number within `error` of v, such as 0.2 for 100.3 - 100.1; a whole number as it is, and never -0. */
-const shortest = (v: number, error: number) => {
-  if (Number.isInteger(v)) return v + 0;
+/** The shortest number within `error` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits. */
+const shortest = (v: number, error: number, digits: number) => {
   if (Math.abs(v) <= error) return 0;
-  for (let digits = 1; digits < 16; digits++) {
-    const short = +v.toPrecision(digits);
+  for (let d = 1; d < digits; d++) {
+    const short = +v.toPrecision(d);
     if (Math.abs(short - v) <= error) return short;
   }
-  return v;
+  return +v.toPrecision(digits);
 };
 
 /** The name and the value of a row of a mark drawn without axes, where its options hold them. */
@@ -98,11 +99,7 @@ export function defaultTip(
     return {
       mode: 'x',
       title: x,
-      value: (v, axis, _label, _group, _row, _paired, size) =>
-        (axis === 'y2' ? y2 : y)(
-          // Edges back from a logarithm are off by more than the one rounding of edges as they were given.
-          size === undefined ? v : shortest(v, size * (o[axis]?.from ? 1e-13 : Number.EPSILON)),
-        ),
+      value: (v, axis, _label, _group, _row, _paired, size) => (axis === 'y2' ? y2 : y)(v, size),
       snap: v => {
         let at = v;
         let gap = Infinity;
