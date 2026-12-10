@@ -115,7 +115,8 @@ export const install = (
   const hovers = [
     f.focus && hoverFocus(tip),
     f.tooltip && grouped(tip),
-    f.crosshair && crosshair(tip),
+    // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
+    f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
   ].filter(x => !!x);
   return [
     hovers.length > 0 && preset(...hovers),

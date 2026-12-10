@@ -11789,6 +11789,14 @@ test.each([
   expect(installed(spec, hoverOf(tipFrom('u'))).count).toEqual([1, 1]);
   expect(installed(spec, crosshair({ mode: 'nearest' })).count).toEqual([1, place === 'before' ? 0 : 1]);
   expect(installed(spots, crosshair()).count).toEqual([1, 1]);
+  for (const chart of [scatterChart, barChart])
+    for (const dim of [false, 1, 0.3] as const) {
+      const off = chart.spec({ data: [1, 2], ...BOX, tooltip: false, dim });
+      const own = installed(off, hoverOf(tipFrom('u')));
+      expect([...own.count, linesShown(own.el)]).toEqual([1, 1, 1]);
+      expect(installed(off, tooltip(tipFrom('u'))).count).toEqual([1, 0]);
+    }
+  expect(installed(spots, hoverOf(tipFrom('u'))).count).toEqual([1, place === 'before' ? 1 : 0]);
   const { el, count } = installed(spec, tooltip(tipFrom('u')));
   expect(count).toEqual([1, 1]);
   expect(tipRows(el)![0]!.startsWith('u')).toBe(place === 'before');
