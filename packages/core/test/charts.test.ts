@@ -93,6 +93,7 @@ import {
 import type { BandAxis } from '../src/scales/band.js';
 import type { BarOptions } from '../src/marks/bar.js';
 import { dashed } from '../src/marks/dashed.js';
+import { totalsUnder } from '../src/marks/tree.js';
 import type { ColorScale } from '../src/scales/color.js';
 import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark, type Gradient } from '../src/paint.js';
@@ -12435,6 +12436,105 @@ test('the default text of mount() reads a band without the error of taking one e
   const at = (v: number) => y.to(v, y);
   expect(rows(y, [band(at(100.1), at(100.3))])).toEqual(['a: 0.2']);
 });
+
+const FAR = 1e14;
+const BANDS_READ: [string, y1: number, y2: number, text: string][] = [
+  ['a fraction over a large baseline', FAR, FAR + 0.25, '0.25'],
+  ['the same below zero', -FAR, -FAR - 0.25, '-0.25'],
+  ['two steps of a large baseline', FAR, FAR + 2 ** -5, '0.03'],
+  ['one step, which is the rounding of its edges', FAR, FAR + 2 ** -6, '0'],
+  ['whole numbers', FAR, FAR + 3, '3'],
+  ['one layer on another', 100.1, 100.1 + 0.2, '0.2'],
+  ['edges given as decimals', 1735.6, 1740.4, '4.8'],
+  ['a thickness the size of its edges', -0.1, 0.2, '0.3'],
+  ['tiny edges', 1e-200, 3e-200, '2e-200'],
+  ['edges that meet', 100.1, 100.1, '0'],
+  ['an edge of -0', 0, -0, '0'],
+];
+test.each(BANDS_READ)(
+  'a band of %s reaches a formatter as measured, and the default text without its rounding error',
+  async (_, y1, y2, text) => {
+    const x = Array.from({ length: 1001 }, (__, i) => i / 100);
+    const pad = Math.max(1, Math.abs(y2 - y1));
+    const y = { domain: [Math.min(y1, y2) - pad, Math.max(y1, y2) + pad] as Span, label: '' };
+    const marks = [swiftplot.area({ label: 'a', x, y1: x.map(() => y1), y2: x.map(() => y2), color: RED })];
+    const el = host();
+    const m = mount(el, framed({ animate: false, y, marks }));
+    const read = async () => {
+      hover(el, 100, 50);
+      const tip = tipRows(el)![1]!;
+      groupOf(el).focus();
+      await keys('{Home}', '{ArrowRight}');
+      return [tip, ...said(el).slice(1)];
+    };
+    expect(await read()).toEqual([`a: ${text}`, `a: ${text}`, `a, passed over: ${text} to ${text}`]);
+
+    const value = vi.fn((v: number) => (Object.is(v, y2 - y1) ? 'measured' : String(v)));
+    const tip = { mode: 'x', title: String, value } as const;
+    m.update({ tooltip: tip });
+    expect(await read()).toEqual(['a: measured', 'a: measured', 'a, passed over: measured to measured']);
+    expect(value.mock.calls.every((c: unknown[]) => c.length === 3)).toBe(true);
+    const tabled = host();
+    mount(tabled, framed({ animate: false, y, marks, table: tip }));
+    viewData(tabled).click();
+    expect(dataOf(tabled)!.body[0]![1]).toBe('measured');
+
+    const y2Axis = host();
+    const right = marks.map(k => ({ ...k, yAxis: 'y2' as const }));
+    mount(y2Axis, framed({ animate: false, y2: y, marks: right }));
+    hover(y2Axis, 100, 50);
+    expect(tipRows(y2Axis)![1]).toBe(`a: ${text}`);
+  },
+);
+
+test('the range passed over runs from the least row to the greatest, in either direction', async () => {
+  const x = Array.from({ length: 41 }, (_, i) => i / 4);
+  const y = x.map((_, i) => [2, 1, 3][i % 3]!);
+  const el = host();
+  mount(el, framed({ animate: false, marks: [line({ label: 'a', x, y, color: RED })] }));
+  groupOf(el).focus();
+  await keys('{Home}', '{PageUp}');
+  expect(said(el).at(-1)).toBe('a, passed over: 1 kg to 3 kg');
+  await keys('{End}', '{PageDown}');
+  expect(said(el).at(-1)).toBe('a, passed over: 1 kg to 3 kg');
+});
+
+test('the totals of a tree read the rows of its nodes alone and end on any columns', () => {
+  const nodes = ['r', 'a', 'b'];
+  const total = (parent: Col, value: Col = [0, 2, 3, 100], of = nodes) =>
+    Array.from(totalsUnder({ nodes: of, parent, value }));
+  for (const extra of [NaN, 9, 3, 0, 1, -1, 0.5, Infinity]) {
+    expect(total(Float64Array.of(-1, 0, 0, extra))).toEqual([5, 2, 3]);
+    expect(total([-1, 0, 0, extra])).toEqual([5, 2, 3]);
+  }
+  // Columns no chart draws, as one changed in place after it was drawn may be.
+  for (const parent of [NaN, 9, 0.5, Infinity, 1]) expect(total([-1, parent, 0])).toHaveLength(3);
+  expect(total([1, 2, 0])).toEqual([0, 0, 0]);
+  expect(total([-1])).toHaveLength(3);
+  expect(total([-1, 0, 0], [0, 2])).toEqual([2, 2, 0]);
+  expect(total([], [], [])).toEqual([]);
+});
+
+test.each([
+  ['treemap', swiftplot.treemap, 'blank', 20, 50, /^[ab]: [23]$/],
+  ['sunburst', swiftplot.sunburst, 'polar', 100, 50, /^r: 5$/],
+] as const)(
+  'the default text of mount() over a %s with more parents than nodes reads what is drawn',
+  (_, draw, frame, px, py, text) => {
+    const bare = { x: undefined, y: undefined, frame };
+    for (const extra of [NaN, 9, 0]) {
+      const parent = Float64Array.of(-1, 0, 0, extra);
+      const mark = draw({
+        nodes: ['r', 'a', 'b'],
+        parent,
+        value: [0, 2, 3, 100],
+        colors: [RED],
+        text: false,
+      });
+      expect(pointed(px, py, { ...bare, marks: [mark] })).toEqual([expect.stringMatching(text)]);
+    }
+  },
+);
 
 test('the default text of mount() tells the rows of a time axis apart', async () => {
   const noon = Date.UTC(2026, 0, 1, 12);

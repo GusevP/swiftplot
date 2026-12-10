@@ -34,6 +34,7 @@ export type Grouped =
       /**
        * row is the mark's row read, when one row is; -1 when the value is no one row's. In a table, or at a focused row,
        * paired gives the row each mark of a group shows on the same line, -1 where it shows none, and undefined for a mark not there.
+       * size is given for a band's thickness: the larger of its edges, which says how exact the thickness is.
        */
       value: (
         y: number,
@@ -42,6 +43,7 @@ export type Grouped =
         group: string,
         row?: number,
         paired?: (group: string) => number | undefined,
+        size?: number,
       ) => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;

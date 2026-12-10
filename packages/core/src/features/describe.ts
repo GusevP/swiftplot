@@ -9,18 +9,12 @@ type Line = { label: string; value: string; color: string };
 /** One value of what is hit in mode 'nearest', under its header. */
 export type Cell = { header: string; value: string };
 
-/** b - a, without the digits that the ends are too large to hold, such as 0.2 for 100.3 - 100.1; never -0. */
-function between(a: number, b: number) {
-  const places = Math.max(0, 13 - Math.floor(Math.log10(Math.max(Math.abs(a), Math.abs(b)))));
-  return places > 100 ? b - a : +(b - a).toFixed(places) + 0;
-}
-
 /** What a sample reads as in real units: a band's thickness, else its value. */
 export function reading(chart: Internals, k: Mark, s: number | Sample | undefined) {
   const on = chart.yAxis(k);
   return typeof s === 'number'
     ? chart.real(on, s)
-    : s && (s.band ? between(chart.real(on, s.y1), chart.real(on, s.y2)) : chart.real(on, s.value ?? s.y2));
+    : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
 }
 
 const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
@@ -47,9 +41,14 @@ export function lineOf(
 ): Line {
   const value = reading(chart, k, s);
   const label = k.label!;
+  const on = chart.yAxis(k);
+  const size =
+    typeof s === 'object' && s.band
+      ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2)))
+      : undefined;
   return {
     label,
-    value: value === undefined ? '–' : t.value(value, chart.yAxis(k), label, k.group ?? label, row, paired),
+    value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size),
     color: k.color,
   };
 }

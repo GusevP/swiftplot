@@ -53,11 +53,15 @@ export function fromTree(tree: Nested | Nested[]) {
   return { nodes, parent, value };
 }
 
-/** What the nodes without children at or under each node come to, as `grow` counts them, whatever order the rows are in. */
-export function totalsUnder({ parent, value }: TreeColumns) {
-  const left = new Uint32Array(parent.length);
-  for (let i = 0; i < parent.length; i++) if (parent[i]! >= 0) left[parent[i]!]!++;
-  const totals = new Float64Array(parent.length);
+/**
+ * What the nodes without children at or under each node come to, as `grow` counts them, whatever order the rows are in.
+ * Each row is added up once at most, so it ends on any columns.
+ */
+export function totalsUnder({ nodes, parent, value }: TreeColumns) {
+  const n = nodes.length;
+  const left = new Uint32Array(n);
+  for (let i = 0; i < n; i++) if (parent[i]! >= 0) left[parent[i]!]!++;
+  const totals = new Float64Array(n);
   const done: number[] = [];
   left.forEach((kids, i) => {
     if (kids) return;
@@ -66,7 +70,7 @@ export function totalsUnder({ parent, value }: TreeColumns) {
   });
   for (let k = 0; k < done.length; k++) {
     const above = parent[done[k]!]!;
-    if (above < 0) continue;
+    if (!left[above]) continue;
     totals[above]! += totals[done[k]!]!;
     if (!--left[above]!) done.push(above);
   }

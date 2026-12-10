@@ -53,6 +53,17 @@ const totalOf = (k: Mark, row: number, make: () => Float64Array) => {
 /** A sum without the error that adding up fractions leaves. */
 const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(v < 1e12 ? 12 : 15));
 
+/** The shortest number within `error` of v, such as 0.2 for 100.3 - 100.1; a whole number as it is, and never -0. */
+const shortest = (v: number, error: number) => {
+  if (Number.isInteger(v)) return v + 0;
+  if (Math.abs(v) <= error) return 0;
+  for (let digits = 1; digits < 16; digits++) {
+    const short = +v.toPrecision(digits);
+    if (Math.abs(short - v) <= error) return short;
+  }
+  return v;
+};
+
 /** The name and the value of a row of a mark drawn without axes, where its options hold them. */
 function partOf(k: Mark, row: number): [name?: string, value?: number] {
   const { type, options } = k;
@@ -87,7 +98,11 @@ export function defaultTip(
     return {
       mode: 'x',
       title: x,
-      value: (v, axis) => (axis === 'y2' ? y2 : y)(v),
+      value: (v, axis, _label, _group, _row, _paired, size) =>
+        (axis === 'y2' ? y2 : y)(
+          // Edges back from a logarithm are off by more than the one rounding of edges as they were given.
+          size === undefined ? v : shortest(v, size * (o[axis]?.from ? 1e-13 : Number.EPSILON)),
+        ),
       snap: v => {
         let at = v;
         let gap = Infinity;
