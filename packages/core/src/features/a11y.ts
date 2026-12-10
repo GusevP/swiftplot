@@ -1,5 +1,6 @@
 import type { Feature, Internals, Mark } from '../types.js';
 import { atX, nearest, reading, readable, sampleOf, xsOf as xs } from './describe.js';
+import { kinded } from './kinds.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -22,7 +23,7 @@ export function a11y(text: TooltipOptions): Feature {
 }
 
 export function accessible(t: Grouped): Feature {
-  return chart => {
+  return kinded('a11y', chart => {
     const { canvas, doc } = chart;
     const group = chart.layer('div', 'inset:0');
     unprinted.add(group);
@@ -275,5 +276,5 @@ export function accessible(t: Grouped): Feature {
         canvas.removeAttribute('aria-hidden');
       },
     };
-  };
+  });
 }

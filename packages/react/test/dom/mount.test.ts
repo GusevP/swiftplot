@@ -1,8 +1,8 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { createElement as h } from 'react';
 import { line } from 'swiftplot';
 
-import { errors } from '../../../core/test/dom/errors.js';
+import { contextMock, errors } from '../../../core/test/dom/errors.js';
 import { BarePlot } from '../../src/bare.js';
 import { BarChart, Plot } from '../../src/index.js';
 import { render } from '../helpers.js';
@@ -116,4 +116,17 @@ test.each([
   ]);
   r.unmount();
   expect(seen).toEqual([]);
+});
+
+test('a Plot with its defaults mounts and unmounts under a canvas mock', () => {
+  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const r = render(h(Plot, { marks, width: 300, height: 200 }));
+  expect(r.el.querySelector('[role=group]')).not.toBeNull();
+  expect([...r.el.querySelectorAll('div')].some(d => d.style.zIndex === '100')).toBe(true);
+  r.unmount();
 });

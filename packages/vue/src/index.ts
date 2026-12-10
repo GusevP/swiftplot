@@ -286,7 +286,9 @@ export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstP
   text: bool,
   shade: null,
 })) as unknown as (props: SunburstChartProps & HostProps, ctx?: Context) => VNode;
-export const Plot = /*#__PURE__*/ bind(mount, plotProps) as unknown as (
-  props: PlotProps & HostProps,
-  ctx?: Context,
-) => VNode;
+export const Plot = /*#__PURE__*/ bind(mount, () => ({
+  ...plotProps(),
+  defaults: bool,
+  animate: flag,
+  crosshair: bool,
+})) as unknown as (props: PlotProps & HostProps, ctx?: Context) => VNode;

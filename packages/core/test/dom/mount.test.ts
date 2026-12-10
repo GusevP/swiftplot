@@ -52,22 +52,12 @@ import {
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
-import { errors } from './errors.js';
+import { contextMock, errors } from './errors.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
 const SIZE = { width: 300, height: 200 };
 
-const contextMock = () => {
-  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
-  const mock: any = new Proxy(function () {}, {
-    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
-    apply: () => mock,
-    construct: () => mock,
-    set: () => true,
-  });
-  return mock;
-};
 const ramp = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i, a: i / (n - 1), b: 1 - i / n }));
 const fruit = () => [
   { name: 'apples', visits: 3 },
@@ -492,12 +482,59 @@ test('mount() given a11y and table props writes the live region and the table', 
   expect(seen).toEqual([]);
 });
 
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+  [
+    'a canvas mock and matchMedia stubbed, as a jsdom setup does',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener() {},
+        removeEventListener() {},
+      }));
+    },
+  ],
+] as const)(
+  'with %s, mount() with its defaults and an easy chart with its entrance are made, updated and destroyed',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    const m = mount(el, { ...SIZE, marks: RED_LINE });
+    expect(el.querySelector('[role=group]')).not.toBeNull();
+    expect([...el.querySelectorAll('div')].some(d => d.style.zIndex === '100')).toBe(true);
+    m.update({ marks: [line({ label: 'a', x: [0, 1], y: [1, 0], color: 'red' })] });
+    m.update({ defaults: false });
+    expect(el.querySelector('[role=group]')).toBeNull();
+    m.destroy();
+    const c = lineChart(el, { ...SIZE, data: ramp(5) });
+    c.update({ data: ramp(6) });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
 test('mount() given tooltip is made, given a new tip, one of the other mode and none, and destroyed without a canvas', () => {
   const seen = errors();
   const el = host();
   const tips = () => [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
   const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
-  const c = mount(el, { ...SIZE, marks, tooltip: { mode: 'x', title: String, value: String } });
+  const c = mount(el, {
+    ...SIZE,
+    defaults: false,
+    marks,
+    tooltip: { mode: 'x', title: String, value: String },
+  });
   expect(tips()).toBe(1);
   c.update({ tooltip: { mode: 'x', title: x => `t${x}`, value: String } });
   c.update({ tooltip: { mode: 'nearest', text: label => label } });
@@ -670,7 +707,7 @@ test('without a canvas, a host sized by its inline style takes that size', () =>
 
 test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
   vi.stubGlobal('CanvasRenderingContext2D', class {});
-  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
+  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
   const onLayout = vi.fn();

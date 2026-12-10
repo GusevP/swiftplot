@@ -1,10 +1,14 @@
-import { a11y } from '../features/a11y.js';
-import { hover } from '../features/hover.js';
+import { accessible } from '../features/a11y.js';
+import { animate, type AnimateOptions } from '../features/animate.js';
+import { kindsOf, preset } from '../features/kinds.js';
 import { table } from '../features/table.js';
-import type { TooltipOptions } from '../features/tooltip.js';
+import { grouping, tipOf, type Grouped, type TooltipOptions } from '../features/tooltip.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
 import type { LayoutReport } from '../features/onLayout.js';
-import type { Options } from '../types.js';
+import type { Feature, Options } from '../types.js';
+import { recolours } from '../marks/hovered.js';
+import { dimOf, featuresOf, hovers } from './build.js';
+import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
 
@@ -48,59 +52,170 @@ export type BarePlotOptions = Omit<Options, 'theme'> &
      */
     onHover?: HoverReport;
   };
-export type PlotOptions = BarePlotOptions;
+/** The easy charts' defaults, each replaced by what is given here or listed in `use`. */
+export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> & {
+  /**
+   * `false` turns off every default below, so that only what is given is on.
+   * @default true
+   */
+  defaults?: boolean;
+  /**
+   * Fades the marks in when the chart appears and eases them when the data changes; `false` turns it off. Nothing moves
+   * with reduced motion. An `animate()` in `use` stands in place of it.
+   * @default true
+   */
+  animate?: boolean | AnimateOptions;
+  /**
+   * The opacity multiplier of the rest while the pointer or the legend lights a series or a bar; `false` dims nothing.
+   * @default 0.3
+   */
+  dim?: number | false;
+  /**
+   * A tooltip at the pointer, on unless `false`. Left out, its text is the axes' own: in mode `'x'` over lines and areas
+   * alone, else `'nearest'`. A new one of the same mode is read from then on and keeps the chart. A `tooltip()` or a
+   * `hover()` in `use` stands in place of it, as a `hoverFocus()` and a `crosshair()` do of those beside it.
+   */
+  tooltip?: TooltipOptions | false;
+  /**
+   * The dashed line at the pointer's x, where the tooltip's mode is `'x'`; `false` draws none.
+   * @default true
+   */
+  crosshair?: boolean;
+  /**
+   * Keyboard and screen-reader access, on unless `false`. Left out, it reads the tooltip's text, also where the tooltip
+   * is off. An `a11y()` in `use` stands in place of it.
+   */
+  a11y?: TooltipOptions | false;
+};
 
-type Ref = { current?: TooltipOptions };
-type Mode<M> = Extract<TooltipOptions, { mode: M }>;
+type Ref = { current?: Grouped };
+type Mode<M> = Extract<Grouped, { mode: M }>;
 /** Text of the mode the tip has now, whose formatters call the tip the ref holds when they run. */
-const current = (ref: Ref): TooltipOptions => {
+const current = (ref: Ref): Grouped => {
   const tip = <M>() => ref.current as Mode<M>;
   return ref.current!.mode === 'x'
     ? {
         mode: 'x',
         title: x => tip<'x'>().title(x),
-        value: (y, axis, label) => tip<'x'>().value(y, axis, label),
+        value: (...given) => tip<'x'>().value(...given),
         snap: x => tip<'x'>().snap?.(x) ?? x,
       }
-    : { mode: 'nearest', text: (label, x, y, row) => tip<'nearest'>().text(label, x, y, row) };
+    : {
+        mode: 'nearest',
+        text: (...given) => tip<'nearest'>().text(...given),
+        lying: () => !!tip<'nearest'>().lying?.(),
+      };
+};
+
+/** What a door adds to the options it passes on: the texts read and the features reading them. */
+type Added = {
+  options?: Partial<Options>;
+  tip?: Grouped;
+  said?: Grouped;
+  features: unknown;
+  /** Under the app's own, as a chart has one painter: the last to ask for it. */
+  first?: () => Feature[];
+  install(tip: Grouped | undefined, said: Grouped | undefined): Feature[];
 };
 
 /** plot() behind the easy charts' controller: an update sends the core only the options that changed. */
-export const mountBare: Mount<BarePlotOptions> = (el, options) => {
+function open(
+  el: HTMLElement,
+  options: PlotOptions,
+  add: (props: PlotOptions, use: readonly Feature[]) => Added,
+): EasyChart<PlotOptions> {
   const use = options.use ?? [];
   const pointed: Ref = {};
   const said: Ref = {};
   const shown: Ref = {};
-  return create<BarePlotOptions>(el, options, (props, { theme }) => {
-    const { use: _, tooltip: tipped, a11y: spoken, table: given, ...rest } = props;
+  return create<PlotOptions>(el, options, (props, { theme }) => {
+    const {
+      use: _,
+      tooltip: tipped,
+      a11y: _a,
+      table: given,
+      defaults: _d,
+      animate: _n,
+      crosshair: _c,
+      dim: _m,
+      ...rest
+    } = props;
     for (const k of PASSED) delete rest[k as keyof typeof rest];
     const listed = given && ('tip' in given ? given : { tip: given });
+    const added = add(props, use);
     const keep = () => {
-      pointed.current = tipped || undefined;
-      said.current = spoken || undefined;
-      shown.current = listed ? listed.tip : undefined;
+      pointed.current = added.tip;
+      said.current = added.said;
+      shown.current = listed ? grouping(listed.tip) : undefined;
     };
     return {
-      options: { ...(rest as Built['options']), theme },
+      options: { ...(rest as Built['options']), ...added.options, theme },
       features: [
-        tipped ? tipped.mode : false,
-        spoken ? spoken.mode : false,
+        added.tip?.mode,
+        added.said?.mode,
         listed ? [listed.tip.mode, listed.label, listed.x] : false,
+        added.features,
       ],
       texts: [tipped, listed && listed.tip],
       adopt: keep,
       use: () => {
         keep();
-        const tip = tipped && current(pointed);
         return [
+          ...(added.first?.() ?? []),
           ...use,
-          ...(tip ? [hover(tip)] : []),
-          ...(spoken ? [a11y(current(said))] : []),
-          ...(listed ? [table(current(shown), listed)] : []),
+          ...added.install(added.tip && current(pointed), added.said && current(said)),
+          ...(listed ? [table(current(shown) as TooltipOptions, listed)] : []),
         ];
       },
     };
   });
-};
+}
 
-export const mount: Mount<PlotOptions> = mountBare;
+/** `mount()` with no defaults: only what is given is on. */
+export const mountBare: Mount<BarePlotOptions> = (el, options) =>
+  open(el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => ({
+    ...('dim' in props && { options: { dim: props.dim as number | undefined } }),
+    ...(tipped && { tip: grouping(tipped) }),
+    ...(spoken && { said: grouping(spoken) }),
+    features: false,
+    install: (tip, said) => [
+      ...(tip ? [preset(...hovers({ focus: true, tooltip: true, crosshair: true }, tip))] : []),
+      ...(said ? [accessible(said)] : []),
+    ],
+  }));
+
+const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object' && v ? v : undefined);
+
+/** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
+export const mount: Mount<PlotOptions> = (el, options) =>
+  open(el, options, (props, use) => {
+    const on = props.defaults !== false;
+    const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
+    const given = use.map(tipOf).find(t => t) ?? textIn(props.tooltip);
+    const tip = given ? grouping(given) : defaultTip(props);
+    const spoken = textIn(props.a11y);
+    const said = spoken ? grouping(spoken) : tip;
+    const tooltip = wants(props.tooltip);
+    const f = featuresOf(
+      {
+        tooltip,
+        dim: on ? props.dim : false,
+        hoverColor: on && props.marks.some(recolours) ? '' : undefined,
+        crosshair: props.crosshair ?? (on || tooltip),
+        a11y: wants(props.a11y),
+        animate: props.animate ?? on,
+      },
+      0,
+    );
+    return {
+      ...((on || props.dim !== undefined) && { options: { dim: dimOf(props) } }),
+      ...((f.focus || f.tooltip || f.crosshair) && { tip }),
+      ...(f.a11y && { said }),
+      features: f,
+      first: () => (f.animate && !use.some(u => kindsOf(u).includes('animate')) ? [animate(f.animate)] : []),
+      install: (shows, says) => {
+        const own = [...hovers(f, shows!), ...(f.a11y ? [accessible(says!)] : [])];
+        return own.length ? [preset(...own)] : [];
+      },
+    };
+  });

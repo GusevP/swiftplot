@@ -306,6 +306,14 @@ export function upTo(x: Col, v: number) {
   return a;
 }
 
+/** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
+export function nearest(x: Col, v: number): number {
+  const after = upTo(x, v);
+  const next = x[after];
+  if (next === undefined) return after - 1;
+  return after && v - x[after - 1]! <= next - v ? after - 1 : upTo(x, next) - 1;
+}
+
 /**
  * The rows of an ascending x that a curve drawn between the device pixels lo and hi reads: those
  * between them and `keep` pixel columns of rows beyond each, so no column is cut in two.

@@ -1,3 +1,6 @@
 {
-  "plot-line": 14217
+  "plot-line": 14217,
+  "cdn/swiftplot.js": 68777,
+  "cdn/swiftplot.charts.js": 97223,
+  "cdn/swiftplot.charts.global.js": 97250
 }

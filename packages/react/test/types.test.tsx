@@ -363,9 +363,11 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
     />,
     <Plot marks={[]} table={{ mode: 'nearest', text: label => label }} />,
     <Plot marks={[]} tooltip={{ mode: 'x', title: String, value: String, snap: x => x }} />,
-    // @ts-expect-error tooltip takes a tooltip's text, not a boolean
+    <Plot marks={[]} defaults={false} animate={{ enter: 'fade' }} dim={0.5} crosshair />,
+    <Plot marks={[]} animate={false} dim={false} tooltip={false} crosshair={false} a11y={false} />,
+    // @ts-expect-error tooltip takes a tooltip's text or false
     <Plot marks={[]} tooltip />,
-    // @ts-expect-error a11y takes a tooltip's text, not a boolean
+    // @ts-expect-error a11y takes a tooltip's text or false
     <Plot marks={[]} a11y />,
     // @ts-expect-error table takes a tooltip's text, not a boolean
     <Plot marks={[]} table />,
@@ -375,9 +377,20 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
   expectTypeOf<
     Omit<
       PlotOptions,
-      'theme' | 'tooltip' | 'a11y' | 'table' | 'onLayout' | 'onClick' | 'onHover' | 'onPointerChange'
+      | 'defaults'
+      | 'animate'
+      | 'crosshair'
+      | 'dim'
+      | 'theme'
+      | 'tooltip'
+      | 'a11y'
+      | 'table'
+      | 'onLayout'
+      | 'onClick'
+      | 'onHover'
+      | 'onPointerChange'
     >
-  >().toEqualTypeOf<Omit<Options, 'theme'>>();
+  >().toEqualTypeOf<Omit<Options, 'theme' | 'dim'>>();
   expectTypeOf<PlotProps['onLayout']>().toEqualTypeOf<((layout: Layout) => void) | undefined>();
   expectTypeOf<PlotProps['onHover']>().toEqualTypeOf<((hover: Hover | null) => void) | undefined>();
   expectTypeOf<PlotProps['onPointerChange']>().toEqualTypeOf<
@@ -386,8 +399,8 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
   expectTypeOf<Parameters<NonNullable<PlotProps['onClick']>>>().toEqualTypeOf<
     [hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }]
   >();
-  expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
-  expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | undefined>();
+  expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | false | undefined>();
+  expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | false | undefined>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();

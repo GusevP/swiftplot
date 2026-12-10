@@ -64,7 +64,7 @@ export const defined = <T extends object>(o: T) =>
 export const on = <T extends object>(v: boolean | T | undefined): T | false =>
   v === true ? ({} as T) : v || false;
 
-const dimOf = (p: Base) => (p.dim === false ? 1 : (p.dim ?? 0.3));
+export const dimOf = (p: Pick<Base, 'dim'>) => (p.dim === false ? 1 : (p.dim ?? 0.3));
 
 export const sizeOf = (p: Base) =>
   defined({
@@ -77,7 +77,11 @@ export const sizeOf = (p: Base) =>
   });
 
 export const featuresOf = (
-  p: Base & Pick<Axes, 'zoom'> & Following & Crosshair & HoverColor,
+  p: Pick<Base, 'tooltip' | 'dim' | 'a11y' | 'table' | 'legend' | 'animate'> &
+    Pick<Axes, 'zoom'> &
+    Following &
+    Crosshair &
+    HoverColor,
   listed: number,
 ) => ({
   tooltip: p.tooltip !== false,
@@ -111,19 +115,26 @@ const listedIn = (feature: Feature, order?: () => readonly string[] | undefined)
         )
     : feature;
 
-export const install = (
-  f: ReturnType<typeof featuresOf>,
+/** The features that show what the pointer is over, all reading one text. */
+export const hovers = (
+  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'>,
   tip: Grouped,
-  order?: () => readonly string[] | undefined,
-): Feature[] => {
-  const hovers = [
+): Feature[] =>
+  [
     f.focus && hoverFocus(tip),
     f.tooltip && grouped(tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
     f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
   ].filter(x => !!x);
+
+export const install = (
+  f: ReturnType<typeof featuresOf>,
+  tip: Grouped,
+  order?: () => readonly string[] | undefined,
+): Feature[] => {
+  const shown = hovers(f, tip);
   return [
-    hovers.length > 0 && preset(...hovers),
+    shown.length > 0 && preset(...shown),
     f.a11y && accessible(tip),
     f.table && tabled(tip),
     f.legend && listedIn(legend(f.legend), order),

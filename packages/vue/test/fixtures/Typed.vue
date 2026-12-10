@@ -224,14 +224,18 @@ const hosts = [
   <!-- @vue-expect-error not an option -->
   <Plot :marks="pie" :dim="'high'" />
   <Plot :marks="pie" :a11y="tip" :table="{ tip, label: 'Rows', x: 'day' }" />
-  <!-- @vue-expect-error a11y takes a tooltip's text, not a boolean -->
+  <Plot :marks="pie" :defaults="false" :animate="{ enter: 'fade' }" :dim="0.5" crosshair />
+  <Plot :marks="pie" :animate="false" :dim="false" :tooltip="false" :crosshair="false" :a11y="false" />
+  <!-- @vue-expect-error a11y takes a tooltip's text or false -->
   <Plot :marks="pie" :a11y="true" />
   <Plot :marks="pie" :tooltip="tip" />
-  <!-- @vue-expect-error tooltip takes a tooltip's text, not a boolean -->
+  <!-- @vue-expect-error tooltip takes a tooltip's text or false -->
   <Plot :marks="pie" :tooltip="true" />
   <BarePlot ref="chart" :marks="pie" :tooltip="tip" v-model:view="view" @hover="v => v?.hit?.row">
     <template #default="{ layout }">{{ layout.width }}</template>
   </BarePlot>
+  <!-- @vue-expect-error it has no defaults to turn off -->
+  <BarePlot :marks="pie" :defaults="false" />
   <!-- @vue-expect-error it has no tooltip to turn off -->
   <BarePlot :marks="pie" :tooltip="false" />
   <!-- @vue-expect-error marks is required -->

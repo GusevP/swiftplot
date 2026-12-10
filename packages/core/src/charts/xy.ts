@@ -3,7 +3,7 @@ import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
-import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
+import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
 import { hoverColorOf } from '../marks/hovered.js';
@@ -478,14 +478,6 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
     });
     return [decorOn(o, stacked)];
   });
-
-/** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
-function nearest(x: Col, v: number): number {
-  const after = upTo(x, v);
-  const next = x[after];
-  if (next === undefined) return after - 1;
-  return after && v - x[after - 1]! <= next - v ? after - 1 : upTo(x, next) - 1;
-}
 
 /** Bars that answer an x with the value of their nearest row; the columns are theirs with x ascending. */
 function sampled(m: Mark, { x, y }: { x: Col; y: Col }, row: (i: number) => number): Mark {

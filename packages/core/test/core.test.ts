@@ -24799,7 +24799,15 @@ test.each([false, true])('what hover() installs is not installed again beside it
 test("mount()'s tooltip lights what it names in the mode it has now, and nothing once it is gone", () => {
   const el = host();
   const tip = { mode: 'nearest', text: (label: string) => label } as const;
-  const chart = mount(el, { ...frame, theme: 'light', grid: false, dim: 0.3, marks: spots(), tooltip: tip });
+  const chart = mount(el, {
+    ...frame,
+    defaults: false,
+    theme: 'light',
+    grid: false,
+    dim: 0.3,
+    marks: spots(),
+    tooltip: tip,
+  });
   const lit = () => SPOTS.at.map(([x, y]) => pixel(el, x, y)[3] === 255);
   hover(el, 30, 50);
   expect(lit()).toEqual(FIRST);

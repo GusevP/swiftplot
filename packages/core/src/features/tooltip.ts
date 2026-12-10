@@ -1,5 +1,5 @@
 import { before, GAP } from '../place.js';
-import type { Feature } from '../types.js';
+import type { Feature, Hit, Mark } from '../types.js';
 import { atX, nearest, type Cell } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
@@ -47,7 +47,15 @@ export type Grouped =
       xLabel?: () => string;
     })
   | (Omit<Mode<'nearest'>, 'text'> & {
-      text: (label: string, x: number, y: number, row: number | undefined, group: string) => string;
+      text: (
+        label: string,
+        x: number,
+        y: number,
+        row: number | undefined,
+        group: string,
+        axis?: 'y' | 'y2',
+        hit?: Hit & { mark: Mark },
+      ) => string;
       /** The values the text holds, each under its header, from the same arguments. */
       cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
       /** In a table, rows of different labels with the same key share a line; without it, or where it answers undefined, each row has its own. */
@@ -65,11 +73,21 @@ export const grouping = (t: TooltipOptions): Grouped =>
         mode: 'x',
         title: x => t.title(x),
         value: (y, axis, label) => t.value(y, axis, label),
+        ...(t.snap && { snap: (x: number) => t.snap!(x) }),
       }
     : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) };
 
+const given = new WeakMap<Feature, TooltipOptions>();
+/** The feature, which `tipOf` then gives this text for. */
+export const tipped = (feature: Feature, t: TooltipOptions): Feature => {
+  given.set(feature, t);
+  return feature;
+};
+/** The text a `tooltip()` or a `hover()` was given; none for another feature. */
+export const tipOf = (feature: Feature) => given.get(feature);
+
 export function tooltip(t: TooltipOptions): Feature {
-  return grouped(grouping(t), t);
+  return tipped(grouped(grouping(t), t), t);
 }
 
 export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {

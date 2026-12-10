@@ -85,14 +85,15 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
   // A mark made of named parts, such as slices, is spoken for by the part that was hit.
   const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
   const { label = '', color } = part ?? hit.mark;
+  const on = chart.yAxis(hit.mark);
   const args = [
     label,
     chart.real('x', hit.x),
-    chart.real(chart.yAxis(hit.mark), hit.value ?? hit.y),
+    chart.real(on, hit.value ?? hit.y),
     hit.row,
     hit.mark.group ?? label,
   ] as const;
-  const text = t.text(...args);
+  const text = t.text(...args, on, hit);
   return {
     text,
     color: hit.color ?? color,

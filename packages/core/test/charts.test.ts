@@ -5062,7 +5062,7 @@ test.each(DOORS)(
   '%s draws what plot draws, draws new marks, exposes the core chart and is gone after destroy',
   (_, mount) => {
     const [a, b] = [host(), host()];
-    const m = mount(a, { ...explicit(), use: [legend()] });
+    const m = mount(a, { ...explicit(), defaults: false, use: [legend()] });
     plot(b, { ...explicit(), use: [legend()] });
     expect(drawn(a)).toBe(drawn(b));
     expect(a.textContent).toBe(b.textContent);
@@ -5143,7 +5143,7 @@ test.each(DOORS)(
 
 test.each(DOORS)('%s sends an option set to undefined, so the core goes back to its default', (_, mount) => {
   const [el, ref] = [host(), host()];
-  const m = mount(el, { ...explicit(), dim: 0.5, x: { domain: [0, 100 * DAY], label: '' } });
+  const m = mount(el, { ...explicit(), defaults: false, dim: 0.5, x: { domain: [0, 100 * DAY], label: '' } });
   const spy = vi.spyOn(m.chart, 'update');
   m.update({ dim: undefined });
   m.update({ x: undefined });
@@ -5492,7 +5492,7 @@ test('a mount whose rollback fails before its features start restores the series
     return { destroy() {} };
   };
   const good = (): Options => ({ ...explicit(), marks: twoLines(), use: [flaky, legend(), grab] });
-  const m = mount(el, good());
+  const m = mount(el, { ...good(), defaults: false });
   hideFirst(el);
   expect(() => m.update({ hidden: ['b'], marks: [throwing] })).toThrow('boom');
   expect(el.childElementCount).toBe(0);
@@ -5533,7 +5533,7 @@ test('a mount whose rollback fails plots again on the next update, even an uncha
     return { destroy() {} };
   };
   const good = (): Options => ({ ...explicit(), marks: twoLines(), use: [flaky, grab] });
-  const m = mount(el, good());
+  const m = mount(el, { ...good(), defaults: false });
   expect(() => m.update({ marks: [throwing] })).toThrow('boom');
   expect(inits).toBe(2);
   expect(el.childElementCount).toBe(0);
@@ -5574,7 +5574,7 @@ test('a failed update recovers: the last good options draw, answer hits and keep
     marks: [...twoLines(), dots({ label: 'b', x: XS, y: QUARTER, r, color: BLUE })],
     use: [zoom(), legend(), grab],
   });
-  const m = mount(el, good());
+  const m = mount(el, { ...good(), defaults: false });
   await zoomIn(el);
   const zoomed = grabbed.view().x;
   narrower(zoomed, grabbed.domain().x);
@@ -9525,7 +9525,11 @@ const LOCALE_KINDS = [
   ['sankeyChart', sankeyChart, { data: [{ source: 'a', target: 'b', value: BIG }] }],
   ['treemapChart', treemapChart, { data: TREE }],
   ['sunburstChart', sunburstChart, { data: TREE }],
-  ['mount', mount, { marks: [line({ x: [1000.25, 2000.5], y: [BIG, 2345.75], label: 'a', color: RED })] }],
+  [
+    'mount',
+    mount,
+    { defaults: false, marks: [line({ x: [1000.25, 2000.5], y: [BIG, 2345.75], label: 'a', color: RED })] },
+  ],
 ] as const;
 /** '_' for the no-break space ru-RU groups digits with. */
 const nb = (s: string) => s.replaceAll('_', '\u00a0');
@@ -11640,8 +11644,8 @@ test.each(DOORS)(
   '%s() given a11y: tip reads as with use: [a11y(tip)], and update turns it off and on and keeps a new tip of one mode',
   async (_, mount) => {
     const [prop, used] = [host(), host()];
-    const m = mount(prop, { ...explicit(), description: 'Half', a11y: tipFrom('p') });
-    mount(used, { ...explicit(), description: 'Half', use: [a11y(tipFrom('p'))] });
+    const m = mount(prop, { ...explicit(), defaults: false, description: 'Half', a11y: tipFrom('p') });
+    mount(used, { ...explicit(), defaults: false, description: 'Half', use: [a11y(tipFrom('p'))] });
     for (const el of [prop, used]) {
       expect(groupOf(el).tabIndex).toBe(0);
       expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
@@ -11774,17 +11778,20 @@ test('an update whose formatter throws for an open table row throws and keeps th
   expect(dataOf(plain)!.body[0]![0]).toBe('q0');
 });
 
-test.each(DOORS)('%s() given a11y or table both as a prop and in use installs both', (_, mount) => {
-  const el = host();
-  mount(el, {
-    ...explicit(),
-    a11y: tipFrom('p'),
-    table: tipFrom('p'),
-    use: [a11y(tipFrom('p')), tableOf(tipFrom('p'))],
-  });
-  expect(el.querySelectorAll('[role=group]')).toHaveLength(2);
-  expect(el.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
-});
+test.each(DOORS)(
+  "%s() given a11y or table both as a prop and in use installs both, but for mount()'s a11y, whose place the one in use takes",
+  (name, mount) => {
+    const el = host();
+    mount(el, {
+      ...explicit(),
+      a11y: tipFrom('p'),
+      table: tipFrom('p'),
+      use: [a11y(tipFrom('p')), tableOf(tipFrom('p'))],
+    });
+    expect(el.querySelectorAll('[role=group]')).toHaveLength(name === 'mount' ? 1 : 2);
+    expect(el.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
+  },
+);
 
 const dotted = () => [
   dots({ key: 'a', label: 'a', x: XS, y: HALF, r: new Float64Array(11).fill(3), color: RED }),
@@ -11800,7 +11807,7 @@ test.each(DOORS)(
   '%s() given tooltip shows its text, and a new tip of one mode is read by the open tooltip and the next on the same chart',
   (_, mount) => {
     const el = host();
-    const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
+    const m = mount(el, { ...explicit(), defaults: false, tooltip: tipFrom('p') });
     const [chart, canvas] = [m.chart, el.querySelector('canvas')];
     hover(el, 100, 50);
     expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
@@ -11968,6 +11975,276 @@ test.each([
 );
 
 const linesShown = (el: HTMLElement) => crossesOf(el).filter(d => d.style.display !== 'none').length;
+
+const ROW_XS = [0, 5, 10];
+const framed = (o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>): PlotOptions => ({
+  width: 200,
+  height: 100,
+  margin: ZERO,
+  grid: false,
+  x: { domain: [0, 10], label: '' },
+  y: { domain: [0, 4], label: '', format: v => `${v} kg` },
+  ...o,
+});
+const lineA = (color = RED) => line({ label: 'a', x: ROW_XS, y: [2, 2, 2], color, width: 4 });
+const dotsOf = (label: string, x: number, color: string) => dots({ label, x: [x], y: [2], r: [6], color });
+const tipBoxes = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
+
+test.each([
+  [
+    'a line',
+    [lineA(), line({ label: 'b', x: ROW_XS, y: [1, 1, 1], color: BLUE, width: 4 })],
+    [100, 50],
+    ['5', 'a: 2 kg', 'b: 1 kg'],
+    true,
+  ],
+  [
+    'bars',
+    [
+      bar({ label: 'a', x1: [4], x2: [6], y: [3], color: RED }),
+      bar({ label: 'b', x1: [8], x2: [10], y: [3], color: BLUE }),
+    ],
+    [100, 50],
+    ['5 · a: 3 kg'],
+    false,
+  ],
+  ['dots', [dotsOf('a', 5, RED), dotsOf('b', 9, BLUE)], [100, 50], ['5 · a: 2 kg'], false],
+] as const)(
+  'mount() over %s has every easy default, and each opt-out turns its own off',
+  async (_, marks, [px, py], text, crossed) => {
+    const opened = (o: Partial<PlotOptions> = {}) => {
+      const el = host();
+      const m = mount(el, framed({ marks: [...marks], ...o }));
+      return { el, m };
+    };
+    const { el } = opened();
+    expect(shows(el, RED)).toBe(false);
+    await vi.waitFor(() => expect(shows(el, RED)).toBe(true));
+    hover(el, px, py);
+    expect(tipRows(el)).toEqual(text);
+    expect(linesShown(el)).toBe(crossed ? 1 : 0);
+    const blue = () => shows(el, BLUE);
+    await vi.waitFor(() => expect(blue()).toBe(false));
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el).at(-1)).toContain('kg');
+
+    const still = opened({ animate: false }).el;
+    expect(shows(still, RED)).toBe(true);
+    hover(still, px, py);
+    expect(shows(still, BLUE)).toBe(false);
+
+    const bright = opened({ animate: false, dim: false }).el;
+    hover(bright, px, py);
+    expect(shows(bright, BLUE)).toBe(true);
+    expect(tipRows(bright)).toEqual(text);
+
+    const boxless = opened({ animate: false, tooltip: false }).el;
+    hover(boxless, px, py);
+    expect(tipBoxes(boxless)).toBe(0);
+    expect(shows(boxless, BLUE)).toBe(false);
+    expect(linesShown(boxless)).toBe(crossed ? 1 : 0);
+    groupOf(boxless).focus();
+    await keys('{ArrowRight}');
+    expect(said(boxless).join()).toBe(said(el).join());
+
+    const lineless = opened({ crosshair: false }).el;
+    expect([crossesOf(lineless).length, tipBoxes(lineless)]).toEqual([0, 1]);
+
+    const mute = opened({ a11y: false }).el;
+    expect(mute.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
+    expect(tipBoxes(mute)).toBe(1);
+
+    const off = opened({ defaults: false }).el;
+    const bare = host();
+    mountBare(bare, framed({ marks: [...marks] }) as never);
+    expect(off.innerHTML).toBe(bare.innerHTML);
+    expect(drawn(off)).toBe(drawn(bare));
+    hover(off, px, py);
+    expect(shows(off, BLUE)).toBe(true);
+  },
+);
+
+test('mount() puts one of each where a default and its twin in use meet', () => {
+  const counts = (o: Partial<PlotOptions>) => {
+    const el = host();
+    mount(el, framed({ marks: [lineA()], ...o }));
+    hover(el, 100, 50);
+    return [tipBoxes(el), crossesOf(el).length, el.querySelectorAll('[role=group]').length, tipRows(el)?.[0]];
+  };
+  const u = tipFrom('u');
+  expect(counts({})).toEqual([1, 1, 1, '5']);
+  expect(counts({ use: [tooltip(u)] })).toEqual([1, 1, 1, 'u5']);
+  expect(counts({ use: [hoverOf(u)] })).toEqual([1, 1, 1, 'u5']);
+  expect(counts({ use: [crosshair()] })).toEqual([1, 1, 1, '5']);
+  expect(counts({ use: [crosshair({ mode: 'nearest' })] })).toEqual([1, 0, 1, '5']);
+  expect(counts({ use: [a11y(u)], a11y: u })).toEqual([1, 1, 1, '5']);
+  expect(counts({ use: [tooltip(u)], tooltip: false })).toEqual([1, 1, 1, 'u5']);
+  expect(counts({ tooltip: u, use: [hoverOf(tipFrom('w'))] })).toEqual([1, 1, 1, 'w5']);
+});
+
+test("an animate() in use, even one that does nothing, stands in place of mount()'s, and so does a painter of the app's own", () => {
+  for (const feature of [
+    swiftplot.animate({ duration: 0 }),
+    ((c: Internals) => (c.onPaint(draw => draw()), { destroy() {} })) as Feature,
+  ]) {
+    const el = host();
+    mount(el, framed({ marks: [lineA()], use: [feature] }));
+    expect(shows(el, RED)).toBe(true);
+  }
+});
+
+test('a11y with no text of its own reads that of the tooltip given as a prop or in use', async () => {
+  for (const o of [
+    { tooltip: tipFrom('u') },
+    { use: [tooltip(tipFrom('u'))] },
+    { use: [hoverOf(tipFrom('u'))] },
+  ]) {
+    const el = host();
+    mount(el, framed({ marks: [lineA()], ...o }));
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el)).toEqual(['u0', 'a: u2']);
+  }
+  const el = host();
+  mount(el, framed({ marks: [lineA()], a11y: tipFrom('p') }));
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p0', 'a: p2']);
+});
+
+test('update() turns the defaults of mount() off and on, and reads the axes and marks it has now', () => {
+  const el = host();
+  const m = mount(el, framed({ marks: [], animate: false }));
+  const empty = m.chart;
+  m.update({ marks: [lineA()] });
+  expect(m.chart).not.toBe(empty);
+  const first = m.chart;
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+  m.update({ y: { domain: [0, 4], label: '', format: v => `${v} lb` } });
+  expect(tipRows(el)).toEqual(['5', 'a: 2 lb']);
+  m.update({
+    y: { domain: [0, 4], label: '' },
+    locale: 'de',
+    marks: [line({ label: 'a', x: ROW_XS, y: [2, 2.5, 2], color: RED })],
+  });
+  expect(tipRows(el)).toEqual(['5', 'a: 2,5']);
+  expect(m.chart).toBe(first);
+  m.update({ tooltip: false });
+  expect(tipBoxes(el)).toBe(0);
+  m.update({ tooltip: undefined, marks: [dotsOf('a', 5, RED)] });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5 · a: 2']);
+  m.update({ defaults: false });
+  expect([tipBoxes(el), groupOf(el)]).toEqual([0, null]);
+  m.update({ defaults: undefined });
+  expect([tipBoxes(el), groupOf(el).tabIndex]).toEqual([1, 0]);
+});
+
+test('with defaults: false what is given is on, and nothing else', () => {
+  const seen = (o: Partial<PlotOptions>) => {
+    const el = host();
+    mount(el, framed({ defaults: false, marks: [lineA()], ...o }));
+    return [tipBoxes(el), crossesOf(el).length, el.querySelectorAll('[role=group]').length, shows(el, RED)];
+  };
+  const tip = tipFrom('p');
+  expect(seen({})).toEqual([0, 0, 0, true]);
+  expect(seen({ tooltip: tip })).toEqual([1, 1, 0, true]);
+  expect(seen({ tooltip: tip, crosshair: false })).toEqual([1, 0, 0, true]);
+  expect(seen({ crosshair: true })).toEqual([0, 1, 0, true]);
+  expect(seen({ a11y: tip })).toEqual([0, 0, 1, true]);
+  expect(seen({ animate: true })).toEqual([0, 0, 0, false]);
+  expect(seen({ dim: 0.3 })).toEqual([0, 0, 0, true]);
+});
+
+test('a bar with a hoverColor takes it on mount() with neither a dim nor a tooltip', () => {
+  const el = host();
+  mount(
+    el,
+    framed({
+      animate: false,
+      dim: false,
+      tooltip: false,
+      marks: [bar({ label: 'a', x1: [4], x2: [6], y: [4], color: RED, hoverColor: BLUE })],
+    }),
+  );
+  hover(el, 100, 50);
+  expect(shows(el, BLUE)).toBe(true);
+});
+
+test("the default text of mount() is each axis's own", () => {
+  const said = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {
+    const el = host();
+    mount(el, framed(o));
+    hover(el, px, py);
+    return tipRows(el);
+  };
+  const y2 = { domain: [0, 100] as Span, label: '', format: (v: number) => `${v} %` };
+  const onY2 = dots({ label: 'a', x: [8], y: [50], r: [6], color: BLUE, yAxis: 'y2' });
+  expect(said(100, 50, { y2, marks: [dotsOf('a', 5, RED), onY2] })).toEqual(['5 · a: 2 kg']);
+  expect(said(160, 50, { y2, marks: [dotsOf('a', 5, RED), onY2] })).toEqual(['8 · a: 50 %']);
+  const lineY2 = line({ label: 'a', x: ROW_XS, y: [50, 50, 50], color: BLUE, yAxis: 'y2' });
+  expect(said(100, 50, { y2, marks: [lineA(), lineY2] })).toEqual(['5', 'a: 2 kg', 'a: 50 %']);
+
+  const gappy = line({ label: 'a', x: ROW_XS, y: [2, NaN, 2], color: RED });
+  expect(said(100, 50, { marks: [gappy, line({ label: 'b', x: [5], y: [1e21], color: BLUE })] })).toEqual([
+    '5',
+    'a: –',
+    'b: 1e+21 kg',
+  ]);
+  // Between rows the nearest row is read.
+  expect(said(140, 50, { marks: [lineA()] })).toEqual(['5', 'a: 2 kg']);
+  expect(said(100, 50, { marks: [line({ x: ROW_XS, y: [2, 2, 2], color: RED })] })).toEqual(['5']);
+  expect(said(100, 50, { marks: [dots({ x: [5], y: [2], r: [6], color: RED })] })).toEqual(['5 · 2 kg']);
+
+  const named = swiftplot.band({ label: '', categories: ['mon', 'tue'] });
+  expect(
+    said(150, 50, { x: named, marks: [bar({ label: 'a', dodge: 'd', x: [0, 1], y: [3, 4], color: RED })] }),
+  ).toEqual(['tue · a: 4 kg']);
+  expect(
+    said(50, 75, {
+      x: { domain: [0, 10], label: '' },
+      y: named,
+      valueAxis: 'x',
+      marks: [bar({ label: 'a', dodge: 'd', x: [6, 8], y: [0, 1], horizontal: true, color: RED })],
+    }),
+  ).toEqual(['mon · a: 6']);
+
+  const days = [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2), Date.UTC(2026, 0, 3)];
+  expect(
+    said(100, 50, {
+      x: time({ label: '' }),
+      marks: [line({ label: 'a', x: days, y: [2, 2, 2], color: RED })],
+    }),
+  ).toEqual(['2026-01-02', 'a: 2 kg']);
+  expect(
+    said(100, 50, {
+      x: time({ label: '', format: () => 'day' }),
+      marks: [line({ label: 'a', x: days, y: [2, 2, 2], color: RED })],
+    }),
+  ).toEqual(['day', 'a: 2 kg']);
+
+  const powers = swiftplot.log({ label: '', domain: [0.001, 10] });
+  expect(
+    said(100, 50, {
+      y: powers,
+      marks: [dots({ label: 'a', x: [5], y: powers.col([0.003]), r: [100], color: RED })],
+    }),
+  ).toEqual(['5 · a: 0.003']);
+
+  const grid = swiftplot.heatmap({ values: [7, 8], columns: 2 });
+  expect(said(50, 50, { x: named, y: named, marks: [grid] })).toEqual(['mon · mon · 7']);
+
+  const polar = { x: undefined, y: undefined, frame: 'polar' } as const;
+  const slices = (labels?: string[]) =>
+    swiftplot.arcs({ values: [1, 3], colors: [RED, BLUE], ...(labels && { labels }) });
+  expect(said(110, 30, { ...polar, marks: [slices(['one', 'two'])] })).toEqual(['one: 1']);
+  expect(said(110, 30, { ...polar, marks: [slices()] })).toEqual(['1']);
+});
 
 /** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
 const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([name, chart, given]) => {
@@ -18452,6 +18729,7 @@ test('mount takes a ticked() axis and a bar() with maxWidth, and draws them', ()
   const el = host();
   mount(el, {
     ...SIZE,
+    defaults: false,
     x: ticked({ domain: [-0.5, 0.5], label: '' }, [-0.25, 0.25]),
     y: { domain: [0, 1], label: '', hidden: true },
     marks: [bar({ x1: [-0.4], x2: [0.4], y: [1], color: RED, maxWidth: 40 })],
@@ -18678,7 +18956,7 @@ test('acceptance: easy charts given the 0.12.0 spellings draw and answer as moun
     const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
     const spec = CHARTS[kind].spec(props as never);
     const easy = answered((el, calls) => chart(el, { ...props, ...calls }));
-    const mounted = answered((el, calls) => mount(el, { ...spec, ...calls }));
+    const mounted = answered((el, calls) => mount(el, { ...spec, animate: false, ...calls }));
     const plotted = answered((el, calls) =>
       plot(el, {
         ...spec,

@@ -1,5 +1,6 @@
 import { context } from '../blank.js';
 import type { Feature, Painter } from '../types.js';
+import { kinded } from './kinds.js';
 import { repaints, replays, settles } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
@@ -31,11 +32,12 @@ export type AnimateOptions = {
  * ponytail: marks on WebGL take part in the entrance, but swap at once when the data changes.
  */
 export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {}): Feature {
-  if (!Number.isFinite(duration) || duration <= 0) return () => ({ destroy() {} });
-  return chart => {
+  if (!Number.isFinite(duration) || duration <= 0) return kinded('animate', () => ({ destroy() {} }));
+  return kinded('animate', chart => {
     const { canvas, win } = chart;
     const ctx = context(canvas);
-    if (!ctx) return { destroy() {} };
+    // jsdom with a canvas mock gives a context and neither of the others; happy-dom's OffscreenCanvas gives none.
+    if (!ctx || !win.matchMedia || typeof OffscreenCanvas === 'undefined') return { destroy() {} };
     const motion = win.matchMedia('(prefers-reduced-motion: reduce)');
     const from = new OffscreenCanvas(0, 0);
     const to = new OffscreenCanvas(0, 0);
@@ -104,7 +106,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     const keep = (picture: OffscreenCanvas) => {
       picture.width = canvas.width;
       picture.height = canvas.height;
-      picture.getContext('2d')!.drawImage(canvas, 0, 0);
+      picture.getContext('2d')?.drawImage(canvas, 0, 0);
     };
     const stop = () => {
       win.cancelAnimationFrame(frame);
@@ -187,6 +189,8 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     chart.doc.addEventListener('visibilitychange', hide);
     const painter: Painter = (paint, why) => {
       draw = paint;
+      // A move paints the chart at its next frame, so it is not cut short. Set by a paint: a later feature may have taken them.
+      repaints.set(chart, () => (frame && moving ? undefined : painter(draw, 'focus')));
       const fading = !!(easing || wait);
       const [lit, moved] = chart.shade(fading ? k : undefined);
       const goal = +lit;
@@ -241,8 +245,6 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       run(enter === 'fade' ? t => (chart.reveal(1, t), fade(t)) : t => (chart.reveal(t), reveal(t)));
     };
     chart.onPaint(painter);
-    // A move paints the chart at its next frame, so it is not cut short.
-    repaints.set(chart, () => (frame && moving ? undefined : painter(draw, 'focus')));
 
     return {
       destroy() {
@@ -251,5 +253,5 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
         chart.doc.removeEventListener('visibilitychange', hide);
       },
     };
-  };
+  });
 }

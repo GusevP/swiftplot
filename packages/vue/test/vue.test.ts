@@ -2129,6 +2129,7 @@ test('Plot draws a pie and its legend', () => {
   const r = mount(Plot, () => ({
     width: 100,
     height: 124,
+    defaults: false,
     margin: ZERO,
     frame: 'polar',
     marks: [arcs({ values: [1, 1], colors: ['#ff0000', '#0000ff'], labels: ['one', 'two'] })],
@@ -3026,6 +3027,7 @@ test('a template ref on LineChart and on Plot is a ChartRef toBlob exports a PNG
   mount(LineChart, () => ({ ref: line, data: rows(() => 0.5), width: 100, height: 100, ...look }));
   mount(Plot, () => ({
     ref: plotted,
+    animate: false,
     width: 100,
     height: 100,
     margin: ZERO,
@@ -3255,8 +3257,9 @@ test('a slot of a pie receives the centre and radius of its circle, and a Plot w
   expect(text(flat.el)).toBe('  ');
 });
 
-test.each(DOORS)('a %s takes a ticked() axis and a bar() with maxWidth, and draws them', (_, Plot) => {
+test.each(DOORS)('a %s takes a ticked() axis and a bar() with maxWidth, and draws them', (name, Plot) => {
   const p = mount(Plot, () => ({
+    ...(name === 'Plot' && { animate: false }),
     width: 100,
     height: 100,
     margin: { top: 0, right: 0, bottom: 0, left: 0 },
@@ -3288,12 +3291,68 @@ test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spel
 
 test.each(DOORS)(
   'acceptance: %s given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()',
-  (_, Plot, door) => {
+  (title, Plot, door) => {
     for (const [kind, name, props] of SPECIMENS) {
-      const spec = CHARTS[kind].spec(props as never);
+      const spec = {
+        ...CHARTS[kind].spec(props as never),
+        ...(title === 'Plot' && { animate: false }),
+      };
       const calls = spies();
       const r = mount(Plot, () => ({ ...spec, ...calls }));
       expect(answers(r.el, calls), name).toEqual(answersOf(door as never, spec));
     }
   },
 );
+
+const plotLines = [
+  line({ label: 'a', x: [0, 5, 10], y: [2, 2, 2], color: '#ff0000', width: 4 }),
+  line({ label: 'b', x: [0, 5, 10], y: [1, 1, 1], color: '#0000ff', width: 4 }),
+];
+const plotLined = {
+  width: 100,
+  height: 100,
+  margin: ZERO,
+  x: { domain: [0, 10] as [number, number], label: '' },
+  y: { domain: [0, 4] as [number, number], label: '' },
+  marks: plotLines,
+};
+const plotParts = (el: HTMLElement) => {
+  const divs = [...el.querySelectorAll('div')];
+  return [
+    divs.filter(d => d.style.zIndex === '100').length,
+    divs.filter(d => d.style.borderLeftStyle === 'dashed').length,
+    el.querySelectorAll('[role=group]').length,
+    red(pixel(el, 50, 50)),
+  ];
+};
+
+test.each([
+  ['', {}, [1, 1, 1, false]],
+  ['tooltip off', { tooltip: false }, [0, 1, 1, false]],
+  ['crosshair off', { crosshair: false }, [1, 0, 1, false]],
+  ['a11y off', { a11y: false }, [1, 1, 0, false]],
+  ['animate off', { animate: false }, [1, 1, 1, true]],
+  ['defaults off', { defaults: false }, [0, 0, 0, true]],
+] as const)('Plot has the defaults, %s', (_, props, parts) => {
+  expect(plotParts(mount(Plot, () => ({ ...plotLined, ...props })).el)).toEqual(parts);
+});
+
+test("Plot's entrance honours reduced motion", () => {
+  const real = window.matchMedia.bind(window);
+  const spy = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation(q => (q.includes('reduced-motion') ? real('all') : real(q)));
+  onTestFinished(() => spy.mockRestore());
+  expect(plotParts(mount(Plot, () => plotLined).el)).toEqual([1, 1, 1, true]);
+});
+
+test('a Plot rendered with defaults: false drops them, and takes them again without it', async () => {
+  const given = ref<object>({});
+  const r = mount(Plot, () => ({ ...plotLined, animate: false, ...given.value }));
+  given.value = { defaults: false };
+  await nextTick();
+  expect(plotParts(r.el)).toEqual([0, 0, 0, true]);
+  given.value = {};
+  await nextTick();
+  expect(plotParts(r.el)).toEqual([1, 1, 1, true]);
+});
