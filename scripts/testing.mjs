@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { entries, sha256 } from './check-tarballs.mjs';
+import { CDN, entries, sha256 } from './check-tarballs.mjs';
 import { integrity, REGISTRY } from './npm-publish.mjs';
 import { run } from './prepare.mjs';
 
@@ -395,6 +395,8 @@ export function fakePnpm(args, cwd) {
       writeFileSync(join(cwd, 'packages', folder, 'dist/index.d.ts'), 'export declare const name: string;\n');
     }
     writeFileSync(join(cwd, 'packages/core/dist/schema.json'), '{}\n');
+    mkdirSync(join(cwd, 'packages/core/dist/cdn'));
+    for (const path of CDN) writeFileSync(join(cwd, 'packages/core', path), '');
     copyFileSync(join(cwd, 'llms-full.txt'), join(cwd, 'packages/core/llms-full.txt'));
     return '';
   }

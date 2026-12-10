@@ -6,5 +6,8 @@
   "plot-line-features": 20.9,
   "plot-line": 13.8,
   "react-line-chart": 67.2,
-  "vue-line-chart": 67.9
+  "vue-line-chart": 67.9,
+  "cdn/swiftplot.charts.global.js": 91.8,
+  "cdn/swiftplot.charts.js": 91.8,
+  "cdn/swiftplot.js": 65.2
 }

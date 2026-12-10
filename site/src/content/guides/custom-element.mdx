@@ -98,18 +98,22 @@ asks for it.
 
 `swiftplot/element/all` registers all sixteen charts under their names without `Chart`: `line`, `area`, `bar`,
 `scatter`, `pie`, `funnel`, `radialBar`, `radar`, `heatmap`, `histogram`, `boxPlot`, `candlestick`, `combo`,
-`sankey`, `treemap` and `sunburst`. On a page with no build step it is one script:
+`sankey`, `treemap` and `sunburst`. On a page with no build step, one script from jsDelivr does that and puts every
+function of the library on `window.swiftplot`:
 
 <Code
   lang="html"
   theme={theme}
-  code={`<script type="module" src="https://esm.sh/swiftplot@${core.version}/element/all"></script>
+  code={`<script src="https://cdn.jsdelivr.net/npm/swiftplot@${core.version}/dist/cdn/swiftplot.charts.global.js"></script>
 
 <swift-plot spec='{"chart":"pie","props":{"data":[["Search",420],["Direct",260]],"inner":0.6}}'></swift-plot>`}
 />
 
-Keep the version in the URL, so a new release cannot change the page. For an integrity hash, bundle the script or
-serve the file yourself: esm.sh builds its output for each browser.
+In the same folder, `swiftplot.charts.js` is the same as a module to `import` from, and `swiftplot.js` a smaller module
+of `plot()`, the marks and the features, with no easy charts and no element.
+
+Keep the version in the URL, so a new release cannot change the page. The files are the ones in the npm package, the
+same for every browser, so an `integrity` hash holds.
 
 ## Export
 

@@ -37,7 +37,7 @@ test('the framework select changes every code block and every framework-specific
     await select.selectOption(fw);
     const code = await visible(page, 'pre code');
     const prose = await visible(page, 'div[data-for] > p');
-    expect(code).toHaveLength(4);
+    expect(code).toHaveLength(fw === 'js' ? 5 : 4);
     expect(prose).toHaveLength(3);
     for (const shown of [...code, ...prose]) expect(shown.for).toBe(fw);
     const now = { code: code.map(c => c.text), prose: prose.map(p => p.text) };
@@ -48,12 +48,15 @@ test('the framework select changes every code block and every framework-specific
   }
 });
 
-test("the custom element guide's CDN script names the package's version", async ({ page }) => {
-  await page.goto('/guides/custom-element');
-  await expect(page.locator('.doc pre.astro-code', { hasText: 'esm.sh' })).toContainText(
-    `src="https://esm.sh/swiftplot@${core.version}/element/all"`,
-  );
-});
+for (const id of ['custom-element', 'getting-started'])
+  test(`the CDN script of /guides/${id} names the package's version and the file jsDelivr serves`, async ({
+    page,
+  }) => {
+    await page.goto(`/guides/${id}`);
+    await expect(page.locator('.doc pre.astro-code', { hasText: 'jsdelivr' })).toContainText(
+      `<script src="https://cdn.jsdelivr.net/npm/swiftplot@${core.version}/${core.jsdelivr.slice(2)}"></script>`,
+    );
+  });
 
 test('a recipe guide shows its own install line under every framework, in the package manager picked', async ({
   page,

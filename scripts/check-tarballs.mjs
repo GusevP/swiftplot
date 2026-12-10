@@ -21,6 +21,9 @@ const WRAPPERS = PACKAGES.slice(1);
 const REQUIRED = ['package.json', 'README.md', 'LICENSE', 'dist/index.js', 'dist/index.d.ts'];
 const STYLES = 'styles.css';
 const SCHEMA = 'dist/schema.json';
+export const CDN = ['swiftplot.js', 'swiftplot.charts.js', 'swiftplot.charts.global.js'].map(
+  f => `dist/cdn/${f}`,
+);
 const LLMS = 'llms-full.txt';
 export const SUMS = 'SHA256SUMS';
 
@@ -79,7 +82,7 @@ function inspect(path, llms) {
   }
   const manifest = files.has('package.json') ? JSON.parse(files.get('package.json').toString('utf8')) : {};
   const wrapper = WRAPPERS.includes(manifest.name);
-  for (const name of [...REQUIRED, ...(wrapper ? [STYLES] : [SCHEMA, LLMS])])
+  for (const name of [...REQUIRED, ...(wrapper ? [STYLES] : [SCHEMA, LLMS, ...CDN])])
     if (!files.has(name)) problems.push(`it has no ${name}`);
   if (!wrapper && files.has(STYLES)) problems.push(`it holds ${STYLES}, which only a wrapper ships`);
   if (wrapper && files.has(LLMS)) problems.push(`it holds ${LLMS}, which only the core ships`);

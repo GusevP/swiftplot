@@ -669,6 +669,17 @@ included, is back to its default. A bad spec, or a chart name not registered, fi
 good chart. The element's children are shown over the chart, in its overlay. With no height it fills a sized parent, else
 is 300 px. In Vue bind `.spec` and set `compilerOptions.isCustomElement`; React 18 sets attributes only, so pass JSON.
 
+With no bundler, one script registers all sixteen charts and puts every function of `swiftplot`, `swiftplot/charts` and
+`swiftplot/element` on `window.swiftplot`. Pin an exact version, 0.14.0 or later:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/swiftplot@0.14.0/dist/cdn/swiftplot.charts.global.js"></script>
+<swift-plot spec='{"chart":"pie","props":{"data":[["Search",420],["Direct",260]]}}'></swift-plot>
+```
+
+Beside it, `swiftplot.charts.js` is the same as a module, and `swiftplot.js` a smaller module of `plot()`, the marks and
+the features alone.
+
 ## 3. React
 
 ```tsx

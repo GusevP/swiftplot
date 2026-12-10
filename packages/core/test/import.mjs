@@ -260,6 +260,17 @@ deepStrictEqual(
   'specs',
 );
 
+const small = await import('../dist/cdn/swiftplot.js');
+deepStrictEqual(Object.keys(small).sort(), Object.keys(lib).sort(), 'cdn/swiftplot.js exports');
+const full = await import('../dist/cdn/swiftplot.charts.js');
+deepStrictEqual(
+  Object.keys(full).sort(),
+  [...Object.keys(lib), ...Object.keys(charts), 'define'].sort(),
+  'cdn/swiftplot.charts.js exports',
+);
+const { jsdelivr, unpkg } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+for (const path of [jsdelivr, unpkg]) readFileSync(new URL(`../${path}`, import.meta.url));
+
 const reached = new Set();
 const walk = url => {
   if (reached.has(url.href)) return;

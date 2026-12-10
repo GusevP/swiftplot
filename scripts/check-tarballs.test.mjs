@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { check, entries, lockedVersion, verify, writeSums } from './check-tarballs.mjs';
+import { CDN, check, entries, lockedVersion, verify, writeSums } from './check-tarballs.mjs';
 import { pack, pnpm } from './pack.mjs';
 import { command } from './prepare.mjs';
 import { tar } from './testing.mjs';
@@ -33,7 +33,11 @@ function tarball(name, version = '0.1.0', { manifest = {}, files = {}, drop = []
     'package/dist/index.js': 'export {};',
     'package/dist/index.d.ts': 'export {};',
     ...(name === 'swiftplot'
-      ? { 'package/dist/schema.json': '{}', 'package/llms-full.txt': 'guide' }
+      ? {
+          'package/dist/schema.json': '{}',
+          'package/llms-full.txt': 'guide',
+          ...Object.fromEntries(CDN.map(file => [`package/${file}`, ''])),
+        }
       : { 'package/styles.css': '' }),
     ...files,
   };
@@ -127,6 +131,11 @@ for (const [what, make, problem] of [
     t => tarballs(t, { swiftplot: tarball('swiftplot', '0.1.0', { drop: ['package/llms-full.txt'] }) }),
     /swiftplot\.tgz: it has no llms-full\.txt/,
   ],
+  ...CDN.map(file => [
+    `a core with no ${file}`,
+    t => tarballs(t, { swiftplot: tarball('swiftplot', '0.1.0', { drop: [`package/${file}`] }) }),
+    new RegExp(`swiftplot\\.tgz: it has no ${file.replaceAll('.', '\\.')}`),
+  ]),
   [
     'an llms-full.txt in a wrapper',
     t =>
