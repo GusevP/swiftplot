@@ -72,7 +72,8 @@ export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> & {
   dim?: number | false;
   /**
    * A tooltip at the pointer, on unless `false`. Left out, its text is the axes' own: in mode `'x'` over lines and areas
-   * alone, else `'nearest'`. A new one of the same mode is read from then on and keeps the chart. A `tooltip()` or a
+   * alone, with any rules, zones and error bars, else `'nearest'`; an update that adds other marks keeps mode `'x'` while
+   * a line or an area is left. A new one of the same mode is read from then on and keeps the chart. A `tooltip()` or a
    * `hover()` in `use` stands in place of it, as a `hoverFocus()` and a `crosshair()` do of those beside it.
    */
   tooltip?: TooltipOptions | false;
@@ -113,6 +114,8 @@ type Added = {
   tip?: Grouped;
   said?: Grouped;
   features: unknown;
+  /** Run as the chart takes these options, or goes back to them from a failed update. */
+  keep?: () => void;
   /** Under the app's own, as a chart has one painter: the last to ask for it. */
   first?: () => Feature[];
   install(tip: Grouped | undefined, said: Grouped | undefined): Feature[];
@@ -144,6 +147,7 @@ function open(
     const listed = given && ('tip' in given ? given : { tip: given });
     const added = add(props);
     const keep = () => {
+      added.keep?.();
       pointed.current = added.tip;
       said.current = added.said;
       shown.current = listed ? grouping(listed.tip) : undefined;
@@ -191,6 +195,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
   const listed = options.use?.map(tipOf).find(t => t);
   const animated = options.use?.some(u => kindsOf(u).includes('animate'));
   let chart: Internals | undefined;
+  let lined = false;
   const reached: Feature = c => {
     chart = c;
     return { destroy() {} };
@@ -199,7 +204,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
     const given = listed ?? textIn(props.tooltip);
-    const tip = given ? grouping(given) : defaultTip(props, () => chart?.marks() ?? props.marks);
+    const tip = given ? grouping(given) : defaultTip(props, () => chart?.marks() ?? props.marks, lined);
     const spoken = textIn(props.a11y);
     const said = spoken ? grouping(spoken) : tip;
     const tooltip = wants(props.tooltip);
@@ -219,6 +224,9 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       ...((f.focus || f.tooltip || f.crosshair) && { tip }),
       ...(f.a11y && { said }),
       features: f,
+      keep: () => {
+        if (!given) lined = tip.mode === 'x';
+      },
       first: () => (f.animate && !animated ? [animate(f.animate)] : []),
       install: (shows, says) => {
         const own = [...hovers(f, shows!), ...(f.a11y ? [accessible(says!)] : [])];

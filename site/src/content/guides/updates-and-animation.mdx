@@ -63,7 +63,9 @@ api.value = nextApi;
 `update()` does not take `use`: features are installed when the chart is created. `mount()` and `<Plot>` take the
 tooltip, `a11y` and `table` as props too. A new tip of the same mode, with the same table `label` and `x`, follows
 an update with no new chart; another mode, adding or removing one of them, or a new table `label` or `x` creates the
-chart again ([Interaction](/guides/interaction#the-tooltip-as-a-prop)).
+chart again ([Interaction](/guides/interaction#the-tooltip-as-a-prop)). So does a change of `marks` that changes the mode
+of the default tooltip: to lines and areas alone from other marks, or from mode `'x'` to neither a line nor an area. A chart
+in mode `'x'` stays while other marks come and go beside a line or an area ([Marks and Plot](/guides/marks-and-plot#what-each-way-in-turns-on)).
 
 <div data-for="js">
 

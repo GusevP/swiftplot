@@ -92,13 +92,15 @@ export function defaultTip(
   o: Pick<Options, 'marks' | 'x' | 'y' | 'y2' | 'frame' | 'locale'>,
   /** The marks shown now, as the chart draws them. */
   shown: () => readonly Mark[],
+  /** Mode 'x' is the chart's now, which it keeps while a line or an area is left: another mode makes the chart again. */
+  kept = false,
 ): Grouped {
   const { marks } = o;
   const on = (k: 'x' | 'y' | 'y2') =>
     lazy(() => textOf(o[k], () => marks.flatMap(m => standing(m, k)), o.locale));
   const [x, y, y2] = [on('x'), on('y'), on('y2')];
-  const has = (...types: string[]) => marks.some(m => types.includes(m.type));
-  if (has('line', 'area') && !has('bar', 'dots')) {
+  const lined = (m: Mark) => m.type === 'line' || m.type === 'area';
+  if (marks.some(lined) && (kept || marks.every(m => lined(m) || m.backdrop || m.type === 'errorBars'))) {
     return {
       mode: 'x',
       title: x,

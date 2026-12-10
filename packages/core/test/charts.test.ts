@@ -12274,6 +12274,110 @@ test("the default text of mount() is each axis's own", () => {
   expect(said(110, 30, { ...polar, marks: [slices()] })).toEqual(['1']);
 });
 
+const highLine = () =>
+  line({ label: 'ma', x: ROW_XS, y: [3.9, 3.9, 3.9], color: BLUE, hit: swiftplot.nearestOnLine });
+
+test.each([
+  [
+    'candles',
+    () =>
+      swiftplot.candlestick({
+        label: 'c',
+        x: [5],
+        open: [1],
+        high: [3.5],
+        low: [0.5],
+        close: [3],
+        color: RED,
+      }),
+    '5 · c: 3 kg',
+  ],
+  [
+    'boxes',
+    () =>
+      swiftplot.box({
+        label: 'b',
+        x: [5],
+        min: [0.5],
+        q1: [1],
+        median: [2],
+        q3: [3],
+        max: [3.5],
+        color: RED,
+      }),
+    '5 · b: 2 kg',
+  ],
+  ['a heatmap', () => swiftplot.heatmap({ values: Array(55).fill(7), columns: 11 }), '5 · 2 kg · 7'],
+  ['ticks', () => swiftplot.ticks({ label: 't', x: [5], y: [2], size: 8, color: RED }), '5 · t: 2 kg'],
+  ['bars', () => bar({ label: 'b', x1: [4], x2: [6], y: [3], color: RED }), '5 · b: 3 kg'],
+  ['dots', () => dotsOf('d', 5, RED), '5 · d: 2 kg'],
+] as const)('the default text and keys of mount() reach %s beside a line', async (_, mark, text) => {
+  const el = host();
+  mount(el, framed({ animate: false, marks: [mark(), highLine()] }));
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual([text]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el).join()).toMatch(/ · /);
+  await keys('{ArrowDown}');
+  expect(said(el).join()).toContain('ma: 3.9 kg');
+});
+
+test('the default text of mount() reads lines and areas at the x beside rules, zones and error bars', () => {
+  const marks = [
+    swiftplot.zone({ x1: 2, x2: 4, color: BLUE }),
+    swiftplot.rule({ y: 1, color: BLUE }),
+    swiftplot.errorBars({ x: [5], y1: [1], y2: [3], color: RED }),
+  ];
+  const filled = swiftplot.area({ label: 'f', x: ROW_XS, y: [1, 1, 1], color: RED });
+  expect(pointed(100, 50, { marks: [...marks, lineA(), filled] })).toEqual(['5', 'a: 2 kg', 'f: 1 kg']);
+  expect(pointed(140, 50, { marks })).toEqual([]);
+});
+
+test.each([true, false] as const)(
+  'mount() keeps the chart as marks come and go beside a line, with tooltip: %s',
+  tooltip => {
+    const el = host();
+    const onHover = vi.fn();
+    const m = mount(el, framed({ animate: false, marks: [lineA()], tooltip, onHover } as never));
+    const { chart } = m;
+    const rows = tooltip ? ['5', 'a: 2 kg'] : undefined;
+    hover(el, 100, 50);
+    onHover.mockClear();
+    for (const extra of [[dotsOf('d', 5, BLUE)], [], [bar({ x1: [4], x2: [6], y: [3], color: RED })], []]) {
+      m.update({ marks: [lineA(), ...extra] });
+      expect(m.chart).toBe(chart);
+      expect(linesShown(el)).toBe(1);
+      expect(tipRows(el)).toEqual(rows);
+    }
+    expect(onHover).not.toHaveBeenCalledWith(null);
+
+    m.update({ marks: [dotsOf('d', 5, RED)] });
+    expect(m.chart).not.toBe(chart);
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual(tooltip ? ['5 · d: 2 kg'] : undefined);
+    const spots = m.chart;
+    m.update({ marks: [lineA(), dotsOf('d', 5, RED)] });
+    expect(m.chart).toBe(spots);
+  },
+);
+
+test('a failed update() of mount() and a tooltip given for a while leave the mode of the default text', () => {
+  const el = host();
+  const m = mount(el, framed({ animate: false, marks: [lineA()] }));
+  const both = [lineA(), dotsOf('d', 5, BLUE)];
+  expect(() => m.update({ marks: [dotsOf('d', 5, BLUE)], grid: 'z' as never })).toThrow();
+  m.update({ marks: both });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+  m.update({ tooltip: { mode: 'nearest', text: () => 'own' } });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['own']);
+  m.update({ tooltip: undefined });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+});
+
 const pointed = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {
   const el = host();
   mount(el, framed({ animate: false, ...o }));

@@ -997,7 +997,8 @@ update rules: it sends the chart only what changed.
 **`<Plot>` and `mount()` have the easy charts' defaults**, but for the legend: they animate, dim the rest to 0.3 on hover,
 show a tooltip, with a crosshair in mode `'x'`, and take the keyboard. What is given replaces its default: the props `animate`, `dim`, `tooltip`,
 `crosshair` and `a11y`, each `false` to turn it off, or a feature of the same kind in `use`. `defaults={false}` turns off
-all that is not given. Left out, the tooltip's text is the axes' own: mode `'x'` over lines and areas alone, else `'nearest'`.
+all that is not given. Left out, the tooltip's text is the axes' own: mode `'x'` over lines and areas alone, with any rules, zones and error bars, else `'nearest'`;
+an update that adds other marks keeps `'x'` while a line or an area is left. An update of `marks` that changes that mode makes the chart again.
 `BarePlot` (from `@swiftplot/react/bare` or `@swiftplot/vue/bare`) and `mountBare()` (from `swiftplot/charts`) have no
 defaults and load less code; a `tooltip` given to them brings the box, the focus and the crosshair, and `dim: 0.3` the dim.
 `plot()` turns nothing on.
