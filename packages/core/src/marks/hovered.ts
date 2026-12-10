@@ -44,14 +44,13 @@ export function movePick(canvas: object, was: object, now: { hoverColor?: string
   else p.of = now;
 }
 
-/** Runs `draw` with no bar picked; gives whether one was. */
-export function unpicked(canvas: object, draw: () => void) {
+/** Runs `draw` with no bar picked, telling it whether one was. */
+export function unpicked(canvas: object, draw: (was: boolean) => void) {
   const p = charts.get(canvas);
   charts.delete(canvas);
   try {
-    draw();
+    draw(p?.of !== undefined);
   } finally {
     if (p) charts.set(canvas, p);
   }
-  return p?.of !== undefined;
 }

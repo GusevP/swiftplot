@@ -173,7 +173,10 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     });
 
     // An ease is printed where it goes, which is what the capture paints; the live frame is painted again after.
-    replays.set(chart, () => (shown?.(), easing || wait ? draw : undefined));
+    replays.set(chart, fresh => {
+      if (moving || !fresh) shown?.();
+      return easing || wait ? draw : undefined;
+    });
     settles.set(chart, () => (frame || easing || wait ? (ended ??= new Promise(r => (end = r))) : undefined));
     // A hidden tab runs no frames, so what waits on the end would wait until the tab is shown.
     const hide = () => {

@@ -3,9 +3,10 @@ export const unprinted = new WeakSet<Element>();
 
 /**
  * Per chart, what puts back the frame an animation shows after toBlob() repaints the chart whole, and gives what
- * paints the live frame again once the picture is taken, where the picture differs from it.
+ * paints the live frame again once the picture is taken, where the picture differs from it. With `fresh`, only a
+ * frame that is painted anew, and not one blended from pictures kept earlier.
  */
-export const replays = new WeakMap<object, () => (() => void) | undefined>();
+export const replays = new WeakMap<object, (fresh?: boolean) => (() => void) | undefined>();
 
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();

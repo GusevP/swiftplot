@@ -24542,14 +24542,73 @@ test.each([
   expect(png.at(75, 90)).not.toEqual(RED_PIXEL);
 });
 
+test.each(['move', 'cross-fade', 'reveal', 'fade'] as const)(
+  'toBlob partway through a %s prints the hovered bar in its own colour, and leaves the frame on screen',
+  async kind => {
+    fakeClock();
+    const el = host();
+    const entrance = kind === 'reveal' || kind === 'fade';
+    const marks = (...y: number[]) => [
+      bar({
+        x1: y.map((_, i) => 1 + 4 * i),
+        x2: y.map((_, i) => 3 + 4 * i),
+        y,
+        color: RED,
+        hoverColor: GREEN,
+      }),
+    ];
+    const chart = plot(el, {
+      ...frame,
+      marks: marks(0.2, 0.2),
+      use: [nearestFocus(), animate({ duration: 600, enter: kind === 'fade' ? kind : 'reveal' })],
+    });
+    if (!entrance) vi.advanceTimersByTime(700);
+    else vi.advanceTimersByTime(100);
+    hover(el, 20, 85);
+    if (!entrance) {
+      chart.update({ marks: kind === 'move' ? marks(0.8, 0.8) : marks(0.8, 0.8, 0.8) });
+      vi.advanceTimersByTime(100);
+    }
+    const before = imageOf(el);
+    expect(pixel(el, 20, 85)[1]).toBeGreaterThan(0);
+    const png = await decode(await toBlob(chart, { scale: 1 }));
+    expect([png.at(20, 85), png.at(60, 85)]).toEqual([RED_PIXEL, RED_PIXEL]);
+    expect(png.at(20, 25)).toEqual(kind === 'cross-fade' ? RED_PIXEL : WHITE);
+    expect(sameImage(imageOf(el), before)).toBe(true);
+    vi.advanceTimersByTime(700);
+    expect(pixel(el, 20, 85)).toEqual(GREEN_PIXEL);
+  },
+);
+
+test('toBlob partway through an entrance prints the hovered WebGL bar in its own colour, and leaves the layer uncovered so far', async () => {
+  fakeClock();
+  const el = host();
+  const x = Array.from({ length: 10_000 }, (_, i) => i);
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 1.5], label: '' },
+    marks: [bar({ x, y: x.map(() => 0.5), dodge: 'd', color: RED, hoverColor: GREEN })],
+    use: [nearestFocus(), animate({ duration: 600 })],
+  });
+  vi.advanceTimersByTime(100);
+  hover(el, 25, 90);
+  const layer = el.querySelectorAll('canvas')[1]!.style;
+  const clip = layer.clipPath;
+  expect(clip).toContain('polygon');
+  const printed = toBlob(chart, { scale: 1 });
+  expect([pixel(el, 25, 90, 1), layer.clipPath]).toEqual([GREEN_PIXEL, clip]);
+  const png = await decode(await printed);
+  expect([png.at(25, 90), png.at(75, 90)]).toEqual([RED_PIXEL, RED_PIXEL]);
+});
+
 test.each([
   ['canvas', 2],
   ['WebGL', 10_000],
-])('a selected bar keeps its outline round a hover on %s', (_, n) => {
+])('a hover hides the outline of a selected bar, the hovered one too, until it ends, on %s', (_, n) => {
   const { el, to, seen } = hoverable({ dim: 0.3, selected: [{ id: 'A', rows: [1] }] }, false, ['A'], n);
   expect([seen(75, 10), seen(55, 10)]).toEqual([RED_PIXEL, INK]);
   to(75, 10);
-  expect(seen(75, 10)).toEqual(GREEN_PIXEL);
+  expect([seen(75, 10), seen(55, 10)]).toEqual([GREEN_PIXEL, GREEN_PIXEL]);
   el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
   expect([seen(75, 10), seen(55, 10)]).toEqual([RED_PIXEL, INK]);
 });

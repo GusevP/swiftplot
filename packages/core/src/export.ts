@@ -114,8 +114,9 @@ export async function whenSettled(
 /**
  * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules and
  * legend, without the tooltip, the crosshair, a bar's `hoverColor`, the keyboard ring, the data table, a brush's
- * selection or the overlay's nodes. A focus on its way in or out is printed as settled, at its final dim and in its final order on top. The
- * picture is taken in the call, so a change made after it does not show; fonts are the app's to wait for.
+ * selection or the overlay's nodes. A focus on its way in or out is printed as settled, at its final dim and in its
+ * final order on top; so is an entrance or a cross-fade while a bar is in its `hoverColor`. The picture is taken in
+ * the call, so a change made after it does not show; fonts are the app's to wait for.
  * @param target The chart `plot()` or an easy chart returned, or a wrapper's `ChartRef`; `null` rejects.
  */
 export async function toBlob(
@@ -130,11 +131,14 @@ export async function toBlob(
   let live: (() => void) | undefined;
   let hovered = false;
   try {
-    try {
-      hovered = unpicked(chart.canvas, capture!);
-    } finally {
-      live = replays.get(chart)?.();
-    }
+    unpicked(chart.canvas, was => {
+      hovered = was;
+      try {
+        capture!();
+      } finally {
+        live = replays.get(chart)?.(was);
+      }
+    });
     const { root, win } = chart;
     const { width: W, height: H } = chart.size();
     const k = scale ?? win.devicePixelRatio;
@@ -315,10 +319,12 @@ export async function toBlob(
       ),
     );
   } finally {
-    if (hovered) {
-      capture!();
-      live = replays.get(chart)?.();
-    }
+    if (hovered)
+      try {
+        capture!();
+      } finally {
+        live = replays.get(chart)?.();
+      }
     live?.();
   }
 }
