@@ -41,8 +41,10 @@ rest go behind "+N more".
 `onHiddenChange(hidden)` reports each change the legend makes. An automatic domain fits the series shown; `fit: 'all'`
 on an axis holds it still.
 
-A series is focused while the pointer is on its legend entry, or on the series itself with `tooltip()` in `use`. Focus
-shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile.
+A series is focused while the pointer is on its legend entry, or on the series itself with `hoverFocus()` in `use`. Focus
+shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile. `hoverFocus()`
+needs no `tooltip()`; beside one, give it the same `mode` and `snap`. The charts from data, and the `tooltip` prop of
+`mount()` and `<Plot>`, come with it.
 
 `focused: 'API'` focuses a series from the app, by the id `hidden` uses, such as from a list of your own beside the
 chart: it is drawn on top at full strength and the others at `dim`, while the pointer and the legend focus none. One
@@ -80,8 +82,8 @@ read the four values from your own columns.
 
 <GuideExample id="candlesticks" />
 
-A click on the plot pins the tooltip shown there: it stays while the mouse moves on, over the legend or off the chart,
-until a click elsewhere on the plot moves it or lets it go, a press off the chart or Escape lets it go, or the chart's
+A click on the plot pins the tooltip shown there, and what `hoverFocus()` focuses: it stays while the mouse moves on,
+over the legend or off the chart, until a click elsewhere on the plot moves it or lets it go, a press off the chart or Escape lets it go, or the chart's
 next resize or update of anything but `pointer` and the callbacks. On a touch screen a tap shows the tooltip, and it stays after the finger lifts in the same way.
 A pen behaves as a mouse.
 
@@ -206,8 +208,8 @@ Error bars answer within 4 px of their stem or caps, ahead of the bar or dot the
 `shape: 'tick'` within 20 px, as a dot does; both give the row they stand for, so in
 [A forest plot](/examples/forest-plot) a study's interval and its marker reach `onHover` with the same row.
 
-`pointer: { x, y }` makes `tooltip()` show as if the user's pointer were there, and `onPointerChange` reports the
-user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
+`pointer: { x, y }` makes `tooltip()` show and `hoverFocus()` focus as if the user's pointer were there, and
+`onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
 `onHover(cb)` and `onLayout(cb)` are; the charts from data, `mount()` and the components take all four as props. Two
 charts can follow each other that way:
 
@@ -293,4 +295,5 @@ The overlay lets the pointer through. A child you give `pointer-events: auto`, s
 
 - [Updates and animation](/guides/updates-and-animation): changing a chart once it is drawn.
 - The reference for each feature: [`legend()`](/reference/legend), [`tooltip()`](/reference/tooltip),
+  [`hoverFocus()`](/reference/hover-focus),
   [`zoom()`](/reference/zoom) and [`brush()`](/reference/brush).

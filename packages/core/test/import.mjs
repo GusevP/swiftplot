@@ -34,6 +34,7 @@ deepStrictEqual(
     'funnel',
     'gradient',
     'heatmap',
+    'hoverFocus',
     'legend',
     'light',
     'line',

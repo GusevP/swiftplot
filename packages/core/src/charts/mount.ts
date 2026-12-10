@@ -1,4 +1,5 @@
 import { a11y } from '../features/a11y.js';
+import { hoverFocus } from '../features/hoverFocus.js';
 import { table } from '../features/table.js';
 import { tooltip, type TooltipOptions } from '../features/tooltip.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
@@ -11,8 +12,9 @@ export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
 export type PlotOptions = Omit<Options, 'theme'> &
   Pick<Base, 'theme'> & {
     /**
-     * A tooltip at the pointer, as `use: [tooltip(tip)]` gives, reading this text. A new tip of the same mode is read
-     * from then on and keeps the chart; give it here or in `use`, not both, which installs it twice.
+     * A tooltip at the pointer and the focus of what it names, as `use: [hoverFocus(tip), tooltip(tip)]` gives, reading
+     * this text. A new tip of the same mode is read from then on and keeps the chart; give it here or in `use`, not
+     * both, which installs it twice.
      */
     tooltip?: TooltipOptions;
     /**
@@ -88,9 +90,10 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       adopt: keep,
       use: () => {
         keep();
+        const tip = tipped && current(pointed);
         return [
           ...use,
-          ...(tipped ? [tooltip(current(pointed))] : []),
+          ...(tip ? [hoverFocus(tip), tooltip(tip)] : []),
           ...(spoken ? [a11y(current(said))] : []),
           ...(listed ? [table(current(shown), listed)] : []),
         ];

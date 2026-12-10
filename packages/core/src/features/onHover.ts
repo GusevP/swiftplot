@@ -91,8 +91,6 @@ const pointing = (chart: Internals): Pointing => {
     tell(null);
     hover();
   };
-  root.addEventListener('pointerleave', unpoint);
-  root.addEventListener('pointercancel', unpoint);
   // Capturing, as the target is the root: before a tooltip's pin wherever it stands, so an update made here keeps the pin.
   root.addEventListener(
     'click',
@@ -106,11 +104,13 @@ const pointing = (chart: Internals): Pointing => {
     true,
   );
   let listening = false;
-  // Once every feature is made: one listed later, such as tooltip(), may focus what decides which of overlapping marks is hit.
+  // Once every feature is made: one listed later, such as hoverFocus(), moves the focus first, which decides which of overlapping marks is hit.
   const listen = () => {
     if (listening) return;
     listening = true;
     root.addEventListener('pointerup', e => released(chart, e) && point(e), true);
+    root.addEventListener('pointerleave', unpoint);
+    root.addEventListener('pointercancel', unpoint);
     root.addEventListener('pointerdown', point);
     root.addEventListener('pointermove', point, true);
   };

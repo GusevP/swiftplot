@@ -3,6 +3,7 @@ import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { follow } from '../features/follow.js';
+import { hoverFocus } from '../features/hoverFocus.js';
 import { legend } from '../features/legend.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
@@ -104,6 +105,7 @@ export const install = (
   order?: () => readonly string[] | undefined,
 ): Feature[] =>
   [
+    f.tooltip && hoverFocus(tip),
     f.tooltip && grouped(tip),
     f.a11y && accessible(tip),
     f.table && tabled(tip),

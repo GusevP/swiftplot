@@ -10,6 +10,7 @@ import {
   dashed,
   dots,
   gradient,
+  hoverFocus,
   legend,
   light,
   line,
@@ -954,6 +955,35 @@ test('a chart with onHover, onClick and onPointerChange mounts, and takes a move
     root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
   chart.update({ width: 200 });
   chart.destroy();
+  expect(errored).toEqual([]);
+});
+
+test('a chart with hoverFocus mounts, takes the pointer, a pin, Escape and the keys, and draws nothing', () => {
+  const errored = errors();
+  for (const mode of ['x', 'nearest'] as const) {
+    const el = host();
+    const onHover = vi.fn();
+    const chart = plot(el, {
+      ...SIZE,
+      dim: 0.3,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [
+        line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a', group: 'a' }),
+        dots({ x: [0.5], y: [0.5], r: [4], color: 'red', label: 'b', group: 'b' }),
+      ],
+      pointer: { x: 0.5, y: 0.5 },
+      use: [onHoverOf(onHover), hoverFocus({ mode })],
+    });
+    const root = el.firstElementChild!;
+    for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click', 'pointerleave', 'pointercancel'])
+      root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    chart.update({ pointer: null });
+    expect([...root.children].every(e => e.textContent === '' || e.ariaHidden === 'true')).toBe(true);
+    chart.destroy();
+    document.dispatchEvent(new MouseEvent('pointerdown'));
+  }
   expect(errored).toEqual([]);
 });
 

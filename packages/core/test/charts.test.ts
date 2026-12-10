@@ -4885,7 +4885,7 @@ test('with zoom a release of the brush shows the range brushed, and a spec holds
   drag(still, [20, 50], [60, 50]);
   expect(onViewChange).not.toHaveBeenCalled();
   expect(lineChart.spec(base)).not.toHaveProperty('onBrush');
-  expect(lineChart.spec(base).use).toHaveLength(3);
+  expect(lineChart.spec(base).use).toHaveLength(4);
 });
 
 test("an easy chart's zoom passes min and max on", () => {

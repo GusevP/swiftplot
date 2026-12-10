@@ -850,7 +850,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const lighting = () => [drawnFocus(), drawnRow(), hovered() ? undefined : chosen()] as const;
   // While an ease of the dim runs: how far it is, 0 at full strength and 1 at `dim`; what was lit last is kept for its way back.
   let shade: number | undefined;
-  let held: [Lit | null, typeof focusedRow] = [null, undefined];
+  let held: [Lit | null, typeof focusedRow?] = [null];
   let moved = false;
   const unshade = () => {
     if (shade === undefined) return;
@@ -861,7 +861,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const render = (reveal = 1, settled = false) => {
     let [lit, only, picked] = lighting();
     const k = settled ? undefined : shade;
-    if (lit || only || picked) held = [lit, only];
+    if (lit || only || picked || !shade) held = [lit, only];
     else if (k) [lit, only] = held;
     const [d, s] = [o.dim ?? 1, k ?? 1];
     const dim = 1 - s + s * d;
@@ -1068,8 +1068,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     shade(k) {
       shade = k;
-      const [lit, only, picked] = lighting();
-      return [(o.dim ?? 1) !== 1 && !!(lit || only || picked), moved];
+      return [(o.dim ?? 1) !== 1 && lighting().some(v => v), moved];
     },
     morph(t) {
       for (const p of morphs) p.morph!(t);

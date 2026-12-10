@@ -1,0 +1,204 @@
+import { NEAREST_PX } from '../shared.js';
+import type { Feature, Hit, Internals, Mark } from '../types.js';
+import { sampled, xsOf, type Samples } from './describe.js';
+import { owns, position, released, strayed } from './pointer.js';
+
+type Keyed = ReturnType<NonNullable<Internals['keyed']>>;
+/** Where the pointer is in mode 'x', the x to read in the marks' space and what each mark shows there. */
+export type Along = { px: number; py: number | undefined; key: Keyed; x: number; samples: Samples };
+/** Where the pointer is in mode 'nearest' and what is nearest it. */
+export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
+type Shown<P> = {
+  /** Quiet while the pointer is on another feature's layer, such as a legend, whose focus must be left alone. */
+  show(at: P, quiet: boolean): void;
+  hide(quiet: boolean): void;
+};
+/** A feature that follows the pointer, and what it is told. */
+type Reader =
+  | ({ mode: 'x'; snap: (x: number) => number } & Shown<Along>)
+  | ({ mode: 'nearest' } & Shown<Near>);
+type Pointing = { readers: Reader[]; update: () => void; letGo: () => void; destroy: () => void };
+
+const charts = new WeakMap<Internals, Pointing>();
+
+function pointing(chart: Internals): Pointing {
+  const { root, doc } = chart;
+  const readers: Reader[] = [];
+  // The pointer in the page and where the chart was then: a hover follows the page, a pin keeps to the chart.
+  let at: [number, number, number, number] | null = null;
+  let held = false;
+  let shown = false;
+  // The user's pointer is on the chart, maybe over another feature's layer, so the app's is not shown.
+  let inside = false;
+  let fromApp = false;
+  // On another feature's layer, such as a legend, whose focus a pin let go must leave alone.
+  let aside = false;
+  // The hit last shown: a pin refreshed under a legend's focus would hit the focused series first.
+  let last: Near['hit'] | null = null;
+  const hide = (quiet = false) => {
+    shown = false;
+    for (const r of readers) r.hide(quiet);
+  };
+  const place = (quiet = false) => {
+    const pinned = quiet && last && chart.marks().includes(last.mark) ? last : null;
+    last = null;
+    const key = chart.keyed?.() ?? null;
+    let px: number;
+    let py: number | undefined;
+    if (key) {
+      if (held) [held, at] = [false, null];
+      fromApp = true;
+      ({ px, py } = key);
+    } else if (at) {
+      fromApp = false;
+      const [x, y, left, top] = at;
+      const box = held ? root.getBoundingClientRect() : { left, top };
+      ({ px, py } = position(chart, x + box.left - left, y + box.top - top));
+    } else {
+      const p = inside ? null : chart.pointer();
+      if (!p) {
+        if (fromApp) {
+          fromApp = false;
+          hide(quiet);
+        }
+        return;
+      }
+      fromApp = true;
+      ({ x: px, y: py } = p);
+    }
+    if (chart.drag.active || chart.drag.child) return hide(quiet);
+    const near = (): Near | null => {
+      if (py === undefined) return null;
+      last ??= key ? key.hit : (pinned ?? chart.hit(px, py, NEAREST_PX));
+      return last && { px, py, hit: last };
+    };
+    const read = new Map<number, Along>();
+    const along = (snap: (x: number) => number): Along | null => {
+      const m = chart.margin();
+      const { width, height } = chart.size();
+      const off = py !== undefined && (py < m.top || py > height - m.bottom);
+      if (!key && (px < m.left || px > width - m.right || off)) return null;
+      const x = key ? xsOf(key.mark)[key.row]! : snap(chart.xValue(px));
+      const had = read.get(x);
+      if (had) return had;
+      const made = { px, py, key, x, samples: sampled(chart, x) };
+      read.set(x, made);
+      return made;
+    };
+    // Every reader's pick is made before any is shown, as a focus changes which of overlapping marks is hit.
+    const shows = readers.map(r => {
+      if (r.mode === 'nearest') {
+        const p = near();
+        return p && (() => r.show(p, quiet));
+      }
+      const p = along(r.snap);
+      return p && (() => r.show(p, quiet));
+    });
+    shown = shows.some(show => show);
+    readers.forEach((r, i) => (shows[i] ? shows[i]!() : r.hide(quiet)));
+  };
+  const move = (e: PointerEvent) => {
+    inside = true;
+    aside = !owns(chart, e.target);
+    if (held) {
+      if (!aside) place();
+      return;
+    }
+    if (chart.drag.active || chart.drag.child) {
+      at = null;
+      return hide();
+    }
+    // Over another feature's layer, such as a legend, the focus is that feature's to set.
+    if (aside) {
+      at = null;
+      fromApp = false;
+      return hide(true);
+    }
+    const { left, top } = root.getBoundingClientRect();
+    at = [e.clientX, e.clientY, left, top];
+    place();
+  };
+  const release = (e: PointerEvent) => {
+    if (released(chart, e)) move(e);
+  };
+  const leave = () => {
+    at = null;
+    held = false;
+    inside = false;
+    hide();
+  };
+  const out = () => {
+    leave();
+    place();
+  };
+  // A lifted finger leaves the chart, and what it tapped is meant to stay until a tap elsewhere.
+  const lift = (e: PointerEvent) => {
+    inside = aside = false;
+    if (held) return;
+    if (e.pointerType !== 'touch') return out();
+    held = !!at && shown;
+    if (held) return;
+    at = null;
+    place();
+  };
+  // Capturing, so a control that stops the tap still dismisses, and a tap on the chart sets its own state after.
+  const away = () => {
+    if (at) out();
+  };
+  const pin = (e: MouseEvent) => {
+    if (e.target !== root || strayed(chart, e) || chart.drag.active) return;
+    held = !!at && shown;
+  };
+  const letGo = () => {
+    if (!held) return;
+    held = false;
+    at = null;
+    hide(aside);
+  };
+  const escape = (e: KeyboardEvent) => {
+    if (held && e.key === 'Escape') {
+      letGo();
+      place();
+    }
+  };
+  root.addEventListener('pointerdown', move);
+  // Capturing, so a child that stops its own events still moves what is shown and brings it back.
+  root.addEventListener('pointermove', move, true);
+  root.addEventListener('pointerup', release, true);
+  root.addEventListener('pointerleave', lift);
+  root.addEventListener('pointercancel', out);
+  root.addEventListener('click', pin);
+  doc.addEventListener('pointerdown', away, true);
+  doc.addEventListener('keydown', escape);
+  return {
+    readers,
+    update: () => place(!chart.keyed && held && aside),
+    letGo,
+    destroy() {
+      root.removeEventListener('pointerdown', move);
+      root.removeEventListener('pointermove', move, true);
+      root.removeEventListener('pointerup', release, true);
+      root.removeEventListener('pointerleave', lift);
+      root.removeEventListener('pointercancel', out);
+      root.removeEventListener('click', pin);
+      doc.removeEventListener('pointerdown', away, true);
+      doc.removeEventListener('keydown', escape);
+    },
+  };
+}
+
+/** Follows the chart's one pointer reading: where the user's pointer, a pin, the app's pointer or the keys are, and what each mode picks there. */
+export function follows(chart: Internals, reader: Reader) {
+  let p = charts.get(chart);
+  if (!p) charts.set(chart, (p = pointing(chart)));
+  const { readers, update, letGo, destroy } = p;
+  readers.push(reader);
+  return {
+    // Once for all the readers: a second reading would pick again under the focus the first one set.
+    update() {
+      if (readers[0] === reader) update();
+    },
+    letGo,
+    destroy,
+  } satisfies ReturnType<Feature>;
+}

@@ -582,9 +582,9 @@ export type Options = {
    */
   selected?: { id: string; rows: number[] }[] | null;
   /**
-   * A pointer to show as if the user's were there, such as another chart's: a tooltip shows at it
-   * while the user's own is not on the chart. Without y, an x tooltip focuses no series and a
-   * nearest one shows nothing. The height may be given on the second axis instead, as y2; with both, y2 is used.
+   * A pointer to show as if the user's were there, such as another chart's: a tooltip shows at it, and
+   * hoverFocus() focuses what is there, while the user's own is not on the chart. Without y, mode `'x'` focuses no
+   * series and mode `'nearest'` shows and focuses nothing. The height may be given on the second axis instead, as y2; with both, y2 is used.
    */
   pointer?: { x: number; y?: number; y2?: number } | null;
 };
