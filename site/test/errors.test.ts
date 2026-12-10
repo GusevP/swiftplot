@@ -162,6 +162,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "curve takes 'linear', 'step' or 'smooth'": () => ({ curve: 'x' }),
   'lineWidth takes 0 or more': () => ({ lineWidth: -1 }),
   'maxBarWidth takes 0 or more': () => ({ maxBarWidth: -1 }),
+  'hoverColor takes a colour': () => ({ hoverColor: 1 }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
   "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),

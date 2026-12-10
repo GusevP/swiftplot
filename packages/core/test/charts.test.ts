@@ -18617,3 +18617,173 @@ test('acceptance: the bare API as the plan writes it draws, steps its x ticks an
   expect(open).toHaveBeenCalledTimes(1);
   expect(open.mock.lastCall![0]).toMatchObject({ x: 20, y: 4, row: 2 });
 });
+
+const LIT = [0, 255, 0, 255];
+const HOVERED = [
+  { c: 'a', v: 4, w: 3, l: 1 },
+  { c: 'b', v: 4, w: 3, l: 1 },
+];
+const HOVER = { ...BARE, data: HOVERED, x: 'c', colors: [RED, BLUE], hoverColor: GREEN };
+const hoverBar = barChart as unknown as Loose;
+const hoverCombo = comboChart as unknown as Loose;
+const solid = (hex: string) => [...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), 255];
+
+test('barChart hoverColor lights the bar under the pointer with series, a stack or horizontal, with the tooltip and the dim off too', () => {
+  for (const off of [{}, { tooltip: false }, { dim: false }, { tooltip: false, dim: false }] as const) {
+    const one = host();
+    hoverBar(one, { ...HOVER, ...off, y: 'v' });
+    hover(one, 25, 50);
+    expect(pixel(one, 25, 50)).toEqual(LIT);
+    expect(pixel(one, 75, 50)[3]).toBe('dim' in off ? 255 : 77);
+    const two = host();
+    hoverBar(two, { ...HOVER, ...off, y: ['w', 'v'] });
+    hover(two, 35, 50);
+    expect([pixel(two, 35, 50), pixel(two, 85, 50)]).toEqual([LIT, solid(BLUE)]);
+    expect(pixel(two, 15, 50)[3]).toBe('dim' in off ? 255 : 77);
+  }
+  const stacked = host();
+  hoverBar(stacked, { ...HOVER, yAxis: { domain: [0, 8] }, y: ['v', 'w'], stack: true });
+  hover(stacked, 25, 40);
+  expect(pixel(stacked, 25, 40)).toEqual(LIT);
+  expect(pixel(stacked, 25, 75)).not.toEqual(LIT);
+  const lying = host();
+  hoverBar(lying, { ...HOVER, yAxis: false, xAxis: { domain: [0, 4] }, y: 'v', horizontal: true });
+  hover(lying, 50, 75);
+  expect(pixel(lying, 50, 75)).toEqual(LIT);
+});
+
+test('barChart and comboChart update({ hoverColor }) recolour the bar under a resting pointer, and take it away', () => {
+  for (const [chart, fields] of [
+    [barChart, { y: 'v' }],
+    [comboChart, { bars: 'v' }],
+  ] as const) {
+    for (const tooltip of [true, false]) {
+      const el = host();
+      const c = (chart as unknown as Loose)(el, {
+        ...HOVER,
+        ...fields,
+        tooltip,
+        dim: false,
+        hoverColor: undefined,
+      });
+      hover(el, 25, 50);
+      expect(pixel(el, 25, 50)).toEqual(solid(RED));
+      c.update({ hoverColor: GREEN });
+      hover(el, 25, 51);
+      expect(pixel(el, 25, 50)).toEqual(LIT);
+      c.update({ hoverColor: BLUE });
+      expect(pixel(el, 25, 50)).toEqual(solid(BLUE));
+      c.update({ hoverColor: undefined });
+      expect(pixel(el, 25, 50)).toEqual(solid(RED));
+    }
+  }
+});
+
+test.each([
+  ['barChart', barChart, { y: 'v' }],
+  ['comboChart', comboChart, { bars: 'v' }],
+] as const)(
+  '%s hoverColor takes a colour, at build with rows and without, and on update, the chart left as it was',
+  (name, chart, fields) => {
+    const mount = chart as unknown as Loose;
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    const wrong = new RegExp(`^${name}: hoverColor takes a colour$`);
+    for (const hoverColor of [1, true, null, {}]) {
+      expect(() => spec({ ...HOVER, ...fields, hoverColor })).toThrow(wrong);
+      expect(() => spec({ hoverColor })).toThrow(wrong);
+      const el = host();
+      const c = mount(el, { ...HOVER, ...fields });
+      const before = drawn(el);
+      expect(() => c.update({ hoverColor })).toThrow(wrong);
+      expect(drawn(el)).toBe(before);
+    }
+  },
+);
+
+test('comboChart without hoverColor dims no sibling of the one visible bar series it hovers, and with it does', () => {
+  for (const hoverColor of [undefined, GREEN]) {
+    const el = host();
+    hoverCombo(el, { ...HOVER, bars: 'v', hoverColor });
+    hover(el, 25, 50);
+    expect(pixel(el, 25, 50)).toEqual(hoverColor ? LIT : solid(RED));
+    expect(pixel(el, 75, 50)[3]).toBe(hoverColor ? 77 : 255);
+  }
+});
+
+test('comboChart hoverColor lights the bar the pointer is in, over the top of its neighbour too, and the line near the pointer in its place', async () => {
+  const el = host();
+  hoverCombo(el, {
+    ...HOVER,
+    lines: 'l',
+    bars: ['v', 'w'],
+    colors: ['#000000', RED, BLUE],
+    table: false,
+  });
+  hover(el, 15, 27);
+  expect(pixel(el, 15, 50)).toEqual(LIT);
+  hover(el, 35, 27);
+  expect([pixel(el, 35, 50), pixel(el, 15, 50)[3], pixel(el, 85, 50)]).toEqual([LIT, 77, solid(BLUE)]);
+  hover(el, 35, 70);
+  expect([pixel(el, 15, 50)[3], pixel(el, 35, 50)[3]]).toEqual([77, 77]);
+  hover(el, 35, 10);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect([pixel(el, 15, 50), pixel(el, 65, 50)]).toEqual([LIT, solid(RED)]);
+  await keys('{ArrowRight}');
+  expect([pixel(el, 15, 50), pixel(el, 65, 50)]).toEqual([solid(RED), LIT]);
+  await keys('{Escape}');
+  expect([pixel(el, 15, 50), pixel(el, 65, 50)]).toEqual([solid(RED), solid(RED)]);
+});
+
+test('comboChart with several rows out of order lights by key the bar it reads', async () => {
+  const el = host();
+  hoverCombo(el, {
+    ...HOVER,
+    data: [
+      { x: 2, v: 4 },
+      { x: 0, v: 4 },
+      { x: 1, v: 4 },
+    ],
+    x: 'x',
+    bars: 'v',
+    margin: ZERO,
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  const lit = runOf(el, 50, 0, p => p[1]! > 128 && p[0]! < 128);
+  expect(lit[0]).toBeLessThan(20);
+});
+
+test('barChart inks the value inside the hovered bar for its hoverColor, and for its own again once let go', async () => {
+  const [pale, navy, dark_] = ['#fde68a', '#1e3a8a', 'rgb(68, 68, 68)'];
+  for (const animate of [false, true])
+    for (const stack of [false, true]) {
+      const el = host();
+      const c = barChart(el, {
+        ...TEXT_BOX,
+        animate,
+        data: [{ c: 'a', v: 100, w: 0 }],
+        x: 'c',
+        y: stack ? ['v', 'w'] : 'v',
+        stack,
+        horizontal: true,
+        text: true,
+        margin: ZERO,
+        colors: [pale, pale],
+        hoverColor: navy,
+        xAxis: { domain: [0, 100] },
+      });
+      await whenSettled(c);
+      const ink = () =>
+        [...el.querySelectorAll('div')].find(
+          d => !d.children.length && d.textContent === '100' && d.style.lineHeight === '16px',
+        )!.style.color;
+      expect(ink()).toBe(dark_);
+      const root = hover(el, 200, 150);
+      await whenSettled(c);
+      expect(ink()).toBe('rgb(255, 255, 255)');
+      root.dispatchEvent(new PointerEvent('pointerleave'));
+      await whenSettled(c);
+      expect(ink()).toBe(dark_);
+    }
+});

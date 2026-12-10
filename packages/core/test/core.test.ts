@@ -24412,3 +24412,240 @@ test('what was lit last is let go once the dim is back, and kept through a pictu
   paint();
   expect(other()).toBe(255);
 });
+
+const nearestFocus = () => hoverFocus({ mode: 'nearest' });
+/** `n` bars of each id, two of them in the plot, hovered at (across, up) from the start of the category axis and from zero. */
+const hoverable = (
+  o: Partial<Options>,
+  lying: boolean,
+  ids: string[],
+  n: number,
+  more: Partial<BarOptions> = { dodge: 'd' },
+) => {
+  const [at, one] = [Float64Array.from({ length: n }, (_, i) => i), new Float64Array(n).fill(1)];
+  const marks = ids.map((id, i) =>
+    bar({
+      ...(lying ? { x: one, y: at, horizontal: true } : { x: at, y: one }),
+      color: [RED, BLUE][i]!,
+      label: id,
+      hoverColor: GREEN,
+      ...more,
+    } as BarOptions),
+  );
+  const [cats, values]: Axis[] = [
+    { domain: [-0.5, 1.5], label: '' },
+    { domain: [0, 4], label: '' },
+  ];
+  const made = windowed({
+    grid: false,
+    x: lying ? values : cats,
+    y: lying ? cats : values,
+    marks,
+    ...o,
+    use: [nearestFocus(), ...(o.use ?? [])],
+  });
+  const nth = n > 2 ? 1 : 0;
+  expect(made.el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+  const spot = (across: number, up: number) =>
+    lying ? ([up, 100 - across] as const) : ([across, 100 - up] as const);
+  return {
+    ...made,
+    to: (across: number, up: number) => hover(made.el, ...spot(across, up)),
+    seen: (across: number, up: number) => pixel(made.el, ...spot(across, up), nth),
+  };
+};
+
+test.each([
+  ['canvas', false, 2],
+  ['canvas', true, 2],
+  ['WebGL', false, 10_000],
+  ['WebGL', true, 10_000],
+] as const)(
+  'hoverColor fills the one bar under the pointer, dodged, stacked or alone, at any dim, on %s, lying: %s',
+  (_, lying, n) => {
+    for (const dim of [0.3, 1]) {
+      const faded = (p: number[]) => (dim === 1 ? expect(p[3]).toBe(255) : expect(p[3]).toBeLessThan(100));
+      const dodged = hoverable({ dim }, lying, ['A', 'B'], n);
+      const of = () => [15, 35, 65, 85].map(u => dodged.seen(u, 10));
+      const rest = [RED_PIXEL, BLUE_PIXEL, RED_PIXEL, BLUE_PIXEL];
+      expect(of()).toEqual(rest);
+      dodged.to(35, 10);
+      expect([of()[1], of()[3]]).toEqual([GREEN_PIXEL, BLUE_PIXEL]);
+      faded(of()[0]!);
+      dodged.to(85, 10);
+      expect([of()[1], of()[3]]).toEqual([BLUE_PIXEL, GREEN_PIXEL]);
+      dodged.to(50, 80);
+      expect(of()).toEqual(rest);
+
+      const stacked = hoverable({ dim }, lying, ['A', 'B'], n, { stack: 's' });
+      stacked.to(25, 40);
+      expect([stacked.seen(25, 40), stacked.seen(75, 40)]).toEqual([GREEN_PIXEL, BLUE_PIXEL]);
+      faded(stacked.seen(25, 10));
+
+      const alone = hoverable({ dim }, lying, ['A'], n);
+      alone.to(25, 10);
+      expect(alone.seen(25, 10)).toEqual(GREEN_PIXEL);
+      faded(alone.seen(75, 10));
+    }
+  },
+);
+
+test.each([
+  ['canvas', 2],
+  ['WebGL', 10_000],
+])('hoverColor wins over colors, a fill and a gradient, rounded or not, on %s', (_, n) => {
+  for (const o of [
+    { colors: Array(n).fill(BLUE) },
+    { fill: BLUE },
+    { fill: gradient(RED, BLUE) },
+    { radius: 4 },
+    { hoverColor: 'rgb(0 255 0)' },
+  ]) {
+    const { to, seen } = hoverable({}, false, ['A'], n, { dodge: 'd', ...o });
+    const was = seen(75, 10);
+    to(25, 10);
+    expect(seen(25, 10), JSON.stringify(o)).toEqual(GREEN_PIXEL);
+    expect(seen(75, 10), JSON.stringify(o)).toEqual(was);
+  }
+});
+
+test('hoverColor draws nothing without hoverFocus(), and the bar hovered by it alone is redrawn once', () => {
+  const none = windowed({
+    x: { domain: [0, 2], label: '' },
+    marks: [bar({ x: [0.5], y: [0.5], dodge: 'd', color: RED, hoverColor: GREEN })],
+    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+  });
+  hover(none.el, 25, 90);
+  expect(pixel(none.el, 25, 90)).toEqual(RED_PIXEL);
+
+  const { to, seen } = hoverable({ dim: 0.3 }, false, ['A', 'B'], 2);
+  to(35, 10);
+  const fill = vi.spyOn(CanvasRenderingContext2D.prototype, 'clearRect');
+  onTestFinished(() => fill.mockRestore());
+  to(36, 10);
+  expect(fill).not.toHaveBeenCalled();
+  to(85, 10);
+  expect(fill).toHaveBeenCalledTimes(1);
+  expect(seen(85, 10)).toEqual(GREEN_PIXEL);
+});
+
+test.each([
+  ['canvas', 2],
+  ['WebGL', 10_000],
+])('toBlob prints the hovered bar in its own colour, and leaves it lit on %s', async (_, n) => {
+  const { chart, to, seen } = hoverable({ dim: 0.3 }, false, ['A'], n);
+  to(25, 10);
+  const printed = toBlob(chart, { scale: 1 });
+  expect(seen(25, 10)).toEqual(GREEN_PIXEL);
+  const png = await decode(await printed);
+  expect(png.at(25, 90)).toEqual(RED_PIXEL);
+  expect(png.at(75, 90)).not.toEqual(RED_PIXEL);
+});
+
+test.each([
+  ['canvas', 2],
+  ['WebGL', 10_000],
+])('a selected bar keeps its outline round a hover on %s', (_, n) => {
+  const { el, to, seen } = hoverable({ dim: 0.3, selected: [{ id: 'A', rows: [1] }] }, false, ['A'], n);
+  expect([seen(75, 10), seen(55, 10)]).toEqual([RED_PIXEL, INK]);
+  to(75, 10);
+  expect(seen(75, 10)).toEqual(GREEN_PIXEL);
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect([seen(75, 10), seen(55, 10)]).toEqual([RED_PIXEL, INK]);
+});
+
+test('the hovered bar keeps its colour through a move of the data under a resting pointer and as the pointer crosses bars, and neither cuts the move short', () => {
+  fakeClock();
+  const el = host();
+  const pair = (y2: number, hoverColor?: string) =>
+    bar({ x1: [1, 5], x2: [3, 7], y1: [0, 0], y2: [y2, y2], color: RED, label: 'a', hoverColor });
+  const other = bar({ x1: [8], x2: [10], y1: [0], y2: [0.5], color: RED, label: 'b' });
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: [pair(0.2, GREEN), other],
+    use: [nearestFocus(), animate({ duration: 600 })],
+  });
+  vi.advanceTimersByTime(700);
+  hover(el, 20, 85);
+  expect(pixel(el, 20, 85)).toEqual(GREEN_PIXEL);
+  chart.update({ marks: [pair(0.8, BLUE), other] });
+  vi.advanceTimersByTime(150);
+  expect([pixel(el, 20, 85), pixel(el, 20, 35)[3]]).toEqual([BLUE_PIXEL, 0]);
+  hover(el, 60, 85);
+  vi.advanceTimersByTime(20);
+  expect([pixel(el, 20, 85), pixel(el, 60, 85), pixel(el, 60, 35)[3]]).toEqual([RED_PIXEL, BLUE_PIXEL, 0]);
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: [pair(0.2), other] });
+  vi.advanceTimersByTime(20);
+  expect([pixel(el, 60, 85), pixel(el, 60, 40)]).toEqual([RED_PIXEL, RED_PIXEL]);
+});
+
+test('a hover during an entrance or a cross-fade stays once it is over', () => {
+  fakeClock();
+  const el = host();
+  const marks = (...y: number[]) => [
+    bar({ x1: y.map((_, i) => 1 + 4 * i), x2: y.map((_, i) => 3 + 4 * i), y, color: RED, hoverColor: GREEN }),
+  ];
+  const chart = plot(el, { ...frame, marks: marks(0.5), use: [nearestFocus(), animate({ duration: 600 })] });
+  vi.advanceTimersByTime(300);
+  hover(el, 20, 85);
+  vi.advanceTimersByTime(700);
+  expect(pixel(el, 20, 85)).toEqual(GREEN_PIXEL);
+  chart.update({ marks: marks(0.5, 0.5) });
+  vi.advanceTimersByTime(150);
+  hover(el, 60, 85);
+  vi.advanceTimersByTime(700);
+  expect([pixel(el, 20, 85), pixel(el, 60, 85)]).toEqual([RED_PIXEL, GREEN_PIXEL]);
+});
+
+test('a hovered bar loses its colour when the pointer is on the legend, its series is hidden or its row goes', () => {
+  const { el, chart, internals } = windowed({
+    height: 140,
+    x: { domain: [0, 10], label: '' },
+    marks: [
+      bar({ x1: [1, 5], x2: [3, 7], y: [0.5, 0.5], color: RED, hoverColor: GREEN, label: 'a' }),
+      bar({ x1: [8], x2: [9], y: [0.5], color: BLUE, label: 'b' }),
+    ],
+    use: [nearestFocus(), legend()],
+  });
+  const y = internals.yPx(0.25);
+  const seen = () => pixel(el, 60, y);
+  hover(el, 60, y);
+  expect(seen()).toEqual(GREEN_PIXEL);
+  const entry = entriesOf(el)[1]!;
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  expect(seen()).toEqual(RED_PIXEL);
+  hover(el, 60, y);
+  expect(seen()).toEqual(GREEN_PIXEL);
+  chart.update({ hidden: ['a'] });
+  chart.update({ hidden: [] });
+  expect(seen()).toEqual(GREEN_PIXEL);
+  chart.update({
+    marks: [bar({ x1: [1], x2: [3], y: [0.5], color: RED, hoverColor: GREEN, label: 'a' })],
+  });
+  expect([pixel(el, 20, y), seen()[3]]).toEqual([RED_PIXEL, 0]);
+});
+
+test("in mode 'x' a bar takes its hoverColor under the pointer, but not while a line near it is lit", () => {
+  const { el } = windowed({
+    marks: [
+      bar({ x1: [1, 5], x2: [4, 8], y: [0.8, 0.8], color: BLUE, hoverColor: GREEN, label: 'Bars' }),
+      line({ x: [0, 10], y: [0.9, 0.9], color: RED, label: 'Line' }),
+    ],
+    dim: 0.3,
+    use: [hoverFocus()],
+  });
+  hover(el, 25, 60);
+  expect([pixel(el, 25, 60), pixel(el, 65, 60)]).toEqual([GREEN_PIXEL, BLUE_PIXEL]);
+  hover(el, 25, 25);
+  expect([pixel(el, 25, 60)[1], pixel(el, 25, 60)[3]]).toEqual([0, 77]);
+  hover(el, 45, 60);
+  expect(pixel(el, 25, 60)).toEqual(BLUE_PIXEL);
+});
+
+test('bar() takes a string as hoverColor or none, and throws for anything else', () => {
+  const made = (hoverColor: unknown) => () => bar({ x: [0], y: [1], color: RED, hoverColor } as never);
+  for (const c of [1, true, null, {}, [RED]]) expect(made(c)).toThrow(/^bar: hoverColor takes a colour$/);
+  for (const c of [undefined, GREEN, 'var(--accent)']) expect(made(c)).not.toThrow();
+});

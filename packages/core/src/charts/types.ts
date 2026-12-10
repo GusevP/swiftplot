@@ -367,6 +367,10 @@ type MaxBarWidth = {
   /** The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws. */
   maxBarWidth?: number;
 };
+export type HoverColor = {
+  /** A CSS colour for the bar under the pointer, or the one the keys chose, in place of its own; the same for every series, and in a stack for that member alone. The other bars dim as without it; on a combo, a line within 30 px of the pointer is lit in the bar's place. Anything but a string throws. */
+  hoverColor?: string;
+};
 type Compare = {
   /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
   compare?: { days: number; label?: string };
@@ -427,6 +431,7 @@ type GroupField<D> =
   | Readonly<Record<string, string>>;
 export type BarProps<D> = Props<D> &
   Overlays &
+  HoverColor &
   MaxBarWidth & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
@@ -825,6 +830,7 @@ type ComboBase = Axes &
   Crosshair &
   Curve &
   Dashed &
+  HoverColor &
   LineHit &
   LineWidth &
   MaxBarWidth &

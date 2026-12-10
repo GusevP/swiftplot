@@ -42,6 +42,7 @@ import type {
   FunnelProps,
   HeatmapProps,
   HistogramProps,
+  HoverColor,
   Input,
   LineProps,
   PieProps,
@@ -75,10 +76,13 @@ export const sizeOf = (p: Base) =>
     dim: dimOf(p),
   });
 
-export const featuresOf = (p: Base & Pick<Axes, 'zoom'> & Following & Crosshair, listed: number) => ({
+export const featuresOf = (
+  p: Base & Pick<Axes, 'zoom'> & Following & Crosshair & HoverColor,
+  listed: number,
+) => ({
   tooltip: p.tooltip !== false,
   // Even where nothing is dimmed, a tooltip's focus clears the rows `selected` while it shows.
-  focus: p.tooltip !== false || dimOf(p) < 1,
+  focus: p.tooltip !== false || dimOf(p) < 1 || p.hoverColor !== undefined,
   crosshair: p.crosshair !== false,
   a11y: p.a11y !== false,
   table: p.table === true,

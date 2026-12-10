@@ -193,12 +193,17 @@ test.each([
   ['barChart', barChart, { data: fruit(), x: 'name', y: 'visits' }],
   ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
 ] as const)(
-  'a %s with maxBarWidth is made, updated and destroyed without a canvas, its axis written',
+  'a %s with maxBarWidth and hoverColor is made, hovered, updated and destroyed without a canvas, its axis written',
   (_, chart, given) => {
     const seen = errors();
     const el = host();
-    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, maxBarWidth: 4 });
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, maxBarWidth: 4, hoverColor: 'red' });
     expect(el.textContent).toMatch(/\d/);
+    const over = (clientX: number) =>
+      el.firstElementChild!.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY: 50 }));
+    for (let x = 0; x < SIZE.width; x += 5) over(x);
+    c.update({ hoverColor: 'blue' });
+    c.update({ hoverColor: undefined });
     c.update({ maxBarWidth: 0 });
     c.update({ maxBarWidth: undefined });
     c.destroy();

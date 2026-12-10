@@ -1,6 +1,6 @@
 import { context } from '../blank.js';
-import type { Feature } from '../types.js';
-import { replays, settles } from './unprinted.js';
+import type { Feature, Painter } from '../types.js';
+import { repaints, replays, settles } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
 const REPAINT_BUDGET = 6;
@@ -43,6 +43,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     let last = -Infinity;
     let entered = false;
     let entering = false;
+    let moving = false;
     let shown: (() => void) | undefined;
     let jump = () => {};
     let ended: Promise<void> | undefined;
@@ -118,6 +119,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       }
     };
     const run = (step: (t: number) => void, drawn = false) => {
+      moving = drawn;
       const start = win.performance.now();
       const show = (e: number) => {
         step(e);
@@ -180,7 +182,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       if (easing || wait) finish();
     };
     chart.doc.addEventListener('visibilitychange', hide);
-    chart.onPaint((paint, why) => {
+    const painter: Painter = (paint, why) => {
       draw = paint;
       const fading = !!(easing || wait);
       const [lit, moved] = chart.shade(fading ? k : undefined);
@@ -234,7 +236,10 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       if (!first) return run(fade);
       entering = true;
       run(enter === 'fade' ? t => (chart.reveal(1, t), fade(t)) : t => (chart.reveal(t), reveal(t)));
-    });
+    };
+    chart.onPaint(painter);
+    // A move paints the chart at its next frame, so it is not cut short.
+    repaints.set(chart, () => (frame && moving ? undefined : painter(draw, 'focus')));
 
     return {
       destroy() {

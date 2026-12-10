@@ -1271,6 +1271,26 @@
       }
     },
     {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": "#d97706"
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 0,
+            "b": 2
+          }
+        ],
+        "bars": "b",
+        "hoverColor": "var(--accent)"
+      }
+    },
+    {
       "chart": "line",
       "props": {
         "data": [
@@ -1798,6 +1818,27 @@
       "props": {
         "data": [1, 2],
         "maxBarWidth": 40
+      }
+    },
+    "hoverColor on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": "red"
+      }
+    },
+    "hoverColor on a histogram": {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": "red"
+      }
+    },
+    "hoverColor as a flag": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": true
       }
     },
     "maxBarWidth as a string": {

@@ -6,6 +6,7 @@ import { bar } from '../marks/bar.js';
 import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
+import { hoverColorOf } from '../marks/hovered.js';
 import { DASH, dashed } from '../marks/dashed.js';
 import { line } from '../marks/line.js';
 import { monotoneX } from '../marks/monotoneX.js';
@@ -99,6 +100,7 @@ type XyProps = Axes &
     tickWidth?: number;
     lineWidth?: number;
     maxBarWidth?: number;
+    hoverColor?: string;
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
@@ -546,6 +548,8 @@ export function xy(
     const combo = kind === 'combo';
     const capping = (kind === 'bar' || combo) && p.maxBarWidth !== undefined;
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
+    const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
+    hoverColorOf(name, hoverColor);
     const pts =
       (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
         ? asChart(name, () => {
@@ -818,6 +822,7 @@ export function xy(
       lined && p.hit,
       lined && p.lineWidth,
       capping && p.maxBarWidth,
+      hoverColor,
       cmp,
       faded,
       prior && labelOf(prior, 1),
@@ -893,6 +898,7 @@ export function xy(
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(capping && { maxWidth: p.maxBarWidth }),
+            ...(hoverColor !== undefined && { hoverColor }),
             ...(stacks
               ? { stack: stacks[i]!, dodge: 'dodge' }
               : stacked

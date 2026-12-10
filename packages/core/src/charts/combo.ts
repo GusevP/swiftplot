@@ -28,6 +28,7 @@ type ComboInput = Axes &
     | 'dashes'
     | 'dashFrom'
     | 'hit'
+    | 'hoverColor'
     | 'join'
     | 'lineWidth'
     | 'maxBarWidth'

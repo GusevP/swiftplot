@@ -103,6 +103,10 @@ const hosts = [
   <ComboChart :data="rows" x="date" bars="api" :maxBarWidth="0" />
   <!-- @vue-expect-error a line chart has no bars -->
   <LineChart :data="rows" x="date" y="api" :max-bar-width="40" />
+  <BarChart :data="rows" x="date" y="api" hover-color="red" />
+  <ComboChart :data="rows" x="date" bars="api" hoverColor="red" />
+  <!-- @vue-expect-error a line chart has no bars -->
+  <LineChart :data="rows" x="date" y="api" hover-color="red" />
   <!-- @vue-expect-error candles take no cap -->
   <CandlestickChart :data="[]" :max-bar-width="40" />
   <!-- @vue-expect-error bars take no points -->

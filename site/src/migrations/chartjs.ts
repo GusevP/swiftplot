@@ -280,6 +280,11 @@ export const chartjs: Migration = {
           ours: ['color'],
           note: 'A field of CSS colours, or `(row, index) => string`. Not with several y stacked, as in the stacked bars above: there `colors` sets the series, and a colour per row needs long-form data with one `y` and `series`.',
         },
+        {
+          theirs: 'datasets[].hoverBackgroundColor',
+          ours: ['hoverColor'],
+          note: 'One colour for every series. The other bars dim beside it unless `dim` is `false`.',
+        },
         { theirs: 'datasets[].maxBarThickness', ours: ['maxBarWidth'] },
         {
           theirs: 'barPercentage, categoryPercentage',

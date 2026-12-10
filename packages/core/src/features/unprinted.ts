@@ -10,6 +10,9 @@ export const replays = new WeakMap<object, () => (() => void) | undefined>();
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();
 
+/** Per chart, what paints it again as a change of focus does, for one the chart does not see. */
+export const repaints = new WeakMap<object, () => void>();
+
 const queued = new WeakMap<object, Set<() => void>>();
 
 /** Runs paint at the window's next animation frame, or at once without one; whenSettled() runs it sooner. Gives its cancel. */

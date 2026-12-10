@@ -1,10 +1,14 @@
-import type { Feature, Internals } from '../types.js';
+import { captures } from '../chart.js';
+import { pickBar, recolours } from '../marks/hovered.js';
+import type { Feature, Internals, Mark } from '../types.js';
 import { kinded } from './kinds.js';
 import { follows, type Along } from './pointing.js';
+import { repaints } from './unprinted.js';
 
 export type HoverFocusOptions = {
   /**
    * `'x'`: the line within 30 CSS pixels of the pointer at its x, else the area it is in, else the bar or dot under it.
+   * A bar with a `hoverColor` lights as that one bar, ahead of other bars whose value is near the pointer.
    * `'nearest'`: what is nearest the pointer, within 20 CSS pixels, or a dot it is inside. Give the mode of the tooltip
    * beside it.
    * @default 'x'
@@ -16,10 +20,17 @@ export type HoverFocusOptions = {
 
 const FOCUS_PX = 30;
 
-/** The group to light in mode 'x', or null for none. */
-function groupAt(chart: Internals, { px, py, key, samples }: Along): string | null {
-  if (key) return key.mark.group ?? null;
-  if (py === undefined) return null;
+type Bar = { mark: Mark; row: number };
+
+/** The group to light in mode 'x', or null for none, and the bar of it that takes a colour. */
+function groupAt(chart: Internals, { px, py, key, samples }: Along): [group: string | null, bar?: Bar] {
+  const under = () => (py === undefined ? null : chart.hit(px, py, 0, 'errorBars'));
+  const barOf = ({ mark, row }: { mark: Mark; row?: number }): Bar | undefined =>
+    row !== undefined && recolours(mark) ? { mark, row } : undefined;
+  if (key) return [key.mark.group ?? null, key.hit ? barOf(key.hit) : undefined];
+  if (py === undefined) return [null];
+  const hit = chart.marks().some(recolours) ? under() : undefined;
+  const bar = hit ? barOf(hit) : undefined;
   // A line within reach of the pointer is focused before the filled mark the pointer is in, and of
   // several filled marks the thinnest there, so each of overlapping areas has a part that picks it.
   let near = FOCUS_PX;
@@ -28,7 +39,8 @@ function groupAt(chart: Internals, { px, py, key, samples }: Along): string | nu
   let thin = Infinity;
   for (const [k, s] of samples) {
     const on = chart.yAxis(k);
-    if (s === undefined || k.group === undefined) continue;
+    // The bar the pointer is in wins over the top of another near it.
+    if (s === undefined || k.group === undefined || (bar && k.type === 'bar')) continue;
     if (typeof s === 'number') {
       const gap = Math.abs(chart.yPx(s, on) - py);
       if (gap < near) [near, line] = [gap, k.group];
@@ -41,7 +53,9 @@ function groupAt(chart: Internals, { px, py, key, samples }: Along): string | nu
     }
   }
   // A mark that answers the pointer where it is, such as a bar, is focused where neither applies.
-  return line ?? fill ?? chart.hit(px, py, 0, 'errorBars')?.mark.group ?? null;
+  const group = line ?? fill;
+  if (group !== undefined) return [group, bar?.mark.group === group ? bar : undefined];
+  return [(hit === undefined ? under() : hit)?.mark.group ?? null, bar];
 }
 
 /**
@@ -51,9 +65,14 @@ function groupAt(chart: Internals, { px, py, key, samples }: Along): string | nu
  */
 export function hoverFocus(options: HoverFocusOptions = {}): Feature {
   return kinded('hoverFocus', chart => {
-    const hide = (quiet: boolean) => {
-      if (!quiet) chart.focus(null);
+    const light = (focus: () => void, at?: Bar) => {
+      const painted = pickBar(chart.canvas, at);
+      focus();
+      if (painted()) return;
+      const draw = captures.get(chart.root);
+      if (draw?.(true)) (repaints.get(chart) ?? draw)();
     };
+    const hide = (quiet: boolean) => light(() => !quiet && chart.focus(null));
     return follows(
       chart,
       options.mode === 'nearest'
@@ -64,7 +83,8 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
               // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
               const { mark, row } =
                 (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, 'errorBars')) || hit;
-              chart.focus(mark.group ?? null, row === undefined ? undefined : { mark, row });
+              const at = row === undefined ? undefined : { mark, row };
+              light(() => chart.focus(mark.group ?? null, at), at);
             },
             hide,
           }
@@ -72,7 +92,9 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
             mode: 'x',
             from: options,
             show(at, quiet) {
-              if (!quiet) chart.focus(groupAt(chart, at));
+              if (quiet) return;
+              const [group, bar] = groupAt(chart, at);
+              light(() => chart.focus(group, bar), bar);
             },
             hide,
           },
