@@ -115,8 +115,9 @@ export async function whenSettled(
  * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules and
  * legend, without the tooltip, the crosshair, a bar's `hoverColor`, the keyboard ring, the data table, a brush's
  * selection or the overlay's nodes. A focus on its way in or out is printed as settled, at its final dim and in its
- * final order on top; so is an entrance or a cross-fade while a bar is in its `hoverColor`. The picture is taken in
- * the call, so a change made after it does not show; fonts are the app's to wait for.
+ * final order on top; so is an entrance or a cross-fade while a bar is in its `hoverColor`, though not a cross-fade
+ * from an update that took `hoverColor` away. The picture is taken in the call, so a change made after it does not
+ * show; fonts are the app's to wait for.
  * @param target The chart `plot()` or an easy chart returned, or a wrapper's `ChartRef`; `null` rejects.
  */
 export async function toBlob(

@@ -136,7 +136,7 @@ Every chart takes:
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, not several y stacked; a series' legend swatch is the colour more than half of its bars show (a bar without its own counting as the series'), else an empty square outlined in the theme's `muted`; one series lists no legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top (from the bottom with `yAxis.reverse`, which turns the dodged series over too, and the legend lists them as they then stand from the top), and up and down arrows step the categories the way they point. Not with `y2` |
 | `maxBarWidth` | `number` | bar only, and a combo's bars: the most a bar may be across in px, its height when it lies; a wider one shrinks about the middle of its category, bars side by side together, so they stay touching and their error bars stay on them. A bar keeps a pixel |
-| `hoverColor` | `string` | bar only, and a combo's bars: a CSS colour for the bar under the pointer, or the one the keys chose, one for every series; in a stack that member alone. The other bars dim as without it. It shows with `tooltip: false` and `dim: false` too; `toBlob()` leaves it out |
+| `hoverColor` | `string` | bar only, and a combo's bars: a CSS colour for the bar under the pointer, or the one the keys chose, one for every series; in a stack that member alone. The other bars dim as without it. It shows with `tooltip: false` and `dim: false` too; `toBlob()` leaves it out (a cross-fade from an `update()` that dropped it may still show it: `await whenSettled(chart)` first) |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
 | `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it. An error bar answers the pointer within 4 px of its stem or caps with its row, as its point does. On scatter and bar, the tooltip, the live region and the table's cell write its ends after the value, in the format of the axis it runs along: `Mean: some, 7 (5 – 8)` upright, `dose: 7 (5 – 8), some` lying, `one · a: 7 (5 – 8)` on bars; a missing value or end writes what it did. On a scatter whose bars lie along x the table has a row per point, series after series. A line chart writes the value alone |
 | `r` | `number` or a field | scatter only: radius in px (default 4) |
@@ -635,9 +635,9 @@ focus: left and right step along x (to the next row at least a pixel away; Shift
 tenth, Home and End go to the ends, up and down change series, Escape lets go. Charts drawn a shape per row (bars, slices,
 cells) step through the shapes. A polite `[aria-live]` region reads what the tooltip shows there, a line per child:
 the title, then `label: value` per series. The tooltip, crosshair, dimming and `onHover` follow the keyboard point until
-the pointer moves. On `plot()`: `use: [hover(tip), a11y(tip)]`, with the same `tip`. `mount()` and `<Plot>` take
-that too, or the props `tooltip: tip` and `a11y: tip`, where a new tip of the same mode keeps the chart; give each in
-one place, not both.
+the pointer moves. On `plot()`: `use: [hover(tip), a11y(tip)]`, with the same `tip`. `mount()` and `<Plot>` come
+with both, reading the axes' own text; the props `tooltip: tip` and `a11y: tip` give another, where a new tip of the same
+mode keeps the chart, and `false` turns either off.
 
 ### A data table
 
@@ -728,8 +728,8 @@ export function Requests({ rows }: { rows: Row[] }) {
 
 - Components: `LineChart`, `AreaChart`, `BarChart`, `ScatterChart`, `ComboChart`, `PieChart`, `FunnelChart`,
   `RadialBarChart`, `RadarChart`, `HeatmapChart`, `HistogramChart`, `BoxPlotChart`, `CandlestickChart`,
-  `SankeyChart`, `TreemapChart`, `SunburstChart` and `Plot`. Props are the
-  chart's props plus `className`, `style`, `id`, `onError` and `children`.
+  `SankeyChart`, `TreemapChart`, `SunburstChart` and `Plot`; `BarePlot`, `Plot` with no defaults (section 5), from
+  `@swiftplot/react/bare`. Props are the chart's props plus `className`, `style`, `id`, `onError` and `children`.
 - `children` is a function `(layout, hover) => nodes`, rendered over the chart with the layout it has taken:
   `{(layout, hover) => hover?.hit && <div style={{ position: 'absolute', left: hover.hit.px, top: hover.hit.py }}>…</div>}`.
   To keep such a card inside the chart, set its `left` and `top` to 0 and render it in a component whose
@@ -816,7 +816,7 @@ const failed = ref<unknown>();
 - Components: `LineChart`, `AreaChart`, `BarChart`, `ScatterChart`, `ComboChart`, `PieChart`, `FunnelChart`,
   `RadialBarChart`, `RadarChart`, `HeatmapChart`, `HistogramChart`, `BoxPlotChart`, `CandlestickChart`,
   `SankeyChart`, `TreemapChart`, `SunburstChart` and `Plot`, with
-  the chart's props.
+  the chart's props; `BarePlot`, `Plot` with no defaults (section 5), from `@swiftplot/vue/bare`.
 - Changes are events: `v-model:view` (charts that zoom), `v-model:hidden`, `v-model:pointer`, `@click`,
   `@layout`, `@hover`, `@brush` (charts with `brush`) and `@error`. `selected` is a plain prop.
 - **Keep data in a `shallowRef` and replace the array** (`rows.value = next`). Pushing into it is not
@@ -867,7 +867,7 @@ Rules of the explicit API:
   tip of the same mode, with the same table `label` and `x`, updates without a new chart; another mode, adding or
   removing one, or a new table `label` or `x` creates the chart again.
   `focused`, `hidden` and `selected` are options.
-- **The tooltip has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
+- **The tooltip of `plot()` has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
   labelled series at the pointer's x; for lines and areas; `snap: x => other` reads them
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
   It is the box only. `hoverFocus({ mode, snap })` dims the other series to `dim` while one is under the pointer, and
@@ -994,10 +994,18 @@ export function Orders({ values, days }: { values: number[]; days: string[] }) {
 In plain JavaScript, `mount(el, options)` from `swiftplot/charts` is `plot()` with the easy charts'
 update rules: it sends the chart only what changed.
 
+**`<Plot>` and `mount()` have the easy charts' defaults**, but for the legend: they animate, dim the rest to 0.3 on hover,
+show a tooltip, with a crosshair in mode `'x'`, and take the keyboard. What is given replaces its default: the props `animate`, `dim`, `tooltip`,
+`crosshair` and `a11y`, each `false` to turn it off, or a feature of the same kind in `use`. `defaults={false}` turns off
+all that is not given. Left out, the tooltip's text is the axes' own: mode `'x'` over lines and areas alone, else `'nearest'`.
+`BarePlot` (from `@swiftplot/react/bare` or `@swiftplot/vue/bare`) and `mountBare()` (from `swiftplot/charts`) have no
+defaults and load less code; a `tooltip` given to them brings the box, the focus and the crosshair, and `dim: 0.3` the dim.
+`plot()` turns nothing on.
+
 `<Plot>` and `mount()` take the tooltip as a prop beside `a11y` and `table`, so a tip that closes over the data
 follows it with no new `key`: `<Plot marks={marks} tooltip={tip} a11y={tip} table={{ tip, x: 'Day' }} />`. A new tip
 of the same mode is read from then on and keeps the chart; another mode makes the features again. `use` is still
-read once, so give the tooltip there or as the prop, not both.
+read once, and a `tooltip()` or `hover()` there stands in place of the prop.
 
 ## 6. Mistakes to avoid
 
@@ -1015,8 +1023,8 @@ read once, so give the tooltip there or as the prop, not both.
 - Creating `data`, accessors, `format` functions, marks or colour scales inside a React render
   without `useMemo`. A `format` of `Intl.NumberFormatOptions` needs none.
 - Passing `legend` or `zoom` props to `<Plot>` or `plot()`, or `tooltip` to `plot()`: there they are functions
-  listed in `use`. `<Plot>` and `mount()` take `tooltip` as a prop, but a tip object such as
-  `{ mode: 'nearest', text }`, not the easy charts' `true` or `false`.
+  listed in `use`. `<Plot>` and `mount()` take `tooltip` as a prop, a tip object such as
+  `{ mode: 'nearest', text }` or `false`.
 - Expecting `use` to change after the chart is created: on `<Plot>` change the component's `key`, or pass
   `tooltip`, `a11y` and `table` as props.
 - Expecting an axis title from a field name: there is none unless `xAxis.label`, `yAxis.label` or a single
@@ -1232,7 +1240,8 @@ On `lineChart`:
 | `<Tooltip />` | `tooltip` | On by default. |
 | `<Tooltip formatter>` | `yAxis.format` | The tooltip writes each value in the format of its axis. |
 | `<Tooltip labelFormatter>` | `locale` | Dates in the tooltip title are written in the chart's `locale`; a function of your own is not taken. |
-| `<Tooltip content>` | not yet | The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own. |
+| `<Tooltip content>` | not yet | The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own, and `place()` puts it beside the point. |
+| `<Tooltip cursor>` | `crosshair` | The line at the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
 | `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
 | `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
 | `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot. |
@@ -1240,6 +1249,8 @@ On `lineChart`:
 | `<XAxis tickFormatter>` | `xAxis.format` | On numbers and dates; dates are written as `Jan 5` already. |
 | `<YAxis tickFormatter>` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. |
 | `<YAxis domain>` | `yAxis.domain` | Recharts starts a y axis at zero and widens it to take in values below zero, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero when no value is below zero. With any value below zero leave `domain` out, as Recharts then fits the data too. |
+| `<YAxis tickCount>` | `yAxis.maxTicks` | The most ticks, from 2 up, where Recharts takes a count; left out, as many as have room. |
+| `<YAxis allowDecimals={false}>` | `yAxis.integer` | `integer: true`. |
 | `<YAxis scale="log">` | `yAxis.scale` |  |
 | `<XAxis angle>` | `xAxis.rotate` |  |
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
@@ -1266,6 +1277,7 @@ On `barChart`:
 | `<BarChart layout="vertical">` | `horizontal` |  |
 | `<Bar maxBarSize>` | `maxBarWidth` |  |
 | `<Bar fill>` | `colors` |  |
+| `<Bar activeBar={{ fill }}>` | `hoverColor` | One colour for every series. The other bars dim beside it unless `dim` is `false`. |
 | `<Cell fill>` | `color` | A field of CSS colours, or `(row, index) => string`. Not with several y stacked, as in the stacked bars above: there `colors` sets the series, and a colour per row needs long-form data with one `y` and `series`. |
 | `<LabelList>` | `text` | A stack gets one label, the net sum of its shown series, where Recharts labels each segment. |
 
@@ -1566,6 +1578,8 @@ On `lineChart`:
 | `scales.y.ticks.callback` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. It writes the tooltip's values too. |
 | `scales.x.ticks.callback` | `xAxis.format` | On numbers and dates; text, as the months above, is written as it is. |
 | `scales.y.ticks.stepSize` | `yAxis.step` |  |
+| `scales.y.ticks.maxTicksLimit` | `yAxis.maxTicks` | The most ticks, from 2 up; left out, as many as have room. |
+| `scales.y.ticks.precision: 0` | `yAxis.integer` | `integer: true` keeps the ticks of a count on whole numbers. |
 | `scales.x.ticks.minRotation` | `xAxis.rotate` | A fixed angle with the opposite sign: `minRotation: 45` is `rotate: -45`. |
 | `scales.x.title, scales.y.title` | `xAxis.label`, `yAxis.label` |  |
 | `scales.x.grid.display` | `grid` | swiftplot draws the horizontal lines, where Chart.js draws both: `'both'` adds the vertical ones, `false` leaves them out. |
@@ -1573,9 +1587,9 @@ On `lineChart`:
 | `scales.y.type: 'logarithmic'` | `yAxis.scale` | `'log'`. |
 | `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the x under the pointer. |
 | `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, where `intersect: false` reaches any distance; the tooltip still lists every series at the pointer's x. |
-| `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns it off. |
+| `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns the box off, and `dim: false` and `crosshair: false` what else the pointer shows. |
 | `plugins.tooltip.callbacks.label` | `yAxis.format` | The tooltip writes each value in the format of its axis. |
-| `plugins.tooltip.external` | not yet | The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own. |
+| `plugins.tooltip.external` | not yet | The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own, and `place()` puts it beside the point. |
 | `plugins.legend` | `legend` | On with two or more series, where Chart.js shows one for a single dataset too; a click hides or shows a series. |
 | `plugins.legend.onClick` | `hidden`, `onHiddenChange` |  |
 | `plugins.legend.position` | not yet | The legend sits in rows above the plot. |

@@ -101,7 +101,8 @@ To change them, change the component's `key`, so Vue mounts a new chart.
 
 ## Animation
 
-`animate()` is a feature too: `use: [animate({ duration: 300 })]`. On the first paint the marks are uncovered from the
+`animate()` is a feature too: `use: [animate({ duration: 300 })]`. `mount()` and `<Plot>` come with it: there `animate` is
+a prop, the options or `false`. On the first paint the marks are uncovered from the
 left, round the clock in a polar frame, or from the top for a funnel; `enter: 'fade'` fades them in instead. When the
 data changes, bars move to their new values row for row, but only if every mark that changed is a bar, none was added
 or removed, and the chart repaints fast enough. Otherwise the whole chart cross-fades, bars included.

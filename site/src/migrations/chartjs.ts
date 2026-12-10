@@ -175,6 +175,16 @@ export const chartjs: Migration = {
         },
         { theirs: 'scales.y.ticks.stepSize', ours: ['yAxis.step'] },
         {
+          theirs: 'scales.y.ticks.maxTicksLimit',
+          ours: ['yAxis.maxTicks'],
+          note: 'The most ticks, from 2 up; left out, as many as have room.',
+        },
+        {
+          theirs: 'scales.y.ticks.precision: 0',
+          ours: ['yAxis.integer'],
+          note: '`integer: true` keeps the ticks of a count on whole numbers.',
+        },
+        {
           theirs: 'scales.x.ticks.minRotation',
           ours: ['xAxis.rotate'],
           note: 'A fixed angle with the opposite sign: `minRotation: 45` is `rotate: -45`.',
@@ -204,7 +214,7 @@ export const chartjs: Migration = {
         {
           theirs: 'plugins.tooltip',
           ours: ['tooltip'],
-          note: 'On by default; `tooltip: false` turns it off.',
+          note: 'On by default; `tooltip: false` turns the box off, and `dim: false` and `crosshair: false` what else the pointer shows.',
         },
         {
           theirs: 'plugins.tooltip.callbacks.label',
@@ -214,7 +224,7 @@ export const chartjs: Migration = {
         {
           theirs: 'plugins.tooltip.external',
           ours: null,
-          note: "The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own.",
+          note: "The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own, and `place()` puts it beside the point.",
         },
         {
           theirs: 'plugins.legend',

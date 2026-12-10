@@ -97,7 +97,7 @@ Time until the chart's own code has finished, which leaves out the wait for the 
 - uPlot has no built-in scatter, so its scatter numbers include circle-drawing code written for the benchmark.
 - Only these two chart types are in the benchmark. Bars, areas, the time axis, the legend and animation are not measured against uPlot.
 
-Gzip size of the minified bundle of each entry in `site/scripts/size/`, built from the packages' `dist` with Vite, and of the files in the package's `dist/cdn/`, measured by `pnpm size` into `site/scripts/size/sizes.json`, in KB. Each entry uses what it imports, so nothing it names is shaken out. CI holds `plot-line` to a budget in bytes, `site/scripts/size/budget.json`, which a change may raise only as a correctness fix the owner approves, named in the changelog ([CONTRIBUTING.md](CONTRIBUTING.md#the-size-of-plot-line)).
+Gzip size of the minified bundle of each entry in `site/scripts/size/`, built from the packages' `dist` with Vite, and of the files in the package's `dist/cdn/`, measured by `pnpm size` into `site/scripts/size/sizes.json`, in KB. Each entry uses what it imports, so nothing it names is shaken out. CI holds `plot-line` and the three files of `dist/cdn/` to budgets in bytes, `site/scripts/size/budget.json`. That of `plot-line` a change may raise only as a correctness fix the owner approves, named in the changelog ([CONTRIBUTING.md](CONTRIBUTING.md#the-size-of-plot-line)).
 
 | entry                          | imports                                                                  |   KB |
 | ------------------------------ | ------------------------------------------------------------------------ | ---: |

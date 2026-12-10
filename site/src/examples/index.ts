@@ -17,6 +17,7 @@ import lineLabels from './line-labels';
 import keyboardTable from './keyboard-table';
 import barLocale from './bar-locale';
 import barColours from './bar-colours';
+import barCounts from './bar-counts';
 import pieCenter from './pie-center';
 import pieSweep from './pie-sweep';
 import scatterGroups from './scatter-groups';
@@ -102,6 +103,7 @@ export const examples = registry([
   barErrorBars,
   barLabels,
   barColours,
+  barCounts,
   barHorizontal,
   barRotated,
   comboStacked,

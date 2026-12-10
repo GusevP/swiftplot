@@ -34,11 +34,31 @@ no element and runs in Node; with the `'auto'` theme it gives no theme and the l
 takes the `plot()` options and returns `{ update(options), destroy(), overlay, chart }`, as an easy chart does: an
 update sends the core only the options that changed, comparing marks by key, type and options and `theme` by identity,
 and leaves `view`, `hidden`, `selected`, `pointer` and `focused` alone unless given. `use` is read once, so a
-feature that must change later is a prop: `a11y` and `table` take the tooltip's options, as `a11y(tip)` and
-`table(tip)` do, and a new tip of the same mode keeps the chart. `theme` also takes `'auto'`, the default,
+feature that must change later is a prop: `tooltip`, `a11y` and `table` take the tooltip's options, as `tooltip(tip)`,
+`a11y(tip)` and `table(tip)` do, and a new tip of the same mode keeps the chart. `theme` also takes `'auto'`, the default,
 `'light'` and `'dark'`, as on an easy chart. `equal(a, b)`, which `mount` compares with, takes plain objects and arrays by value, cycles
 included, and anything else, such as typed arrays, functions and `Date`s, by identity; `plain(v)` tells whether `v` is
 a plain object or array.
+
+## What each way in turns on
+
+`plot()` does only what it is told. The other ways in turn on more:
+
+| Way in                                                    | Animation            | Dim on hover                        | Tooltip and crosshair                      | Keyboard             | Legend                           | Theme     |
+| --------------------------------------------------------- | -------------------- | ----------------------------------- | ------------------------------------------ | -------------------- | -------------------------------- | --------- |
+| The charts from data, their components and `<swift-plot>` | yes                  | to 0.3                              | yes; the crosshair on line, area and combo | yes                  | with two or more series or parts | `'auto'`  |
+| `mount()` and `<Plot>`                                    | yes                  | to 0.3                              | yes; the crosshair in mode `'x'`           | yes                  | `legend()` in `use`              | `'auto'`  |
+| `mountBare()` and `<BarePlot>`                            | `animate()` in `use` | `dim: 0.3`, with `tooltip`          | the `tooltip` prop                         | the `a11y` prop      | `legend()` in `use`              | `'auto'`  |
+| `plot()`                                                  | `animate()` in `use` | `dim: 0.3`, with `hover()` in `use` | `hover(tip)` in `use`                      | `a11y(tip)` in `use` | `legend()` in `use`              | `'light'` |
+
+What you give `mount()` or `<Plot>` replaces its default: `animate`, `dim`, `tooltip`, `crosshair` or `a11y`, each
+`false` to turn it off, or a feature of the same kind in `use`, such as `hover(tip)`. `defaults: false`,
+`defaults={false}` in React, turns off all that is not given. Left out, the tooltip's text is the axes' own: over lines and
+areas alone a row for each at the pointer's x, and over any other mark what is nearest.
+
+`mountBare()` from `swiftplot/charts`, and `BarePlot` from `@swiftplot/react/bare` or `@swiftplot/vue/bare`, have no
+defaults to turn off, and load less code. There a `tooltip` brings the box, the focus and the crosshair, and `dim: 0.3` what
+the focus dims.
 
 ## Props as JSON
 
@@ -327,6 +347,13 @@ three ticks where zero lies between the ends. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
 [scales reference](/reference/scales) lists every option.
 
+An axis too short for every label keeps its ends and its grid lines and leaves out labels. Where both ends stand on a
+tick, as `'nice'` puts them, both are labelled: in even steps where a step divides the axis, 0, 60, 120 and 180 on an
+axis to 180, else with a wider gap at the top, 0, 40, 80 and 140. With zero inside the axis, or an end off a tick, as
+under zoom, the labels stand in even steps from zero and an end may have none: −30, 0, 30 and 60 on −40 to 60. With
+`step` alone every k-th multiple is labelled. [Counts](/examples/bar-counts) shows `integer` and `maxTicks` on a small
+count and a large one.
+
 A tick list puts a tick at each value given and nowhere else: `ticked(axis, list)` on `plot()`, as
 `ticked({ label: 'Age', domain: 'nice' }, [20, 30, 40, 65])`, and `ticks` on an easy chart's `xAxis`, `yAxis` and
 `y2Axis`, as `xAxis: { ticks: [20, 30, 40, 65] }`. The list is exact: every value inside the domain gets its tick,
@@ -500,7 +527,7 @@ take the marks and axes of `plot()` with the same imports.
 - `dash: dashed([6, 6], { fromX })` on `line()`
 - `hit: nearestOnLine` on `line()`
 - `fill: gradient(0.18, 0)` or `stroke: gradient(...)` on `line()`
-- `ticked(axis, { step: 5 })` for ticks on multiples of a value
+- `ticked(axis, { step: 5 })` for ticks on multiples of a value, and `{ integer: true }` and `{ maxTicks: 5 }`
 - `y2: { align: sharedZero }`
 
 The spelling an option had before, such as `curve: 'smooth'` on `line()` or `onHover` in the options of `plot()`,

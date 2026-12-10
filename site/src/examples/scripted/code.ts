@@ -17,6 +17,9 @@ import drillJs from './bar-drill-down/chart.js?raw';
 import pinReact from './click-pin/Chart.tsx?raw';
 import pinVue from './click-pin/Chart.vue?raw';
 import pinJs from './click-pin/chart.js?raw';
+import ownReact from './hover-own-tooltip/Chart.tsx?raw';
+import ownVue from './hover-own-tooltip/Chart.vue?raw';
+import ownJs from './hover-own-tooltip/chart.js?raw';
 import linkedReact from './linked-crosshairs/Chart.tsx?raw';
 import linkedVue from './linked-crosshairs/Chart.vue?raw';
 import linkedJs from './linked-crosshairs/chart.js?raw';
@@ -44,6 +47,7 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'linked-crosshairs': { js: linkedJs, react: linkedReact, vue: linkedVue },
   'series-hidden': { js: hiddenJs, react: hiddenReact, vue: hiddenVue },
   'overlay-tooltip': { js: overlayJs, react: overlayReact, vue: overlayVue },
+  'hover-own-tooltip': { js: ownJs, react: ownReact, vue: ownVue },
   'css-variables': { js: variablesJs, react: variablesReact, vue: variablesVue },
   'css-defaults': { js: defaultsJs, react: defaultsReact, vue: defaultsVue },
   'download-png': { js: downloadJs, react: downloadReact, vue: downloadVue },

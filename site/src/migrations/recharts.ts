@@ -47,7 +47,12 @@ export const recharts: Migration = {
         {
           theirs: '<Tooltip content>',
           ours: null,
-          note: "The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own.",
+          note: "The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own, and `place()` puts it beside the point.",
+        },
+        {
+          theirs: '<Tooltip cursor>',
+          ours: ['crosshair'],
+          note: "The line at the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`.",
         },
         {
           theirs: '<Legend />',
@@ -75,6 +80,16 @@ export const recharts: Migration = {
           theirs: '<YAxis domain>',
           ours: ['yAxis.domain'],
           note: "Recharts starts a y axis at zero and widens it to take in values below zero, where a `lineChart` fits the data: `[0, 'nice']` keeps the zero when no value is below zero. With any value below zero leave `domain` out, as Recharts then fits the data too.",
+        },
+        {
+          theirs: '<YAxis tickCount>',
+          ours: ['yAxis.maxTicks'],
+          note: 'The most ticks, from 2 up, where Recharts takes a count; left out, as many as have room.',
+        },
+        {
+          theirs: '<YAxis allowDecimals={false}>',
+          ours: ['yAxis.integer'],
+          note: '`integer: true`.',
         },
         { theirs: '<YAxis scale="log">', ours: ['yAxis.scale'] },
         { theirs: '<XAxis angle>', ours: ['xAxis.rotate'] },
@@ -142,6 +157,11 @@ export const recharts: Migration = {
         { theirs: '<BarChart layout="vertical">', ours: ['horizontal'] },
         { theirs: '<Bar maxBarSize>', ours: ['maxBarWidth'] },
         { theirs: '<Bar fill>', ours: ['colors'] },
+        {
+          theirs: '<Bar activeBar={{ fill }}>',
+          ours: ['hoverColor'],
+          note: 'One colour for every series. The other bars dim beside it unless `dim` is `false`.',
+        },
         {
           theirs: '<Cell fill>',
           ours: ['color'],

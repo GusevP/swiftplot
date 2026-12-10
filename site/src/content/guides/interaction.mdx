@@ -43,8 +43,8 @@ on an axis holds it still.
 
 A series is focused while the pointer is on its legend entry, or on the series itself with `hoverFocus()`, or `hover()`, in `use`. Focus
 shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile. `hoverFocus()`
-needs no `tooltip()`; beside one, give it the same `mode` and `snap`. The charts from data, and the `tooltip` prop of
-`mount()` and `<Plot>`, come with it.
+needs no `tooltip()`; beside one, give it the same `mode` and `snap`. The charts from data, `mount()` and `<Plot>` come
+with it, and with `dim: 0.3`.
 
 `focused: 'API'` focuses a series from the app, by the id `hidden` uses, such as from a list of your own beside the
 chart: it is drawn on top at full strength and the others at `dim`, while the pointer and the legend focus none. One
@@ -71,8 +71,19 @@ other two read along x unless given one, so give the three the same when you mix
 `crosshair({ mode: 'nearest' })` draws nothing, and `hoverFocus()` takes the tooltip's `snap` too. One listed beside
 `hover()` is installed once, the first of the two.
 
-The charts from data come with all three. `tooltip: false` takes away the box alone, for a tooltip of your own;
-`dim: false` takes away the dim, and `crosshair: false`, on a line, area or combo chart, the line.
+The charts from data, `mount()` and `<Plot>` come with all three
+([What each way in turns on](/guides/marks-and-plot#what-each-way-in-turns-on)). `tooltip: false` takes away the box
+alone, for a tooltip of your own; `dim: false` takes away the dim, and `crosshair: false` the line, which of the charts
+from data a line, area or combo chart has. [Your own tooltip](/examples/hover-own-tooltip) switches the dim and the line
+beside a card of its own.
+
+`hoverColor` on `barChart`, on the bars of `comboChart` and on `bar()` is a colour for the bar under the pointer, or
+the one the keys chose: one for every series, and in a stack for that member alone. The other bars dim as without it, and
+it shows at `dim: false` too. On a `comboChart` a line within 30 px of the pointer is lit in the bar's place:
+
+```js
+barChart(el, { data: rows, x: 'site', y: 'response', hoverColor: '#d97706' });
+```
 
 `tooltip()` comes in two modes:
 
@@ -102,10 +113,11 @@ crosshair and `onHover` at the point they step to, until the pointer moves again
 
 ### The tooltip as a prop
 
-`mount()` and `<Plot>` take `tooltip` as a prop beside `a11y` and `table`, given the tooltip's options. A `text` or a
-`title` that closes over the data then follows it: a new tip of the same mode is read from then on, the open tooltip
-writes the new text and the chart stays; a tip of the other mode makes the features again, and `undefined` removes
-the tooltip. One tip can serve all three:
+`mount()` and `<Plot>` come with a tooltip that writes what the axes do, and take `tooltip` as a prop beside `a11y` and
+`table`, given the tooltip's options, for a text of your own. A `text` or a `title` that closes over the data then
+follows it: a new tip of the same mode is read from then on, the open tooltip writes the new text and the chart stays; a
+tip of the other mode makes the features again. `false` removes the tooltip, and left out or `undefined` it is the
+chart's own again; on `mountBare()` and `<BarePlot>` there is then none. One tip can serve all three:
 
 ```js
 import { mount } from 'swiftplot/charts';
@@ -123,7 +135,7 @@ const chart = mount(el, { x, y, marks, ...texts(days) });
 chart.update({ marks: newMarks, ...texts(newDays) }); // the same mode: the chart stays, the text follows
 ```
 
-`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and stands in place of the prop's. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip.
+`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and stands in place of the prop's. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip or `false`.
 [React and Vue](/guides/react-and-vue#plot) has the same as props of `<Plot>`.
 
 ## Numbers in a locale
@@ -296,7 +308,8 @@ or any `{ width, height }`. A box larger than they are starts at 0. Measure the 
 it from both callbacks: a resize can change the bounds and leave the point where it is, which `onHover` does not report.
 
 The charts from data and `mount()` take both as callbacks, which `update()` may set or change, and have the same
-`overlay`, which stays, with its children, when a changed feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) is such a chart.
+`overlay`, which stays, with its children, when a changed feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) and
+[Your own tooltip](/examples/hover-own-tooltip) are such charts.
 
 Either callback may set the options that draw the chart without looping: data or marks made anew with equal values report
 nothing. An axis's `to` and `from` must stay the same functions, though. `onLayout` compares them by identity, so an axis

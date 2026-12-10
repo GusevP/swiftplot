@@ -72,10 +72,12 @@ plot(el, {
 `a11y()` without `hover()` or `tooltip()` still announces: the text comes from the options it is given, not from the tooltip.
 See [`a11y()`](/reference/a11y) and [`table()`](/reference/table).
 
-`mount()` and `<Plot>` take them as features in `use` too, but `use` is read once, when the chart is made. As props,
+`mount()` and `<Plot>` have the tooltip and the keyboard on, reading the axes' own text; `tooltip: false` and `a11y: false`
+turn each off. They take all three as features in `use` too, but `use` is read once, when the chart is made. As props,
 `tooltip` and `a11y` take the tooltip's options and `table` the same or `{ tip, label, x }`; a new tip of the same mode is read
-from then on and keeps the chart, while turning one on or off, or a new `label` or `x`, makes the chart again. Give
-`a11y` and `table` in one place, not both, which installs them twice:
+from then on and keeps the chart, while turning one on or off, or a new `label` or `x`, makes the chart again. A
+`tooltip()`, `hover()` or `a11y()` in `use` stands in place of the prop's; give `table` in one place, not both, which
+installs it twice:
 
 ```js
 import { line, time } from 'swiftplot';

@@ -41,12 +41,27 @@ zoomed window and the hidden series, so the switches below need no `key`.
 way no easy chart does, for a mark of your own, or to pass large typed arrays straight in. In Vue the code builds the
 options in `<script setup>`, typed `PlotProps` from `@swiftplot/vue`, and binds them with `v-bind`.
 
+`Plot` animates, dims on hover, shows a tooltip and takes the keyboard, as the easy charts do. A prop replaces each:
+`animate`, `dim`, `tooltip`, `crosshair` and `a11y` take `false`, and `defaults={false}`, `:defaults="false"` in Vue,
+turns off all that is not given. `BarePlot`, from `@swiftplot/react/bare` or `@swiftplot/vue/bare`, has none of them and
+is smaller; [What each way in turns on](/guides/marks-and-plot#what-each-way-in-turns-on) sets the two side by side.
+
+```tsx
+import { BarePlot } from '@swiftplot/react/bare';
+```
+
+```vue
+<script setup>
+import { BarePlot } from '@swiftplot/vue/bare';
+</script>
+```
+
 `use` is read when the chart mounts, as in `plot()`, so to change the features, change the component's `key`. The code
 for the radar below gives `Plot` a key that differs with Legend, so turning the legend off or on mounts a new chart.
 The tooltip, keyboard access and the data table are props as well, `tooltip={tip}`, `a11y={tip}` and
 `table={{ tip, x: 'Date' }}`, given the tooltip's options: a new tip of the same mode is read from then on and keeps
 the chart, so a tooltip whose text closes over the data follows it on a re-render with no `key`
-([Interaction](/guides/interaction#the-tooltip-as-a-prop)). Give the tooltip there or in `use`, not both.
+([Interaction](/guides/interaction#the-tooltip-as-a-prop)). A `tooltip()` or a `hover()` in `use` stands in place of the prop.
 
 ```tsx
 const tip = useMemo(
@@ -211,7 +226,8 @@ Vue from a function ref, which runs again on each update.
   inline, with state set from `onLayout`, they would loop. State set from `onHover` does not loop, also with data made anew
   with equal values.
 
-[Your own markers and tooltip](/examples/overlay-tooltip) is a full example in each framework.
+[Your own markers and tooltip](/examples/overlay-tooltip) and [Your own tooltip](/examples/hover-own-tooltip) are full
+examples in each framework.
 
 ## Size
 
