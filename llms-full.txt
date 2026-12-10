@@ -192,18 +192,24 @@ const chart = scatterChart(el, { data: rows, x: 'price', y: 'rating', tooltip: f
 const tip = chart.overlay.appendChild(document.createElement('div'));
 tip.style.cssText = 'position:absolute;left:0;top:0;width:max-content';
 let room = { width: 0, height: 0 };
+let hit: Hover['hit'] | undefined; // the type Hover and place are imported from 'swiftplot'
+// beside the point and inside the chart, as the built-in tooltip
+const placeTip = () => {
+  tip.hidden = !hit;
+  if (!hit) return;
+  const { left, top } = place(hit.px, hit.py, tip.offsetWidth, tip.offsetHeight, room);
+  tip.style.translate = `${left}px ${top}px`;
+};
 chart.update({
   onLayout: ({ width, height, xPx, yPx }) => {
     room = { width, height };
+    placeTip(); // a resize can change the bounds and leave the point, which onHover does not report
     /* place markers at xPx?.(x), yPx?.(y) */
   },
   onHover: hover => {
-    tip.hidden = !hover?.hit;
-    if (!hover?.hit) return;
-    tip.textContent = String(hover.hit.y);
-    // beside the point and inside the chart, as the built-in tooltip; place is imported from 'swiftplot'
-    const { left, top } = place(hover.hit.px, hover.hit.py, tip.offsetWidth, tip.offsetHeight, room);
-    tip.style.translate = `${left}px ${top}px`;
+    hit = hover?.hit;
+    if (hit) tip.textContent = String(hit.y);
+    placeTip();
   },
 });
 ```
@@ -723,8 +729,8 @@ export function Requests({ rows }: { rows: Row[] }) {
   chart's props plus `className`, `style`, `id`, `onError` and `children`.
 - `children` is a function `(layout, hover) => nodes`, rendered over the chart with the layout it has taken:
   `{(layout, hover) => hover?.hit && <div style={{ position: 'absolute', left: hover.hit.px, top: hover.hit.py }}>…</div>}`.
-  To keep such a card inside the chart, render a component whose `useLayoutEffect`, with no dependencies, measures it and
-  sets its `translate` from `place(px, py, w, h, layout)`.
+  To keep such a card inside the chart, set its `left` and `top` to 0 and render it in a component whose
+  `useLayoutEffect`, with no dependencies, measures it and sets its `translate` from `place(px, py, w, h, layout)`.
   While an update fails the last good function stays.
 - Field names are type-checked against `data` in JSX.
 - With no height from `height`, `style` or CSS, the chart fills a parent that has a height, else is
@@ -813,8 +819,9 @@ const failed = ref<unknown>();
 - **Keep data in a `shallowRef` and replace the array** (`rows.value = next`). Pushing into it is not
   noticed unless `dataVersion` changes.
 - The default slot, `v-slot="{ layout, hover }"`, is rendered over the chart with the layout it has taken. While an update
-  fails, a slot whose hover or layout changed is hidden. To keep a card in it inside the chart, set the card's `translate`
-  from `place(px, py, w, h, layout)` in a function ref, `:ref="card => …"`, which runs again on each update.
+  fails, a slot whose hover or layout changed is hidden. To keep a card in it inside the chart, set the card's
+  `left` and `top` to 0 and its `translate` from `place(px, py, w, h, layout)` in a function ref, `:ref="card => …"`,
+  which runs again on each update.
 - `class`, `style` and `id` go to the chart's `div`.
 - A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from, and
   `chart.value.refresh()` reads the chart's styles again; call it from a `watch` with `flush: 'post'`.

@@ -260,6 +260,14 @@ tip.style.width = 'max-content';
 marker.textContent = 'Target';
 
 let room = { width: 0, height: 0 };
+let hit;
+
+const placeTip = () => {
+  tip.hidden = !hit;
+  if (!hit) return;
+  const { left, top } = place(hit.px, hit.py, tip.offsetWidth, tip.offsetHeight, room);
+  tip.style.translate = `${left}px ${top}px`;
+};
 
 const chart = plot(el, {
   ...options,
@@ -267,17 +275,15 @@ const chart = plot(el, {
     ...(options.use ?? []),
     onLayout(({ width, height, xPx, yPx }) => {
       room = { width, height };
+      placeTip();
       if (!xPx || !yPx) return;
       marker.style.left = `${xPx(20)}px`;
       marker.style.top = `${yPx(50)}px`;
     }),
     onHover(hover => {
-      const hit = hover?.hit;
-      tip.hidden = !hit;
-      if (!hit) return;
-      tip.textContent = `${hit.x}, ${hit.y}`;
-      const { left, top } = place(hit.px, hit.py, tip.offsetWidth, tip.offsetHeight, room);
-      tip.style.translate = `${left}px ${top}px`;
+      hit = hover?.hit;
+      if (hit) tip.textContent = `${hit.x}, ${hit.y}`;
+      placeTip();
     }),
   ],
 });
@@ -286,7 +292,8 @@ chart.overlay.append(marker, tip);
 
 `place(px, py, w, h, bounds)` is the rule the built-in tooltip stands by: a box of that size goes 12 px right of the point
 and below it, left of it in the right half of the chart and above it in the lower half, and stays inside `bounds`, the layout
-or any `{ width, height }`. A box larger than they are starts at 0. Measure the box once its content is set.
+or any `{ width, height }`. A box larger than they are starts at 0. Measure the box once its content is set, and place
+it from both callbacks: a resize can change the bounds and leave the point where it is, which `onHover` does not report.
 
 The charts from data and `mount()` take both as callbacks, which `update()` may set or change, and have the same
 `overlay`, which stays, with its children, when a changed feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) is such a chart.
