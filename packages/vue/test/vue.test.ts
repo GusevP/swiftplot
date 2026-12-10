@@ -265,6 +265,39 @@ test('a bare zoom attribute zooms the real chart and an absent tooltip still sho
   expect(shown()).toBe(true);
 });
 
+test('crosshair reaches LineChart, AreaChart and ComboChart, absent or bare draws the line, and :tooltip="false" keeps it and the dim', async () => {
+  const data = rows(() => 0.5).map(r => ({ ...r, b: 0.2 }));
+  const given = ref<Record<string, unknown>>({ tooltip: false });
+  const box = {
+    data,
+    x: 'x',
+    width: 100,
+    height: 100,
+    legend: false,
+    ...look,
+    colors: ['#ff0000', '#0000ff'],
+  };
+  const charts = [
+    mount(LineChart, () => ({ ...box, y: ['a', 'b'], ...given.value })),
+    mount(AreaChart, () => ({ ...box, y: ['a', 'b'], ...given.value })),
+    mount(ComboChart, () => ({ ...box, lines: ['a', 'b'], ...given.value })),
+  ];
+  const lines = () =>
+    charts.map(c => [...c.el.querySelectorAll('div')].some(d => d.style.borderLeftStyle === 'dashed'));
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  const rest = urls();
+  for (const c of charts) hover(c.el, 50, 50);
+  expect(urls().map((u, i) => u !== rest[i])).toEqual([true, true, true]);
+  expect(lines()).toEqual([true, true, true]);
+  given.value = { crosshair: false };
+  await nextTick();
+  expect(lines()).toEqual([false, false, false]);
+  given.value = { crosshair: '' };
+  await nextTick();
+  expect(lines()).toEqual([true, true, true]);
+  for (const c of charts) expect(c.el.querySelector('[crosshair]')).toBeNull();
+});
+
 test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges with no text, and an object adds the dot', () => {
   const words = (el: HTMLElement) =>
     [...el.querySelectorAll('div')].filter(d => !d.children.length && !d.hidden && d.textContent);

@@ -148,6 +148,11 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} points />,
     // @ts-expect-error points take a glyph of a dot
     <LineChart data={rows} points={{ shape: 'tick' }} />,
+    <LineChart data={rows} crosshair={false} />,
+    <AreaChart data={rows} crosshair />,
+    <ComboChart data={rows} x="date" lines="api" crosshair={false} />,
+    // @ts-expect-error bars take no crosshair
+    <BarChart data={rows} x="date" y="api" crosshair={false} />,
     <LineChart data={rows} lineWidth={2} />,
     <ComboChart data={rows} x="date" lines="api" lineWidth={0} />,
     <ComboChart data={rows} x="date" lines="api" curve="smooth" join />,

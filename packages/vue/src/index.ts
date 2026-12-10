@@ -119,6 +119,7 @@ const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>, () => ({
   ...xy,
   follow: bool,
+  crosshair: bool,
   curve: null,
   fill: flag,
   errorBars: null,
@@ -136,6 +137,7 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
   follow: bool,
+  crosshair: bool,
   curve: null,
   join: bool,
   stack: bool,
@@ -250,6 +252,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   bars: null,
   y2Lines: null,
   y2Bars: null,
+  crosshair: bool,
   curve: null,
   join: bool,
   stack: bool,

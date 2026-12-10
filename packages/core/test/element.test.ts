@@ -1088,6 +1088,28 @@ test("the element's crosshair stands at the pointer, down its plot", () => {
   expect(height).toBe(300 - m.top - m.bottom);
 });
 
+test('the element passes crosshair and tooltip, and a spec without them puts both back', () => {
+  define({ line: lineChart });
+  const el = element();
+  const shown = () => {
+    sendUnder(el, 'pointermove', 150, 140);
+    const all = [...el.shadowRoot!.querySelectorAll('div')];
+    const on = (found?: HTMLElement) => !!found && found.style.display !== 'none';
+    return [
+      on(all.find(d => d.style.borderLeftStyle === 'dashed')),
+      on(all.find(d => d.style.zIndex === '100')),
+    ];
+  };
+  el.spec = line({ crosshair: false });
+  expect(shown()).toEqual([false, true]);
+  el.spec = line({ tooltip: false });
+  const rest = drawn(el);
+  expect(shown()).toEqual([true, false]);
+  expect(drawn(el)).not.toBe(rest);
+  el.spec = line();
+  expect(shown()).toEqual([true, true]);
+});
+
 test('the element eases the dim of a focus, as the chart function does', () => {
   vi.useFakeTimers({
     toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],

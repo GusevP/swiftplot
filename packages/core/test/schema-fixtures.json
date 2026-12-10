@@ -1352,6 +1352,7 @@
         "x": "x",
         "y2Lines": "a",
         "bars": "b",
+        "crosshair": false,
         "curve": "smooth",
         "join": true
       }
@@ -1464,6 +1465,20 @@
         "compare": {
           "label": "Before"
         }
+      }
+    },
+    "crosshair on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "crosshair": false
+      }
+    },
+    "crosshair that is not a boolean": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "crosshair": "x"
       }
     },
     "hit on an area": {

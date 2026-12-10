@@ -1038,6 +1038,10 @@
             }
           ]
         },
+        "crosshair": {
+          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "type": "boolean"
+        },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",
           "enum": ["linear", "step", "smooth"]
@@ -2653,6 +2657,10 @@
               "additionalProperties": false
             }
           ]
+        },
+        "crosshair": {
+          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "type": "boolean"
         },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",
@@ -10686,6 +10694,10 @@
               "type": "string"
             }
           ]
+        },
+        "crosshair": {
+          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "type": "boolean"
         },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",

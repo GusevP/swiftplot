@@ -87,6 +87,11 @@ const hosts = [
   <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
   <AreaChart :data="rows" x="date" y="api" stack points />
   <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
+  <LineChart :data="rows" x="date" y="api" :crosshair="false" />
+  <AreaChart :data="rows" x="date" y="api" crosshair />
+  <ComboChart :data="rows" x="date" lines="api" :crosshair="false" />
+  <!-- @vue-expect-error bars take no crosshair -->
+  <BarChart :data="rows" x="date" y="api" :crosshair="false" />
   <LineChart :data="rows" x="date" y="api" :line-width="2" />
   <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
   <ComboChart :data="rows" x="date" lines="api" curve="smooth" join />

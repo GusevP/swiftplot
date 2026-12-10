@@ -37,6 +37,7 @@ import type {
   BoxPlotProps,
   CandlestickProps,
   ComboProps,
+  Crosshair,
   Following,
   FunnelProps,
   HeatmapProps,
@@ -62,6 +63,8 @@ export const defined = <T extends object>(o: T) =>
 export const on = <T extends object>(v: boolean | T | undefined): T | false =>
   v === true ? ({} as T) : v || false;
 
+const dimOf = (p: Base) => (p.dim === false ? 1 : (p.dim ?? 0.3));
+
 export const sizeOf = (p: Base) =>
   defined({
     width: p.width,
@@ -69,11 +72,14 @@ export const sizeOf = (p: Base) =>
     margin: p.margin,
     description: p.description,
     locale: p.locale,
-    dim: p.dim === false ? 1 : (p.dim ?? 0.3),
+    dim: dimOf(p),
   });
 
-export const featuresOf = (p: Base & Pick<Axes, 'zoom'> & Following, listed: number) => ({
+export const featuresOf = (p: Base & Pick<Axes, 'zoom'> & Following & Crosshair, listed: number) => ({
   tooltip: p.tooltip !== false,
+  // Even where nothing is dimmed, a tooltip's focus clears the rows `selected` while it shows.
+  focus: p.tooltip !== false || dimOf(p) < 1,
+  crosshair: p.crosshair !== false,
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
@@ -105,16 +111,22 @@ export const install = (
   f: ReturnType<typeof featuresOf>,
   tip: Grouped,
   order?: () => readonly string[] | undefined,
-): Feature[] =>
-  [
-    f.tooltip && preset(hoverFocus(tip), grouped(tip), crosshair(tip)),
+): Feature[] => {
+  const hovers = [
+    f.focus && hoverFocus(tip),
+    f.tooltip && grouped(tip),
+    f.crosshair && crosshair(tip),
+  ].filter(x => !!x);
+  return [
+    hovers.length > 0 && preset(...hovers),
     f.a11y && accessible(tip),
     f.table && tabled(tip),
     f.legend && listedIn(legend(f.legend), order),
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
     f.animate && animate(f.animate),
-  ].filter((x): x is Feature => !!x);
+  ].filter(x => !!x);
+};
 
 const blank = (text: string, backdrop: boolean): Built => ({
   type: 'empty',

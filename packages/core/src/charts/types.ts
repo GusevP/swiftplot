@@ -347,6 +347,10 @@ type Dashed = {
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
 };
+export type Crosshair = {
+  /** A dashed line down the plot at the pointer's x, with the tooltip or without it. @default true */
+  crosshair?: boolean;
+};
 type Sparkline = {
   /** A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer. @default false */
   sparkline?: boolean | { last?: boolean };
@@ -391,6 +395,7 @@ export type LineProps<D> = Props<D> &
   Following &
   ScaledAxes &
   Overlays &
+  Crosshair &
   Curve &
   Dashed &
   LineHit &
@@ -408,6 +413,7 @@ export type LineProps<D> = Props<D> &
 export type AreaProps<D> = Props<D> &
   Following &
   Overlays &
+  Crosshair &
   Curve &
   Points &
   Sparkline & {
@@ -816,6 +822,7 @@ type ComboBase = Axes &
   ScaledAxes &
   Overlays &
   Base &
+  Crosshair &
   Curve &
   Dashed &
   LineHit &

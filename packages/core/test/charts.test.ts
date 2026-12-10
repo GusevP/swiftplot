@@ -11799,13 +11799,164 @@ test.each([
   ['an area', { mark: areaChart, props: {}, lines: ['50px'] }],
   ['a standing bar', { mark: barChart, props: {}, lines: [] }],
   ['a lying bar', { mark: barChart, props: { horizontal: true }, lines: [] }],
-  ['a line with no tooltip', { mark: lineChart, props: { tooltip: false }, lines: [] }],
-] as const)('%s chart draws the crosshair where its tooltip is in mode x', (_, { mark, props, lines }) => {
+  ['a line with no tooltip', { mark: lineChart, props: { tooltip: false }, lines: ['50px'] }],
+  ['a bar with no tooltip', { mark: barChart, props: { tooltip: false }, lines: [] }],
+] as const)(
+  "%s chart draws the crosshair where its kind's tooltip is in mode x",
+  (_, { mark, props, lines }) => {
+    const el = host();
+    mark(el, { data: [1, 2, 3], ...BOX, xAxis: false, yAxis: false, ...props } as never);
+    hover(el, 50, 50);
+    const shown = crossesOf(el).filter(d => d.style.display !== 'none');
+    expect(shown.map(d => d.style.left)).toEqual(lines);
+  },
+);
+
+const linesShown = (el: HTMLElement) => crossesOf(el).filter(d => d.style.display !== 'none').length;
+
+/** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
+const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([name, chart, given]) => {
+  const several: Record<string, object> = {
+    comboChart: { lines: 'b' },
+    radarChart: { data: ['a', 'b', 'c'].map((f, i) => ({ f, y: i + 1, z: 4 - i })), y: ['y', 'z'] },
+    boxPlotChart: { data: ['a', 'a', 'b', 'b'].map((g, i) => ({ g, v: i })) },
+    candlestickChart: { data: [0, 1].map(t => ({ t, o: 1, h: 3, l: 0, c: 2 })) },
+    sankeyChart: { data: ['a', 'b'].map(s => ({ source: s, target: s + s, value: 1 })) },
+  };
+  const drawnOf = { ...given, ...several[name] };
+  const along = ['lineChart', 'areaChart', 'comboChart'].includes(name);
+  return name === 'mount' ? [] : [[name, chart as unknown as Loose, drawnOf, along]];
+});
+
+test.each(HOVER_KINDS)(
+  '%s dims and draws its crosshair the same without its tooltip',
+  (_, chart, given, along) => {
+    const made = (props: object) => {
+      const el = host();
+      chart(el, { width: 300, height: 200, animate: false, ...given, ...props });
+      return el;
+    };
+    const lit = made({});
+    const rest = drawn(lit);
+    const spots = Array.from({ length: 19 * 29 }, (_, i) => [
+      (i % 29) * 10 + 10,
+      Math.floor(i / 29) * 10 + 10,
+    ]);
+    const at = spots.find(([x, y]) => (hover(lit, x!, y!), drawn(lit) !== rest)) as [number, number];
+    expect(at).toBeDefined();
+    const dimmed = drawn(lit);
+    const seen = (props: object) => {
+      const el = made(props);
+      hover(el, ...at);
+      const now = drawn(el);
+      return [now === dimmed ? 'dimmed' : now === rest ? 'rest' : 'other', linesShown(el)];
+    };
+    const line = along ? 1 : 0;
+    expect(seen({})).toEqual(['dimmed', line]);
+    for (const more of [{ tooltip: true }, { tooltip: false }, { tooltip: false, onHover() {} }]) {
+      expect(seen(more)).toEqual(['dimmed', line]);
+      expect(seen({ ...more, crosshair: false })).toEqual(['dimmed', 0]);
+      for (const dim of [false, 1]) expect(seen({ ...more, dim })).toEqual(['rest', line]);
+      expect(seen({ ...more, dim: false, crosshair: false })).toEqual(['rest', 0]);
+    }
+    const bare = made({ tooltip: false });
+    hover(bare, ...at);
+    expect(tipRows(bare)).toBeUndefined();
+    bare.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave'));
+    expect([drawn(bare) === rest, linesShown(bare)]).toEqual([true, 0]);
+  },
+);
+
+const CROSSED = [1, 2, 3].map(n => ({ n, a: n, b: 4 - n }));
+
+test('an easy chart whose tooltip is turned off and on again keeps one focus and one line', () => {
   const el = host();
-  mark(el, { data: [1, 2, 3], ...BOX, xAxis: false, yAxis: false, ...props } as never);
-  hover(el, 50, 50);
-  const shown = crossesOf(el).filter(d => d.style.display !== 'none');
-  expect(shown.map(d => d.style.left)).toEqual(lines);
+  const c = lineChart(el, { ...BOX, data: CROSSED, x: 'n' });
+  const seen = () => {
+    const focus = vi.spyOn(internalsOf(c), 'focus');
+    hover(el, 50, 50);
+    return [focus.mock.calls.length, crossesOf(el).length, linesShown(el), !!tipRows(el)];
+  };
+  expect(seen()).toEqual([1, 1, 1, true]);
+  c.update({ tooltip: false });
+  expect(seen()).toEqual([1, 1, 1, false]);
+  c.update({ tooltip: true });
+  expect(seen()).toEqual([1, 1, 1, true]);
+  c.update({ crosshair: false });
+  expect(seen()).toEqual([1, 0, 0, true]);
+  c.update({ crosshair: undefined });
+  expect(seen()).toEqual([1, 1, 1, true]);
+});
+
+test('an easy chart without its tooltip dims or not as update() of dim says, and one with it keeps its chart', () => {
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: CROSSED, x: 'n', tooltip: false, crosshair: false, dim: false });
+  const dims = () => {
+    el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave'));
+    const rest = drawn(el);
+    hover(el, 50, 50);
+    return drawn(el) !== rest;
+  };
+  expect(dims()).toBe(false);
+  for (const [dim, on] of [
+    [0, true],
+    [1, false],
+    [0.5, true],
+    [false, false],
+    [undefined, true],
+  ] as const) {
+    c.update({ dim });
+    expect([dim, dims()]).toEqual([dim, on]);
+  }
+  c.update({ tooltip: true });
+  const { chart } = c;
+  c.update({ dim: false });
+  expect([dims(), c.chart === chart]).toEqual([false, true]);
+});
+
+test('dim: false: a hover clears the rows selected under a tooltip, and leaves them with none', () => {
+  for (const tooltip of [true, false]) {
+    const el = host();
+    const data = { ...BOX, data: [1, 2, 3], dim: false, tooltip } as const;
+    barChart(el, { ...data, selected: [{ id: 'value', rows: [0] }] });
+    const rest = drawn(el);
+    hover(el, 50, 80);
+    expect(drawn(el) === rest).toBe(!tooltip);
+  }
+});
+
+test('an easy chart without its tooltip pins its line under a tap and moves it with the keys', () => {
+  const el = host();
+  lineChart(el, { ...A11Y_BOX, data: CROSSED, x: 'n', tooltip: false });
+  tap(el, 50, 50);
+  expect(linesShown(el)).toBe(1);
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  expect(linesShown(el)).toBe(0);
+  press(el);
+  const left = crossesOf(el)[0]!.style.left;
+  expect(linesShown(el)).toBe(1);
+  press(el);
+  expect(crossesOf(el)[0]!.style.left).not.toBe(left);
+});
+
+test('an easy chart with no data takes a hover without its tooltip', () => {
+  for (const chart of [lineChart, areaChart, comboChart] as unknown as Loose[]) {
+    const el = host();
+    chart(el, { ...BOX, data: null, tooltip: false });
+    const rest = drawn(el);
+    hover(el, 50, 50);
+    expect(drawn(el)).toBe(rest);
+  }
+});
+
+test('types: line, area and combo charts take crosshair', () => {
+  lineChart.spec({ data: [1], crosshair: false });
+  areaChart.spec({ data: [1], crosshair: false });
+  comboChart.spec({ data: CROSSED, lines: 'a', crosshair: true });
+  // @ts-expect-error bars take no crosshair
+  barChart.spec({ data: [1], crosshair: false });
+  // @ts-expect-error a scatter takes no crosshair
+  scatterChart.spec({ data: [1], crosshair: false });
 });
 
 test("mount() puts an app's legend before the tooltip: an entry pointed at focuses its series and hides the tip, which the plot brings back", () => {

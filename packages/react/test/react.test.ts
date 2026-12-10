@@ -297,6 +297,29 @@ test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them 
   expect(themeIn(plot().el)).toBe(light);
 });
 
+test('crosshair reaches the chart as a LineChart prop, and tooltip={false} keeps the line and the dim', () => {
+  const data = rows(() => 0.5).map(r => ({ ...r, b: 0.2 }));
+  const node = (props: object) =>
+    h(LineChart<typeof data>, {
+      data,
+      width: 100,
+      height: 100,
+      ...look,
+      colors: ['#ff0000', '#0000ff'],
+      ...props,
+    });
+  const r = mount(node({ tooltip: false }));
+  const line = () => [...r.el.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed');
+  const rest = canvasOf(r.el).toDataURL();
+  act(() => void hover(r.el, 50, 50));
+  expect(line()!.style.display).toBe('');
+  expect(canvasOf(r.el).toDataURL()).not.toBe(rest);
+  r.rerender(node({ tooltip: false, crosshair: false }));
+  expect(line()).toBeUndefined();
+  r.rerender(node({}));
+  expect(line()).toBeDefined();
+});
+
 test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', () => {
   const group = (el: HTMLElement) => el.querySelector('[role=group]');
   const line = (on?: boolean) =>

@@ -28,6 +28,7 @@ series line area bar scatter
 rules line area bar scatter combo
 zones line area bar scatter combo
 brush line area bar scatter combo
+crosshair line area combo
 curve line area combo
 join line area combo
 dash line combo
