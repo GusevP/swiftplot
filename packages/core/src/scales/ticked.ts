@@ -70,7 +70,7 @@ function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
     const taken = given && (hi - lo) / given < 990 ? given : 0;
     unit = taken || 1;
     const auto = tickWhole || most ? whole(niceStep(hi - lo, most ? most + 1 : 10)) : 0;
-    const step = taken || auto;
+    const step = taken || (most && auto === 0 ? Number.MIN_VALUE : auto);
     return (kept = Number.isFinite(step) ? step : 0);
   };
   const cut = (fix: (lo: number, hi: number) => number) => {
@@ -84,9 +84,18 @@ function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
     const next = (Math.ceil(s.lo / kept - 1e-9) + 1000) * kept;
     return s.ticks.length > n || (Number.isFinite(next) && next <= s.hi + kept * 1e-9);
   };
+  const coarser = () => {
+    for (let e = Math.floor(Math.log10(kept / unit)); e < 309; e++)
+      for (const k of [1, 2, 5]) {
+        const step = unit * k * 10 ** e;
+        // Near the smallest number 1.01 of a step is the step itself.
+        if (step > kept * 1.01) return step;
+      }
+    return Infinity;
+  };
   // Counted once the ends are rounded. Across zero a step that spans both sides still leaves three ticks.
   while (most && kept && over(most) && kept * (1 + 1e-9) < Math.max(Math.abs(s.lo), Math.abs(s.hi))) {
-    const next = unit * niceStep((kept / unit) * 1.01, 1);
+    const next = coarser();
     if (!Number.isFinite(next)) break;
     kept = next;
     s = cut(() => kept);

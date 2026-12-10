@@ -24094,6 +24094,38 @@ test('ticked() with maxTicks near the largest number keeps finite ends and ticks
   });
 });
 
+test('ticked() with maxTicks ends on finite ticks within it at every size a number has, the smallest too', () => {
+  const at = (n: number, domain: Axis['domain'], of: Span) => counted({ maxTicks: n }, domain, of);
+  expect(at(2, 'nice', [0, 6e-323])).toEqual({ ends: [0, 1e-322], ticks: [0, 1e-322] });
+  expect(at(2, 'nice', [1e-322, 1.3e-322])).toEqual({ ends: [1e-322, 1.5e-322], ticks: [1e-322, 1.5e-322] });
+  expect(at(3, 'nice', [0, 1.5e-323])).toEqual({ ends: [0, 2e-323], ticks: [0, 1e-323, 2e-323] });
+  expect(at(2, [0, 6e-323], [0, 1])).toEqual({ ends: [0, 6e-323], ticks: [0, 5e-323] });
+  for (const size of [5e-324, 1e-323, 1.5e-323, 1e-322, 1e-320, 1e-308, 1e-300, 1e-9, 1, 1e15, 1e300, 1e307])
+    for (const n of [2, 3, 5, 989, 1000])
+      for (const by of [{}, { integer: true }, { step: size }, { step: size, integer: true }])
+        for (const [a, b] of [
+          [0, 1],
+          [0, 12],
+          [1, 4],
+          [-1, 2],
+          [-12, 0],
+          [0.5, 1000],
+        ] as Span[]) {
+          const of: Span = [a * size, b * size];
+          if (!Number.isFinite(of[1] - of[0])) continue;
+          const { ends, ticks } = counted({ ...by, maxTicks: n }, 'nice', of);
+          const name = `${n} ${JSON.stringify(by)}: ${of.join()}`;
+          const across = n === 2 && ends[0]! < 0 && ends[1]! > 0;
+          expect(ticks.length, name).toBeLessThanOrEqual(across ? 3 : n);
+          expect([...ends, ...ticks].every(Number.isFinite), name).toBe(true);
+          expect(
+            ticks.every((t, i) => !i || t > ticks[i - 1]!),
+            name,
+          ).toBe(true);
+          expect(ends[0]! <= of[0] && ends[1]! >= of[1], name).toBe(true);
+        }
+});
+
 test('ticked() with integer and maxTicks goes on y2 with sharedZero and under zoom, and update() changes each', () => {
   const marks = [level([0, 175]), second([0, 3], { curve: 'linear' })];
   const { chart, layout } = laidOut({
