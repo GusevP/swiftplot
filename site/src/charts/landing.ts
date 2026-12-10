@@ -15,6 +15,7 @@ import {
   fromTree,
   funnel,
   heatmap,
+  hover,
   legend,
   light,
   line,
@@ -211,7 +212,7 @@ export function million(el: HTMLElement, count: HTMLElement, sizes: readonly HTM
   const chart = draw(el, build, {
     x: { domain: 'data', label: 'Step', format: whole },
     y: { domain: 'nice', label: 'Value', fit: 'window' },
-    use: [zoom({ wheel: 'plain' }), tooltip({ mode: 'x', title: whole, value: v => v.toFixed(2) })],
+    use: [zoom({ wheel: 'plain' }), hover({ mode: 'x', title: whole, value: v => v.toFixed(2) })],
   });
   for (const button of sizes)
     button.addEventListener('click', () => {

@@ -21,6 +21,7 @@ import {
   cumulate,
   box,
   candlestick,
+  crosshair,
   dots,
   errorBars,
   fiveNumbers,
@@ -29,6 +30,7 @@ import {
   fromTree,
   funnel,
   heatmap,
+  hover as hoverOf,
   hoverFocus,
   legend,
   light,
@@ -78,6 +80,7 @@ import type {
   Mark,
   Options,
   Smooth,
+  TooltipOptions,
 } from '../src/index.js';
 import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
@@ -88,6 +91,7 @@ import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
+import { kindsOf } from '../src/features/kinds.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
 import { histogramChart, mount, scatterChart, type PlotOptions } from '../src/charts/index.js';
@@ -1795,7 +1799,7 @@ test('the tooltip follows the pointer when an update moves the chart under it', 
   const chart = plot(el, {
     ...frame,
     marks: [flat(0.5)],
-    use: [tooltip({ mode: 'x', title: String, value: String })],
+    use: [hoverOf({ mode: 'x', title: String, value: String })],
   });
   const root = hover(el, 70, 50);
   const cross = [...root.querySelectorAll('div')].find(e => e.style.borderLeftStyle === 'dashed')!;
@@ -12288,7 +12292,8 @@ const twoLines = () => [
   line({ x: [0, 10], y: [0.25, 0.25], color: RED, width: 4, label: 'aa', group: 'aa' }),
   line({ x: [0, 10], y: [0.75, 0.75], color: RED, width: 4, label: 'bb', group: 'bb' }),
 ];
-const xTip = () => tooltip({ mode: 'x', title: x => `x=${x.toFixed(0)}`, value: y => y.toFixed(2) });
+const X_TIP: TooltipOptions = { mode: 'x', title: x => `x=${x.toFixed(0)}`, value: y => y.toFixed(2) };
+const xTip = () => tooltip(X_TIP);
 const leave = (el: HTMLElement) =>
   el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
 
@@ -12328,7 +12333,7 @@ test('update({ pointer }) shows the x tooltip there, focusing a series only with
     ...frame,
     dim: 0.3,
     marks: twoLines(),
-    use: [hoverFocus(), xTip(), grab(c => (internals = c))],
+    use: [hoverOf(X_TIP), grab(c => (internals = c))],
   });
   const root = el.firstElementChild as HTMLElement;
   const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
@@ -12396,7 +12401,11 @@ test('two charts that pass each other their pointer both show it, and each callb
       plot(el, {
         ...frame,
         marks: twoLines(),
-        use: [onPointerChangeOf(p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p }))), xTip()],
+        use: [
+          onPointerChangeOf(p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p }))),
+          xTip(),
+          crosshair(),
+        ],
       }),
     );
   }
@@ -12419,7 +12428,7 @@ test('a chart passed a pointer whose y is outside its y range still shows the cr
     ...frame,
     dim: 0.3,
     marks: twoLines(),
-    use: [hoverFocus(), xTip(), grab(c => (internals = c))],
+    use: [hoverOf(X_TIP), grab(c => (internals = c))],
   });
   plot(a, {
     ...frame,
@@ -12453,7 +12462,11 @@ test("the app's pointer moved after the mouse went onto a legend entry leaves th
 
 test("a finger lifted from a legend entry that does not toggle shows the app's pointer again", () => {
   const el = host();
-  const chart = plot(el, { ...frame, marks: twoLines(), use: [legend({ toggle: false }), xTip()] });
+  const chart = plot(el, {
+    ...frame,
+    marks: twoLines(),
+    use: [legend({ toggle: false }), xTip(), crosshair()],
+  });
   const root = el.firstElementChild as HTMLElement;
   chart.update({ pointer: { x: 3 } });
   touch(entriesOf(el)[0]!);
@@ -14579,7 +14592,7 @@ test("a custom mark's sample on a linear axis shows its own value", () => {
 
 test('a pointer given at creation shows its tooltip on a chart of fixed size, before any update', () => {
   const el = host();
-  plot(el, { ...frame, marks: twoLines(), pointer: { x: 3 }, use: [xTip()] });
+  plot(el, { ...frame, marks: twoLines(), pointer: { x: 3 }, use: [xTip(), crosshair()] });
   expect((el.firstElementChild as HTMLElement).innerText).toContain('x=3');
   expect(crossOf(el).style.display).toBe('');
 });
@@ -18455,7 +18468,7 @@ const keyedChart = (options: Partial<Options> = {}) => {
     ...frame,
     dim: 0.3,
     marks: keyedLines(),
-    use: [onHoverOf(onHover), hoverFocus(), tooltip(xText), a11y(xText), grab(c => (internals = c))],
+    use: [onHoverOf(onHover), hoverOf(xText), a11y(xText), grab(c => (internals = c))],
     ...options,
   });
   const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
@@ -19492,12 +19505,13 @@ test('the tooltip, the crosshair, the a11y ring, an open table and the overlay c
     ...frame,
     width: 200,
     marks: [line({ x: [0, 10], y: [0.2, 0.8], color: RED, width: 2, label: 'a' })],
-    use: [tooltip(text), a11y(text), table(text)],
+    use: [hoverOf(text), a11y(text), table(text)],
   });
   const before = (await decode(await toBlob(chart, { scale: 1 }))).all;
 
   hover(el, 100, 50);
   expect(tipOf(el)()).toBe(true);
+  expect(crossOf(el).style.display).toBe('');
   expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
 
   const group = groupOf(el);
@@ -24193,6 +24207,156 @@ test.each([false, true])(
     expect(alphas()).toEqual(FIRST);
   },
 );
+
+const crossesOf = (el: HTMLElement) =>
+  [...el.firstElementChild!.children].filter(
+    e => (e as HTMLElement).style.borderLeftStyle === 'dashed',
+  ) as HTMLElement[];
+/** Where each crosshair shown is, in CSS pixels from the chart's left. */
+const linesAt = (el: HTMLElement) =>
+  crossesOf(el)
+    .filter(e => e.style.display !== 'none')
+    .map(e => e.style.left);
+
+test('crosshair() with onHover and no tooltip follows the pointer and a key press, and hides on a leave and a drag', async () => {
+  const el = host();
+  const onHover = vi.fn();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    marks: twoLines(),
+    use: [onHoverOf(onHover), crosshair(), zoom(), a11y(xText), grab(c => (internals = c))],
+  });
+  hover(el, 33.5, 50);
+  expect(linesAt(el)).toEqual(['33.5px']);
+  expect(onHover.mock.lastCall![0]).toMatchObject({ px: 33.5, py: 50 });
+  hover(el, 70, 50);
+  expect(linesAt(el)).toEqual(['70px']);
+  leave(el);
+  expect(linesAt(el)).toEqual([]);
+
+  hover(el, 50, 50);
+  press(el, 'pointerdown', 50, 50);
+  press(el, 'pointermove', 70, 50);
+  expect(internals.drag.active).toBe(true);
+  expect(linesAt(el)).toEqual([]);
+  release(el, 70, 50);
+  await new Promise(r => setTimeout(r, 0));
+  leave(el);
+  chart.update({ view: {} });
+
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(linesAt(el)).toEqual(['0px']);
+  await keys('{ArrowRight}');
+  expect(linesAt(el)).toEqual(['100px']);
+  await keys('{Escape}');
+  expect(linesAt(el)).toEqual([]);
+});
+
+test('crosshair() hides during a brush drag and comes back after it', async () => {
+  const el = host();
+  plot(el, { ...frame, marks: twoLines(), use: [crosshair(), brush({ onSelect() {} })] });
+  hover(el, 20, 50);
+  press(el, 'pointerdown', 20, 50);
+  press(el, 'pointermove', 60, 50);
+  expect(linesAt(el)).toEqual([]);
+  release(el, 60, 50);
+  await new Promise(r => setTimeout(r, 0));
+  hover(el, 40, 50);
+  expect(linesAt(el)).toEqual(['40px']);
+});
+
+test('crosshair() spans the plot between its margins, at its edges too, in the colour the theme has now, and is gone with the chart', () => {
+  const el = host();
+  const margin = { top: 5, right: 20, bottom: 15, left: 10 };
+  const chart = plot(el, { ...frame, margin, marks: twoLines(), use: [crosshair()] });
+  const shown: [number, number, string[]][] = [
+    [10, 50, ['10px']],
+    [9.5, 50, []],
+    [80, 50, ['80px']],
+    [80.5, 50, []],
+    [50, 5, ['50px']],
+    [50, 4.5, []],
+    [50, 85, ['50px']],
+    [50, 85.5, []],
+  ];
+  for (const [x, y, lines] of shown) {
+    hover(el, x, y);
+    expect(linesAt(el), `${x}, ${y}`).toEqual(lines);
+  }
+  hover(el, 50, 50);
+  const [cross] = crossesOf(el);
+  expect([cross!.style.top, cross!.style.height]).toEqual(['5px', '80px']);
+  chart.update({ theme: { ...light, muted: '#123456' } });
+  expect(cross!.style.borderLeftColor).toBe('rgb(18, 52, 86)');
+  expect(linesAt(el)).toEqual(['50px']);
+  chart.update({ margin: { ...margin, top: 25 } });
+  expect([cross!.style.top, cross!.style.height]).toEqual(['25px', '60px']);
+  chart.destroy();
+  expect(cross!.isConnected).toBe(false);
+});
+
+test("crosshair() takes a click's pin, the app's pointer with no y, and gives way to a legend entry", () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: twoLines(), use: [legend({ toggle: false }), crosshair()] });
+  const entry = entriesOf(el)[0]!;
+  hover(el, 30, 80);
+  expect(linesAt(el)).toEqual(['30px']);
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  expect(linesAt(el)).toEqual([]);
+  hover(el, 30, 80);
+  click(el, 30, 80);
+  hover(el, 70, 80);
+  leave(el);
+  expect(linesAt(el)).toEqual(['30px']);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(linesAt(el)).toEqual([]);
+  chart.update({ pointer: { x: 4 } });
+  expect(linesAt(el)).toEqual(['40px']);
+  chart.update({ pointer: null });
+  expect(linesAt(el)).toEqual([]);
+});
+
+test('hover() with a snap between samples keeps the line at the pointer and reads the value at the sample', () => {
+  const el = host();
+  const ramp = line({ x: [0, 10], y: [0, 1], color: RED, label: 'r' });
+  const snap = (x: number) => Math.round(x / 5) * 5;
+  plot(el, {
+    ...frame,
+    marks: [ramp],
+    use: [hoverOf({ ...X_TIP, snap } as TooltipOptions)],
+  });
+  hover(el, 63, 50);
+  expect(tipText(el)).toEqual(['x=5', 'r: 0.50']);
+  expect(linesAt(el)).toEqual(['63px']);
+});
+
+test.each([false, true])('what hover() installs is not installed again beside it (hover last: %s)', last => {
+  const near: TooltipOptions = { mode: 'nearest', text: label => label };
+  const installed = (...use: Feature[]) => {
+    const el = host();
+    plot(el, { ...frame, marks: twoLines(), use: last ? use.toReversed() : use });
+    const boxes = [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
+    return [boxes.length, crossesOf(el).length];
+  };
+  expect(installed(hoverOf(X_TIP))).toEqual([1, 1]);
+  expect(installed(hoverOf(X_TIP), crosshair())).toEqual([1, 1]);
+  expect(installed(hoverOf(X_TIP), tooltip(X_TIP), hoverFocus())).toEqual([1, 1]);
+  expect(installed(hoverOf(X_TIP), hoverOf(X_TIP))).toEqual([1, 1]);
+  expect(installed(hoverOf(near))).toEqual([1, 0]);
+  expect(installed(hoverOf(near), crosshair())).toEqual([1, 1]);
+  expect(installed(crosshair({ mode: 'nearest' }))).toEqual([0, 0]);
+  // Two an app lists itself are both its wish.
+  expect(installed(tooltip(X_TIP), tooltip(X_TIP), crosshair(), crosshair())).toEqual([2, 2]);
+
+  const feature = hoverOf(X_TIP);
+  expect(installed(feature)).toEqual([1, 1]);
+  expect(installed(feature)).toEqual([1, 1]);
+  expect(kindsOf(feature).toSorted()).toEqual(['crosshair', 'hoverFocus', 'tooltip']);
+  expect(kindsOf(hoverOf(near)).toSorted()).toEqual(['crosshair', 'hoverFocus', 'tooltip']);
+  expect(kindsOf(zoom())).toEqual([]);
+});
 
 test("mount()'s tooltip lights what it names in the mode it has now, and nothing once it is gone", () => {
   const el = host();

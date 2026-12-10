@@ -69,6 +69,7 @@ import {
   dots,
   fiveNumbers,
   gradient,
+  hover as hoverOf,
   legend,
   line,
   monotoneX,
@@ -4885,7 +4886,7 @@ test('with zoom a release of the brush shows the range brushed, and a spec holds
   drag(still, [20, 50], [60, 50]);
   expect(onViewChange).not.toHaveBeenCalled();
   expect(lineChart.spec(base)).not.toHaveProperty('onBrush');
-  expect(lineChart.spec(base).use).toHaveLength(4);
+  expect(lineChart.spec(base).use).toHaveLength(5);
 });
 
 test("an easy chart's zoom passes min and max on", () => {
@@ -11748,10 +11749,32 @@ test('mount() keeps the tooltip it drew with when an update with a new tip throw
   expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
 });
 
-test('mount() given tooltip both as a prop and in use installs both', () => {
+const crossesOf = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.borderLeftStyle === 'dashed');
+
+test('mount() given tooltip both as a prop and in use installs one of each, the one in use', () => {
+  for (const own of [tooltip, hoverOf]) {
+    const el = host();
+    mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [own(tipFrom('u'))] });
+    expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(1);
+    expect(crossesOf(el)).toHaveLength(1);
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`u${5 * DAY}`, 'a: u0.5']);
+  }
+});
+
+test.each([
+  ['a line', { mark: lineChart, props: {}, lines: ['50px'] }],
+  ['an area', { mark: areaChart, props: {}, lines: ['50px'] }],
+  ['a standing bar', { mark: barChart, props: {}, lines: [] }],
+  ['a lying bar', { mark: barChart, props: { horizontal: true }, lines: [] }],
+  ['a line with no tooltip', { mark: lineChart, props: { tooltip: false }, lines: [] }],
+] as const)('%s chart draws the crosshair where its tooltip is in mode x', (_, { mark, props, lines }) => {
   const el = host();
-  mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [tooltip(tipFrom('p'))] });
-  expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(2);
+  mark(el, { data: [1, 2, 3], ...BOX, xAxis: false, yAxis: false, ...props } as never);
+  hover(el, 50, 50);
+  const shown = crossesOf(el).filter(d => d.style.display !== 'none');
+  expect(shown.map(d => d.style.left)).toEqual(lines);
 });
 
 test("mount() puts an app's legend before the tooltip: an entry pointed at focuses its series and hides the tip, which the plot brings back", () => {

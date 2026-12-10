@@ -10,6 +10,7 @@ import {
   dashed,
   dots,
   gradient,
+  crosshair,
   hoverFocus,
   legend,
   light,
@@ -958,7 +959,7 @@ test('a chart with onHover, onClick and onPointerChange mounts, and takes a move
   expect(errored).toEqual([]);
 });
 
-test('a chart with hoverFocus mounts, takes the pointer, a pin, Escape and the keys, and draws nothing', () => {
+test('a chart with hoverFocus and crosshair mounts, takes the pointer, a pin, Escape and the keys, and draws nothing', () => {
   const errored = errors();
   for (const mode of ['x', 'nearest'] as const) {
     const el = host();
@@ -973,7 +974,7 @@ test('a chart with hoverFocus mounts, takes the pointer, a pin, Escape and the k
         dots({ x: [0.5], y: [0.5], r: [4], color: 'red', label: 'b', group: 'b' }),
       ],
       pointer: { x: 0.5, y: 0.5 },
-      use: [onHoverOf(onHover), hoverFocus({ mode })],
+      use: [onHoverOf(onHover), hoverFocus({ mode }), crosshair({ mode })],
     });
     const root = el.firstElementChild!;
     for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click', 'pointerleave', 'pointercancel'])

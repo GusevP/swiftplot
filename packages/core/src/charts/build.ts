@@ -2,6 +2,7 @@ import { annotate } from '../labels.js';
 import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
+import { crosshair } from '../features/crosshair.js';
 import { follow } from '../features/follow.js';
 import { hoverFocus } from '../features/hoverFocus.js';
 import { legend } from '../features/legend.js';
@@ -107,6 +108,7 @@ export const install = (
   [
     f.tooltip && hoverFocus(tip),
     f.tooltip && grouped(tip),
+    f.tooltip && tip.mode === 'x' && crosshair(tip),
     f.a11y && accessible(tip),
     f.table && tabled(tip),
     f.legend && listedIn(legend(f.legend), order),

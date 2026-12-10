@@ -617,7 +617,7 @@ focus: left and right step along x (to the next row at least a pixel away; Shift
 tenth, Home and End go to the ends, up and down change series, Escape lets go. Charts drawn a shape per row (bars, slices,
 cells) step through the shapes. A polite `[aria-live]` region reads what the tooltip shows there, a line per child:
 the title, then `label: value` per series. The tooltip, crosshair, dimming and `onHover` follow the keyboard point until
-the pointer moves. On `plot()`: `use: [hoverFocus(tip), tooltip(tip), a11y(tip)]`, with the same `tip`. `mount()` and `<Plot>` take
+the pointer moves. On `plot()`: `use: [hover(tip), a11y(tip)]`, with the same `tip`. `mount()` and `<Plot>` take
 that too, or the props `tooltip: tip` and `a11y: tip`, where a new tip of the same mode keeps the chart; give each in
 one place, not both.
 
@@ -810,7 +810,7 @@ const failed = ref<unknown>();
 ## 5. The explicit API
 
 ```ts
-import { area, legend, line, plot, rule, time, tooltip, zoom } from 'swiftplot';
+import { area, hover, legend, line, plot, rule, time, zoom } from 'swiftplot';
 
 const x = Float64Array.from(rows, r => Date.parse(r.date)); // a time axis takes milliseconds
 const api = Float64Array.from(rows, r => r.api);
@@ -826,7 +826,7 @@ const chart = plot(document.getElementById('chart')!, {
     line({ x, y: api, color: '#2563eb', label: 'api' }),
     rule({ y: 150, color: '#dc2626', dashed: true, text: 'Target' }),
   ],
-  use: [tooltip({ mode: 'x', title: day, value: count }), legend(), zoom()],
+  use: [hover({ mode: 'x', title: day, value: count }), legend(), zoom()],
 });
 chart.update({ marks: [line({ x, y: api, color: '#2563eb', label: 'api' })] });
 chart.destroy();
@@ -838,18 +838,20 @@ Rules of the explicit API:
   categories are indices on a `band({ label, categories })` axis; dates are milliseconds on `time()`.
 - **`line`, `area`, `bar`, `dots` and the other series marks need a `color`**; marks made of parts
   (`arcs`, `funnel`, `treemap`…) take `colors`; `label` names a mark in the legend and tooltip. Use `palette` (eight colours) to give them out in order.
-- **Features are imported and listed in `use`**: `tooltip`, `hoverFocus`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`,
+- **Features are imported and listed in `use`**: `hover`, `tooltip`, `hoverFocus`, `crosshair`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`,
   and the callbacks `onHover(cb)`, `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)`. `use`
   is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text;
-  `mount()` and `<Plot>` also take them, and `tooltip(tip)` with `hoverFocus(tip)`, as the props `tooltip`, `a11y` and `table`, which a new
+  `mount()` and `<Plot>` also take them, and `hover(tip)`, as the props `tooltip`, `a11y` and `table`, which a new
   tip of the same mode, with the same table `label` and `x`, updates without a new chart; another mode, adding or
   removing one, or a new table `label` or `x` creates the chart again.
   `focused`, `hidden` and `selected` are options.
 - **The tooltip has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
-  labelled series at the pointer's x, with a crosshair; for lines and areas; `snap: x => other` reads them
+  labelled series at the pointer's x; for lines and areas; `snap: x => other` reads them
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
-  It focuses nothing: `hoverFocus({ mode, snap })`, with the tooltip's own `mode` (`'x'` when left out) and `snap`, dims the
-  other series to `dim` while one is under the pointer, beside `tooltip()` or without it, such as with a tooltip of your own.
+  It is the box only. `hoverFocus({ mode, snap })` dims the other series to `dim` while one is under the pointer, and
+  `crosshair({ mode })` draws a dashed line at the pointer's x in mode `'x'`, none in `'nearest'`; each works beside
+  `tooltip()` or without it, such as with a tooltip of your own, and takes the tooltip's own `mode` (`'x'` when left out).
+  **`hover(tip)` is the three together**, `tip` being the tooltip's options; one of the three listed as well is installed once.
   A click or a tap on the plot pins the tip shown there, until a click elsewhere, a press off the chart, Escape, or
   the chart's next resize or update of anything but `pointer` and the callbacks.
 - **Your own DOM**: `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2); `plot()` takes

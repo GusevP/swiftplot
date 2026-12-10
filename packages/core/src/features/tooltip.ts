@@ -1,12 +1,13 @@
 import type { Feature } from '../types.js';
 import { atX, nearest, type Cell } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
+import { kinded } from './kinds.js';
 import { follows } from './pointing.js';
 import { unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
 export type TooltipOptions =
-  /** A row for each labelled line or area not hidden, at the pointer's x, with a crosshair; a band gives its thickness. */
+  /** A row for each labelled line or area not hidden, at the pointer's x; a band gives its thickness. */
   | {
       /** Shows each labelled line and area that is not hidden, at the pointer's x. */
       mode: 'x';
@@ -71,22 +72,20 @@ export function tooltip(t: TooltipOptions): Feature {
 }
 
 export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
-  return chart => {
+  return kinded('tooltip', chart => {
     const { doc } = chart;
-    const cross = chart.layer('div', 'display:none;border-left:1px dashed');
     const tip = chart.layer(
       'div',
       'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;z-index:100',
     );
-    unprinted.add(cross).add(tip);
+    unprinted.add(tip);
     const restyle = () => {
-      const { text, muted, surface, border } = chart.theme();
-      cross.style.borderLeftColor = muted;
+      const { text, surface, border } = chart.theme();
       Object.assign(tip.style, { color: text, background: surface, borderColor: border });
     };
     restyle();
     const conceal = () => {
-      cross.style.display = tip.style.display = 'none';
+      tip.style.display = 'none';
     };
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
@@ -131,12 +130,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             from,
             show({ px, x, key, samples }) {
               const { title, rows } = atX(chart, t, x, samples, key ?? undefined);
-              const m = chart.margin();
-              cross.style.display = '';
-              cross.style.left = `${px}px`;
-              cross.style.top = `${m.top}px`;
-              cross.style.height = `${chart.size().height - m.top - m.bottom}px`;
-              show(px, m.top, [
+              show(px, chart.margin().top, [
                 { text: title },
                 ...rows.map(l => ({ text: `${l.label}: ${l.value}`, color: l.color })),
               ]);
@@ -152,9 +146,8 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       },
       destroy() {
         following.destroy();
-        cross.remove();
         tip.remove();
       },
     };
-  };
+  });
 }

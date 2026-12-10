@@ -1072,6 +1072,22 @@ test('text in a bar spec writes the labels the chart function writes', () => {
   expect(inner(el).textContent).not.toContain('7');
 });
 
+test("the element's crosshair stands at the pointer, down its plot", () => {
+  define({ line: lineChart });
+  const el = element();
+  el.style.margin = '30px 0 0 70px';
+  el.spec = line();
+  const chart = captures.get(inner(el).firstElementChild!)!(true) as Internals;
+  const box = el.getBoundingClientRect();
+  const clientX = box.left + Math.round(chart.xPx(1.4));
+  sendUnder(el, 'pointermove', clientX - box.left, 140);
+  const cross = [...el.shadowRoot!.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed')!;
+  const { left, top, height } = cross.getBoundingClientRect();
+  const m = chart.margin();
+  expect([left, top]).toEqual([clientX, box.top + m.top]);
+  expect(height).toBe(300 - m.top - m.bottom);
+});
+
 test('the element eases the dim of a focus, as the chart function does', () => {
   vi.useFakeTimers({
     toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],

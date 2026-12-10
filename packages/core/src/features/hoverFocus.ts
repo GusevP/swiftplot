@@ -1,4 +1,5 @@
 import type { Feature, Internals } from '../types.js';
+import { kinded } from './kinds.js';
 import { follows, type Along } from './pointing.js';
 
 export type HoverFocusOptions = {
@@ -49,7 +50,7 @@ function groupAt(chart: Internals, { px, py, key, samples }: Along): string | nu
  * no `tooltip()`; beside one, give it the same `mode` and `snap`.
  */
 export function hoverFocus(options: HoverFocusOptions = {}): Feature {
-  return chart => {
+  return kinded('hoverFocus', chart => {
     const hide = (quiet: boolean) => {
       if (!quiet) chart.focus(null);
     };
@@ -76,5 +77,5 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
             hide,
           },
     );
-  };
+  });
 }

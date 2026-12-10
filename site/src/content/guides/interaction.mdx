@@ -11,11 +11,11 @@ import GuideExample from '../../components/GuideExample.astro';
 A feature is a function you import from `swiftplot` and list in `use`:
 
 ```js
-import { legend, plot, tooltip, zoom } from 'swiftplot';
+import { hover, legend, plot, zoom } from 'swiftplot';
 
 plot(el, {
   ...options,
-  use: [legend(), tooltip({ mode: 'nearest', text: label => label }), zoom()],
+  use: [legend(), hover({ mode: 'nearest', text: label => label }), zoom()],
 });
 ```
 
@@ -41,7 +41,7 @@ rest go behind "+N more".
 `onHiddenChange(hidden)` reports each change the legend makes. An automatic domain fits the series shown; `fit: 'all'`
 on an axis holds it still.
 
-A series is focused while the pointer is on its legend entry, or on the series itself with `hoverFocus()` in `use`. Focus
+A series is focused while the pointer is on its legend entry, or on the series itself with `hoverFocus()`, or `hover()`, in `use`. Focus
 shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile. `hoverFocus()`
 needs no `tooltip()`; beside one, give it the same `mode` and `snap`. The charts from data, and the `tooltip` prop of
 `mount()` and `<Plot>`, come with it.
@@ -64,12 +64,18 @@ below; a series read by an accessor goes by its label. See [Series named apart f
 
 ## Tooltip
 
+`hover(tip)` is three features in one: `tooltip(tip)`, the box; `hoverFocus()`, which focuses the series under the
+pointer; and `crosshair()`, a dashed line down the plot at the pointer's x. List any of the three by itself instead, such
+as `use: [hoverFocus(), crosshair()]` beside a tooltip of your own. Each reads along x unless given a mode, so give the
+three the same one when you mix them: `crosshair({ mode: 'nearest' })` draws nothing, and `hoverFocus()` takes the
+tooltip's `snap` too. One listed beside `hover()` is installed once, the first of the two.
+
 `tooltip()` comes in two modes:
 
 - `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px, or a dot the pointer is inside.
   `text(label, x, y, row)` gets the label of the mark hit, its x and y, and its row, so you can read more values from
   your own columns.
-- `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x, under a crosshair.
+- `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x.
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
 
 Each row is written in the theme's `text` colour after a small swatch of its series' colour, so a pale series stays
@@ -113,8 +119,7 @@ const chart = mount(el, { x, y, marks, ...texts(days) });
 chart.update({ marks: newMarks, ...texts(newDays) }); // the same mode: the chart stays, the text follows
 ```
 
-`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and with the prop as well the chart has
-two tooltips. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip.
+`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and stands in place of the prop's. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip.
 [React and Vue](/guides/react-and-vue#plot) has the same as props of `<Plot>`.
 
 ## Numbers in a locale
@@ -208,7 +213,7 @@ Error bars answer within 4 px of their stem or caps, ahead of the bar or dot the
 `shape: 'tick'` within 20 px, as a dot does; both give the row they stand for, so in
 [A forest plot](/examples/forest-plot) a study's interval and its marker reach `onHover` with the same row.
 
-`pointer: { x, y }` makes `tooltip()` show and `hoverFocus()` focus as if the user's pointer were there, and
+`pointer: { x, y }` makes `hover()` and each of its three parts show what they do as if the user's pointer were there, and
 `onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
 `onHover(cb)` and `onLayout(cb)` are; the charts from data, `mount()` and the components take all four as props. Two
 charts can follow each other that way:
@@ -217,7 +222,7 @@ charts can follow each other that way:
 const charts = [a, b].map((el, i) =>
   plot(el, {
     ...options,
-    use: [tooltip(tip), onPointerChange(p => charts[1 - i]!.update({ pointer: p }))],
+    use: [hover(tip), onPointerChange(p => charts[1 - i]!.update({ pointer: p }))],
   }),
 );
 ```
@@ -295,5 +300,5 @@ The overlay lets the pointer through. A child you give `pointer-events: auto`, s
 
 - [Updates and animation](/guides/updates-and-animation): changing a chart once it is drawn.
 - The reference for each feature: [`legend()`](/reference/legend), [`tooltip()`](/reference/tooltip),
-  [`hoverFocus()`](/reference/hover-focus),
+  [`hoverFocus()`](/reference/hover-focus), [`crosshair()`](/reference/crosshair), [`hover()`](/reference/hover),
   [`zoom()`](/reference/zoom) and [`brush()`](/reference/brush).

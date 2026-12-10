@@ -13,13 +13,13 @@ marks you give it, on the axes you set, with the features you add. Use it to mix
 no easy chart does, for a mark of your own, or to pass large typed arrays straight in.
 
 ```js
-import { line, plot, time, tooltip } from 'swiftplot';
+import { hover, line, plot, time } from 'swiftplot';
 
 const chart = plot(el, {
   x: time({ label: 'Day' }),
   y: { domain: 'nice', label: 'Requests' },
   marks: [line({ x: day, y: requests, color: '#2563eb', label: 'API' })],
-  use: [tooltip({ mode: 'nearest', text: (label, x, y) => `${label}: ${y} requests` })],
+  use: [hover({ mode: 'nearest', text: (label, x, y) => `${label}: ${y} requests` })],
 });
 ```
 

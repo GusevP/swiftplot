@@ -17,7 +17,10 @@ type Shown<P> = {
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
   /** Readers given one `from`, which holds the snap, share a single call of it. */
-  ({ mode: 'x'; from: Snaps } & Shown<Along>) | ({ mode: 'nearest' } & Shown<Near>);
+  | ({ mode: 'x'; from: Snaps } & Shown<Along>)
+  | ({ mode: 'nearest' } & Shown<Near>)
+  /** Anywhere over the plot, told its x in CSS pixels. */
+  | ({ mode: 'plot' } & Shown<number>);
 type Pointing = { readers: Reader[]; update: () => void; letGo: () => void; destroy: () => void };
 
 const charts = new WeakMap<Internals, Pointing>();
@@ -76,11 +79,14 @@ function pointing(chart: Internals): Pointing {
     };
     const snapped = new Map<Snaps, number>();
     const read = new Map<number, Along>();
-    const along = (from: Snaps): Along | null => {
+    const inPlot = () => {
       const m = chart.margin();
       const { width, height } = chart.size();
       const off = py !== undefined && (py < m.top || py > height - m.bottom);
-      if (!key && (px < m.left || px > width - m.right || off)) return null;
+      return !!key || !(px < m.left || px > width - m.right || off);
+    };
+    const along = (from: Snaps): Along | null => {
+      if (!inPlot()) return null;
       let x = key ? xsOf(key.mark)[key.row]! : snapped.get(from);
       if (x === undefined) {
         x = chart.xValue(px);
@@ -98,6 +104,7 @@ function pointing(chart: Internals): Pointing {
         const p = near();
         return p && (() => r.show(p, quiet));
       }
+      if (r.mode === 'plot') return inPlot() && (() => r.show(px, quiet));
       const p = along(r.from);
       return p && (() => r.show(p, quiet));
     });

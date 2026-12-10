@@ -57,7 +57,7 @@ Escape closes it. The button and the table are left out of an exported picture.
 `table()` takes the button's text and the header of the x column:
 
 ```js
-import { a11y, line, plot, table, time, tooltip } from 'swiftplot';
+import { a11y, hover, line, plot, table, time } from 'swiftplot';
 
 const tip = { mode: 'x', title: ms => new Date(ms).toISOString().slice(0, 10), value: v => v.toFixed(0) };
 
@@ -65,17 +65,17 @@ plot(el, {
   x: time({ label: 'Date' }),
   marks: [line({ x, y, color: '#2563eb', label: 'api' })],
   description: 'Requests to the API in November',
-  use: [tooltip(tip), a11y(tip), table(tip, { x: 'Date' })],
+  use: [hover(tip), a11y(tip), table(tip, { x: 'Date' })],
 });
 ```
 
-`a11y()` without `tooltip()` still announces: the text comes from the options it is given, not from the tooltip.
+`a11y()` without `hover()` or `tooltip()` still announces: the text comes from the options it is given, not from the tooltip.
 See [`a11y()`](/reference/a11y) and [`table()`](/reference/table).
 
 `mount()` and `<Plot>` take them as features in `use` too, but `use` is read once, when the chart is made. As props,
 `tooltip` and `a11y` take the tooltip's options and `table` the same or `{ tip, label, x }`; a new tip of the same mode is read
 from then on and keeps the chart, while turning one on or off, or a new `label` or `x`, makes the chart again. Give
-each in one place, not both, which installs it twice:
+`a11y` and `table` in one place, not both, which installs them twice:
 
 ```js
 import { line, time } from 'swiftplot';
