@@ -11,6 +11,7 @@ import {
   type TooltipOptions,
 } from 'swiftplot';
 import type {
+  BarePlotOptions,
   LineChartProps as CoreLineChartProps,
   PieChartProps as CorePieChartProps,
   PlotOptions,
@@ -19,6 +20,7 @@ import type {
 import { useRef, type ReactNode } from 'react';
 import { expectTypeOf, test } from 'vitest';
 
+import { BarePlot, type BarePlotProps } from '../src/bare.js';
 import type { HostProps } from '../src/bind.js';
 import {
   AreaChart,
@@ -391,6 +393,35 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<AreaChartProps<Row[]>['cumulative']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<NonNullable<ScatterChartProps<Row[]>['y']>>().not.toBeArray();
+});
+
+test('types: BarePlot takes the core options, tooltip, a11y and table plus the host props, and no defaults', () => {
+  const tip = { mode: 'nearest', text: (label: string) => label } as const;
+  const ref = { current: null as ChartRef | null };
+  const elements = [
+    <BarePlot
+      frame="polar"
+      marks={[arcs({ values: [1], colors: ['red'] })]}
+      use={[legend()]}
+      theme="auto"
+      tooltip={tip}
+      a11y={tip}
+      table={{ tip, label: 'Rows' }}
+      className="c"
+      onError={() => {}}
+      ref={ref}
+    >
+      {(layout, hover) => (hover ? layout.width : null)}
+    </BarePlot>,
+    // @ts-expect-error it has none to turn off
+    <BarePlot marks={[]} defaults={false} />,
+    // @ts-expect-error it has no tooltip to turn off
+    <BarePlot marks={[]} tooltip={false} />,
+    // @ts-expect-error marks is required
+    <BarePlot frame="polar" />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf<BarePlotProps>().toEqualTypeOf<BarePlotOptions & HostProps>();
 });
 
 test('types: children is a function of the layout and the hover on Plot and on an easy chart', () => {

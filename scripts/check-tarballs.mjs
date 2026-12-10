@@ -20,6 +20,7 @@ export const PACKAGES = ['swiftplot', '@swiftplot/react', '@swiftplot/vue'];
 const WRAPPERS = PACKAGES.slice(1);
 const REQUIRED = ['package.json', 'README.md', 'LICENSE', 'dist/index.js', 'dist/index.d.ts'];
 const STYLES = 'styles.css';
+export const BARE = ['dist/bare.js', 'dist/bare.d.ts'];
 const SCHEMA = 'dist/schema.json';
 export const CDN = ['swiftplot.js', 'swiftplot.charts.js', 'swiftplot.charts.global.js'].map(
   f => `dist/cdn/${f}`,
@@ -82,7 +83,7 @@ function inspect(path, llms) {
   }
   const manifest = files.has('package.json') ? JSON.parse(files.get('package.json').toString('utf8')) : {};
   const wrapper = WRAPPERS.includes(manifest.name);
-  for (const name of [...REQUIRED, ...(wrapper ? [STYLES] : [SCHEMA, LLMS, ...CDN])])
+  for (const name of [...REQUIRED, ...(wrapper ? [STYLES, ...BARE] : [SCHEMA, LLMS, ...CDN])])
     if (!files.has(name)) problems.push(`it has no ${name}`);
   if (!wrapper && files.has(STYLES)) problems.push(`it holds ${STYLES}, which only a wrapper ships`);
   if (wrapper && files.has(LLMS)) problems.push(`it holds ${LLMS}, which only the core ships`);
@@ -228,7 +229,9 @@ for (const [name, file] of [
   ['swiftplot/element', 'swiftplot/dist/element/index.js'],
   ['swiftplot/element/all', 'swiftplot/dist/element/all.js'],
   ['@swiftplot/react', '@swiftplot/react/dist/index.js'],
+  ['@swiftplot/react/bare', '@swiftplot/react/dist/bare.js'],
   ['@swiftplot/vue', '@swiftplot/vue/dist/index.js'],
+  ['@swiftplot/vue/bare', '@swiftplot/vue/dist/bare.js'],
 ]) strictEqual(await import(name), await import(\`./node_modules/\${file}\`), name);
 strictEqual(import.meta.resolve('swiftplot/schema.json'), import.meta.resolve('./node_modules/swiftplot/${SCHEMA}'), 'swiftplot/schema.json');
 for (const name of ${JSON.stringify(WRAPPERS)})

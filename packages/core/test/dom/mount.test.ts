@@ -41,6 +41,7 @@ import {
   histogramChart,
   lineChart,
   mount,
+  mountBare,
   pieChart,
   radarChart,
   radialBarChart,
@@ -106,6 +107,12 @@ const KINDS = [
   ['sunburstChart', sunburstChart, { data: disk() }],
 ] as const;
 
+const DOORS = [
+  ['mount', mount],
+  ['mountBare', mountBare],
+] as const;
+const RED_LINE = [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })];
+
 const host = (doc = document) => doc.body.appendChild(doc.createElement('div'));
 const text = (el: HTMLElement) => el.textContent ?? '';
 const series = (el: HTMLElement) => [...el.querySelectorAll('[role=button]')].map(e => e.textContent);
@@ -126,7 +133,7 @@ test.runIf('jsdom' in globalThis)('the error spy sees what jsdom logs for getCon
 
 test.each([
   ...KINDS,
-  ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })], use: [legend()] }],
+  ...DOORS.map(([name, door]) => [name, door, { marks: RED_LINE, use: [legend()] }] as const),
 ] as const)('%s is made, updated and destroyed without a canvas', (_, chart, given) => {
   const seen = errors();
   const el = host();
@@ -176,18 +183,18 @@ test.each([
   },
 );
 
-test.each([
-  ...KINDS,
-  ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })] }],
-] as const)('%s writes its text in --swiftplot-text set on its element', (_, chart, given) => {
-  const seen = errors();
-  const el = host();
-  el.style.setProperty('--swiftplot-text', '#102030');
-  (chart as unknown as Loose)(el, { ...SIZE, ...given });
-  const colors = [...el.querySelectorAll('div')].map(d => d.style.color);
-  expect(colors.filter(c => c === 'rgb(16, 32, 48)' || c === '#102030')).not.toEqual([]);
-  expect(seen).toEqual([]);
-});
+test.each([...KINDS, ...DOORS.map(([name, door]) => [name, door, { marks: RED_LINE }] as const)] as const)(
+  '%s writes its text in --swiftplot-text set on its element',
+  (_, chart, given) => {
+    const seen = errors();
+    const el = host();
+    el.style.setProperty('--swiftplot-text', '#102030');
+    (chart as unknown as Loose)(el, { ...SIZE, ...given });
+    const colors = [...el.querySelectorAll('div')].map(d => d.style.color);
+    expect(colors.filter(c => c === 'rgb(16, 32, 48)' || c === '#102030')).not.toEqual([]);
+    expect(seen).toEqual([]);
+  },
+);
 
 test.each([
   ['barChart', barChart, { data: fruit(), x: 'name', y: 'visits' }],

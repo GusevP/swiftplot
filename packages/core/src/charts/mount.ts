@@ -9,7 +9,7 @@ import { create, PASSED, type Built, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
-export type PlotOptions = Omit<Options, 'theme'> &
+export type BarePlotOptions = Omit<Options, 'theme'> &
   Pick<Base, 'theme'> & {
     /**
      * A tooltip at the pointer, the focus of what it names and, in mode `'x'`, the crosshair, as `use: [hover(tip)]`
@@ -48,6 +48,7 @@ export type PlotOptions = Omit<Options, 'theme'> &
      */
     onHover?: HoverReport;
   };
+export type PlotOptions = BarePlotOptions;
 
 type Ref = { current?: TooltipOptions };
 type Mode<M> = Extract<TooltipOptions, { mode: M }>;
@@ -65,12 +66,12 @@ const current = (ref: Ref): TooltipOptions => {
 };
 
 /** plot() behind the easy charts' controller: an update sends the core only the options that changed. */
-export const mount: Mount<PlotOptions> = (el, options) => {
+export const mountBare: Mount<BarePlotOptions> = (el, options) => {
   const use = options.use ?? [];
   const pointed: Ref = {};
   const said: Ref = {};
   const shown: Ref = {};
-  return create<PlotOptions>(el, options, (props, { theme }) => {
+  return create<BarePlotOptions>(el, options, (props, { theme }) => {
     const { use: _, tooltip: tipped, a11y: spoken, table: given, ...rest } = props;
     for (const k of PASSED) delete rest[k as keyof typeof rest];
     const listed = given && ('tip' in given ? given : { tip: given });
@@ -101,3 +102,5 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     };
   });
 };
+
+export const mount: Mount<PlotOptions> = mountBare;

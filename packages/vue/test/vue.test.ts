@@ -34,10 +34,11 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { mount as mountChart } from 'swiftplot/charts';
+import { mount as mountChart, mountBare } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
 import { CHARTS, SPECIMENS, answered, answers, spies } from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
+import { BarePlot } from '../src/bare.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
   AreaChart,
@@ -562,76 +563,91 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   expect(group(p.el)).not.toBeNull();
 });
 
-test('a Plot given new inline a11y and table tips keeps its chart and zoom, and reads the new text', async () => {
-  let made = 0;
-  const count: Feature = () => (made++, { destroy() {} });
-  const onViewChange = vi.fn();
-  const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
-  const p = ref('p');
-  const r = mount(Plot, () => {
-    const at = p.value;
-    const tip = { mode: 'x', title: (x: number) => `${at}${x}`, value: (y: number) => `${at}${y}` } as const;
-    return {
-      width: 100,
-      height: 100,
-      margin: ZERO,
-      marks,
-      use: [zoom(), count],
-      'onUpdate:view': onViewChange,
-      a11y: tip,
-      table: { tip, label: 'Rows' },
-    };
-  });
-  wheel(r.el, 50, 50, -300, { ctrlKey: true });
-  await twoFrames();
-  const zoomed = onViewChange.mock.calls.length;
-  expect(zoomed).toBeGreaterThan(0);
-  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
-  p.value = 'q';
-  await nextTick();
-  await twoFrames();
-  expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
-  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
-  r.el
-    .querySelector('[role=group]')!
-    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-  expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
-});
+const DOORS = [
+  ['Plot', Plot, mountChart],
+  ['BarePlot', BarePlot, mountBare],
+] as const;
 
-test('a Plot given new data and a new inline tooltip writes the new text on the same chart', async () => {
-  const tipRows = (el: HTMLElement) =>
-    [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
-      c => c.textContent,
-    );
-  const p = ref('p');
-  const last = ref(4);
-  const r = mount(Plot, () => {
-    const at = p.value;
-    return {
-      width: 100,
-      height: 100,
-      margin: ZERO,
-      x: { domain: [0, 1], label: '' },
-      y: { domain: [0, 10], label: '' },
-      marks: [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, last.value], color: '#ff0000' })],
-      tooltip: {
+test.each(DOORS)(
+  'a %s given new inline a11y and table tips keeps its chart and zoom, and reads the new text',
+  async (_, Plot) => {
+    let made = 0;
+    const count: Feature = () => (made++, { destroy() {} });
+    const onViewChange = vi.fn();
+    const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
+    const p = ref('p');
+    const r = mount(Plot, () => {
+      const at = p.value;
+      const tip = {
         mode: 'x',
         title: (x: number) => `${at}${x}`,
         value: (y: number) => `${at}${y}`,
-        snap: (x: number) => Math.round(x * 2) / 2,
-      },
-    };
-  });
-  const canvas = r.el.querySelector('canvas');
-  hover(r.el, 99, 50);
-  expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
-  [p.value, last.value] = ['q', 5];
-  await nextTick();
-  expect(r.el.querySelector('canvas')).toBe(canvas);
-  expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
-  hover(r.el, 50, 50);
-  expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
-});
+      } as const;
+      return {
+        width: 100,
+        height: 100,
+        margin: ZERO,
+        marks,
+        use: [zoom(), count],
+        'onUpdate:view': onViewChange,
+        a11y: tip,
+        table: { tip, label: 'Rows' },
+      };
+    });
+    wheel(r.el, 50, 50, -300, { ctrlKey: true });
+    await twoFrames();
+    const zoomed = onViewChange.mock.calls.length;
+    expect(zoomed).toBeGreaterThan(0);
+    r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    p.value = 'q';
+    await nextTick();
+    await twoFrames();
+    expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
+    expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
+    r.el
+      .querySelector('[role=group]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
+  },
+);
+
+test.each(DOORS)(
+  'a %s given new data and a new inline tooltip writes the new text on the same chart',
+  async (_, Plot) => {
+    const tipRows = (el: HTMLElement) =>
+      [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
+        c => c.textContent,
+      );
+    const p = ref('p');
+    const last = ref(4);
+    const r = mount(Plot, () => {
+      const at = p.value;
+      return {
+        width: 100,
+        height: 100,
+        margin: ZERO,
+        x: { domain: [0, 1], label: '' },
+        y: { domain: [0, 10], label: '' },
+        marks: [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, last.value], color: '#ff0000' })],
+        tooltip: {
+          mode: 'x',
+          title: (x: number) => `${at}${x}`,
+          value: (y: number) => `${at}${y}`,
+          snap: (x: number) => Math.round(x * 2) / 2,
+        },
+      };
+    });
+    const canvas = r.el.querySelector('canvas');
+    hover(r.el, 99, 50);
+    expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
+    [p.value, last.value] = ['q', 5];
+    await nextTick();
+    expect(r.el.querySelector('canvas')).toBe(canvas);
+    expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
+    hover(r.el, 50, 50);
+    expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
+  },
+);
 
 test('table reaches the chart as a LineChart prop', async () => {
   const on = ref<boolean | undefined>(true);
@@ -3266,11 +3282,14 @@ test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spel
   }
 });
 
-test('acceptance: Plot given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()', () => {
-  for (const [kind, name, props] of SPECIMENS) {
-    const spec = CHARTS[kind].spec(props as never);
-    const calls = spies();
-    const r = mount(Plot, () => ({ ...spec, ...calls }));
-    expect(answers(r.el, calls), name).toEqual(answersOf(mountChart as never, spec));
-  }
-});
+test.each(DOORS)(
+  'acceptance: %s given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()',
+  (_, Plot, door) => {
+    for (const [kind, name, props] of SPECIMENS) {
+      const spec = CHARTS[kind].spec(props as never);
+      const calls = spies();
+      const r = mount(Plot, () => ({ ...spec, ...calls }));
+      expect(answers(r.el, calls), name).toEqual(answersOf(door as never, spec));
+    }
+  },
+);

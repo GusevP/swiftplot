@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { CDN, sha256, SUMS, writeSums } from './check-tarballs.mjs';
+import { BARE, CDN, sha256, SUMS, writeSums } from './check-tarballs.mjs';
 import { publish } from './ci-publish.mjs';
 import { integrity, REGISTRY } from './npm-publish.mjs';
 import { run as realRun } from './prepare.mjs';
@@ -48,7 +48,10 @@ function setup(t, version = '0.1.0') {
             'package/llms-full.txt': 'guide\n',
             ...Object.fromEntries(CDN.map(path => [`package/${path}`, ''])),
           }
-        : { 'package/styles.css': '\n' }),
+        : {
+            'package/styles.css': '\n',
+            ...Object.fromEntries(BARE.map(path => [`package/${path}`, ''])),
+          }),
     });
     sri[name] = integrity(bytes);
     writeFileSync(join(files, file(name)), bytes);

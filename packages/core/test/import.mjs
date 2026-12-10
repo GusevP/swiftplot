@@ -159,6 +159,7 @@ deepStrictEqual(
     'histogramChart',
     'lineChart',
     'mount',
+    'mountBare',
     'pieChart',
     'plain',
     'radarChart',

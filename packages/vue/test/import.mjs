@@ -30,6 +30,8 @@ deepStrictEqual(
   ],
   'exports',
 );
+const bare = await import('../dist/bare.js');
+deepStrictEqual(Object.keys(bare), ['BarePlot'], 'bare exports');
 
 const rows = [
   { date: '2026-11-01', api: 1 },
@@ -44,3 +46,9 @@ for (const name of Object.keys(lib).filter(name => name.endsWith('Chart'))) {
     name,
   );
 }
+for (const C of [lib.Plot, bare.BarePlot])
+  strictEqual(
+    await renderToString(createSSRApp({ render: () => h(C, { marks: [], width: 400, height: 200 }) })),
+    '<div class="" style="width:400px;height:200px;"></div>',
+    'Plot and BarePlot',
+  );

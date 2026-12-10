@@ -31,6 +31,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./bare": {
+      "types": "./dist/bare.d.ts",
+      "default": "./dist/bare.js"
+    },
     "./styles.css": "./styles.css"
   },
   "files": [

@@ -9,6 +9,7 @@ import {
   equal,
   lineChart,
   mount,
+  mountBare,
   scatterChart,
   type AreaChartProps,
   type BarChartProps,
@@ -5052,78 +5053,95 @@ const explicit = (): Options => ({
   marks: [line({ key: 'a', label: 'a', x: XS, y: HALF, color: RED, width: 4 })],
 });
 
-test('mount draws what plot draws, draws new marks, exposes the core chart and is gone after destroy', () => {
-  const [a, b] = [host(), host()];
-  const m = mount(a, { ...explicit(), use: [legend()] });
-  plot(b, { ...explicit(), use: [legend()] });
-  expect(drawn(a)).toBe(drawn(b));
-  expect(a.textContent).toBe(b.textContent);
-  expect(shows(a, RED)).toBe(true);
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update({ marks: [line({ key: 'a', label: 'a', x: XS, y: QUARTER, color: BLUE, width: 4 })] });
-  expect(spy).toHaveBeenCalledTimes(1);
-  expect(shows(a, BLUE)).toBe(true);
-  expect(shows(a, RED)).toBe(false);
-  m.destroy();
-  expect(a.childElementCount).toBe(0);
-  m.update({ marks: [] });
-  expect(a.childElementCount).toBe(0);
-});
+const DOORS = [
+  ['mount', mount],
+  ['mountBare', mountBare],
+] as const;
 
-test('mount sends nothing for an equal copy of the options, so a tapped tooltip stays', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), use: [tooltip({ mode: 'x', title: String, value: String })] });
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update(explicit());
-  m.update({ ...explicit(), x: { ...explicit().x! }, y: { domain: [0, 1], label: '' } });
-  expect(spy).not.toHaveBeenCalled();
-  tap(el, 100, 50);
-  const shown = tipOf(el);
-  expect(shown()).toBe(true);
-  m.update(explicit());
-  expect(shown()).toBe(true);
-});
+test.each(DOORS)(
+  '%s draws what plot draws, draws new marks, exposes the core chart and is gone after destroy',
+  (_, mount) => {
+    const [a, b] = [host(), host()];
+    const m = mount(a, { ...explicit(), use: [legend()] });
+    plot(b, { ...explicit(), use: [legend()] });
+    expect(drawn(a)).toBe(drawn(b));
+    expect(a.textContent).toBe(b.textContent);
+    expect(shows(a, RED)).toBe(true);
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update({ marks: [line({ key: 'a', label: 'a', x: XS, y: QUARTER, color: BLUE, width: 4 })] });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(shows(a, BLUE)).toBe(true);
+    expect(shows(a, RED)).toBe(false);
+    m.destroy();
+    expect(a.childElementCount).toBe(0);
+    m.update({ marks: [] });
+    expect(a.childElementCount).toBe(0);
+  },
+);
 
-test('mount keeps an uncontrolled window and hidden series, sends given state and drops it once undefined', async () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), marks: twoLines(), use: [zoom(), legend(), grab] });
-  await zoomIn(el);
-  const zoomed = grabbed.view().x;
-  narrower(zoomed, grabbed.domain().x);
-  hideFirst(el);
-  expect(grabbed.hidden()).toEqual(['a']);
-  m.update({ marks: twoLines(BLUE, RED) });
-  expect(grabbed.view().x).toEqual(zoomed);
-  expect(grabbed.hidden()).toEqual(['a']);
-  const spy = vi.spyOn(m.chart, 'update');
-  const view = { x: [2 * DAY, 4 * DAY] as [number, number] };
-  m.update({ view, hidden: ['b'] });
-  expect(keysOf(spy)).toEqual([['hidden', 'view']]);
-  expect(grabbed.view().x).toEqual(view.x);
-  expect(grabbed.hidden()).toEqual(['b']);
-  m.update({ view: undefined, hidden: undefined, marks: twoLines() });
-  expect(keysOf(spy).at(-1)).toEqual(['marks']);
-  expect(grabbed.view().x).toEqual(view.x);
-  m.update({ view, hidden: ['b'] });
-  expect(keysOf(spy).at(-1)).toEqual(['hidden', 'view']);
-});
+test.each(DOORS)(
+  '%s sends nothing for an equal copy of the options, so a tapped tooltip stays',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), use: [tooltip({ mode: 'x', title: String, value: String })] });
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update(explicit());
+    m.update({ ...explicit(), x: { ...explicit().x! }, y: { domain: [0, 1], label: '' } });
+    expect(spy).not.toHaveBeenCalled();
+    tap(el, 100, 50);
+    const shown = tipOf(el);
+    expect(shown()).toBe(true);
+    m.update(explicit());
+    expect(shown()).toBe(true);
+  },
+);
 
-test('mount keeps an uncontrolled window through an update that gives an equal axis with a new scale function', async () => {
-  const el = host();
-  const axis = () => {
-    const t = time({ label: '' });
-    return { ...t, scale: (...a: Parameters<NonNullable<typeof t.scale>>) => t.scale!(...a) };
-  };
-  const use = [zoom(), grab];
-  const m = mount(el, { ...explicit(), x: axis(), use });
-  await zoomIn(el);
-  const zoomed = grabbed.view().x;
-  narrower(zoomed, grabbed.domain().x);
-  m.update({ ...explicit(), x: axis(), use });
-  expect(grabbed.view().x).toEqual(zoomed);
-});
+test.each(DOORS)(
+  '%s keeps an uncontrolled window and hidden series, sends given state and drops it once undefined',
+  async (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), marks: twoLines(), use: [zoom(), legend(), grab] });
+    await zoomIn(el);
+    const zoomed = grabbed.view().x;
+    narrower(zoomed, grabbed.domain().x);
+    hideFirst(el);
+    expect(grabbed.hidden()).toEqual(['a']);
+    m.update({ marks: twoLines(BLUE, RED) });
+    expect(grabbed.view().x).toEqual(zoomed);
+    expect(grabbed.hidden()).toEqual(['a']);
+    const spy = vi.spyOn(m.chart, 'update');
+    const view = { x: [2 * DAY, 4 * DAY] as [number, number] };
+    m.update({ view, hidden: ['b'] });
+    expect(keysOf(spy)).toEqual([['hidden', 'view']]);
+    expect(grabbed.view().x).toEqual(view.x);
+    expect(grabbed.hidden()).toEqual(['b']);
+    m.update({ view: undefined, hidden: undefined, marks: twoLines() });
+    expect(keysOf(spy).at(-1)).toEqual(['marks']);
+    expect(grabbed.view().x).toEqual(view.x);
+    m.update({ view, hidden: ['b'] });
+    expect(keysOf(spy).at(-1)).toEqual(['hidden', 'view']);
+  },
+);
 
-test('mount sends an option set to undefined, so the core goes back to its default', () => {
+test.each(DOORS)(
+  '%s keeps an uncontrolled window through an update that gives an equal axis with a new scale function',
+  async (_, mount) => {
+    const el = host();
+    const axis = () => {
+      const t = time({ label: '' });
+      return { ...t, scale: (...a: Parameters<NonNullable<typeof t.scale>>) => t.scale!(...a) };
+    };
+    const use = [zoom(), grab];
+    const m = mount(el, { ...explicit(), x: axis(), use });
+    await zoomIn(el);
+    const zoomed = grabbed.view().x;
+    narrower(zoomed, grabbed.domain().x);
+    m.update({ ...explicit(), x: axis(), use });
+    expect(grabbed.view().x).toEqual(zoomed);
+  },
+);
+
+test.each(DOORS)('%s sends an option set to undefined, so the core goes back to its default', (_, mount) => {
   const [el, ref] = [host(), host()];
   const m = mount(el, { ...explicit(), dim: 0.5, x: { domain: [0, 100 * DAY], label: '' } });
   const spy = vi.spyOn(m.chart, 'update');
@@ -5134,54 +5152,60 @@ test('mount sends an option set to undefined, so the core goes back to its defau
   expect(drawn(el)).toBe(drawn(ref));
 });
 
-test("mount reads use once, and with no theme follows the page's switch as an easy chart does", async () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), use: [grab] });
-  const root = el.firstElementChild;
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update({ use: [zoom()] });
-  expect(spy).not.toHaveBeenCalled();
-  expect(el.firstElementChild).toBe(root);
-  expect(el.childElementCount).toBe(1);
-  expect(grabbed.theme()).toBe(light);
+test.each(DOORS)(
+  "%s reads use once, and with no theme follows the page's switch as an easy chart does",
+  async (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), use: [grab] });
+    const root = el.firstElementChild;
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update({ use: [zoom()] });
+    expect(spy).not.toHaveBeenCalled();
+    expect(el.firstElementChild).toBe(root);
+    expect(el.childElementCount).toBe(1);
+    expect(grabbed.theme()).toBe(light);
 
-  const off = marker('dark');
-  await twoFrames();
-  expect(spy.mock.calls).toEqual([[{ theme: dark }]]);
-  expect(spy.mock.calls[0]![0].theme).toBe(dark);
-  off();
-  await twoFrames();
-  expect(grabbed.theme()).toBe(light);
-  m.destroy();
+    const off = marker('dark');
+    await twoFrames();
+    expect(spy.mock.calls).toEqual([[{ theme: dark }]]);
+    expect(spy.mock.calls[0]![0].theme).toBe(dark);
+    off();
+    await twoFrames();
+    expect(grabbed.theme()).toBe(light);
+    m.destroy();
 
-  const darkPage = schemed('dark');
-  mount(darkPage, { ...explicit(), use: [grab] }).destroy();
-  expect(grabbed.theme()).toBe(dark);
-  darkPage.remove();
-});
+    const darkPage = schemed('dark');
+    mount(darkPage, { ...explicit(), use: [grab] }).destroy();
+    expect(grabbed.theme()).toBe(dark);
+    darkPage.remove();
+  },
+);
 
-test("mount keeps 'light' on a dark page, and passes a Theme object through, read again on a switch", async () => {
-  const darkPage = schemed('dark');
-  const lit = mount(darkPage, { ...explicit(), theme: 'light', use: [grab] });
-  expect(grabbed.theme()).toBe(light);
-  lit.destroy();
-  darkPage.remove();
+test.each(DOORS)(
+  "%s keeps 'light' on a dark page, and passes a Theme object through, read again on a switch",
+  async (_, mount) => {
+    const darkPage = schemed('dark');
+    const lit = mount(darkPage, { ...explicit(), theme: 'light', use: [grab] });
+    expect(grabbed.theme()).toBe(light);
+    lit.destroy();
+    darkPage.remove();
 
-  const own: Theme = { ...dark };
-  const el = host();
-  const m = mount(el, { ...explicit(), theme: own, use: [grab] });
-  expect(grabbed.theme()).toBe(own);
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update({ marks: twoLines() });
-  expect(spy.mock.calls.map(([o]) => Object.keys(o))).toEqual([['marks']]);
-  marker('light');
-  await twoFrames();
-  expect(spy).toHaveBeenCalledTimes(2);
-  const copy = spy.mock.calls[1]![0].theme;
-  expect(copy).toEqual(own);
-  expect(copy).not.toBe(own);
-  m.destroy();
-});
+    const own: Theme = { ...dark };
+    const el = host();
+    const m = mount(el, { ...explicit(), theme: own, use: [grab] });
+    expect(grabbed.theme()).toBe(own);
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update({ marks: twoLines() });
+    expect(spy.mock.calls.map(([o]) => Object.keys(o))).toEqual([['marks']]);
+    marker('light');
+    await twoFrames();
+    expect(spy).toHaveBeenCalledTimes(2);
+    const copy = spy.mock.calls[1]![0].theme;
+    expect(copy).toEqual(own);
+    expect(copy).not.toBe(own);
+    m.destroy();
+  },
+);
 
 test('equal compares plain objects and arrays by value and anything else by identity', () => {
   const f = () => 0;
@@ -5240,7 +5264,7 @@ test('DataViews are compared by identity and not copied', () => {
   expect(sameData({ a }, { a: new Uint8Array(8) })).toBe(false);
 });
 
-test('mount installs a mark whose key alone changed and prepares it', () => {
+test.each(DOORS)('%s installs a mark whose key alone changed and prepares it', (_, mount) => {
   const el = host();
   const m = mount(el, explicit());
   const old = explicit().marks[0]!;
@@ -11597,7 +11621,7 @@ test('the label a screen reader gets is on the group alone, and update({ a11y })
   expect(heard()).toEqual([groupOf(el)]);
 });
 
-test('mount() takes a11y() as a feature', async () => {
+test.each(DOORS)('%s() takes a11y() as a feature', async (_, mount) => {
   const el = host();
   mount(el, { ...explicit(), description: 'Half', use: [a11y({ mode: 'x', title: String, value: String })] });
   expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
@@ -11612,36 +11636,39 @@ const tipFrom = (p: string) =>
 const press = (el: HTMLElement, key = 'ArrowRight') =>
   groupOf(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
-test('mount() given a11y: tip reads as with use: [a11y(tip)], and update turns it off and on and keeps a new tip of one mode', async () => {
-  const [prop, used] = [host(), host()];
-  const m = mount(prop, { ...explicit(), description: 'Half', a11y: tipFrom('p') });
-  mount(used, { ...explicit(), description: 'Half', use: [a11y(tipFrom('p'))] });
-  for (const el of [prop, used]) {
-    expect(groupOf(el).tabIndex).toBe(0);
-    expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
-    groupOf(el).focus();
-    expect(await keys('{ArrowRight}')).toBe(true);
-  }
-  expect(said(prop)).toEqual(['p0', 'a: p0.5']);
-  expect(said(prop)).toEqual(said(used));
+test.each(DOORS)(
+  '%s() given a11y: tip reads as with use: [a11y(tip)], and update turns it off and on and keeps a new tip of one mode',
+  async (_, mount) => {
+    const [prop, used] = [host(), host()];
+    const m = mount(prop, { ...explicit(), description: 'Half', a11y: tipFrom('p') });
+    mount(used, { ...explicit(), description: 'Half', use: [a11y(tipFrom('p'))] });
+    for (const el of [prop, used]) {
+      expect(groupOf(el).tabIndex).toBe(0);
+      expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
+      groupOf(el).focus();
+      expect(await keys('{ArrowRight}')).toBe(true);
+    }
+    expect(said(prop)).toEqual(['p0', 'a: p0.5']);
+    expect(said(prop)).toEqual(said(used));
 
-  const first = m.chart;
-  m.update({ a11y: tipFrom('q') });
-  expect(m.chart).toBe(first);
-  press(prop);
-  expect(said(prop)).toEqual([`q${XS[1]}`, 'a: q0.5']);
+    const first = m.chart;
+    m.update({ a11y: tipFrom('q') });
+    expect(m.chart).toBe(first);
+    press(prop);
+    expect(said(prop)).toEqual([`q${XS[1]}`, 'a: q0.5']);
 
-  m.update({ a11y: undefined });
-  expect(prop.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
-  m.update({ a11y: tipFrom('q') });
-  const back = m.chart;
-  expect(groupOf(prop).textContent).toContain('Left and right arrows step along x');
-  m.update({ a11y: { mode: 'nearest', text: label => label } });
-  expect(m.chart).not.toBe(back);
-  expect(groupOf(prop).textContent).toContain('Left and right arrows step through the rows.');
-});
+    m.update({ a11y: undefined });
+    expect(prop.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
+    m.update({ a11y: tipFrom('q') });
+    const back = m.chart;
+    expect(groupOf(prop).textContent).toContain('Left and right arrows step along x');
+    m.update({ a11y: { mode: 'nearest', text: label => label } });
+    expect(m.chart).not.toBe(back);
+    expect(groupOf(prop).textContent).toContain('Left and right arrows step through the rows.');
+  },
+);
 
-test('mount() keeps the tip it drew with when an update with a new tip throws', () => {
+test.each(DOORS)('%s() keeps the tip it drew with when an update with a new tip throws', (_, mount) => {
   const el = host();
   const m = mount(el, { ...explicit(), a11y: tipFrom('p') });
   expect(() => m.update({ a11y: tipFrom('q'), grid: 'z' as never })).toThrow();
@@ -11649,46 +11676,52 @@ test('mount() keeps the tip it drew with when an update with a new tip throws', 
   expect(said(el)).toEqual(['p0', 'a: p0.5']);
 });
 
-test('mount() given table: tip or { tip, label, x } shows the View data button, and update turns it off and on', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), table: tipFrom('p') });
-  expect(viewData(el).textContent).toBe('View data');
-  viewData(el).click();
-  expect(dataOf(el)!.head).toEqual(['', 'a']);
-  expect(dataOf(el)!.body[0]).toEqual(['p0', 'p0.5']);
+test.each(DOORS)(
+  '%s() given table: tip or { tip, label, x } shows the View data button, and update turns it off and on',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), table: tipFrom('p') });
+    expect(viewData(el).textContent).toBe('View data');
+    viewData(el).click();
+    expect(dataOf(el)!.head).toEqual(['', 'a']);
+    expect(dataOf(el)!.body[0]).toEqual(['p0', 'p0.5']);
 
-  m.update({ table: undefined });
-  expect(viewData(el)).toBeNull();
-  m.update({ table: { tip: tipFrom('q'), label: 'Rows', x: 'day' } });
-  expect(viewData(el).textContent).toBe('Rows');
-  viewData(el).click();
-  expect(dataOf(el)!.head).toEqual(['day', 'a']);
-  expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
+    m.update({ table: undefined });
+    expect(viewData(el)).toBeNull();
+    m.update({ table: { tip: tipFrom('q'), label: 'Rows', x: 'day' } });
+    expect(viewData(el).textContent).toBe('Rows');
+    viewData(el).click();
+    expect(dataOf(el)!.head).toEqual(['day', 'a']);
+    expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
 
-  const kept = m.chart;
-  m.update({ table: { tip: tipFrom('r'), label: 'Rows', x: 'day' } });
-  expect(m.chart).toBe(kept);
-  expect(dataOf(el)!.body[0]).toEqual(['r0', 'r0.5']);
-  m.update({ table: { tip: tipFrom('r'), label: 'Values', x: 'day' } });
-  expect(m.chart).not.toBe(kept);
-  expect(viewData(el).textContent).toBe('Values');
-});
+    const kept = m.chart;
+    m.update({ table: { tip: tipFrom('r'), label: 'Rows', x: 'day' } });
+    expect(m.chart).toBe(kept);
+    expect(dataOf(el)!.body[0]).toEqual(['r0', 'r0.5']);
+    m.update({ table: { tip: tipFrom('r'), label: 'Values', x: 'day' } });
+    expect(m.chart).not.toBe(kept);
+    expect(viewData(el).textContent).toBe('Values');
+  },
+);
 
-test('mount() given a new table tip of the same mode redraws the open table on the page it shows', () => {
-  const el = host();
-  const xs = Float64Array.from({ length: 150 }, (_, i) => i);
-  const marks = [line({ key: 'a', label: 'a', x: xs, y: new Float64Array(150).fill(0.5), color: RED })];
-  const m = mount(el, { ...explicit(), marks, table: tipFrom('p') });
-  viewData(el).click();
-  [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
-  expect(dataOf(el)!.body[0]).toEqual(['p100', 'p0.5']);
-  const kept = m.chart;
-  m.update({ table: tipFrom('q') });
-  expect(m.chart).toBe(kept);
-  expect(viewData(el).getAttribute('aria-expanded')).toBe('true');
-  expect(dataOf(el)!.body[0]).toEqual(['q100', 'q0.5']);
-  expect(el.textContent).toContain('Rows 101–150 of 150');
-});
+test.each(DOORS)(
+  '%s() given a new table tip of the same mode redraws the open table on the page it shows',
+  (_, mount) => {
+    const el = host();
+    const xs = Float64Array.from({ length: 150 }, (_, i) => i);
+    const marks = [line({ key: 'a', label: 'a', x: xs, y: new Float64Array(150).fill(0.5), color: RED })];
+    const m = mount(el, { ...explicit(), marks, table: tipFrom('p') });
+    viewData(el).click();
+    [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
+    expect(dataOf(el)!.body[0]).toEqual(['p100', 'p0.5']);
+    const kept = m.chart;
+    m.update({ table: tipFrom('q') });
+    expect(m.chart).toBe(kept);
+    expect(viewData(el).getAttribute('aria-expanded')).toBe('true');
+    expect(dataOf(el)!.body[0]).toEqual(['q100', 'q0.5']);
+    expect(el.textContent).toContain('Rows 101–150 of 150');
+  },
+);
 
 test("an easy chart's open table shows a new y format at once", () => {
   const el = host();
@@ -11741,7 +11774,7 @@ test('an update whose formatter throws for an open table row throws and keeps th
   expect(dataOf(plain)!.body[0]![0]).toBe('q0');
 });
 
-test('mount() given a11y or table both as a prop and in use installs both', () => {
+test.each(DOORS)('%s() given a11y or table both as a prop and in use installs both', (_, mount) => {
   const el = host();
   mount(el, {
     ...explicit(),
@@ -11763,110 +11796,128 @@ const counted = () => {
   return { made, probe };
 };
 
-test('mount() given tooltip shows its text, and a new tip of one mode is read by the open tooltip and the next on the same chart', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
-  const [chart, canvas] = [m.chart, el.querySelector('canvas')];
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+test.each(DOORS)(
+  '%s() given tooltip shows its text, and a new tip of one mode is read by the open tooltip and the next on the same chart',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
+    const [chart, canvas] = [m.chart, el.querySelector('canvas')];
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
 
-  const sized = (names: string[]) =>
-    ({
-      mode: 'x',
-      title: (x: number) => names[x / DAY]!,
-      value: (y: number) => `${y * 100}%`,
-      snap: (x: number) => Math.floor(x / DAY / 2) * 2 * DAY,
-    }) as const;
-  const names = Array.from({ length: 11 }, (_, i) => `arm ${i}`);
-  m.update({ tooltip: sized(names) });
-  expect(tipRows(el)).toEqual(['arm 4', 'a: 50%']);
-  hover(el, 130, 50);
-  expect(tipRows(el)).toEqual(['arm 6', 'a: 50%']);
-  m.update({ tooltip: sized(names.map(n => n.toUpperCase())) });
-  expect(tipRows(el)).toEqual(['ARM 6', 'a: 50%']);
-  m.update({ tooltip: tipFrom('q') });
-  expect(tipRows(el)).toEqual([`q${6.5 * DAY}`, 'a: q0.5']);
-  expect([m.chart, el.querySelector('canvas')]).toEqual([chart, canvas]);
+    const sized = (names: string[]) =>
+      ({
+        mode: 'x',
+        title: (x: number) => names[x / DAY]!,
+        value: (y: number) => `${y * 100}%`,
+        snap: (x: number) => Math.floor(x / DAY / 2) * 2 * DAY,
+      }) as const;
+    const names = Array.from({ length: 11 }, (_, i) => `arm ${i}`);
+    m.update({ tooltip: sized(names) });
+    expect(tipRows(el)).toEqual(['arm 4', 'a: 50%']);
+    hover(el, 130, 50);
+    expect(tipRows(el)).toEqual(['arm 6', 'a: 50%']);
+    m.update({ tooltip: sized(names.map(n => n.toUpperCase())) });
+    expect(tipRows(el)).toEqual(['ARM 6', 'a: 50%']);
+    m.update({ tooltip: tipFrom('q') });
+    expect(tipRows(el)).toEqual([`q${6.5 * DAY}`, 'a: q0.5']);
+    expect([m.chart, el.querySelector('canvas')]).toEqual([chart, canvas]);
 
-  const near = (p: string) =>
-    ({ mode: 'nearest', text: (label: string, x: number) => `${p}${label} ${x / DAY}` }) as const;
-  m.update({ tooltip: near('p'), marks: dotted() });
-  const rebuilt = m.chart;
-  expect(rebuilt).not.toBe(chart);
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual(['pa 5']);
-  m.update({ tooltip: near('q') });
-  expect(tipRows(el)).toEqual(['qa 5']);
-  expect(m.chart).toBe(rebuilt);
+    const near = (p: string) =>
+      ({ mode: 'nearest', text: (label: string, x: number) => `${p}${label} ${x / DAY}` }) as const;
+    m.update({ tooltip: near('p'), marks: dotted() });
+    const rebuilt = m.chart;
+    expect(rebuilt).not.toBe(chart);
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual(['pa 5']);
+    m.update({ tooltip: near('q') });
+    expect(tipRows(el)).toEqual(['qa 5']);
+    expect(m.chart).toBe(rebuilt);
 
-  m.update({ tooltip: undefined });
-  expect(tipRows(el)).toBeUndefined();
-  hover(el, 100, 50);
-  expect(tipRows(el)).toBeUndefined();
-});
+    m.update({ tooltip: undefined });
+    expect(tipRows(el)).toBeUndefined();
+    hover(el, 100, 50);
+    expect(tipRows(el)).toBeUndefined();
+  },
+);
 
-test('mount() given one tip as tooltip, a11y and table reads a new one in all three, and an equal copy runs no feature update()', () => {
-  const el = host();
-  const { made, probe } = counted();
-  const all = (tip: ReturnType<typeof tipFrom>) => ({ tooltip: tip, a11y: tip, table: tip });
-  const p = tipFrom('p');
-  const m = mount(el, { ...explicit(), ...all(p), use: [probe] });
-  hover(el, 100, 50);
-  viewData(el).click();
-  const updates = made.updates;
-  m.update(all({ ...p }));
-  expect(made).toEqual({ features: 1, updates });
-  m.update(all(tipFrom('q')));
-  expect(made.features).toBe(1);
-  expect(tipRows(el)).toEqual([`q${5 * DAY}`, 'a: q0.5']);
-  expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
-  press(el);
-  expect(said(el)).toEqual(['q0', 'a: q0.5']);
-});
+test.each(DOORS)(
+  '%s() given one tip as tooltip, a11y and table reads a new one in all three, and an equal copy runs no feature update()',
+  (_, mount) => {
+    const el = host();
+    const { made, probe } = counted();
+    const all = (tip: ReturnType<typeof tipFrom>) => ({ tooltip: tip, a11y: tip, table: tip });
+    const p = tipFrom('p');
+    const m = mount(el, { ...explicit(), ...all(p), use: [probe] });
+    hover(el, 100, 50);
+    viewData(el).click();
+    const updates = made.updates;
+    m.update(all({ ...p }));
+    expect(made).toEqual({ features: 1, updates });
+    m.update(all(tipFrom('q')));
+    expect(made.features).toBe(1);
+    expect(tipRows(el)).toEqual([`q${5 * DAY}`, 'a: q0.5']);
+    expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
+    press(el);
+    expect(said(el)).toEqual(['q0', 'a: q0.5']);
+  },
+);
 
-test('mount() given only a11y runs no feature update() for a new tip of the same mode', () => {
-  const { made, probe } = counted();
-  const m = mount(host(), { ...explicit(), a11y: tipFrom('p'), use: [probe] });
-  const updates = made.updates;
-  m.update({ a11y: tipFrom('q') });
-  expect(made).toEqual({ features: 1, updates });
-});
+test.each(DOORS)(
+  '%s() given only a11y runs no feature update() for a new tip of the same mode',
+  (_, mount) => {
+    const { made, probe } = counted();
+    const m = mount(host(), { ...explicit(), a11y: tipFrom('p'), use: [probe] });
+    const updates = made.updates;
+    m.update({ a11y: tipFrom('q') });
+    expect(made).toEqual({ features: 1, updates });
+  },
+);
 
-test('mount() keeps the tooltip it drew with when an update with a new tip throws, or its formatter throws on the open tooltip', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
-  expect(() => m.update({ tooltip: tipFrom('q'), grid: 'z' as never })).toThrow();
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
-  const failing = () => {
-    throw new Error('no text');
-  };
-  expect(() => m.update({ tooltip: { ...tipFrom('q'), title: failing } })).toThrow('no text');
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
-});
+test.each(DOORS)(
+  '%s() keeps the tooltip it drew with when an update with a new tip throws, or its formatter throws on the open tooltip',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
+    expect(() => m.update({ tooltip: tipFrom('q'), grid: 'z' as never })).toThrow();
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+    const failing = () => {
+      throw new Error('no text');
+    };
+    expect(() => m.update({ tooltip: { ...tipFrom('q'), title: failing } })).toThrow('no text');
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+  },
+);
 
 const crossesOf = (el: HTMLElement) =>
   [...el.querySelectorAll('div')].filter(d => d.style.borderLeftStyle === 'dashed');
 
-test('mount() given tooltip both as a prop and in use installs one of each, the one in use', () => {
-  for (const own of [tooltip, hoverOf]) {
-    const el = host();
-    mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [own(tipFrom('u'))] });
-    expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(1);
-    expect(crossesOf(el)).toHaveLength(1);
-    hover(el, 100, 50);
-    expect(tipRows(el)).toEqual([`u${5 * DAY}`, 'a: u0.5']);
-  }
-});
+test.each(DOORS)(
+  '%s() given tooltip both as a prop and in use installs one of each, the one in use',
+  (_, mount) => {
+    for (const own of [tooltip, hoverOf]) {
+      const el = host();
+      mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [own(tipFrom('u'))] });
+      expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(1);
+      expect(crossesOf(el)).toHaveLength(1);
+      hover(el, 100, 50);
+      expect(tipRows(el)).toEqual([`u${5 * DAY}`, 'a: u0.5']);
+    }
+  },
+);
 
-test("mount() given a crosshair of mode 'nearest' in use draws no line for its tooltip prop", () => {
-  const el = host();
-  mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [crosshair({ mode: 'nearest' })] });
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
-  expect(crossesOf(el)).toEqual([]);
-});
+test.each(DOORS)(
+  "%s() given a crosshair of mode 'nearest' in use draws no line for its tooltip prop",
+  (_, mount) => {
+    const el = host();
+    mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [crosshair({ mode: 'nearest' })] });
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+    expect(crossesOf(el)).toEqual([]);
+  },
+);
 
 test.each([
   ['before', (defaults: readonly Feature[], own: Feature) => [own, ...defaults]],

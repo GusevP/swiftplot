@@ -37,7 +37,8 @@ import {
 } from 'swiftplot/charts';
 import type { AllowedComponentProps, VNode, VNodeProps } from 'vue';
 
-import { bind, type Mount, type OverlaySlot } from './bind.js';
+import { bind, type Context, type Mount } from './bind.js';
+import { bool, choice, flag, plotProps } from './props.js';
 
 export { place } from 'swiftplot';
 export type {
@@ -86,11 +87,7 @@ export type HostProps = AllowedComponentProps &
     /** A template ref gives the component, which is a `ChartRef` for `toBlob`: type it `ref<ChartRef | null>(null)`. */
     ref?: VNodeProps['ref'];
   };
-type Context = { slots: { default?: OverlaySlot } };
 
-const flag = { type: [Boolean, Object], default: undefined };
-const bool = { type: Boolean, default: undefined };
-const choice = { type: [Boolean, String], default: undefined };
 const oneMark = {
   data: null,
   dataVersion: null,
@@ -289,29 +286,7 @@ export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstP
   text: bool,
   shade: null,
 })) as unknown as (props: SunburstChartProps & HostProps, ctx?: Context) => VNode;
-export const Plot = /*#__PURE__*/ bind(mount, () => ({
-  width: null,
-  height: null,
-  margin: null,
-  x: null,
-  y: null,
-  y2: null,
-  grid: choice,
-  compact: bool,
-  valueAxis: null,
-  frame: null,
-  marks: null,
-  use: null,
-  tooltip: null,
-  a11y: null,
-  table: null,
-  description: null,
-  locale: null,
-  dim: null,
-  theme: null,
-  view: null,
-  hidden: null,
-  focused: null,
-  selected: null,
-  pointer: null,
-})) as unknown as (props: PlotProps & HostProps, ctx?: Context) => VNode;
+export const Plot = /*#__PURE__*/ bind(mount, plotProps) as unknown as (
+  props: PlotProps & HostProps,
+  ctx?: Context,
+) => VNode;

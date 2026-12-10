@@ -2,6 +2,7 @@
 import { arcs, legend, toBlob, type ChartRef } from 'swiftplot';
 import { ref } from 'vue';
 
+import { BarePlot, type BarePlotProps } from '../../src/bare.js';
 import {
   AreaChart,
   BarChart,
@@ -69,6 +70,13 @@ const props: [
 ];
 const hosts = [
   { marks: pie, id: 'detail' } satisfies Parameters<typeof Plot>[0],
+  { marks: pie, id: 'detail', tooltip: tip, onLayout: l => l.xPx?.(1) } satisfies Parameters<
+    typeof BarePlot
+  >[0],
+  // @ts-expect-error it has no defaults to turn off
+  { marks: pie, defaults: false } satisfies Parameters<typeof BarePlot>[0],
+  // @ts-expect-error it has no defaults to turn off
+  { marks: pie, defaults: false } satisfies BarePlotProps,
   { data: rows, id: 'detail' } satisfies Parameters<typeof LineChart<Row[]>>[0],
 ];
 </script>
@@ -221,4 +229,11 @@ const hosts = [
   <Plot :marks="pie" :tooltip="tip" />
   <!-- @vue-expect-error tooltip takes a tooltip's text, not a boolean -->
   <Plot :marks="pie" :tooltip="true" />
+  <BarePlot ref="chart" :marks="pie" :tooltip="tip" v-model:view="view" @hover="v => v?.hit?.row">
+    <template #default="{ layout }">{{ layout.width }}</template>
+  </BarePlot>
+  <!-- @vue-expect-error it has no tooltip to turn off -->
+  <BarePlot :marks="pie" :tooltip="false" />
+  <!-- @vue-expect-error marks is required -->
+  <BarePlot frame="polar" />
 </template>

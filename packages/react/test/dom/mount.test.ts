@@ -3,6 +3,7 @@ import { createElement as h } from 'react';
 import { line } from 'swiftplot';
 
 import { errors } from '../../../core/test/dom/errors.js';
+import { BarePlot } from '../../src/bare.js';
 import { BarChart, Plot } from '../../src/index.js';
 import { render } from '../helpers.js';
 
@@ -57,6 +58,7 @@ const marks = [line({ x: [0, 1], y: [0, 1], color: 'red' })];
 test.each([
   ['a BarChart', (size: object) => h(BarChart<Fruit[]>, { data: kept, x: 'name', y: 'visits', ...size })],
   ['a Plot', (size: object) => h(Plot, { marks, ...size })],
+  ['a BarePlot', (size: object) => h(BarePlot, { marks, ...size })],
 ] as const)('%s rerendered with only its width or its height changed takes the new size', (_, make) => {
   const seen = errors();
   const onLayout = vi.fn();
@@ -87,7 +89,10 @@ test('a resize rendered with data that fails resizes the chart that stays, and a
   expect(seen).toEqual([]);
 });
 
-test('a Plot given a11y and table writes the live region and the table', () => {
+test.each([
+  ['Plot', Plot],
+  ['BarePlot', BarePlot],
+] as const)('a %s given a11y and table writes the live region and the table', (_, Plot) => {
   const seen = errors();
   const tip = { mode: 'x', title: String, value: (y: number) => `=${y}` } as const;
   const props = {

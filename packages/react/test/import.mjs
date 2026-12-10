@@ -31,7 +31,10 @@ deepStrictEqual(
   ],
   'exports',
 );
-match(readFileSync(new URL('../dist/index.js', import.meta.url), 'utf8'), /^'use client';\n/, 'use client');
+const bare = await import('../dist/bare.js');
+deepStrictEqual(Object.keys(bare), ['BarePlot'], 'bare exports');
+for (const entry of ['index.js', 'bare.js'])
+  match(readFileSync(new URL(`../dist/${entry}`, import.meta.url), 'utf8'), /^'use client';\n/, entry);
 
 const rows = [
   { date: '2026-11-01', api: 1 },
@@ -44,4 +47,5 @@ for (const name of Object.keys(lib).filter(name => name.endsWith('Chart'))) {
     name,
   );
 }
-strictEqual(renderToString(h(lib.Plot, { marks: [] })), '<div></div>', 'Plot');
+for (const C of [lib.Plot, bare.BarePlot])
+  strictEqual(renderToString(h(C, { marks: [] })), '<div></div>', 'Plot and BarePlot');
