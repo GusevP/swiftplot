@@ -69,7 +69,7 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
           }
         : {
             mode: 'x',
-            snap: x => options.snap?.(x) ?? x,
+            from: options,
             show(at, quiet) {
               if (!quiet) chart.focus(groupAt(chart, at));
             },

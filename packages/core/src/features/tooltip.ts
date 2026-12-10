@@ -1,5 +1,6 @@
 import type { Feature } from '../types.js';
 import { atX, nearest, type Cell } from './describe.js';
+import type { HoverFocusOptions } from './hoverFocus.js';
 import { follows } from './pointing.js';
 import { unprinted } from './unprinted.js';
 
@@ -62,15 +63,14 @@ export const grouping = (t: TooltipOptions): Grouped =>
         mode: 'x',
         title: x => t.title(x),
         value: (y, axis, label) => t.value(y, axis, label),
-        snap: x => t.snap?.(x) ?? x,
       }
     : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) };
 
 export function tooltip(t: TooltipOptions): Feature {
-  return grouped(grouping(t));
+  return grouped(grouping(t), t);
 }
 
-export function grouped(t: Grouped): Feature {
+export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
   return chart => {
     const { doc } = chart;
     const cross = chart.layer('div', 'display:none;border-left:1px dashed');
@@ -128,7 +128,7 @@ export function grouped(t: Grouped): Feature {
           }
         : {
             mode: 'x',
-            snap: x => t.snap?.(x) ?? x,
+            from,
             show({ px, x, key, samples }) {
               const { title, rows } = atX(chart, t, x, samples, key ?? undefined);
               const m = chart.margin();

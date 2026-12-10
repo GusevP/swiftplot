@@ -24093,6 +24093,10 @@ test.each([false, true])(
     expect(hit).toHaveBeenCalledTimes(1);
     chart.update({ dim: 0.4 });
     expect(hit).toHaveBeenCalledTimes(2);
+    hover(el, 50, 5);
+    expect(hit).toHaveBeenCalledTimes(3);
+    expect(hit).toHaveLastReturnedWith(null);
+    expect(el.innerText).not.toContain('tip');
 
     const sampleAtX = vi.fn<(x: number) => number>(() => 0.5);
     const snap = () => 3;
@@ -24106,6 +24110,46 @@ test.each([false, true])(
     hover(on, 80, 50);
     expect(sampleAtX.mock.calls).toEqual([[3]]);
     expect(pixel(on, 50, 25)[3]).toBe(77);
+  },
+);
+
+test.each(['focus first', 'tooltip first', 'mount()'])(
+  'hoverFocus and tooltip given one tip call its snap once a move and read one x: %s',
+  how => {
+    const xs = [0, 10, 0];
+    const tip = {
+      mode: 'x' as const,
+      title: (x: number) => `x=${x}`,
+      value: String,
+      calls: 0,
+      snap() {
+        return xs[this.calls++]!;
+      },
+    };
+    let internals!: Internals;
+    const options: Options = {
+      ...frame,
+      marks: [
+        line({ x: [0, 10], y: [0.2, 0.8], color: RED, group: 'up', label: 'up' }),
+        line({ x: [0, 10], y: [0.8, 0.2], color: RED, group: 'down', label: 'down' }),
+      ],
+      use: [grab(c => (internals = c))],
+    };
+    const el = host();
+    if (how === 'mount()') mount(el, { ...options, theme: 'light', tooltip: tip });
+    else {
+      const both = [hoverFocus(tip), tooltip(tip)];
+      plot(el, { ...options, use: [...options.use!, ...(how === 'focus first' ? both : both.reverse())] });
+    }
+    const focus = vi.spyOn(internals, 'focus');
+    const y = internals.yPx(0.2);
+    for (const [i, group] of ['up', 'down', 'up'].entries()) {
+      expect(hover(el, 50, y).innerText).toContain(`x=${xs[i]}\n`);
+      expect(focus.mock.lastCall![0]).toBe(group);
+      expect(tip.calls).toBe(i + 1);
+    }
+    hover(el, -5, y);
+    expect(tip.calls).toBe(3);
   },
 );
 

@@ -8,6 +8,7 @@ type Keyed = ReturnType<NonNullable<Internals['keyed']>>;
 export type Along = { px: number; py: number | undefined; key: Keyed; x: number; samples: Samples };
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
+type Snaps = { snap?: (x: number) => number };
 type Shown<P> = {
   /** Quiet while the pointer is on another feature's layer, such as a legend, whose focus must be left alone. */
   show(at: P, quiet: boolean): void;
@@ -15,8 +16,8 @@ type Shown<P> = {
 };
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
-  | ({ mode: 'x'; snap: (x: number) => number } & Shown<Along>)
-  | ({ mode: 'nearest' } & Shown<Near>);
+  /** Readers given one `from`, which holds the snap, share a single call of it. */
+  ({ mode: 'x'; from: Snaps } & Shown<Along>) | ({ mode: 'nearest' } & Shown<Near>);
 type Pointing = { readers: Reader[]; update: () => void; letGo: () => void; destroy: () => void };
 
 const charts = new WeakMap<Internals, Pointing>();
@@ -67,18 +68,24 @@ function pointing(chart: Internals): Pointing {
       ({ x: px, y: py } = p);
     }
     if (chart.drag.active || chart.drag.child) return hide(quiet);
+    let hit: Near['hit'] | null | undefined;
     const near = (): Near | null => {
       if (py === undefined) return null;
-      last ??= key ? key.hit : (pinned ?? chart.hit(px, py, NEAREST_PX));
-      return last && { px, py, hit: last };
+      if (hit === undefined) hit = last = key ? key.hit : (pinned ?? chart.hit(px, py, NEAREST_PX));
+      return hit && { px, py, hit };
     };
+    const snapped = new Map<Snaps, number>();
     const read = new Map<number, Along>();
-    const along = (snap: (x: number) => number): Along | null => {
+    const along = (from: Snaps): Along | null => {
       const m = chart.margin();
       const { width, height } = chart.size();
       const off = py !== undefined && (py < m.top || py > height - m.bottom);
       if (!key && (px < m.left || px > width - m.right || off)) return null;
-      const x = key ? xsOf(key.mark)[key.row]! : snap(chart.xValue(px));
+      let x = key ? xsOf(key.mark)[key.row]! : snapped.get(from);
+      if (x === undefined) {
+        x = chart.xValue(px);
+        snapped.set(from, (x = from.snap?.(x) ?? x));
+      }
       const had = read.get(x);
       if (had) return had;
       const made = { px, py, key, x, samples: sampled(chart, x) };
@@ -91,7 +98,7 @@ function pointing(chart: Internals): Pointing {
         const p = near();
         return p && (() => r.show(p, quiet));
       }
-      const p = along(r.snap);
+      const p = along(r.from);
       return p && (() => r.show(p, quiet));
     });
     shown = shows.some(show => show);
