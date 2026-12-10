@@ -1,4 +1,5 @@
 import type { Col } from '../types.js';
+import { worth } from './common.js';
 
 /**
  * A hierarchy in columns, one row per node. A node with children is as large as they are together,
@@ -50,6 +51,20 @@ export function fromTree(tree: Nested | Nested[]) {
     for (const child of [...(node.children ?? [])].reverse()) todo.push([child, at]);
   }
   return { nodes, parent, value };
+}
+
+/** What the nodes without children at or under this one come to, as `grow` counts them. */
+export function totalAt({ parent, value }: TreeColumns, row: number) {
+  const kids: number[][] = [];
+  for (let i = 0; i < parent.length; i++) if (parent[i]! >= 0) (kids[parent[i]!] ??= []).push(i);
+  let sum = 0;
+  const todo = [row];
+  for (let node = todo.pop(); node !== undefined; node = todo.pop()) {
+    const below = kids[node];
+    if (below) for (const kid of below) todo.push(kid);
+    else sum += worth(value[node]!);
+  }
+  return sum;
 }
 
 /** The `count` first of `list` in the order `before` gives, without sorting all of it. */
@@ -113,13 +128,12 @@ export function grow({ nodes, parent, value }: TreeColumns, who: string) {
     for (let next = parent[node]!; next !== node; next = parent[next]!) circle.unshift(next);
     throw new Error(`${who}: the parents go round in a circle through ${circle.map(named).join(', ')}`);
   }
-  const worth = (i: number) => (value[i]! > 0 && Number.isFinite(value[i]) ? value[i]! : 0);
   let most = 0;
-  for (let i = 0; i < n; i++) if (!kids[i]!.length) most = Math.max(most, worth(i));
+  for (let i = 0; i < n; i++) if (!kids[i]!.length) most = Math.max(most, worth(value[i]!));
   const size = new Float64Array(n);
   for (let k = n - 1; k >= 0; k--) {
     const node = order[k]!;
-    if (!kids[node]!.length) size[node] = worth(node) / (most || 1);
+    if (!kids[node]!.length) size[node] = worth(value[node]!) / (most || 1);
     if (parent[node]! >= 0) size[parent[node]!]! += size[node]!;
   }
   return { n, kids, roots, order, depth, tint, size, named };

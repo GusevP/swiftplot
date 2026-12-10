@@ -93,7 +93,7 @@ type Arranged = Common & {
 };
 
 /** A laid bar knows its slot, which it shrinks with under its `maxWidth`. */
-type Laid = BarOptions & { slot?: Slot };
+export type Laid = BarOptions & { slot?: Slot };
 
 /** `on`: for a stack, the member each row's label ends in, by index into `members`. */
 type Said = {
@@ -236,7 +236,7 @@ const bounds = (o: BarOptions): Bounds => ({
 });
 
 // The gap and the cap come off a bar's thickness: its width, or its height when it lies down.
-const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
+export const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
 
 /** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. */
 const cut = (o: BarOptions, own: Bounds, { kx, ky, dpr }: View): Bounds => {

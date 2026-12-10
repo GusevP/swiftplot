@@ -5,7 +5,7 @@ import { table } from '../features/table.js';
 import { grouping, tipOf, type Grouped, type TooltipOptions } from '../features/tooltip.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
 import type { LayoutReport } from '../features/onLayout.js';
-import type { Feature, Options } from '../types.js';
+import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
 import { dimOf, featuresOf, hovers } from './build.js';
 import { defaultTip } from './defaultTip.js';
@@ -60,8 +60,8 @@ export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> & {
    */
   defaults?: boolean;
   /**
-   * Fades the marks in when the chart appears and eases them when the data changes; `false` turns it off. Nothing moves
-   * with reduced motion. An `animate()` in `use` stands in place of it.
+   * Uncovers the marks when the chart appears, or fades them in with `enter: 'fade'`, and eases them when the data
+   * changes; `false` turns it off. Nothing moves with reduced motion. An `animate()` in `use` stands in place of it.
    * @default true
    */
   animate?: boolean | AnimateOptions;
@@ -187,12 +187,17 @@ export const mountBare: Mount<BarePlotOptions> = (el, options) =>
 const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object' && v ? v : undefined);
 
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
-export const mount: Mount<PlotOptions> = (el, options) =>
-  open(el, options, (props, use) => {
+export const mount: Mount<PlotOptions> = (el, options) => {
+  let chart: Internals | undefined;
+  const reached: Feature = c => {
+    chart = c;
+    return { destroy() {} };
+  };
+  return open(el, options, (props, use) => {
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
     const given = use.map(tipOf).find(t => t) ?? textIn(props.tooltip);
-    const tip = given ? grouping(given) : defaultTip(props);
+    const tip = given ? grouping(given) : defaultTip(props, () => chart?.marks() ?? props.marks);
     const spoken = textIn(props.a11y);
     const said = spoken ? grouping(spoken) : tip;
     const tooltip = wants(props.tooltip);
@@ -215,7 +220,8 @@ export const mount: Mount<PlotOptions> = (el, options) =>
       first: () => (f.animate && !use.some(u => kindsOf(u).includes('animate')) ? [animate(f.animate)] : []),
       install: (shows, says) => {
         const own = [...hovers(f, shows!), ...(f.a11y ? [accessible(says!)] : [])];
-        return own.length ? [preset(...own)] : [];
+        return own.length ? [preset(reached, ...own)] : [];
       },
     };
   });
+};

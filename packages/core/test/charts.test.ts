@@ -12246,6 +12246,164 @@ test("the default text of mount() is each axis's own", () => {
   expect(said(110, 30, { ...polar, marks: [slices()] })).toEqual(['1']);
 });
 
+const pointed = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {
+  const el = host();
+  mount(el, framed({ animate: false, ...o }));
+  hover(el, px, py);
+  return tipRows(el);
+};
+const stepsDown = (el: HTMLElement) =>
+  el.querySelector('[role=group] > [hidden]')!.textContent.startsWith('Up and down arrows step');
+
+test('the default text of mount() reads each bar by its own orientation and axis, whatever bars are beside it', () => {
+  const up = bar({ label: 'up', x1: [1], x2: [3], y: [3], color: RED });
+  const down = bar({ label: 'down', x: [9], y1: [0.2], y2: [0.6], color: BLUE });
+  const el = host();
+  const m = mount(el, framed({ animate: false, marks: [up] }));
+  hover(el, 40, 50);
+  expect(tipRows(el)).toEqual(['2 · up: 3 kg']);
+  expect(stepsDown(el)).toBe(false);
+  m.update({ marks: [up, down] });
+  expect(tipRows(el)).toEqual(['2 · up: 3 kg']);
+  expect(stepsDown(el)).toBe(false);
+  hover(el, 150, 90);
+  expect(tipRows(el)).toEqual(['0.4 kg · down: 9']);
+  m.update({ marks: [down] });
+  expect(stepsDown(el)).toBe(true);
+
+  const y2 = { domain: [0, 100] as Span, label: '', format: (v: number) => `${v} %` };
+  const onY2 = bar({ label: 'b', x: [9], y1: [5], y2: [15], yAxis: 'y2', color: BLUE });
+  expect(pointed(150, 90, { y2, marks: [up, onY2] })).toEqual(['10 % · b: 9']);
+});
+
+test('the default text and keys of mount() take a bar given a single x and y edges as lying, as bar() does', async () => {
+  const el = host();
+  const y = swiftplot.band({ label: '', categories: ['mon', 'tue'] });
+  const [y1, y2] = swiftplot.bands(2);
+  mount(el, framed({ animate: false, y, marks: [bar({ label: 'Orders', x: [6, 8], y1, y2, color: RED })] }));
+  hover(el, 50, 75);
+  expect(tipRows(el)).toEqual(['mon · Orders: 6']);
+  expect(stepsDown(el)).toBe(true);
+  groupOf(el).focus();
+  await keys('{Home}{ArrowUp}');
+  expect(said(el)).toEqual(['tue · Orders: 8']);
+});
+
+test('the default x of mount() snaps to the rows of the shown lines alone', async () => {
+  const el = host();
+  const a = line({ label: 'a', x: [0, 10], y: [2, 2], color: RED });
+  const b = line({ label: 'b', x: [5], y: [1], color: BLUE });
+  const m = mount(el, framed({ animate: false, marks: [a, b], use: [legend()] }));
+  hover(el, 120, 60);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg', 'b: 1 kg']);
+  const entry = entriesOf(el)[1]!;
+  entry.dispatchEvent(new MouseEvent('click', middleOf(entry)));
+  hover(el, 120, 60);
+  expect(tipRows(el)).toEqual(['10', 'a: 2 kg']);
+  m.update({ hidden: ['a'] });
+  expect(tipRows(el)).toEqual(['5', 'b: 1 kg']);
+  m.update({ hidden: ['a', 'b'] });
+  expect(tipRows(el)).toEqual(['6']);
+  m.update({ hidden: [] });
+  expect(tipRows(el)![0]).toBe('5');
+});
+
+test('the default text of mount() names a dodged or stacked bar by the place of its row', () => {
+  const DAY = 864e5;
+  const days = [1, 2, 3].map(d => Date.UTC(2026, 0, d));
+  const x = time({ label: '', domain: [days[0]! - DAY, days[2]! + DAY] });
+  const two = (o: {
+    x: Col;
+    width?: number;
+    dodge?: string;
+    stack?: string;
+    horizontal?: boolean;
+    y?: Col;
+  }) => ['a', 'b'].map(label => bar({ label, y: [3, 3, 3], color: RED, ...o } as BarOptions));
+  const daily = two({ x: days, dodge: 'd', width: 0.8 * DAY });
+  expect(pointed(90, 90, { x, marks: daily })).toEqual(['2026-01-02 · a: 3 kg']);
+  expect(pointed(110, 90, { x, marks: daily })).toEqual(['2026-01-02 · b: 3 kg']);
+  const plain = two({ x: [1, 2, 3], dodge: 'd' });
+  expect(pointed(36, 90, { marks: plain })).toEqual(['2 · a: 3 kg']);
+  expect(pointed(44, 90, { marks: plain })).toEqual(['2 · b: 3 kg']);
+  const logged = swiftplot.log({ label: '', domain: [1, 1000] });
+  expect(pointed(50, 90, { x: logged, marks: two({ x: logged.col([1, 10, 100]), dodge: 'd' }) })).toEqual([
+    '10 · a: 3 kg',
+  ]);
+  const y = { domain: [0, 8] as Span, label: '' };
+  const x1 = [1.1, 2.2, 3.3];
+  expect(pointed(44, 45, { y, marks: two({ x: x1, stack: 's', width: 0.7 }) })).toEqual(['2.2 · b: 3']);
+
+  const over = time({ label: '', domain: x.domain as Span });
+  const lying = { y: days, horizontal: true, width: 0.8 * DAY };
+  expect(pointed(50, 55, { y: over, marks: two({ ...lying, x: [6, 7, 8], dodge: 'd' }) })).toEqual([
+    '2026-01-02 · a: 7',
+  ]);
+  expect(pointed(80, 50, { y: over, marks: two({ ...lying, x: [3, 3, 3], stack: 's' }) })).toEqual([
+    '2026-01-02 · b: 3',
+  ]);
+});
+
+test('the default text of mount() writes every digit of a number and no error of a float sum', () => {
+  const at = (x: number, y: number) => dots({ x: [x], y: [y], r: [6], color: RED });
+  const on = (lo: number, hi: number): Axis => ({ domain: [lo, hi], label: '' });
+  const ms = 1234567890123;
+  expect(pointed(100, 50, { x: on(ms - 5, ms + 5), y: on(ms - 5, ms + 5), marks: [at(ms, ms)] })).toEqual([
+    `${ms} · ${ms}`,
+  ]);
+  const most = Number.MAX_SAFE_INTEGER;
+  expect(pointed(100, 50, { x: on(0, 2 * most), marks: [at(most, 2)] })).toEqual([`${most} · 2 kg`]);
+  expect(pointed(100, 50, { x: on(0, 0.6), marks: [at(0.1 + 0.2, 2)] })).toEqual(['0.3 · 2 kg']);
+  expect(pointed(100, 50, { x: on(-1, 1), marks: [at(0, 2)] })).toEqual(['0 · 2 kg']);
+  const x = swiftplot.log({ label: '', domain: [1e12, 1e13] });
+  const px = (Math.log10(ms) - 12) * 200;
+  expect(pointed(px, 50, { x, marks: [at(x.to(ms, x), 2)] })).toEqual([`${ms} · 2 kg`]);
+});
+
+test('the default text of mount() gives each part of a tree and a sankey its name and value', async () => {
+  const bare = { x: undefined, y: undefined, frame: 'blank' } as const;
+  // A parent listed after its child.
+  const tree = {
+    nodes: ['a', 'root', 'b', 'c'],
+    parent: [1, -1, 1, 1],
+    value: [3, 99, 1, -2],
+    colors: [RED, BLUE],
+    text: false,
+  } as const;
+  expect(
+    pointed(20, 50, {
+      ...bare,
+      marks: [swiftplot.treemap({ ...tree, nodes: [...tree.nodes], colors: [...tree.colors] })],
+    }),
+  ).toEqual(['a: 3']);
+  const rings = swiftplot.sunburst({
+    ...tree,
+    nodes: [...tree.nodes],
+    colors: [...tree.colors],
+    label: 'Sizes',
+  });
+  expect(pointed(100, 50, { ...bare, frame: 'polar', marks: [rings] })).toEqual(['root: 4']);
+  expect(pointed(140, 60, { ...bare, frame: 'polar', marks: [rings] })).toEqual(['a: 3']);
+
+  const links = swiftplot.fromLinks([
+    { source: 'A', target: 'B', value: 5 },
+    { source: 'A', target: 'C', value: 3 },
+    { source: 'B', target: 'D', value: Number.NaN },
+  ]);
+  for (const label of [undefined, 'Flow']) {
+    const marks = [swiftplot.sankey({ ...links, colors: [RED, BLUE], text: false, ...(label && { label }) })];
+    const el = host();
+    mount(el, framed({ ...bare, animate: false, marks }));
+    hover(el, 5, 50);
+    expect(tipRows(el)).toEqual(['A: 8']);
+    groupOf(el).focus();
+    await keys('{End}');
+    expect(said(el).at(-1)).toBe('A → C: 3');
+    await keys('{ArrowLeft}');
+    expect(said(el).at(-1)).toBe('A → B: 5');
+  }
+});
+
 /** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
 const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([name, chart, given]) => {
   const several: Record<string, object> = {

@@ -1,5 +1,5 @@
 import { worth } from '../marks/common.js';
-import { checkOrder, flowOf, fromLinks, sankeyOf } from '../marks/sankey.js';
+import { checkOrder, flowOf, fromLinks, sankeyOf, totalsOf } from '../marks/sankey.js';
 import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
 import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
@@ -35,15 +35,6 @@ const formatTotal = (
     ? new Intl.NumberFormat(locale as string[], { notation: 'scientific' }).format(1.79e308)
     : '1.79e+308';
   return `over ${most}`;
-};
-/** Each node's larger of its sums in and out, every value taken times scale. */
-const totalsOf = ({ nodes, source, target, value }: ReturnType<typeof fromLinks>, scale = 1) => {
-  const [out, into] = [new Float64Array(nodes.length), new Float64Array(nodes.length)];
-  value.forEach((v, i) => {
-    out[source[i]!]! += worth(v) * scale;
-    into[target[i]!]! += worth(v) * scale;
-  });
-  return out.map((v, i) => Math.max(v, into[i]!));
 };
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
 const MODES = ['name', 'value', 'share'];

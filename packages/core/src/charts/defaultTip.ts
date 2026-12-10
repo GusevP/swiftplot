@@ -1,4 +1,7 @@
-import { nearest } from '../marks/common.js';
+import { lies, type Laid } from '../marks/bar.js';
+import { nearest, worth } from '../marks/common.js';
+import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
+import { totalAt, type TreeColumns } from '../marks/tree.js';
 import { readable, xsOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
@@ -16,8 +19,8 @@ function textOf(a: Axis | undefined, columns: () => Col[], locale: Options['loca
   const zone = zoneOfAxis(a);
   if (zone !== undefined) return timeTitle(columns(), zone, false, locale, (a as TimeAxis).unit);
   const number = numberText(locale);
-  // A value back from a logarithm, or summed into a stack, is off by a few ulps.
-  return v => number(+v.toPrecision(12));
+  // A value back from a logarithm, or a sum of fractions, is off by a few ulps.
+  return v => number(a?.from ? +v.toPrecision(13) : Number.isInteger(v) ? v : +v.toPrecision(15));
 }
 
 /** textOf() made on its first call, as it reads the columns of a time axis. */
@@ -26,34 +29,55 @@ const lazy = (make: () => Text): Text => {
   return v => (made ??= make())(v);
 };
 
-const lies = (k: Mark) => k.type === 'bar' && !!(k.options as { horizontal?: boolean }).horizontal;
+const isBar = (k: Mark): k is Mark & { options: Laid } => k.type === 'bar';
+const down = (k: Mark) => isBar(k) && lies(k.options);
+
+/** Where the rows stand along an axis, which a title reads; a lying bar's on y where it is laid in a slot there. */
+const standing = (k: Mark, on: 'x' | 'y' | 'y2'): Col[] => {
+  if (k.backdrop) return [];
+  if (on === 'x') return k.places ?? k.channels.x;
+  return isBar(k) && lies(k.options) && 'y' in k.options ? [k.options.y] : k.channels.y;
+};
+
+/** The name and the value of a row of a mark drawn without axes, where its options hold them. */
+function partOf({ type, options }: Mark, row: number): [name?: string, value?: number] {
+  if (type === 'sankey') {
+    const o = options as SankeyOptions;
+    const link = row - o.nodes.length;
+    const name = (ends: Col) => o.nodes[ends[link]!]!;
+    return link < 0
+      ? [o.nodes[row], totalsOf(o)[row]]
+      : [`${name(o.source)} → ${name(o.target)}`, worth(o.value[link]!)];
+  }
+  if (type === 'treemap' || type === 'sunburst') {
+    const o = options as TreeColumns;
+    return [o.nodes[row], totalAt(o, row)];
+  }
+  return [undefined, (options as { values?: Col }).values?.[row]];
+}
 
 /** The tooltip's text where the app gives none: the axes' own words for what the pointer is over. */
-export function defaultTip(o: Pick<Options, 'marks' | 'x' | 'y' | 'y2' | 'frame' | 'locale'>): Grouped {
+export function defaultTip(
+  o: Pick<Options, 'marks' | 'x' | 'y' | 'y2' | 'frame' | 'locale'>,
+  /** The marks shown now, as the chart draws them. */
+  shown: () => readonly Mark[],
+): Grouped {
   const { marks } = o;
   const on = (k: 'x' | 'y' | 'y2') =>
-    lazy(() =>
-      textOf(
-        o[k],
-        () => marks.flatMap(m => (m.backdrop ? [] : k === 'x' ? (m.places ?? m.channels.x) : m.channels.y)),
-        o.locale,
-      ),
-    );
+    lazy(() => textOf(o[k], () => marks.flatMap(m => standing(m, k)), o.locale));
   const [x, y, y2] = [on('x'), on('y'), on('y2')];
   const has = (...types: string[]) => marks.some(m => types.includes(m.type));
   if (has('line', 'area') && !has('bar', 'dots')) {
-    let rows: Set<Col> | undefined;
     return {
       mode: 'x',
       title: x,
       value: (v, axis) => (axis === 'y2' ? y2 : y)(v),
       snap: v => {
-        rows ??= new Set(
-          marks.filter(m => m.sampleAtX && m.label !== undefined && readable(m)).map(m => xsOf(m)),
-        );
         let at = v;
         let gap = Infinity;
-        for (const xs of rows) {
+        for (const m of shown()) {
+          if (!m.sampleAtX || m.label === undefined || !readable(m)) continue;
+          const xs = xsOf(m);
           const near = xs[nearest(xs, v)];
           if (near !== undefined && Math.abs(near - v) < gap) [at, gap] = [near, Math.abs(near - v)];
         }
@@ -62,23 +86,32 @@ export function defaultTip(o: Pick<Options, 'marks' | 'x' | 'y' | 'y2' | 'frame'
     };
   }
   const number = lazy(() => textOf(undefined, () => [], o.locale));
-  const lying = marks.some(lies);
+  const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
   return {
     mode: 'nearest',
-    lying: () => lying,
+    lying: () => {
+      const bars = shown().filter(isBar);
+      return bars.length > 0 && bars.every(down);
+    },
     text: (label, atX, atY, row, _group, axis, hit) => {
       const { mark, value } = hit!;
-      const { values, nodes } = mark.options as { values?: Col; nodes?: string[] };
-      const held = row === undefined ? undefined : (value ?? values?.[row]);
+      const [part, own] = row === undefined ? [] : partOf(mark, row);
+      const held = value ?? own;
       const of = (name: string, v: string) => (name && v ? `${name}: ${v}` : name || v);
       // Without axes a hit is a place in the frame, which says nothing.
       if ((o.frame ?? 'axes') !== 'axes')
-        return of(label || (nodes?.[row ?? -1] ?? ''), held === undefined ? '' : number(held)) || '–';
-      if (lying && mark.type === 'bar') return `${y(hit!.y)} · ${of(label, x(value ?? atX))}`;
-      const shown = (axis === 'y2' ? y2 : y)(atY);
+        return of(part ?? label, held === undefined ? '' : number(held)) || '–';
+      const onY = axis === 'y2' ? y2 : y;
+      const place = isBar(mark) ? mark.options.slot?.at[row!] : undefined;
+      if (down(mark)) {
+        const at = place === undefined ? atY : real(axis ?? 'y', place);
+        return `${onY(at)} · ${of(label, x(value === undefined ? atX : real('x', value)))}`;
+      }
+      const at = x(place === undefined ? atX : real('x', place));
+      const said = onY(atY);
       return mark.type === 'heatmap' && held !== undefined
-        ? `${x(atX)} · ${shown} · ${of(label, number(held))}`
-        : `${x(atX)} · ${of(label, shown)}`;
+        ? `${at} · ${said} · ${of(label, number(held))}`
+        : `${at} · ${of(label, said)}`;
     },
   };
 }
