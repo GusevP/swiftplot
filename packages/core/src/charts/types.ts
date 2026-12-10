@@ -18,7 +18,7 @@ type AxisProps = {
   label?: string | false;
 };
 export type YAxisProps = AxisProps & {
-  /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it. */
+  /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it. */
   step?: number;
   /** No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. @default false */
   integer?: boolean;
@@ -42,7 +42,7 @@ type TurnedAxisProps = AxisProps & {
   rotate?: number;
 };
 export type XAxisProps = TurnedAxisProps & {
-  /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it. */
+  /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it. */
   step?: number;
   /** On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it. @default false */
   integer?: boolean;

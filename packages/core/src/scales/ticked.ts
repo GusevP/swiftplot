@@ -57,9 +57,8 @@ function resolve(
 
 function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
   const { tickStep, tickWhole, tickMost } = axis as Stepped;
-  const whole = (v: number) => (tickWhole ? Math.ceil(v) : v);
-  // scale() counts 1000 ticks at most.
-  const most = tickMost && Math.min(tickMost, 990);
+  const whole = (v: number) => (tickWhole ? Math.max(1, Math.ceil(v)) : v);
+  const most = tickMost && Math.min(tickMost, 1000);
   // The domain check calls this with no room, on a stand-in extent whose ticks are never drawn.
   const format = room ? (axis.format ?? number ?? String) : String;
   const of = fixed(axis.domain) ? axis.domain : extent();
@@ -74,16 +73,22 @@ function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
     const step = taken || auto;
     return (kept = Number.isFinite(step) ? step : 0);
   };
-  const cut = (fix: (lo: number, hi: number) => number) => scale(axis.domain, of, room, format, fix);
+  const cut = (fix: (lo: number, hi: number) => number) => {
+    const all = scale(axis.domain, of, room, format, fix);
+    // Near the largest number the multiple past the end is Infinity.
+    return { ...all, ticks: all.ticks.filter(Number.isFinite) };
+  };
   let s = cut(first);
+  // scale() stops at 1000 ticks, which says nothing of one more inside the end.
+  const over = (n: number) => {
+    const next = (Math.ceil(s.lo / kept - 1e-9) + 1000) * kept;
+    return s.ticks.length > n || (Number.isFinite(next) && next <= s.hi + kept * 1e-9);
+  };
   // Counted once the ends are rounded. Across zero a step that spans both sides still leaves three ticks.
-  while (
-    most &&
-    kept &&
-    s.ticks.length > most &&
-    kept * (1 + 1e-9) < Math.max(Math.abs(s.lo), Math.abs(s.hi))
-  ) {
-    kept = unit * niceStep((kept / unit) * 1.01, 1);
+  while (most && kept && over(most) && kept * (1 + 1e-9) < Math.max(Math.abs(s.lo), Math.abs(s.hi))) {
+    const next = unit * niceStep((kept / unit) * 1.01, 1);
+    if (!Number.isFinite(next)) break;
+    kept = next;
     s = cut(() => kept);
   }
   let { ticks: shown, lines } = s;
@@ -151,7 +156,7 @@ export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly nu
  * The axis given, ticked at exactly these values: every one inside its domain is drawn and none is thinned,
  * and the domain is the axis' own. Labels are its `format`, else the chart's text for a number, else on
  * `time()` a date, with the time of day on every label when any tick drawn is off midnight in its zone.
- * Given `{ step }` instead, a linear axis is ticked at the multiples of the step, thinned to every k-th when
+ * Given `{ step }` alone instead, a linear axis is ticked at the multiples of the step, thinned to every k-th when
  * their labels do not fit, and 'nice' rounds to it; a step that would give 990 ticks or more across what is
  * shown gives way to the automatic one. Its `scale()` called without room labels the ticks as plain numbers
  * (`String`); pass room to have `format` or the chart's text for a number.

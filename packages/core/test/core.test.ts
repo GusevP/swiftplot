@@ -23994,6 +23994,11 @@ test('ticked() with integer takes no step under 1 and thins as a plain axis does
   expect(counted(by, [2.2, 2.8], [0, 1], 400)).toEqual({ ends: [2.2, 2.8], ticks: [] });
   expect(counted(by, [0, 0.5], [0, 1], 400)).toEqual({ ends: [0, 0.5], ticks: [0] });
   expect(counted({ integer: false }, 'nice', [0, 3], 400).ticks).toEqual(multiples(0, 3, 0.5));
+  for (const maxTicks of [undefined, 2])
+    expect(counted({ integer: true, maxTicks }, 'nice', [0, Number.MIN_VALUE], 400)).toEqual({
+      ends: [0, 1],
+      ticks: [0, 1],
+    });
   expect(counted({ integer: true, step: 1.5 }, 'nice', [0, 5], 400).ticks).toEqual([0, 2, 4, 6]);
   expect(counted({ integer: true, step: 0.2 }, 'nice', [0, 3], 400).ticks).toEqual([0, 1, 2, 3]);
 });
@@ -24044,10 +24049,49 @@ test('ticked() with maxTicks never passes it, whatever the data, but by one at 2
       [0, Number.MAX_VALUE],
       [0, 5e-324],
       [1e17, 1e17 + 64],
-    ] as Span[])
-      expect(counted(by, 'nice', of).ends[0]).toBeLessThanOrEqual(of[0]);
+    ] as Span[]) {
+      const { ends } = counted(by, 'nice', of);
+      expect(ends[0]).toBeLessThanOrEqual(of[0]);
+      // scale() itself gives infinite ends where the span is past the largest number.
+      if (Number.isFinite(of[1] - of[0])) expect(ends.every(Number.isFinite), String(of)).toBe(true);
+    }
   const reversed: Axis = { domain: [10, 0], label: '' };
   expect(counted({ maxTicks: 5 }, reversed.domain, [0, 1], 400).ends).toEqual([10, 0]);
+});
+
+test('ticked() with maxTicks near the 1000 ticks an axis holds counts them once the ends are rounded', () => {
+  const at = (n: number, hi: number, domain: Axis['domain'] = 'nice') => {
+    const { ends, ticks } = counted({ maxTicks: n }, domain, [0, hi]);
+    return [ends[1], ticks.length, ticks.at(-1)];
+  };
+  expect(at(990, 989)).toEqual([989, 990, 989]);
+  expect(at(990, 990)).toEqual([990, 496, 990]);
+  expect(at(995, 995)).toEqual([996, 499, 996]);
+  expect(at(996, 995)).toEqual([995, 996, 995]);
+  for (const n of [1000, 1001, 5000]) {
+    expect(at(n, 995)).toEqual([995, 996, 995]);
+    expect(at(n, 998.5)).toEqual([999, 1000, 999]);
+    expect(at(n, 999)).toEqual([999, 1000, 999]);
+    expect(at(n, 999.5)).toEqual([1000, 501, 1000]);
+    expect(at(n, 1000)).toEqual([1000, 501, 1000]);
+    expect(at(n, 1001)).toEqual([1002, 502, 1002]);
+    expect(at(n, 0, [0.5, 1000.4])).toEqual([1000.4, 1000, 1000]);
+  }
+  expect(at(5, 0, [0, 4.9999])).toEqual([4.9999, 5, 4]);
+});
+
+test('ticked() with maxTicks near the largest number keeps finite ends and ticks', () => {
+  const MAX = Number.MAX_VALUE;
+  for (const hi of [1.2e308, MAX])
+    expect(counted({ maxTicks: 2 }, 'nice', [0, hi])).toEqual({ ends: [0, MAX], ticks: [0, 1e308] });
+  expect(counted({ maxTicks: 4 }, 'nice', [0, MAX])).toEqual({
+    ends: [0, MAX],
+    ticks: [0, 5e307, 1e308, 1.5e308],
+  });
+  expect(counted({ maxTicks: 2 }, 'nice', [-1e307, 1.6e308])).toEqual({
+    ends: [-1e308, MAX],
+    ticks: [-1e308, 0, 1e308],
+  });
 });
 
 test('ticked() with integer and maxTicks goes on y2 with sharedZero and under zoom, and update() changes each', () => {

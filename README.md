@@ -106,12 +106,12 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | line-chart                     | `lineChart` from `swiftplot/charts`                                      | 66.9 |
 | all-charts                     | every chart of `swiftplot/charts`                                        | 88.8 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   | 69.0 |
-| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       | 69.7 |
+| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       | 69.8 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       | 68.6 |
-| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 90.5 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 164.1 before gzip                | 67.0 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 233.9 before gzip | 93.8 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 233.9 before gzip                        | 93.8 |
+| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 90.6 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 164.3 before gzip                | 67.0 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 234.1 before gzip | 93.9 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 234.1 before gzip                        | 93.9 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

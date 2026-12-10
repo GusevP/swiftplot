@@ -253,7 +253,7 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -458,7 +458,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -1237,7 +1237,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -1552,7 +1552,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -1909,7 +1909,7 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -2114,7 +2114,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -2791,7 +2791,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -3078,7 +3078,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -3407,7 +3407,7 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -3612,7 +3612,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -4346,7 +4346,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -4676,7 +4676,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -5083,7 +5083,7 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -5288,7 +5288,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -5939,7 +5939,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -6246,7 +6246,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -8058,7 +8058,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -8467,7 +8467,7 @@
                   ]
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "label": {
@@ -8942,7 +8942,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -9227,7 +9227,7 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -9432,7 +9432,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -9907,7 +9907,7 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -10112,7 +10112,7 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
                 },
                 "integer": {
@@ -10331,7 +10331,7 @@
               ]
             },
             "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
               "type": "number"
             },
             "integer": {
