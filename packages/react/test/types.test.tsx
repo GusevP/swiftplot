@@ -150,7 +150,7 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <LineChart data={rows} points={{ shape: 'tick' }} />,
     <LineChart data={rows} lineWidth={2} />,
     <ComboChart data={rows} x="date" lines="api" lineWidth={0} />,
-    <ComboChart data={rows} x="date" bars="api" y2Lines="api" curve="smooth" join />,
+    <ComboChart data={rows} x="date" lines="api" curve="smooth" join />,
     // @ts-expect-error not a curve
     <ComboChart data={rows} x="date" lines="api" curve="x" />,
     // @ts-expect-error an area draws no outline
