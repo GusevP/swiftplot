@@ -2277,6 +2277,90 @@ test("lineChart takes xAxis.step, yAxis.step and y2Axis.step, with y2Axis.align 
   );
 });
 
+test('integer and maxTicks tick the number axes of an easy chart, at build and on update, at any height', () => {
+  const rows = (top: number) => [0, top / 2, top].map((v, i) => ({ t: `t${i}`, n: i, v, w: v }));
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const values = (k: 'x' | 'y' | 'y2') => onLayout.mock.lastCall![0][k]!.ticks.map(t => t.value);
+  const twenties = Array.from({ length: 10 }, (_, i) => i * 20);
+  for (const height of [160, 400]) {
+    const bars = barChart(host(), {
+      data: rows(3),
+      x: 't',
+      y: 'v',
+      ...BOX,
+      width: 400,
+      height,
+      margin: { top: 10, right: 10, bottom: 20, left: 40 },
+      yAxis: { integer: true },
+      onLayout,
+    });
+    expect(values('y')).toEqual([0, 1, 2, 3]);
+    bars.update({ data: rows(175) });
+    expect(values('y')).toEqual(height === 160 ? [0, 60, 120, 180] : twenties);
+    bars.update({ yAxis: { maxTicks: 5 } });
+    expect(values('y')).toEqual([0, 50, 100, 150, 200]);
+    bars.update({ yAxis: { maxTicks: 3 } });
+    expect(values('y')).toEqual([0, 100, 200]);
+    bars.update({ data: rows(0), yAxis: { integer: true } });
+    expect(values('y')).toEqual([-1, 0, 1]);
+    const before = onLayout.mock.lastCall![0];
+    expect(() => bars.update({ yAxis: { maxTicks: 1 } })).toThrow(
+      'barChart: yAxis.maxTicks takes a whole number, 2 or more',
+    );
+    expect(onLayout.mock.lastCall![0]).toBe(before);
+    bars.destroy();
+  }
+  lineChart(host(), {
+    data: rows(2),
+    x: 'n',
+    y: 'v',
+    y2: 'w',
+    ...BOX,
+    width: 800,
+    height: 400,
+    xAxis: { integer: true },
+    yAxis: { maxTicks: 3 },
+    y2Axis: { integer: true, align: 'zero' },
+    onLayout,
+  });
+  expect([values('x'), values('y'), values('y2')]).toEqual([
+    [0, 1, 2],
+    [0, 1, 2],
+    [0, 1, 2],
+  ]);
+});
+
+test('integer and maxTicks throw with ticks and on a log scale, and are ignored on dates and categories', () => {
+  const data = [1, 2].map(v => ({ v, w: v, n: v }));
+  for (const [k, v] of [
+    ['integer', true],
+    ['maxTicks', 5],
+  ] as const) {
+    for (const role of ['xAxis', 'yAxis', 'y2Axis'] as const)
+      expect(() =>
+        lineChart.spec({ data, x: 'n', y: 'v', y2: 'w', [role]: { ticks: [1], [k]: v } } as never),
+      ).toThrow(`lineChart: ${role}.ticks does not apply with ${k}`);
+    for (const role of ['yAxis', 'y2Axis'] as const)
+      expect(() =>
+        lineChart.spec({ data, x: 'n', y: 'v', y2: 'w', [role]: { scale: 'log', [k]: v } } as never),
+      ).toThrow(`lineChart: ${role}.${k} does not apply to a log scale`);
+    const xAxis = { [k]: v };
+    expect(lineChart.spec({ data: days(3, i => ({ v: i })), xAxis }).x).toEqual(
+      lineChart.spec({ data: days(3, i => ({ v: i })) }).x,
+    );
+    const bars = { data: [{ t: 'a', v: 1 }], x: 't', y: 'v' } as const;
+    expect(barChart.spec({ ...bars, xAxis }).x).toEqual(barChart.spec(bars).x);
+    expect(barChart.spec({ ...bars, horizontal: true, yAxis: xAxis }).y).toEqual(
+      barChart.spec({ ...bars, horizontal: true }).y,
+    );
+  }
+  for (const yAxis of [{ ticks: [1], integer: false }, { scale: 'log', integer: false } as const])
+    expect(() => lineChart.spec({ data, x: 'n', y: 'v', yAxis })).not.toThrow();
+  expect(lineChart.spec({ data, x: 'n', y: 'v', yAxis: { integer: false } }).y).toEqual(
+    lineChart.spec({ data, x: 'n', y: 'v' }).y,
+  );
+});
+
 test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, stacked areas too", () => {
   const data = [0, 10, 0].map((v, t) => ({ t, v, w: v }));
   const sampled = (o: Options) => o.marks.map(m => m.sampleAtX!(0.5));

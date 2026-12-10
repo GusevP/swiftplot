@@ -1350,6 +1350,38 @@
       }
     },
     {
+      "chart": "line",
+      "props": {
+        "data": [1, 2, 3],
+        "xAxis": {
+          "integer": true
+        },
+        "yAxis": {
+          "integer": true,
+          "maxTicks": 5
+        }
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 1,
+            "a": 1,
+            "b": 10
+          }
+        ],
+        "x": "x",
+        "bars": "a",
+        "y2Lines": "b",
+        "y2Axis": {
+          "integer": false,
+          "maxTicks": 4
+        }
+      }
+    },
+    {
       "chart": "combo",
       "props": {
         "data": [
@@ -1872,6 +1904,33 @@
         "data": [1, 2],
         "yAxis": {
           "ticks": ["1"]
+        }
+      }
+    },
+    "integer as text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "integer": "true"
+        }
+      }
+    },
+    "maxTicks as text": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "maxTicks": "5"
+        }
+      }
+    },
+    "maxTicks on a heatmap axis": {
+      "chart": "heatmap",
+      "props": {
+        "data": [],
+        "yAxis": {
+          "maxTicks": 5
         }
       }
     },

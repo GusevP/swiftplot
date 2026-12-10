@@ -701,7 +701,9 @@ export function xy(
         throw new Error(
           `${name}: ${role}.scale 'log' does not apply, as ${owner}s start at zero, which it cannot show`,
         );
-      if (a.step !== undefined) throw new Error(`${name}: ${role}.step does not apply to a log scale`);
+      for (const k of ['step', 'integer', 'maxTicks'] as const)
+        if (a[k] !== undefined && a[k] !== false)
+          throw new Error(`${name}: ${role}.${k} does not apply to a log scale`);
       if (role === 'yAxis' && ay.categories)
         throw new Error(`${name}: yAxis.scale 'log' does not apply to a text y`);
       const { domain } = a;

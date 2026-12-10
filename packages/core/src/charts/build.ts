@@ -12,7 +12,7 @@ import { onLayout } from '../features/onLayout.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { stepless, ticked, tickedAs } from '../scales/ticked.js';
+import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
@@ -189,6 +189,8 @@ const withAxes =
         legend: legend ?? false,
       }),
     };
+    for (const k of ROLES)
+      checkMost(`${name}: ${k}.maxTicks`, (shown[k] as YAxisProps | undefined)?.maxTicks);
     const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
     for (const k of optioned) {
       const a = shown[k] as YAxisProps & { format: Intl.NumberFormatOptions };
@@ -262,7 +264,10 @@ export const linear = (
     format: a?.format,
     fit: a?.fit,
   });
-  return a?.step === undefined ? axis : ticked(axis, { step: a.step });
+  const { step, integer, maxTicks } = a ?? {};
+  return step === undefined && !integer && maxTicks === undefined
+    ? axis
+    : ticked(axis, { step, integer, maxTicks });
 };
 
 /**

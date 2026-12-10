@@ -23965,6 +23965,136 @@ test('ticked(): an equal copy of the list sends nothing, and a new list redraws 
   expect(textOf(el, '2')).toBeUndefined();
 });
 
+/** ticked(axis, by) resolved alone on a vertical axis of so many pixels, or with no room. */
+const counted = (by: object, domain: Axis['domain'], of: Span, length?: number) => {
+  const a: Axis = ticked({ domain, label: '' }, by as { integer: boolean });
+  const { lo, hi, ticks, lines } = a.scale!(a, () => of, length ? { length, horizontal: false } : undefined);
+  return { ends: [lo, hi], ticks: ticks.map(t => t.value), lines: lines?.map(t => t.value) };
+};
+const multiples = (lo: number, hi: number, by: number) =>
+  Array.from({ length: Math.round((hi - lo) / by) + 1 }, (_, i) => lo + i * by);
+
+test('ticked() with integer takes no step under 1 and thins as a plain axis does, its end labelled and its grid lines kept', () => {
+  const by = { integer: true };
+  for (const length of [160, 400, undefined])
+    expect(counted(by, 'nice', [0, 3], length)).toEqual({ ends: [0, 3], ticks: [0, 1, 2, 3] });
+  expect(counted(by, 'nice', [0, 175], 130)).toEqual({
+    ends: [0, 180],
+    ticks: [0, 60, 120, 180],
+    lines: multiples(0, 180, 20),
+  });
+  expect(counted(by, 'nice', [0, 175], 400)).toEqual({ ends: [0, 180], ticks: multiples(0, 180, 20) });
+  expect(counted(by, 'nice', [0, 7], 90)).toEqual({
+    ends: [0, 7],
+    ticks: [0, 2, 4, 7],
+    lines: multiples(0, 7, 1),
+  });
+  expect(counted(by, 'nice', [-2.5, 0.5], 400)).toEqual({ ends: [-3, 1], ticks: [-3, -2, -1, 0, 1] });
+  expect(counted(by, 'nice', [0, 0], 400)).toEqual({ ends: [-1, 1], ticks: [-1, 0, 1] });
+  expect(counted(by, [2.2, 2.8], [0, 1], 400)).toEqual({ ends: [2.2, 2.8], ticks: [] });
+  expect(counted(by, [0, 0.5], [0, 1], 400)).toEqual({ ends: [0, 0.5], ticks: [0] });
+  expect(counted({ integer: false }, 'nice', [0, 3], 400).ticks).toEqual(multiples(0, 3, 0.5));
+  expect(counted({ integer: true, step: 1.5 }, 'nice', [0, 5], 400).ticks).toEqual([0, 2, 4, 6]);
+  expect(counted({ integer: true, step: 0.2 }, 'nice', [0, 3], 400).ticks).toEqual([0, 1, 2, 3]);
+});
+
+test('ticked() with maxTicks moves a nice end to the finest step that gives no more ticks, at any size', () => {
+  const at = (n: number, domain: Axis['domain'], of: Span, length?: number) =>
+    counted({ maxTicks: n }, domain, of, length);
+  for (const length of [130, 400, undefined]) {
+    expect(at(5, 'nice', [0, 175], length)).toEqual({ ends: [0, 200], ticks: multiples(0, 200, 50) });
+    expect(at(5, 'nice', [40, 240], length)).toEqual({ ends: [0, 300], ticks: multiples(0, 300, 100) });
+  }
+  expect(at(5, 'nice', [0, 175], 70)).toEqual({
+    ends: [0, 200],
+    ticks: [0, 100, 200],
+    lines: multiples(0, 200, 50),
+  });
+  expect(at(4, 'nice', [-175, 0], 400)).toEqual({ ends: [-200, 0], ticks: [-200, -100, 0] });
+  expect(at(5, 'nice', [0, 0], 400)).toEqual({ ends: [-0.5, 0.5], ticks: [-0.5, 0, 0.5] });
+  expect(at(5, [0.5, 5.6], [0, 1], 400)).toEqual({ ends: [0.5, 5.6], ticks: [1, 2, 3, 4, 5] });
+  expect(at(5, [0, 'nice'], [3, 175], 400).ends).toEqual([0, 200]);
+  expect(at(5, 'data', [3, 175], 400)).toEqual({ ends: [3, 175], ticks: [50, 100, 150] });
+  for (const of of [
+    [-1, 1],
+    [-0.3, 1],
+  ] as Span[])
+    expect(at(2, 'nice', of, 400)).toEqual({ ends: [-1, 1], ticks: [-1, 0, 1] });
+  expect(at(2, 'nice', [-3, 1], 400).ticks).toEqual([-5, 0, 5]);
+  expect(at(2, 'nice', [100, 101], 400).ticks).toEqual([100, 101]);
+  expect(counted({ maxTicks: 5, integer: true }, 'nice', [0, 1], 400).ticks).toEqual([0, 1]);
+  expect(counted({ maxTicks: 5, integer: true }, 'nice', [0, 175], 400).ticks).toEqual(multiples(0, 200, 50));
+  expect(counted({ maxTicks: 5, step: 3 }, 'nice', [0, 20], 400).ticks).toEqual([0, 6, 12, 18, 24]);
+  expect(counted({ maxTicks: 9, step: 3 }, 'nice', [0, 20], 400).ticks).toEqual(multiples(0, 21, 3));
+});
+
+test('ticked() with maxTicks never passes it, whatever the data, but by one at 2 across zero, and ends where it has no finite step', () => {
+  for (const n of [2, 3, 4, 5, 7, 12, 1000])
+    for (const lo of [-1e9, -240, -1, -0.07, 0, 0.1 + 0.2, 40, 1e6])
+      for (const span of [1e-3, 0.3, 1, 7, 99, 175, 1e5, 3e8]) {
+        const { ticks, ends } = counted({ maxTicks: n }, 'nice', [lo, lo + span]);
+        const across = n === 2 && ends[0]! < 0 && ends[1]! > 0;
+        const name = `${n}: ${lo} + ${span}`;
+        expect(ticks.length, name).toBeLessThanOrEqual(across ? 3 : n);
+        expect([ticks[0], ticks.at(-1)], name).toEqual(ends);
+      }
+  for (const by of [{ maxTicks: 2 }, { maxTicks: 5 }, { integer: true }])
+    for (const of of [
+      [-Number.MAX_VALUE, Number.MAX_VALUE],
+      [0, Number.MAX_VALUE],
+      [0, 5e-324],
+      [1e17, 1e17 + 64],
+    ] as Span[])
+      expect(counted(by, 'nice', of).ends[0]).toBeLessThanOrEqual(of[0]);
+  const reversed: Axis = { domain: [10, 0], label: '' };
+  expect(counted({ maxTicks: 5 }, reversed.domain, [0, 1], 400).ends).toEqual([10, 0]);
+});
+
+test('ticked() with integer and maxTicks goes on y2 with sharedZero and under zoom, and update() changes each', () => {
+  const marks = [level([0, 175]), second([0, 3], { curve: 'linear' })];
+  const { chart, layout } = laidOut({
+    height: 400,
+    y: ticked(nice, { maxTicks: 5 }),
+    y2: { ...ticked(nice, { integer: true }), align: sharedZero },
+    marks,
+  });
+  const values = (k: 'y' | 'y2') => layout()[k]!.ticks.map(t => t.value);
+  expect([values('y'), values('y2')]).toEqual([multiples(0, 200, 50), [0, 1, 2, 3]]);
+  chart.update({ y: ticked(nice, { maxTicks: 3 }) });
+  expect(values('y')).toEqual([0, 100, 200]);
+  chart.update({ y2: { ...nice, align: sharedZero } });
+  expect(values('y2')).toEqual(multiples(0, 3, 0.5));
+  chart.update({ y: ticked(nice, { integer: true, maxTicks: 3 }), view: { y: [0, 1.5] } });
+  expect(values('y')).toEqual([0, 1]);
+  chart.update({ view: { y: [10, 90] }, y: ticked(nice, { maxTicks: 4 }) });
+  expect(layout().y!.domain).toEqual([10, 90]);
+  expect(values('y')).toEqual([20, 40, 60, 80]);
+  chart.update({ marks: [level([-40, 240]), second([-1, 3])], view: undefined });
+  expect(values('y').length).toBeLessThanOrEqual(4);
+  expect(values('y2')).toContain(0);
+});
+
+test('ticked() with integer or maxTicks takes a linear axis alone, a whole number of 2 or more, and no list after it', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  for (const [k, by] of [
+    ['integer', { integer: true }],
+    ['maxTicks', { maxTicks: 5 }],
+  ] as const) {
+    for (const a of [log({ label: '' }), time({ label: '' }), ticked(axis, [1])])
+      expect(() => ticked(a, by)).toThrow(`ticked() with ${k} takes a linear axis`);
+    expect(() => ticked(band({ label: '', categories: ['a'] }), by)).toThrow(
+      'ticked() does not apply to categories',
+    );
+    expect(() => ticked(ticked(axis, by), [1])).toThrow(`ticked() does not apply with ${k}`);
+    expect(() => ticked({ ...axis, ...by }, [1])).toThrow(`ticked() does not apply with ${k}`);
+    expect(tickedAt(ticked(ticked(axis, by), { step: 4 }), [0, 1]).map(t => t.value)).toEqual([0, 4, 8]);
+  }
+  for (const bad of [1, 0, -5, 2.5, NaN, Infinity, '5'])
+    expect(() => ticked(axis, { maxTicks: bad as number }), String(bad)).toThrow(
+      'ticked(): maxTicks takes a whole number, 2 or more',
+    );
+});
+
 test("ticked() on x goes with y2.align 'zero', and a tick list on y or y2 meets the core's throw naming it, at build and on update", () => {
   const nice: Axis = { domain: 'nice', label: '' };
   const aligned = { ...nice, align: sharedZero };

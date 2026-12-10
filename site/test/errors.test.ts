@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { area, bar, dots, line, plot, sankey, sharedZero, ticked } from 'swiftplot';
+import { area, bar, dots, line, plot, sankey, sharedZero, ticked, time } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -274,6 +274,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
       : { bars: 'open', y2Bars: 'high', stack: true },
   "scale 'log' does not apply, as bars start at zero": () => ({ bars: 'open', yAxis: { scale: 'log' } }),
   'step does not apply to a log scale': () => ({ yAxis: { scale: 'log', step: 1 } }),
+  'integer does not apply to a log scale': () => ({ yAxis: { scale: 'log', integer: true } }),
+  'maxTicks does not apply to a log scale': () => ({ yAxis: { scale: 'log', maxTicks: 5 } }),
+  'maxTicks takes a whole number, 2 or more': () => ({ yAxis: { maxTicks: 1 } }),
   'domain must be above zero and finite on a log scale': () => ({ yAxis: { scale: 'log', domain: [0, 1] } }),
   "y2Axis.align 'zero' does not apply to a log": c => ({
     ...(c === 'comboChart' ? { y2Lines: 'close' } : { y2: 'close', series: undefined }),
@@ -369,6 +372,11 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       x: { domain: [0, 1], label: '', step: 1 } as never,
     }),
+  'ticked() with step takes a linear axis': () => ticked(time({ label: '' }), { step: 1 }),
+  'ticked() with integer takes a linear axis': () => ticked(time({ label: '' }), { integer: true }),
+  'ticked() with maxTicks takes a linear axis': () => ticked(time({ label: '' }), { maxTicks: 5 }),
+  'ticked(): maxTicks takes a whole number, 2 or more': () =>
+    ticked({ domain: 'nice', label: '' }, { maxTicks: 1 }),
   "plot: y2.align 'zero' is the sharedZero import": () =>
     plot(document.createElement('div'), {
       width: 100,

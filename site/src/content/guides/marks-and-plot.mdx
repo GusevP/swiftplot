@@ -320,7 +320,10 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
   `[5, 5]` gives `[5, 6]`. An end that adding one does not change, such as `1e300`, is widened by half its size instead.
 
 On a linear axis `ticked(axis, { step })` on `plot()`, and `step` on an easy chart's axis, put ticks on multiples of a
-value, and `format` writes their labels. `time()` takes `every`,
+value, and `format` writes their labels. `integer: true` in its place, or beside it, keeps the step at 1 or more, for a
+count: data up to 3 gets 0, 1, 2 and 3. `maxTicks: 5` ticks the axis at most five times at every size and ends it on a
+tick: data from 0 to 175 gets 0, 50, 100, 150 and 200. A number in `domain` stays where it is, and `maxTicks: 2` gives
+three ticks where zero lies between the ends. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
 [scales reference](/reference/scales) lists every option.
 
@@ -331,7 +334,7 @@ its label and its grid line, none is thinned, and it does not widen the domain. 
 chart's edge is left out, as on any axis, with its tick and grid line drawn. `ticked()` wraps a linear axis, `log()`,
 with the values as they are, not their logarithms, or `time()`, in milliseconds; an easy chart takes dates as a rule's `x`
 does. The labels are the axis' `format`, else numbers in the chart's text, else on `time()` a full date, with the time
-of day on every label when any tick drawn is off midnight. A tick list does not go with `step`, `unit` or `every`, with
+of day on every label when any tick drawn is off midnight. A tick list does not go with `step`, `integer`, `maxTicks`, `unit` or `every`, with
 categories, or on y or y2 with `y2Axis.align: 'zero'`. Where labels touch, give a
 shorter `format`, or `rotate` the x labels. Ticks at the bin edges in [Histogram](/examples/histogram) puts a tick at
 each edge.
