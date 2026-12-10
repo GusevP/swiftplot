@@ -5,6 +5,7 @@ import { animate } from '../features/animate.js';
 import { crosshair } from '../features/crosshair.js';
 import { follow } from '../features/follow.js';
 import { hoverFocus } from '../features/hoverFocus.js';
+import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
@@ -106,9 +107,7 @@ export const install = (
   order?: () => readonly string[] | undefined,
 ): Feature[] =>
   [
-    f.tooltip && hoverFocus(tip),
-    f.tooltip && grouped(tip),
-    f.tooltip && tip.mode === 'x' && crosshair(tip),
+    f.tooltip && preset(hoverFocus(tip), grouped(tip), crosshair(tip)),
     f.a11y && accessible(tip),
     f.table && tabled(tip),
     f.legend && listedIn(legend(f.legend), order),

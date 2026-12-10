@@ -24347,6 +24347,10 @@ test.each([false, true])('what hover() installs is not installed again beside it
   expect(installed(hoverOf(near))).toEqual([1, 0]);
   expect(installed(hoverOf(near), crosshair())).toEqual([1, 1]);
   expect(installed(crosshair({ mode: 'nearest' }))).toEqual([0, 0]);
+  expect(installed(crosshair({ mode: 'nearest' }), crosshair())).toEqual([0, 1]);
+  // A preset's line is drawn unless a nearest crosshair() or preset comes before it.
+  expect(installed(hoverOf(near), hoverOf(X_TIP))).toEqual([1, last ? 1 : 0]);
+  expect(installed(hoverOf(X_TIP), crosshair({ mode: 'nearest' }))).toEqual([1, last ? 0 : 1]);
   // Two an app lists itself are both its wish.
   expect(installed(tooltip(X_TIP), tooltip(X_TIP), crosshair(), crosshair())).toEqual([2, 2]);
 

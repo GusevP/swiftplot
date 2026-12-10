@@ -66,6 +66,7 @@ import {
   band,
   bar,
   bin,
+  crosshair,
   dots,
   fiveNumbers,
   gradient,
@@ -4886,7 +4887,7 @@ test('with zoom a release of the brush shows the range brushed, and a spec holds
   drag(still, [20, 50], [60, 50]);
   expect(onViewChange).not.toHaveBeenCalled();
   expect(lineChart.spec(base)).not.toHaveProperty('onBrush');
-  expect(lineChart.spec(base).use).toHaveLength(5);
+  expect(lineChart.spec(base).use).toHaveLength(3);
 });
 
 test("an easy chart's zoom passes min and max on", () => {
@@ -11761,6 +11762,36 @@ test('mount() given tooltip both as a prop and in use installs one of each, the 
     hover(el, 100, 50);
     expect(tipRows(el)).toEqual([`u${5 * DAY}`, 'a: u0.5']);
   }
+});
+
+test("mount() given a crosshair of mode 'nearest' in use draws no line for its tooltip prop", () => {
+  const el = host();
+  mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [crosshair({ mode: 'nearest' })] });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+  expect(crossesOf(el)).toEqual([]);
+});
+
+test.each([
+  ['before', (defaults: readonly Feature[], own: Feature) => [own, ...defaults]],
+  ['after', (defaults: readonly Feature[], own: Feature) => [...defaults, own]],
+] as const)("a hover feature listed %s a spec's own is not installed twice", (place, list) => {
+  const spec = lineChart.spec({ data: [1, 2], ...BOX });
+  const spots = scatterChart.spec({ data: [1, 2], ...BOX });
+  const installed = ({ use, ...options }: Options, own: Feature) => {
+    const el = host();
+    plot(el, { ...options, use: [...list(use!, own)] });
+    const boxes = [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
+    hover(el, 50, 50);
+    return { el, count: [boxes.length, crossesOf(el).length] };
+  };
+  expect(installed(spec, crosshair()).count).toEqual([1, 1]);
+  expect(installed(spec, hoverOf(tipFrom('u'))).count).toEqual([1, 1]);
+  expect(installed(spec, crosshair({ mode: 'nearest' })).count).toEqual([1, place === 'before' ? 0 : 1]);
+  expect(installed(spots, crosshair()).count).toEqual([1, 1]);
+  const { el, count } = installed(spec, tooltip(tipFrom('u')));
+  expect(count).toEqual([1, 1]);
+  expect(tipRows(el)![0]!.startsWith('u')).toBe(place === 'before');
 });
 
 test.each([

@@ -66,9 +66,10 @@ below; a series read by an accessor goes by its label. See [Series named apart f
 
 `hover(tip)` is three features in one: `tooltip(tip)`, the box; `hoverFocus()`, which focuses the series under the
 pointer; and `crosshair()`, a dashed line down the plot at the pointer's x. List any of the three by itself instead, such
-as `use: [hoverFocus(), crosshair()]` beside a tooltip of your own. Each reads along x unless given a mode, so give the
-three the same one when you mix them: `crosshair({ mode: 'nearest' })` draws nothing, and `hoverFocus()` takes the
-tooltip's `snap` too. One listed beside `hover()` is installed once, the first of the two.
+as `use: [hoverFocus(), crosshair()]` beside a tooltip of your own. `tooltip()` always takes a mode, and the
+other two read along x unless given one, so give the three the same when you mix them:
+`crosshair({ mode: 'nearest' })` draws nothing, and `hoverFocus()` takes the tooltip's `snap` too. One listed beside
+`hover()` is installed once, the first of the two.
 
 `tooltip()` comes in two modes:
 

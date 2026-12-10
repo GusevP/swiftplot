@@ -1,5 +1,5 @@
 import type { Feature } from '../types.js';
-import { kinded, marked } from './kinds.js';
+import { kinded, without } from './kinds.js';
 import { follows } from './pointing.js';
 import { unprinted } from './unprinted.js';
 
@@ -13,7 +13,7 @@ export type CrosshairOptions = {
  * the point a11y()'s keys chose. It needs no `tooltip()`.
  */
 export function crosshair(options: CrosshairOptions = {}): Feature {
-  if (options.mode === 'nearest') return marked(['crosshair'], () => ({ destroy() {} }));
+  if (options.mode === 'nearest') return without('crosshair');
   return kinded('crosshair', chart => {
     const cross = chart.layer('div', 'display:none;border-left:1px dashed');
     unprinted.add(cross);

@@ -3,8 +3,8 @@ import type { Feature, Internals } from '../types.js';
 export type Kind = 'crosshair' | 'hoverFocus' | 'tooltip';
 
 const kinds = new WeakMap<Feature, readonly Kind[]>();
-/** What each chart has of a kind, and whether a preset brought it. */
-const charts = new WeakMap<Internals, Map<Kind, 'own' | 'preset'>>();
+/** What each chart has of a kind: one listed by itself, one a preset brought, or `'none'` as asked. */
+const charts = new WeakMap<Internals, Map<Kind, 'own' | 'preset' | 'none'>>();
 const on = (chart: Internals) => {
   let had = charts.get(chart);
   if (!had) charts.set(chart, (had = new Map()));
@@ -15,8 +15,7 @@ const NONE: ReturnType<Feature> = { destroy() {} };
 /** The kinds of built-in feature this one installs; none for an app's own. */
 export const kindsOf = (feature: Feature): readonly Kind[] => kinds.get(feature) ?? [];
 
-/** Marks a feature with its kind. One that brings nothing to a chart leaves the kind to another there. */
-export function marked(kind: readonly Kind[], feature: Feature): Feature {
+function marked(kind: readonly Kind[], feature: Feature): Feature {
   kinds.set(feature, kind);
   return feature;
 }
@@ -30,6 +29,14 @@ export const kinded = (kind: Kind, feature: Feature): Feature =>
     return feature(chart);
   });
 
+/** None of this kind: a preset after it brings none, and one listed by itself is installed. */
+export const without = (kind: Kind): Feature =>
+  marked([kind], chart => {
+    const had = on(chart);
+    if (!had.has(kind)) had.set(kind, 'none');
+    return NONE;
+  });
+
 /** Several features as one, less those of a kind the chart already has. */
 export const preset = (...features: Feature[]): Feature =>
   marked(features.flatMap(kindsOf), chart => {
@@ -38,7 +45,7 @@ export const preset = (...features: Feature[]): Feature =>
       .filter(f => !kindsOf(f).some(k => had.has(k)))
       .map(f => {
         const own = f(chart);
-        for (const k of kindsOf(f)) if (had.has(k)) had.set(k, 'preset');
+        for (const k of kindsOf(f)) if (had.get(k) === 'own') had.set(k, 'preset');
         return own;
       });
     return {
