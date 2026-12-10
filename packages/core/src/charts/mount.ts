@@ -122,7 +122,7 @@ type Added = {
 function open(
   el: HTMLElement,
   options: PlotOptions,
-  add: (props: PlotOptions, use: readonly Feature[]) => Added,
+  add: (props: PlotOptions) => Added,
 ): EasyChart<PlotOptions> {
   const use = options.use ?? [];
   const pointed: Ref = {};
@@ -142,7 +142,7 @@ function open(
     } = props;
     for (const k of PASSED) delete rest[k as keyof typeof rest];
     const listed = given && ('tip' in given ? given : { tip: given });
-    const added = add(props, use);
+    const added = add(props);
     const keep = () => {
       pointed.current = added.tip;
       said.current = added.said;
@@ -188,15 +188,17 @@ const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object'
 
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
 export const mount: Mount<PlotOptions> = (el, options) => {
+  const listed = options.use?.map(tipOf).find(t => t);
+  const animated = options.use?.some(u => kindsOf(u).includes('animate'));
   let chart: Internals | undefined;
   const reached: Feature = c => {
     chart = c;
     return { destroy() {} };
   };
-  return open(el, options, (props, use) => {
+  return open(el, options, props => {
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
-    const given = use.map(tipOf).find(t => t) ?? textIn(props.tooltip);
+    const given = listed ?? textIn(props.tooltip);
     const tip = given ? grouping(given) : defaultTip(props, () => chart?.marks() ?? props.marks);
     const spoken = textIn(props.a11y);
     const said = spoken ? grouping(spoken) : tip;
@@ -217,7 +219,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       ...((f.focus || f.tooltip || f.crosshair) && { tip }),
       ...(f.a11y && { said }),
       features: f,
-      first: () => (f.animate && !use.some(u => kindsOf(u).includes('animate')) ? [animate(f.animate)] : []),
+      first: () => (f.animate && !animated ? [animate(f.animate)] : []),
       install: (shows, says) => {
         const own = [...hovers(f, shows!), ...(f.a11y ? [accessible(says!)] : [])];
         return own.length ? [preset(reached, ...own)] : [];

@@ -24,11 +24,11 @@ type Bar = { mark: Mark; row: number };
 
 /** The group to light in mode 'x', or null for none, and the bar of it that takes a colour. */
 function groupAt(chart: Internals, { px, py, key, samples }: Along): [group: string | null, bar?: Bar] {
-  const under = () => (py === undefined ? null : chart.hit(px, py, 0, 'errorBars'));
   const barOf = ({ mark, row }: { mark: Mark; row?: number }): Bar | undefined =>
     row !== undefined && recolours(mark) ? { mark, row } : undefined;
   if (key) return [key.mark.group ?? null, key.hit ? barOf(key.hit) : undefined];
   if (py === undefined) return [null];
+  const under = () => chart.hit(px, py, 0, 'errorBars');
   const hit = chart.marks().some(recolours) ? under() : undefined;
   const bar = hit ? barOf(hit) : undefined;
   // A line within reach of the pointer is focused before the filled mark the pointer is in, and of

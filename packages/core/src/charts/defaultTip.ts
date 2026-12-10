@@ -47,9 +47,12 @@ const standing = (k: Mark, on: 'x' | 'y' | 'y2'): Col[] => {
 
 const totals = new WeakMap<Mark, Float64Array>();
 /** A row's total, from all of the mark's, added up on the first read of it: a mark's rows never change. */
-const totalOf = (k: Mark, row: number, make: () => Float64Array) => {
+const totalOf = (k: Mark, row: number) => {
   let made = totals.get(k);
-  if (!made) totals.set(k, (made = make()));
+  if (!made) {
+    const sum = k.type === 'sankey' ? totalsOf : totalsUnder;
+    totals.set(k, (made = sum(k.options as SankeyOptions & TreeColumns)));
+  }
   return made[row]!;
 };
 /** A sum without the error that adding up fractions leaves. */
@@ -73,12 +76,12 @@ function partOf(k: Mark, row: number): [name?: string, value?: number] {
     const link = row - o.nodes.length;
     const name = (ends: Col) => o.nodes[ends[link]!]!;
     return link < 0
-      ? [o.nodes[row], summed(totalOf(k, row, () => totalsOf(o)))]
+      ? [o.nodes[row], summed(totalOf(k, row))]
       : [`${name(o.source)} → ${name(o.target)}`, worth(o.value[link]!)];
   }
   if (type === 'treemap' || type === 'sunburst') {
     const o = options as TreeColumns;
-    const total = totalOf(k, row, () => totalsUnder(o));
+    const total = totalOf(k, row);
     return [o.nodes[row], total === o.value[row] ? total : summed(total)];
   }
   return [undefined, (options as { values?: Col }).values?.[row]];
