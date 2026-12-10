@@ -12744,7 +12744,7 @@ test.each(HOVER_KINDS)(
       for (const dim of [false, 1]) expect(seen({ ...more, dim })).toEqual(['rest', line]);
       expect(seen({ ...more, dim: false, crosshair: false })).toEqual(['rest', 0]);
     }
-    const told = [vi.fn(), vi.fn()];
+    const told = [vi.fn<(hover: Hover | null) => void>(), vi.fn<(hover: Hover | null) => void>()];
     const full = made({ onHover: told[0] });
     const bare = made({ tooltip: false, onHover: told[1] });
     for (const [x, y] of [...spots.filter((_, i) => i % 29 === 14), at] as [number, number][]) {
@@ -12754,9 +12754,14 @@ test.each(HOVER_KINDS)(
     }
     expect(drawn(bare)).toBe(dimmed);
     expect(tipBoxes(bare)).toBe(0);
-    expect(told[1]!.mock.calls.some(([report]) => report)).toBe(true);
-    const places = told.map(f => f.mock.calls.map(([r]) => r && [r.x, r.y, r.hit?.row, r.hit?.label]));
+    const places = told.map(f =>
+      f.mock.calls.map(([r]) => r && [r.px, r.py, r.hit?.px, r.hit?.py, r.hit?.row, r.hit?.mark.label]),
+    );
     expect(places[1]).toEqual(places[0]);
+    const reports = told[1]!.mock.calls.flatMap(([r]) => r ?? []);
+    expect(reports.length).toBeGreaterThan(0);
+    for (const { px, py } of reports.flatMap(r => [r, r.hit ?? r]))
+      expect([px, py].every(Number.isFinite)).toBe(true);
     bare.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave'));
     expect([drawn(bare) === rest, linesShown(bare)]).toEqual([true, 0]);
   },
