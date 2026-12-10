@@ -356,7 +356,8 @@ export type Align = {
 export type Room = { length: number; horizontal: boolean; slot?: number; font?: Font };
 
 export type Tick = { value: number; label: string };
-export type Resolved = { lo: number; hi: number; ticks: Tick[] };
+/** `lines` is where the grid lines are drawn, at the ticks when left out. */
+export type Resolved = { lo: number; hi: number; ticks: Tick[]; lines?: Pick<Tick, 'value'>[] };
 
 /** What x, y and y2 take: a linear axis unless `scale` replaces it, as the axes time(), log(), band() and bare() return do. */
 export type Axis = {

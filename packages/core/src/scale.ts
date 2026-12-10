@@ -46,6 +46,29 @@ export const spaced = <T>(
   return kept.length ? kept : ticks.slice(0, 1);
 };
 
+/**
+ * The ticks to label, as many as fit, of an axis whose first and last tick are its ends. Both ends are labelled, in
+ * even steps where a step divides the axis; with zero inside, even steps from zero are labelled and an end may not be.
+ */
+export const ended = (ticks: number[], room: Room, format: (v: number) => string) => {
+  const n = ticks.length - 1;
+  const z = ticks.slice(1, -1).indexOf(0) + 1;
+  let shown = [ticks[z]!];
+  let best = 0;
+  for (let k = 1; k <= n; k++) {
+    const kept = ticks.filter((_, i) => (i - z) % k === 0);
+    const count = kept.length;
+    const top = (n - z) % k === 0;
+    if (!z) kept[count - 1] = ticks[n]!;
+    const score = count * 3 + (z ? +top + +(z % k === 0) : top && count > 2 ? n * 3 : 0);
+    if (score > best && fits(count, widestIn(kept.map(format), room), room)) {
+      best = score;
+      shown = kept;
+    }
+  }
+  return shown;
+};
+
 export const fixed = (domain: Axis['domain']): domain is Span =>
   typeof domain !== 'string' && typeof domain[0] === 'number' && typeof domain[1] === 'number';
 
@@ -137,9 +160,13 @@ export function scale(
   };
   const widest = () => widestIn(ticks.map(format), room);
   let ticks = at(step);
-  if (fixed) return { lo, hi, ticks };
+  if (fixed || !room) return { lo, hi, ticks };
+  if (ticks[0]! - lo < step * 1e-9 && hi - ticks.at(-1)! < step * 1e-9) {
+    const shown = ended(ticks, room, format);
+    return { lo, hi, ticks: shown, lines: shown.length < ticks.length ? ticks : undefined };
+  }
   // Only the ticks thin out, to as few as it takes for their labels not to collide.
-  for (let max = 9; room && max > 0 && ticks.length > 1 && !fits(ticks.length, widest(), room); max--) {
+  for (let max = 9; max > 0 && ticks.length > 1 && !fits(ticks.length, widest(), room); max--) {
     // A coarser step can fall between the bounds and hit nothing; the last ticks found are kept.
     const coarser = at(Math.max(step, niceStep(hi - lo, max)));
     if (!coarser.length) break;

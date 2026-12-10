@@ -2125,7 +2125,7 @@ test('lineChart long data draws a line per series over its own x; a missing y is
   ]);
 
   const data = [1.2, 1.2, null, 1.2, 1.2].map((v, t) => ({ t, v }));
-  const props = { data, ...BOX, yAxis: { domain: [0, 2] as [number, number] } };
+  const props = { data, ...BOX, grid: false, yAxis: { domain: [0, 2] as [number, number] } };
   const gap = host();
   lineChart(gap, props);
   expect(pixel(gap, 10, 40)[3]).toBeGreaterThan(0);
@@ -2156,7 +2156,14 @@ test('areaChart fills one y from zero, and two y overlap at half alpha', () => {
 
   const data = days(5, () => ({ a: 0.75, b: 0.25 }));
   const two = host();
-  areaChart(two, { data, ...BOX, legend: false, colors: [RED, BLUE], yAxis: { domain: [0, 1] } });
+  areaChart(two, {
+    data,
+    ...BOX,
+    grid: false,
+    legend: false,
+    colors: [RED, BLUE],
+    yAxis: { domain: [0, 1] },
+  });
   expect(near(pixel(two, 50, 40), [255, 0, 0, 128])).toBe(true);
   expect(near(pixel(two, 50, 90), [85, 0, 170, 191])).toBe(true);
   expect(areaChart.spec({ data }).marks.map(m => areaOptions(m).alpha)).toEqual([0.5, 0.5]);
@@ -2287,7 +2294,7 @@ test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, s
 
 test('areaChart unstacked: a missing y is a gap that join bridges; curve, sorting and long data are as for lineChart', () => {
   const data = [1.2, 1.2, null, 1.2, 1.2].map((v, t) => ({ t, v }));
-  const props = { data, ...BOX, yAxis: { domain: [0, 2] as [number, number] } };
+  const props = { data, ...BOX, grid: false, yAxis: { domain: [0, 2] as [number, number] } };
   const gap = host();
   areaChart(gap, props);
   expect(pixel(gap, 10, 80)[3]).toBeGreaterThan(0);
@@ -3215,6 +3222,7 @@ test('scatterChart tickWidth paints a tick that wide, redraws on update, and an 
     x: 'minutes' as const,
     y: 'late' as const,
     ...BOX,
+    grid: false,
     xAxis: { domain: [0, 10] as [number, number] },
     yAxis: { domain: [0, 4] as [number, number] },
     colors: [RED],
@@ -3318,6 +3326,7 @@ test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px t
     x: 'minutes' as const,
     y: 'late' as const,
     ...BOX,
+    grid: false,
     xAxis: { domain: [0, 10] as [number, number] },
     yAxis: { domain: [0, 4] as [number, number] },
     shape: 'tick' as const,
@@ -8740,7 +8749,7 @@ test("comboChart's lines draw as lineChart's with each curve and join: gaps, run
 
 test('comboChart join bridges a gap beside bars, and the bars keep their gap', () => {
   const data = [1.2, 1.2, null, 1.2, 1.2].map((v, n) => ({ n, v, b: v && 0.4 }));
-  const props = { ...BOX, data, x: 'n', lines: 'v', bars: 'b', legend: false } as const;
+  const props = { ...BOX, grid: false, data, x: 'n', lines: 'v', bars: 'b', legend: false } as const;
   const axes = { xAxis: { domain: 'data' as const }, yAxis: { domain: [0, 2] as [number, number] } };
   const [gap, joined] = [host(), host()];
   comboChart(gap, { ...props, ...axes });
@@ -9415,24 +9424,24 @@ const nb = (s: string) => s.replaceAll('_', '\u00a0');
 // The chart's text, then the tooltip's: recorded before locale existed, without the axis titles 0.9 dropped, and in ru-RU.
 const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
   lineChart: [
-    ['10001500200015002000ab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
-    ['1_0001_5002_0001_5002_000ab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+    ['10001400180022001200160020002400ab', '1,015 / a: 1,250.89 / b: 2,329.36'],
+    ['1_0001_4001_8002_2001_2001_6002_0002_400ab', '1_005,23 / a: 1_240,03 / b: 2_340,22'],
   ],
   areaChart: [
-    ['10001500200005001000150020002500ab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
-    ['1_0001_5002_00005001_0001_5002_0002_500ab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+    ['100014001800220005001000150020002500ab', '1,015 / a: 1,250.89 / b: 2,329.36'],
+    ['1_0001_4001_8002_20005001_0001_5002_0002_500ab', '1_005,23 / a: 1_240,03 / b: 2_340,22'],
   ],
   barChart: [
     ['1000.252000.505001000150020002500ab', '1000.25 · b: 2,345.75'],
     ['1000.252000.505001_0001_5002_0002_500ab', '1000.25 · b: 2_345,75'],
   ],
   scatterChart: [
-    ['1000150020001200140016001800200022002400', 'a: 2,000.5, 2,345.75'],
-    ['1_0001_5002_0001_2001_4001_6001_8002_0002_2002_400', 'a: 2_000,5, 2_345,75'],
+    ['10001400180022001200140016001800200022002400', 'a: 2,000.5, 2,345.75'],
+    ['1_0001_4001_8002_2001_2001_4001_6001_8002_0002_2002_400', 'a: 2_000,5, 2_345,75'],
   ],
   comboChart: [
-    ['10001500200005001000150020002500', '1,000.25 / a: 1,234.5'],
-    ['1_0001_5002_00005001_0001_5002_0002_500', '1_000,25 / a: 1_234,5'],
+    ['60012001800240005001000150020002500', '1,000.25 / a: 1,234.5'],
+    ['6001_2001_8002_40005001_0001_5002_0002_500', '1_000,25 / a: 1_234,5'],
   ],
   pieChart: [
     ['ab66%34%', 'b: 2,345.75'],
@@ -9455,16 +9464,19 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['abbv 1_234,51_234,8', 'a · b · v: 1_234,5'],
   ],
   histogramChart: [
-    ['1000.5100100.20.40.60.81', '1,000.25 – 1,000.58 · count: 1'],
-    ['1_000,51_00100,20,40,60,81', '1_000,25 – 1_000,58 · count: 1'],
+    ['1000.21000.51000.81001.300.20.40.60.81', '1,000.25 – 1,000.58 · count: 1'],
+    ['1_000,21_000,61_001,300,20,40,60,81', '1_000,25 – 1_000,58 · count: 1'],
   ],
   boxPlotChart: [
-    ['100015002000', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
-    ['1_0001_5002_000', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
+    ['1000140018002400', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
+    ['1_0001_4001_8002_400', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
   ],
   candlestickChart: [
-    ['10001000.51001100015002000', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
-    ['1_0001_000,51_0011_0001_5002_000', '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5'],
+    ['10001000.510011000140018002400', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
+    [
+      '1_0001_000,51_0011_0001_4001_8002_400',
+      '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5',
+    ],
   ],
   sankeyChart: [
     ['ab', 'a: 1,234.5'],
@@ -9479,8 +9491,8 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['rootba', 'root · b: 2_345,75'],
   ],
   mount: [
-    ['1000150020001200140016001800200022002400', ''],
-    ['1_0001_5002_0001_2001_4001_6001_8002_0002_2002_400', ''],
+    ['10001400180022001200140016001800200022002400', ''],
+    ['1_0001_4001_8002_2001_2001_4001_6001_8002_0002_2002_400', ''],
   ],
 };
 /** The chart's text, then the tooltip's at the first point, scanning the chart in rows, where one shows. */
@@ -10063,7 +10075,7 @@ test('a format the app passes wins over the locale, and the locale writes the da
   ] as const)
     lineChart(el, { width: 300, height: 200, animate: false, data, locale, yAxis: { format } });
   const [text, tip] = textsOf(ru);
-  expect(text).toContain('1234.5 u');
+  expect(text).toContain('1234.4 u');
   expect(tip).toMatch(/a: 1234\.5\d* u/);
   const [plainText, plainTip] = textsOf(plain);
   expect(plainText).toContain('Jan');

@@ -1196,6 +1196,7 @@ test('with an x tooltip a bar under the pointer is focused, as a line near it is
   const el = host();
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.3,
     marks: [
       bar({ x1: [1], x2: [4], y: [0.8], color: BLUE, label: 'Bars' }),
@@ -2343,8 +2344,8 @@ test('a step axis formats only the ticks it draws, not those of the domain check
 /** ticked(axis, { step }) resolved alone, with its ticks as values. */
 const stepped = (domain: Axis['domain'], of: Span, room: Room | undefined, step: number) => {
   const a: Axis = ticked({ domain, label: '' }, { step });
-  const { lo, hi, ticks } = a.scale!(a, () => of, room);
-  return { lo, hi, ticks: ticks.map(t => t.value) };
+  const { lo, hi, ticks, lines } = a.scale!(a, () => of, room);
+  return { lo, hi, ticks: ticks.map(t => t.value), lines: lines?.map(t => t.value) };
 };
 
 test('a step puts ticks on its multiples, rounds a nice domain to them and thins to every k-th', () => {
@@ -3881,6 +3882,7 @@ test('of two areas that overlap, the pointer focuses the lower one where it is i
   const x = [0, 10];
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.3,
     marks: [
       area({ x, y: [0.3, 0.3], color: BLUE, label: 'Low' }),
@@ -5033,10 +5035,10 @@ test('ticks thin out to fit the axis while the rounded bounds hold still', () =>
   const narrow = scale('nice', [3, 97], { length: 120, horizontal: true });
   const short = scale('nice', [3, 97], { length: 70, horizontal: false });
   expect(wide.ticks).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
-  expect(narrow).toEqual({ lo: 0, hi: 100, ticks: [0, 50, 100] });
+  expect(narrow).toEqual({ lo: 0, hi: 100, ticks: [0, 50, 100], lines: wide.ticks });
   expect(short.ticks).toEqual([0, 50, 100]);
   expect(scale('nice', [0, 5_000_000], { length: 300, horizontal: true }).ticks).toEqual([
-    0, 2_000_000, 4_000_000,
+    0, 2_500_000, 5_000_000,
   ]);
 
   const days = time({ label: '' });
@@ -5052,6 +5054,123 @@ test('ticks thin out to fit the axis while the rounded bounds hold still', () =>
   expect(
     names.scale!(names, () => [0, 1], { length: 200, horizontal: true }).ticks.map(t => t.label),
   ).toEqual(['Monday', 'Thursday']);
+});
+
+test('a short axis labels both its ends in even steps, or even steps from a zero inside it, and its ends hold still', () => {
+  const each = (a: number, b: number, step: number) =>
+    Array.from({ length: Math.round((b - a) / step) + 1 }, (_, i) => +(a + i * step).toFixed(3));
+  const at = (domain: Axis['domain'], of: Span, labels: number) =>
+    scale(domain, of, { length: 22 * labels + 5, horizontal: false });
+  for (const [a, b, lo, hi, step, three, five] of [
+    [0, 3, 0, 3, 0.5, [0, 1.5, 3], [0, 1, 2, 3]],
+    [0, 7, 0, 7, 1, [0, 3, 7], [0, 2, 4, 7]],
+    [0, 12, 0, 12, 2, [0, 6, 12], [0, 4, 8, 12]],
+    [0, 99, 0, 100, 10, [0, 50, 100], [0, 50, 100]],
+    [0, 101, 0, 120, 20, [0, 60, 120], [0, 40, 80, 120]],
+    [0, 140, 0, 140, 20, [0, 60, 140], [0, 40, 80, 140]],
+    [0, 175, 0, 180, 20, [0, 80, 180], [0, 60, 120, 180]],
+    [0, 201, 0, 250, 50, [0, 100, 250], [0, 100, 250]],
+    [0, 990, 0, 1000, 100, [0, 500, 1000], [0, 500, 1000]],
+    [0, 1001, 0, 1200, 200, [0, 600, 1200], [0, 400, 800, 1200]],
+    [0, 0.04, 0, 0.04, 0.005, [0, 0.02, 0.04], [0, 0.01, 0.02, 0.03, 0.04]],
+    [-140, 0, -140, 0, 20, [-140, -80, 0], [-140, -100, -60, 0]],
+    [-40, 60, -40, 60, 10, [-40, 0, 40], [-30, 0, 30, 60]],
+    [-10, 90, -10, 90, 10, [0, 40, 80], [0, 20, 40, 60, 80]],
+    [-20, 90, -20, 100, 20, [0, 40, 80], [0, 40, 80]],
+    [-40, 80, -40, 80, 20, [0, 80], [-40, 0, 40, 80]],
+    [-50, 50, -50, 50, 10, [-50, 0, 50], [-40, -20, 0, 20, 40]],
+    [5, 5, 2.5, 7.5, 0.5, [2.5, 5, 7.5], [2.5, 5, 7.5]],
+    [0, 0, -0.5, 0.5, 0.1, [-0.5, 0, 0.5], [-0.4, -0.2, 0, 0.2, 0.4]],
+  ] as [number, number, number, number, number, number[], number[]][]) {
+    const name = `${a}…${b}`;
+    const lines = each(lo, hi, step);
+    expect(at('nice', [a, b], 3), name).toEqual({ lo, hi, ticks: three, lines });
+    expect(at('nice', [a, b], 5), name).toEqual({ lo, hi, ticks: five, lines });
+    expect(at('nice', [a, b], 12), name).toEqual({ lo, hi, ticks: lines });
+  }
+  const two = (a: number, b: number, labels: number) => at('nice', [a, b], labels).ticks;
+  expect([two(0, 140, 2), two(0, 140, 1), two(0, 140, 0)]).toEqual([[0, 140], [0], [0]]);
+  expect([two(-10, 90, 2), two(-10, 90, 1), two(-50, 50, 2)]).toEqual([[0, 90], [0], [0]]);
+  expect(at([0, 0.1 + 0.2], [0, 1], 3).ticks).toEqual([0, 0.15, 0.3]);
+});
+
+test('an axis whose end is not on a tick thins as before, grid lines and all', () => {
+  const at = (domain: Axis['domain'], of: Span) => scale(domain, of, { length: 93, horizontal: false });
+  expect(at([0, 170], [0, 1])).toEqual({ lo: 0, hi: 170, ticks: [0, 50, 100, 150] });
+  expect(at('data', [0, 175])).toEqual({ lo: 0, hi: 175, ticks: [0, 50, 100, 150] });
+  expect(at([0, 'data'], [-5, 175]).ticks).toEqual([0, 50, 100, 150]);
+});
+
+test('a short axis keeps a grid line at every step, zoomed, or hidden where compact keeps the grid', () => {
+  const drawn = (y: Axis, more: Partial<Options> = {}) => {
+    const { el, chart } = windowed({
+      margin: { top: 10, right: 0, bottom: 10, left: 0 },
+      x: bare([0, 10]),
+      y,
+      ...more,
+    });
+    const lines = Array.from({ length: 100 }, (_, i) => i).filter(i => pixel(el, 33, i)[3]! > 0);
+    return { lines, labels: tickValues(el), chart };
+  };
+  const y: Axis = { domain: [0, 1], label: '' };
+  const all = [10, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90];
+  expect(drawn(y)).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
+  expect(drawn(y, { view: { y: [0.2, 0.7] } })).toMatchObject({ lines: all, labels: [0.2, 0.45, 0.7] });
+  expect(drawn(ticked(y, { step: 0 }))).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
+  expect(drawn({ ...y, hidden: true })).toMatchObject({ lines: [], labels: [] });
+  expect(drawn({ ...y, hidden: true }, { compact: true })).toMatchObject({ lines: all, labels: [] });
+  expect(drawn({ ...y, hidden: true }, { compact: true, view: { y: [0.2, 0.7] } }).lines).toEqual(all);
+});
+
+test('a short axis labels its end again as its data changes, on y2, beside sharedZero and along x', () => {
+  const to = (a: number, b: number) => [line({ x: [0, 10], y: [a, b], color: RED })];
+  const nice: Axis = { domain: 'nice', label: '' };
+  const margin = { top: 10, right: 0, bottom: 10, left: 0 };
+  const { el, chart, internals } = windowed({
+    height: 120,
+    margin,
+    x: bare([0, 10]),
+    y: nice,
+    marks: to(0, 175),
+  });
+  expect(tickValues(el)).toEqual([0, 60, 120, 180]);
+  chart.update({ marks: to(0, 99) });
+  expect(tickValues(el)).toEqual([0, 50, 100]);
+  chart.update({ marks: to(-40, 60) });
+  expect(tickValues(el)).toEqual([-30, 0, 30, 60]);
+  chart.update({ height: 800 });
+  expect(internals.view().y).toEqual([-40, 60]);
+  expect(tickValues(el)).toHaveLength(11);
+
+  const none = bare([0, 1]);
+  const right = windowed({
+    height: 120,
+    margin,
+    x: bare([0, 10]),
+    y: none,
+    y2: nice,
+    marks: [line({ x: [0, 10], y: [0, 175], color: RED, yAxis: 'y2' })],
+  });
+  expect(tickValues(right.el)).toEqual([0, 60, 120, 180]);
+
+  const aligned = windowed({
+    height: 120,
+    margin,
+    x: bare([0, 10]),
+    y: nice,
+    y2: { ...nice, align: sharedZero },
+    marks: [...to(-40, 60), line({ x: [0, 10], y: [0, 100], color: BLUE, yAxis: 'y2' })],
+  });
+  expect(aligned.internals.yPx(0)).toBeCloseTo(aligned.internals.yPx(0, 'y2'));
+  expect(tickValues(aligned.el)).toEqual([-30, 0, 30, 60, -50, 0, 50, 100]);
+
+  const x = windowed({
+    x: nice,
+    y: none,
+    width: 160,
+    marks: [dots({ x: [0, 175], y: [0.5, 0.5], r: [2, 2], color: RED })],
+  });
+  expect(tickValues(x.el)).toEqual([0, 60, 120, 180]);
 });
 
 test('a chart ticks its axes again when it is resized', () => {
@@ -7639,6 +7758,7 @@ test('a backdrop that could go on WebGL stays on the canvas and is not dimmed', 
   let chart!: Internals;
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.2,
     marks: [
       { ...pile(30_000), backdrop: true },
@@ -11863,7 +11983,7 @@ test('hiding a series re-fits a nice domain to what is shown, unless the axis fi
   const make = (y: Axis) => {
     let internals!: Internals;
     const el = host();
-    plot(el, { ...frame, y, marks, use: [grab(c => (internals = c))] });
+    plot(el, { ...frame, grid: false, y, marks, use: [grab(c => (internals = c))] });
     return { el, internals };
   };
   const nice = make({ domain: 'nice', label: '' });
@@ -13496,6 +13616,7 @@ test('the same columns dodged or stacked with horizontal draw the upright bars t
         } as BarOptions);
       plot(el, {
         ...frame,
+        grid: false,
         x: horizontal ? value : band,
         y: horizontal ? band : value,
         marks: [series(a, RED), series(b, BLUE)],
@@ -13658,6 +13779,7 @@ test('10,000 stacked bars in a dodge on WebGL have the canvas geometry, with neg
       const value: Axis = { domain: [-1, 1], label: '' };
       plot(el, {
         ...frame,
+        grid: false,
         x: horizontal ? value : band,
         y: horizontal ? band : value,
         marks: [
@@ -15058,6 +15180,7 @@ test('a candle with a number missing draws nothing and answers no pointer', () =
   const onClick = vi.fn();
   plot(el, {
     ...frame,
+    grid: false,
     marks: [
       candlestick({
         x: [3, 7],
@@ -15460,6 +15583,7 @@ test('bars or areas stacked under one name on the two y axes are two stacks, and
   const bars = host();
   plot(bars, {
     ...frame,
+    grid: false,
     y2: one,
     marks: [
       bar({ x: [5], y: [0.5], stack: 's', color: RED }),
@@ -15473,7 +15597,12 @@ test('bars or areas stacked under one name on the two y axes are two stacks, and
   const areas = host();
   const level = (y: number, color: string, more: object = {}) =>
     area({ x: [0, 10], y: [y, y], stack: 's', color, alpha: 1, ...more });
-  plot(areas, { ...frame, y2: one, marks: [level(0.5, RED), level(0.25, BLUE, { yAxis: 'y2' })] });
+  plot(areas, {
+    ...frame,
+    grid: false,
+    y2: one,
+    marks: [level(0.5, RED), level(0.25, BLUE, { yAxis: 'y2' })],
+  });
   expect(pixel(areas, 50, 90)).toEqual(BLUE_PIXEL);
   expect(pixel(areas, 50, 60)).toEqual(RED_PIXEL);
   expect(pixel(areas, 50, 40)[3]).toBe(0);
@@ -18052,6 +18181,7 @@ test('with an x tooltip a dot under the pointer is focused, and one 20 px away i
   const el = host();
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.3,
     marks: [
       dots({ x: [3], y: [0.5], r: [20], color: BLUE, label: 'Dot' }),
@@ -19100,7 +19230,7 @@ const inky = (p: number[]) => p[3]! > 0 && p[0]! + p[1]! + p[2]! < 600;
 
 test('toBlob resolves a PNG of the chart at its CSS size times scale, the line in its colour, on the theme surface', async () => {
   const el = host();
-  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  const chart = plot(el, { ...frame, grid: false, marks: [flat(0.5)] });
   const blob = await toBlob(chart, { scale: 2 });
   expect(blob.type).toBe('image/png');
   const png = await decode(blob);
@@ -19429,12 +19559,12 @@ test('toBlob draws a WebGL glyph and the glyph of its legend swatch', async () =
 
 test('background fills what nothing draws on, the theme surface by default, and a dark theme exports dark', async () => {
   const el = host();
-  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  const chart = plot(el, { ...frame, grid: false, marks: [flat(0.5)] });
   expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 10)).toEqual(WHITE);
   expect((await decode(await toBlob(chart, { scale: 1, background: '#00ff00' }))).at(50, 10)).toEqual([
     0, 255, 0, 255,
   ]);
-  const night = plot(host(), { ...frame, theme: dark, marks: [flat(0.5)] });
+  const night = plot(host(), { ...frame, grid: false, theme: dark, marks: [flat(0.5)] });
   expect((await decode(await toBlob(night, { scale: 1 }))).at(50, 10)).toEqual([26, 26, 26, 255]);
 });
 
@@ -21188,6 +21318,7 @@ test('on a reversed value axis a bar labels and rounds the end its value reaches
         const values: Axis = { domain: reversed ? [10, -10] : [-10, 10], label: '' };
         plot(el, {
           ...frame,
+          grid: false,
           ...(lying ? { x: values } : { y: values }),
           marks: [
             bar({
@@ -22137,6 +22268,7 @@ test.each([
     let chart!: Internals;
     plot(el, {
       ...frame,
+      grid: false,
       dim: 0.2,
       marks: [bar({ x1: column(1, 4, 7), x2: column(3, 6, 9), y: column(1, 1, 1), color: RED, colors })],
       use: [
@@ -23095,7 +23227,7 @@ test('a bar update mid-ease moves its bars at the settled dim, and whenSettled w
     bar({ x1: [1], x2: [3], y1: [0], y2: [0.4], color: RED, label: 'A' }),
     bar({ x1: [6], x2: [8], y1: [0], y2: [top], color: BLUE, label: 'B' }),
   ];
-  const { chart, internals, alpha } = eased({ marks: pair(0.4) });
+  const { chart, internals, alpha } = eased({ grid: false, marks: pair(0.4) });
   internals.focus('A');
   vi.advanceTimersByTime(60);
   expect(partway(alpha(0.2, 70))).toBe(true);
@@ -24744,6 +24876,7 @@ test('a hovered bar loses its colour when the pointer is on the legend, its seri
 
 test("in mode 'x' a bar takes its hoverColor under the pointer, but not while a line near it is lit", () => {
   const { el } = windowed({
+    grid: false,
     marks: [
       bar({ x1: [1, 5], x2: [4, 8], y: [0.8, 0.8], color: BLUE, hoverColor: GREEN, label: 'Bars' }),
       line({ x: [0, 10], y: [0.9, 0.9], color: RED, label: 'Line' }),

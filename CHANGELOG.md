@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- A short linear axis whose ends stand on ticks labels both of them: with room for five labels an axis to 180 reads 0, 60, 120, 180, where it read 0, 50, 100, 150. Where no even step reaches the end, the last gap is wider (0, 40, 80, 140); with zero inside, the labels stand in even steps from zero, and an end may have none (−30, 0, 30, 60 on −40 to 60). The ends are where they were, and every grid line the axis has at full length is drawn. An axis with an end off a tick, and one with `step` or `ticks`, is labelled as before; the rings of a radar chart follow the new labels.
+- CI holds `plot-line` at 14,296 B, from 14,111: +185 B for the labels above, approved by the owner.
+
 ## 0.13.2 - 2026-12-09
 
 ### Fixed

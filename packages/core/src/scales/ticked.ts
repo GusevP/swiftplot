@@ -60,7 +60,7 @@ function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
   const format = room ? (axis.format ?? number ?? String) : String;
   let kept = 0;
   // A step too fine for the 1000 ticks scale() counts would leave ticks at the low end only, so it gives way.
-  const { lo, hi, ticks } = scale(
+  const { lo, hi, ticks, lines } = scale(
     axis.domain,
     fixed(axis.domain) ? axis.domain : extent(),
     room,
@@ -75,7 +75,12 @@ function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
         (v, _, k) => Math.round(v / kept) % k === 0,
       )
     : ticks;
-  return { lo, hi, ticks: shown.map(value => ({ value, label: format(value) })) };
+  return {
+    lo,
+    hi,
+    ticks: shown.map(value => ({ value, label: format(value) })),
+    lines: lines?.map(value => ({ value })),
+  };
 }
 
 export function stepless(who: string, axis: object | undefined): void {
