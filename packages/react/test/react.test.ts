@@ -324,14 +324,23 @@ test('crosshair reaches the chart as a LineChart prop, and tooltip={false} keeps
   expect(line()).toBeDefined();
 });
 
-test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', () => {
-  const group = (el: HTMLElement) => el.querySelector('[role=group]');
+const group = (el: HTMLElement) => el.querySelector('[role=group]');
+
+test('a11y reaches the chart as a LineChart prop', () => {
   const line = (on?: boolean) =>
     h(LineChart<Row[]>, { data: rows(() => 0.5), width: 100, height: 100, animate: false, a11y: on });
   const r = mount(line(false));
   expect(group(r.el)).toBeNull();
   r.rerender(line());
   expect(group(r.el)).not.toBeNull();
+});
+
+const DOORS = [
+  ['Plot', Plot, mountChart],
+  ['BarePlot', BarePlot, mountBare],
+] as const;
+
+test.each(DOORS)('a %s takes a11y() in use', (_, Plot) => {
   const p = mount(
     h(Plot, {
       width: 100,
@@ -342,11 +351,6 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   );
   expect(group(p.el)).not.toBeNull();
 });
-
-const DOORS = [
-  ['Plot', Plot, mountChart],
-  ['BarePlot', BarePlot, mountBare],
-] as const;
 
 test.each(DOORS)(
   'a %s rerendered with new inline a11y and table tips keeps its chart and zoom, and reads the new text',
@@ -2261,7 +2265,7 @@ test('children of a pie receive the centre and radius of its circle, and a Plot 
   expect(flat.el.querySelector('i')!.textContent).toBe('  ');
 });
 
-test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', () => {
+test.each(DOORS)('a %s takes a ticked() axis and a bar() with maxWidth, and draws them', (_, Plot) => {
   const p = mount(
     h(Plot, {
       width: 100,

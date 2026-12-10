@@ -540,8 +540,9 @@ test("grid='x' reaches every component with axes and Plot as a string, and a bar
   expect(warnings).not.toHaveBeenCalled();
 });
 
-test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', async () => {
-  const group = (el: HTMLElement) => el.querySelector('[role=group]');
+const group = (el: HTMLElement) => el.querySelector('[role=group]');
+
+test('a11y reaches the chart as a LineChart prop', async () => {
   const on = ref<boolean | undefined>(false);
   const r = mount(LineChart, () => ({
     data: rows(() => 0.5),
@@ -554,6 +555,14 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   on.value = undefined;
   await nextTick();
   expect(group(r.el)).not.toBeNull();
+});
+
+const DOORS = [
+  ['Plot', Plot, mountChart],
+  ['BarePlot', BarePlot, mountBare],
+] as const;
+
+test.each(DOORS)('a %s takes a11y() in use', (_, Plot) => {
   const p = mount(Plot, () => ({
     width: 100,
     height: 100,
@@ -562,11 +571,6 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   }));
   expect(group(p.el)).not.toBeNull();
 });
-
-const DOORS = [
-  ['Plot', Plot, mountChart],
-  ['BarePlot', BarePlot, mountBare],
-] as const;
 
 test.each(DOORS)(
   'a %s given new inline a11y and table tips keeps its chart and zoom, and reads the new text',
@@ -3251,7 +3255,7 @@ test('a slot of a pie receives the centre and radius of its circle, and a Plot w
   expect(text(flat.el)).toBe('  ');
 });
 
-test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', () => {
+test.each(DOORS)('a %s takes a ticked() axis and a bar() with maxWidth, and draws them', (_, Plot) => {
   const p = mount(Plot, () => ({
     width: 100,
     height: 100,

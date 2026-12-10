@@ -12114,29 +12114,34 @@ test('types: line, area and combo charts take crosshair', () => {
   scatterChart.spec({ data: [1], crosshair: false });
 });
 
-test("mount() puts an app's legend before the tooltip: an entry pointed at focuses its series and hides the tip, which the plot brings back", () => {
-  const el = host();
-  mount(el, {
-    ...explicit(),
-    marks: twoLines(),
-    dim: 0.3,
-    tooltip: tipFrom('p'),
-    use: [legend({ toggle: false }), grab],
-  });
-  const focus = vi.spyOn(grabbed, 'focus');
-  const shown = tipOf(el);
-  hover(el, 100, 50);
-  expect(shown()).toBe(true);
-  const entry = entriesOf(el)[1]!;
-  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
-  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'b']);
-  hover(el, 100, 50);
-  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'a']);
-});
+test.each(DOORS)(
+  "%s() puts an app's legend before the tooltip: an entry pointed at focuses its series and hides the tip, which the plot brings back",
+  (_, mount) => {
+    const el = host();
+    mount(el, {
+      ...explicit(),
+      marks: twoLines(),
+      dim: 0.3,
+      tooltip: tipFrom('p'),
+      use: [legend({ toggle: false }), grab],
+    });
+    const focus = vi.spyOn(grabbed, 'focus');
+    const shown = tipOf(el);
+    hover(el, 100, 50);
+    expect(shown()).toBe(true);
+    const entry = entriesOf(el)[1]!;
+    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'b']);
+    hover(el, 100, 50);
+    expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'a']);
+  },
+);
 
-test.each(['x', 'nearest'] as const)(
-  'mount(): a %s tooltip pinned while the pointer is on a legend entry reads a new tip where it is, and the entry keeps the focus',
-  mode => {
+test.each(
+  DOORS.flatMap(([name, mount]) => (['x', 'nearest'] as const).map(mode => [name, mode, mount] as const)),
+)(
+  '%s(): a %s tooltip pinned while the pointer is on a legend entry reads a new tip where it is, and the entry keeps the focus',
+  (_, mode, mount) => {
     const el = host();
     const tip = (p: string) =>
       mode === 'x' ? tipFrom(p) : ({ mode: 'nearest', text: (label: string) => `${p}${label}` } as const);
@@ -12162,32 +12167,35 @@ test.each(['x', 'nearest'] as const)(
   },
 );
 
-test('mount(): a nearest tooltip pinned on coincident dots keeps the dot it was pinned on when its text changes under a legend entry of the other series', () => {
-  const el = host();
-  const tip = (p: string) => ({ mode: 'nearest', text: (label: string) => `${p}${label}` }) as const;
-  const r = new Float64Array(11).fill(3);
-  const m = mount(el, {
-    ...explicit(),
-    marks: [
-      dots({ key: 'a', label: 'a', x: XS, y: HALF, r, color: RED }),
-      dots({ key: 'b', label: 'b', x: XS, y: HALF, r, color: BLUE }),
-    ],
-    dim: 0.3,
-    tooltip: tip('p'),
-    use: [legend({ toggle: false }), grab],
-  });
-  el.scrollIntoView();
-  hover(el, 100, 50);
-  click(el, 100, 50);
-  const pinned = tipRows(el)!;
-  expect(pinned).toHaveLength(1);
-  for (const entry of entriesOf(el)) {
-    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
-    m.update({ tooltip: tip('q') });
-    expect(tipRows(el)).toEqual(pinned.map(r => r.replace('p', 'q')));
-    m.update({ tooltip: tip('p') });
-  }
-});
+test.each(DOORS)(
+  '%s(): a nearest tooltip pinned on coincident dots keeps the dot it was pinned on when its text changes under a legend entry of the other series',
+  (_, mount) => {
+    const el = host();
+    const tip = (p: string) => ({ mode: 'nearest', text: (label: string) => `${p}${label}` }) as const;
+    const r = new Float64Array(11).fill(3);
+    const m = mount(el, {
+      ...explicit(),
+      marks: [
+        dots({ key: 'a', label: 'a', x: XS, y: HALF, r, color: RED }),
+        dots({ key: 'b', label: 'b', x: XS, y: HALF, r, color: BLUE }),
+      ],
+      dim: 0.3,
+      tooltip: tip('p'),
+      use: [legend({ toggle: false }), grab],
+    });
+    el.scrollIntoView();
+    hover(el, 100, 50);
+    click(el, 100, 50);
+    const pinned = tipRows(el)!;
+    expect(pinned).toHaveLength(1);
+    for (const entry of entriesOf(el)) {
+      entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+      m.update({ tooltip: tip('q') });
+      expect(tipRows(el)).toEqual(pinned.map(r => r.replace('p', 'q')));
+      m.update({ tooltip: tip('p') });
+    }
+  },
+);
 
 /** Each kind with table on. */
 const TABLE_KINDS: [string, unknown, object][] = [
