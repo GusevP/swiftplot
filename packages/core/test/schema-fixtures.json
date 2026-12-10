@@ -1328,6 +1328,33 @@
           "ticks": [10, 30, 100]
         }
       }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 1,
+            "a": 1,
+            "b": 10
+          },
+          {
+            "x": 2,
+            "a": null,
+            "b": 100
+          },
+          {
+            "x": 3,
+            "a": 2,
+            "b": 40
+          }
+        ],
+        "x": "x",
+        "y2Lines": "a",
+        "bars": "b",
+        "curve": "smooth",
+        "join": true
+      }
     }
   ],
   "invalid": {
@@ -1500,6 +1527,20 @@
       "props": {
         "data": [1, 2],
         "yAxis": true
+      }
+    },
+    "a wrong curve on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "m": "jan",
+            "sales": 3
+          }
+        ],
+        "x": "m",
+        "lines": "sales",
+        "curve": "x"
       }
     },
     "horizontal on a combo": {

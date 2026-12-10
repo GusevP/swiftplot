@@ -816,6 +816,7 @@ type ComboBase = Axes &
   ScaledAxes &
   Overlays &
   Base &
+  Curve &
   Dashed &
   LineHit &
   LineWidth &

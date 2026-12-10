@@ -71,6 +71,7 @@ import {
   gradient,
   legend,
   line,
+  monotoneX,
   onClick as onClickOf,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
@@ -8658,6 +8659,8 @@ test('comboChart identity: an equal copy sends nothing, and a field moved betwee
       x: x as 'n',
       lines: ['temperature'],
       y2Bars: ['rain'],
+      curve: 'smooth',
+      join: true,
       y2Axis: { step: 20 },
       zones: [{ y: [1, 2] }],
     });
@@ -8680,6 +8683,119 @@ test('comboChart identity: an equal copy sends nothing, and a field moved betwee
       expect(drawn(el)).toBe(fresh(p));
     }
   }
+});
+
+test('comboChart gives curve and join to its lines on both axes and to no bar, and draws a smooth line on y2 beside bars', () => {
+  const data = [0, 10, 0].map((v, n) => ({ n, v, w: v * 2, b: 4 }));
+  const props = { data, x: 'n', lines: 'v', bars: 'b', y2Lines: 'w', curve: 'smooth', join: true } as const;
+  for (const cumulative of [false, true]) {
+    const { marks } = comboChart.spec({ ...props, cumulative });
+    expect(linesOf({ marks }).map(m => [m.group, m.yAxis, m.options])).toEqual([
+      ['v', undefined, expect.objectContaining({ curve: monotoneX, join: true })],
+      ['w', 'y2', expect.objectContaining({ curve: monotoneX, join: true })],
+    ]);
+    const [own] = marks.filter(m => m.type === 'bar');
+    expect(own!.options).not.toHaveProperty('curve');
+    expect(own!.options).not.toHaveProperty('join');
+  }
+  const { marks } = comboChart.spec(props);
+  expect(linesOf({ marks }).map(m => m.sampleAtX!(0.5))).toEqual([6.25, 12.5]);
+  const [bent, straight] = [host(), host()];
+  comboChart(bent, { ...BOX, ...props, lines: undefined });
+  comboChart(straight, { ...BOX, ...props, lines: undefined, curve: 'linear' });
+  expect(drawn(bent)).not.toBe(drawn(straight));
+  const [bars, plain] = [host(), host()];
+  comboChart(bars, { ...BOX, data, x: 'n', bars: 'b', curve: 'smooth', join: true });
+  comboChart(plain, { ...BOX, data, x: 'n', bars: 'b' });
+  expect(drawn(bars)).toBe(drawn(plain));
+});
+
+test("comboChart's lines draw as lineChart's with each curve and join: gaps, running totals, a dash and any kind of x", () => {
+  const v = [null, 1, 4, null, 2, 6, null];
+  const xs = {
+    number: v.map((_, i) => i * i),
+    date: v.map((_, i) => `2024-01-0${i + 1}`),
+    text: v.map((_, i) => `p${i}`),
+  };
+  const look = { ...BOX, legend: false, tooltip: false } as const;
+  for (const [kind, n] of Object.entries(xs))
+    for (const curve of ['linear', 'step', 'smooth', undefined, null])
+      for (const join of [false, true])
+        for (const more of [
+          {},
+          { cumulative: true },
+          { dashFrom: n[3]! },
+          { data: { n: [n[2]!], v: [3] } },
+        ]) {
+          const props = { ...look, data: { n, v }, curve, join, ...more };
+          const [combo, line] = [host(), host()];
+          comboChart(combo, { ...props, x: 'n', lines: 'v' } as never);
+          lineChart(line, { ...props, x: 'n', y: 'v' } as never);
+          const of = [kind, curve, join, Object.keys(more)].join();
+          expect(drawn(combo) === drawn(line), of).toBe(true);
+        }
+});
+
+test('comboChart join bridges a gap beside bars, and the bars keep their gap', () => {
+  const data = [1.2, 1.2, null, 1.2, 1.2].map((v, n) => ({ n, v, b: v && 0.4 }));
+  const props = { ...BOX, data, x: 'n', lines: 'v', bars: 'b', legend: false } as const;
+  const axes = { xAxis: { domain: 'data' as const }, yAxis: { domain: [0, 2] as [number, number] } };
+  const [gap, joined] = [host(), host()];
+  comboChart(gap, { ...props, ...axes });
+  comboChart(joined, { ...props, ...axes, join: true });
+  expect(pixel(gap, 50, 40)[3]).toBe(0);
+  expect(pixel(joined, 50, 40)[3]).toBeGreaterThan(0);
+  expect(pixel(joined, 50, 95)[3]).toBe(0);
+});
+
+test('comboChart update of curve and of join rebuilds the lines, and leaving them out puts them back', () => {
+  const data = [1, 5, 2, null, 2, 5].map((v, n) => ({ n, v, b: 1 }));
+  const props = { ...BOX, data, x: 'n', bars: 'b', y2Lines: 'v' } as const;
+  const el = host();
+  const c = comboChart(el, props);
+  const plain = drawn(el);
+  const seen = new Set([plain]);
+  for (const p of [{ curve: 'smooth' }, { curve: 'step' }, { join: true }, { curve: 'linear' }] as const) {
+    c.update(p);
+    seen.add(drawn(el));
+  }
+  expect(seen.size).toBe(5);
+  const fresh = host();
+  comboChart(fresh, { ...props, curve: 'linear', join: true });
+  expect(drawn(el)).toBe(drawn(fresh));
+  c.update({ curve: undefined, join: undefined });
+  expect(drawn(el)).toBe(plain);
+});
+
+test('comboChart throws on another curve, with rows or without and from update(), and takes none as a null', () => {
+  const props = { data: MIXED, lines: 'a' } as const;
+  const message = "comboChart: curve takes 'linear', 'step' or 'smooth'";
+  for (const curve of ['x', '', true, monotoneX])
+    for (const given of [props, { data: MIXED, bars: 'a' }, { data: null }])
+      expect(() => comboChart.spec({ ...given, curve } as never)).toThrow(message);
+  const c = comboChart(host(), { ...BOX, ...props });
+  expect(() => c.update({ curve: 'x' } as never)).toThrow(message);
+  for (const curve of ['linear', 'step', 'smooth', null, undefined])
+    expect(() => comboChart.spec({ ...props, curve } as never)).not.toThrow();
+});
+
+test('lineChart takes curve with compare, which comboChart does not have', () => {
+  const props = { data: daily(60, i => (i * 7) % 5), ...COMPARED } as const;
+  const { marks } = lineChart.spec({ ...props, curve: 'smooth' });
+  expect(linesOf({ marks }).map(m => [m.group, (m.options as { curve?: unknown }).curve])).toEqual([
+    ['v', monotoneX],
+    ['previous', monotoneX],
+  ]);
+  const [bent, straight] = [host(), host()];
+  lineChart(bent, { ...BOX, ...props, curve: 'smooth' });
+  lineChart(straight, { ...BOX, ...props });
+  expect(drawn(bent)).not.toBe(drawn(straight));
+});
+
+test('types: comboChart takes curve and join', () => {
+  comboChart.spec({ data: CLIMATE, lines: 'temperature', curve: 'smooth', join: true });
+  // @ts-expect-error not a curve
+  expect(() => comboChart.spec({ data: CLIMATE, lines: 'temperature', curve: 'x' })).toThrow('curve takes');
 });
 
 test('types: comboChart takes number fields of rows and columns', () => {

@@ -1372,7 +1372,7 @@ test("BarChart takes color as a prop and redraws each bar in its row's colour", 
   expect(bars.el.querySelector('[color]')).toBeNull();
 });
 
-test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
+test('LineChart and ComboChart take curve, join, dash, dashes, dashFrom and lineWidth as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
   const data = rows(x => x / 10);
   const lined = ref<Record<string, unknown>>({});
   const shaped = ref<Record<string, unknown>>({});
@@ -1397,6 +1397,16 @@ test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as prop
   lined.value = { lineWidth: 4 };
   await nextTick();
   expect(urls().map((u, i) => u !== plain[i])).toEqual([true, true]);
+  const bumpy = { data: [0.1, 0.5, 0.2, null, 0.9, 0.3].map((a, x) => ({ x, a })) };
+  lined.value = bumpy;
+  await nextTick();
+  const gapped = urls();
+  lined.value = { ...bumpy, curve: 'smooth' };
+  await nextTick();
+  expect(urls().map((u, i) => u !== gapped[i])).toEqual([true, true]);
+  lined.value = { ...bumpy, join: '' };
+  await nextTick();
+  expect(urls().map((u, i) => u !== gapped[i])).toEqual([true, true]);
   const round = canvasOf(dots.el).toDataURL();
   shaped.value = { shapes: { a: 'square' } };
   await nextTick();
@@ -1411,7 +1421,7 @@ test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as prop
   for (const c of charts)
     expect(
       c.el.querySelector(
-        '[dash], [dashes], [dashfrom], [dash-from], [linewidth], [line-width], [shapes], [tickwidth], [tick-width]',
+        '[curve], [join], [dash], [dashes], [dashfrom], [dash-from], [linewidth], [line-width], [shapes], [tickwidth], [tick-width]',
       ),
     ).toBeNull();
 });

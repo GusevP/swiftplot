@@ -89,6 +89,9 @@ const hosts = [
   <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
   <LineChart :data="rows" x="date" y="api" :line-width="2" />
   <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
+  <ComboChart :data="rows" x="date" bars="api" y2-lines="api" curve="smooth" join />
+  <!-- @vue-expect-error not a curve -->
+  <ComboChart :data="rows" x="date" lines="api" curve="x" />
   <!-- @vue-expect-error an area draws no outline -->
   <AreaChart :data="rows" x="date" y="api" :line-width="2" />
   <BarChart :data="rows" x="date" y="api" :max-bar-width="40" />

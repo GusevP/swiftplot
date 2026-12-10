@@ -10687,6 +10687,14 @@
             }
           ]
         },
+        "curve": {
+          "description": "How the points are joined: straight, stepped or smooth.",
+          "enum": ["linear", "step", "smooth"]
+        },
+        "join": {
+          "description": "Draws straight across a missing value instead of leaving a gap.",
+          "type": "boolean"
+        },
         "dash": {
           "description": "Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
           "type": "array",

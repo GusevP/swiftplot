@@ -250,6 +250,8 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   bars: null,
   y2Lines: null,
   y2Bars: null,
+  curve: null,
+  join: bool,
   stack: bool,
   group: null,
   cumulative: bool,

@@ -28,8 +28,8 @@ series line area bar scatter
 rules line area bar scatter combo
 zones line area bar scatter combo
 brush line area bar scatter combo
-curve line area
-join line area
+curve line area combo
+join line area combo
 dash line combo
 dashes line combo
 dashFrom line combo
