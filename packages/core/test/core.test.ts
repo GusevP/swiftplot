@@ -5094,21 +5094,43 @@ test('a short axis labels both its ends in even steps, or even steps from a zero
   expect(at([0, 0.1 + 0.2], [0, 1], 3).ticks).toEqual([0, 0.15, 0.3]);
 });
 
-test('an axis whose end is not on a tick thins its labels as before and keeps its grid lines', () => {
-  const at = (domain: Axis['domain'], of: Span, length = 93) =>
-    scale(domain, of, { length, horizontal: false });
-  const lines = [0, 20, 40, 60, 80, 100, 120, 140, 160];
-  const ticks = [0, 50, 100, 150];
-  expect(at([0, 170], [0, 1])).toEqual({ lo: 0, hi: 170, ticks, lines });
-  expect(at('data', [0, 175])).toEqual({ lo: 0, hi: 175, ticks, lines });
-  expect(at([0, 'data'], [-5, 175])).toEqual({ lo: 0, hi: 175, ticks, lines });
-  expect(at([0, 170], [0, 1], 0)).toEqual({ lo: 0, hi: 170, ticks: [0], lines });
-  expect(at([0, 170], [0, 1], 400)).toEqual({ lo: 0, hi: 170, ticks: lines });
-  expect(at([-5, 165], [0, 1])).toEqual({ lo: -5, hi: 165, ticks, lines });
-  expect(scale([0, 170], [0, 1], { length: 93, horizontal: false }, String, () => 20)).toEqual({
-    lo: 0,
-    hi: 170,
-    ticks: lines,
+test('an axis with an end off a tick labels every k-th of its grid lines, counted from zero', () => {
+  const each = (a: number, b: number, step: number) =>
+    Array.from({ length: Math.round((b - a) / step) + 1 }, (_, i) => +(a + i * step).toFixed(3));
+  const at = (domain: Axis['domain'], of: Span, labels: number) => {
+    const room = { length: labels && 22 * labels + 5, horizontal: false };
+    const plain = scale(domain, of, room);
+    expect(stepped(domain, of, room, 0)).toEqual(plain);
+    return plain;
+  };
+  for (const [lo, hi, lines, one, two, three, five] of [
+    [0, 170, each(0, 160, 20), [0], [0, 100], [0, 60, 120], [0, 40, 80, 120, 160]],
+    [-5, 165, each(0, 160, 20), [0], [0, 100], [0, 60, 120], [0, 40, 80, 120, 160]],
+    [-35, 95, each(-20, 80, 20), [0], [0, 60], [0, 40, 80], [0, 40, 80]],
+    [-170, 0, each(-160, 0, 20), [0], [-100, 0], [-120, -60, 0], [-160, -120, -80, -40, 0]],
+    [35, 165, each(40, 160, 20), [100], [60, 120], [60, 120], [40, 80, 120, 160]],
+    [-165, -35, each(-160, -40, 20), [-100], [-120, -60], [-120, -60], [-160, -120, -80, -40]],
+    [35, 120, each(40, 120, 10), [70], [60, 120], [60, 90, 120], [40, 60, 80, 100, 120]],
+    [-50, 35, each(-50, 30, 10), [0], [-50, 0], [-30, 0, 30], [-40, -20, 0, 20]],
+    [0.25, 0.95, each(0.3, 0.9, 0.1), [0.5], [0.4, 0.8], [0.4, 0.6, 0.8], [0.4, 0.6, 0.8]],
+  ] as [number, number, number[], number[], number[], number[], number[]][]) {
+    const name = `${lo}…${hi}`;
+    expect(at([lo, hi], [0, 1], 0), name).toEqual({ lo, hi, ticks: one, lines });
+    expect(at([lo, hi], [0, 1], 1), name).toEqual({ lo, hi, ticks: one, lines });
+    expect(at([lo, hi], [0, 1], 2), name).toEqual({ lo, hi, ticks: two, lines });
+    expect(at([lo, hi], [0, 1], 3), name).toEqual({ lo, hi, ticks: three, lines });
+    expect(at([lo, hi], [0, 1], 5), name).toEqual({ lo, hi, ticks: five, lines });
+    expect(at('data', [lo, hi], 5), name).toEqual({ lo, hi, ticks: five, lines });
+    expect(at([lo, hi], [0, 1], 12), name).toEqual({ lo, hi, ticks: lines });
+  }
+  // An end off its tick by no more than float error counts as on it.
+  expect(at([-1e-12, 10], [0, 1], 3).ticks).toEqual([0, 4, 10]);
+  expect(at([0, 'data'], [-5, 175], 5).ticks).toEqual([0, 40, 80, 120, 160]);
+  const off = { lo: 0, hi: 170, ticks: each(0, 160, 20) };
+  expect(scale([0, 170], [0, 1], { length: 93, horizontal: false }, String, () => 20)).toEqual(off);
+  expect(stepped([0, 170], [0, 1], { length: 93, horizontal: false }, 20)).toEqual({
+    ...off,
+    ticks: [0, 60, 120],
   });
 });
 
@@ -5128,7 +5150,10 @@ test('a short axis keeps a grid line at every step, zoomed, or hidden where comp
   expect(drawn(y)).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
   expect(drawn(y, { view: { y: [0.2, 0.7] } })).toMatchObject({ lines: all, labels: [0.2, 0.45, 0.7] });
   const between = all.slice(0, -1).map(at => at + 4);
-  expect(drawn(y, { view: { y: [0.225, 0.725] } })).toMatchObject({ lines: between, labels: [0.4, 0.6] });
+  expect(drawn(y, { view: { y: [0.225, 0.725] } })).toMatchObject({
+    lines: between,
+    labels: [0.3, 0.45, 0.6],
+  });
   expect(drawn(ticked(y, { step: 0 }))).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
   expect(drawn(ticked(y, { step: 0 }), { view: { y: [0.225, 0.725] } }).lines).toEqual(between);
   expect(drawn({ ...y, hidden: true })).toMatchObject({ lines: [], labels: [] });
@@ -5176,7 +5201,7 @@ test('a short axis labels its end again as its data changes, on y2, beside share
     marks: [...to(-40, 60), line({ x: [0, 10], y: [0, 100], color: BLUE, yAxis: 'y2' })],
   });
   expect(aligned.internals.yPx(0)).toBeCloseTo(aligned.internals.yPx(0, 'y2'));
-  expect(tickValues(aligned.el)).toEqual([-30, 0, 30, 60, -50, 0, 50, 100]);
+  expect(tickValues(aligned.el)).toEqual([-30, 0, 30, 60, -40, 0, 40, 80]);
 
   const x = windowed({
     x: nice,
