@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-11
+
 ### Behaviour that changes
 
 - `tooltip()` in `plot()` draws its box alone. It dimmed the other series, at `dim` below 1, and in mode `'x'` drew the crosshair: write `hover(tip)` in its place, or list `hoverFocus()` and `crosshair()` beside it. `spec()` on an easy chart lists all three, so it draws as before when handed to `plot()`.

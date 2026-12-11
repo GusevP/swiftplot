@@ -1,6 +1,6 @@
 {
   "name": "swiftplot",
-  "version": "0.13.2",
+  "version": "0.14.0",
   "description": "Small, fast charts on Canvas 2D and WebGL2",
   "keywords": [
     "chart",
