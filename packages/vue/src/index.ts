@@ -108,6 +108,7 @@ const oneMark = {
   hidden: null,
   selected: null,
   pointer: null,
+  reach: null,
 };
 const base = { ...oneMark, focused: null };
 const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, view: null };

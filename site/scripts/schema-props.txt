@@ -20,6 +20,7 @@ description *
 locale *
 empty *
 hidden *
+reach *
 focused line area bar scatter combo radar
 x line area bar scatter radar heatmap histogram boxPlot candlestick combo
 y line area bar scatter radar heatmap boxPlot

@@ -230,6 +230,13 @@ Error bars answer within 4 px of their stem or caps, ahead of the bar or dot the
 `shape: 'tick'` within 20 px, as a dot does; both give the row they stand for, so in
 [A forest plot](/examples/forest-plot) a study's interval and its marker reach `onHover` with the same row.
 
+How far the pointer reaches is `reach`, in CSS pixels, 20 by default: a prop of every chart from data, `mount()` and
+the components, handed to the tooltip, the focus, `onHover` and `onClick`, and an option of `tooltip()`,
+`hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })`, whose own value wins. A dot is measured to its
+centre, a bar and a tick to their drawn edge, 0 inside, and a line to its stroke; an error bar keeps its 4 px at any
+reach. `reach: 0` answers only on contact, and `Infinity` anywhere in the plot, though no further than 20 px outside
+it. A tooltip that reads by x shows nothing where the x it reads is farther than `reach` from the pointer's.
+
 `pointer: { x, y }` makes `hover()` and each of its three parts show what they do as if the user's pointer were there, and
 `onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
 `onHover(cb)` and `onLayout(cb)` are; the charts from data, `mount()` and the components take all four as props. Two

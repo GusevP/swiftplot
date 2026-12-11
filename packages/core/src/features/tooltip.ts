@@ -1,31 +1,45 @@
 import { before, GAP } from '../place.js';
+import { reachIn } from '../shared.js';
 import type { Feature, Hit, Mark } from '../types.js';
 import { atX, nearest, type Cell } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
+import { reachOf } from './pointer.js';
 import { follows } from './pointing.js';
 import { unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
 export type TooltipOptions =
   /** A row for each labelled line or area not hidden, at the pointer's x; a band gives its thickness. */
-  | {
-      /** Shows each labelled line and area that is not hidden, at the pointer's x. */
-      mode: 'x';
-      /** The first line of the tooltip, for the x at the pointer. */
-      title: (x: number) => string;
-      /** A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label. */
-      value: (y: number, axis: 'y' | 'y2', label: string) => string;
-      /** The x to read the title and the marks at, such as the nearest row's, from the one at the pointer, both in the marks' space. */
-      snap?: (x: number) => number;
-    }
-  /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
-  | {
-      /** Shows what is nearest the pointer, within 20 CSS pixels, or a dot the pointer is inside. */
-      mode: 'nearest';
-      /** The tooltip's text, from the label of the mark or part hit, its x and y, and its row. */
-      text: (label: string, x: number, y: number, row?: number) => string;
-    };
+  (
+    | {
+        /** Shows each labelled line and area that is not hidden, at the pointer's x. */
+        mode: 'x';
+        /** The first line of the tooltip, for the x at the pointer. */
+        title: (x: number) => string;
+        /** A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label. */
+        value: (y: number, axis: 'y' | 'y2', label: string) => string;
+        /** The x to read the title and the marks at, such as the nearest row's, from the one at the pointer, both in the marks' space. */
+        snap?: (x: number) => number;
+      }
+    /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
+    | {
+        /** Shows what is nearest the pointer, within 20 CSS pixels, or a dot the pointer is inside. */
+        mode: 'nearest';
+        /** The tooltip's text, from the label of the mark or part hit, its x and y, and its row. */
+        text: (label: string, x: number, y: number, row?: number) => string;
+      }
+  ) & {
+    /**
+     * How far from the pointer, in CSS pixels, a mark answers, `Infinity` for anywhere in the plot; outside the plot
+     * no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its
+     * stroke; an error bar answers within 4 px of its strokes at any reach. In mode `'x'` the tooltip shows nothing
+     * where the x it reads is farther than this from the pointer's; left out, it reads at any distance. Anything but a
+     * number from 0 up throws.
+     * @default 20
+     */
+    reach?: number;
+  };
 
 type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 /** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
@@ -69,15 +83,20 @@ export type Grouped =
 type Row = { text: string; color?: string };
 
 /** The app's formatters, called with the arguments they declare and no more. */
-export const grouping = (t: TooltipOptions): Grouped =>
-  t.mode === 'x'
-    ? {
-        mode: 'x',
-        title: x => t.title(x),
-        value: (y, axis, label) => t.value(y, axis, label),
-        ...(t.snap && { snap: (x: number) => t.snap!(x) }),
-      }
-    : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) };
+export const grouping = (t: TooltipOptions): Grouped => {
+  const reach = reachIn('tooltip', t.reach);
+  return {
+    ...(t.mode === 'x'
+      ? {
+          mode: 'x',
+          title: x => t.title(x),
+          value: (y, axis, label) => t.value(y, axis, label),
+          ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+        }
+      : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) }),
+    ...(reach !== undefined && { reach }),
+  };
+};
 
 const given = new WeakMap<Feature, TooltipOptions>();
 /** The feature, which `tipOf` then gives this text for. */
@@ -139,6 +158,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       t.mode === 'nearest'
         ? {
             mode: 'nearest',
+            reach: () => reachOf(chart, t.reach),
             show({ hit }) {
               const { text, color } = nearest(chart, t, hit);
               show(chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark)), [{ text, color }]);
@@ -148,6 +168,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
         : {
             mode: 'x',
             from,
+            reach: () => reachOf(chart, t.reach),
             show({ px, x, key, samples }) {
               const { title, rows } = atX(chart, t, x, samples, key ?? undefined);
               show(px, chart.margin().top, [

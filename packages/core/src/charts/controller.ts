@@ -1,11 +1,13 @@
 import { plot } from '../chart.js';
 import { equal } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
+import { reaching } from '../features/pointer.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
 import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
+import { reachIn } from '../shared.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { zoneOfAxis } from '../scales/time.js';
@@ -36,7 +38,8 @@ type Passed =
   | 'onClick'
   | 'onPointerChange'
   | 'onLayout'
-  | 'onHover';
+  | 'onHover'
+  | 'reach';
 export type Built = {
   options: Omit<Options, 'use' | Passed>;
   /** Compared by value across updates: a change recreates the chart. */
@@ -73,9 +76,10 @@ export type EasyChart<P> = {
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
-/** Checked at every build and update, as `focused` alone rebuilds nothing. */
-export const refuse = (p: Pick<Base, 'focused'>, b: Built) => {
+/** Checked at every build and update, as `focused` and `reach` alone rebuild nothing. */
+export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach'>, b: Built) => {
   if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
+  reachIn(name, p.reach);
 };
 export const PASSED = new Set<string>([
   ...STATE,
@@ -85,6 +89,7 @@ export const PASSED = new Set<string>([
   'onViewChange',
   'onLayout',
   'onHover',
+  'reach',
 ]);
 
 /** As the core keeps a mark: by key, type and options. */
@@ -105,6 +110,7 @@ export function create<P extends ControllerProps>(
   el: HTMLElement,
   initial: P,
   build: Build<P>,
+  name = 'chart',
 ): EasyChart<P> {
   let props = initial;
   let read: Read | undefined;
@@ -153,6 +159,7 @@ export function create<P extends ControllerProps>(
   const hovering = hovers(() => props.onHover && onHover);
   const clicking = clicks(() => props.onClick && onClick);
   const pointing = pointers(() => props.onPointerChange);
+  const reached = reaching(() => props.reach ?? undefined);
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
   let click: ReturnType<typeof clicking>;
@@ -163,6 +170,7 @@ export function create<P extends ControllerProps>(
     hover = hovering(c);
     click = clicking(c);
     pointing(c);
+    reached(c);
     return (laid = laying(c));
   };
   let windowed: { x?: Span; y?: Span; y2?: Span } = {};
@@ -256,7 +264,7 @@ export function create<P extends ControllerProps>(
   try {
     built = build(props, context({ source: (read = readSource(props)).source, theme, palette }));
     zone = zoneOf(built);
-    refuse(props, built);
+    refuse(name, props, built);
     sent = wanted(props, built);
     chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
   } catch (e) {
@@ -297,7 +305,7 @@ export function create<P extends ControllerProps>(
 
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
-    refuse(next, built);
+    refuse(name, next, built);
     // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit,
     // onHover going forgets its last hover, and onClick coming or going sets the cursor.
     const asked = !props.onLayout && !!next.onLayout;

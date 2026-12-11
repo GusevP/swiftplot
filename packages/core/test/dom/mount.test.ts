@@ -1568,3 +1568,55 @@ test('acceptance: a chart using each moved piece, and each specimen on an easy c
   }
   expect(seen).toEqual([]);
 });
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, the kinds and both doors take reach, are updated to another and pointed at',
+  (name, given) => {
+    given();
+    const seen = errors();
+    // The proxy mock cannot stand in for the paint of an arc, so with it the kinds with axes stand for the rest.
+    const kinds = [
+      ...KINDS.filter((_, i) => name === 'no canvas' || i < 5),
+      ...DOORS.map(([door, open]) => [door, open, { marks: RED_LINE }] as const),
+    ] as const;
+    for (const [kind, chart, props] of kinds) {
+      const el = host();
+      const onHover = vi.fn();
+      const onClick = vi.fn();
+      const c = (chart as Loose)(el, { ...SIZE, ...props, reach: Infinity, onHover, onClick });
+      c.update({ reach: 0 });
+      expect(() => c.update({ reach: -1 }), kind).toThrow(`${kind}: reach takes 0 or more`);
+      c.update({ reach: Infinity });
+      for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click'])
+        el.firstElementChild!.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }),
+        );
+      c.destroy();
+    }
+    const el = host();
+    const c = plot(el, {
+      ...SIZE,
+      marks: [line({ x: [0, 1], y: [0, 1], color: 'red', hit: nearestOnLine })],
+      use: [
+        tooltip({ mode: 'nearest', text: String, reach: Infinity }),
+        hoverFocus({ mode: 'nearest', reach: Infinity }),
+        onHoverOf(() => {}, { reach: Infinity }),
+        onClickOf(() => {}, { reach: 0 }),
+      ],
+    });
+    el.firstElementChild!.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
+    );
+    c.destroy();
+    expect(seen).toEqual([]);
+  },
+);

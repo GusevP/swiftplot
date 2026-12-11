@@ -255,6 +255,15 @@ export type Base = {
   onLayout?: LayoutReport;
   /** Called as the user's pointer moves over the plot, in CSS pixels with what is within 20 px of it or a dot it is inside, and with null as it leaves. */
   onHover?: HoverReport;
+  /**
+   * How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`;
+   * `Infinity` for anywhere in the plot, and outside it no further than 20. A dot is measured to its centre, a bar and
+   * a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any
+   * reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and
+   * the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any
+   * distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.
+   */
+  reach?: number;
 };
 
 /** The props of a chart of a single mark, which takes no `focused`. */

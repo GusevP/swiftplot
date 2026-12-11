@@ -389,6 +389,7 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'onClick'
       | 'onHover'
       | 'onPointerChange'
+      | 'reach'
     >
   >().toEqualTypeOf<Omit<Options, 'theme' | 'dim'>>();
   expectTypeOf<PlotProps['onLayout']>().toEqualTypeOf<((layout: Layout) => void) | undefined>();

@@ -2,6 +2,13 @@ import type { Span } from './types.js';
 
 export const NEAREST_PX = 20;
 
+/** A pointer feature's `reach` as given, absent for null; anything but a number from 0 up, Infinity too, throws. */
+export const reachIn = (name: string, reach: unknown) => {
+  if (reach == null) return undefined;
+  if (!(typeof reach === 'number' && reach >= 0)) throw new RangeError(`${name}: reach takes 0 or more`);
+  return reach;
+};
+
 export const same = (a: object, b: object) => {
   const keys = Object.keys(a);
   return (

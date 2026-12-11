@@ -13263,6 +13263,202 @@ const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([n
   return name === 'mount' ? [] : [[name, chart as unknown as Loose, drawnOf, along]];
 });
 
+test.each([...LOCALE_KINDS, ['mountBare', mountBare, LOCALE_KINDS.at(-1)![2]]] as const)(
+  '%s takes reach, as the schema gives every kind, and throws for one below 0, NaN or not a number, at build and update',
+  (name, chart, given) => {
+    const make = chart as unknown as Loose;
+    const kind = name.replace(/Chart$/, '') as keyof typeof schema.$defs;
+    if (name.endsWith('Chart')) expect(schema.$defs[kind].properties).toHaveProperty('reach');
+    for (const reach of [0, 12.5, Infinity, null, undefined])
+      expect(() => make(host(), { ...given, reach })).not.toThrow();
+    for (const reach of [-1, Number.NaN, '20', true])
+      expect(() => make(host(), { ...given, reach }), String(reach)).toThrow(
+        `${name}: reach takes 0 or more`,
+      );
+    const c = make(host(), given);
+    expect(() => c.update({ reach: -0.5 })).toThrow(`${name}: reach takes 0 or more`);
+    expect(() => c.update({ reach: 40 })).not.toThrow();
+    expect(() => c.update({ reach: undefined })).not.toThrow();
+    const spec = (chart as { spec?: (p: object) => Options }).spec;
+    if (spec) {
+      expect(spec({ ...given, reach: 40 })).not.toHaveProperty('reach');
+      expect(() => spec({ ...given, reach: -1 })).toThrow(`${name}: reach takes 0 or more`);
+    }
+  },
+);
+
+/** A scatter of one dot at (2, 2), 300 by 200, with what it reports and where the dot is drawn. */
+const lone = (props: object = {}, chart: Loose = scatterChart as unknown as Loose) => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const onClick = vi.fn();
+  let layout!: Layout;
+  const el = host();
+  const made = chart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [
+      { x: 0, y: 0 },
+      { x: 2, y: 2 },
+      { x: 4, y: 4 },
+    ],
+    x: 'x',
+    y: 'y',
+    xAxis: { domain: [0, 4] },
+    yAxis: { domain: [0, 4] },
+    onHover,
+    onClick,
+    onLayout: (l: Layout) => (layout = l),
+    ...props,
+  });
+  const at = () => [layout.xPx!(2), layout.yPx!(2)] as const;
+  const row = () => onHover.mock.lastCall?.[0]?.hit?.row;
+  return { el, made, onHover, onClick, at, row };
+};
+
+test('reach on an easy chart reaches onHover, onClick, the tooltip and the focus, and update() moves it at the next move with no build', () => {
+  let reads = 0;
+  const { el, made, onClick, at, row } = lone({ y: (r: { y: number }) => (reads++, r.y) });
+  const [x, y] = at();
+  const tip = tipOf(el);
+  hover(el, x, y + 30);
+  expect([row(), tip()]).toEqual([undefined, false]);
+  const chart = made.chart;
+  reads = 0;
+  made.update({ reach: 40 });
+  expect(reads).toBe(0);
+  expect(made.chart).toBe(chart);
+  hover(el, x, y + 31);
+  expect([row(), tip()]).toEqual([1, true]);
+  click(el, x, y + 31);
+  expect(onClick.mock.lastCall![0]?.row).toBe(1);
+  made.update({ reach: undefined });
+  hover(el, x, y + 30);
+  expect([row(), tip()]).toEqual([undefined, false]);
+  expect(reads).toBe(0);
+  expect(() => made.update({ reach: -1 })).toThrow('scatterChart: reach takes 0 or more');
+  hover(el, x, y + 31);
+  expect(row()).toBeUndefined();
+});
+
+test("a feature in use keeps its own reach beside mount()'s, and one without takes mount()'s", () => {
+  const own = vi.fn<(h: Hover | null) => void>();
+  const plain = vi.fn<(h: Hover | null) => void>();
+  const el = host();
+  mount(el, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    reach: 40,
+    use: [onHoverOf(own, { reach: 5 }), onHoverOf(plain)],
+  });
+  hover(el, 50, 80);
+  expect([own.mock.lastCall![0]?.hit, plain.mock.lastCall![0]?.hit?.row]).toEqual([null, 0]);
+});
+
+test("a chart's spec drops reach from plot()'s options and still hands it to the pointer", () => {
+  const { at } = lone();
+  const [x, y] = at();
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const el = host();
+  const props = {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [
+      { x: 0, y: 0 },
+      { x: 2, y: 2 },
+      { x: 4, y: 4 },
+    ],
+    x: 'x',
+    y: 'y',
+    xAxis: { domain: [0, 4] },
+    yAxis: { domain: [0, 4] },
+    onHover,
+  };
+  plot(el, scatterChart.spec({ ...props, reach: 40 } as never));
+  hover(el, x, y + 31);
+  expect(onHover.mock.lastCall![0]?.hit?.row).toBe(1);
+  const other = host();
+  plot(other, scatterChart.spec(props as never));
+  hover(other, x, y + 31);
+  expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+});
+
+test('at reach Infinity a dense scatter answers with its nearest dot anywhere in the plot', () => {
+  const data = Array.from({ length: 400 }, (_, i) => ({ x: (i * 37) % 101, y: (i * 53) % 97 }));
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  let layout!: Layout;
+  const el = host();
+  scatterChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: data.filter(d => d.x < 60 || d.y < 40),
+    x: 'x',
+    y: 'y',
+    reach: Infinity,
+    onHover,
+    onLayout: l => (layout = l),
+  });
+  const shown = data.filter(d => d.x < 60 || d.y < 40);
+  for (const [vx, vy] of [
+    [90, 90],
+    [70, 60],
+    [100, 95],
+  ] as const) {
+    const [px, py] = [layout.xPx!(vx), layout.yPx!(vy)];
+    hover(el, px, py);
+    const d = shown.map(r => Math.hypot(layout.xPx!(r.x) - px, layout.yPx!(r.y) - py));
+    const nearest = Math.min(...d);
+    expect(nearest).toBeGreaterThan(20);
+    const hit = onHover.mock.lastCall![0]!.hit!;
+    expect(hit.distance).toBeCloseTo(nearest, 5);
+    expect(d[hit.source!]).toBeCloseTo(nearest, 5);
+  }
+});
+
+test('at reach Infinity a comboChart answers a line within 20 px first, then the bar the pointer is in, then the nearest of the two', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  let layout!: Layout;
+  const el = host();
+  comboChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false,
+    data: [
+      { x: 0, b: 1, l: 3 },
+      { x: 1, b: 4, l: 3 },
+      { x: 2, b: 1, l: 3 },
+    ],
+    x: 'x',
+    bars: 'b',
+    lines: 'l',
+    yAxis: { domain: [0, 4] },
+    reach: Infinity,
+    onHover,
+    onLayout: l => (layout = l),
+  });
+  const kind = (px: number, py: number) => {
+    hover(el, px, py);
+    const hit = onHover.mock.lastCall![0]?.hit;
+    return hit && [hit.mark.type, hit.row];
+  };
+  const mid = layout.xPx!(1);
+  const [line, half] = [layout.yPx!(3), layout.yPx!(1.5)];
+  expect(kind(mid, line + 3)).toEqual(['line', 1]);
+  expect(kind(mid, half)).toEqual(['bar', 1]);
+  // Over the low first bar: its top is nearer than the line once the pointer is well below the line.
+  const left = layout.xPx!(0);
+  const top = layout.yPx!(1);
+  expect(kind(left, top - 5)).toEqual(['bar', 0]);
+  expect(kind(left, line - 25)?.[0]).toBe('line');
+});
+
 test('the hover kinds are every easy kind', () => {
   const names = Object.keys(schema.$defs).map(kind => `${kind}Chart`);
   expect(HOVER_KINDS.map(([name]) => name).sort()).toEqual(names.sort());

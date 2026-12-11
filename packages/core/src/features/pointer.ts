@@ -1,5 +1,5 @@
 import { clamp, NEAREST_PX } from '../shared.js';
-import type { Hit, Internals, Mark, Span } from '../types.js';
+import type { Feature, Hit, Internals, Mark, Span } from '../types.js';
 
 export const SLOP_PX = 4;
 
@@ -12,6 +12,17 @@ export const settle = (chart: Internals) =>
     chart.sync();
   }, 0);
 
+/** The reach of an easy chart's `reach` prop, read at each move, for its pointer features given none of their own. */
+const reaches = new WeakMap<Internals, () => number | undefined>();
+export const reaching =
+  (reach: () => number | undefined): Feature =>
+  chart => {
+    reaches.set(chart, reach);
+    return { destroy() {} };
+  };
+/** A feature's reach: its own, else the chart's, else undefined, where each feature has its own default. */
+export const reachOf = (chart: Internals, own: number | undefined) => own ?? reaches.get(chart)?.();
+
 /**
  * What answers the pointer at (px, py) within reach: a dot, line, tick or error bar within min(reach, 20) px, then the
  * shape the pointer is inside, then the nearest bar's edge or anything else within reach.
@@ -22,6 +33,12 @@ export function pick(
   py: number,
   reach = NEAREST_PX,
 ): (Hit & { mark: Mark }) | null {
+  if (reach > NEAREST_PX) {
+    const m = chart.margin();
+    const { width, height } = chart.size();
+    // Outside the plot the pointer reaches no further than by default.
+    if (px < m.left || px > width - m.right || py < m.top || py > height - m.bottom) reach = NEAREST_PX;
+  }
   const r = Math.min(reach, NEAREST_PX);
   const point = (h: (Hit & { mark: Mark }) | null) =>
     h && h.mark.type !== 'bar' && (h.distance < r || h.mark.type === 'line') ? h : null;

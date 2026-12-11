@@ -1,7 +1,9 @@
 import { captures } from '../chart.js';
 import { pickBar, recolours } from '../marks/hovered.js';
 import type { Feature, Internals, Mark } from '../types.js';
+import { reachIn } from '../shared.js';
 import { kinded } from './kinds.js';
+import { reachOf } from './pointer.js';
 import { follows, type Along } from './pointing.js';
 import { repaints } from './unprinted.js';
 
@@ -16,6 +18,12 @@ export type HoverFocusOptions = {
   mode?: 'x' | 'nearest';
   /** In mode 'x', the x to read the marks at, from the one at the pointer, both in the marks' space: the tooltip's own `snap`. */
   snap?: (x: number) => number;
+  /**
+   * How far from the pointer, in CSS pixels, what it lights may be, `Infinity` for anywhere in the plot: in mode
+   * `'nearest'` as the tooltip's `reach`; in mode `'x'` the line above or below the pointer, 30 px when left out, and
+   * nothing where the x read is farther than this from the pointer's. Anything but a number from 0 up throws.
+   */
+  reach?: number;
 };
 
 const FOCUS_PX = 30;
@@ -25,7 +33,11 @@ const isStem = (type: string) => type === 'errorBars';
 type Bar = { mark: Mark; row: number };
 
 /** The group to light in mode 'x', or null for none, and the bar of it that takes a colour. */
-function groupAt(chart: Internals, { px, py, key, samples }: Along): [group: string | null, bar?: Bar] {
+function groupAt(
+  chart: Internals,
+  { px, py, key, samples }: Along,
+  reach = FOCUS_PX,
+): [group: string | null, bar?: Bar] {
   const barOf = ({ mark, row }: { mark: Mark; row?: number }): Bar | undefined =>
     row !== undefined && recolours(mark) ? { mark, row } : undefined;
   if (key) return [key.mark.group ?? null, key.hit ? barOf(key.hit) : undefined];
@@ -35,7 +47,7 @@ function groupAt(chart: Internals, { px, py, key, samples }: Along): [group: str
   const bar = hit ? barOf(hit) : undefined;
   // A line within reach of the pointer is focused before the filled mark the pointer is in, and of
   // several filled marks the thinnest there, so each of overlapping areas has a part that picks it.
-  let near = FOCUS_PX;
+  let near = reach;
   let line: string | undefined;
   let fill: string | undefined;
   let thin = Infinity;
@@ -66,7 +78,9 @@ function groupAt(chart: Internals, { px, py, key, samples }: Along): [group: str
  * no `tooltip()`; beside one, give it the same `mode` and `snap`.
  */
 export function hoverFocus(options: HoverFocusOptions = {}): Feature {
+  reachIn('hoverFocus', options.reach);
   return kinded('hoverFocus', chart => {
+    const reach = () => reachOf(chart, options.reach);
     const light = (focus: () => void, at?: Bar) => {
       const painted = pickBar(chart.canvas, at);
       focus();
@@ -80,6 +94,7 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
       options.mode === 'nearest'
         ? {
             mode: 'nearest',
+            reach,
             show({ px, py, hit }, quiet) {
               if (quiet) return;
               // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
@@ -92,9 +107,10 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
         : {
             mode: 'x',
             from: options,
+            reach,
             show(at, quiet) {
               if (quiet) return;
-              const [group, bar] = groupAt(chart, at);
+              const [group, bar] = groupAt(chart, at, reach());
               light(() => chart.focus(group, bar), bar);
             },
             hide,

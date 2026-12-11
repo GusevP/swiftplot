@@ -9,6 +9,7 @@ import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
+import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
@@ -334,7 +335,7 @@ const themeFor = (t: Base['theme']): Theme | undefined =>
   t === 'light' ? light : t === 'dark' ? dark : t === 'auto' ? undefined : t;
 
 /** The options plot() would get, without an element: a theme of 'auto' builds with the light theme and leaves it out. */
-function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
+function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P): Options {
   const theme = themeFor(p.theme);
   const context: Context = {
     source: source(p.data as Data | null | undefined) as Source<never>,
@@ -342,12 +343,13 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
     memo: (_name, _deps, make) => make(),
   };
   const b = build(p, context);
-  refuse(p, b);
+  refuse(name, p, b);
   const {
     onLayout: _,
     onHover: _h,
     onClick: _c,
     onPointerChange: _p,
+    reach,
     ...passed
   } = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
@@ -358,6 +360,7 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
   if (p.onHover) use.push(onHover(p.onHover));
   if (p.onClick) use.push(onClick(p.onClick));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
+  if (reach != null) use.push(reaching(() => reach as number));
   return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 
@@ -393,10 +396,10 @@ export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Sh
   const build = withEmpty(withAxes(`${kind}Chart`, drawn as never, kind === 'line' || kind === 'area'));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
-      create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,
+      create(el, props as never, build as Build<never>, `${kind}Chart`) as unknown as ChartOf<K, D>,
     {
       spec: <D extends Input | undefined = undefined>(props: Kinds<D>[K]) =>
-        specOf(build as Build<never>, props as never),
+        specOf(`${kind}Chart`, build as Build<never>, props as never),
     },
   );
 }

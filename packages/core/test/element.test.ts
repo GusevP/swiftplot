@@ -1312,6 +1312,28 @@ test('lines in the element report their row to onHover, onClick and a nearest to
     }
 });
 
+test('the element takes reach in its spec, onHover following it, and a wrong one fires swift-plot-error and keeps the last', () => {
+  const [el, x, y] = scatterAt();
+  const errors = errorsOf(el);
+  const onHover = vi.fn();
+  const row = (props: object, below: number) => {
+    el.spec = dotted({ onHover, ...props });
+    sendUnder(el, 'pointermove', x, y + below);
+    return onHover.mock.lastCall?.[0]?.hit?.row;
+  };
+  expect(row({}, 30)).toBeUndefined();
+  expect(row({ reach: 40 }, 31)).toBe(1);
+  expect(row({ reach: Infinity }, 32)).toBe(1);
+  expect(row({ reach: 10 }, 15)).toBeUndefined();
+  const kept = el.spec;
+  el.spec = dotted({ onHover, reach: -1 });
+  expect(errors).toHaveLength(1);
+  expect(el.spec).toBe(kept);
+  el.setAttribute('spec', JSON.stringify(dotted({ reach: 'far' })));
+  expect(errors).toHaveLength(2);
+  expect(row({}, 15)).toBe(1);
+});
+
 test('onClick given and taken away sets the cursor under a resting pointer at once, each time', () => {
   const [el, x, y] = scatterAt();
   sendUnder(el, 'pointermove', x, y);

@@ -27,4 +27,5 @@ export const plotProps = () => ({
   focused: null,
   selected: null,
   pointer: null,
+  reach: null,
 });

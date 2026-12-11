@@ -1408,6 +1408,28 @@
         "curve": "smooth",
         "join": true
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "reach": 40
+      }
+    },
+    {
+      "chart": "treemap",
+      "props": {
+        "data": {
+          "name": "all",
+          "children": [
+            {
+              "name": "a",
+              "value": 1
+            }
+          ]
+        },
+        "reach": 0
+      }
     }
   ],
   "invalid": {
@@ -1941,6 +1963,13 @@
         "xAxis": {
           "ticks": 1
         }
+      }
+    },
+    "reach as text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "reach": "20"
       }
     }
   }

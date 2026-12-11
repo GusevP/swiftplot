@@ -1,3 +1,4 @@
+import { NEAREST_PX } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
 import { sampled, xsOf, type Samples } from './describe.js';
 import { owns, pick, position, released, strayed } from './pointer.js';
@@ -8,6 +9,8 @@ export type Along = { px: number; py: number | undefined; key: Keyed; x: number;
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
 type Snaps = { snap?: (x: number) => number };
+/** How far the reader reaches, in CSS pixels, read at each move; undefined for its own default. */
+type Reaches = { reach?: () => number | undefined };
 type Shown<P> = {
   /** Quiet while the pointer is on another feature's layer, such as a legend, whose focus must be left alone. */
   show(at: P, quiet: boolean): void;
@@ -16,8 +19,8 @@ type Shown<P> = {
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
   /** Readers given one `from`, which holds the snap, share a single call of it. */
-  | ({ mode: 'x'; from: Snaps } & Shown<Along>)
-  | ({ mode: 'nearest' } & Shown<Near>)
+  | ({ mode: 'x'; from: Snaps } & Reaches & Shown<Along>)
+  | ({ mode: 'nearest' } & Reaches & Shown<Near>)
   /** Anywhere over the plot, told its x in CSS pixels. */
   | ({ mode: 'plot' } & Shown<number>);
 type Pointing = { readers: Reader[]; update: () => void; letGo: () => void; destroy: () => void };
@@ -36,15 +39,19 @@ function pointing(chart: Internals): Pointing {
   let fromApp = false;
   // On another feature's layer, such as a legend, whose focus a pin let go must leave alone.
   let aside = false;
-  // The hit last shown: a pin refreshed under a legend's focus would hit the focused series first.
-  let last: Near['hit'] | null = null;
+  // The hits last shown, by reach: a pin refreshed under a legend's focus would hit the focused series first.
+  let last = new Map<number, Near['hit'] | null>();
   const hide = (quiet = false) => {
     shown = false;
     for (const r of readers) r.hide(quiet);
   };
   const place = (quiet = false) => {
-    const pinned = quiet && last && chart.marks().includes(last.mark) ? last : null;
-    last = null;
+    const was = last;
+    last = new Map();
+    const pinned = (reach: number) => {
+      const h = quiet && was.get(reach);
+      return h && chart.marks().includes(h.mark) ? h : null;
+    };
     const key = chart.keyed?.() ?? null;
     let px: number;
     let py: number | undefined;
@@ -70,10 +77,11 @@ function pointing(chart: Internals): Pointing {
       ({ x: px, y: py } = p);
     }
     if (chart.drag.active || chart.drag.child) return hide(quiet);
-    let hit: Near['hit'] | null | undefined;
-    const near = (): Near | null => {
+    const near = (reach = NEAREST_PX): Near | null => {
       if (py === undefined) return null;
-      if (hit === undefined) hit = last = key ? key.hit : (pinned ?? pick(chart, px, py));
+      let hit = last.get(reach);
+      if (hit === undefined)
+        last.set(reach, (hit = key ? key.hit : (pinned(reach) ?? pick(chart, px, py, reach))));
       return hit && { px, py, hit };
     };
     const snapped = new Map<Snaps, number>();
@@ -100,12 +108,15 @@ function pointing(chart: Internals): Pointing {
     // Every reader's pick is made before any is shown, as a focus changes which of overlapping marks is hit.
     const shows = readers.map(r => {
       if (r.mode === 'nearest') {
-        const p = near();
+        const p = near(r.reach?.());
         return p && (() => r.show(p, quiet));
       }
       if (r.mode === 'plot') return inPlot() && (() => r.show(px, quiet));
       const p = along(r.from);
-      return p && (() => r.show(p, quiet));
+      const reach = r.reach?.();
+      // A keyboard step shows its row wherever it is.
+      const far = !key && reach !== undefined && p && Math.abs(chart.xPx(p.x) - px) > reach;
+      return p && !far && (() => r.show(p, quiet));
     });
     shown = shows.some(show => show);
     readers.forEach((r, i) => (shows[i] ? shows[i]!() : r.hide(quiet)));

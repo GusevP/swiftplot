@@ -18625,6 +18625,219 @@ test.each([false, true])(
   },
 );
 
+test.each([
+  [40, 10],
+  [10, 40],
+])(
+  'onHover at a reach of %s and onClick at %s on one chart each pick at their own, and the cursor follows the click',
+  (hoverReach, clickReach) => {
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onClick = vi.fn();
+    const { el } = internalsOf({
+      marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+      use: [onHoverOf(onHover, { reach: hoverReach }), onClickOf(onClick, { reach: clickReach })],
+    });
+    // The dot is at (100, 100), the pointer 30 px under it.
+    const root = hover(el, 100, 130);
+    expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe(hoverReach > 30 ? 'dot' : undefined);
+    expect(root.style.cursor).toBe(clickReach > 30 ? 'pointer' : '');
+    click(el, 100, 130);
+    expect(onClick.mock.lastCall![0]?.mark.label).toBe(clickReach > 30 ? 'dot' : undefined);
+  },
+);
+
+test('onHover and onClick at one reach pick once per move', () => {
+  const { el, chart } = internalsOf({
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    use: [onHoverOf(() => {}), onClickOf(() => {}, { reach: 20 })],
+  });
+  const alone = internalsOf({
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    use: [onHoverOf(() => {})],
+  });
+  const calls = [chart, alone.chart].map((c, i) => {
+    const hit = vi.spyOn(c, 'hit');
+    hover([el, alone.el][i]!, 100, 130);
+    return hit.mock.calls.length;
+  });
+  expect(calls[0]).toBe(calls[1]);
+});
+
+test('reach: 0 answers a dot or bar the pointer is on and nothing 1 px off, in the tooltip, onHover and onClick', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const onClick = vi.fn();
+  const { el } = internalsOf({
+    marks: [
+      dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' }),
+      bar({ x1: [7], x2: [8], y1: [0], y2: [0.5], color: RED, label: 'bar' }),
+    ],
+    use: [
+      tooltip({ mode: 'nearest', text: label => label, reach: 0 }),
+      onHoverOf(onHover, { reach: 0 }),
+      onClickOf(onClick, { reach: 0 }),
+    ],
+  });
+  const shown = tipOf(el);
+  // The dot is at (100, 100) with a radius of 3; the bar spans 140 to 160 across and 100 to 200 down, its far edges
+  // outside it as task 2's edge tests pin.
+  const points = [
+    [100, 102],
+    [100, 104],
+    [150, 150],
+    [140, 150],
+    [160, 150],
+    [161, 150],
+    [150, 99],
+  ] as const;
+  const seen = points.map(([px, py]) => {
+    hover(el, px, py);
+    return [shown() ? tipText(el).join() : null, onHover.mock.lastCall![0]?.hit?.mark.label];
+  });
+  expect(seen).toEqual([
+    ['dot', 'dot'],
+    [null, undefined],
+    ['bar', 'bar'],
+    ['bar', 'bar'],
+    [null, undefined],
+    [null, undefined],
+    [null, undefined],
+  ]);
+  const clicked = points.map(([px, py]) => (click(el, px, py), onClick.mock.lastCall![0]?.mark.label));
+  expect(clicked).toEqual(['dot', undefined, 'bar', 'bar', undefined, undefined, undefined]);
+});
+
+test('reach: Infinity answers anywhere in the plot and no further than 20 px outside it', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const onClick = vi.fn();
+  const { el } = internalsOf({
+    margin: { top: 20, right: 20, bottom: 20, left: 20 },
+    marks: [dots({ x: [0.5], y: [0.95], r: [3], color: RED, label: 'dot' })],
+    use: [
+      tooltip({ mode: 'nearest', text: label => label, reach: Infinity }),
+      onHoverOf(onHover, { reach: Infinity }),
+      onClickOf(onClick, { reach: Infinity }),
+    ],
+  });
+  const shown = tipOf(el);
+  // The dot is at (28, 28), near the plot's top left corner; the plot runs from 20 to 180 both ways.
+  const tipAt = (px: number, py: number) => (hover(el, px, py), shown());
+  expect([tipAt(180, 180), tipAt(100, 179), tipAt(10, 28), tipAt(5, 28), tipAt(190, 190)]).toEqual([
+    true,
+    true,
+    true,
+    false,
+    false,
+  ]);
+  hover(el, 180, 180);
+  expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('dot');
+  click(el, 180, 180);
+  expect(onClick.mock.lastCall![0]?.mark.label).toBe('dot');
+  const clicks = onClick.mock.calls.length;
+  click(el, 10, 28);
+  expect(onClick.mock.calls.length).toBe(clicks);
+});
+
+test.each([40, 41, 42, 50, Infinity])(
+  'the tooltip and onClick pick the same point at a reach of %s',
+  reach => {
+    const onClick = vi.fn();
+    const { el } = internalsOf({
+      marks: [
+        dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'near' }),
+        dots({ x: [6], y: [0.5], r: [3], color: BLUE, label: 'far' }),
+      ],
+      use: [tooltip({ mode: 'nearest', text: label => label, reach }), onClickOf(onClick, { reach })],
+    });
+    // The dots are at (100, 100) and (120, 100): 40.8 and 41.8 px from the pointer.
+    const tip = tipOf(el);
+    hover(el, 108, 140);
+    const shown = tip() ? tipText(el).join() : undefined;
+    click(el, 108, 140);
+    expect(shown).toBe(reach > 40.8 ? 'near' : undefined);
+    expect(onClick.mock.lastCall![0]?.mark.label).toBe(shown);
+  },
+);
+
+test("in mode 'x' a tooltip given reach shows nothing where the row it snaps to is farther, and reads at any distance without one", () => {
+  const xs = [0, 1, 2, 8, 9, 10];
+  const snap = (x: number) => xs.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+  const shown = (reach?: number, focus?: boolean) => {
+    const t = {
+      mode: 'x',
+      title: (x: number) => `x ${x}`,
+      value: (y: number) => `${y}`,
+      snap,
+      reach,
+    } as const;
+    const { el, chart } = internalsOf({
+      marks: [line({ x: xs, y: xs.map(() => 0.5), color: RED, label: 'a' })],
+      use: [tooltip(t), ...(focus ? [hoverFocus(t)] : [])],
+    });
+    const lit = vi.spyOn(chart, 'focus');
+    const tip = tipOf(el);
+    // 20 px a unit: at 100 the nearest row, 2, is 60 px away; at 50 it is 10 px away.
+    return [100, 50].map(px => {
+      hover(el, px, 100);
+      return [tip(), ...(focus ? [lit.mock.lastCall?.[0] ?? null] : [])];
+    });
+  };
+  expect(shown()).toEqual([[true], [true]]);
+  expect(shown(20)).toEqual([[false], [true]]);
+  expect(shown(60)).toEqual([[true], [true]]);
+  expect(shown(0)).toEqual([[false], [false]]);
+  expect(shown(20, true)).toEqual([
+    [false, null],
+    [true, 'a'],
+  ]);
+});
+
+test("hoverFocus's line pick in mode 'x' keeps 30 px up and down, and follows a given reach", () => {
+  const picked = (reach?: number) => {
+    const { el, chart } = internalsOf({
+      marks: [
+        line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a', group: 'a' }),
+        line({ x: [0, 10], y: [0.1, 0.1], color: BLUE, label: 'b', group: 'b' }),
+      ],
+      use: [hoverFocus({ reach })],
+    });
+    const lit = vi.spyOn(chart, 'focus');
+    // Line a runs at 100 down, b at 180.
+    hover(el, 100, 125);
+    return lit.mock.lastCall?.[0];
+  };
+  expect([picked(), picked(26), picked(20), picked(Infinity)]).toEqual(['a', 'a', null, 'a']);
+});
+
+test("hoverFocus in mode 'nearest' lights what its reach finds", () => {
+  const lit = (reach?: number) => {
+    const { el, chart } = internalsOf({
+      marks: [dots({ x: [5, 9], y: [0.5, 0.1], r: [3, 3], color: RED, label: 'a', group: 'a' })],
+      use: [hoverFocus({ mode: 'nearest', reach })],
+    });
+    const focus = vi.spyOn(chart, 'focus');
+    hover(el, 100, 130);
+    return focus.mock.lastCall?.[1]?.row ?? null;
+  };
+  expect([lit(), lit(40), lit(Infinity)]).toEqual([null, 0, 0]);
+});
+
+test('a reach below 0, NaN or not a number throws from tooltip(), hoverFocus(), onHover() and onClick(); 0, Infinity and null are taken', () => {
+  const makers: Record<string, (reach: unknown) => Feature> = {
+    tooltip: reach => tooltip({ mode: 'nearest', text: label => label, reach } as TooltipOptions),
+    hoverFocus: reach => hoverFocus({ reach } as { reach: number }),
+    onHover: reach => onHoverOf(() => {}, { reach } as { reach: number }),
+    onClick: reach => onClickOf(() => {}, { reach } as { reach: number }),
+  };
+  for (const [name, make] of Object.entries(makers)) {
+    for (const bad of [-1, -Infinity, Number.NaN, '5', true, {}])
+      expect(() => make(bad), `${name} ${JSON.stringify(bad)}`).toThrow(`${name}: reach takes 0 or more`);
+    for (const good of [0, 0.5, Infinity, null, undefined]) expect(() => make(good)).not.toThrow();
+  }
+  expect(() => hoverOf({ mode: 'nearest', text: label => label, reach: -1 })).toThrow(
+    'reach takes 0 or more',
+  );
+});
+
 test('error bars answer within 4 px of a stem or cap and not at 6, at a reach of 0 only on the stroke, upright and level', () => {
   const { chart } = internalsOf({
     marks: [

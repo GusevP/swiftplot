@@ -40,6 +40,7 @@ import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { said } from '../../core/test/keyboard.js';
 import { BarePlot } from '../src/bare.js';
+import * as components from '../src/index.js';
 import { bind } from '../src/bind.js';
 import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import { ALL_SPECIMENS, CHARTS, answered, answers, specOf, spies } from '../../core/test/acceptance.js';
@@ -345,6 +346,63 @@ const DOORS = [
   ['Plot', Plot, mountChart],
   ['BarePlot', BarePlot, mountBare],
 ] as const;
+
+const REACH_KINDS: Record<string, object> = {
+  LineChart: { data: rows(() => 0.5) },
+  AreaChart: { data: rows(() => 0.5) },
+  BarChart: { data: rows(() => 0.5) },
+  ScatterChart: { data: rows(() => 0.5) },
+  ComboChart: { data: rows(() => 0.5), x: 'x', bars: 'a' },
+  PieChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  FunnelChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  RadialBarChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  RadarChart: { data: ['a', 'b', 'c'].map((f, i) => ({ f, y: i + 1 })), x: 'f', y: 'y' },
+  HeatmapChart: { data: [{ d: 'a', h: 'b', v: 1 }], x: 'd', y: 'h', value: 'v' },
+  HistogramChart: { data: [1, 2, 3] },
+  BoxPlotChart: { data: [1, 2, 3] },
+  CandlestickChart: {
+    data: [{ t: 1, o: 1, h: 2, l: 0, c: 1 }],
+    x: 't',
+    open: 'o',
+    high: 'h',
+    low: 'l',
+    close: 'c',
+  },
+  SankeyChart: { data: [{ source: 'a', target: 'b', value: 1 }] },
+  TreemapChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
+  SunburstChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
+};
+const nameOf = (component: string) => component[0]!.toLowerCase() + component.slice(1);
+
+test.each(Object.entries(REACH_KINDS))(
+  '%s takes reach, rerendered and removed, and sends a wrong one to onError',
+  (name, props) => {
+    const C = (components as unknown as Record<string, FunctionComponent<object>>)[name]!;
+    const onError = vi.fn();
+    const node = (own: object) =>
+      h(C, { width: 100, height: 100, animate: false, ...props, onError, ...own } as object);
+    const r = mount(node({ reach: 40 }));
+    r.rerender(node({ reach: Infinity }));
+    r.rerender(node({ reach: -1 }));
+    r.rerender(node({}));
+    expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+      `${nameOf(name)}: reach takes 0 or more`,
+    ]);
+  },
+);
+
+test.each(DOORS)('a %s hands reach to onHover, rerendered and removed', (_, Plot) => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const node = (own: object) => h(Plot, { ...plotted, width: 100, marks: dot(), onHover, ...own });
+  // The dot is at (50, 50).
+  const r = mount(node({ reach: 40 }));
+  const row = (y: number) => (point(r.el, 50, y), onHover.mock.lastCall?.[0]?.hit?.row);
+  expect(row(81)).toBe(0);
+  r.rerender(node({ reach: 10 }));
+  expect(row(80)).toBeUndefined();
+  r.rerender(node({}));
+  expect([row(65), row(79)]).toEqual([0, undefined]);
+});
 
 test.each(DOORS)('a %s takes a11y() in use', (_, Plot) => {
   const p = mount(

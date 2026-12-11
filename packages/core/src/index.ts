@@ -59,6 +59,7 @@ export type { BrushOptions } from './features/brush.js';
 export type { CrosshairOptions } from './features/crosshair.js';
 export type { LegendOptions } from './features/legend.js';
 export type { HoverFocusOptions } from './features/hoverFocus.js';
+export type { ReachOptions } from './features/onHover.js';
 export type { TooltipOptions } from './features/tooltip.js';
 export type { ZoomOptions } from './features/zoom.js';
 export type { ArcsOptions, Center } from './marks/arcs.js';
