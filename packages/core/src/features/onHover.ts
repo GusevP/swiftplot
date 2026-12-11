@@ -1,8 +1,8 @@
 import { captures } from '../chart.js';
 import { copied, keep, sameData } from '../equal.js';
-import { NEAREST_PX, same } from '../shared.js';
+import { same } from '../shared.js';
 import type { Feature, Hit, Hover, Internals, Mark } from '../types.js';
-import { owns, position, released, strayed } from './pointer.js';
+import { owns, pick, position, released, strayed } from './pointer.js';
 
 type Values = { x: number; y: number; y2?: number };
 type Picked = (Hit & { mark: Mark }) | null;
@@ -60,7 +60,7 @@ const pointing = (chart: Internals): Pointing => {
   const clicked = (e: Point) => {
     if (chart.drag.active || !e.own) return undefined;
     const { px, py, inside } = position(chart, e.clientX, e.clientY);
-    return inside ? { px, py, hit: chart.hit(px, py, NEAREST_PX) } : undefined;
+    return inside ? { px, py, hit: pick(chart, px, py) } : undefined;
   };
   const aim = () => {
     const { at } = p;

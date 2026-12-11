@@ -87,6 +87,7 @@ import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View
 import { captures } from '../src/chart.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
+import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
@@ -1904,7 +1905,7 @@ test('a bar covers its bounds in either order and nothing else', () => {
   expect(pixel(el, 50, 35)[3]).toBe(0);
 });
 
-test('the nearest tooltip finds a bar under the pointer, and a dot on the bar wins over it', () => {
+test('the nearest tooltip finds a bar under the pointer or within 20 px of it, and a dot on the bar wins over it', () => {
   const el = host();
   plot(el, {
     ...frame,
@@ -1916,7 +1917,7 @@ test('the nearest tooltip finds a bar under the pointer, and a dot on the bar wi
   });
   expect(hover(el, 30, 75).innerText).toContain('bar');
   expect(hover(el, 52, 57).innerText).toContain('dot');
-  expect(hover(el, 90, 75).innerText).not.toContain('bar');
+  expect(hover(el, 90, 75).innerText).toContain('bar');
 });
 
 test("a 'data' domain keeps the exact extent and ticks inside it", () => {
@@ -2655,15 +2656,17 @@ test('update with an equal axis keeps the geometry and a changed one redraws', (
 
 test('a bar too narrow for a pixel is drawn the same in either order, and one of no width is not', () => {
   const el = host();
+  const onHover = vi.fn<(h: Hover | null) => void>();
   plot(el, {
     ...frame,
     marks: [bar({ x1: [3.11, 7.12, 5], x2: [3.12, 7.11, 5], y1: [0, 0, 0], y2: [1, 1, 1], color: RED })],
-    use: [tooltip({ mode: 'nearest', text: () => 'bar' })],
+    use: [onHoverOf(onHover)],
   });
   expect(pixel(el, 31, 55)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 71, 55)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 50, 55)[3]).toBe(0);
-  expect(hover(el, 50, 55).innerText).not.toContain('bar');
+  hover(el, 50, 55);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, distance: 18 });
 });
 
 test('the part of a bar outside the plot area is not offered by the nearest tooltip', () => {
@@ -18273,7 +18276,7 @@ test('a tick answers the pointer within reach of its stem, and the row lookup fr
   const mark = lastMark(chart);
   expect(chart.hit(100, 150, 5)).toMatchObject({ x: 5, y: 0.25, distance: 0, row: 1 });
   expect(chart.hit(100, 172, 20)).toMatchObject({ row: 1, distance: 19 });
-  expect(chart.hit(119, 150, 20)).toMatchObject({ row: 1, distance: 19 });
+  expect(chart.hit(119, 150, 20)).toMatchObject({ row: 1, distance: 18.5 });
   expect([chart.hit(121, 150, 20), chart.hit(100, 174, 20), chart.hit(199, 100, 20)]).toEqual([
     null,
     null,
@@ -18299,9 +18302,197 @@ test('a tick answers where its stroke shows inside the plot, though its centre i
   expect(chart.hit(120, 25, 20)).toMatchObject({ x: 5, y: 1.01, distance: 0, row: 0 });
   expect(chart.hit(121, 25, 0)).toBeNull();
   expect(chart.row(chart.marks()[0]!, 0)).toBeNull();
-  expect(chart.hit(21, 120, 20)).toMatchObject({ x: -0.05, distance: 2 });
+  expect(chart.hit(21, 120, 20)).toMatchObject({ x: -0.05, distance: 0 });
   expect(chart.hit(21, 170, 20)).toBeNull();
 });
+
+test.each([
+  ['canvas', 1, (...v: number[]) => v],
+  ['canvas', 2, (...v: number[]) => v],
+  ['WebGL', 1, padded],
+])(
+  'a bar answers from outside its box by the distance to its nearest edge, upright and lying, on the %s at dpr %d',
+  (_, dpr, col) => {
+    const was = window.devicePixelRatio;
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    try {
+      const { chart } = internalsOf({
+        marks: [
+          bar({ x1: col(4), x2: col(6), y1: col(0), y2: col(0.5), color: RED }),
+          bar({ x1: col(1), x2: col(3), y1: col(0.8), y2: col(0.9), horizontal: true, color: BLUE }),
+        ],
+      });
+      const at = (px: number, py: number, max = 20) => {
+        const h = chart.hit(px, py, max);
+        return h && [h.mark.color, h.row, h.distance];
+      };
+      // Upright: 80 to 120 across, 100 to 200 down. Lying: 20 to 60 across, 20 to 40 down.
+      expect([at(130, 150), at(100, 81), at(123, 96), at(120, 150)]).toEqual([
+        [RED, 0, 10],
+        [RED, 0, 19],
+        [RED, 0, 5],
+        [RED, 0, 0],
+      ]);
+      expect(at(100, 150)).toEqual([RED, 0, 20]);
+      expect([at(141, 150), at(140, 150), at(100, 79), at(121, 150, 0)]).toEqual([null, null, null, null]);
+      expect(at(119, 150, 0)).toEqual([RED, 0, 0]);
+      expect([at(70, 30), at(40, 55)]).toEqual([
+        [BLUE, 0, 10],
+        [BLUE, 0, 15],
+      ]);
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+    }
+  },
+);
+
+test('a 2 px bin answers from 10 px away, and the bin under the pointer beats a neighbour 1 px away', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = internalsOf({
+    marks: [bar({ x1: [4.9, 5, 5.1], x2: [5, 5.1, 5.2], y1: [0, 0, 0], y2: [0.5, 0.5, 0.5], color: RED })],
+    use: [onHoverOf(onHover)],
+  });
+  expect(chart.hit(101, 150, 20)).toMatchObject({ row: 1, distance: 20 });
+  hover(el, 101, 150);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 1, distance: 0 });
+  hover(el, 114, 150);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 2, distance: 10 });
+  hover(el, 125, 150);
+  expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+});
+
+test('a bar answers on its own edge, not where it has no height or lies outside the plot, and at a reach of 0 only inside', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = internalsOf({
+    // Across: 40 to 80, 80 to 120, 120 to 160 with no height, and 210 to 240 past the plot's right edge at 200.
+    marks: [
+      bar({
+        x1: [2, 4, 6, 10.5],
+        x2: [4, 6, 8, 12],
+        y1: [0, 0, 0.5, 0],
+        y2: [0.5, 0.5, 0.5, 0.5],
+        color: RED,
+      }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  const hit = (px: number, py: number) => (hover(el, px, py), onHover.mock.lastCall![0]?.hit ?? null);
+  expect(hit(80, 150)).toMatchObject({ row: 1, distance: 0 });
+  expect(hit(140, 100)).toBeNull();
+  expect(hit(195, 150)).toBeNull();
+  expect(chart.hit(121, 150, 0)).toBeNull();
+  expect(chart.hit(119, 150, 0)).toMatchObject({ row: 1, distance: 0 });
+});
+
+test('the bar the pointer is inside beats a dodged neighbour 2 px away, at a reach of 20 and of Infinity', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, internals } = windowed({
+    ...CATEGORY,
+    marks: [
+      bar({ x: [0], y: [0.5], color: RED, dodge: 'd', maxWidth: 20, label: 'a' }),
+      bar({ x: [0], y: [0.5], color: BLUE, dodge: 'd', maxWidth: 20, label: 'b' }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  expect(internals.hit(48, 75, 20)).toMatchObject({ mark: { label: 'b' }, distance: 2 });
+  hover(el, 48, 75);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { label: 'a' }, distance: 0 });
+  expect(pick(internals, 48, 75, Infinity)).toMatchObject({ mark: { label: 'a' }, distance: 0 });
+});
+
+test('at a reach of Infinity the bar the pointer is inside beats a dot 200 px away and loses to one 10 px away', () => {
+  const at = (y: number, x: number) =>
+    pick(
+      internalsOf({
+        marks: [
+          bar({ x1: [0], x2: [2], y1: [0], y2: [0.5], color: RED }),
+          dots({ x: [x], y: [y], r: [3], color: BLUE }),
+        ],
+      }).chart,
+      20,
+      150,
+      Infinity,
+    );
+  expect(at(1, 10)).toMatchObject({ mark: { type: 'bar' }, distance: 0 });
+  expect(at(0.3, 1)).toMatchObject({ mark: { type: 'dots' }, distance: 10 });
+});
+
+test('a 60 px tick answers across its width and up to 20 px past its end, from its edge', () => {
+  const { chart } = internalsOf({ marks: [ticks({ x: [5], y: [0.5], size: 10, width: 60, color: RED })] });
+  // The stroke is 70 to 130 across and 90 to 110 down.
+  const at = (px: number, py: number, max = 20) => chart.hit(px, py, max)?.distance ?? null;
+  expect([at(100, 100), at(129, 100), at(130, 100), at(149, 100), at(133, 114)]).toEqual([0, 0, 0, 19, 5]);
+  expect([at(151, 100), at(100, 131), at(129, 100, 0)]).toEqual([null, null, null]);
+});
+
+test('a dot answers 19 px from its centre and not 21, at a radius of 3 or of 15, as on 0.14', () => {
+  for (const r of [3, 15]) {
+    const { chart } = internalsOf({ marks: [dots({ x: [5], y: [0.5], r: [r], color: RED })] });
+    expect(chart.hit(119, 100, 20)).toMatchObject({ distance: 19 });
+    expect(chart.hit(121, 100, 20)).toBeNull();
+  }
+});
+
+test('an error-bar stem alone answers at 4 px and not at 6, at a reach of 20 and of Infinity', () => {
+  const { chart } = internalsOf({ marks: [errorBars({ x: [5], y1: [0.25], y2: [0.75], color: RED })] });
+  for (const reach of [20, Infinity]) {
+    expect(pick(chart, 104, 100, reach)).toMatchObject({ distance: 3.5 });
+    expect(pick(chart, 106, 100, reach)).toBeNull();
+  }
+});
+
+test('inside a box a line within 20 px answers first, and the box past it reports 20 as on 0.14', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el } = internalsOf({
+    // The box spans 60 to 140 across and 60 to 140 down; the line runs at 110.
+    marks: [
+      line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, hit: nearestOnLine }),
+      box({ x: [5], min: [0.1], q1: [0.3], median: [0.5], q3: [0.7], max: [0.9], width: 4, color: RED }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  hover(el, 100, 113);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { type: 'line' } });
+  hover(el, 100, 135);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { type: 'box' }, distance: 20 });
+});
+
+test.each([false, true])(
+  'inside a bar a line or dot within 20 px answers first and the bar past them, in the tooltip, onHover and onClick (bar on top: %s)',
+  onTop => {
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onClick = vi.fn();
+    const el = host();
+    const shapes = [
+      line({ x: [0, 10], y: [0.5, 0.5], color: BLUE, label: 'line', hit: nearestOnLine }),
+      dots({ x: [5], y: [0], r: [3], color: BLUE, label: 'dot' }),
+    ];
+    const box = bar({ x1: [2], x2: [8], y1: [0], y2: [0.8], color: RED, label: 'bar' });
+    plot(el, {
+      ...frame,
+      marks: onTop ? [...shapes, box] : [box, ...shapes],
+      use: [tooltip({ mode: 'nearest', text: label => label }), onHoverOf(onHover), onClickOf(onClick)],
+    });
+    // The line runs at 50 down, the dot sits at 100 and the bar spans 20 to 100.
+    const points = [
+      [50, 53],
+      [50, 75],
+      [50, 90],
+    ] as const;
+    const hovered = points.map(([px, py]) => {
+      const tip = hover(el, px, py).innerText;
+      return [['line', 'dot', 'bar'].find(l => tip.includes(l)), onHover.mock.lastCall![0]?.hit?.mark.label];
+    });
+    // A click pins the tooltip, so the clicks come after the hovers.
+    const clicked = points.map(([px, py]) => (click(el, px, py), onClick.mock.lastCall![0]?.mark.label));
+    expect(hovered).toEqual([
+      ['line', 'line'],
+      ['bar', 'bar'],
+      ['dot', 'dot'],
+    ]);
+    expect(clicked).toEqual(['line', 'bar', 'dot']);
+  },
+);
 
 test('error bars answer within 4 px of a stem or cap and not at 6, at a reach of 0 only on the stroke, upright and level', () => {
   const { chart } = internalsOf({
@@ -23632,8 +23823,10 @@ test.each([
       use: [onHoverOf(onHover), onLayoutOf(onLayout)],
     });
     expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
-    hover(el, 29, 75);
+    hover(el, 10, 75);
     expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+    hover(el, 29, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, distance: 1, mark: { label: 'a' } });
     hover(el, 31, 75);
     expect(onHover.mock.lastCall![0]?.hit).toMatchObject({
       row: 0,
@@ -23645,6 +23838,8 @@ test.each([
     hover(el, 69, 75);
     expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, mark: { label: 'b' } });
     hover(el, 71, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, distance: 1, mark: { label: 'b' } });
+    hover(el, 90, 75);
     expect(onHover.mock.lastCall![0]?.hit).toBeNull();
     chart.update({ pointer: null, selected: [{ id: 'a', rows: [0] }] });
     expect([pixel(el, 30, 75, nth), pixel(el, 40, 75, nth)]).toEqual([INK, RED_PIXEL]);

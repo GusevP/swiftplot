@@ -1,5 +1,5 @@
-import { clamp } from '../shared.js';
-import type { Internals, Span } from '../types.js';
+import { clamp, NEAREST_PX } from '../shared.js';
+import type { Hit, Internals, Mark, Span } from '../types.js';
 
 export const SLOP_PX = 4;
 
@@ -11,6 +11,31 @@ export const settle = (chart: Internals) =>
     chart.drag.active = false;
     chart.sync();
   }, 0);
+
+/**
+ * What answers the pointer at (px, py) within reach: a dot, line, tick or error bar within min(reach, 20) px, then the
+ * shape the pointer is inside, then the nearest bar's edge or anything else within reach. ponytail: `without` leaves
+ * out one type, so where bars and another filled shape both lie under the pointer that shape still hides a line.
+ */
+export function pick(
+  chart: Internals,
+  px: number,
+  py: number,
+  reach = NEAREST_PX,
+): (Hit & { mark: Mark }) | null {
+  const r = Math.min(reach, NEAREST_PX);
+  const point = (h: (Hit & { mark: Mark }) | null) =>
+    h && h.distance < r && h.mark.type !== 'bar' ? h : null;
+  // A filled shape the pointer is inside reports r, and chart.hit gives a line only where nothing else answers.
+  const near = chart.hit(px, py, r, 'bar');
+  const shape = point(near) ? null : near;
+  const first = point(near) ?? (shape && point(chart.hit(px, py, r, shape.mark.type)));
+  if (first) return first;
+  const bars = chart.marks().some(k => k.type === 'bar');
+  const under = bars ? chart.hit(px, py, 0) : null;
+  if (under?.mark.type === 'bar') return under;
+  return shape ?? (bars || reach > r ? chart.hit(px, py, reach) : null);
+}
 
 /** Where a point of the page is on the chart in CSS pixels, and whether it is inside the plot rectangle. */
 export function position(chart: Internals, clientX: number, clientY: number) {

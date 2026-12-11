@@ -4,7 +4,7 @@ import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
-import { base, inside, stackKey, widthOf } from './common.js';
+import { base, inside, stackKey, toBox, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
 import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
@@ -464,12 +464,17 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const x = px * dpr;
         const y = py * dpr;
         if (x < left || x > left + width || y < top || y > top + height) return null;
+        // The bar the pointer is inside reports max, as on 0.14, so a dot within reach still beats it in chart.hit.
+        let best = max;
+        let at = -1;
         for (let i = n - 1; i >= 0; i--) {
           const j = i * 4;
-          if (x >= box[j]! && y >= box[j + 1]! && x < box[j + 2]! && y < box[j + 3]!)
-            return report(i, max, fitted(view));
+          const [l, t, r, b] = [box[j]!, box[j + 1]!, box[j + 2]!, box[j + 3]!];
+          if (x >= l && y >= t && x < r && y < b) return report(i, max, fitted(view));
+          const d = toBox(x, y, l, t, r, b) / dpr;
+          if (d < best && inside(view, l, t, r, b)) [best, at] = [d, i];
         }
-        return null;
+        return at < 0 ? null : report(at, best, fitted(view));
       },
       row(i) {
         const box = boxed();

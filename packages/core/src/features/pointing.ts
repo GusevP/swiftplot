@@ -1,7 +1,6 @@
-import { NEAREST_PX } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
 import { sampled, xsOf, type Samples } from './describe.js';
-import { owns, position, released, strayed } from './pointer.js';
+import { owns, pick, position, released, strayed } from './pointer.js';
 
 type Keyed = ReturnType<NonNullable<Internals['keyed']>>;
 /** Where the pointer is in mode 'x', the x to read in the marks' space and what each mark shows there. */
@@ -74,7 +73,7 @@ function pointing(chart: Internals): Pointing {
     let hit: Near['hit'] | null | undefined;
     const near = (): Near | null => {
       if (py === undefined) return null;
-      if (hit === undefined) hit = last = key ? key.hit : (pinned ?? chart.hit(px, py, NEAREST_PX));
+      if (hit === undefined) hit = last = key ? key.hit : (pinned ?? pick(chart, px, py));
       return hit && { px, py, hit };
     };
     const snapped = new Map<Snaps, number>();

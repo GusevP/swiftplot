@@ -3408,7 +3408,7 @@ test("scatterChart tickWidth takes shape 'tick' and 0 or more, at build and on u
   ).toThrow(wide);
 });
 
-test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px tick does', () => {
+test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px tick does, from its edge', () => {
   const props = {
     data: DELIVERIES,
     x: 'minutes' as const,
@@ -3428,8 +3428,8 @@ test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px t
     const { row, distance } = lastHit(onHover)!;
     return { row, distance, ink: [19, 20].some(x => pixel(el, x, 75)[3]! > 0) };
   };
-  expect(hits()).toEqual({ row: 0, distance: 1, ink: true });
-  expect(hits(0)).toEqual({ row: 0, distance: 1, ink: false });
+  expect(hits()).toEqual({ row: 0, distance: 0.5, ink: true });
+  expect(hits(0)).toEqual({ row: 0, distance: 0.5, ink: false });
 });
 
 const tipColors = (el: HTMLElement) => tipRowsOf(el).map(r => swatchOf(r)?.style.backgroundColor);
@@ -3450,7 +3450,7 @@ test("scatterChart shape 'tick' answers onHover and onClick with the row's sourc
     onClick,
   });
   hover(el, 21, 25);
-  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, distance: 1 });
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, distance: 0.5 });
   click(el, 49, 23);
   expect(onClick.mock.lastCall![0]).toMatchObject({ row: 2, source: 2 });
   hover(el, 35, 55);
@@ -8701,7 +8701,7 @@ test('comboChart bars of an unsorted x with gaps are clicked, selected and hover
   for (const stack of [false, true]) {
     const el = host();
     const onClick = vi.fn();
-    comboChart(el, { ...props, stack, lines: 'w', onClick });
+    comboChart(el, { ...props, stack, lines: 'w', hit: false, onClick });
     for (const [px, row] of [
       [83, 1],
       [17, 2],
@@ -17636,7 +17636,7 @@ test("lineChart's keys report the row to onHover at its point", async () => {
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 0 });
 });
 
-test("comboChart's lines answer, and its bars still answer first", () => {
+test("comboChart's lines answer, before the bar the pointer is inside within 20 px of them", () => {
   const onHover = vi.fn();
   const el = host();
   comboChart(el, {
@@ -17654,7 +17654,9 @@ test("comboChart's lines answer, and its bars still answer first", () => {
   hover(el, 50, 50);
   expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'line' } });
   hover(el, 80, 88);
-  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'bar' } });
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'line' } });
+  hover(el, 20, 95);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'bar' }, distance: 0 });
 });
 
 test.each([

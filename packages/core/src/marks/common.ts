@@ -123,6 +123,10 @@ export const toShown = (
   return Math.hypot(r - c, Math.max(0, a - q, q - b));
 };
 
+/** How far (x, y) is from the box l, t, r, b, 0 inside it. */
+export const toBox = (x: number, y: number, l: number, t: number, r: number, b: number) =>
+  Math.hypot(Math.max(0, l - x, x - r), Math.max(0, t - y, y - b));
+
 // Halved before adding, so two ends near the largest double do not overflow to Infinity.
 export const middle = (a: number, b: number) => a / 2 + b / 2;
 
