@@ -44,7 +44,8 @@ export const nearestOnLine: LineHit = (
       // nearest, a step answers with the row whose level starts there and other curves with the nearer end.
       const to = (x1: number, y1: number, a = x0, b = y0, c = x1, d = y1, n = 1) => {
         let [ax, ay] = [x0, y0];
-        // Nothing is drawn of a piece that stays where it starts; one with equal ends may loop between them.
+        // Nothing is drawn of a piece that stays where it starts; one with equal ends may loop between them, though
+        // line() asks for none: it curves only a run whose points are each in a pixel column of their own.
         const still = x0 === x1 && y0 === y1 && a === x0 && b === y0 && c === x1 && d === y1;
         for (let s = 1; s <= n && !still; s++) {
           const [t, u] = [s / n, 1 - s / n];

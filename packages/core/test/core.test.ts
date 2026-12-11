@@ -22801,30 +22801,63 @@ test.each(
   },
 );
 
-test('a curve piece that ends where it starts answers along its loop, and one that goes nowhere does not', () => {
-  // Three rows at (50, 100), (100, 100) and (200, 100): the piece to the second comes back to the first.
-  const looping: Smooth = {
-    trace(path, xs, ys) {
-      const [x, y] = [xs[0]!, ys[0]!];
-      path.bezierCurveTo(x - 80, y - 80, x + 80, y - 80, x, y);
-      path.bezierCurveTo(x, y, xs[2]!, ys[2]!, xs[2]!, ys[2]!);
-    },
-    sample: (_, y, a) => y[a]!,
+test('between two points drawn at one place, a curve answers along its loop and one that goes nowhere does not', () => {
+  const at = new Float64Array([100, 100]);
+  const c = {
+    n: 2,
+    col: new Int32Array(at),
+    start: new Int32Array([0, 1, 2]),
+    lo: at,
+    hi: at,
+    first: at,
+    last: at,
+    at,
+    runs: [[0, 2, 2, false]] as [number, number, number, boolean][],
   };
-  const { chart: looped } = internalsOf({
-    marks: [line({ x: [2.5, 5, 10], y: [0.5, 0.5, 0.5], curve: looping, color: RED, hit: nearestOnLine })],
-  });
-  expect(looped.hit(50, 40, 5)).toMatchObject({ row: 0, x: 2.5, distance: 0 });
-  const still: Smooth = {
+  const view = { dpr: 1, ox: 0, kx: 20, oy: 200, ky: 200, left: 0, top: 0, width: 200, height: 200 } as View;
+  const src = { x: [5, 5], y: [0.5, 0.5] };
+  const reaching = (out: number): Smooth => ({
     trace(path, xs, ys, n) {
-      for (let k = 1; k < n; k++) path.bezierCurveTo(xs[0]!, ys[0]!, xs[0]!, ys[0]!, xs[0]!, ys[0]!);
+      for (let k = 1; k < n; k++) {
+        const [x0, y0, x1, y1] = [xs[k - 1]!, ys[k - 1]!, xs[k]!, ys[k]!];
+        path.bezierCurveTo(x0 - out, y0 - out, x1 + out, y1 - out, x1, y1);
+      }
     },
     sample: (_, y, a) => y[a]!,
-  };
-  const { chart } = internalsOf({
-    marks: [line({ x: [5, 10], y: [0.5, 0.5], curve: still, color: RED, hit: nearestOnLine })],
   });
-  expect(chart.hit(100, 100, 20)).toBeNull();
+  const hitOf = (curve: Smooth) =>
+    nearestOnLine(
+      view,
+      c,
+      at,
+      pen => (pen.moveTo(at[0]!, at[0]!, 0), curve.trace(pen, at, at, 2)),
+      false,
+      1.5,
+      src.x,
+      src.y,
+      undefined,
+      src,
+    ).hit!;
+  expect(hitOf(reaching(80))(100, 40, 5)).toMatchObject({ row: 0, x: 5, y: 0.5, distance: 0 });
+  expect(hitOf(reaching(0))(100, 100, 20)).toBeNull();
+});
+
+test('line() gives a curve no two points of one pixel column: a run that has them is drawn straight', () => {
+  const trace = vi.fn<Smooth['trace']>();
+  const curve: Smooth = { trace, sample: (_, y, a) => y[a]! };
+  const drawn = (x: number[]) => (
+    trace.mockClear(),
+    internalsOf({ marks: [line({ x, y: x.map(() => 0.5), curve, color: RED, hit: nearestOnLine })] })
+  );
+  for (const x of [
+    [2.5, 5, 5, 10],
+    [2.5, 4.999, 5.001, 10],
+  ]) {
+    expect(drawn(x).chart.hit(100, 100, 5)).toMatchObject({ distance: 0 });
+    expect(trace).not.toHaveBeenCalled();
+  }
+  drawn([2.5, 5, 5.1, 10]);
+  expect(trace.mock.lastCall![3]).toBe(4);
 });
 
 test('a lone point between gaps draws nothing and answers nothing', () => {

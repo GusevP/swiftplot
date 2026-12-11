@@ -41,7 +41,7 @@ import shipped from '../styles.css?raw';
 import { said } from '../../core/test/keyboard.js';
 import { BarePlot } from '../src/bare.js';
 import { bind } from '../src/bind.js';
-import { mount as mountChart, mountBare } from 'swiftplot/charts';
+import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import { ALL_SPECIMENS, CHARTS, answered, answers, specOf, spies } from '../../core/test/acceptance.js';
 import {
   AreaChart,
@@ -73,6 +73,7 @@ import {
   runOf,
   texts,
   themeIn,
+  tipOf,
   twoFrames,
   varied,
   wheel,
@@ -1455,6 +1456,39 @@ test('a LineChart and a ComboChart give children the row of their line under the
     expect(told()).toBe('[103,52,false]');
     r.rerender(chart());
     expect(told()).toBe('[103,52,true]');
+  }
+});
+
+test('a LineChart and a ComboChart report the row of their line to onHover, onClick and a nearest tooltip, with no hit given', () => {
+  const data = [{ x: Number.NaN, a: 0.5 }, ...rows(x => x / 10)];
+  const props = { data, width: 200, height: 100, ...look };
+  const combined = { ...props, x: 'x', lines: 'a' } as const;
+  const text = (_: string, x: number, y: number) => `${x} ${y}`;
+  for (const own of [{}, { hit: false }]) {
+    const { onHover, onClick } = spies();
+    const told = { ...own, onHover, onClick };
+    for (const [chart, spec] of [
+      [h(LineChart<Row[]>, { ...props, ...told }), lineChart.spec({ ...props, ...own, tooltip: false })],
+      [
+        h(ComboChart<Row[]>, { ...combined, ...told }),
+        comboChart.spec({ ...combined, ...own, tooltip: false }),
+      ],
+    ] as const) {
+      const { el } = mount(chart);
+      for (const spy of [onHover, onClick]) spy.mockClear();
+      point(el, 138, 32);
+      act(() => click(el, 138, 32));
+      const reported = [onHover.mock.lastCall![0].hit, onClick.mock.lastCall![0]];
+      const hit = { row: 7, source: 8, x: 7, y: 0.7 };
+      if ('hit' in own) expect(reported).toEqual([null, null]);
+      else expect(reported).toMatchObject([hit, hit]);
+
+      const bare = mount(h(Plot, { ...spec, tooltip: { mode: 'nearest', text } }));
+      const shown = tipOf(bare.el);
+      point(bare.el, 138, 32);
+      expect(shown()).toBe(!('hit' in own));
+      if (shown()) expect(bare.el.textContent).toContain('7 0.7');
+    }
   }
 });
 

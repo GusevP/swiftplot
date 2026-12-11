@@ -34,7 +34,7 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { mount as mountChart, mountBare } from 'swiftplot/charts';
+import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
 import { ALL_SPECIMENS, CHARTS, answered, answers, specOf, spies } from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
@@ -2307,6 +2307,37 @@ test('a LineChart and a ComboChart give the slot the row of their line under the
   await nextTick();
   await point(bare.el, 103, 52);
   expect(bare.el.querySelector('u')!.textContent).toBe('[103,52,true]');
+});
+
+test('a LineChart and a ComboChart report the row of their line to @hover, @click and a nearest tooltip, with no hit given', async () => {
+  const data = [{ x: Number.NaN, a: 0.5 }, ...rows(x => x / 10)];
+  const yAxis = { domain: [0, 1] as [number, number] };
+  const props = { data, ...size, ...look, yAxis };
+  const combined = { ...props, x: 'x', lines: 'a' } as const;
+  const text = (_: string, x: number, y: number) => `${x} ${y}`;
+  for (const own of [{}, { hit: false }]) {
+    const { onHover, onClick } = spies();
+    const told = { ...own, onHover, onClick };
+    for (const [chart, given, spec] of [
+      [LineChart, props, lineChart.spec({ ...props, ...own, tooltip: false })],
+      [ComboChart, combined, comboChart.spec({ ...combined, ...own, tooltip: false })],
+    ] as const) {
+      const { el } = mount(chart, () => ({ ...given, ...told }));
+      for (const spy of [onHover, onClick]) spy.mockClear();
+      await point(el, 138, 32);
+      click(el, 138, 32);
+      const reported = [onHover.mock.lastCall![0].hit, onClick.mock.lastCall![0]];
+      const hit = { row: 7, source: 8, x: 7, y: 0.7 };
+      if ('hit' in own) expect(reported).toEqual([null, null]);
+      else expect(reported).toMatchObject([hit, hit]);
+
+      const bare = mount(Plot, () => ({ ...spec, tooltip: { mode: 'nearest', text } }));
+      const shown = tipOf(bare.el);
+      await point(bare.el, 138, 32);
+      expect(shown()).toBe(!('hit' in own));
+      if (shown()) expect(bare.el.textContent).toContain('7 0.7');
+    }
+  }
 });
 
 test('a hit given to the slot names its row in data, counted with a row the chart drops', async () => {

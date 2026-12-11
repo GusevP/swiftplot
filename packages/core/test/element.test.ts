@@ -4,9 +4,11 @@ import { userEvent } from 'vitest/browser';
 import {
   barChart,
   boxPlotChart,
+  comboChart,
   fallback,
   funnelChart,
   lineChart,
+  mount,
   pieChart,
   sankeyChart,
   scatterChart,
@@ -1268,6 +1270,46 @@ test('a line in the element reports the row under the pointer, and none while it
       'hit' in props && !props.hit ? undefined : 1,
     );
   }
+});
+
+test('lines in the element report their row to onHover, onClick and a nearest tooltip with no hit in the spec', () => {
+  define({ line: lineChart, combo: comboChart, plot: mount });
+  const data = [{ x: Number.NaN, a: 2 }, ...rows];
+  const base = { data, x: 'x', animate: false, legend: false };
+  const cases = [
+    ['line', { ...base, y: 'a' }, (p: object) => lineChart.spec({ data, ...p })],
+    ['combo', { ...base, lines: 'a' }, (p: object) => comboChart.spec({ data, x: 'x', lines: 'a', ...p })],
+  ] as const;
+  for (const [chart, props, spec] of cases)
+    for (const own of [{}, { hit: false }]) {
+      const { onHover, onClick, onLayout } = spies();
+      const el = element(false);
+      document.body.prepend(el);
+      const point = () => {
+        const l = onLayout.mock.lastCall![0] as Layout;
+        return [l.xPx!(1), l.yPx!(3)] as const;
+      };
+      el.spec = { chart, props: { ...props, ...own, tooltip: false, onHover, onClick, onLayout } };
+      for (const type of ['pointermove', 'click']) sendUnder(el, type, ...point());
+      const hit = 'hit' in own ? null : { row: 1, source: 2, x: 1, y: 3 };
+      const told = [onHover.mock.lastCall![0].hit, onClick.mock.lastCall![0]];
+      if (hit) expect(told, chart).toMatchObject([hit, hit]);
+      else expect(told, chart).toEqual([null, null]);
+
+      const text = (_: string, x: number, y: number) => `${x} ${y}`;
+      el.spec = {
+        chart: 'plot',
+        props: {
+          ...spec({ ...props, ...own, tooltip: false }),
+          onLayout,
+          tooltip: { mode: 'nearest', text },
+        },
+      };
+      const shown = tipOf(inner(el));
+      sendUnder(el, 'pointermove', ...point());
+      expect(shown(), chart).toBe(!!hit);
+      if (hit) expect(inner(el).textContent, chart).toContain('1 3');
+    }
 });
 
 test('onClick given and taken away sets the cursor under a resting pointer at once, each time', () => {
