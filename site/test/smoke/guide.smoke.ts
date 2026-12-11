@@ -211,3 +211,24 @@ test("on react-and-vue, each wrapper's code is generated: a chart from data, and
   await expect.poll(() => codeOf(radar!)).toMatch(/<Plot\s+key="legend-off"/);
   expect(errors).toEqual([]);
 });
+
+test('a table of a guide wider than its column scrolls inside it', async ({ page }) => {
+  for (const width of [1200, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const id of ['marks-and-plot', 'mantine', 'chakra', 'themes-and-colours']) {
+      await page.goto(`/guides/${id}`);
+      const boxes = await page.locator('.doc .scroller').evaluateAll(all =>
+        all.map(box => {
+          box.scrollLeft = 1e6;
+          const column = box.closest('.doc')!.getBoundingClientRect();
+          const { left, right } = box.getBoundingClientRect();
+          const last = box.querySelector('th:last-child')!.getBoundingClientRect();
+          return left >= column.left - 1 && right <= column.right + 1 && last.right <= right + 1;
+        }),
+      );
+      expect(boxes.length, id).toBe(await page.locator('.doc > * table, .doc > table').count());
+      expect(boxes.length, id).toBeGreaterThan(0);
+      expect(boxes, `${id} at ${width}`).not.toContain(false);
+    }
+  }
+});

@@ -5145,7 +5145,13 @@ test.each(DOORS)(
 
 test.each(DOORS)('%s sends an option set to undefined, so the core goes back to its default', (_, mount) => {
   const [el, ref] = [host(), host()];
-  const m = mount(el, { ...explicit(), defaults: false, dim: 0.5, x: { domain: [0, 100 * DAY], label: '' } });
+  const m = mount(el, {
+    ...explicit(),
+    defaults: false,
+    tooltip: tipFrom('p'),
+    dim: 0.5,
+    x: { domain: [0, 100 * DAY], label: '' },
+  });
   const spy = vi.spyOn(m.chart, 'update');
   m.update({ dim: undefined });
   m.update({ x: undefined });
@@ -12204,6 +12210,38 @@ test('a bar with a hoverColor takes it on mount() with neither a dim nor a toolt
   expect(shows(el, BLUE)).toBe(true);
 });
 
+test('a dim or a hoverColor given with defaults: false shows on hover with nothing else on', () => {
+  const b = line({ label: 'b', x: ROW_XS, y: [1, 1, 1], color: BLUE, width: 4 });
+  const opened = (o: Partial<PlotOptions>) => {
+    const el = host();
+    const m = mount(el, framed({ defaults: false, marks: [lineA(), b], ...o }));
+    hover(el, 100, 50);
+    return { el, m };
+  };
+  for (const [dim, lit] of [
+    [undefined, true],
+    [false, true],
+    [1, true],
+    [0.3, false],
+    [0, false],
+  ] as const)
+    expect(shows(opened({ dim }).el, BLUE), String(dim)).toBe(lit);
+
+  const { el, m } = opened({});
+  for (const dim of [0.3, undefined, 0.3, false] as const) {
+    m.update({ dim });
+    hover(el, 100, 50);
+    expect(shows(el, BLUE)).toBe(!dim);
+    expect([tipBoxes(el), crossesOf(el).length, groupOf(el)]).toEqual([0, 0, null]);
+  }
+  m.update({ dim: 0.3, marks: [dotsOf('a', 5, RED), dotsOf('b', 9, BLUE)] });
+  hover(el, 100, 50);
+  expect(shows(el, BLUE)).toBe(false);
+
+  const bars = [bar({ label: 'a', x1: [4], x2: [6], y: [4], color: RED, hoverColor: BLUE })];
+  expect(shows(opened({ marks: bars }).el, BLUE)).toBe(true);
+});
+
 test("the default text of mount() is each axis's own", () => {
   const said = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {
     const el = host();
@@ -12376,6 +12414,88 @@ test('a failed update() of mount() and a tooltip given for a while leave the mod
   m.update({ tooltip: undefined });
   hover(el, 100, 50);
   expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+});
+
+test('the default mode of mount() follows the marks it has had, through failed updates and tooltips given for a while', () => {
+  const lines = () => [lineA()];
+  const both = () => [lineA(), dotsOf('d', 5, BLUE)];
+  const spots = () => [dotsOf('d', 5, BLUE)];
+  const own = { mode: 'nearest', text: () => 'own' } as const;
+  const steps = [lines, both, spots, () => []].flatMap(marks =>
+    [undefined, own, tipFrom('u')].flatMap(tooltip =>
+      [false, true].map(fails => ({ marks, tooltip, fails })),
+    ),
+  );
+  type Has = Pick<(typeof steps)[number], 'tooltip'> & { x: boolean };
+  const modeOf = ({ tooltip, x }: Has) => tooltip?.mode ?? (x ? 'x' : 'nearest');
+  for (const start of [lines, spots])
+    for (const a of steps)
+      for (const b of steps) {
+        const el = host();
+        const m = mount(el, framed({ animate: false, marks: start() }));
+        let has: Has = { tooltip: undefined, x: start === lines };
+        const now = { marks: both, tooltip: undefined, fails: false };
+        for (const s of [now, a, b, now]) {
+          const { chart } = m;
+          const update = () =>
+            m.update({ marks: s.marks(), tooltip: s.tooltip, ...(s.fails && { grid: 'z' as never }) });
+          if (s.fails) {
+            expect(update).toThrow();
+            continue;
+          }
+          update();
+          const next = { tooltip: s.tooltip, x: s.marks === lines || (has.x && s.marks === both) };
+          expect(m.chart === chart).toBe(modeOf(next) === modeOf(has));
+          has = next;
+        }
+        hover(el, 100, 50);
+        expect(tipRows(el)).toEqual(has.x ? ['5', 'a: 2 kg'] : ['5 · d: 2 kg']);
+        m.destroy();
+        el.remove();
+      }
+});
+
+test('the default time title of mount() is made once for the same columns, zone, locale and unit', () => {
+  const el = host();
+  const sorts = vi.spyOn(Object.getPrototypeOf(Float64Array.prototype) as Float64Array, 'sort');
+  const at = (step: number) => [0, 1, 2].map(i => Date.UTC(2026, 0, 1, 9) + i * step);
+  const [minutes, halves] = [at(6e4), at(3e4)];
+  const given = (x: Col, o: object = {}, locale?: string) =>
+    framed({
+      animate: false,
+      locale,
+      x: time({ label: '', ...o }),
+      marks: [line({ label: 'a', x, y: [2, 2, 2], color: RED })],
+    });
+  const m = mount(el, given(minutes));
+  const title = (x: Col, o?: object, locale?: string) => {
+    for (let i = 0; i < 3; i++) {
+      m.update(given(x, o, locale));
+      hover(el, 98 + i, 50);
+    }
+    return tipRows(el)![0]!;
+  };
+  hover(el, 100, 50);
+  expect(title(minutes)).toBe('2026-01-01 09:01');
+  expect(sorts).toHaveBeenCalledTimes(1);
+  expect(title(halves)).toBe('2026-01-01 09:00:30');
+  expect(title(halves, { timeZone: 'Asia/Tokyo' })).toBe('2026-01-01 18:00:30');
+  expect(title(halves, { utc: false })).toBe('2026-01-01 04:00:30');
+  expect(title(halves, {}, 'de')).toBe('1. Jan. 2026, 09:00:30');
+  expect(sorts).toHaveBeenCalledTimes(5);
+  expect(title(halves, { unit: 'day' })).toBe('2026-01-01');
+  expect(title(minutes)).toBe('2026-01-01 09:01');
+  expect(sorts).toHaveBeenCalledTimes(6);
+
+  title(minutes, { utc: false });
+  expect(sorts).toHaveBeenCalledTimes(7);
+  const options = new Intl.DateTimeFormat().resolvedOptions();
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+    ...options,
+    timeZone: 'America/Chicago',
+  });
+  title(minutes, { utc: false });
+  expect(sorts).toHaveBeenCalledTimes(8);
 });
 
 const pointed = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {

@@ -54,9 +54,10 @@ a plain object or array.
 What you give `mount()` or `<Plot>` replaces its default: `animate`, `dim`, `tooltip`, `crosshair` or `a11y`, each
 `false` to turn it off, or a feature of the same kind in `use`, such as `hover(tip)`. `defaults: false`,
 `defaults={false}` in React, turns off all that is not given. Left out, the tooltip's text is the axes' own: over lines and
-areas alone, with any rules, zones and error bars, a row for each at the pointer's x (mode `'x'`), and over any other mark
-what is nearest (mode `'nearest'`), a line there only with `hit: nearestOnLine`. An update that adds other marks keeps
-mode `'x'` while a line or an area is left.
+areas alone, with any rules, zones and error bars, a row for each that has a `label` at the pointer's x (mode `'x'`), and
+over any other mark what is nearest (mode `'nearest'`), a line there only with `hit: nearestOnLine`. In mode `'x'` a line or
+an area with no `label` has no row, and the keys do not step it: with no label at all, the box holds the x alone. An update
+that adds other marks keeps mode `'x'` while a line or an area is left.
 
 `mountBare()` from `swiftplot/charts`, and `BarePlot` from `@swiftplot/react/bare` or `@swiftplot/vue/bare`, have no
 defaults to turn off, and load less code. There a `tooltip` brings the box, the focus and the crosshair, and `dim: 0.3` what

@@ -8,6 +8,8 @@ import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
 import type { Axis, Col, Mark, Options } from '../types.js';
+import { zoneKey } from './build.js';
+import type { Context } from './controller.js';
 import { bandTitle, timeTitle } from './defaults.js';
 
 /** `size` is given for a difference of two values: the larger of them, whatever its sign. */
@@ -18,18 +20,16 @@ type Text = (v: number, size?: number) => string;
  * apart read apart, unless the app's own format or a `unit` of a day or more writes them alike. Only a number with no
  * format loses its rounding error here: the app's format is given the value as it is.
  */
-function textOf(a: Axis | undefined, columns: () => Col[], locale: Options['locale']): Text {
+function textOf(a: Axis | undefined, locale: Options['locale']): Text {
   if (a && 'categories' in a) return v => bandTitle((a as BandAxis).categories, v) ?? '';
   if (a?.format) return v => a.format!(v);
-  const zone = zoneOfAxis(a);
-  if (zone !== undefined) return timeTitle(columns(), zone, true, locale, (a as TimeAxis).unit);
   const number = numberText(locale);
   // Off by a few ulps: a sum such as 0.1 + 0.2, and by more a value back from a logarithm.
   const [digits, ulp] = a?.from ? [13, 1e-13] : [15, Number.EPSILON];
   return (v, size = 0) => number(!a?.from && Number.isInteger(v) ? v + 0 : shortest(v, size * ulp, digits));
 }
 
-/** textOf() made on its first call, as it reads the columns of a time axis. */
+/** A text made on its first call, as one of a time axis reads every row. */
 const lazy = (make: () => Text): Text => {
   let made: Text | undefined;
   return (v, size) => (made ??= make())(v, size);
@@ -87,17 +87,29 @@ function partOf(k: Mark, row: number): [name?: string, value?: number] {
   return [undefined, (options as { values?: Col }).values?.[row]];
 }
 
-/** The tooltip's text where the app gives none: the axes' own words for what the pointer is over. */
+/**
+ * The tooltip's text where the app gives none: the axes' own words for what the pointer is over. Its mode is a function
+ * of the marks and `kept` alone.
+ */
 export function defaultTip(
   o: Pick<Options, 'marks' | 'x' | 'y' | 'y2' | 'frame' | 'locale'>,
   /** The marks shown now, as the chart draws them. */
   shown: () => readonly Mark[],
+  { memo, zoneMoves }: Pick<Context, 'memo' | 'zoneMoves'>,
   /** Mode 'x' is the chart's now, which it keeps while a line or an area is left: another mode makes the chart again. */
   kept = false,
 ): Grouped {
   const { marks } = o;
-  const on = (k: 'x' | 'y' | 'y2') =>
-    lazy(() => textOf(o[k], () => marks.flatMap(m => standing(m, k)), o.locale));
+  const on = (k: 'x' | 'y' | 'y2') => {
+    const a = o[k];
+    const zone = a?.format || (a && 'categories' in a) ? undefined : zoneOfAxis(a);
+    if (zone === undefined) return lazy(() => textOf(a, o.locale));
+    const { unit } = a as TimeAxis;
+    const columns = marks.flatMap(m => standing(m, k));
+    return memo(`title ${k}`, [zoneKey(zone, zoneMoves), String(o.locale), unit, ...columns], () =>
+      lazy(() => timeTitle(columns, zone, true, o.locale, unit)),
+    );
+  };
   const [x, y, y2] = [on('x'), on('y'), on('y2')];
   const lined = (m: Mark) => m.type === 'line' || m.type === 'area';
   if (marks.some(lined) && (kept || marks.every(m => lined(m) || m.backdrop || m.type === 'errorBars'))) {
@@ -118,7 +130,7 @@ export function defaultTip(
       },
     };
   }
-  const number = lazy(() => textOf(undefined, () => [], o.locale));
+  const number = lazy(() => textOf(undefined, o.locale));
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
   return {
     mode: 'nearest',

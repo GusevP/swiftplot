@@ -168,6 +168,14 @@
   color: var(--ink);
 }
 
+.scroller {
+  margin-top: 1.25rem;
+  overflow-x: auto;
+}
+.scroller table {
+  margin-top: 0;
+}
+
 .pager {
   display: grid;
   grid-template-columns: 1fr 1fr;

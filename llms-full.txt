@@ -998,7 +998,7 @@ update rules: it sends the chart only what changed.
 show a tooltip, with a crosshair in mode `'x'`, and take the keyboard. What is given replaces its default: the props `animate`, `dim`, `tooltip`,
 `crosshair` and `a11y`, each `false` to turn it off, or a feature of the same kind in `use`. `defaults={false}` turns off
 all that is not given. Left out, the tooltip's text is the axes' own: mode `'x'` over lines and areas alone, with any rules, zones and error bars, else `'nearest'`;
-an update that adds other marks keeps `'x'` while a line or an area is left. An update of `marks` that changes that mode makes the chart again.
+in mode `'x'` only the lines and areas with a `label` get a row and the keys' steps, so give each one; an update that adds other marks keeps `'x'` while a line or an area is left. An update of `marks` that changes that mode makes the chart again.
 `BarePlot` (from `@swiftplot/react/bare` or `@swiftplot/vue/bare`) and `mountBare()` (from `swiftplot/charts`) have no
 defaults and load less code; a `tooltip` given to them brings the box, the focus and the crosshair, and `dim: 0.3` the dim.
 `plot()` turns nothing on.
