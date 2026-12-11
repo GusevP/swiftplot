@@ -1,5 +1,6 @@
 import { lies, type Laid } from '../marks/bar.js';
 import { nearest, worth } from '../marks/common.js';
+import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
 import { totalsUnder, type TreeColumns } from '../marks/tree.js';
 import { readable, xsOf } from '../features/describe.js';
@@ -38,12 +39,34 @@ const lazy = (make: () => Text): Text => {
 const isBar = (k: Mark): k is Mark & { options: Laid } => k.type === 'bar';
 const down = (k: Mark) => isBar(k) && lies(k.options);
 
-/** Where the rows stand along an axis, which a title reads; a lying bar's on y where it is laid in a slot there. */
-const standing = (k: Mark, on: 'x' | 'y' | 'y2'): Col[] => {
-  if (k.backdrop) return [];
-  if (on === 'x') return k.places ?? k.channels.x;
-  return isBar(k) && lies(k.options) && 'y' in k.options ? [k.options.y] : k.channels.y;
+/** The middles of a heatmap's cells along an axis: the first two and the last, as they are evenly apart. */
+const cells = (k: Mark, on: 'x' | 'y'): Col[] => {
+  const given = Math.floor((k.options as HeatmapOptions).columns);
+  const columns = Number.isFinite(given) ? Math.max(1, given) : 1;
+  const n = on === 'x' ? columns : Math.ceil(k.points / columns);
+  const [from, to] = k.channels[on].map(c => c[0]!) as [number, number];
+  const half = (to - from) / n / 2;
+  return k.points ? [[from + half, from + half * (n > 1 ? 3 : 1), to - half]] : [];
 };
+
+/** Where the rows stand along an axis, in the app's own columns: those a mark works out are new each time it is made. */
+const standing = (k: Mark, on: 'x' | 'y'): Col[] => {
+  if (k.backdrop) return [];
+  if (k.type === 'heatmap') return cells(k, on);
+  if (isBar(k) || k.type === 'errorBars') {
+    const o = k.options as Record<string, Col | undefined>;
+    return [o[on], o[`${on}1`], o[`${on}2`]].filter(c => c !== undefined);
+  }
+  return on === 'x' ? (k.places ?? k.channels.x) : k.channels.y;
+};
+
+/** Apart from a build, which a title kept from one to the next would otherwise hold. */
+const titled = (
+  columns: readonly Col[],
+  zone: string | false,
+  locale: Options['locale'],
+  unit: TimeAxis['unit'],
+): Text => lazy(() => timeTitle(columns, zone, true, locale, unit));
 
 const totals = new WeakMap<Mark, Float64Array>();
 /** A row's total, from all of the mark's, added up on the first read of it: a mark's rows never change. */
@@ -89,13 +112,14 @@ function partOf(k: Mark, row: number): [name?: string, value?: number] {
 
 /**
  * The tooltip's text where the app gives none: the axes' own words for what the pointer is over. Its mode is a function
- * of the marks and `kept` alone.
+ * of the marks and `kept` alone. A time axis's title is one of the times its own marks stand at, the zone, the locale and
+ * the unit: it is made once for the same ones, and holds no others.
  */
 export function defaultTip(
   o: Pick<Options, 'marks' | 'x' | 'y' | 'y2' | 'frame' | 'locale'>,
   /** The marks shown now, as the chart draws them. */
   shown: () => readonly Mark[],
-  { memo, zoneMoves }: Pick<Context, 'memo' | 'zoneMoves'>,
+  { memo, zoneMoves, local }: Pick<Context, 'memo' | 'zoneMoves' | 'local'>,
   /** Mode 'x' is the chart's now, which it keeps while a line or an area is left: another mode makes the chart again. */
   kept = false,
 ): Grouped {
@@ -103,11 +127,19 @@ export function defaultTip(
   const on = (k: 'x' | 'y' | 'y2') => {
     const a = o[k];
     const zone = a?.format || (a && 'categories' in a) ? undefined : zoneOfAxis(a);
-    if (zone === undefined) return lazy(() => textOf(a, o.locale));
+    if (zone === undefined) {
+      memo(`title ${k}`, [], () => undefined);
+      return lazy(() => textOf(a, o.locale));
+    }
+    if (zone === false) local?.();
     const { unit } = a as TimeAxis;
-    const columns = marks.flatMap(m => standing(m, k));
-    return memo(`title ${k}`, [zoneKey(zone, zoneMoves), String(o.locale), unit, ...columns], () =>
-      lazy(() => timeTitle(columns, zone, true, o.locale, unit)),
+    const columns = marks
+      .filter(m => k === 'x' || (m.yAxis === 'y2' && o.y2 ? 'y2' : 'y') === k)
+      .flatMap(m => standing(m, k === 'x' ? 'x' : 'y'));
+    // A short column, such as one a mark makes up, is compared by value.
+    const key = columns.flatMap<unknown>(c => (c.length > 3 ? [c] : Array.from(c)));
+    return memo(`title ${k}`, [zoneKey(zone, zoneMoves), String(o.locale), unit, ...key], () =>
+      titled(columns, zone, o.locale, unit),
     );
   };
   const [x, y, y2] = [on('x'), on('y'), on('y2')];

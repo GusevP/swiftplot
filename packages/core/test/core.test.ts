@@ -24796,7 +24796,7 @@ test.each([false, true])('what hover() installs is not installed again beside it
   expect(kindsOf(zoom())).toEqual([]);
 });
 
-test("mount()'s tooltip lights what it names in the mode it has now, and nothing once it is gone", () => {
+test("mount()'s tooltip lights what it names in the mode it has now, and once it is gone only a dim given lights", () => {
   const el = host();
   const tip = { mode: 'nearest', text: (label: string) => label } as const;
   const chart = mount(el, {
@@ -24817,7 +24817,10 @@ test("mount()'s tooltip lights what it names in the mode it has now, and nothing
   hover(el, 20, 50);
   expect(lit()).toEqual(FIRST);
   chart.update({ tooltip: undefined });
-  hover(el, 20, 50);
+  hover(el, 30, 50);
+  expect(lit()).toEqual(FIRST);
+  chart.update({ dim: undefined });
+  hover(el, 30, 50);
   expect(lit()).toEqual(BOTH);
 });
 

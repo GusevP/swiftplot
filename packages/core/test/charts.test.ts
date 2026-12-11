@@ -45,6 +45,7 @@ import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
+import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
@@ -12496,6 +12497,172 @@ test('the default time title of mount() is made once for the same columns, zone,
   });
   title(minutes, { utc: false });
   expect(sorts).toHaveBeenCalledTimes(8);
+});
+
+test.each(['x', 'y', 'y2'] as const)(
+  'the default title on %s of mount() after any updates is that of a chart made anew',
+  k => {
+    const real = new Intl.DateTimeFormat().resolvedOptions();
+    const system = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+    const move = (utc: boolean) => system.mockReturnValue({ ...real, ...(utc && { timeZone: 'UTC' }) });
+    const at = (step: number) => [0, 1, 2].map(i => Date.UTC(2026, 0, 1, 9) + i * step);
+    const columns = [at(6e4), at(1e3), at(DAY)];
+    const axes: [string, Axis][] = [
+      ['utc', time({ label: '' })],
+      ['local', time({ label: '', utc: false })],
+      ['named', time({ label: '', timeZone: 'Asia/Tokyo' })],
+      ['a unit', time({ label: '', unit: 'day' })],
+      ['a format', time({ label: '', utc: false, format: t => `at ${t}` })],
+      ['numbers', { domain: 'nice', label: '' }],
+    ];
+    const other = k === 'y' ? 'y2' : 'y';
+    const given = (axis: Axis, c: Col) =>
+      framed({
+        animate: false,
+        x: { domain: [0, 10], label: '' },
+        ...(k !== 'x' && { [other]: { domain: [0, 4], label: '' } }),
+        [k]: axis,
+        marks: [
+          line({
+            label: 'a',
+            x: k === 'x' ? c : ROW_XS,
+            y: k === 'x' ? [2, 2, 2] : c,
+            color: RED,
+            yAxis: k === 'y2' ? 'y2' : 'y',
+          }),
+          ...(k === 'x' ? [] : [line({ label: 'b', x: ROW_XS, y: [1, 1.5, 2], color: BLUE, yAxis: other })]),
+        ],
+      });
+    const read = (el: HTMLElement) => {
+      hover(el, 98, 50);
+      hover(el, 100, 50);
+      return tipRows(el);
+    };
+    const fresh = (o: PlotOptions) => {
+      const el = host();
+      const m = mount(el, o);
+      const rows = read(el);
+      m.destroy();
+      el.remove();
+      return rows;
+    };
+    const options = axes.flatMap(([name, axis]) =>
+      columns.map((c, i) => ({ name: `${name} ${i}`, o: () => given(axis, c) })),
+    );
+    for (const a of options)
+      for (const b of options) {
+        move(true);
+        const el = host();
+        const m = mount(el, a.o());
+        expect(read(el), a.name).toEqual(fresh(a.o()));
+        expect(() => m.update({ ...b.o(), grid: 'z' as never })).toThrow();
+        expect(read(el), `${a.name}, a failed ${b.name}`).toEqual(fresh(a.o()));
+        m.update(b.o());
+        move(false);
+        m.update(b.o());
+        expect(read(el), `${a.name}, ${b.name}`).toEqual(fresh(b.o()));
+        m.update(a.o());
+        expect(read(el), `${a.name}, ${b.name}, ${a.name}`).toEqual(fresh(a.o()));
+        m.destroy();
+        el.remove();
+      }
+    move(true);
+    expect(fresh(options[3]!.o())!.join()).toContain('2026-01-01 09:01');
+    move(false);
+    expect(fresh(options[3]!.o())!.join()).toContain('2026-01-01 04:01');
+  },
+);
+
+test.each<[string, (x: Col) => Mark[]]>([
+  ['a line', x => [line({ label: 'a', x, y: [2, 2, 2], color: RED })]],
+  ['an area', x => [swiftplot.area({ label: 'a', x, y: [2, 2, 2], color: RED })]],
+  ['dots', x => [dots({ label: 'a', x, y: [2, 2, 2], r: [4, 4, 4], color: RED })]],
+  ['bars', x => [bar({ x1: x, x2: x, y: [2, 2, 2], color: RED })]],
+  ['stacked bars', x => [bar({ x, y: [2, 2, 2], stack: 's', width: 3e4, color: RED })]],
+  ['lying stacked bars', x => [bar({ x, y: [1, 2, 3], stack: 's', horizontal: true, color: RED })]],
+  [
+    'a line and error bars with a missing end',
+    x => [
+      line({ label: 'a', x, y: [2, 2, 2], color: RED }),
+      swiftplot.errorBars({ x, y1: [1, Number.NaN, 1], y2: [3, 3, 3], color: RED }),
+    ],
+  ],
+  [
+    'a line and level error bars with a missing end',
+    x => [
+      line({ label: 'a', x, y: [2, 2, 2], color: RED }),
+      swiftplot.errorBars({ y: [1, 2, 3], x1: x, x2: [x[2]!, x[2]!, Number.NaN], color: RED }),
+    ],
+  ],
+  [
+    'a line and a heatmap',
+    x => [
+      line({ label: 'a', x, y: [2, 2, 2], color: RED }),
+      swiftplot.heatmap({ values: [1, 2, 3], columns: 3, x: [x[0]!, x[2]!], y: [0, 4] }),
+    ],
+  ],
+])('the default title of mount() over %s sorts its times again only for other columns', (_, marks) => {
+  const minutes = (n: number) => Float64Array.from([0, 1, 2], i => Date.UTC(2026, 0, 1, 9 + n) + i * 6e4);
+  const [a, b] = [minutes(0), minutes(1)];
+  const sorts = vi.spyOn(Object.getPrototypeOf(Float64Array.prototype) as Float64Array, 'sort');
+  const memos = new Map<string, { deps: readonly unknown[]; value: unknown }>();
+  const memo = <T>(name: string, deps: readonly unknown[], make: () => T): T => {
+    const hit = memos.get(name);
+    if (hit?.deps.length === deps.length && hit.deps.every((d, i) => Object.is(d, deps[i])))
+      return hit.value as T;
+    const value = make();
+    memos.set(name, { deps, value });
+    return value;
+  };
+  const read = (x: Col, axis: Axis) => {
+    const list = marks(x);
+    const tip = defaultTip({ marks: list, x: axis }, () => list, { memo });
+    const hit = { x: x[1]!, y: 2, distance: 0, row: 1, mark: list[0]! };
+    return tip.mode === 'x' ? tip.title(x[1]!) : tip.text('', x[1]!, 2, undefined, '', 'y', hit as never);
+  };
+  const axis = time({ label: '' });
+  for (let i = 0; i < 3; i++) expect(read(a, axis)).toContain('2026-01-01 09:01');
+  expect(sorts).toHaveBeenCalledTimes(1);
+  for (let i = 0; i < 3; i++) expect(read(b, axis)).toContain('2026-01-01 10:01');
+  expect(sorts).toHaveBeenCalledTimes(2);
+  read(b, { domain: 'nice', label: '' });
+  expect(memos.get('title x')!.deps).toEqual([]);
+  expect(read(b, axis)).toContain('2026-01-01 10:01');
+  read(b, time({ label: '', format: String }));
+  expect(memos.get('title x')!.deps).toEqual([]);
+});
+
+test('the default title of a heatmap and of level error bars has the time where their days alone are not enough', () => {
+  const t = Date.UTC(2026, 0, 1);
+  const H = 36e5;
+  const values = Array.from({ length: 25 }, (_, i) => i);
+  const x = time({ label: '', domain: [t, t + 25 * H] });
+  // The first and the last of the 25 hours are a day apart.
+  const hours = [t, t + 25 * H] as Span;
+  const grid = (o: object) => [swiftplot.heatmap({ values, columns: 25, ...o } as never)];
+  expect(pointed(100, 50, { x, marks: grid({ x: hours, y: [0, 4] }) })![0]).toMatch(/^2026-01-01 12:30/);
+  const up = time({ label: '', domain: hours });
+  expect(pointed(100, 50, { y: up, marks: grid({ columns: 1, x: [0, 10], y: hours }) })![0]).toContain(
+    '2026-01-01 12:30',
+  );
+  const days = [t, t + 3 * DAY] as Span;
+  const three = { values: [1, 2, 3], columns: 3, x: days, y: [0, 4] };
+  expect(pointed(100, 50, { x: time({ label: '', domain: days }), marks: grid(three) })![0]).toMatch(
+    /^2026-01-02 12:00|^2026-01-02 ·/,
+  );
+  for (const columns of [1, 0, 1.5, Number.NaN, Infinity])
+    expect(pointed(100, 50, { x, marks: grid({ values: [1], columns, x: hours, y: [0, 4] }) })![0]).toMatch(
+      /^2026-01-01 ·/,
+    );
+  expect(pointed(100, 50, { x, marks: grid({ values: [], x: hours, y: [0, 4] }) })).toEqual([]);
+
+  const level = swiftplot.errorBars({
+    y: [1, 2],
+    x1: [t, t + 9 * H],
+    x2: [t + 12 * H, t + 16 * H],
+    color: RED,
+  });
+  expect(pointed(100, 50, { x, marks: [level] })![0]).toMatch(/^2026-01-01 12:30/);
 });
 
 const pointed = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {
