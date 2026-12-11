@@ -18417,6 +18417,57 @@ test('at a reach of Infinity the bar the pointer is inside beats a dot 200 px aw
   expect(at(0.3, 1)).toMatchObject({ mark: { type: 'dots' }, distance: 10 });
 });
 
+test("two members of one stack: inside the lower and 2 px from the upper one's edge, the lower answers", () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = internalsOf({
+    // The lower member spans 200 to 140 down, the upper 140 to 80.
+    marks: [
+      bar({ x: [5], y: [0.3], stack: 's', color: RED, label: 'lower' }),
+      bar({ x: [5], y: [0.3], stack: 's', color: BLUE, label: 'upper' }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  expect(chart.hit(100, 142, 20)).toMatchObject({ mark: { label: 'upper' }, distance: 2 });
+  hover(el, 100, 142);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { label: 'lower' }, distance: 0 });
+  expect(pick(chart, 100, 142, Infinity)).toMatchObject({ mark: { label: 'lower' }, distance: 0 });
+});
+
+test('at a reach of Infinity outside every shape the nearer of a line and a bar edge answers', () => {
+  const { chart } = internalsOf({
+    // The bar spans 0 to 20 across and 100 to 200 down; the line runs at 125.
+    marks: [
+      bar({ x1: [0], x2: [1], y1: [0], y2: [0.5], color: RED }),
+      line({ x: [0, 10], y: [0.375, 0.375], color: BLUE, hit: nearestOnLine }),
+    ],
+  });
+  expect(pick(chart, 120, 150, Infinity)).toMatchObject({ mark: { type: 'line' } });
+  expect(pick(chart, 10, 60, Infinity)).toMatchObject({ mark: { type: 'bar' }, distance: 40 });
+  expect(pick(chart, 120, 150)).toBeNull();
+});
+
+test('a tick of negative size answers as one of that size, and a fractional width from its drawn edge', () => {
+  const was = window.devicePixelRatio;
+  Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+  try {
+    for (const size of [10, -10]) {
+      const { chart } = internalsOf({ marks: [ticks({ x: [5], y: [0.5], size, color: RED })] });
+      // The stroke is centred on (100, 100) and reaches 10 px up and down.
+      const at = (px: number, py: number) => chart.hit(px, py, 5)?.distance ?? null;
+      expect([at(100, 100), at(100, 109), at(100, 113), at(100, 116)]).toEqual([0, 0, 3, null]);
+    }
+    const at = (width: number) =>
+      internalsOf({ marks: [ticks({ x: [5], y: [0.5], size: 10, width, color: RED })] }).chart.hit(
+        101,
+        100,
+        5,
+      )?.distance;
+    expect([at(0.5), at(0), at(2)]).toEqual([0.75, 0.5, 0]);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
 test('a 60 px tick answers across its width and up to 20 px past its end, from its edge', () => {
   const { chart } = internalsOf({ marks: [ticks({ x: [5], y: [0.5], size: 10, width: 60, color: RED })] });
   // The stroke is 70 to 130 across and 90 to 110 down.

@@ -2,8 +2,9 @@ import { upTo } from './common.js';
 import type { LineHit, Pen } from './line.js';
 
 /**
- * Lets a line answer the pointer within reach of the line as drawn, after every other kind of mark: a step with the row
- * whose level it holds there, else with the nearer end of the segment. Given to `line()` as `hit`.
+ * Lets a line answer the pointer within reach of the line as drawn, within 20 px ahead of a shape the pointer is inside
+ * and past that where it is the nearest mark: a step with the row whose level it holds there, else with the nearer end
+ * of the segment. Given to `line()` as `hit`.
  */
 export const nearestOnLine: LineHit = (
   { dpr, ox, kx, oy, ky, left, top, width: wide, height },

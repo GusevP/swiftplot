@@ -46,13 +46,13 @@ export function ticks(o: TicksOptions): Mark {
           if (!shown(px * dpr, py * dpr)) return null;
           const across: [number, number] = [left / dpr, (left + wide) / dpr];
           const down: [number, number] = [top / dpr, (top + height) / dpr];
-          // A tick thinner than a pixel, or of width 0, is measured as a 1 px one.
-          const half = Math.max(width, 1) / 2;
+          // A tick of width 0 is measured as a 1 px one.
+          const [half, stem] = [(width || 1) / 2, Math.abs(size)];
           let best = max;
           let at = -1;
           for (let i = 0; i < x.length; i++) {
             const [cx, cy] = [(ox + x[i]! * kx) / dpr, (oy - y[i]! * ky) / dpr];
-            const d = toBox(px, py, cx - half, cy - size, cx + half, cy + size);
+            const d = toBox(px, py, cx - half, cy - stem, cx + half, cy + stem);
             if (d < best && toShown(py, px, cx, cy - size, cy + size, down, across, width / 2) < Infinity)
               [best, at] = [d, i];
           }
