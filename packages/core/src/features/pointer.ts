@@ -12,12 +12,16 @@ export const settle = (chart: Internals) =>
     chart.sync();
   }, 0);
 
-/** The reach of an easy chart's `reach` prop, read at each move, for its pointer features given none of their own. */
+/**
+ * The reach of an easy chart's `reach` prop, read at each move, for its pointer features given none of their own; one
+ * that gives none falls back to the reach given before it, as a controller's prop left out does to its spec's.
+ */
 const reaches = new WeakMap<Internals, () => number | undefined>();
 export const reaching =
   (reach: () => number | undefined): Feature =>
   chart => {
-    reaches.set(chart, reach);
+    const before = reaches.get(chart);
+    reaches.set(chart, () => reach() ?? before?.());
     return { destroy() {} };
   };
 /** A feature's reach: its own, else the chart's, else undefined, where each feature has its own default. */
@@ -36,8 +40,11 @@ export function pick(
   if (reach > NEAREST_PX) {
     const m = chart.margin();
     const { width, height } = chart.size();
-    // Outside the plot the pointer reaches no further than by default.
-    if (px < m.left || px > width - m.right || py < m.top || py > height - m.bottom) reach = NEAREST_PX;
+    // Outside the plot Infinity reaches nothing, and any other reach no further than by default.
+    if (px < m.left || px > width - m.right || py < m.top || py > height - m.bottom) {
+      if (reach === Infinity) return null;
+      reach = NEAREST_PX;
+    }
   }
   const r = Math.min(reach, NEAREST_PX);
   const point = (h: (Hit & { mark: Mark }) | null) =>

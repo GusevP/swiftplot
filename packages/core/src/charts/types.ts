@@ -245,7 +245,7 @@ export type Base = {
   focused?: string | null;
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
   selected?: Options['selected'];
-  /** Called for a click on the plot with what is within 20 px of it or a dot it is inside, or null, and the values there. */
+  /** Called for a click on the plot with what is within `reach` of it (20 px by default) or a dot it is inside, or null, and the values there. */
   onClick?: ClickReport;
   /** A pointer to show as if the user's were there, such as another chart's. */
   pointer?: Options['pointer'];
@@ -253,15 +253,16 @@ export type Base = {
   onPointerChange?: PointerReport;
   /** Called with the chart's geometry after the first paint and whenever it changes, for drawing your own nodes over the chart. */
   onLayout?: LayoutReport;
-  /** Called as the user's pointer moves over the plot, in CSS pixels with what is within 20 px of it or a dot it is inside, and with null as it leaves. */
+  /** Called as the user's pointer moves over the plot, in CSS pixels with what is within `reach` of it (20 px by default) or a dot it is inside, and with null as it leaves. */
   onHover?: HoverReport;
   /**
    * How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`;
-   * `Infinity` for anywhere in the plot, and outside it no further than 20. A dot is measured to its centre, a bar and
-   * a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any
-   * reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and
-   * the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any
-   * distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.
+   * `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is
+   * measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers
+   * within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther
+   * than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px,
+   * a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up
+   * throws.
    */
   reach?: number;
 };

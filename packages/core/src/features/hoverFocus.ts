@@ -11,8 +11,8 @@ export type HoverFocusOptions = {
   /**
    * `'x'`: the line within 30 CSS pixels of the pointer at its x, else the area it is in, else the bar or dot under it.
    * A bar with a `hoverColor` lights as that one bar, ahead of other bars whose value is near the pointer.
-   * `'nearest'`: what is nearest the pointer, within 20 CSS pixels, or a dot it is inside. Give the mode of the tooltip
-   * beside it.
+   * `'nearest'`: what is nearest the pointer, within `reach` (20 CSS pixels by default), or a dot it is inside. Give
+   * the mode of the tooltip beside it.
    * @default 'x'
    */
   mode?: 'x' | 'nearest';
@@ -47,7 +47,8 @@ function groupAt(
   const bar = hit ? barOf(hit) : undefined;
   // A line within reach of the pointer is focused before the filled mark the pointer is in, and of
   // several filled marks the thinnest there, so each of overlapping areas has a part that picks it.
-  let near = reach;
+  // At a reach of 0 a line is taken only where the pointer is on it.
+  let near = reach || Number.MIN_VALUE;
   let line: string | undefined;
   let fill: string | undefined;
   let thin = Infinity;

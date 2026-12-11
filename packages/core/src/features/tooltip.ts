@@ -24,18 +24,18 @@ export type TooltipOptions =
       }
     /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
     | {
-        /** Shows what is nearest the pointer, within 20 CSS pixels, or a dot the pointer is inside. */
+        /** Shows what is nearest the pointer, within `reach` (20 CSS pixels by default), or a dot the pointer is inside. */
         mode: 'nearest';
         /** The tooltip's text, from the label of the mark or part hit, its x and y, and its row. */
         text: (label: string, x: number, y: number, row?: number) => string;
       }
   ) & {
     /**
-     * How far from the pointer, in CSS pixels, a mark answers, `Infinity` for anywhere in the plot; outside the plot
-     * no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its
-     * stroke; an error bar answers within 4 px of its strokes at any reach. In mode `'x'` the tooltip shows nothing
-     * where the x it reads is farther than this from the pointer's; left out, it reads at any distance. Anything but a
-     * number from 0 up throws.
+     * How far from the pointer, in CSS pixels, a mark answers, `Infinity` for anywhere in the plot and nothing
+     * outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to
+     * their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. In
+     * mode `'x'` the tooltip shows nothing where the x it reads is farther than this from the pointer's; left out, it
+     * reads at any distance. Anything but a number from 0 up throws.
      * @default 20
      */
     reach?: number;

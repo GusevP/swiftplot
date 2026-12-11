@@ -38,9 +38,9 @@ export type BarePlotOptions = Omit<Options, 'theme'> &
      */
     onLayout?: LayoutReport;
     /**
-     * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of it or a dot it is
-     * inside, or null, and the values at the click, y2 among them when there is a second axis. While it is set, the
-     * cursor is a pointer over a hit.
+     * Called for a click on the plot, but not for one that ends a drag: with what is within `reach` of it (20 px by
+     * default) or a dot it is inside, or null, and the values at the click, y2 among them when there is a second axis.
+     * While it is set, the cursor is a pointer over a hit.
      */
     onClick?: ClickReport;
     /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */

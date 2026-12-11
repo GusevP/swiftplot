@@ -479,9 +479,9 @@ export type Laid = {
 export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: readonly Readonly<Tick>[] };
 
 /**
- * The user's pointer, and the nearest thing within 20 px of it or a dot it is inside, or null. px and py are
- * the pointer in CSS pixels relative to the chart; the hit is the one onClick gets, in real values, and its own
- * px and py are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values,
+ * The user's pointer, and the nearest thing within `reach` of it (20 px by default) or a dot it is inside, or null.
+ * px and py are the pointer in CSS pixels relative to the chart; the hit is the one onClick gets, in real values, and
+ * its own px and py are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values,
  * not pixels.
  */
 export type Hover = { px: number; py: number; hit: (Hit & { mark: Mark; px: number; py: number }) | null };

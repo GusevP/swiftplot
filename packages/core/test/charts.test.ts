@@ -13386,6 +13386,39 @@ test("a chart's spec drops reach from plot()'s options and still hands it to the
   plot(other, scatterChart.spec(props as never));
   hover(other, x, y + 31);
   expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+  for (const door of [mount, mountBare]) {
+    const on = host();
+    const c = door(on, scatterChart.spec({ ...props, reach: 40 } as never));
+    const row = (dy: number) => (hover(on, x, y + dy), onHover.mock.lastCall![0]?.hit?.row);
+    expect(row(31)).toBe(1);
+    c.update({ reach: 5 });
+    expect(row(30)).toBeUndefined();
+    c.update({ reach: undefined });
+    expect(row(31)).toBe(1);
+  }
+});
+
+test('a report that changes reach leaves the reports after it on the hit picked before it', () => {
+  const chartClick = vi.fn();
+  const chartHover = vi.fn<(h: Hover | null) => void>();
+  const el = host();
+  const made = mount(el, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    tooltip: false,
+    use: [onHoverOf(() => made.update({ reach: 15 })), onClickOf(() => made.update({ reach: 40 }))],
+    onHover: chartHover,
+    onClick: chartClick,
+  });
+  // The dot is at (50, 50), 10 px from the pointer.
+  hover(el, 50, 60);
+  expect(chartHover.mock.lastCall![0]?.hit?.row).toBe(0);
+  click(el, 50, 60);
+  expect(chartClick.mock.lastCall![0]?.row).toBe(0);
 });
 
 test('at reach Infinity a dense scatter answers with its nearest dot anywhere in the plot', () => {

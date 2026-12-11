@@ -18282,7 +18282,8 @@ test('a tick answers the pointer within reach of its stem, and the row lookup fr
     null,
     null,
   ]);
-  expect(chart.hit(100, 150, 0)).toBeNull();
+  expect(chart.hit(100, 150, 0)).toMatchObject({ row: 1, distance: 0 });
+  expect(chart.hit(101, 150, 0)).toBeNull();
   expect(chart.row(mark, 1)).toEqual({ x: 5, y: 0.25, distance: 0, row: 1, px: 100, py: 150 });
   expect(chart.row(mark, 2)).toBeNull();
   expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
@@ -18505,7 +18506,7 @@ test('a 60 px tick answers across its width and up to 20 px past its end, from i
   // The stroke is 70 to 130 across and 90 to 110 down.
   const at = (px: number, py: number, max = 20) => chart.hit(px, py, max)?.distance ?? null;
   expect([at(100, 100), at(129, 100), at(130, 100), at(149, 100), at(133, 114)]).toEqual([0, 0, 0, 19, 5]);
-  expect([at(151, 100), at(100, 131), at(129, 100, 0)]).toEqual([null, null, null]);
+  expect([at(151, 100), at(100, 131), at(129, 100, 0), at(131, 100, 0)]).toEqual([null, null, 0, null]);
 });
 
 test('a dot answers 19 px from its centre and not 21, at a radius of 3 or of 15, as on 0.14', () => {
@@ -18663,13 +18664,14 @@ test('onHover and onClick at one reach pick once per move', () => {
   expect(calls[0]).toBe(calls[1]);
 });
 
-test('reach: 0 answers a dot or bar the pointer is on and nothing 1 px off, in the tooltip, onHover and onClick', () => {
+test('reach: 0 answers a dot, bar or tick the pointer is on and nothing 1 px off, in the tooltip, onHover and onClick', () => {
   const onHover = vi.fn<(h: Hover | null) => void>();
   const onClick = vi.fn();
   const { el } = internalsOf({
     marks: [
       dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' }),
       bar({ x1: [7], x2: [8], y1: [0], y2: [0.5], color: RED, label: 'bar' }),
+      ticks({ x: [3], y: [0.5], size: 3, width: 3, color: RED, label: 'tick' }),
     ],
     use: [
       tooltip({ mode: 'nearest', text: label => label, reach: 0 }),
@@ -18679,8 +18681,11 @@ test('reach: 0 answers a dot or bar the pointer is on and nothing 1 px off, in t
   });
   const shown = tipOf(el);
   // The dot is at (100, 100) with a radius of 3; the bar spans 140 to 160 across and 100 to 200 down, its far edges
-  // outside it as task 2's edge tests pin.
+  // outside it as task 2's edge tests pin; the tick's stroke spans 58.5 to 61.5 across and 97 to 103 down.
   const points = [
+    [60, 100],
+    [61.5, 103],
+    [62, 100],
     [100, 102],
     [100, 104],
     [150, 150],
@@ -18694,6 +18699,9 @@ test('reach: 0 answers a dot or bar the pointer is on and nothing 1 px off, in t
     return [shown() ? tipText(el).join() : null, onHover.mock.lastCall![0]?.hit?.mark.label];
   });
   expect(seen).toEqual([
+    ['tick', 'tick'],
+    ['tick', 'tick'],
+    [null, undefined],
     ['dot', 'dot'],
     [null, undefined],
     ['bar', 'bar'],
@@ -18703,31 +18711,54 @@ test('reach: 0 answers a dot or bar the pointer is on and nothing 1 px off, in t
     [null, undefined],
   ]);
   const clicked = points.map(([px, py]) => (click(el, px, py), onClick.mock.lastCall![0]?.mark.label));
-  expect(clicked).toEqual(['dot', undefined, 'bar', 'bar', undefined, undefined, undefined]);
+  expect(clicked).toEqual([
+    'tick',
+    'tick',
+    undefined,
+    'dot',
+    undefined,
+    'bar',
+    'bar',
+    undefined,
+    undefined,
+    undefined,
+  ]);
 });
 
-test('reach: Infinity answers anywhere in the plot and no further than 20 px outside it', () => {
+test('reach: Infinity answers anywhere in the plot and nothing outside it, where a finite reach goes 20 px', () => {
   const onHover = vi.fn<(h: Hover | null) => void>();
   const onClick = vi.fn();
-  const { el } = internalsOf({
-    margin: { top: 20, right: 20, bottom: 20, left: 20 },
-    marks: [dots({ x: [0.5], y: [0.95], r: [3], color: RED, label: 'dot' })],
-    use: [
-      tooltip({ mode: 'nearest', text: label => label, reach: Infinity }),
-      onHoverOf(onHover, { reach: Infinity }),
-      onClickOf(onClick, { reach: Infinity }),
-    ],
-  });
+  const made = (reach: number) =>
+    internalsOf({
+      margin: { top: 20, right: 20, bottom: 20, left: 20 },
+      marks: [dots({ x: [0.5], y: [0.95], r: [3], color: RED, label: 'dot' })],
+      use: [
+        tooltip({ mode: 'nearest', text: label => label, reach }),
+        hoverFocus({ mode: 'nearest', reach }),
+        onHoverOf(onHover, { reach }),
+        onClickOf(onClick, { reach }),
+      ],
+    });
+  const { el, chart } = made(Infinity);
+  const lit = vi.spyOn(chart, 'focus');
   const shown = tipOf(el);
   // The dot is at (28, 28), near the plot's top left corner; the plot runs from 20 to 180 both ways.
   const tipAt = (px: number, py: number) => (hover(el, px, py), shown());
-  expect([tipAt(180, 180), tipAt(100, 179), tipAt(10, 28), tipAt(5, 28), tipAt(190, 190)]).toEqual([
-    true,
-    true,
-    true,
-    false,
-    false,
-  ]);
+  expect([
+    tipAt(180, 180),
+    tipAt(100, 179),
+    tipAt(20, 28),
+    tipAt(19, 28),
+    tipAt(10, 28),
+    tipAt(190, 190),
+  ]).toEqual([true, true, true, false, false, false]);
+  expect([onHover.mock.lastCall![0], lit.mock.lastCall![0]]).toEqual([null, null]);
+  const finite = made(40);
+  const near = tipOf(finite.el);
+  hover(finite.el, 10, 28);
+  expect(near()).toBe(true);
+  hover(finite.el, 5, 28);
+  expect(near()).toBe(false);
   hover(el, 180, 180);
   expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('dot');
   click(el, 180, 180);
@@ -18806,6 +18837,19 @@ test("hoverFocus's line pick in mode 'x' keeps 30 px up and down, and follows a 
     return lit.mock.lastCall?.[0];
   };
   expect([picked(), picked(26), picked(20), picked(Infinity)]).toEqual(['a', 'a', null, 'a']);
+});
+
+test("hoverFocus in mode 'x' at reach 0 lights a line the pointer is on and nothing 1 px off it", () => {
+  const lit = (py: number) => {
+    const { el, chart } = internalsOf({
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a', group: 'a' })],
+      use: [hoverFocus({ mode: 'x', reach: 0 })],
+    });
+    const focus = vi.spyOn(chart, 'focus');
+    hover(el, 100, py);
+    return focus.mock.lastCall?.[0];
+  };
+  expect([lit(100), lit(101), lit(99)]).toEqual(['a', null, null]);
 });
 
 test("hoverFocus in mode 'nearest' lights what its reach finds", () => {

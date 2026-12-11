@@ -18,8 +18,8 @@ export type PointerReport = (pointer: Values | null) => void;
 type Point = { clientX: number; clientY: number; own: boolean; direct: boolean };
 type Pointing = {
   at?: Point;
-  /** What is under the pointer at each reach a report asked for, picked before any feature moves the focus. */
-  under: Map<number, Under | undefined>;
+  /** What is under the pointer for each report that wants it, at its reach then, picked before any feature moves focus. */
+  under: Map<{ reach: Reach }, Under | undefined>;
   hovers: { to: Slot<HoverReport>; reach: Reach; report(): void }[];
   clicks: { to: Slot<ClickReport>; reach: Reach }[];
   pointers: Slot<PointerReport>[];
@@ -65,12 +65,17 @@ const pointing = (chart: Internals): Pointing => {
     const { px, py, inside } = position(chart, e.clientX, e.clientY);
     return inside ? { px, py, hit: pick(chart, px, py, reach) } : undefined;
   };
-  /** What is under the point at each reach of those reports that want one, picked once per reach. */
+  /**
+   * What is under the point for each report that wants it, picked once per reach and read by report, as one report may
+   * change the reach of the next.
+   */
   const picks = (e: Point | undefined, wanted: { reach: Reach }[]) => {
-    const under = new Map<number, Under | undefined>();
+    const at = new Map<number, Under | undefined>();
+    const under = new Map<{ reach: Reach }, Under | undefined>();
     for (const w of e ? wanted : []) {
       const r = reachOf(chart, w.reach()) ?? NEAREST_PX;
-      if (!under.has(r)) under.set(r, clicked(e!, r));
+      if (!at.has(r)) at.set(r, clicked(e!, r));
+      under.set(w, at.get(r));
     }
     return under;
   };
@@ -78,7 +83,7 @@ const pointing = (chart: Internals): Pointing => {
     const { at } = p;
     const clicks = p.clicks.filter(c => c.to());
     p.under = picks(at, [...clicks, ...p.hovers.filter(h => h.to())]);
-    const hit = clicks.some(c => p.under.get(reachOf(chart, c.reach()) ?? NEAREST_PX)?.hit);
+    const hit = clicks.some(c => p.under.get(c)?.hit);
     root.style.cursor = at?.direct && hit ? 'pointer' : '';
   };
   const hover = () => {
@@ -112,9 +117,9 @@ const pointing = (chart: Internals): Pointing => {
       if (gone() || e.target !== root || strayed(chart, e)) return;
       const clicks = p.clicks.filter(c => c.to());
       const under = picks(pointOf(e), clicks);
-      for (const { to, reach } of clicks) {
-        const c = under.get(reachOf(chart, reach()) ?? NEAREST_PX);
-        if (c && !gone()) to()?.(c.hit && shaped(chart, c.hit), valuesAt(chart, c.px, c.py));
+      for (const k of clicks) {
+        const c = under.get(k);
+        if (c && !gone()) k.to()?.(c.hit && shaped(chart, c.hit), valuesAt(chart, c.px, c.py));
       }
     },
     true,
@@ -163,7 +168,7 @@ export const hovers =
         if (seen || !mark) return;
       }
       let next: Hover | null = null;
-      const u = chart.keyed?.() ?? p.under.get(reachOf(chart, reach()) ?? NEAREST_PX);
+      const u = chart.keyed?.() ?? p.under.get(hovered);
       if (u && chart.laid()) {
         const { px, py, hit } = u;
         next = {
@@ -206,7 +211,8 @@ export const hovers =
       key = now;
       cb(next);
     };
-    p.hovers.push({ to, reach, report });
+    const hovered = { to, reach, report };
+    p.hovers.push(hovered);
     return {
       destroy() {},
       again() {
@@ -233,9 +239,10 @@ export const pointers = (to: Slot<PointerReport>) => (chart: Internals) => {
 
 export type ReachOptions = {
   /**
-   * How far from the pointer, in CSS pixels, a mark answers, `Infinity` for anywhere in the plot; outside the plot no
-   * further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its
-   * stroke; an error bar answers within 4 px of its strokes at any reach. Anything but a number from 0 up throws.
+   * How far from the pointer, in CSS pixels, a mark answers, `Infinity` for anywhere in the plot and nothing outside
+   * it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn
+   * edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. Anything but a
+   * number from 0 up throws.
    * @default 20
    */
   reach?: number;

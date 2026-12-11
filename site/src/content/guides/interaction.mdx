@@ -87,7 +87,7 @@ barChart(el, { data: rows, x: 'site', y: 'response', hoverColor: '#d97706' });
 
 `tooltip()` comes in two modes:
 
-- `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px, or a dot the pointer is inside.
+- `{ mode: 'nearest', text }` shows what is nearest the pointer, within `reach` (20 px by default), or a dot the pointer is inside.
   `text(label, x, y, row)` gets the label of the mark hit, its x and y, and its row, so you can read more values from
   your own columns.
 - `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x.
@@ -208,7 +208,7 @@ Drag across the chart to zoom into what you mark out, and double-click to see it
 
 ## Clicks and the pointer
 
-`onClick(hit, at)` gets what is within 20 px of a click on the plot or a dot it is inside, or `null`, and the axis
+`onClick(hit, at)` gets what is within `reach` (20 px by default) of a click on the plot or a dot it is inside, or `null`, and the axis
 values at the click. A click that ends a drag is not one. `selected: [{ id: 'API', rows: [3] }]` picks rows out: they stay at full strength
 and, while nothing is focused, the other rows are drawn at `dim`. Bars and dots outline the rows picked. A line or an
 area is one shape, so picking any of its rows draws the whole of it at full strength.
@@ -234,8 +234,8 @@ How far the pointer reaches is `reach`, in CSS pixels, 20 by default: a prop of 
 the components, handed to the tooltip, the focus, `onHover` and `onClick`, and an option of `tooltip()`,
 `hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })`, whose own value wins. A dot is measured to its
 centre, a bar and a tick to their drawn edge, 0 inside, and a line to its stroke; an error bar keeps its 4 px at any
-reach. `reach: 0` answers only on contact, and `Infinity` anywhere in the plot, though no further than 20 px outside
-it. A tooltip that reads by x shows nothing where the x it reads is farther than `reach` from the pointer's.
+reach. `reach: 0` answers only on contact, and `Infinity` anywhere in the plot and nothing outside it, where any
+other reach goes no further than 20 px. A tooltip that reads by x shows nothing where the x it reads is farther than `reach` from the pointer's.
 
 `pointer: { x, y }` makes `hover()` and each of its three parts show what they do as if the user's pointer were there, and
 `onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
@@ -263,7 +263,7 @@ corner.
   room. Each layout is a new frozen object and keeps converting by its own geometry.
 - `onHover(hover)` gets `{ px, py, hit }` as the pointer moves over the plot, and again when a zoom, new data or a resize
   changes what is under it at rest. `hit` is the one `onClick` gets, with the `px` and `py` it is anchored at, such as a
-  dot's centre; it is `null` with nothing within 20 px and no dot the pointer is inside, and a line or an area answers
+  dot's centre; it is `null` with nothing within `reach` (20 px by default) and no dot the pointer is inside, and a line or an area answers
   no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
 
 On `plot()` both are features in `use`, read once, and the first `onLayout` runs inside `plot()`, before you
