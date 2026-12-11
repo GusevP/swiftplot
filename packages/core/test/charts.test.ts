@@ -12506,7 +12506,8 @@ test.each(['x', 'y', 'y2'] as const)(
     const system = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
     const move = (utc: boolean) => system.mockReturnValue({ ...real, ...(utc && { timeZone: 'UTC' }) });
     const at = (step: number) => [0, 1, 2].map(i => Date.UTC(2026, 0, 1, 9) + i * step);
-    const columns = [at(6e4), at(1e3), at(DAY)];
+    const minutes = at(6e4);
+    const columns = [minutes, at(1e3), at(DAY)];
     const axes: [string, Axis][] = [
       ['utc', time({ label: '' })],
       ['local', time({ label: '', utc: false })],
@@ -12546,8 +12547,9 @@ test.each(['x', 'y', 'y2'] as const)(
       el.remove();
       return rows;
     };
-    const options = axes.flatMap(([name, axis]) =>
-      columns.map((c, i) => ({ name: `${name} ${i}`, o: () => given(axis, c) })),
+    // Other columns on one axis and other axes over one column; the product of both takes seconds.
+    const options = axes.flatMap(([name, axis], n) =>
+      (n ? [minutes] : columns).map((c, i) => ({ name: `${name} ${i}`, o: () => given(axis, c) })),
     );
     for (const a of options)
       for (const b of options) {
@@ -12663,6 +12665,135 @@ test('the default title of a heatmap and of level error bars has the time where 
     color: RED,
   });
   expect(pointed(100, 50, { x, marks: [level] })![0]).toMatch(/^2026-01-01 12:30/);
+});
+
+const HOUR = 36e5;
+const FOLD = [Date.UTC(2026, 9, 30, 4), Date.UTC(2026, 9, 30, 4) + 100 * HOUR] as Span;
+const { errorBars } = swiftplot;
+const grid = (columns: number, rows: number, edges: object) =>
+  swiftplot.heatmap({ values: Array<number>(columns * rows).fill(1), columns, ...edges });
+
+test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?]>([
+  ['dots', 'x', c => [dots({ x: c(1, 1.5, 3), y: [1, 2, 3], r: [9, 9, 9], color: RED })]],
+  ['dots', 'y', c => [dots({ y: c(1, 1.5, 3), x: [1, 5, 9], r: [9, 9, 9], color: RED })]],
+  ['bars over spans', 'x', c => [bar({ x1: c(0, 0), x2: c(4, 3), y1: [0, 2], y2: [1, 4], color: RED })]],
+  [
+    'lying bars over spans',
+    'y',
+    c => [bar({ y1: c(0, 0), y2: c(4, 3), x1: [0, 5], x2: [3, 9], horizontal: true, color: RED })],
+  ],
+  ['bars to an end', 'y', c => [bar({ y1: c(0, 0), y2: c(3, 2.5), x1: [0, 5], x2: [3, 9], color: RED })]],
+  ['level error bars', 'x', c => [errorBars({ y: [1, 3], x1: c(1, 1), x2: c(3, 4), color: RED })]],
+  ['upright error bars', 'y', c => [errorBars({ x: [2, 8], y1: c(1, 1), y2: c(3, 4), color: RED })]],
+  [
+    'level error bars with points',
+    'x',
+    c => [errorBars({ y: [1, 3], x1: c(1, 1), x2: c(3, 3), point: c(2.375, 2.625), color: RED })],
+  ],
+  [
+    'upright error bars with points',
+    'y',
+    c => [errorBars({ x: [2, 8], y1: c(1, 1), y2: c(3, 3), point: c(2.375, 2.625), color: RED })],
+  ],
+  [
+    'error bars with a point missing',
+    'x',
+    c => [errorBars({ y: [1, 3], x1: c(1, 1), x2: c(3, 3), point: c(Number.NaN, 2.375), color: RED })],
+  ],
+  [
+    'boxes',
+    'y',
+    c => [
+      swiftplot.box({
+        x: [2, 8],
+        min: c(0, 0),
+        q1: c(1, 1),
+        median: c(2.375, 2.625),
+        q3: c(3, 3),
+        max: c(4, 4),
+        width: 3,
+        color: RED,
+      }),
+    ],
+  ],
+  [
+    'candles',
+    'y',
+    c => [
+      swiftplot.candlestick({
+        x: [2, 8],
+        open: c(1, 1),
+        high: c(4, 4),
+        low: c(0, 0),
+        close: c(2.375, 2.625),
+        width: 3,
+        color: RED,
+      }),
+    ],
+  ],
+  ['a heatmap', 'x', c => [grid(4, 2, { x: Array.from(c(0, 4)), y: [0, 4] })]],
+  ['a heatmap', 'y', c => [grid(2, 4, { y: Array.from(c(0, 4)), x: [0, 10] })]],
+  ['a heatmap of minutes not whole', 'x', () => [grid(4, 1, { x: [3e4, 19e4], y: [0, 4] })], 'minutes'],
+  ['a heatmap of minutes not whole', 'y', () => [grid(1, 4, { y: [19e4, 3e4], x: [0, 10] })], 'minutes'],
+  ['a heatmap over a clock change', 'x', () => [grid(100, 1, { x: FOLD, y: [0, 4] })], 'fold'],
+  ['a heatmap over a clock change', 'y', () => [grid(1, 100, { y: FOLD, x: [0, 10] })], 'fold'],
+])(
+  'the default titles over %s on %s are those of the times its hits report, no two alike',
+  (name, on, marks, at) => {
+    const t = Date.UTC(2026, 0, 1);
+    const domain = (
+      at === 'minutes'
+        ? [3e4, 19e4]
+        : at === 'fold'
+          ? [FOLD[0] + 48 * HOUR, FOLD[0] + 52 * HOUR]
+          : [t, t + 4 * DAY]
+    ) as Span;
+    const zone = at === 'fold' ? 'America/New_York' : 'UTC';
+    const el = host();
+    const onHover = vi.fn();
+    mount(
+      el,
+      framed({
+        animate: false,
+        [on]: time({ label: '', domain, timeZone: zone }),
+        marks: marks((...days) => days.map(d => t + d * DAY)),
+        onHover,
+      }),
+    );
+    const titles = new Map<number, string[]>();
+    for (let px = 3; px < 200; px += 10)
+      for (let py = 2; py < 100; py += 5) {
+        hover(el, px, py);
+        const hit = lastHit(onHover);
+        if (hit) titles.set(hit[on], tipRows(el)![0]!.split(' · '));
+      }
+    expect(titles.size).toBeGreaterThan(1);
+    const times = [...titles.keys()];
+    const read = times.map(v => titles.get(v)![on === 'x' || name.startsWith('lying') ? 0 : 1]!);
+    expect(new Set(read).size).toBe(times.length);
+    expect(read).toEqual(times.map(timeTitle([times], zone, true)));
+  },
+);
+
+test('a heatmap reads its cells anew for another number of them, and bars for other spans', () => {
+  const x = time({ label: '', domain: [3e4, 19e4] });
+  const el = host();
+  const of = (columns: number, count = columns) =>
+    swiftplot.heatmap({ values: Array<number>(count).fill(1), columns, x: [3e4, 19e4], y: [0, 4] });
+  const m = mount(el, framed({ animate: false, x, marks: [of(1)] }));
+  const title = (marks: Mark[], px = 125) => {
+    m.update({ marks });
+    hover(el, px, 50);
+    hover(el, px + 1, 50);
+    return tipRows(el)![0]!.split(' · ')[0];
+  };
+  expect(title([of(1)])).toBe('1970-01-01');
+  expect(title([of(4)])).toBe('1970-01-01 00:02:10');
+  // Two cells of a row of four are drawn, in minutes apart.
+  expect(title([of(4, 2)], 25)).toBe('1970-01-01 00:00');
+  const spans = (x1: number[], x2: number[]) => [bar({ x1, x2, y1: [0, 2], y2: [2, 4], color: RED })];
+  expect(title(spans([3e4, 3e4], [19e4, 19e4]))).toBe('1970-01-01');
+  expect(title(spans([3e4, 3e4], [19e4, 189e3]), 30)).toMatch(/^1970-01-01 00:01:(49|50)$/);
 });
 
 const pointed = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {

@@ -1,5 +1,5 @@
 import { lies, type Laid } from '../marks/bar.js';
-import { nearest, worth } from '../marks/common.js';
+import { middle, nearest, worth } from '../marks/common.js';
 import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
 import { totalsUnder, type TreeColumns } from '../marks/tree.js';
@@ -8,7 +8,7 @@ import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
-import type { Axis, Col, Mark, Options } from '../types.js';
+import type { Axis, Col, Mark, Options, Span } from '../types.js';
 import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
 import { bandTitle, timeTitle } from './defaults.js';
@@ -39,34 +39,57 @@ const lazy = (make: () => Text): Text => {
 const isBar = (k: Mark): k is Mark & { options: Laid } => k.type === 'bar';
 const down = (k: Mark) => isBar(k) && lies(k.options);
 
-/** The middles of a heatmap's cells along an axis: the first two and the last, as they are evenly apart. */
-const cells = (k: Mark, on: 'x' | 'y'): Col[] => {
-  const given = Math.floor((k.options as HeatmapOptions).columns);
-  const columns = Number.isFinite(given) ? Math.max(1, given) : 1;
-  const n = on === 'x' ? columns : Math.ceil(k.points / columns);
-  const [from, to] = k.channels[on].map(c => c[0]!) as [number, number];
-  const half = (to - from) / n / 2;
-  return k.points ? [[from + half, from + half * (n > 1 ? 3 : 1), to - half]] : [];
+/** The times a title reads: columns of the app's own, and what makes the times of them. */
+type Times = [make: (...of: (Col | undefined)[]) => Col[], ...of: (Col | undefined)[]];
+const given: Times[0] = (...of) => of.filter(c => c !== undefined);
+const middles: Times[0] = (from, to, point) => [
+  Float64Array.from(to!, (end, i) =>
+    Number.isFinite(point?.[i]) ? point![i]! : middle(from ? from[i]! : 0, end),
+  ),
+];
+const centres: Times[0] = (ends, counts) => {
+  const [[from, to], [n, of]] = [ends, counts] as [Span, Span];
+  return [Float64Array.from({ length: n }, (_, i) => from + ((i + 0.5) / of) * (to - from))];
 };
 
-/** Where the rows stand along an axis, in the app's own columns: those a mark works out are new each time it is made. */
-const standing = (k: Mark, on: 'x' | 'y'): Col[] => {
-  if (k.backdrop) return [];
-  if (k.type === 'heatmap') return cells(k, on);
-  if (isBar(k) || k.type === 'errorBars') {
-    const o = k.options as Record<string, Col | undefined>;
-    return [o[on], o[`${on}1`], o[`${on}2`]].filter(c => c !== undefined);
+/**
+ * Every time the mark's hits report along an axis, and those alone, not made yet: a column worked out here would be new
+ * at each build, and one read in part can title two rows alike.
+ */
+const standing = (k: Mark, on: 'x' | 'y'): Times => {
+  if (k.backdrop) return [given];
+  const { type } = k;
+  const o = k.options as Record<string, Col | undefined>;
+  const [at, from, to] = [o[on], o[`${on}1`], o[`${on}2`]];
+  if (type === 'heatmap') {
+    const whole = Math.floor((k.options as HeatmapOptions).columns);
+    const columns = Number.isFinite(whole) ? Math.max(1, whole) : 1;
+    const of = on === 'x' ? columns : Math.ceil(k.points / columns);
+    return [centres, k.channels[on].map(c => c[0]!), [Math.min(of, k.points), of]];
   }
-  return on === 'x' ? (k.places ?? k.channels.x) : k.channels.y;
+  if (isBar(k) || type === 'errorBars')
+    return at || (isBar(k) && (on === 'y') !== down(k)) ? [given, at ?? to] : [middles, from, to, o.point];
+  if (on === 'y' && (type === 'area' || type === 'box' || type === 'candlestick'))
+    return [given, at ?? from ?? o.median ?? o.close, to];
+  return [given, ...(on === 'x' ? (k.places ?? k.channels.x) : k.channels.y)];
 };
 
 /** Apart from a build, which a title kept from one to the next would otherwise hold. */
 const titled = (
-  columns: readonly Col[],
+  times: readonly Times[],
   zone: string | false,
   locale: Options['locale'],
   unit: TimeAxis['unit'],
-): Text => lazy(() => timeTitle(columns, zone, true, locale, unit));
+): Text =>
+  lazy(() =>
+    timeTitle(
+      times.flatMap(([make, ...of]) => make(...of)),
+      zone,
+      true,
+      locale,
+      unit,
+    ),
+  );
 
 const totals = new WeakMap<Mark, Float64Array>();
 /** A row's total, from all of the mark's, added up on the first read of it: a mark's rows never change. */
@@ -133,13 +156,16 @@ export function defaultTip(
     }
     if (zone === false) local?.();
     const { unit } = a as TimeAxis;
-    const columns = marks
+    const times = marks
       .filter(m => k === 'x' || (m.yAxis === 'y2' && o.y2 ? 'y2' : 'y') === k)
-      .flatMap(m => standing(m, k === 'x' ? 'x' : 'y'));
-    // A short column, such as one a mark makes up, is compared by value.
-    const key = columns.flatMap<unknown>(c => (c.length > 3 ? [c] : Array.from(c)));
+      .map(m => standing(m, k === 'x' ? 'x' : 'y'));
+    // A short column, such as one made up here, is compared by value.
+    const key = times.flatMap<unknown>(([make, ...of]) => [
+      make,
+      ...of.flatMap<unknown>(c => (c && c.length <= 3 ? Array.from(c) : [c])),
+    ]);
     return memo(`title ${k}`, [zoneKey(zone, zoneMoves), String(o.locale), unit, ...key], () =>
-      titled(columns, zone, o.locale, unit),
+      titled(times, zone, o.locale, unit),
     );
   };
   const [x, y, y2] = [on('x'), on('y'), on('y2')];
