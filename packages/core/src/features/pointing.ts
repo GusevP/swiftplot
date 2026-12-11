@@ -86,6 +86,8 @@ function pointing(chart: Internals): Pointing {
     };
     const snapped = new Map<Snaps, number>();
     const read = new Map<number, Along>();
+    // A reader whose snap keeps the pointer's own x is never too far, though xPx(xValue(px)) can miss px by an ulp.
+    let free: number | undefined;
     const inPlot = () => {
       const m = chart.margin();
       const { width, height } = chart.size();
@@ -96,8 +98,8 @@ function pointing(chart: Internals): Pointing {
       if (!inPlot()) return null;
       let x = key ? xsOf(key.mark)[key.row]! : snapped.get(from);
       if (x === undefined) {
-        x = chart.xValue(px);
-        snapped.set(from, (x = from.snap?.(x) ?? x));
+        free = chart.xValue(px);
+        snapped.set(from, (x = from.snap?.(free) ?? free));
       }
       const had = read.get(x);
       if (had) return had;
@@ -115,7 +117,7 @@ function pointing(chart: Internals): Pointing {
       const p = along(r.from);
       const reach = r.reach?.();
       // A keyboard step shows its row wherever it is.
-      const far = !key && reach !== undefined && p && Math.abs(chart.xPx(p.x) - px) > reach;
+      const far = !key && reach !== undefined && p && p.x !== free && Math.abs(chart.xPx(p.x) - px) > reach;
       return p && !far && (() => r.show(p, quiet));
     });
     shown = shows.some(show => show);

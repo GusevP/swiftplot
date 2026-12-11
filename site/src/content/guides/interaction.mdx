@@ -262,9 +262,11 @@ corner.
   axes' own values. It is called after the first paint and whenever the geometry changes, and not while the chart has no
   room. Each layout is a new frozen object and keeps converting by its own geometry.
 - `onHover(hover)` gets `{ px, py, hit }` as the pointer moves over the plot, and again when a zoom, new data or a resize
-  changes what is under it at rest. `hit` is the one `onClick` gets, with the `px` and `py` it is anchored at, such as a
-  dot's centre; it is `null` with nothing within `reach` (20 px by default) and no dot the pointer is inside, and a line or an area answers
-  no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
+  changes what is under it at rest. `hit` is the one `onClick` gets at the same `reach`, with the `px` and `py` it is
+  anchored at, such as a dot's centre; it is `null` with nothing within `reach` (20 px by default) and no dot the pointer
+  is inside. A line answers by default on `lineChart` and `comboChart` (`hit: false` turns it off) and on `line()` given
+  `hit: nearestOnLine`, and within 20 px it answers ahead of a bar or another filled shape the pointer is inside; an
+  area answers no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
 
 On `plot()` both are features in `use`, read once, and the first `onLayout` runs inside `plot()`, before you
 have the chart. Make your nodes first and put them in `chart.overlay` once it is there:

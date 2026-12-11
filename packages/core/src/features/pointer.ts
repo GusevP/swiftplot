@@ -46,7 +46,9 @@ export function pick(
       reach = NEAREST_PX;
     }
   }
-  const r = Math.min(reach, NEAREST_PX);
+  // Asked just above 0, a tick or anything else measured to its edge answers at reach 0 where the pointer is on it,
+  // while chart.hit at max 0 keeps 0.14's answer for the features that ask what is under the pointer.
+  const r = Math.min(reach, NEAREST_PX) || Number.MIN_VALUE;
   const point = (h: (Hit & { mark: Mark }) | null) =>
     h && h.mark.type !== 'bar' && (h.distance < r || h.mark.type === 'line') ? h : null;
   // A filled shape the pointer is inside reports r, as a line on the boundary can; chart.hit gives a line only where

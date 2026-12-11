@@ -53,10 +53,7 @@ export function ticks(o: TicksOptions): Mark {
           for (let i = 0; i < x.length; i++) {
             const [cx, cy] = [(ox + x[i]! * kx) / dpr, (oy - y[i]! * ky) / dpr];
             const d = toBox(px, py, cx - half, cy - stem, cx + half, cy + stem);
-            if (
-              (d < best || (d === 0 && at < 0)) &&
-              toShown(py, px, cx, cy - size, cy + size, down, across, width / 2) < Infinity
-            )
+            if (d < best && toShown(py, px, cx, cy - size, cy + size, down, across, width / 2) < Infinity)
               [best, at] = [d, i];
           }
           return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: best, row: at };

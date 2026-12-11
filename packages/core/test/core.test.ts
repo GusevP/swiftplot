@@ -18282,8 +18282,7 @@ test('a tick answers the pointer within reach of its stem, and the row lookup fr
     null,
     null,
   ]);
-  expect(chart.hit(100, 150, 0)).toMatchObject({ row: 1, distance: 0 });
-  expect(chart.hit(101, 150, 0)).toBeNull();
+  expect(chart.hit(100, 150, 0)).toBeNull();
   expect(chart.row(mark, 1)).toEqual({ x: 5, y: 0.25, distance: 0, row: 1, px: 100, py: 150 });
   expect(chart.row(mark, 2)).toBeNull();
   expect(chart.row(line({ x: [0], y: [0], color: RED }), 0)).toBeNull();
@@ -18506,7 +18505,7 @@ test('a 60 px tick answers across its width and up to 20 px past its end, from i
   // The stroke is 70 to 130 across and 90 to 110 down.
   const at = (px: number, py: number, max = 20) => chart.hit(px, py, max)?.distance ?? null;
   expect([at(100, 100), at(129, 100), at(130, 100), at(149, 100), at(133, 114)]).toEqual([0, 0, 0, 19, 5]);
-  expect([at(151, 100), at(100, 131), at(129, 100, 0), at(131, 100, 0)]).toEqual([null, null, 0, null]);
+  expect([at(151, 100), at(100, 131), at(129, 100, 0)]).toEqual([null, null, null]);
 });
 
 test('a dot answers 19 px from its centre and not 21, at a radius of 3 or of 15, as on 0.14', () => {
@@ -18850,6 +18849,60 @@ test("hoverFocus in mode 'x' at reach 0 lights a line the pointer is on and noth
     return focus.mock.lastCall?.[0];
   };
   expect([lit(100), lit(101), lit(99)]).toEqual(['a', null, null]);
+});
+
+test("in mode 'x' at reach 0 an unsnapped reader shows where xPx(xValue(px)) misses px by an ulp, and a snap that moves x hides", () => {
+  const seen = (px: number, snap?: (x: number) => number) => {
+    const t = {
+      mode: 'x',
+      title: (x: number) => `x ${x}`,
+      value: (y: number) => `${y}`,
+      snap,
+      reach: 0,
+    } as const;
+    const { el, chart } = internalsOf({
+      width: 70,
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a', group: 'a' })],
+      use: [tooltip(t), hoverFocus(t)],
+    });
+    const lit = vi.spyOn(chart, 'focus');
+    const tip = tipOf(el);
+    hover(el, px, 100);
+    return [tip(), lit.mock.lastCall?.[0] ?? null];
+  };
+  // 7 px a unit: 29 / 7 * 7 is 29.000000000000004.
+  expect((29 / 7) * 7).not.toBe(29);
+  for (const px of [0, 29, 29.3, 70]) {
+    expect(seen(px)).toEqual([true, 'a']);
+    expect(seen(px, x => x)).toEqual([true, 'a']);
+  }
+  expect(seen(29, Math.round)).toEqual([false, null]);
+  expect(seen(28, Math.round)).toEqual([true, 'a']);
+});
+
+test('at reach 0 a tick answers the pointer on its stroke, while chart.hit at 0 and hoverFocus under it keep the bar beneath, as on 0.14', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const tick = ticks({ x: [5], y: [0.5], size: 3, width: 3, color: BLUE, label: 'tick', group: 'tick' });
+  const box = bar({
+    x1: [4],
+    x2: [6],
+    y1: [0],
+    y2: [0.8],
+    color: RED,
+    hoverColor: GREEN,
+    label: 'bar',
+    group: 'bar',
+  });
+  const { el, chart } = internalsOf({
+    marks: [box, tick],
+    use: [hoverFocus(), onHoverOf(onHover, { reach: 0 })],
+  });
+  const lit = vi.spyOn(chart, 'focus');
+  // The tick's stroke spans 98.5 to 101.5 across and 97 to 103 down, inside the bar.
+  hover(el, 100, 100);
+  expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('tick');
+  expect(chart.hit(100, 100, 0)?.mark.label).toBe('bar');
+  expect(lit.mock.lastCall).toEqual(['bar', { mark: box, row: 0 }]);
 });
 
 test("hoverFocus in mode 'nearest' lights what its reach finds", () => {

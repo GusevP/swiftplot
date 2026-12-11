@@ -106,14 +106,14 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | line-chart                     | `lineChart` from `swiftplot/charts`                                      | 67.9 |
 | all-charts                     | every chart of `swiftplot/charts`                                        | 89.9 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   | 70.0 |
-| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               | 29.4 |
-| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        | 33.2 |
+| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               | 29.5 |
+| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        | 33.3 |
 | vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       | 70.8 |
-| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   | 29.9 |
+| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   | 30.0 |
 | vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            | 33.9 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       | 69.6 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 91.6 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 166.3 before gzip                | 67.9 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 166.4 before gzip                | 67.9 |
 | cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 241.2 before gzip | 96.8 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 241.2 before gzip                        | 96.8 |
 
