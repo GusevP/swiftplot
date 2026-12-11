@@ -68,7 +68,9 @@ const standing = (k: Mark, on: 'x' | 'y'): Times => {
     return [centres, k.channels[on].map(c => c[0]!), [Math.min(of, k.points), of]];
   }
   if (isBar(k) || type === 'errorBars')
-    return at || (isBar(k) && (on === 'y') !== down(k)) ? [given, at ?? to] : [middles, from, to, o.point];
+    return (isBar(k) ? k.arrange || (on === 'y') !== down(k) : at)
+      ? [given, at ?? to]
+      : [middles, from, at ?? to, o.point];
   if (on === 'y' && (type === 'area' || type === 'box' || type === 'candlestick'))
     return [given, at ?? from ?? o.median ?? o.close, to];
   return [given, ...(on === 'x' ? (k.places ?? k.channels.x) : k.channels.y)];

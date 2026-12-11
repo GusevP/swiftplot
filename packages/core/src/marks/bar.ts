@@ -441,13 +441,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
   const upright = blended?.toward === 'down' || blended?.toward === 'up';
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
-  // ponytail: linear scan per pointer move. The value end is y2, or x2 for a bar given as a
-  // single x or laid down with `horizontal`.
+  // ponytail: linear scan per pointer move. The value end is y2, or x2 for a lying bar.
   // The middle across is that of the bar as drawn, within its cap.
   const report = (i: number, distance: number, { x1, x2, y1, y2 }: Bounds): Hit => {
     const y1i = y1 ? y1[i]! : 0;
     const extra = { ...(value && { value: value[i]! }), ...(colors && { color: colors[i]! }) };
-    return o.horizontal || 'x' in o
+    return flat
       ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...extra }
       : { x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2, y: y2[i]!, distance, row: i, ...extra };
   };

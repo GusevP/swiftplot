@@ -5260,6 +5260,35 @@ test('a horizontal bar reports its value end, and the tooltip is told the row', 
   expect(hover(el, 20, 75).innerText).toContain('x 4 y 0.25 row 0');
 });
 
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('a bar from a single x and a single y reports the middle of its x and its whole y on the %s', (_, gl) => {
+  const col = (...v: number[]) => (gl ? padded(...v) : v);
+  const report = (o: object) => {
+    const { el, internals } = windowed({
+      y: { domain: [-1, 1], label: '' },
+      marks: [bar({ x: col(8, 4, 2), y: col(-0.4, 0.9, 0), color: RED, ...o } as BarOptions)],
+      use: [tooltip({ mode: 'nearest', text: (_, x, y, row) => `x ${x} y ${y} row ${row}` })],
+    });
+    const row = (i: number) => internals.row(internals.marks()[0]!, i);
+    return [hover(el, 20, 30).innerText, hover(el, 60, 60).innerText, row(0), row(1), row(2)];
+  };
+  const [tall, sunk] = [
+    { x: 2, y: 0.9, row: 1 },
+    { x: 4, y: -0.4, row: 0 },
+  ];
+  for (const o of [{}, { horizontal: false }, { stack: undefined, dodge: undefined }])
+    expect(report(o)).toEqual([
+      expect.stringContaining('x 2 y 0.9 row 1'),
+      expect.stringContaining('x 4 y -0.4 row 0'),
+      expect.objectContaining(sunk),
+      expect.objectContaining(tall),
+      null,
+    ]);
+  expect(report({ horizontal: true })[3]).toMatchObject({ x: 4, y: 0.45, row: 1 });
+});
+
 test('the chart is an image with a label that follows updates, and its tick labels are hidden from readers', () => {
   const el = host();
   const named = (label?: string) => line({ x: [0, 10], y: [0.5, 0.5], color: RED, label });

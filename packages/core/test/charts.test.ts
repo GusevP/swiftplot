@@ -12683,6 +12683,38 @@ test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?
     c => [bar({ y1: c(0, 0), y2: c(4, 3), x1: [0, 5], x2: [3, 9], horizontal: true, color: RED })],
   ],
   ['bars to an end', 'y', c => [bar({ y1: c(0, 0), y2: c(3, 2.5), x1: [0, 5], x2: [3, 9], color: RED })]],
+  ['bars to an x and a y', 'x', () => [bar({ x: [18e4, 12e4], y: [1, 3], color: RED })], 'minutes'],
+  ['bars to an x and a y', 'y', () => [bar({ x: [4, 2], y: [12e4, 18e4], color: RED })], 'minutes'],
+  ['bars over spans to a y', 'x', c => [bar({ x1: c(0, 0), x2: c(4, 3), y: [1, 3], color: RED })]],
+  ['bars over spans to a y', 'y', c => [bar({ x1: [0, 4], x2: [4, 9], y: c(2.375, 2.625), color: RED })]],
+  ['lying bars to an x', 'x', c => [bar({ x: c(2.375, 2.625), y1: [0, 2], y2: [2, 4], color: RED })]],
+  ['lying bars to an x', 'y', c => [bar({ x: [3, 9], y1: c(0, 0), y2: c(4, 3), color: RED })]],
+  [
+    'lying bars to an x and a y',
+    'x',
+    () => [bar({ x: [18e4, 12e4], y: [1, 3], horizontal: true, color: RED } as BarOptions)],
+    'minutes',
+  ],
+  [
+    'lying bars to an x and a y',
+    'y',
+    () => [bar({ x: [4, 2], y: [12e4, 18e4], horizontal: true, color: RED } as BarOptions)],
+    'minutes',
+  ],
+  ...(['stack', 'dodge'] as const).flatMap(by => {
+    const way = { [by]: 'a', width: DAY / 4, color: RED };
+    const [at, to] = [
+      [1, 2],
+      [1.375, 2.625],
+    ] as const;
+    const flat = { ...way, horizontal: true };
+    return [
+      [`a ${by} of bars`, 'x', c => [bar({ ...way, x: c(...at), y: [3, 3] } as never)]],
+      [`a ${by} of bars`, 'y', c => [bar({ ...way, x: [2, 6], width: 2, y: c(...to) } as never)]],
+      [`lying ${by} of bars`, 'x', c => [bar({ ...flat, x: c(...to), y: [1, 3], width: 1 } as never)]],
+      [`lying ${by} of bars`, 'y', c => [bar({ ...flat, x: [9, 9], y: c(...at) } as never)]],
+    ] as [string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[]][];
+  }),
   ['level error bars', 'x', c => [errorBars({ y: [1, 3], x1: c(1, 1), x2: c(3, 4), color: RED })]],
   ['upright error bars', 'y', c => [errorBars({ x: [2, 8], y1: c(1, 1), y2: c(3, 4), color: RED })]],
   [
@@ -12769,7 +12801,7 @@ test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?
       }
     expect(titles.size).toBeGreaterThan(1);
     const times = [...titles.keys()];
-    const read = times.map(v => titles.get(v)![on === 'x' || name.startsWith('lying') ? 0 : 1]!);
+    const read = times.map(v => titles.get(v)![(on === 'x') === name.startsWith('lying') ? 1 : 0]!);
     expect(new Set(read).size).toBe(times.length);
     expect(read).toEqual(times.map(timeTitle([times], zone, true)));
   },
