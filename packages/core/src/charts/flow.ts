@@ -1,8 +1,8 @@
 import { worth } from '../marks/common.js';
-import { checkOrder, flowOf, fromLinks, sankeyOf } from '../marks/sankey.js';
+import { checkOrder, flowOf, fromLinks, sankeyOf, totalsOf } from '../marks/sankey.js';
 import type { Grouped } from '../features/tooltip.js';
 import { sunburst } from '../marks/sunburst.js';
-import { fromTree, type Nested, type TreeColumns } from '../marks/tree.js';
+import { fromTree, totalsUnder, type Nested, type TreeColumns } from '../marks/tree.js';
 import { treemap, type TreemapOptions } from '../marks/treemap.js';
 import { plain } from '../equal.js';
 import { percent } from '../text.js';
@@ -35,15 +35,6 @@ const formatTotal = (
     ? new Intl.NumberFormat(locale as string[], { notation: 'scientific' }).format(1.79e308)
     : '1.79e+308';
   return `over ${most}`;
-};
-/** Each node's larger of its sums in and out, every value taken times scale. */
-const totalsOf = ({ nodes, source, target, value }: ReturnType<typeof fromLinks>, scale = 1) => {
-  const [out, into] = [new Float64Array(nodes.length), new Float64Array(nodes.length)];
-  value.forEach((v, i) => {
-    out[source[i]!]! += worth(v) * scale;
-    into[target[i]!]! += worth(v) * scale;
-  });
-  return out.map((v, i) => Math.max(v, into[i]!));
 };
 const hidden = (text: boolean | undefined) => (text === false ? false : undefined);
 const MODES = ['name', 'value', 'share'];
@@ -253,18 +244,11 @@ function grown(data: TreeInput['data'], name: string): Tree | undefined {
       throw e instanceof TypeError ? bad(e) : e;
     }
   });
-  const { nodes, parent, value } = tree;
-  const totals = new Float64Array(nodes.length);
-  const leaf = new Uint8Array(nodes.length).fill(1);
-  for (const at of parent) if (at >= 0) leaf[at] = 0;
-  for (let i = nodes.length - 1; i >= 0; i--) {
-    if (leaf[i]) totals[i] = worth(value[i]!);
-    if (parent[i]! >= 0) totals[parent[i]!]! += totals[i]!;
-  }
+  const { nodes, parent } = tree;
   const below = (at: number) => nodes.filter((_, i) => parent[i] === at);
   const roots = below(-1);
   const children = roots.length === 1 ? below(0) : [];
-  return { ...tree, totals, tops: children.length ? children : roots };
+  return { ...tree, totals: totalsUnder(tree), tops: children.length ? children : roots };
 }
 
 function trees(

@@ -21,6 +21,7 @@ import {
   cumulate,
   box,
   candlestick,
+  crosshair,
   dots,
   errorBars,
   fiveNumbers,
@@ -29,6 +30,8 @@ import {
   fromTree,
   funnel,
   heatmap,
+  hover as hoverOf,
+  hoverFocus,
   legend,
   light,
   line,
@@ -41,6 +44,7 @@ import {
   onPointerChange as onPointerChangeOf,
   palette,
   paletteDark,
+  place,
   plot,
   radar,
   radialBars,
@@ -77,6 +81,7 @@ import type {
   Mark,
   Options,
   Smooth,
+  TooltipOptions,
 } from '../src/index.js';
 import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
@@ -87,6 +92,7 @@ import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, nearest } from '../src/features/describe.js';
+import { kindsOf } from '../src/features/kinds.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
 import { histogramChart, mount, scatterChart, type PlotOptions } from '../src/charts/index.js';
@@ -876,6 +882,7 @@ test('a tapped x tooltip lets go of the line it focused when the y domain change
       line({ x: [0, 10], y: [0.75, 0.75], color: RED, width: 4, label: 'bb' }),
     ],
     use: [
+      hoverFocus(),
       tooltip({ mode: 'x', title: x => `x=${x.toFixed(0)}`, value: y => y.toFixed(1) }),
       c => ((internals = c), { destroy() {} }),
     ],
@@ -1009,7 +1016,7 @@ test('focus dims the other groups and does not outlive its group or a dim of 1',
     ...frame,
     dim: 0.3,
     marks: [dot(2, 'A'), dot(8, 'B')],
-    use: [tooltip({ mode: 'nearest', text: label => label })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: label => label })],
   });
   const root = hover(el, 20, 45);
   expect(pixel(el, 20, 45)).toEqual([255, 0, 0, 255]);
@@ -1036,7 +1043,7 @@ test('hovering a dot of the only group dims its other dots, and leaves the ungro
       dots({ x: [2, 6], y: [0.55, 0.55], r: [3, 3], color: RED, label: 'A' }),
       line({ x: [0, 10], y: [0.2, 0.2], color: RED }),
     ],
-    use: [tooltip({ mode: 'nearest', text: label => label })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: label => label })],
   });
   const before = pixel(el, 80, 80)[3]!;
   hover(el, 20, 45);
@@ -1111,9 +1118,10 @@ test('the pointer or a legend entry on another series lights it instead, and foc
       dim: 0.3,
       focused: 'A',
       marks: seriesAB('both'),
-      use: [
-        by === 'pointer' ? tooltip({ mode: 'nearest', text: label => label }) : legend({ toggle: false }),
-      ],
+      use:
+        by === 'pointer'
+          ? [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: label => label })]
+          : [legend({ toggle: false })],
     });
     const [y, a, b] = [internals.yPx(0.55), internals.xPx(2), internals.xPx(8)];
     const lit = () => [pixel(el, a, y)[3], pixel(el, b, y)[3]];
@@ -1134,7 +1142,7 @@ test('an x tooltip on marks with a label and no group dims nothing, as without f
     ...frame,
     dim: 0.3,
     marks: seriesAB('label'),
-    use: [tooltip({ mode: 'x', title: String, value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: String, value: String })],
   });
   hover(el, 65, 45);
   expect([pixel(el, 20, 45), pixel(el, 80, 45)]).toEqual([RED_PIXEL, BLUE_PIXEL]);
@@ -1188,12 +1196,13 @@ test('with an x tooltip a bar under the pointer is focused, as a line near it is
   const el = host();
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.3,
     marks: [
       bar({ x1: [1], x2: [4], y: [0.8], color: BLUE, label: 'Bars' }),
       line({ x: [0, 10], y: [0.9, 0.9], color: RED, label: 'Line' }),
     ],
-    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: String })],
   });
   hover(el, 25, 60);
   expect(pixel(el, 25, 60)).toEqual([0, 0, 255, 255]);
@@ -1780,7 +1789,7 @@ test('with dim at 1 a focused group is not drawn over the marks after it', () =>
       line({ x: [0, 10], y: [0.55, 0.55], curve: 'step', color: RED, width: 4, label: 'first' }),
       line({ x: [0, 10], y: [0.55, 0.55], curve: 'step', color: '#0000ff', width: 4, label: 'second' }),
     ],
-    use: [tooltip({ mode: 'x', title: String, value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: String, value: String })],
   });
   hover(el, 50, 45);
   chart.update({ width: 120 });
@@ -1792,7 +1801,7 @@ test('the tooltip follows the pointer when an update moves the chart under it', 
   const chart = plot(el, {
     ...frame,
     marks: [flat(0.5)],
-    use: [tooltip({ mode: 'x', title: String, value: String })],
+    use: [hoverOf({ mode: 'x', title: String, value: String })],
   });
   const root = hover(el, 70, 50);
   const cross = [...root.querySelectorAll('div')].find(e => e.style.borderLeftStyle === 'dashed')!;
@@ -2335,8 +2344,8 @@ test('a step axis formats only the ticks it draws, not those of the domain check
 /** ticked(axis, { step }) resolved alone, with its ticks as values. */
 const stepped = (domain: Axis['domain'], of: Span, room: Room | undefined, step: number) => {
   const a: Axis = ticked({ domain, label: '' }, { step });
-  const { lo, hi, ticks } = a.scale!(a, () => of, room);
-  return { lo, hi, ticks: ticks.map(t => t.value) };
+  const { lo, hi, ticks, lines } = a.scale!(a, () => of, room);
+  return { lo, hi, ticks: ticks.map(t => t.value), lines: lines?.map(t => t.value) };
 };
 
 test('a step puts ticks on its multiples, rounds a nice domain to them and thins to every k-th', () => {
@@ -2688,7 +2697,7 @@ test('where two bars overlap the pointer gets the one drawn on top, also while o
       bar({ x1: [2], x2: [6], y1: [0], y2: [0.8], color: RED, label: 'under' }),
       bar({ x1: [4], x2: [8], y1: [0], y2: [0.8], color: '#0000ff', label: 'over' }),
     ],
-    use: [tooltip({ mode: 'nearest', text: label => label })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: label => label })],
   });
   expect(hover(el, 50, 75).innerText).toContain('over');
   hover(el, 90, 75);
@@ -3854,7 +3863,7 @@ test('the x tooltip gives each stacked area its own value and focuses the one un
       area({ x, ...top!, color: RED, label: 'Top' }),
       area({ x, y1: [0.9, 0.9], y2: [0.95, 0.95], color: RED, group: 'unlabelled' }),
     ],
-    use: [tooltip({ mode: 'x', title: () => 'at', value: y => y.toFixed(1) })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: y => y.toFixed(1) })],
   });
   const root = hover(el, 50, 45);
   expect(root.innerText).toContain('Bottom: 0.3');
@@ -3873,12 +3882,13 @@ test('of two areas that overlap, the pointer focuses the lower one where it is i
   const x = [0, 10];
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.3,
     marks: [
       area({ x, y: [0.3, 0.3], color: BLUE, label: 'Low' }),
       area({ x, y: [0.8, 0.8], color: RED, label: 'Tall' }),
     ],
-    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: String })],
   });
   hover(el, 50, 85);
   expect(pixel(el, 50, 40)[3]).toBeLessThan(100);
@@ -3895,7 +3905,7 @@ test('a line within reach of the pointer is focused before the area it lies on',
       area({ x: [0, 10], y: [0.8, 0.8], color: RED, label: 'fill' }),
       line({ x: [0, 10], y: [0.55, 0.55], color: '#0000ff', width: 4, label: 'line' }),
     ],
-    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: String })],
   });
   hover(el, 50, 48);
   expect(pixel(el, 50, 85)[3]).toBeLessThan(100);
@@ -3906,7 +3916,10 @@ test('a line within reach of the pointer is focused before the area it lies on',
 test('area focus follows what is drawn: below zero, never where it is flat or has ended', () => {
   const el = host();
   const x = [0, 10];
-  const use = () => [tooltip({ mode: 'x' as const, title: () => 'at', value: (y: number) => y.toFixed(1) })];
+  const use = () => [
+    hoverFocus(),
+    tooltip({ mode: 'x' as const, title: () => 'at', value: (y: number) => y.toFixed(1) }),
+  ];
   const base = { ...frame, dim: 0.3, y: { domain: [-1, 1] as [number, number], label: '' } };
 
   plot(el, {
@@ -3954,7 +3967,7 @@ test('a line 29 px from the pointer still wins over the area the pointer is in',
       line({ x: [0, 10], y: [0.55, 0.55], color: '#0000ff', width: 2, label: 'line' }),
       area({ x: [0, 10], y: [0.8, 0.8], color: RED, label: 'fill' }),
     ],
-    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: String })],
   });
   hover(el, 50, 74);
   expect(pixel(el, 50, 85)[3]).toBeLessThan(100);
@@ -3963,7 +3976,10 @@ test('a line 29 px from the pointer still wins over the area the pointer is in',
 test('with one series the hovered bar is picked out; with two the hovered series is', () => {
   const pair = (y2: number, color: string, label?: string) =>
     bar({ x1: [1, 5], x2: [3, 7], y1: [0, 0], y2: [y2, y2], color, label });
-  const use = () => [tooltip({ mode: 'nearest' as const, text: () => 'tip' })];
+  const use = () => [
+    hoverFocus({ mode: 'nearest' }),
+    tooltip({ mode: 'nearest' as const, text: () => 'tip' }),
+  ];
 
   const one = host();
   plot(one, { ...frame, dim: 0.3, marks: [pair(0.8, RED), flat(0.95)], use: use() });
@@ -3997,7 +4013,11 @@ test('a pointer given at creation on a bar of a fixed-size chart does not skip t
     dim: 0.3,
     marks: [column(0.8)],
     pointer: { x: 3, y: 0.4 },
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' }), animate({ duration: 600 })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      animate({ duration: 600 }),
+    ],
   });
   expect((el.firstElementChild as HTMLElement).innerText).toContain('tip');
   expect(pixel(el, 35, 55)[3]).toBe(0);
@@ -4034,7 +4054,11 @@ test('a pointer at rest on a bar does not cut the bar short when its data change
     ...frame,
     dim: 0.3,
     marks: [column(0.2)],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' }), animate({ duration: 600 })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      animate({ duration: 600 }),
+    ],
   });
   vi.advanceTimersByTime(700);
   hover(el, 30, 85);
@@ -4051,7 +4075,11 @@ test('a tapped bar lets go of its focus without cutting the bar short when its d
     ...frame,
     dim: 0.3,
     marks: [column(0.2)],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' }), animate({ duration: 600 })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      animate({ duration: 600 }),
+    ],
   });
   vi.advanceTimersByTime(700);
   const root = el.firstElementChild as HTMLElement;
@@ -4075,7 +4103,11 @@ test('moving between bars of the focused series does not cut their move short', 
     ...frame,
     dim: 0.3,
     marks: [pair(0.2), other],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' }), animate({ duration: 600 })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      animate({ duration: 600 }),
+    ],
   });
   vi.advanceTimersByTime(700);
   hover(el, 20, 85);
@@ -4145,6 +4177,7 @@ test('the legend lists each labelled group once, makes room above the plot and f
     marks,
     use: [
       legend(),
+      hoverFocus(),
       tooltip({ mode: 'x', title: () => '', value: String }),
       c => ((chart = c), { destroy() {} }),
     ],
@@ -4612,6 +4645,7 @@ test('a pen lifted off the chart leaves no tooltip or legend highlight behind', 
     ],
     use: [
       legend(),
+      hoverFocus(),
       tooltip({ mode: 'x', title: x => `x=${x.toFixed(0)}`, value: y => y.toFixed(1) }),
       c => ((internals = c), { destroy() {} }),
     ],
@@ -4639,6 +4673,7 @@ test('a tap on the plot does not let a pen that came straight onto a legend entr
     ],
     use: [
       legend(),
+      hoverFocus(),
       tooltip({ mode: 'x', title: x => `x=${x.toFixed(0)}`, value: y => y.toFixed(1) }),
       c => ((internals = c), { destroy() {} }),
     ],
@@ -4692,6 +4727,7 @@ test.each(['open', 'closed'] as const)(
       ],
       use: [
         legend({ toggle: false }),
+        hoverFocus({ mode: 'nearest' }),
         tooltip({ mode: 'nearest', text: label => `tip ${label}` }),
         c => ((internals = c), { destroy() {} }),
       ],
@@ -4999,10 +5035,10 @@ test('ticks thin out to fit the axis while the rounded bounds hold still', () =>
   const narrow = scale('nice', [3, 97], { length: 120, horizontal: true });
   const short = scale('nice', [3, 97], { length: 70, horizontal: false });
   expect(wide.ticks).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
-  expect(narrow).toEqual({ lo: 0, hi: 100, ticks: [0, 50, 100] });
+  expect(narrow).toEqual({ lo: 0, hi: 100, ticks: [0, 50, 100], lines: wide.ticks });
   expect(short.ticks).toEqual([0, 50, 100]);
   expect(scale('nice', [0, 5_000_000], { length: 300, horizontal: true }).ticks).toEqual([
-    0, 2_000_000, 4_000_000,
+    0, 2_500_000, 5_000_000,
   ]);
 
   const days = time({ label: '' });
@@ -5018,6 +5054,162 @@ test('ticks thin out to fit the axis while the rounded bounds hold still', () =>
   expect(
     names.scale!(names, () => [0, 1], { length: 200, horizontal: true }).ticks.map(t => t.label),
   ).toEqual(['Monday', 'Thursday']);
+});
+
+test('a short axis labels both its ends in even steps, or even steps from a zero inside it, and its ends hold still', () => {
+  const each = (a: number, b: number, step: number) =>
+    Array.from({ length: Math.round((b - a) / step) + 1 }, (_, i) => +(a + i * step).toFixed(3));
+  const at = (domain: Axis['domain'], of: Span, labels: number) =>
+    scale(domain, of, { length: 22 * labels + 5, horizontal: false });
+  for (const [a, b, lo, hi, step, three, five] of [
+    [0, 3, 0, 3, 0.5, [0, 1.5, 3], [0, 1, 2, 3]],
+    [0, 7, 0, 7, 1, [0, 3, 7], [0, 2, 4, 7]],
+    [0, 12, 0, 12, 2, [0, 6, 12], [0, 4, 8, 12]],
+    [0, 99, 0, 100, 10, [0, 50, 100], [0, 50, 100]],
+    [0, 101, 0, 120, 20, [0, 60, 120], [0, 40, 80, 120]],
+    [0, 140, 0, 140, 20, [0, 60, 140], [0, 40, 80, 140]],
+    [0, 175, 0, 180, 20, [0, 80, 180], [0, 60, 120, 180]],
+    [0, 201, 0, 250, 50, [0, 100, 250], [0, 100, 250]],
+    [0, 990, 0, 1000, 100, [0, 500, 1000], [0, 500, 1000]],
+    [0, 1001, 0, 1200, 200, [0, 600, 1200], [0, 400, 800, 1200]],
+    [0, 0.04, 0, 0.04, 0.005, [0, 0.02, 0.04], [0, 0.01, 0.02, 0.03, 0.04]],
+    [-140, 0, -140, 0, 20, [-140, -80, 0], [-140, -100, -60, 0]],
+    [-40, 60, -40, 60, 10, [-40, 0, 40], [-30, 0, 30, 60]],
+    [-10, 90, -10, 90, 10, [0, 40, 80], [0, 20, 40, 60, 80]],
+    [-20, 90, -20, 100, 20, [0, 40, 80], [0, 40, 80]],
+    [-40, 80, -40, 80, 20, [0, 80], [-40, 0, 40, 80]],
+    [-50, 50, -50, 50, 10, [-50, 0, 50], [-40, -20, 0, 20, 40]],
+    [5, 5, 2.5, 7.5, 0.5, [2.5, 5, 7.5], [2.5, 5, 7.5]],
+    [0, 0, -0.5, 0.5, 0.1, [-0.5, 0, 0.5], [-0.4, -0.2, 0, 0.2, 0.4]],
+  ] as [number, number, number, number, number, number[], number[]][]) {
+    const name = `${a}…${b}`;
+    const lines = each(lo, hi, step);
+    expect(at('nice', [a, b], 3), name).toEqual({ lo, hi, ticks: three, lines });
+    expect(at('nice', [a, b], 5), name).toEqual({ lo, hi, ticks: five, lines });
+    expect(at('nice', [a, b], 12), name).toEqual({ lo, hi, ticks: lines });
+  }
+  const two = (a: number, b: number, labels: number) => at('nice', [a, b], labels).ticks;
+  expect([two(0, 140, 2), two(0, 140, 1), two(0, 140, 0)]).toEqual([[0, 140], [0], [0]]);
+  expect([two(-10, 90, 2), two(-10, 90, 1), two(-50, 50, 2)]).toEqual([[0, 90], [0], [0]]);
+  expect(at([0, 0.1 + 0.2], [0, 1], 3).ticks).toEqual([0, 0.15, 0.3]);
+});
+
+test('an axis with an end off a tick labels every k-th of its grid lines, counted from zero', () => {
+  const each = (a: number, b: number, step: number) =>
+    Array.from({ length: Math.round((b - a) / step) + 1 }, (_, i) => +(a + i * step).toFixed(3));
+  const at = (domain: Axis['domain'], of: Span, labels: number) => {
+    const room = { length: labels && 22 * labels + 5, horizontal: false };
+    const plain = scale(domain, of, room);
+    expect(stepped(domain, of, room, 0)).toEqual(plain);
+    return plain;
+  };
+  for (const [lo, hi, lines, one, two, three, five] of [
+    [0, 170, each(0, 160, 20), [0], [0, 100], [0, 60, 120], [0, 40, 80, 120, 160]],
+    [-5, 165, each(0, 160, 20), [0], [0, 100], [0, 60, 120], [0, 40, 80, 120, 160]],
+    [-35, 95, each(-20, 80, 20), [0], [0, 60], [0, 40, 80], [0, 40, 80]],
+    [-170, 0, each(-160, 0, 20), [0], [-100, 0], [-120, -60, 0], [-160, -120, -80, -40, 0]],
+    [35, 165, each(40, 160, 20), [100], [60, 120], [60, 120], [40, 80, 120, 160]],
+    [-165, -35, each(-160, -40, 20), [-100], [-120, -60], [-120, -60], [-160, -120, -80, -40]],
+    [35, 120, each(40, 120, 10), [70], [60, 120], [60, 90, 120], [40, 60, 80, 100, 120]],
+    [-50, 35, each(-50, 30, 10), [0], [-50, 0], [-30, 0, 30], [-40, -20, 0, 20]],
+    [0.25, 0.95, each(0.3, 0.9, 0.1), [0.5], [0.4, 0.8], [0.4, 0.6, 0.8], [0.4, 0.6, 0.8]],
+  ] as [number, number, number[], number[], number[], number[], number[]][]) {
+    const name = `${lo}…${hi}`;
+    expect(at([lo, hi], [0, 1], 0), name).toEqual({ lo, hi, ticks: one, lines });
+    expect(at([lo, hi], [0, 1], 1), name).toEqual({ lo, hi, ticks: one, lines });
+    expect(at([lo, hi], [0, 1], 2), name).toEqual({ lo, hi, ticks: two, lines });
+    expect(at([lo, hi], [0, 1], 3), name).toEqual({ lo, hi, ticks: three, lines });
+    expect(at([lo, hi], [0, 1], 5), name).toEqual({ lo, hi, ticks: five, lines });
+    expect(at('data', [lo, hi], 5), name).toEqual({ lo, hi, ticks: five, lines });
+    expect(at([lo, hi], [0, 1], 12), name).toEqual({ lo, hi, ticks: lines });
+  }
+  // An end off its tick by no more than float error counts as on it.
+  expect(at([-1e-12, 10], [0, 1], 3).ticks).toEqual([0, 4, 10]);
+  expect(at([0, 'data'], [-5, 175], 5).ticks).toEqual([0, 40, 80, 120, 160]);
+  const off = { lo: 0, hi: 170, ticks: each(0, 160, 20) };
+  expect(scale([0, 170], [0, 1], { length: 93, horizontal: false }, String, () => 20)).toEqual(off);
+  expect(stepped([0, 170], [0, 1], { length: 93, horizontal: false }, 20)).toEqual({
+    ...off,
+    ticks: [0, 60, 120],
+  });
+});
+
+test('a short axis keeps a grid line at every step, zoomed, or hidden where compact keeps the grid', () => {
+  const drawn = (y: Axis, more: Partial<Options> = {}) => {
+    const { el, chart } = windowed({
+      margin: { top: 10, right: 0, bottom: 10, left: 0 },
+      x: bare([0, 10]),
+      y,
+      ...more,
+    });
+    const lines = Array.from({ length: 100 }, (_, i) => i).filter(i => pixel(el, 33, i)[3]! > 0);
+    return { lines, labels: tickValues(el), chart };
+  };
+  const y: Axis = { domain: [0, 1], label: '' };
+  const all = [10, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90];
+  expect(drawn(y)).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
+  expect(drawn(y, { view: { y: [0.2, 0.7] } })).toMatchObject({ lines: all, labels: [0.2, 0.45, 0.7] });
+  const between = all.slice(0, -1).map(at => at + 4);
+  expect(drawn(y, { view: { y: [0.225, 0.725] } })).toMatchObject({
+    lines: between,
+    labels: [0.3, 0.45, 0.6],
+  });
+  expect(drawn(ticked(y, { step: 0 }))).toMatchObject({ lines: all, labels: [0, 0.5, 1] });
+  expect(drawn(ticked(y, { step: 0 }), { view: { y: [0.225, 0.725] } }).lines).toEqual(between);
+  expect(drawn({ ...y, hidden: true })).toMatchObject({ lines: [], labels: [] });
+  expect(drawn({ ...y, hidden: true }, { compact: true })).toMatchObject({ lines: all, labels: [] });
+  expect(drawn({ ...y, hidden: true }, { compact: true, view: { y: [0.2, 0.7] } }).lines).toEqual(all);
+});
+
+test('a short axis labels its end again as its data changes, on y2, beside sharedZero and along x', () => {
+  const to = (a: number, b: number) => [line({ x: [0, 10], y: [a, b], color: RED })];
+  const nice: Axis = { domain: 'nice', label: '' };
+  const margin = { top: 10, right: 0, bottom: 10, left: 0 };
+  const { el, chart, internals } = windowed({
+    height: 120,
+    margin,
+    x: bare([0, 10]),
+    y: nice,
+    marks: to(0, 175),
+  });
+  expect(tickValues(el)).toEqual([0, 60, 120, 180]);
+  chart.update({ marks: to(0, 99) });
+  expect(tickValues(el)).toEqual([0, 50, 100]);
+  chart.update({ marks: to(-40, 60) });
+  expect(tickValues(el)).toEqual([-30, 0, 30, 60]);
+  chart.update({ height: 800 });
+  expect(internals.view().y).toEqual([-40, 60]);
+  expect(tickValues(el)).toHaveLength(11);
+
+  const none = bare([0, 1]);
+  const right = windowed({
+    height: 120,
+    margin,
+    x: bare([0, 10]),
+    y: none,
+    y2: nice,
+    marks: [line({ x: [0, 10], y: [0, 175], color: RED, yAxis: 'y2' })],
+  });
+  expect(tickValues(right.el)).toEqual([0, 60, 120, 180]);
+
+  const aligned = windowed({
+    height: 120,
+    margin,
+    x: bare([0, 10]),
+    y: nice,
+    y2: { ...nice, align: sharedZero },
+    marks: [...to(-40, 60), line({ x: [0, 10], y: [0, 100], color: BLUE, yAxis: 'y2' })],
+  });
+  expect(aligned.internals.yPx(0)).toBeCloseTo(aligned.internals.yPx(0, 'y2'));
+  expect(tickValues(aligned.el)).toEqual([-30, 0, 30, 60, -40, 0, 40, 80]);
+
+  const x = windowed({
+    x: nice,
+    y: none,
+    width: 160,
+    marks: [dots({ x: [0, 175], y: [0.5, 0.5], r: [2, 2], color: RED })],
+  });
+  expect(tickValues(x.el)).toEqual([0, 60, 120, 180]);
 });
 
 test('a chart ticks its axes again when it is resized', () => {
@@ -5066,6 +5258,35 @@ test('a horizontal bar reports its value end, and the tooltip is told the row', 
   });
   expect(hover(el, 20, 25).innerText).toContain('x 8 y 0.75 row 1');
   expect(hover(el, 20, 75).innerText).toContain('x 4 y 0.25 row 0');
+});
+
+test.each([
+  ['canvas', 0],
+  ['WebGL', 1],
+])('a bar from a single x and a single y reports the middle of its x and its whole y on the %s', (_, gl) => {
+  const col = (...v: number[]) => (gl ? padded(...v) : v);
+  const report = (o: object) => {
+    const { el, internals } = windowed({
+      y: { domain: [-1, 1], label: '' },
+      marks: [bar({ x: col(8, 4, 2), y: col(-0.4, 0.9, 0), color: RED, ...o } as BarOptions)],
+      use: [tooltip({ mode: 'nearest', text: (_, x, y, row) => `x ${x} y ${y} row ${row}` })],
+    });
+    const row = (i: number) => internals.row(internals.marks()[0]!, i);
+    return [hover(el, 20, 30).innerText, hover(el, 60, 60).innerText, row(0), row(1), row(2)];
+  };
+  const [tall, sunk] = [
+    { x: 2, y: 0.9, row: 1 },
+    { x: 4, y: -0.4, row: 0 },
+  ];
+  for (const o of [{}, { horizontal: false }, { stack: undefined, dodge: undefined }])
+    expect(report(o)).toEqual([
+      expect.stringContaining('x 2 y 0.9 row 1'),
+      expect.stringContaining('x 4 y -0.4 row 0'),
+      expect.objectContaining(sunk),
+      expect.objectContaining(tall),
+      null,
+    ]);
+  expect(report({ horizontal: true })[3]).toMatchObject({ x: 4, y: 0.45, row: 1 });
 });
 
 test('the chart is an image with a label that follows updates, and its tick labels are hidden from readers', () => {
@@ -5296,7 +5517,11 @@ test('an automatic x domain makes room for whole boxes, and hovering one dims th
     dim: 0.2,
     x: { domain: 'data', label: '' },
     marks: [box({ x: [1, 2], ...five(0.55), color: RED, width: 0.6 })],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' }), c => ((chart = c), { destroy() {} })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      c => ((chart = c), { destroy() {} }),
+    ],
   });
   expect(chart.xPx(0.7)).toBeCloseTo(0);
   expect(chart.xPx(2.3)).toBeCloseTo(300);
@@ -5328,7 +5553,7 @@ test('two boxes at the same x are told apart on hover', () => {
         width: 4,
       }),
     ],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   hover(el, 60, 22);
   expect(pixel(el, 40, 25)[3]).toBeGreaterThan(200);
@@ -5371,6 +5596,7 @@ test('a heatmap colours each cell by its value, leaves a missing one empty and a
   const auto = { domain: 'data' as const, label: '' };
   plot(el, {
     ...frame,
+    grid: false,
     x: auto,
     y: auto,
     marks: [
@@ -5526,7 +5752,7 @@ test('hovering a heatmap cell dims the others, and colours span even the widest 
     x: auto,
     y: auto,
     marks: [heatmap({ values: [1, 1], columns: 2, color: sequential({ stops: ['#ff0000', '#ff0000'] }) })],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   hover(el, 25, 55);
   expect(pixel(el, 25, 55)).toEqual([255, 0, 0, 255]);
@@ -5799,6 +6025,61 @@ test.each(['none', 'scale(0.5)'])(
     }
   },
 );
+
+test.each([
+  ['beside the point', 50, 30, 20, 10, 62, 42],
+  ['exactly at both middles', 100, 50, 20, 10, 112, 62],
+  ['just past both middles', 100.5, 50.5, 20, 10, 68.5, 28.5],
+  ['at the left edge', 0, 30, 20, 10, 12, 42],
+  ['at the right edge', 200, 30, 20, 10, 168, 42],
+  ['at the top edge', 50, 0, 20, 10, 62, 12],
+  ['at the bottom edge', 50, 100, 20, 10, 62, 78],
+  ['in the top left corner', 0, 0, 20, 10, 12, 12],
+  ['in the top right corner', 200, 0, 20, 10, 168, 12],
+  ['in the bottom left corner', 0, 100, 20, 10, 12, 78],
+  ['in the bottom right corner', 200, 100, 20, 10, 168, 78],
+  ['past the top left', -40, -40, 20, 10, 0, 0],
+  ['past the bottom right', 240, 140, 20, 10, 180, 90],
+  ['too long to fit on its own side, right of the point', 90, 30, 120, 10, 80, 42],
+  ['too long to fit on its own side, left of the point', 110, 30, 120, 10, 0, 42],
+  ['as large as the bounds', 50, 70, 200, 100, 0, 0],
+  ['wider than the bounds', 150, 30, 300, 10, 0, 42],
+  ['higher than the bounds', 50, 70, 20, 150, 62, 0],
+  ['larger both ways', 50, 30, 300, 150, 0, 0],
+  ['of a fractional size', 180.25, 80.5, 33.3, 17.7, 134.95, 50.8],
+  ['of no size', 50, 30, 0, 0, 62, 42],
+])('place() of a box %s', (_, px, py, w, h, left, top) => {
+  const at = place(px, py, w, h, { width: 200, height: 100 });
+  expect(at).toEqual({ left: expect.closeTo(left, 9), top: expect.closeTo(top, 9) });
+});
+
+test('place() in bounds of no size puts the box at 0', () => {
+  expect(place(0, 0, 20, 10, { width: 0, height: 0 })).toEqual({ left: 0, top: 0 });
+});
+
+test('the built-in tooltip stands where place() puts a box of its size', () => {
+  const el = host();
+  const layouts: Layout[] = [];
+  const at = [0.1, 2, 5, 5.5, 9.9];
+  const ys = [0.95, 0.6, 0.5, 0.4, 0.05];
+  plot(el, {
+    ...frame,
+    width: 200,
+    marks: [dots({ x: at, y: ys, r: at.map(() => 3), color: RED, label: 'A' })],
+    use: [
+      tooltip({ mode: 'nearest', text: (_, x) => `tip at ${x}` }),
+      onLayoutOf(layout => layouts.push(layout)),
+    ],
+  });
+  for (const [i, x] of at.entries()) {
+    const [px, py] = [x * 20, (1 - ys[i]!) * 100];
+    const box = hover(el, px, py).getBoundingClientRect();
+    const tip = tipRow(el, `tip at ${x}`)!.parentElement!.getBoundingClientRect();
+    const { left, top } = place(px, py, tip.width, tip.height, layouts.at(-1)!);
+    expect(tip.left - box.left).toBeCloseTo(left, 1);
+    expect(tip.top - box.top).toBeCloseTo(top, 1);
+  }
+});
 
 test('a tooltip with text wider than the chart wraps inside it at either edge, even under nowrap', () => {
   const el = host();
@@ -7066,7 +7347,11 @@ test('a funnel narrows stage by stage, names its stages and answers for the one 
         text: true,
       }),
     ],
-    use: [tooltip({ mode: 'nearest', text: label => `tip ${label}` }), c => ((chart = c), { destroy() {} })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: label => `tip ${label}` }),
+      c => ((chart = c), { destroy() {} }),
+    ],
   });
   expect(pixel(el, 10, 5)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 290, 5)).toEqual([255, 0, 0, 255]);
@@ -7110,6 +7395,7 @@ test('a sankey lays nodes out in columns, joins them with ribbons as wide as the
     dim: 0.2,
     marks: [sankey({ ...flows, colors: [RED, BLUE, GREEN, BLUE] })],
     use: [
+      hoverFocus({ mode: 'nearest' }),
       tooltip({ mode: 'nearest', text: (_, x, y, row) => `row ${row}` }),
       c => ((chart = c), { destroy() {} }),
     ],
@@ -7432,6 +7718,7 @@ test('a radar keeps its grid while a series is dimmed, and moves every series wh
     dim: 0.2,
     marks: radar({ axes, max: 1, series: [a, b] }),
     use: [
+      hoverFocus({ mode: 'nearest' }),
       tooltip({ mode: 'nearest', text: (label, _x, _y, row) => `${label} ${row}` }),
       c => ((chart = c), { destroy() {} }),
     ],
@@ -7459,6 +7746,7 @@ test('radial bars bend each value round its own ring and leave the last quarter 
     dim: 0.2,
     marks: [radialBars({ values: [1, 0.5], max: 1, colors: [RED, BLUE], labels: ['x', 'y'] })],
     use: [
+      hoverFocus({ mode: 'nearest' }),
       tooltip({ mode: 'nearest', text: (label, _x, _y, row) => `${label} ${row}` }),
       c => ((chart = c), { destroy() {} }),
     ],
@@ -7539,6 +7827,7 @@ test('a backdrop that could go on WebGL stays on the canvas and is not dimmed', 
   let chart!: Internals;
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.2,
     marks: [
       { ...pile(30_000), backdrop: true },
@@ -7653,7 +7942,7 @@ test('a treemap packs leaves inside their parents, by value, and is hit where it
     ...blank,
     dim: 0.2,
     marks: [treemap({ ...twigs, colors: [RED, BLUE] })],
-    use: [rowOf, c => ((chart = c), { destroy() {} })],
+    use: [hoverFocus({ mode: 'nearest' }), rowOf, c => ((chart = c), { destroy() {} })],
   });
   // A's own 99 is ignored, so A and B are halves: A above with a pixel round its two leaves,
   // which meet at x = 50, and B below from y = 50. Every leaf loses half a pixel all round.
@@ -7715,7 +8004,7 @@ test('a sunburst rings children round their parents, and is hit where it is pain
     height: 200,
     dim: 0.2,
     marks: [sunburst({ ...twigs, colors: [RED, BLUE] })],
-    use: [rowOf, c => ((chart = c), { destroy() {} })],
+    use: [hoverFocus({ mode: 'nearest' }), rowOf, c => ((chart = c), { destroy() {} })],
   });
   // Two rings of 50 px. A is the right half of the inner one and B the left; a1 and a2 are the
   // upper and lower right quarters of the outer one, and nothing is outside B.
@@ -8831,7 +9120,10 @@ test('a mark with more shapes than pixels fills a bounded number and still names
       width: 100,
       height: 100,
       dim: 0.2,
-      use: [tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` })],
+      use: [
+        hoverFocus({ mode: 'nearest' }),
+        tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` }),
+      ],
     } as Options);
     expect(fills.mock.calls.length, name).toBeLessThan(1000);
     const before = pixel(el, fx, fy)[3]!;
@@ -8860,7 +9152,10 @@ test('a sankey of thousands of links is drawn by WebGL as it is on the canvas, a
         colors: [RED, BLUE],
       }),
     ],
-    use: [tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` }),
+    ],
   });
   expect(pixel(el, 50, 25)).toEqual([0, 0, 0, 0]);
   const [red, green, blue, strength] = pixel(el, 50, 75, 1);
@@ -8889,7 +9184,10 @@ test('bars are drawn by WebGL from 10,000 of them, dim round the one pointed at,
     ...frame,
     dim: 0.2,
     marks: [bars],
-    use: [tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` })],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` }),
+    ],
   });
   expect(pixel(el, 30, 75)).toEqual([0, 0, 0, 0]);
   expect(pixel(el, 30, 75, 1)).toEqual([0, 0, 255, 255]);
@@ -8958,7 +9256,7 @@ test('bars too many for the pixels dim as one shape on WebGL, and are cut at the
       }),
       errorBars({ y: padded(0.5), x1: padded(2), x2: padded(8), color: RED, width: 2 }),
     ],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   expect(pixel(el, 50, 30, 1)).toEqual([0, 0, 255, 255]);
   expect(pixel(el, 50, 50, 1)).toEqual(RED_PIXEL);
@@ -11754,7 +12052,7 @@ test('hiding a series re-fits a nice domain to what is shown, unless the axis fi
   const make = (y: Axis) => {
     let internals!: Internals;
     const el = host();
-    plot(el, { ...frame, y, marks, use: [grab(c => (internals = c))] });
+    plot(el, { ...frame, grid: false, y, marks, use: [grab(c => (internals = c))] });
     return { el, internals };
   };
   const nice = make({ domain: 'nice', label: '' });
@@ -11860,7 +12158,11 @@ test('hiding the focused series lights the rest, and one series left picks out i
       bar({ x1: [1, 5], x2: [3, 7], y1: [0, 0], y2: [0.8, 0.8], color: RED, label: 'a' }),
       bar({ x1: [8], x2: [10], y1: [0], y2: [0.8], color: RED, label: 'b' }),
     ],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' }), grab(c => (chart = c))],
+    use: [
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+      grab(c => (chart = c)),
+    ],
   });
   chart.hide(['b']);
   hover(two, 20, 55);
@@ -12235,7 +12537,8 @@ const twoLines = () => [
   line({ x: [0, 10], y: [0.25, 0.25], color: RED, width: 4, label: 'aa', group: 'aa' }),
   line({ x: [0, 10], y: [0.75, 0.75], color: RED, width: 4, label: 'bb', group: 'bb' }),
 ];
-const xTip = () => tooltip({ mode: 'x', title: x => `x=${x.toFixed(0)}`, value: y => y.toFixed(2) });
+const X_TIP: TooltipOptions = { mode: 'x', title: x => `x=${x.toFixed(0)}`, value: y => y.toFixed(2) };
+const xTip = () => tooltip(X_TIP);
 const leave = (el: HTMLElement) =>
   el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
 
@@ -12275,7 +12578,7 @@ test('update({ pointer }) shows the x tooltip there, focusing a series only with
     ...frame,
     dim: 0.3,
     marks: twoLines(),
-    use: [xTip(), grab(c => (internals = c))],
+    use: [hoverOf(X_TIP), grab(c => (internals = c))],
   });
   const root = el.firstElementChild as HTMLElement;
   const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
@@ -12343,7 +12646,11 @@ test('two charts that pass each other their pointer both show it, and each callb
       plot(el, {
         ...frame,
         marks: twoLines(),
-        use: [onPointerChangeOf(p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p }))), xTip()],
+        use: [
+          onPointerChangeOf(p => (calls[i]!(p), charts[1 - i]!.update({ pointer: p }))),
+          xTip(),
+          crosshair(),
+        ],
       }),
     );
   }
@@ -12362,7 +12669,12 @@ test('two charts that pass each other their pointer both show it, and each callb
 test('a chart passed a pointer whose y is outside its y range still shows the crosshair at its x, with no series focused', () => {
   const [a, b] = [host(), host()];
   let internals!: Internals;
-  const other = plot(b, { ...frame, dim: 0.3, marks: twoLines(), use: [xTip(), grab(c => (internals = c))] });
+  const other = plot(b, {
+    ...frame,
+    dim: 0.3,
+    marks: twoLines(),
+    use: [hoverOf(X_TIP), grab(c => (internals = c))],
+  });
   plot(a, {
     ...frame,
     y: { domain: [0, 1000], label: '' },
@@ -12383,7 +12695,7 @@ test("the app's pointer moved after the mouse went onto a legend entry leaves th
     ...frame,
     dim: 0.3,
     marks: twoLines(),
-    use: [legend(), xTip(), grab(c => (internals = c))],
+    use: [legend(), hoverFocus(), xTip(), grab(c => (internals = c))],
   });
   chart.update({ pointer: { x: 3 } });
   const b = entriesOf(el)[1]!;
@@ -12395,7 +12707,11 @@ test("the app's pointer moved after the mouse went onto a legend entry leaves th
 
 test("a finger lifted from a legend entry that does not toggle shows the app's pointer again", () => {
   const el = host();
-  const chart = plot(el, { ...frame, marks: twoLines(), use: [legend({ toggle: false }), xTip()] });
+  const chart = plot(el, {
+    ...frame,
+    marks: twoLines(),
+    use: [legend({ toggle: false }), xTip(), crosshair()],
+  });
   const root = el.firstElementChild as HTMLElement;
   chart.update({ pointer: { x: 3 } });
   touch(entriesOf(el)[0]!);
@@ -12521,6 +12837,7 @@ const pinned = (tip: 'nearest' | 'x', options: Partial<Options> = {}, before: Fe
     ...options,
     use: [
       ...before,
+      hoverFocus({ mode: tip }),
       tip === 'x' ? xTip() : tooltip({ mode: 'nearest', text: (label, x) => `${label} at ${x}` }),
       grab(c => (internals = c)),
       ...(options.use ?? []),
@@ -12833,7 +13150,11 @@ test('a hovered mark focuses over a selection, leaving shows it again, and updat
     selected: [{ id: 'a', rows: [2] }],
     onViewChange,
     onHiddenChange,
-    use: [onPointerChangeOf(onPointerChange), tooltip({ mode: 'nearest', text: label => label })],
+    use: [
+      onPointerChangeOf(onPointerChange),
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: label => label }),
+    ],
   });
   const alphas = () => [5, 45, 65, 85].map(x => pixel(el, x, 75)[3]! > 200);
   hover(el, 65, 75);
@@ -12854,7 +13175,7 @@ test('at the default dim a hovered bar hides the outline of a selected one until
   const { el } = windowed({
     marks: twoBars(),
     selected: [{ id: 'a', rows: [2] }],
-    use: [tooltip({ mode: 'nearest', text: label => label })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: label => label })],
   });
   expect(pixel(el, 40, 75)).toEqual(INK);
   hover(el, 65, 75);
@@ -13364,6 +13685,7 @@ test('the same columns dodged or stacked with horizontal draw the upright bars t
         } as BarOptions);
       plot(el, {
         ...frame,
+        grid: false,
         x: horizontal ? value : band,
         y: horizontal ? band : value,
         marks: [series(a, RED), series(b, BLUE)],
@@ -13526,6 +13848,7 @@ test('10,000 stacked bars in a dodge on WebGL have the canvas geometry, with neg
       const value: Axis = { domain: [-1, 1], label: '' };
       plot(el, {
         ...frame,
+        grid: false,
         x: horizontal ? value : band,
         y: horizontal ? band : value,
         marks: [
@@ -13777,7 +14100,7 @@ test('a zone with text is no series: no legend entry, no part in hover, and its 
       zone({ y1: 0.9, y2: 1, color: BLUE, alpha: 1, text: 'target' }),
       bar({ x1: [1, 5], x2: [3, 7], y1: [0, 0], y2: [0.8, 0.8], color: RED, label: 'a' }),
     ],
-    use: [legend(), tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [legend(), hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   expect(entriesOf(el).map(s => s.textContent)).toEqual(['a']);
   expect(labelsOf(el).map(d => d.textContent)).toContain('target');
@@ -14516,7 +14839,7 @@ test("a custom mark's sample on a linear axis shows its own value", () => {
 
 test('a pointer given at creation shows its tooltip on a chart of fixed size, before any update', () => {
   const el = host();
-  plot(el, { ...frame, marks: twoLines(), pointer: { x: 3 }, use: [xTip()] });
+  plot(el, { ...frame, marks: twoLines(), pointer: { x: 3 }, use: [xTip(), crosshair()] });
   expect((el.firstElementChild as HTMLElement).innerText).toContain('x=3');
   expect(crossOf(el).style.display).toBe('');
 });
@@ -14861,7 +15184,7 @@ test('a candle is a body from open to close on a wick from low to high, in the r
     ...frame,
     dim: 0.2,
     marks: [candles()],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   hover(dimmed, 30, 25);
   expect(pixel(dimmed, 25, 60)).toEqual(GREEN_PIXEL);
@@ -14908,7 +15231,7 @@ test('10,000 candles are drawn by WebGL as on the canvas, and the one pointed at
     ...frame,
     dim: 0.2,
     marks: [candles(padded)],
-    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'tip' })],
   });
   expect(pixel(el, 25, 60, 1)).toEqual(GREEN_PIXEL);
   expect(pixel(el, 30, 25, 1)).toEqual(GREEN_PIXEL);
@@ -14926,6 +15249,7 @@ test('a candle with a number missing draws nothing and answers no pointer', () =
   const onClick = vi.fn();
   plot(el, {
     ...frame,
+    grid: false,
     marks: [
       candlestick({
         x: [3, 7],
@@ -15328,6 +15652,7 @@ test('bars or areas stacked under one name on the two y axes are two stacks, and
   const bars = host();
   plot(bars, {
     ...frame,
+    grid: false,
     y2: one,
     marks: [
       bar({ x: [5], y: [0.5], stack: 's', color: RED }),
@@ -15341,7 +15666,12 @@ test('bars or areas stacked under one name on the two y axes are two stacks, and
   const areas = host();
   const level = (y: number, color: string, more: object = {}) =>
     area({ x: [0, 10], y: [y, y], stack: 's', color, alpha: 1, ...more });
-  plot(areas, { ...frame, y2: one, marks: [level(0.5, RED), level(0.25, BLUE, { yAxis: 'y2' })] });
+  plot(areas, {
+    ...frame,
+    grid: false,
+    y2: one,
+    marks: [level(0.5, RED), level(0.25, BLUE, { yAxis: 'y2' })],
+  });
   expect(pixel(areas, 50, 90)).toEqual(BLUE_PIXEL);
   expect(pixel(areas, 50, 60)).toEqual(RED_PIXEL);
   expect(pixel(areas, 50, 40)[3]).toBe(0);
@@ -16741,7 +17071,7 @@ test.each([false, true])(
       {
         dim: 0.3,
         marks: [under, over, near],
-        use: after ? [tip, onHoverOf(onHover)] : [onHoverOf(onHover), tip],
+        use: after ? [hoverFocus(), tip, onHoverOf(onHover)] : [onHoverOf(onHover), hoverFocus(), tip],
       },
       { hover: false },
     );
@@ -17064,7 +17394,11 @@ test.each([true, false])(
   'an overlay child that stops its moves keeps none from the chart (legend first: %s)',
   first => {
     const onPointerChange = vi.fn();
-    const use = [legend(), tooltip({ mode: 'nearest', text: (_, x) => `tip ${x}` })];
+    const use = [
+      legend(),
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: (_, x) => `tip ${x}` }),
+    ];
     const { el, child, internals, reports } = overlaid('auto', {
       margin: { top: 10, right: 10, bottom: 10, left: 10 },
       height: 140,
@@ -17916,12 +18250,13 @@ test('with an x tooltip a dot under the pointer is focused, and one 20 px away i
   const el = host();
   plot(el, {
     ...frame,
+    grid: false,
     dim: 0.3,
     marks: [
       dots({ x: [3], y: [0.5], r: [20], color: BLUE, label: 'Dot' }),
       line({ x: [0, 10], y: [0.9, 0.9], color: RED, label: 'Line' }),
     ],
-    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: String })],
   });
   const line0 = pixel(el, 80, 10);
   hover(el, 45, 50);
@@ -18066,7 +18401,7 @@ test('a cap over a bar leaves the bar focused by an x-mode tooltip', () => {
       line({ x: [0, 10], y: [0.05, 0.05], color: RED, width: 4, label: 'l', group: 'l' }),
       errorBars({ x: [2], y1: [0.5], y2: [0.7], color: GREEN, group: 'e' }),
     ],
-    use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
+    use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: String })],
   });
   hover(el, 20, 30);
   expect(pixel(el, 15, 50)).toEqual([0, 0, 255, 255]);
@@ -18388,7 +18723,7 @@ const keyedChart = (options: Partial<Options> = {}) => {
     ...frame,
     dim: 0.3,
     marks: keyedLines(),
-    use: [onHoverOf(onHover), tooltip(xText), a11y(xText), grab(c => (internals = c))],
+    use: [onHoverOf(onHover), hoverOf(xText), a11y(xText), grab(c => (internals = c))],
     ...options,
   });
   const strength = () => [pixel(el, 50, internals.yPx(0.25))[3], pixel(el, 50, internals.yPx(0.75))[3]];
@@ -18964,7 +19299,7 @@ const inky = (p: number[]) => p[3]! > 0 && p[0]! + p[1]! + p[2]! < 600;
 
 test('toBlob resolves a PNG of the chart at its CSS size times scale, the line in its colour, on the theme surface', async () => {
   const el = host();
-  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  const chart = plot(el, { ...frame, grid: false, marks: [flat(0.5)] });
   const blob = await toBlob(chart, { scale: 2 });
   expect(blob.type).toBe('image/png');
   const png = await decode(blob);
@@ -19293,12 +19628,12 @@ test('toBlob draws a WebGL glyph and the glyph of its legend swatch', async () =
 
 test('background fills what nothing draws on, the theme surface by default, and a dark theme exports dark', async () => {
   const el = host();
-  const chart = plot(el, { ...frame, marks: [flat(0.5)] });
+  const chart = plot(el, { ...frame, grid: false, marks: [flat(0.5)] });
   expect((await decode(await toBlob(chart, { scale: 1 }))).at(50, 10)).toEqual(WHITE);
   expect((await decode(await toBlob(chart, { scale: 1, background: '#00ff00' }))).at(50, 10)).toEqual([
     0, 255, 0, 255,
   ]);
-  const night = plot(host(), { ...frame, theme: dark, marks: [flat(0.5)] });
+  const night = plot(host(), { ...frame, grid: false, theme: dark, marks: [flat(0.5)] });
   expect((await decode(await toBlob(night, { scale: 1 }))).at(50, 10)).toEqual([26, 26, 26, 255]);
 });
 
@@ -19425,12 +19760,13 @@ test('the tooltip, the crosshair, the a11y ring, an open table and the overlay c
     ...frame,
     width: 200,
     marks: [line({ x: [0, 10], y: [0.2, 0.8], color: RED, width: 2, label: 'a' })],
-    use: [tooltip(text), a11y(text), table(text)],
+    use: [hoverOf(text), a11y(text), table(text)],
   });
   const before = (await decode(await toBlob(chart, { scale: 1 }))).all;
 
   hover(el, 100, 50);
   expect(tipOf(el)()).toBe(true);
+  expect(crossOf(el).style.display).toBe('');
   expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
 
   const group = groupOf(el);
@@ -21051,6 +21387,7 @@ test('on a reversed value axis a bar labels and rounds the end its value reaches
         const values: Axis = { domain: reversed ? [10, -10] : [-10, 10], label: '' };
         plot(el, {
           ...frame,
+          grid: false,
           ...(lying ? { x: values } : { y: values }),
           marks: [
             bar({
@@ -22000,9 +22337,11 @@ test.each([
     let chart!: Internals;
     plot(el, {
       ...frame,
+      grid: false,
       dim: 0.2,
       marks: [bar({ x1: column(1, 4, 7), x2: column(3, 6, 9), y: column(1, 1, 1), color: RED, colors })],
       use: [
+        hoverFocus({ mode: 'nearest' }),
         tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `row ${row}` }),
         c => ((chart = c), { destroy() {} }),
       ],
@@ -22214,7 +22553,11 @@ test('bars of 140,000 alternating colours on a 16-bit depth buffer keep every ro
       label: 'a',
     }),
   ];
-  const { el } = windowed({ marks, dim: 0.2, use: [tooltip({ mode: 'nearest', text: () => '' })] });
+  const { el } = windowed({
+    marks,
+    dim: 0.2,
+    use: [hoverFocus({ mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => '' })],
+  });
   expect([pixel(el, 15, 50, 1), pixel(el, 25, 50, 1), pixel(el, 70, 50, 1)]).toEqual([
     RED_PIXEL,
     BLUE_PIXEL,
@@ -22755,7 +23098,7 @@ test('an update of selected or of dim alone is painted at once, as is what a sel
   expect(dimmed.alpha(0.55)).toBe(153);
 
   const tip = tooltip({ mode: 'nearest', text: label => label });
-  const picked = eased({ marks: twoBars() }, [tip]);
+  const picked = eased({ marks: twoBars() }, [hoverFocus({ mode: 'nearest' }), tip]);
   const alphas = () => [5, 45, 65, 85].map(x => pixel(picked.el, x, 75)[3]! > 200);
   picked.chart.update({ selected: [{ id: 'a', rows: [2] }] });
   expect(alphas()).toEqual([false, true, false, false]);
@@ -22953,7 +23296,7 @@ test('a bar update mid-ease moves its bars at the settled dim, and whenSettled w
     bar({ x1: [1], x2: [3], y1: [0], y2: [0.4], color: RED, label: 'A' }),
     bar({ x1: [6], x2: [8], y1: [0], y2: [top], color: BLUE, label: 'B' }),
   ];
-  const { chart, internals, alpha } = eased({ marks: pair(0.4) });
+  const { chart, internals, alpha } = eased({ grid: false, marks: pair(0.4) });
   internals.focus('A');
   vi.advanceTimersByTime(60);
   expect(partway(alpha(0.2, 70))).toBe(true);
@@ -23283,7 +23626,11 @@ test('a capped bar shared by two WebGL plots of different widths repaints the fi
     ...frame,
     dim: 0.2,
     marks: [shared],
-    use: [onHoverOf(onHover), tooltip({ mode: 'nearest', text: () => 'tip' })],
+    use: [
+      onHoverOf(onHover),
+      hoverFocus({ mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: () => 'tip' }),
+    ],
   });
   plot(wide, { ...frame, width: 200, marks: [shared] });
   expect(runOf(wide, 50, 1, bluish)).toEqual([40, 60]);
@@ -23647,6 +23994,212 @@ test('ticked(): an equal copy of the list sends nothing, and a new list redraws 
   expect(textOf(el, '2')).toBeUndefined();
 });
 
+/** ticked(axis, by) resolved alone on a vertical axis of so many pixels, or with no room. */
+const counted = (by: object, domain: Axis['domain'], of: Span, length?: number) => {
+  const a: Axis = ticked({ domain, label: '' }, by as { integer: boolean });
+  const { lo, hi, ticks, lines } = a.scale!(a, () => of, length ? { length, horizontal: false } : undefined);
+  return { ends: [lo, hi], ticks: ticks.map(t => t.value), lines: lines?.map(t => t.value) };
+};
+const multiples = (lo: number, hi: number, by: number) =>
+  Array.from({ length: Math.round((hi - lo) / by) + 1 }, (_, i) => lo + i * by);
+
+test('ticked() with integer takes no step under 1 and thins as a plain axis does, its end labelled and its grid lines kept', () => {
+  const by = { integer: true };
+  for (const length of [160, 400, undefined])
+    expect(counted(by, 'nice', [0, 3], length)).toEqual({ ends: [0, 3], ticks: [0, 1, 2, 3] });
+  expect(counted(by, 'nice', [0, 175], 130)).toEqual({
+    ends: [0, 180],
+    ticks: [0, 60, 120, 180],
+    lines: multiples(0, 180, 20),
+  });
+  expect(counted(by, 'nice', [0, 175], 400)).toEqual({ ends: [0, 180], ticks: multiples(0, 180, 20) });
+  expect(counted(by, 'nice', [0, 7], 90)).toEqual({
+    ends: [0, 7],
+    ticks: [0, 2, 4, 7],
+    lines: multiples(0, 7, 1),
+  });
+  expect(counted(by, 'nice', [-2.5, 0.5], 400)).toEqual({ ends: [-3, 1], ticks: [-3, -2, -1, 0, 1] });
+  expect(counted(by, 'nice', [0, 0], 400)).toEqual({ ends: [-1, 1], ticks: [-1, 0, 1] });
+  expect(counted(by, [2.2, 2.8], [0, 1], 400)).toEqual({ ends: [2.2, 2.8], ticks: [] });
+  expect(counted(by, [0, 0.5], [0, 1], 400)).toEqual({ ends: [0, 0.5], ticks: [0] });
+  expect(counted({ integer: false }, 'nice', [0, 3], 400).ticks).toEqual(multiples(0, 3, 0.5));
+  for (const maxTicks of [undefined, 2])
+    expect(counted({ integer: true, maxTicks }, 'nice', [0, Number.MIN_VALUE], 400)).toEqual({
+      ends: [0, 1],
+      ticks: [0, 1],
+    });
+  expect(counted({ integer: true, step: 1.5 }, 'nice', [0, 5], 400).ticks).toEqual([0, 2, 4, 6]);
+  expect(counted({ integer: true, step: 0.2 }, 'nice', [0, 3], 400).ticks).toEqual([0, 1, 2, 3]);
+});
+
+test('ticked() with maxTicks moves a nice end to the finest step that gives no more ticks, at any size', () => {
+  const at = (n: number, domain: Axis['domain'], of: Span, length?: number) =>
+    counted({ maxTicks: n }, domain, of, length);
+  for (const length of [130, 400, undefined]) {
+    expect(at(5, 'nice', [0, 175], length)).toEqual({ ends: [0, 200], ticks: multiples(0, 200, 50) });
+    expect(at(5, 'nice', [40, 240], length)).toEqual({ ends: [0, 300], ticks: multiples(0, 300, 100) });
+  }
+  expect(at(5, 'nice', [0, 175], 70)).toEqual({
+    ends: [0, 200],
+    ticks: [0, 100, 200],
+    lines: multiples(0, 200, 50),
+  });
+  expect(at(4, 'nice', [-175, 0], 400)).toEqual({ ends: [-200, 0], ticks: [-200, -100, 0] });
+  expect(at(5, 'nice', [0, 0], 400)).toEqual({ ends: [-0.5, 0.5], ticks: [-0.5, 0, 0.5] });
+  expect(at(5, [0.5, 5.6], [0, 1], 400)).toEqual({ ends: [0.5, 5.6], ticks: [1, 2, 3, 4, 5] });
+  expect(at(5, [0, 'nice'], [3, 175], 400).ends).toEqual([0, 200]);
+  expect(at(5, 'data', [3, 175], 400)).toEqual({ ends: [3, 175], ticks: [50, 100, 150] });
+  for (const of of [
+    [-1, 1],
+    [-0.3, 1],
+  ] as Span[])
+    expect(at(2, 'nice', of, 400)).toEqual({ ends: [-1, 1], ticks: [-1, 0, 1] });
+  expect(at(2, 'nice', [-3, 1], 400).ticks).toEqual([-5, 0, 5]);
+  expect(at(2, 'nice', [100, 101], 400).ticks).toEqual([100, 101]);
+  expect(counted({ maxTicks: 5, integer: true }, 'nice', [0, 1], 400).ticks).toEqual([0, 1]);
+  expect(counted({ maxTicks: 5, integer: true }, 'nice', [0, 175], 400).ticks).toEqual(multiples(0, 200, 50));
+  expect(counted({ maxTicks: 5, step: 3 }, 'nice', [0, 20], 400).ticks).toEqual([0, 6, 12, 18, 24]);
+  expect(counted({ maxTicks: 9, step: 3 }, 'nice', [0, 20], 400).ticks).toEqual(multiples(0, 21, 3));
+});
+
+test('ticked() with maxTicks never passes it, whatever the data, but by one at 2 across zero, and ends where it has no finite step', () => {
+  for (const n of [2, 3, 4, 5, 7, 12, 1000])
+    for (const lo of [-1e9, -240, -1, -0.07, 0, 0.1 + 0.2, 40, 1e6])
+      for (const span of [1e-3, 0.3, 1, 7, 99, 175, 1e5, 3e8]) {
+        const { ticks, ends } = counted({ maxTicks: n }, 'nice', [lo, lo + span]);
+        const across = n === 2 && ends[0]! < 0 && ends[1]! > 0;
+        const name = `${n}: ${lo} + ${span}`;
+        expect(ticks.length, name).toBeLessThanOrEqual(across ? 3 : n);
+        expect([ticks[0], ticks.at(-1)], name).toEqual(ends);
+      }
+  for (const by of [{ maxTicks: 2 }, { maxTicks: 5 }, { integer: true }])
+    for (const of of [
+      [-Number.MAX_VALUE, Number.MAX_VALUE],
+      [0, Number.MAX_VALUE],
+      [0, 5e-324],
+      [1e17, 1e17 + 64],
+    ] as Span[]) {
+      const { ends } = counted(by, 'nice', of);
+      expect(ends[0]).toBeLessThanOrEqual(of[0]);
+      // scale() itself gives infinite ends where the span is past the largest number.
+      if (Number.isFinite(of[1] - of[0])) expect(ends.every(Number.isFinite), String(of)).toBe(true);
+    }
+  const reversed: Axis = { domain: [10, 0], label: '' };
+  expect(counted({ maxTicks: 5 }, reversed.domain, [0, 1], 400).ends).toEqual([10, 0]);
+});
+
+test('ticked() with maxTicks near the 1000 ticks an axis holds counts them once the ends are rounded', () => {
+  const at = (n: number, hi: number, domain: Axis['domain'] = 'nice') => {
+    const { ends, ticks } = counted({ maxTicks: n }, domain, [0, hi]);
+    return [ends[1], ticks.length, ticks.at(-1)];
+  };
+  expect(at(990, 989)).toEqual([989, 990, 989]);
+  expect(at(990, 990)).toEqual([990, 496, 990]);
+  expect(at(995, 995)).toEqual([996, 499, 996]);
+  expect(at(996, 995)).toEqual([995, 996, 995]);
+  for (const n of [1000, 1001, 5000]) {
+    expect(at(n, 995)).toEqual([995, 996, 995]);
+    expect(at(n, 998.5)).toEqual([999, 1000, 999]);
+    expect(at(n, 999)).toEqual([999, 1000, 999]);
+    expect(at(n, 999.5)).toEqual([1000, 501, 1000]);
+    expect(at(n, 1000)).toEqual([1000, 501, 1000]);
+    expect(at(n, 1001)).toEqual([1002, 502, 1002]);
+    expect(at(n, 0, [0.5, 1000.4])).toEqual([1000.4, 1000, 1000]);
+  }
+  expect(at(5, 0, [0, 4.9999])).toEqual([4.9999, 5, 4]);
+});
+
+test('ticked() with maxTicks near the largest number keeps finite ends and ticks', () => {
+  const MAX = Number.MAX_VALUE;
+  for (const hi of [1.2e308, MAX])
+    expect(counted({ maxTicks: 2 }, 'nice', [0, hi])).toEqual({ ends: [0, MAX], ticks: [0, 1e308] });
+  expect(counted({ maxTicks: 4 }, 'nice', [0, MAX])).toEqual({
+    ends: [0, MAX],
+    ticks: [0, 5e307, 1e308, 1.5e308],
+  });
+  expect(counted({ maxTicks: 2 }, 'nice', [-1e307, 1.6e308])).toEqual({
+    ends: [-1e308, MAX],
+    ticks: [-1e308, 0, 1e308],
+  });
+});
+
+test('ticked() with maxTicks ends on finite ticks within it at every size a number has, the smallest too', () => {
+  const at = (n: number, domain: Axis['domain'], of: Span) => counted({ maxTicks: n }, domain, of);
+  expect(at(2, 'nice', [0, 6e-323])).toEqual({ ends: [0, 1e-322], ticks: [0, 1e-322] });
+  expect(at(2, 'nice', [1e-322, 1.3e-322])).toEqual({ ends: [1e-322, 1.5e-322], ticks: [1e-322, 1.5e-322] });
+  expect(at(3, 'nice', [0, 1.5e-323])).toEqual({ ends: [0, 2e-323], ticks: [0, 1e-323, 2e-323] });
+  expect(at(2, [0, 6e-323], [0, 1])).toEqual({ ends: [0, 6e-323], ticks: [0, 5e-323] });
+  for (const size of [5e-324, 1e-323, 1.5e-323, 1e-322, 1e-320, 1e-308, 1e-300, 1e-9, 1, 1e15, 1e300, 1e307])
+    for (const n of [2, 3, 5, 989, 1000])
+      for (const by of [{}, { integer: true }, { step: size }, { step: size, integer: true }])
+        for (const [a, b] of [
+          [0, 1],
+          [0, 12],
+          [1, 4],
+          [-1, 2],
+          [-12, 0],
+          [0.5, 1000],
+        ] as Span[]) {
+          const of: Span = [a * size, b * size];
+          if (!Number.isFinite(of[1] - of[0])) continue;
+          const { ends, ticks } = counted({ ...by, maxTicks: n }, 'nice', of);
+          const name = `${n} ${JSON.stringify(by)}: ${of.join()}`;
+          const across = n === 2 && ends[0]! < 0 && ends[1]! > 0;
+          expect(ticks.length, name).toBeLessThanOrEqual(across ? 3 : n);
+          expect([...ends, ...ticks].every(Number.isFinite), name).toBe(true);
+          expect(
+            ticks.every((t, i) => !i || t > ticks[i - 1]!),
+            name,
+          ).toBe(true);
+          expect(ends[0]! <= of[0] && ends[1]! >= of[1], name).toBe(true);
+        }
+});
+
+test('ticked() with integer and maxTicks goes on y2 with sharedZero and under zoom, and update() changes each', () => {
+  const marks = [level([0, 175]), second([0, 3], { curve: 'linear' })];
+  const { chart, layout } = laidOut({
+    height: 400,
+    y: ticked(nice, { maxTicks: 5 }),
+    y2: { ...ticked(nice, { integer: true }), align: sharedZero },
+    marks,
+  });
+  const values = (k: 'y' | 'y2') => layout()[k]!.ticks.map(t => t.value);
+  expect([values('y'), values('y2')]).toEqual([multiples(0, 200, 50), [0, 1, 2, 3]]);
+  chart.update({ y: ticked(nice, { maxTicks: 3 }) });
+  expect(values('y')).toEqual([0, 100, 200]);
+  chart.update({ y2: { ...nice, align: sharedZero } });
+  expect(values('y2')).toEqual(multiples(0, 3, 0.5));
+  chart.update({ y: ticked(nice, { integer: true, maxTicks: 3 }), view: { y: [0, 1.5] } });
+  expect(values('y')).toEqual([0, 1]);
+  chart.update({ view: { y: [10, 90] }, y: ticked(nice, { maxTicks: 4 }) });
+  expect(layout().y!.domain).toEqual([10, 90]);
+  expect(values('y')).toEqual([20, 40, 60, 80]);
+  chart.update({ marks: [level([-40, 240]), second([-1, 3])], view: undefined });
+  expect(values('y').length).toBeLessThanOrEqual(4);
+  expect(values('y2')).toContain(0);
+});
+
+test('ticked() with integer or maxTicks takes a linear axis alone, a whole number of 2 or more, and no list after it', () => {
+  const axis: Axis = { domain: [0, 10], label: '' };
+  for (const [k, by] of [
+    ['integer', { integer: true }],
+    ['maxTicks', { maxTicks: 5 }],
+  ] as const) {
+    for (const a of [log({ label: '' }), time({ label: '' }), ticked(axis, [1])])
+      expect(() => ticked(a, by)).toThrow(`ticked() with ${k} takes a linear axis`);
+    expect(() => ticked(band({ label: '', categories: ['a'] }), by)).toThrow(
+      'ticked() does not apply to categories',
+    );
+    expect(() => ticked(ticked(axis, by), [1])).toThrow(`ticked() does not apply with ${k}`);
+    expect(() => ticked({ ...axis, ...by }, [1])).toThrow(`ticked() does not apply with ${k}`);
+    expect(tickedAt(ticked(ticked(axis, by), { step: 4 }), [0, 1]).map(t => t.value)).toEqual([0, 4, 8]);
+  }
+  for (const bad of [1, 0, -5, 2.5, NaN, Infinity, '5'])
+    expect(() => ticked(axis, { maxTicks: bad as number }), String(bad)).toThrow(
+      'ticked(): maxTicks takes a whole number, 2 or more',
+    );
+});
+
 test("ticked() on x goes with y2.align 'zero', and a tick list on y or y2 meets the core's throw naming it, at build and on update", () => {
   const nice: Axis = { domain: 'nice', label: '' };
   const aligned = { ...nice, align: sharedZero };
@@ -23754,4 +24307,879 @@ test('ticked() with a step: a half-open domain rounds its open end to the step o
     marks: [second([0, 100])],
   }).layout().y2!;
   expect(zoomed.ticks.map(t => t.value)).toEqual([21, 28, 35, 42, 49]);
+});
+
+const spots = (a = 2, b = 8) => [
+  dots({ x: [a], y: [0.5], r: [5], color: RED, group: 'A', label: 'A' }),
+  dots({ x: [b], y: [0.5], r: [5], color: RED, group: 'B', label: 'B' }),
+];
+type Place = [number, number];
+/** Two series, a pixel of each and the same place as the app's pointer. */
+type Lit = { mode: 'x' | 'nearest'; marks: () => Mark[]; at: [Place, Place]; app: [Place, Place] };
+const SPOTS: Lit = {
+  mode: 'nearest',
+  marks: spots,
+  at: [
+    [20, 50],
+    [80, 50],
+  ],
+  app: [
+    [2, 0.5],
+    [8, 0.5],
+  ],
+};
+const LINES: Lit = {
+  mode: 'x',
+  marks: twoLines,
+  at: [
+    [50, 75],
+    [50, 25],
+  ],
+  app: [
+    [5, 0.25],
+    [5, 0.75],
+  ],
+};
+const lights = ({ mode, marks, at }: Lit, use: Feature[] = [hoverFocus({ mode })]) => {
+  const el = host();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    grid: false,
+    dim: 0.3,
+    marks: marks(),
+    use: [grab(c => (internals = c)), ...use],
+  });
+  /** Which of the two series are at full strength. */
+  const lit = () => at.map(([x, y]) => pixel(el, x, y)[3] === 255);
+  return { el, chart, internals, lit };
+};
+const [FIRST, SECOND, BOTH] = [
+  [true, false],
+  [false, true],
+  [true, true],
+];
+const tipIn = (mode: 'x' | 'nearest') =>
+  mode === 'x' ? xTip() : tooltip({ mode, text: label => `tip ${label}` });
+
+const many = (n: number, ...first: number[]) => {
+  const column = new Float64Array(n).fill(NaN);
+  column.set(first);
+  return column;
+};
+const barsAt = (n: number, group: string, ...at: number[]) =>
+  bar({
+    x1: many(n, ...at.map(x => x - 1)),
+    x2: many(n, ...at.map(x => x + 1)),
+    y: many(n, ...at.map(() => 0.8)),
+    color: RED,
+    group,
+  });
+test.each<[string, number, Lit['mode'], (n: number) => Mark[], Place, Place, Place]>([
+  ['a line', 2, 'x', twoLines, [20, 70], [20, 75], [20, 25]],
+  ...[2, 20_000].flatMap((n): [string, number, Lit['mode'], (n: number) => Mark[], Place, Place, Place][] => [
+    ['a bar', n, 'nearest', n => [barsAt(n, 'a', 2), barsAt(n, 'b', 8)], [20, 50], [20, 60], [80, 60]],
+    [
+      'a dot',
+      n,
+      'nearest',
+      n =>
+        [2, 8].map(x =>
+          dots({ x: many(n, x), y: many(n, 0.5), r: new Float64Array(n).fill(6), color: RED, group: `${x}` }),
+        ),
+      [20, 50],
+      [20, 50],
+      [80, 50],
+    ],
+    [
+      'the bar under an error bar',
+      n,
+      'nearest',
+      n => [
+        barsAt(n, 'a', 2, 8),
+        errorBars({ x: many(n, 2, 8), y1: many(n, 0.7, 0.7), y2: many(n, 0.9, 0.9), color: RED, group: 'a' }),
+      ],
+      [20, 25],
+      [15, 60],
+      [75, 60],
+    ],
+  ]),
+])(
+  'onHover and hoverFocus with no tooltip light %s of %i rows in mode %s',
+  (_, n, mode, marks, at, own, other) => {
+    const el = host();
+    const onHover = vi.fn();
+    const use = [onHoverOf(onHover), hoverFocus({ mode })];
+    const chart = plot(el, { ...frame, grid: false, dim: 0.2, marks: marks(n), use });
+    const strengths = () => [own, other].map(([x, y]) => pixel(el, x, y, n > 2 ? 1 : 0)[3]);
+    hover(el, ...at);
+    expect(strengths()).toEqual([255, 51]);
+    expect(onHover.mock.lastCall![0]).toMatchObject({ px: at[0], py: at[1] });
+    leave(el);
+    expect(strengths()).toEqual([255, 255]);
+    hover(el, ...at);
+    chart.update({ dim: 1 });
+    expect(strengths()).toEqual([255, 255]);
+  },
+);
+
+test.each([
+  ['dots', SPOTS, false],
+  ['dots and a tooltip', SPOTS, true],
+  ['lines', LINES, false],
+  ['lines and a tooltip', LINES, true],
+] as const)("a tap, a click, Escape and the app's pointer move hoverFocus on %s", (_, kind, box) => {
+  const { mode, app } = kind;
+  const [a, b] = kind.at;
+  const { el, chart, lit } = lights(kind, [hoverFocus({ mode }), ...(box ? [tipIn(mode)] : [])]);
+  const point = ([x, y]: Place) => chart.update({ pointer: { x, y } });
+  const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  tap(el, ...a);
+  expect(lit()).toEqual(FIRST);
+  hover(el, ...b);
+  leave(el);
+  expect(lit()).toEqual(FIRST);
+  host().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+  expect(lit()).toEqual(BOTH);
+
+  tap(el, ...b);
+  expect(lit()).toEqual(SECOND);
+  escape();
+  expect(lit()).toEqual(BOTH);
+
+  hover(el, ...a);
+  click(el, ...a);
+  hover(el, ...b);
+  expect(lit()).toEqual(FIRST);
+  click(el, ...b);
+  expect(lit()).toEqual(SECOND);
+  chart.update({ dim: 0.2 });
+  expect(lit()).toEqual(BOTH);
+  leave(el);
+
+  point(app[1]);
+  expect(lit()).toEqual(SECOND);
+  hover(el, ...a);
+  expect(lit()).toEqual(FIRST);
+  leave(el);
+  expect(lit()).toEqual(SECOND);
+  tap(el, ...a);
+  expect(lit()).toEqual(FIRST);
+  escape();
+  expect(lit()).toEqual(SECOND);
+  chart.update({ pointer: { x: app[1][0] } });
+  expect(lit()).toEqual(BOTH);
+  point(app[0]);
+  expect(lit()).toEqual(FIRST);
+  chart.update({ pointer: null });
+  expect(lit()).toEqual(BOTH);
+});
+
+test.each([
+  ['dots', SPOTS],
+  ['lines', LINES],
+] as const)('tooltip() alone lights nothing on %s', async (_, kind) => {
+  const { el, internals, lit } = lights(kind, [tipIn(kind.mode), a11y(xText)]);
+  const focus = vi.spyOn(internals, 'focus');
+  hover(el, ...kind.at[0]);
+  expect(tipOf(el)()).toBe(true);
+  expect(lit()).toEqual(BOTH);
+  leave(el);
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{Escape}');
+  expect(focus).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['dots', SPOTS],
+  ['lines', LINES],
+] as const)(
+  'a leave, a drag, new marks and a key press move what hoverFocus alone lights on %s',
+  async (_, kind) => {
+    const { mode } = kind;
+    const [a, b] = kind.at;
+    const text = mode === 'x' ? xText : ({ mode, text: String } as const);
+    const { el, chart, internals, lit } = lights(kind, [hoverFocus({ mode }), zoom(), a11y(text)]);
+    const focus = vi.spyOn(internals, 'focus');
+    hover(el, ...a);
+    expect(lit()).toEqual(FIRST);
+    hover(el, ...b);
+    expect(lit()).toEqual(SECOND);
+    leave(el);
+    expect(lit()).toEqual(BOTH);
+
+    hover(el, ...a);
+    press(el, 'pointerdown', ...a);
+    press(el, 'pointermove', a[0] + 20, a[1]);
+    expect(internals.drag.active).toBe(true);
+    expect(focus.mock.lastCall![0]).toBeNull();
+    release(el, a[0] + 20, a[1]);
+    await new Promise(r => setTimeout(r, 0));
+    leave(el);
+
+    hover(el, ...a);
+    expect(lit()).toEqual(FIRST);
+    chart.update({ marks: kind.marks().slice(1) });
+    expect(pixel(el, ...b)[3]).toBe(255);
+    chart.update({ marks: kind.marks() });
+    expect(lit()).toEqual(FIRST);
+    leave(el);
+
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(lit()).toEqual(FIRST);
+    await keys('{ArrowDown}');
+    expect(lit()).toEqual(SECOND);
+    await keys('{Escape}');
+    expect(lit()).toEqual(BOTH);
+  },
+);
+
+test.each([false, true])('the focus is set before onHover is told, listed before it or after (%s)', after => {
+  const seen: boolean[][] = [];
+  const tell = onHoverOf(() => seen.push(made.lit()));
+  const focus = hoverFocus({ mode: 'nearest' });
+  const made = lights(SPOTS, after ? [focus, tell] : [tell, focus]);
+  const { el, chart } = made;
+  const steps: [() => void, boolean[]][] = [
+    [() => hover(el, 20, 50), FIRST],
+    [() => hover(el, 80, 50), SECOND],
+    [() => leave(el), BOTH],
+    [() => hover(el, 20, 50), FIRST],
+    [() => press(el, 'pointercancel', 20, 50), BOTH],
+    [() => hover(el, 80, 50), SECOND],
+    // The second dot leaves the pointer and its pixel.
+    [() => chart.update({ marks: spots(2, 5) }), FIRST],
+  ];
+  for (const [i, [step, lit]] of steps.entries()) {
+    step();
+    expect([seen.length, seen.at(-1)], `step ${i}`).toEqual([i + 1, lit]);
+  }
+});
+
+test.each([false, true])(
+  'one move makes one pick for hoverFocus and two tooltips (focus first: %s)',
+  first => {
+    const inOrder = (list: Feature[]) => (first ? list : list.toReversed());
+    const { el, chart, internals } = lights(
+      SPOTS,
+      inOrder([hoverFocus({ mode: 'nearest' }), tipIn('nearest'), tipIn('nearest')]),
+    );
+    const hit = vi.spyOn(internals, 'hit');
+    hover(el, 20, 50);
+    expect(hit).toHaveBeenCalledTimes(1);
+    chart.update({ dim: 0.4 });
+    expect(hit).toHaveBeenCalledTimes(2);
+    hover(el, 50, 5);
+    expect(hit).toHaveBeenCalledTimes(3);
+    expect(hit).toHaveLastReturnedWith(null);
+    expect(el.innerText).not.toContain('tip');
+
+    const sampleAtX = vi.fn<(x: number) => number>(() => 0.5);
+    const snap = () => 3;
+    const on = host();
+    plot(on, {
+      ...frame,
+      dim: 0.3,
+      marks: [{ ...twoLines()[0]!, sampleAtX }, twoLines()[1]!],
+      use: inOrder([hoverFocus({ snap }), tooltip({ mode: 'x', title: String, value: String, snap })]),
+    });
+    hover(on, 80, 50);
+    expect(sampleAtX.mock.calls).toEqual([[3]]);
+    expect(pixel(on, 50, 25)[3]).toBe(77);
+  },
+);
+
+test.each(['focus first', 'tooltip first', 'mount()'])(
+  'hoverFocus and tooltip given one tip call its snap once a move and read one x: %s',
+  how => {
+    const xs = [0, 10, 0];
+    const tip = {
+      mode: 'x' as const,
+      title: (x: number) => `x=${x}`,
+      value: String,
+      calls: 0,
+      snap() {
+        return xs[this.calls++]!;
+      },
+    };
+    let internals!: Internals;
+    const options: Options = {
+      ...frame,
+      marks: [
+        line({ x: [0, 10], y: [0.2, 0.8], color: RED, group: 'up', label: 'up' }),
+        line({ x: [0, 10], y: [0.8, 0.2], color: RED, group: 'down', label: 'down' }),
+      ],
+      use: [grab(c => (internals = c))],
+    };
+    const el = host();
+    if (how === 'mount()') mount(el, { ...options, theme: 'light', tooltip: tip });
+    else {
+      const both = [hoverFocus(tip), tooltip(tip)];
+      plot(el, { ...options, use: [...options.use!, ...(how === 'focus first' ? both : both.reverse())] });
+    }
+    const focus = vi.spyOn(internals, 'focus');
+    const y = internals.yPx(0.2);
+    for (const [i, group] of ['up', 'down', 'up'].entries()) {
+      expect(hover(el, 50, y).innerText).toContain(`x=${xs[i]}\n`);
+      expect(focus.mock.lastCall![0]).toBe(group);
+      expect(tip.calls).toBe(i + 1);
+    }
+    hover(el, -5, y);
+    expect(tip.calls).toBe(3);
+  },
+);
+
+test('hoverFocus calls snap on the object it was given, and takes a chart of no marks', () => {
+  class Own {
+    mode = 'x' as const;
+    at = 3;
+    snap() {
+      return this.at;
+    }
+  }
+  const sampleAtX = vi.fn<(x: number) => number>(() => 0.5);
+  const el = host();
+  plot(el, { ...frame, marks: [{ ...twoLines()[0]!, sampleAtX }], use: [hoverFocus(new Own())] });
+  hover(el, 80, 50);
+  expect(sampleAtX.mock.calls).toEqual([[3]]);
+
+  for (const mode of ['x', 'nearest'] as const) {
+    const { internals } = lights({ ...SPOTS, mode, marks: () => [] });
+    const focus = vi.spyOn(internals, 'focus');
+    hover(internals.root.parentElement!, 50, 50);
+    expect(focus.mock.calls.every(([group]) => group === null)).toBe(true);
+  }
+});
+
+test.each([false, true])(
+  'with no tooltip a legend entry keeps its focus while the pointer is on it (legend first: %s)',
+  first => {
+    const both = [legend({ toggle: false }), hoverFocus()];
+    const { el, chart, internals } = lights(LINES, first ? both : both.reverse());
+    const alphas = () => [0.25, 0.75].map(y => pixel(el, 50, internals.yPx(y))[3] === 255);
+    const entry = entriesOf(el)[1]!;
+    hover(el, 50, internals.yPx(0.25));
+    expect(alphas()).toEqual(FIRST);
+    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    expect(alphas()).toEqual(SECOND);
+    chart.update({ onViewChange: vi.fn() });
+    chart.update({ pointer: { x: 4, y: 0.25 } });
+    expect(alphas()).toEqual(SECOND);
+    hover(el, 50, internals.yPx(0.25));
+    expect(alphas()).toEqual(FIRST);
+  },
+);
+
+const crossesOf = (el: HTMLElement) =>
+  [...el.firstElementChild!.children].filter(
+    e => (e as HTMLElement).style.borderLeftStyle === 'dashed',
+  ) as HTMLElement[];
+/** Where each crosshair shown is, in CSS pixels from the chart's left. */
+const linesAt = (el: HTMLElement) =>
+  crossesOf(el)
+    .filter(e => e.style.display !== 'none')
+    .map(e => e.style.left);
+
+test('crosshair() with onHover and no tooltip follows the pointer and a key press, and hides on a leave and a drag', async () => {
+  const el = host();
+  const onHover = vi.fn();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    marks: twoLines(),
+    use: [onHoverOf(onHover), crosshair(), zoom(), a11y(xText), grab(c => (internals = c))],
+  });
+  hover(el, 33.5, 50);
+  expect(linesAt(el)).toEqual(['33.5px']);
+  expect(onHover.mock.lastCall![0]).toMatchObject({ px: 33.5, py: 50 });
+  hover(el, 70, 50);
+  expect(linesAt(el)).toEqual(['70px']);
+  leave(el);
+  expect(linesAt(el)).toEqual([]);
+
+  hover(el, 50, 50);
+  press(el, 'pointerdown', 50, 50);
+  press(el, 'pointermove', 70, 50);
+  expect(internals.drag.active).toBe(true);
+  expect(linesAt(el)).toEqual([]);
+  release(el, 70, 50);
+  await new Promise(r => setTimeout(r, 0));
+  leave(el);
+  chart.update({ view: {} });
+
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(linesAt(el)).toEqual(['0px']);
+  await keys('{ArrowRight}');
+  expect(linesAt(el)).toEqual(['100px']);
+  await keys('{Escape}');
+  expect(linesAt(el)).toEqual([]);
+});
+
+test('crosshair() hides during a brush drag and comes back after it', async () => {
+  const el = host();
+  plot(el, { ...frame, marks: twoLines(), use: [crosshair(), brush({ onSelect() {} })] });
+  hover(el, 20, 50);
+  press(el, 'pointerdown', 20, 50);
+  press(el, 'pointermove', 60, 50);
+  expect(linesAt(el)).toEqual([]);
+  release(el, 60, 50);
+  await new Promise(r => setTimeout(r, 0));
+  hover(el, 40, 50);
+  expect(linesAt(el)).toEqual(['40px']);
+});
+
+test('crosshair() spans the plot between its margins, at its edges too, in the colour the theme has now, and is gone with the chart', () => {
+  const el = host();
+  const margin = { top: 5, right: 20, bottom: 15, left: 10 };
+  const chart = plot(el, { ...frame, margin, marks: twoLines(), use: [crosshair()] });
+  const shown: [number, number, string[]][] = [
+    [10, 50, ['10px']],
+    [9.5, 50, []],
+    [80, 50, ['80px']],
+    [80.5, 50, []],
+    [50, 5, ['50px']],
+    [50, 4.5, []],
+    [50, 85, ['50px']],
+    [50, 85.5, []],
+  ];
+  for (const [x, y, lines] of shown) {
+    hover(el, x, y);
+    expect(linesAt(el), `${x}, ${y}`).toEqual(lines);
+  }
+  hover(el, 50, 50);
+  const [cross] = crossesOf(el);
+  expect([cross!.style.top, cross!.style.height]).toEqual(['5px', '80px']);
+  chart.update({ theme: { ...light, muted: '#123456' } });
+  expect(cross!.style.borderLeftColor).toBe('rgb(18, 52, 86)');
+  expect(linesAt(el)).toEqual(['50px']);
+  chart.update({ margin: { ...margin, top: 25 } });
+  expect([cross!.style.top, cross!.style.height]).toEqual(['25px', '60px']);
+  chart.destroy();
+  expect(cross!.isConnected).toBe(false);
+});
+
+test("crosshair() takes a click's pin, the app's pointer with no y, and gives way to a legend entry", () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: twoLines(), use: [legend({ toggle: false }), crosshair()] });
+  const entry = entriesOf(el)[0]!;
+  hover(el, 30, 80);
+  expect(linesAt(el)).toEqual(['30px']);
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  expect(linesAt(el)).toEqual([]);
+  hover(el, 30, 80);
+  click(el, 30, 80);
+  hover(el, 70, 80);
+  leave(el);
+  expect(linesAt(el)).toEqual(['30px']);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(linesAt(el)).toEqual([]);
+  chart.update({ pointer: { x: 4 } });
+  expect(linesAt(el)).toEqual(['40px']);
+  chart.update({ pointer: null });
+  expect(linesAt(el)).toEqual([]);
+});
+
+test('hover() with a snap between samples keeps the line at the pointer and reads the value at the sample', () => {
+  const el = host();
+  const ramp = line({ x: [0, 10], y: [0, 1], color: RED, label: 'r' });
+  const snap = (x: number) => Math.round(x / 5) * 5;
+  plot(el, {
+    ...frame,
+    marks: [ramp],
+    use: [hoverOf({ ...X_TIP, snap } as TooltipOptions)],
+  });
+  hover(el, 63, 50);
+  expect(tipText(el)).toEqual(['x=5', 'r: 0.50']);
+  expect(linesAt(el)).toEqual(['63px']);
+});
+
+test.each([false, true])('what hover() installs is not installed again beside it (hover last: %s)', last => {
+  const near: TooltipOptions = { mode: 'nearest', text: label => label };
+  const installed = (...use: Feature[]) => {
+    const el = host();
+    plot(el, { ...frame, marks: twoLines(), use: last ? use.toReversed() : use });
+    const boxes = [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
+    return [boxes.length, crossesOf(el).length];
+  };
+  expect(installed(hoverOf(X_TIP))).toEqual([1, 1]);
+  expect(installed(hoverOf(X_TIP), crosshair())).toEqual([1, 1]);
+  expect(installed(hoverOf(X_TIP), tooltip(X_TIP), hoverFocus())).toEqual([1, 1]);
+  expect(installed(hoverOf(X_TIP), hoverOf(X_TIP))).toEqual([1, 1]);
+  expect(installed(hoverOf(near))).toEqual([1, 0]);
+  expect(installed(hoverOf(near), crosshair())).toEqual([1, 1]);
+  expect(installed(crosshair({ mode: 'nearest' }))).toEqual([0, 0]);
+  expect(installed(crosshair({ mode: 'nearest' }), crosshair())).toEqual([0, 1]);
+  // A preset's line is drawn unless a nearest crosshair() or preset comes before it.
+  expect(installed(hoverOf(near), hoverOf(X_TIP))).toEqual([1, last ? 1 : 0]);
+  expect(installed(hoverOf(X_TIP), crosshair({ mode: 'nearest' }))).toEqual([1, last ? 0 : 1]);
+  // Two an app lists itself are both its wish.
+  expect(installed(tooltip(X_TIP), tooltip(X_TIP), crosshair(), crosshair())).toEqual([2, 2]);
+
+  const feature = hoverOf(X_TIP);
+  expect(installed(feature)).toEqual([1, 1]);
+  expect(installed(feature)).toEqual([1, 1]);
+  expect(kindsOf(feature).toSorted()).toEqual(['crosshair', 'hoverFocus', 'tooltip']);
+  expect(kindsOf(hoverOf(near)).toSorted()).toEqual(['crosshair', 'hoverFocus', 'tooltip']);
+  expect(kindsOf(zoom())).toEqual([]);
+});
+
+test("mount()'s tooltip lights what it names in the mode it has now, and once it is gone only a dim given lights", () => {
+  const el = host();
+  const tip = { mode: 'nearest', text: (label: string) => label } as const;
+  const chart = mount(el, {
+    ...frame,
+    defaults: false,
+    theme: 'light',
+    grid: false,
+    dim: 0.3,
+    marks: spots(),
+    tooltip: tip,
+  });
+  const lit = () => SPOTS.at.map(([x, y]) => pixel(el, x, y)[3] === 255);
+  hover(el, 30, 50);
+  expect(lit()).toEqual(FIRST);
+  chart.update({ tooltip: { mode: 'x', title: String, value: String } });
+  hover(el, 30, 50);
+  expect(lit()).toEqual(BOTH);
+  hover(el, 20, 50);
+  expect(lit()).toEqual(FIRST);
+  chart.update({ tooltip: undefined });
+  hover(el, 30, 50);
+  expect(lit()).toEqual(FIRST);
+  chart.update({ dim: undefined });
+  hover(el, 30, 50);
+  expect(lit()).toEqual(BOTH);
+});
+
+test('what was lit last is let go once the dim is back, and kept through a picture taken on the way', () => {
+  const el = host();
+  let internals!: Internals;
+  let paint!: () => void;
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    ...ABC,
+    use: [
+      c => {
+        internals = c;
+        c.onPaint(draw => (paint = draw)());
+        return { destroy() {} };
+      },
+    ],
+  });
+  const other = () => pixel(el, 50, internals.yPx(0.55))[3]!;
+  internals.focus('A');
+  internals.shade(0.5);
+  internals.focus(null);
+  const partial = other();
+  expect(partial).toBeLessThan(255);
+  captures.get(chart)!();
+  expect(other()).toBe(255);
+  paint();
+  expect(other()).toBe(partial);
+
+  internals.shade();
+  paint();
+  internals.shade(0.5);
+  paint();
+  expect(other()).toBe(255);
+});
+
+const nearestFocus = () => hoverFocus({ mode: 'nearest' });
+/** `n` bars of each id, two of them in the plot, hovered at (across, up) from the start of the category axis and from zero. */
+const hoverable = (
+  o: Partial<Options>,
+  lying: boolean,
+  ids: string[],
+  n: number,
+  more: Partial<BarOptions> = { dodge: 'd' },
+) => {
+  const [at, one] = [Float64Array.from({ length: n }, (_, i) => i), new Float64Array(n).fill(1)];
+  const marks = ids.map((id, i) =>
+    bar({
+      ...(lying ? { x: one, y: at, horizontal: true } : { x: at, y: one }),
+      color: [RED, BLUE][i]!,
+      label: id,
+      hoverColor: GREEN,
+      ...more,
+    } as BarOptions),
+  );
+  const [cats, values]: Axis[] = [
+    { domain: [-0.5, 1.5], label: '' },
+    { domain: [0, 4], label: '' },
+  ];
+  const made = windowed({
+    grid: false,
+    x: lying ? values : cats,
+    y: lying ? cats : values,
+    marks,
+    ...o,
+    use: [nearestFocus(), ...(o.use ?? [])],
+  });
+  const nth = n > 2 ? 1 : 0;
+  expect(made.el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+  const spot = (across: number, up: number) =>
+    lying ? ([up, 100 - across] as const) : ([across, 100 - up] as const);
+  return {
+    ...made,
+    to: (across: number, up: number) => hover(made.el, ...spot(across, up)),
+    seen: (across: number, up: number) => pixel(made.el, ...spot(across, up), nth),
+  };
+};
+
+test.each([
+  ['canvas', false, 2],
+  ['canvas', true, 2],
+  ['WebGL', false, 10_000],
+  ['WebGL', true, 10_000],
+] as const)(
+  'hoverColor fills the one bar under the pointer, dodged, stacked or alone, at any dim, on %s, lying: %s',
+  (_, lying, n) => {
+    for (const dim of [0.3, 1]) {
+      const faded = (p: number[]) => (dim === 1 ? expect(p[3]).toBe(255) : expect(p[3]).toBeLessThan(100));
+      const dodged = hoverable({ dim }, lying, ['A', 'B'], n);
+      const of = () => [15, 35, 65, 85].map(u => dodged.seen(u, 10));
+      const rest = [RED_PIXEL, BLUE_PIXEL, RED_PIXEL, BLUE_PIXEL];
+      expect(of()).toEqual(rest);
+      dodged.to(35, 10);
+      expect([of()[1], of()[3]]).toEqual([GREEN_PIXEL, BLUE_PIXEL]);
+      faded(of()[0]!);
+      dodged.to(85, 10);
+      expect([of()[1], of()[3]]).toEqual([BLUE_PIXEL, GREEN_PIXEL]);
+      dodged.to(50, 80);
+      expect(of()).toEqual(rest);
+
+      const stacked = hoverable({ dim }, lying, ['A', 'B'], n, { stack: 's' });
+      stacked.to(25, 40);
+      expect([stacked.seen(25, 40), stacked.seen(75, 40)]).toEqual([GREEN_PIXEL, BLUE_PIXEL]);
+      faded(stacked.seen(25, 10));
+
+      const alone = hoverable({ dim }, lying, ['A'], n);
+      alone.to(25, 10);
+      expect(alone.seen(25, 10)).toEqual(GREEN_PIXEL);
+      faded(alone.seen(75, 10));
+    }
+  },
+);
+
+test.each([
+  ['canvas', 2],
+  ['WebGL', 10_000],
+])('hoverColor wins over colors, a fill and a gradient, rounded or not, on %s', (_, n) => {
+  for (const o of [
+    { colors: Array(n).fill(BLUE) },
+    { fill: BLUE },
+    { fill: gradient(RED, BLUE) },
+    { radius: 4 },
+    { hoverColor: 'rgb(0 255 0)' },
+  ]) {
+    const { to, seen } = hoverable({}, false, ['A'], n, { dodge: 'd', ...o });
+    const was = seen(75, 10);
+    to(25, 10);
+    expect(seen(25, 10), JSON.stringify(o)).toEqual(GREEN_PIXEL);
+    expect(seen(75, 10), JSON.stringify(o)).toEqual(was);
+  }
+});
+
+test('hoverColor draws nothing without hoverFocus(), and the bar hovered by it alone is redrawn once', () => {
+  const none = windowed({
+    x: { domain: [0, 2], label: '' },
+    marks: [bar({ x: [0.5], y: [0.5], dodge: 'd', color: RED, hoverColor: GREEN })],
+    use: [tooltip({ mode: 'nearest', text: () => 'tip' })],
+  });
+  hover(none.el, 25, 90);
+  expect(pixel(none.el, 25, 90)).toEqual(RED_PIXEL);
+
+  const { to, seen } = hoverable({ dim: 0.3 }, false, ['A', 'B'], 2);
+  to(35, 10);
+  const fill = vi.spyOn(CanvasRenderingContext2D.prototype, 'clearRect');
+  onTestFinished(() => fill.mockRestore());
+  to(36, 10);
+  expect(fill).not.toHaveBeenCalled();
+  to(85, 10);
+  expect(fill).toHaveBeenCalledTimes(1);
+  expect(seen(85, 10)).toEqual(GREEN_PIXEL);
+});
+
+test.each([
+  ['canvas', 2],
+  ['WebGL', 10_000],
+])('toBlob prints the hovered bar in its own colour, and leaves it lit on %s', async (_, n) => {
+  const { chart, to, seen } = hoverable({ dim: 0.3 }, false, ['A'], n);
+  to(25, 10);
+  const printed = toBlob(chart, { scale: 1 });
+  expect(seen(25, 10)).toEqual(GREEN_PIXEL);
+  const png = await decode(await printed);
+  expect(png.at(25, 90)).toEqual(RED_PIXEL);
+  expect(png.at(75, 90)).not.toEqual(RED_PIXEL);
+});
+
+test.each(['move', 'cross-fade', 'reveal', 'fade'] as const)(
+  'toBlob partway through a %s prints the hovered bar in its own colour, and leaves the frame on screen',
+  async kind => {
+    fakeClock();
+    const el = host();
+    const entrance = kind === 'reveal' || kind === 'fade';
+    const marks = (...y: number[]) => [
+      bar({
+        x1: y.map((_, i) => 1 + 4 * i),
+        x2: y.map((_, i) => 3 + 4 * i),
+        y,
+        color: RED,
+        hoverColor: GREEN,
+      }),
+    ];
+    const chart = plot(el, {
+      ...frame,
+      marks: marks(0.2, 0.2),
+      use: [nearestFocus(), animate({ duration: 600, enter: kind === 'fade' ? kind : 'reveal' })],
+    });
+    if (!entrance) vi.advanceTimersByTime(700);
+    else vi.advanceTimersByTime(100);
+    hover(el, 20, 85);
+    if (!entrance) {
+      chart.update({ marks: kind === 'move' ? marks(0.8, 0.8) : marks(0.8, 0.8, 0.8) });
+      vi.advanceTimersByTime(100);
+    }
+    const before = imageOf(el);
+    expect(pixel(el, 20, 85)[1]).toBeGreaterThan(0);
+    const png = await decode(await toBlob(chart, { scale: 1 }));
+    expect([png.at(20, 85), png.at(60, 85)]).toEqual([RED_PIXEL, RED_PIXEL]);
+    expect(png.at(20, 25)).toEqual(kind === 'cross-fade' ? RED_PIXEL : WHITE);
+    expect(sameImage(imageOf(el), before)).toBe(true);
+    vi.advanceTimersByTime(700);
+    expect(pixel(el, 20, 85)).toEqual(GREEN_PIXEL);
+  },
+);
+
+test('toBlob partway through an entrance prints the hovered WebGL bar in its own colour, and leaves the layer uncovered so far', async () => {
+  fakeClock();
+  const el = host();
+  const x = Array.from({ length: 10_000 }, (_, i) => i);
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 1.5], label: '' },
+    marks: [bar({ x, y: x.map(() => 0.5), dodge: 'd', color: RED, hoverColor: GREEN })],
+    use: [nearestFocus(), animate({ duration: 600 })],
+  });
+  vi.advanceTimersByTime(100);
+  hover(el, 25, 90);
+  const layer = el.querySelectorAll('canvas')[1]!.style;
+  const clip = layer.clipPath;
+  expect(clip).toContain('polygon');
+  const printed = toBlob(chart, { scale: 1 });
+  expect([pixel(el, 25, 90, 1), layer.clipPath]).toEqual([GREEN_PIXEL, clip]);
+  const png = await decode(await printed);
+  expect([png.at(25, 90), png.at(75, 90)]).toEqual([RED_PIXEL, RED_PIXEL]);
+});
+
+test.each([
+  ['canvas', 2],
+  ['WebGL', 10_000],
+])('a hover hides the outline of a selected bar, the hovered one too, until it ends, on %s', (_, n) => {
+  const { el, to, seen } = hoverable({ dim: 0.3, selected: [{ id: 'A', rows: [1] }] }, false, ['A'], n);
+  expect([seen(75, 10), seen(55, 10)]).toEqual([RED_PIXEL, INK]);
+  to(75, 10);
+  expect([seen(75, 10), seen(55, 10)]).toEqual([GREEN_PIXEL, GREEN_PIXEL]);
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect([seen(75, 10), seen(55, 10)]).toEqual([RED_PIXEL, INK]);
+});
+
+test('the hovered bar keeps its colour through a move of the data under a resting pointer and as the pointer crosses bars, and neither cuts the move short', () => {
+  fakeClock();
+  const el = host();
+  const pair = (y2: number, hoverColor?: string) =>
+    bar({ x1: [1, 5], x2: [3, 7], y1: [0, 0], y2: [y2, y2], color: RED, label: 'a', hoverColor });
+  const other = bar({ x1: [8], x2: [10], y1: [0], y2: [0.5], color: RED, label: 'b' });
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: [pair(0.2, GREEN), other],
+    use: [nearestFocus(), animate({ duration: 600 })],
+  });
+  vi.advanceTimersByTime(700);
+  hover(el, 20, 85);
+  expect(pixel(el, 20, 85)).toEqual(GREEN_PIXEL);
+  chart.update({ marks: [pair(0.8, BLUE), other] });
+  vi.advanceTimersByTime(150);
+  expect([pixel(el, 20, 85), pixel(el, 20, 35)[3]]).toEqual([BLUE_PIXEL, 0]);
+  hover(el, 60, 85);
+  vi.advanceTimersByTime(20);
+  expect([pixel(el, 20, 85), pixel(el, 60, 85), pixel(el, 60, 35)[3]]).toEqual([RED_PIXEL, BLUE_PIXEL, 0]);
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: [pair(0.2), other] });
+  vi.advanceTimersByTime(20);
+  expect([pixel(el, 60, 85), pixel(el, 60, 40)]).toEqual([RED_PIXEL, RED_PIXEL]);
+});
+
+test('a hover during an entrance or a cross-fade stays once it is over', () => {
+  fakeClock();
+  const el = host();
+  const marks = (...y: number[]) => [
+    bar({ x1: y.map((_, i) => 1 + 4 * i), x2: y.map((_, i) => 3 + 4 * i), y, color: RED, hoverColor: GREEN }),
+  ];
+  const chart = plot(el, { ...frame, marks: marks(0.5), use: [nearestFocus(), animate({ duration: 600 })] });
+  vi.advanceTimersByTime(300);
+  hover(el, 20, 85);
+  vi.advanceTimersByTime(700);
+  expect(pixel(el, 20, 85)).toEqual(GREEN_PIXEL);
+  chart.update({ marks: marks(0.5, 0.5) });
+  vi.advanceTimersByTime(150);
+  hover(el, 60, 85);
+  vi.advanceTimersByTime(700);
+  expect([pixel(el, 20, 85), pixel(el, 60, 85)]).toEqual([RED_PIXEL, GREEN_PIXEL]);
+});
+
+test('a hovered bar loses its colour when the pointer is on the legend, its series is hidden or its row goes', () => {
+  const { el, chart, internals } = windowed({
+    height: 140,
+    x: { domain: [0, 10], label: '' },
+    marks: [
+      bar({ x1: [1, 5], x2: [3, 7], y: [0.5, 0.5], color: RED, hoverColor: GREEN, label: 'a' }),
+      bar({ x1: [8], x2: [9], y: [0.5], color: BLUE, label: 'b' }),
+    ],
+    use: [nearestFocus(), legend()],
+  });
+  const y = internals.yPx(0.25);
+  const seen = () => pixel(el, 60, y);
+  hover(el, 60, y);
+  expect(seen()).toEqual(GREEN_PIXEL);
+  const entry = entriesOf(el)[1]!;
+  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+  expect(seen()).toEqual(RED_PIXEL);
+  hover(el, 60, y);
+  expect(seen()).toEqual(GREEN_PIXEL);
+  chart.update({ hidden: ['a'] });
+  chart.update({ hidden: [] });
+  expect(seen()).toEqual(GREEN_PIXEL);
+  chart.update({
+    marks: [bar({ x1: [1], x2: [3], y: [0.5], color: RED, hoverColor: GREEN, label: 'a' })],
+  });
+  expect([pixel(el, 20, y), seen()[3]]).toEqual([RED_PIXEL, 0]);
+});
+
+test("in mode 'x' a bar takes its hoverColor under the pointer, but not while a line near it is lit", () => {
+  const { el } = windowed({
+    grid: false,
+    marks: [
+      bar({ x1: [1, 5], x2: [4, 8], y: [0.8, 0.8], color: BLUE, hoverColor: GREEN, label: 'Bars' }),
+      line({ x: [0, 10], y: [0.9, 0.9], color: RED, label: 'Line' }),
+    ],
+    dim: 0.3,
+    use: [hoverFocus()],
+  });
+  hover(el, 25, 60);
+  expect([pixel(el, 25, 60), pixel(el, 65, 60)]).toEqual([GREEN_PIXEL, BLUE_PIXEL]);
+  hover(el, 25, 25);
+  expect([pixel(el, 25, 60)[1], pixel(el, 25, 60)[3]]).toEqual([0, 77]);
+  hover(el, 45, 60);
+  expect(pixel(el, 25, 60)).toEqual(BLUE_PIXEL);
+});
+
+test('bar() takes a string as hoverColor or none, and throws for anything else', () => {
+  const made = (hoverColor: unknown) => () => bar({ x: [0], y: [1], color: RED, hoverColor } as never);
+  for (const c of [1, true, null, {}, [RED]]) expect(made(c)).toThrow(/^bar: hoverColor takes a colour$/);
+  for (const c of [undefined, GREEN, 'var(--accent)']) expect(made(c)).not.toThrow();
 });

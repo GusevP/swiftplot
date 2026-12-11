@@ -17,7 +17,7 @@ import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
 import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
-import { CHARTS, SPECIMENS, answered, answers, picture, spies } from './acceptance.js';
+import { ALL_SPECIMENS, CHARTS, answered, answers, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
 
@@ -1072,6 +1072,44 @@ test('text in a bar spec writes the labels the chart function writes', () => {
   expect(inner(el).textContent).not.toContain('7');
 });
 
+test("the element's crosshair stands at the pointer, down its plot", () => {
+  define({ line: lineChart });
+  const el = element();
+  el.style.margin = '30px 0 0 70px';
+  el.spec = line();
+  const chart = captures.get(inner(el).firstElementChild!)!(true) as Internals;
+  const box = el.getBoundingClientRect();
+  const clientX = box.left + Math.round(chart.xPx(1.4));
+  sendUnder(el, 'pointermove', clientX - box.left, 140);
+  const cross = [...el.shadowRoot!.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed')!;
+  const { left, top, height } = cross.getBoundingClientRect();
+  const m = chart.margin();
+  expect([left, top]).toEqual([clientX, box.top + m.top]);
+  expect(height).toBe(300 - m.top - m.bottom);
+});
+
+test('the element passes crosshair and tooltip, and a spec without them puts both back', () => {
+  define({ line: lineChart });
+  const el = element();
+  const shown = () => {
+    sendUnder(el, 'pointermove', 150, 140);
+    const all = [...el.shadowRoot!.querySelectorAll('div')];
+    const on = (found?: HTMLElement) => !!found && found.style.display !== 'none';
+    return [
+      on(all.find(d => d.style.borderLeftStyle === 'dashed')),
+      on(all.find(d => d.style.zIndex === '100')),
+    ];
+  };
+  el.spec = line({ crosshair: false });
+  expect(shown()).toEqual([false, true]);
+  el.spec = line({ tooltip: false });
+  const rest = drawn(el);
+  expect(shown()).toEqual([true, false]);
+  expect(drawn(el)).not.toBe(rest);
+  el.spec = line();
+  expect(shown()).toEqual([true, true]);
+});
+
 test('the element eases the dim of a focus, as the chart function does', () => {
   vi.useFakeTimers({
     toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'],
@@ -1168,15 +1206,20 @@ test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON sp
   expect(labels()).not.toContain('0.25');
 });
 
-test('acceptance: each specimen, spelled as on 0.12.0, draws as the chart function from a spec attribute and answers as it from spec', () => {
+test('acceptance: each specimen draws as the chart function from a spec attribute and answers as it from spec', () => {
   define(CHARTS);
-  for (const [kind, name, props] of SPECIMENS) {
+  for (const [kind, name, props] of ALL_SPECIMENS) {
     const { seen: expected } = answered((div, calls) =>
       (CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown)(div, { ...props, ...calls }),
     );
     const attributed = element();
     attributed.setAttribute('spec', JSON.stringify({ chart: kind, props }));
-    expect(picture(inner(attributed)), name).toEqual({ canvases: expected.canvases, text: expected.text });
+    const { canvases, text, lit } = answers(inner(attributed), spies());
+    expect({ canvases, text, lit }, name).toEqual({
+      canvases: expected.canvases,
+      text: expected.text,
+      lit: expected.lit,
+    });
     const given = element();
     const calls = spies();
     given.spec = { chart: kind, props: { ...props, ...calls } } as Spec;

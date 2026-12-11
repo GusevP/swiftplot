@@ -31,6 +31,7 @@ export type Mount<P> = (
 ) => { update(partial: Partial<P>): void; destroy(): void; refresh(): void; readonly overlay: HTMLElement };
 /** Rendered over the chart, in its overlay, from its layout and what the pointer is over. */
 export type OverlaySlot = (props: Shown) => unknown;
+export type Context = { slots: { default?: OverlaySlot } };
 /** Every chart prop but the callbacks, which are listeners. */
 export type Declared<P> = { [K in Exclude<keyof P, `on${string}`>]-?: Prop<unknown> | null };
 type Sized = { width?: number; height?: number };

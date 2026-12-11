@@ -1,4 +1,5 @@
 import type { Col } from '../types.js';
+import { worth } from './common.js';
 
 /**
  * A hierarchy in columns, one row per node. A node with children is as large as they are together,
@@ -50,6 +51,30 @@ export function fromTree(tree: Nested | Nested[]) {
     for (const child of [...(node.children ?? [])].reverse()) todo.push([child, at]);
   }
   return { nodes, parent, value };
+}
+
+/**
+ * What the nodes without children at or under each node come to, as `grow` counts them, whatever order the rows are in.
+ * Each row is added up once at most, so it ends on any columns.
+ */
+export function totalsUnder({ nodes, parent, value }: TreeColumns) {
+  const n = nodes.length;
+  const left = new Uint32Array(n);
+  for (let i = 0; i < n; i++) if (parent[i]! >= 0) left[parent[i]!]!++;
+  const totals = new Float64Array(n);
+  const done: number[] = [];
+  left.forEach((kids, i) => {
+    if (kids) return;
+    totals[i] = worth(value[i]!);
+    done.push(i);
+  });
+  for (let k = 0; k < done.length; k++) {
+    const above = parent[done[k]!]!;
+    if (!left[above]) continue;
+    totals[above]! += totals[done[k]!]!;
+    if (!--left[above]!) done.push(above);
+  }
+  return totals;
 }
 
 /** The `count` first of `list` in the order `before` gives, without sorting all of it. */
@@ -113,13 +138,12 @@ export function grow({ nodes, parent, value }: TreeColumns, who: string) {
     for (let next = parent[node]!; next !== node; next = parent[next]!) circle.unshift(next);
     throw new Error(`${who}: the parents go round in a circle through ${circle.map(named).join(', ')}`);
   }
-  const worth = (i: number) => (value[i]! > 0 && Number.isFinite(value[i]) ? value[i]! : 0);
   let most = 0;
-  for (let i = 0; i < n; i++) if (!kids[i]!.length) most = Math.max(most, worth(i));
+  for (let i = 0; i < n; i++) if (!kids[i]!.length) most = Math.max(most, worth(value[i]!));
   const size = new Float64Array(n);
   for (let k = n - 1; k >= 0; k--) {
     const node = order[k]!;
-    if (!kids[node]!.length) size[node] = worth(node) / (most || 1);
+    if (!kids[node]!.length) size[node] = worth(value[node]!) / (most || 1);
     if (parent[node]! >= 0) size[parent[node]!]! += size[node]!;
   }
   return { n, kids, roots, order, depth, tint, size, named };

@@ -5,6 +5,9 @@ llms: Install the package, pass your rows, get a chart, in plain JavaScript, Rea
 order: 1
 ---
 
+import { Code } from 'astro:components';
+import core from '../../../../packages/core/package.json';
+import { theme } from '../../code-theme';
 import GuideExample from '../../components/GuideExample.astro';
 import Install from '../../components/Install.astro';
 
@@ -14,7 +17,25 @@ import Install from '../../components/Install.astro';
 
 <div data-for="js">
 
-One package, no dependencies. Charts from data live in its `swiftplot/charts` entry.
+One package, no dependencies. Charts from data live in its `swiftplot/charts` entry. On a page with no bundler, load it
+from a CDN instead, and every function is on `window.swiftplot`:
+
+<Code
+  lang="html"
+  theme={theme}
+  code={`<script src="https://cdn.jsdelivr.net/npm/swiftplot@${core.version}/dist/cdn/swiftplot.charts.global.js"></script>
+
+<div id="chart" style="height: 320px"></div>
+<script>
+  swiftplot.lineChart(document.getElementById('chart'), {
+    data: [
+      { day: '2026-11-01', visits: 120 },
+      { day: '2026-11-02', visits: 180 },
+      { day: '2026-11-03', visits: 150 },
+    ],
+  });
+</script>`}
+/>
 
 </div>
 <div data-for="react">

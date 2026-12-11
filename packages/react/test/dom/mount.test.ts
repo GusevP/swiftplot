@@ -1,8 +1,9 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { createElement as h } from 'react';
 import { line } from 'swiftplot';
 
-import { errors } from '../../../core/test/dom/errors.js';
+import { contextMock, errors } from '../../../core/test/dom/errors.js';
+import { BarePlot } from '../../src/bare.js';
 import { BarChart, Plot } from '../../src/index.js';
 import { render } from '../helpers.js';
 
@@ -57,6 +58,7 @@ const marks = [line({ x: [0, 1], y: [0, 1], color: 'red' })];
 test.each([
   ['a BarChart', (size: object) => h(BarChart<Fruit[]>, { data: kept, x: 'name', y: 'visits', ...size })],
   ['a Plot', (size: object) => h(Plot, { marks, ...size })],
+  ['a BarePlot', (size: object) => h(BarePlot, { marks, ...size })],
 ] as const)('%s rerendered with only its width or its height changed takes the new size', (_, make) => {
   const seen = errors();
   const onLayout = vi.fn();
@@ -87,7 +89,10 @@ test('a resize rendered with data that fails resizes the chart that stays, and a
   expect(seen).toEqual([]);
 });
 
-test('a Plot given a11y and table writes the live region and the table', () => {
+test.each([
+  ['Plot', Plot],
+  ['BarePlot', BarePlot],
+] as const)('a %s given a11y and table writes the live region and the table', (_, Plot) => {
   const seen = errors();
   const tip = { mode: 'x', title: String, value: (y: number) => `=${y}` } as const;
   const props = {
@@ -111,4 +116,17 @@ test('a Plot given a11y and table writes the live region and the table', () => {
   ]);
   r.unmount();
   expect(seen).toEqual([]);
+});
+
+test('a Plot with its defaults mounts and unmounts under a canvas mock', () => {
+  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const r = render(h(Plot, { marks, width: 300, height: 200 }));
+  expect(r.el.querySelector('[role=group]')).not.toBeNull();
+  expect([...r.el.querySelectorAll('div')].some(d => d.style.zIndex === '100')).toBe(true);
+  r.unmount();
 });

@@ -9,8 +9,8 @@ export { areaChart, barChart, lineChart, scatterChart } from './xy.js';
 export { equal, plain } from '../equal.js';
 export { fallback } from '../fallback.js';
 export type { EasyChart } from './controller.js';
-export { mount } from './mount.js';
-export type { Mount, PlotOptions } from './mount.js';
+export { mount, mountBare } from './mount.js';
+export type { BarePlotOptions, Mount, PlotOptions } from './mount.js';
 export type {
   AreaProps as AreaChartProps,
   BarProps as BarChartProps,

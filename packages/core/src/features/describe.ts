@@ -25,6 +25,11 @@ export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
 /** What row i of a mark shows, read as a sample is. */
 export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
 
+export type Samples = ReadonlyMap<Mark, number | Sample | undefined>;
+/** What each shown mark that reads at an x shows at this one, in the marks' space. */
+export const sampled = (chart: Internals, x: number): Samples =>
+  new Map(chart.marks().flatMap(k => (k.sampleAtX ? [[k, k.sampleAtX(x)] as const] : [])));
+
 /** A labelled mark's line for this sample: its reading, else a dash, as the value. */
 export function lineOf(
   chart: Internals,
@@ -36,16 +41,21 @@ export function lineOf(
 ): Line {
   const value = reading(chart, k, s);
   const label = k.label!;
+  const on = chart.yAxis(k);
+  const size =
+    typeof s === 'object' && s.band
+      ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2)))
+      : undefined;
   return {
     label,
-    value: value === undefined ? '–' : t.value(value, chart.yAxis(k), label, k.group ?? label, row, paired),
+    value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size),
     color: k.color,
   };
 }
 
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
- * shown mark with a label that reads its value at x. Every mark's reading is left in samples. The mark of
+ * shown mark with a label that reads its value at x, from `samples`. The mark of
  * `own` reads that row's own value, so two rows at one x read apart, and the other marks are paired with it. A mark read `atRows` gives its last row at x,
  * and no line where it has none or that row has no value.
  */
@@ -53,7 +63,7 @@ export function atX(
   chart: Internals,
   t: Mode<'x'>,
   x: number,
-  samples?: Map<Mark, number | Sample | undefined>,
+  samples: Samples = sampled(chart, x),
   own?: { mark: Mark; row: number },
 ): { title: string; rows: Line[] } {
   // First: a title may note the x that the values after it read.
@@ -61,10 +71,8 @@ export function atX(
   const rows: Line[] = [];
   const paired = own && ((g: string) => (g === (own.mark.group ?? own.mark.label) ? own.row : undefined));
   for (const k of chart.marks()) {
-    if (!k.sampleAtX) continue;
-    const s = k.sampleAtX(x);
-    samples?.set(k, s);
-    if (k.label === undefined) continue;
+    if (!samples.has(k) || k.label === undefined) continue;
+    const s = samples.get(k);
     if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
     else if (!k.atRows) rows.push(lineOf(chart, t, k, s));
     else {
@@ -82,14 +90,15 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
   // A mark made of named parts, such as slices, is spoken for by the part that was hit.
   const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
   const { label = '', color } = part ?? hit.mark;
+  const on = chart.yAxis(hit.mark);
   const args = [
     label,
     chart.real('x', hit.x),
-    chart.real(chart.yAxis(hit.mark), hit.value ?? hit.y),
+    chart.real(on, hit.value ?? hit.y),
     hit.row,
     hit.mark.group ?? label,
   ] as const;
-  const text = t.text(...args);
+  const text = t.text(...args, on, hit);
   return {
     text,
     color: hit.color ?? color,

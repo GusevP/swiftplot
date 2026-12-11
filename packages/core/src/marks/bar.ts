@@ -6,6 +6,7 @@ import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, stackKey, widthOf } from './common.js';
 import type { Common } from './common.js';
+import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
 import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
 import { Path } from '../blank.js';
 
@@ -27,6 +28,8 @@ export type BarOptions = Common & {
   horizontal?: boolean;
   /** A CSS colour per row, in place of `color`; a list of another length throws. A `fill` colour still wins over it. */
   colors?: readonly string[];
+  /** A CSS colour for the one bar that `hoverFocus()` or `hover()` lights, under the pointer or at the point `a11y()`'s keys chose, in place of its own colour and `fill`; the rest dim to `dim` as without it. Anything but a string throws. */
+  hoverColor?: string;
   /** The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about its middle, and dodged bars about their category's, so they stay touching. The least among the shown bars of one dodge or stack holds for all of them. A bar keeps a pixel; a width that is negative, infinite or not a number throws. */
   maxWidth?: number;
 } & (
@@ -85,11 +88,12 @@ type Arranged = Common & {
   text?: BarOptions['text'];
   horizontal?: boolean;
   colors?: BarOptions['colors'];
+  hoverColor?: string;
   maxWidth?: number;
 };
 
 /** A laid bar knows its slot, which it shrinks with under its `maxWidth`. */
-type Laid = BarOptions & { slot?: Slot };
+export type Laid = BarOptions & { slot?: Slot };
 
 /** `on`: for a stack, the member each row's label ends in, by index into `members`. */
 type Said = {
@@ -118,6 +122,12 @@ const ground = (
   o.alpha ?? 1,
 ];
 type Ground = [color: string, opacity: number];
+
+/** The row of these bars to draw in their `hoverColor`; with `row`, the one the chart focuses, only if it is that. */
+const hoveredRow = (o: BarOptions | Arranged, { ctx }: View, n: number, row = n) => {
+  const at = o.hoverColor === undefined ? undefined : pickedRow(ctx.canvas, o);
+  return at !== undefined && at < n && (row >= n || row === at) ? at : undefined;
+};
 type Strength = (row: number) => number;
 
 /** The strength each member of a stack last drew its rows at, by its laid options, for a total written on another member. */
@@ -226,7 +236,7 @@ const bounds = (o: BarOptions): Bounds => ({
 });
 
 // The gap and the cap come off a bar's thickness: its width, or its height when it lies down.
-const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
+export const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
 
 /** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. */
 const cut = (o: BarOptions, own: Bounds, { kx, ky, dpr }: View): Bounds => {
@@ -277,6 +287,7 @@ function rects(box: Float64Array, from: number, count: number) {
 
 export function bar(o: BarOptions): Mark {
   if (o.maxWidth !== undefined) widthOf('maxWidth', o.maxWidth);
+  hoverColorOf('bar', o.hoverColor);
   if (o.stack === undefined && o.dodge === undefined) return make(o);
   const a = o as Arranged;
   return {
@@ -345,7 +356,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       // Rounded, as a dim that eases in would otherwise ink at a new strength each frame and fill inked's cache.
       return Object.defineProperty(label, 'color', {
         enumerable: true,
-        get: () => inked(c, a * (Math.round(at(i) * 100) / 100)),
+        get: () =>
+          inked(hoveredRow(m, view, n) === i ? m.hoverColor! : c, a * (Math.round(at(i) * 100) / 100)),
       });
     };
     const { dpr, left, top, width, height } = view;
@@ -429,13 +441,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
   const upright = blended?.toward === 'down' || blended?.toward === 'up';
   const rows = gpuRows(new WeakMap(), [x1, x2], [own.y1, y2]);
-  // ponytail: linear scan per pointer move. The value end is y2, or x2 for a bar given as a
-  // single x or laid down with `horizontal`.
+  // ponytail: linear scan per pointer move. The value end is y2, or x2 for a lying bar.
   // The middle across is that of the bar as drawn, within its cap.
   const report = (i: number, distance: number, { x1, x2, y1, y2 }: Bounds): Hit => {
     const y1i = y1 ? y1[i]! : 0;
     const extra = { ...(value && { value: value[i]! }), ...(colors && { color: colors[i]! }) };
-    return o.horizontal || 'x' in o
+    return flat
       ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...extra }
       : { x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2, y: y2[i]!, distance, row: i, ...extra };
   };
@@ -472,6 +483,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;
+      if (previous) movePick(ctx.canvas, previous.options, o);
       const box = laid(fitted(view), view);
       const full = shaped(box, view);
       const inks = new Map([...hues].map(c => [c, painter(ctx, o.fill, c)]));
@@ -492,29 +504,36 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           ? (previous.options as BarOptions)
           : undefined;
       let start: Float64Array | undefined;
+      const tone = (i: number, hovered?: number) =>
+        i === hovered
+          ? o.hoverColor!
+          : ink(i)([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);
       return {
         paint(k, row, rest = 1) {
           drawn.paint(k, row, rest);
+          barsDrawn(ctx.canvas);
+          const hovered = hoveredRow(o, view, n, row);
           for (let i = 0, j = 0; blended && i < n; i++, j += 4) {
             ctx.globalAlpha = alpha * k * (row === undefined || row >= n || row === i ? 1 : rest);
-            ctx.fillStyle = ink(i)([...shown.subarray(j, j + 4)], 'y' in o ? view.oy : undefined);
+            ctx.fillStyle = tone(i, hovered);
             ctx.beginPath();
             trace(ctx, shown, i, view);
             ctx.fill();
           }
           if (blended) return;
           ctx.globalAlpha = alpha * k;
-          if (row === undefined || row >= n) return fill(path);
+          const at = hovered ?? row;
+          if (at === undefined || at >= n) return fill(path);
           const one = new Path();
-          trace(one, shown, row, view);
-          ctx.fillStyle = ink(row)([]);
+          trace(one, shown, at, view);
+          ctx.fillStyle = tone(at, hovered);
           ctx.fill(one);
           // The rest is drawn through a hole where that bar is, so it is not painted twice.
           const around = new Path(one);
           around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
           ctx.save();
           ctx.clip(around, 'evenodd');
-          ctx.globalAlpha = alpha * k * rest;
+          ctx.globalAlpha = alpha * k * (row === undefined || row >= n ? 1 : rest);
           fill(path);
           ctx.restore();
         },
@@ -524,7 +543,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
             const one = new Path();
             trace(one, shown, i, view);
             ctx.globalAlpha = alpha;
-            ctx.fillStyle = ink(i)([...shown.subarray(i * 4, i * 4 + 4)], 'y' in o ? view.oy : undefined);
+            ctx.fillStyle = tone(i, hoveredRow(o, view, n));
             ctx.fill(one);
             ctx.save();
             ctx.clip(one);
@@ -564,6 +583,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           }),
         );
         const plain = rows.on(view, gl, color);
+        const hoverInk = o.hoverColor === undefined ? undefined : rgba(view.ctx, o.hoverColor);
         const { once } = plain;
         const drawn = drawing(o, n);
         let box: Float64Array | undefined;
@@ -585,24 +605,31 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           if (i && !j) gl.clear(gl.DEPTH_BUFFER_BIT);
           return [1 - (j + 1) / (batch + 1), !j] as const;
         };
+        const one = (part: Part, strength: number, i: number, hovered?: number) =>
+          i === hovered
+            ? plain.draw(part, strength, i, 1, hoverInk)
+            : pens.get(shade(i))!.draw(part, strength, i, 1);
         return {
           paint(k, row, rest = 1) {
             drawn.paint(k, row, rest);
-            const [first, ...others] = focused(n, row, rest);
-            const one = row !== undefined && row < n;
+            barsDrawn(view.ctx.canvas);
+            const hovered = hoveredRow(o, view, n, row);
+            const at = hovered ?? row;
+            const [first, ...others] = focused(n, at, row === undefined || row >= n ? 1 : rest);
+            const lit = at !== undefined && at < n;
             once(() => {
-              runs.forEach(([at, length, c], r) => {
+              runs.forEach(([start, length, c], r) => {
                 const [z, fresh] = depth(r);
                 // The focused row is nearest of all, stamped anew after each clear, so nothing paints over it.
-                if (one && fresh) {
+                if (lit && fresh) {
                   gl.depthRange(0, 0);
                   gl.colorMask(!r, !r, !r, !r);
-                  pens.get(shade(row!))!.draw(part, alpha * k, row!, 1);
+                  one(part, alpha * k, at, hovered);
                   gl.colorMask(true, true, true, true);
                 }
                 gl.depthRange(z, z);
-                for (const [strength, from, count] of one ? others : [first!]) {
-                  const [a, b] = [Math.max(from, at), Math.min(from + count, at + length)];
+                for (const [strength, from, count] of lit ? others : [first!]) {
+                  const [a, b] = [Math.max(from, start), Math.min(from + count, start + length)];
                   if (a < b) pens.get(c)!.draw(part, alpha * k * strength, a, b - a);
                 }
               });
@@ -619,7 +646,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
               chosen.forEach((i, k) => {
                 const [z] = depth(k);
                 gl.depthRange(z, z);
-                pens.get(shade(i))!.draw(inset, alpha, i, 1);
+                one(inset, alpha, i, hoveredRow(o, view, n));
                 plain.draw(part, 1, i, 1, ring);
               });
               gl.depthRange(0, 1);

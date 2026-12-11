@@ -37,8 +37,10 @@ import {
 } from 'swiftplot/charts';
 import type { AllowedComponentProps, VNode, VNodeProps } from 'vue';
 
-import { bind, type Mount, type OverlaySlot } from './bind.js';
+import { bind, type Context, type Mount } from './bind.js';
+import { bool, choice, flag, plotProps } from './props.js';
 
+export { place } from 'swiftplot';
 export type {
   ScaledY2AxisProps,
   ScaledYAxisProps,
@@ -85,11 +87,7 @@ export type HostProps = AllowedComponentProps &
     /** A template ref gives the component, which is a `ChartRef` for `toBlob`: type it `ref<ChartRef | null>(null)`. */
     ref?: VNodeProps['ref'];
   };
-type Context = { slots: { default?: OverlaySlot } };
 
-const flag = { type: [Boolean, Object], default: undefined };
-const bool = { type: Boolean, default: undefined };
-const choice = { type: [Boolean, String], default: undefined };
 const oneMark = {
   data: null,
   dataVersion: null,
@@ -119,6 +117,7 @@ const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>, () => ({
   ...xy,
   follow: bool,
+  crosshair: bool,
   curve: null,
   fill: flag,
   errorBars: null,
@@ -136,6 +135,7 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
   ...xy,
   follow: bool,
+  crosshair: bool,
   curve: null,
   join: bool,
   stack: bool,
@@ -153,6 +153,7 @@ export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>,
   horizontal: bool,
   color: null,
   maxBarWidth: null,
+  hoverColor: null,
 })) as unknown as <D = undefined>(props: BarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
   ...xy,
@@ -250,6 +251,9 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   bars: null,
   y2Lines: null,
   y2Bars: null,
+  crosshair: bool,
+  curve: null,
+  join: bool,
   stack: bool,
   group: null,
   cumulative: bool,
@@ -259,6 +263,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   hit: bool,
   lineWidth: null,
   maxBarWidth: null,
+  hoverColor: null,
   points: flag,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const SankeyChart = /*#__PURE__*/ bind(sankeyChart as Mount<SankeyProps<unknown>>, () => ({
@@ -282,28 +287,8 @@ export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstP
   shade: null,
 })) as unknown as (props: SunburstChartProps & HostProps, ctx?: Context) => VNode;
 export const Plot = /*#__PURE__*/ bind(mount, () => ({
-  width: null,
-  height: null,
-  margin: null,
-  x: null,
-  y: null,
-  y2: null,
-  grid: choice,
-  compact: bool,
-  valueAxis: null,
-  frame: null,
-  marks: null,
-  use: null,
-  tooltip: null,
-  a11y: null,
-  table: null,
-  description: null,
-  locale: null,
-  dim: null,
-  theme: null,
-  view: null,
-  hidden: null,
-  focused: null,
-  selected: null,
-  pointer: null,
+  ...plotProps(),
+  defaults: bool,
+  animate: flag,
+  crosshair: bool,
 })) as unknown as (props: PlotProps & HostProps, ctx?: Context) => VNode;

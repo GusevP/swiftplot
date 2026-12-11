@@ -356,7 +356,8 @@ export type Align = {
 export type Room = { length: number; horizontal: boolean; slot?: number; font?: Font };
 
 export type Tick = { value: number; label: string };
-export type Resolved = { lo: number; hi: number; ticks: Tick[] };
+/** `lines` is where the grid lines are drawn, at the ticks when left out. */
+export type Resolved = { lo: number; hi: number; ticks: Tick[]; lines?: Pick<Tick, 'value'>[] };
 
 /** What x, y and y2 take: a linear axis unless `scale` replaces it, as the axes time(), log(), band() and bare() return do. */
 export type Axis = {
@@ -582,9 +583,9 @@ export type Options = {
    */
   selected?: { id: string; rows: number[] }[] | null;
   /**
-   * A pointer to show as if the user's were there, such as another chart's: a tooltip shows at it
-   * while the user's own is not on the chart. Without y, an x tooltip focuses no series and a
-   * nearest one shows nothing. The height may be given on the second axis instead, as y2; with both, y2 is used.
+   * A pointer to show as if the user's were there, such as another chart's: a tooltip shows at it, and
+   * hoverFocus() focuses what is there, while the user's own is not on the chart. Without y, mode `'x'` focuses no
+   * series and mode `'nearest'` shows and focuses nothing. The height may be given on the second axis instead, as y2; with both, y2 is used.
    */
   pointer?: { x: number; y?: number; y2?: number } | null;
 };

@@ -188,6 +188,8 @@ describe('extract()', () => {
       'xAxis.label',
       'xAxis.rotate',
       'xAxis.step',
+      'xAxis.integer',
+      'xAxis.maxTicks',
       'xAxis.ticks',
       'xAxis.format',
       'xAxis.fit',

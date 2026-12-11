@@ -11,11 +11,11 @@ import GuideExample from '../../components/GuideExample.astro';
 A feature is a function you import from `swiftplot` and list in `use`:
 
 ```js
-import { legend, plot, tooltip, zoom } from 'swiftplot';
+import { hover, legend, plot, zoom } from 'swiftplot';
 
 plot(el, {
   ...options,
-  use: [legend(), tooltip({ mode: 'nearest', text: label => label }), zoom()],
+  use: [legend(), hover({ mode: 'nearest', text: label => label }), zoom()],
 });
 ```
 
@@ -41,8 +41,10 @@ rest go behind "+N more".
 `onHiddenChange(hidden)` reports each change the legend makes. An automatic domain fits the series shown; `fit: 'all'`
 on an axis holds it still.
 
-A series is focused while the pointer is on its legend entry, or on the series itself with `tooltip()` in `use`. Focus
-shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile.
+A series is focused while the pointer is on its legend entry, or on the series itself with `hoverFocus()`, or `hover()`, in `use`. Focus
+shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile. `hoverFocus()`
+needs no `tooltip()`; beside one, give it the same `mode` and `snap`. The charts from data, `mount()` and `<Plot>` come
+with it, and with `dim: 0.3`.
 
 `focused: 'API'` focuses a series from the app, by the id `hidden` uses, such as from a list of your own beside the
 chart: it is drawn on top at full strength and the others at `dim`, while the pointer and the legend focus none. One
@@ -62,12 +64,33 @@ below; a series read by an accessor goes by its label. See [Series named apart f
 
 ## Tooltip
 
+`hover(tip)` is three features in one: `tooltip(tip)`, the box; `hoverFocus()`, which focuses the series under the
+pointer; and `crosshair()`, a dashed line down the plot at the pointer's x. List any of the three by itself instead, such
+as `use: [hoverFocus(), crosshair()]` beside a tooltip of your own. `tooltip()` always takes a mode, and the
+other two read along x unless given one, so give the three the same when you mix them:
+`crosshair({ mode: 'nearest' })` draws nothing, and `hoverFocus()` takes the tooltip's `snap` too. One listed beside
+`hover()` is installed once, the first of the two.
+
+The charts from data, `mount()` and `<Plot>` come with all three
+([What each way in turns on](/guides/marks-and-plot#what-each-way-in-turns-on)). `tooltip: false` takes away the box
+alone, for a tooltip of your own; `dim: false` takes away the dim, and `crosshair: false` the line, which of the charts
+from data a line, area or combo chart has. [Your own tooltip](/examples/hover-own-tooltip) switches the dim and the line
+beside a card of its own.
+
+`hoverColor` on `barChart`, on the bars of `comboChart` and on `bar()` is a colour for the bar under the pointer, or
+the one the keys chose: one for every series, and in a stack for that member alone. The other bars dim as without it, and
+it shows at `dim: false` too. On a `comboChart` a line within 30 px of the pointer is lit in the bar's place:
+
+```js
+barChart(el, { data: rows, x: 'site', y: 'response', hoverColor: '#d97706' });
+```
+
 `tooltip()` comes in two modes:
 
 - `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px, or a dot the pointer is inside.
   `text(label, x, y, row)` gets the label of the mark hit, its x and y, and its row, so you can read more values from
   your own columns.
-- `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x, under a crosshair.
+- `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x.
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
 
 Each row is written in the theme's `text` colour after a small swatch of its series' colour, so a pale series stays
@@ -80,8 +103,8 @@ read the four values from your own columns.
 
 <GuideExample id="candlesticks" />
 
-A click on the plot pins the tooltip shown there: it stays while the mouse moves on, over the legend or off the chart,
-until a click elsewhere on the plot moves it or lets it go, a press off the chart or Escape lets it go, or the chart's
+A click on the plot pins the tooltip shown there, and what `hoverFocus()` focuses: it stays while the mouse moves on,
+over the legend or off the chart, until a click elsewhere on the plot moves it or lets it go, a press off the chart or Escape lets it go, or the chart's
 next resize or update of anything but `pointer` and the callbacks. On a touch screen a tap shows the tooltip, and it stays after the finger lifts in the same way.
 A pen behaves as a mouse.
 
@@ -90,10 +113,12 @@ crosshair and `onHover` at the point they step to, until the pointer moves again
 
 ### The tooltip as a prop
 
-`mount()` and `<Plot>` take `tooltip` as a prop beside `a11y` and `table`, given the tooltip's options. A `text` or a
-`title` that closes over the data then follows it: a new tip of the same mode is read from then on, the open tooltip
-writes the new text and the chart stays; a tip of the other mode makes the features again, and `undefined` removes
-the tooltip. One tip can serve all three:
+`mount()` and `<Plot>` come with a tooltip that writes what the axes do, and take `tooltip` as a prop beside `a11y` and
+`table`, given the tooltip's options, for a text of your own. A `text` or a `title` that closes over the data then
+follows it: a new tip of the same mode is read from then on, the open tooltip writes the new text and the chart stays; a
+tip of the other mode makes the features again. `false` removes the tooltip, and `undefined`, or
+a component's prop left out, gives the chart's own again; on `mountBare()` and `<BarePlot>` there is then none. One tip
+can serve all three:
 
 ```js
 import { mount } from 'swiftplot/charts';
@@ -111,8 +136,7 @@ const chart = mount(el, { x, y, marks, ...texts(days) });
 chart.update({ marks: newMarks, ...texts(newDays) }); // the same mode: the chart stays, the text follows
 ```
 
-`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and with the prop as well the chart has
-two tooltips. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip.
+`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and stands in place of the prop's. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip or `false`.
 [React and Vue](/guides/react-and-vue#plot) has the same as props of `<Plot>`.
 
 ## Numbers in a locale
@@ -206,8 +230,8 @@ Error bars answer within 4 px of their stem or caps, ahead of the bar or dot the
 `shape: 'tick'` within 20 px, as a dot does; both give the row they stand for, so in
 [A forest plot](/examples/forest-plot) a study's interval and its marker reach `onHover` with the same row.
 
-`pointer: { x, y }` makes `tooltip()` show as if the user's pointer were there, and `onPointerChange` reports the
-user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
+`pointer: { x, y }` makes `hover()` and each of its three parts show what they do as if the user's pointer were there, and
+`onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
 `onHover(cb)` and `onLayout(cb)` are; the charts from data, `mount()` and the components take all four as props. Two
 charts can follow each other that way:
 
@@ -215,7 +239,7 @@ charts can follow each other that way:
 const charts = [a, b].map((el, i) =>
   plot(el, {
     ...options,
-    use: [tooltip(tip), onPointerChange(p => charts[1 - i]!.update({ pointer: p }))],
+    use: [hover(tip), onPointerChange(p => charts[1 - i]!.update({ pointer: p }))],
   }),
 );
 ```
@@ -239,37 +263,54 @@ On `plot()` both are features in `use`, read once, and the first `onLayout` runs
 have the chart. Make your nodes first and put them in `chart.overlay` once it is there:
 
 ```js
-import { onHover, onLayout, plot } from 'swiftplot';
+import { onHover, onLayout, place, plot } from 'swiftplot';
 
 const marker = document.createElement('span');
 const tip = document.createElement('div');
 marker.style.position = tip.style.position = 'absolute';
+tip.style.left = tip.style.top = '0';
+tip.style.width = 'max-content';
 marker.textContent = 'Target';
+
+let room = { width: 0, height: 0 };
+let hit;
+
+const placeTip = () => {
+  tip.hidden = !hit;
+  if (!hit) return;
+  const { left, top } = place(hit.px, hit.py, tip.offsetWidth, tip.offsetHeight, room);
+  tip.style.translate = `${left}px ${top}px`;
+};
 
 const chart = plot(el, {
   ...options,
   use: [
     ...(options.use ?? []),
-    onLayout(({ xPx, yPx }) => {
+    onLayout(({ width, height, xPx, yPx }) => {
+      room = { width, height };
+      placeTip();
       if (!xPx || !yPx) return;
       marker.style.left = `${xPx(20)}px`;
       marker.style.top = `${yPx(50)}px`;
     }),
     onHover(hover => {
-      const hit = hover?.hit;
-      tip.hidden = !hit;
-      if (!hit) return;
-      tip.textContent = `${hit.x}, ${hit.y}`;
-      tip.style.left = `${hit.px}px`;
-      tip.style.top = `${hit.py}px`;
+      hit = hover?.hit;
+      if (hit) tip.textContent = `${hit.x}, ${hit.y}`;
+      placeTip();
     }),
   ],
 });
 chart.overlay.append(marker, tip);
 ```
 
+`place(px, py, w, h, bounds)` is the rule the built-in tooltip stands by: a box of that size goes 12 px right of the point
+and below it, left of it in the right half of the chart and above it in the lower half, and stays inside `bounds`, the layout
+or any `{ width, height }`. A box larger than they are starts at 0. Measure the box once its content is set, and place
+it from both callbacks: a resize can change the bounds and leave the point where it is, which `onHover` does not report.
+
 The charts from data and `mount()` take both as callbacks, which `update()` may set or change, and have the same
-`overlay`, which stays, with its children, when a changed feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) is such a chart.
+`overlay`, which stays, with its children, when a changed feature creates the chart again. [Your own markers and tooltip](/examples/overlay-tooltip) and
+[Your own tooltip](/examples/hover-own-tooltip) are such charts.
 
 Either callback may set the options that draw the chart without looping: data or marks made anew with equal values report
 nothing. An axis's `to` and `from` must stay the same functions, though. `onLayout` compares them by identity, so an axis
@@ -293,4 +334,5 @@ The overlay lets the pointer through. A child you give `pointer-events: auto`, s
 
 - [Updates and animation](/guides/updates-and-animation): changing a chart once it is drawn.
 - The reference for each feature: [`legend()`](/reference/legend), [`tooltip()`](/reference/tooltip),
+  [`hoverFocus()`](/reference/hover-focus), [`crosshair()`](/reference/crosshair), [`hover()`](/reference/hover),
   [`zoom()`](/reference/zoom) and [`brush()`](/reference/brush).

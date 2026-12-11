@@ -8,6 +8,7 @@ import { xy } from './xy.js';
 const NAME = 'comboChart';
 const ROLES = ['lines', 'bars', 'y2Lines', 'y2Bars'] as const;
 const LISTED = 'lines, bars, y2Lines and y2Bars';
+const CURVES: readonly unknown[] = ['linear', 'step', 'smooth'];
 
 type ComboFields<R> = { x?: Field<R> } & {
   [K in (typeof ROLES)[number]]?: Labelled<Field<R>> | readonly Labelled<Field<R>>[];
@@ -22,10 +23,13 @@ type ComboInput = Axes &
     | 'stack'
     | 'group'
     | 'cumulative'
+    | 'curve'
     | 'dash'
     | 'dashes'
     | 'dashFrom'
     | 'hit'
+    | 'hoverColor'
+    | 'join'
     | 'lineWidth'
     | 'maxBarWidth'
     | 'points'
@@ -56,6 +60,8 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   const { source: s, memo } = context;
   if (given(p, 'horizontal'))
     throw new Error(`${NAME}: horizontal does not apply, as a combo's bars stand upright`);
+  if (p.curve != null && !CURVES.includes(p.curve))
+    throw new Error(`${NAME}: curve takes 'linear', 'step' or 'smooth'`);
   if (s.length)
     for (const k of ['y', 'y2', 'series', 'errorBars'])
       if (given(p, k)) throw new Error(`${NAME}: use ${LISTED}, not ${k}`);
@@ -70,8 +76,6 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
       barred: roles.map(k => k === 'bars' || k === 'y2Bars'),
       series: undefined,
       errorBars: undefined,
-      curve: undefined,
-      join: undefined,
       fill: undefined,
     },
     context,

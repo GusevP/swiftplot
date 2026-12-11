@@ -32,6 +32,20 @@ async function open(page: Page, id: string) {
   return canvas;
 }
 
+const painted = (chart: Locator, rgb: readonly number[], near = 0) =>
+  chart.locator('canvas').evaluateAll(
+    (canvases: HTMLCanvasElement[], { rgb, near }) => {
+      let n = 0;
+      for (const c of canvases) {
+        const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+        for (let i = 0; i < data.length; i += 4)
+          if ([...rgb, 255].every((v, k) => Math.abs(data[i + k]! - v) <= near)) n++;
+      }
+      return n;
+    },
+    { rgb, near },
+  );
+
 test('every hand-written example is listed, shows its three files and one at a time', async ({ page }) => {
   for (const { id, title } of scripted) {
     await page.goto(`/examples/${id}`);
@@ -162,6 +176,46 @@ test('/examples/overlay-tooltip shows its own markers, and a tooltip by the dot 
   expect(errors).toEqual([]);
 });
 
+test('/examples/hover-own-tooltip shows its card by the bar pointed at, and its switches what else the pointer lights', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  const canvas = await open(page, 'hover-own-tooltip');
+  const card = demo(page).locator('div:has(> b)');
+  const crosshair = demo(page).locator('div[style*="dashed"]');
+  const [teal, amber] = [
+    [8, 145, 178],
+    [245, 158, 11],
+  ] as const;
+  const point = async () => {
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 60);
+    await page.mouse.move(box.x + box.width / 2 + 8, box.y + box.height - 60);
+  };
+
+  await expect(card).toBeHidden();
+  await point();
+  await expect(card).toHaveText('Thu104 of 240 seats booked');
+  await expect(tooltipOf(demo(page))).toHaveCount(0);
+  await expect(crosshair).toBeVisible();
+  await expect.poll(() => painted(demo(page), amber)).toBeGreaterThan(1000);
+  await expect.poll(() => painted(demo(page), teal, 80)).toBe(0);
+  const [inner, outer] = [(await card.boundingBox())!, (await canvas.boundingBox())!];
+  expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
+  expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height);
+
+  for (const name of ['Dim', 'Crosshair', 'Hover colour']) await page.getByLabel(name).uncheck();
+  await point();
+  await expect(card).toBeVisible();
+  await expect(crosshair).toBeHidden();
+  await expect.poll(() => painted(demo(page), teal, 80)).toBeGreaterThan(100);
+  expect(await painted(demo(page), amber)).toBe(0);
+  await page.mouse.move(0, 0);
+  await expect(card).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('/examples/css-variables repaints its bars and text from the variables changed', async ({ page }) => {
   const errors = watch(page);
   const canvas = await open(page, 'css-variables');
@@ -189,16 +243,6 @@ test('/examples/css-defaults themes both charts from one rule, and refresh() re-
   const errors = watch(page);
   await open(page, 'css-defaults');
   const [left, right] = [demo(page).locator(':scope > div > div > div'), demo(page).locator('section')];
-  const painted = (chart: Locator, rgb: readonly number[]) =>
-    chart.locator('canvas').evaluateAll((canvases: HTMLCanvasElement[], [r, g, b]) => {
-      let n = 0;
-      for (const c of canvases) {
-        const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
-        for (let i = 0; i < data.length; i += 4)
-          if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) n++;
-      }
-      return n;
-    }, rgb);
   const look = (chart: Locator) =>
     chart.getByText('Jan', { exact: true }).evaluate(e => {
       const s = getComputedStyle(e);

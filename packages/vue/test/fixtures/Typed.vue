@@ -2,6 +2,7 @@
 import { arcs, legend, toBlob, type ChartRef } from 'swiftplot';
 import { ref } from 'vue';
 
+import { BarePlot, type BarePlotProps } from '../../src/bare.js';
 import {
   AreaChart,
   BarChart,
@@ -69,6 +70,13 @@ const props: [
 ];
 const hosts = [
   { marks: pie, id: 'detail' } satisfies Parameters<typeof Plot>[0],
+  { marks: pie, id: 'detail', tooltip: tip, onLayout: l => l.xPx?.(1) } satisfies Parameters<
+    typeof BarePlot
+  >[0],
+  // @ts-expect-error it has no defaults to turn off
+  { marks: pie, defaults: false } satisfies Parameters<typeof BarePlot>[0],
+  // @ts-expect-error it has no defaults to turn off
+  { marks: pie, defaults: false } satisfies BarePlotProps,
   { data: rows, id: 'detail' } satisfies Parameters<typeof LineChart<Row[]>>[0],
 ];
 </script>
@@ -87,14 +95,26 @@ const hosts = [
   <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
   <AreaChart :data="rows" x="date" y="api" stack points />
   <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
+  <LineChart :data="rows" x="date" y="api" :crosshair="false" />
+  <AreaChart :data="rows" x="date" y="api" crosshair />
+  <ComboChart :data="rows" x="date" lines="api" :crosshair="false" />
+  <!-- @vue-expect-error bars take no crosshair -->
+  <BarChart :data="rows" x="date" y="api" :crosshair="false" />
   <LineChart :data="rows" x="date" y="api" :line-width="2" />
   <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
+  <ComboChart :data="rows" x="date" lines="api" curve="smooth" join />
+  <!-- @vue-expect-error not a curve -->
+  <ComboChart :data="rows" x="date" lines="api" curve="x" />
   <!-- @vue-expect-error an area draws no outline -->
   <AreaChart :data="rows" x="date" y="api" :line-width="2" />
   <BarChart :data="rows" x="date" y="api" :max-bar-width="40" />
   <ComboChart :data="rows" x="date" bars="api" :maxBarWidth="0" />
   <!-- @vue-expect-error a line chart has no bars -->
   <LineChart :data="rows" x="date" y="api" :max-bar-width="40" />
+  <BarChart :data="rows" x="date" y="api" hover-color="red" />
+  <ComboChart :data="rows" x="date" bars="api" hoverColor="red" />
+  <!-- @vue-expect-error a line chart has no bars -->
+  <LineChart :data="rows" x="date" y="api" hover-color="red" />
   <!-- @vue-expect-error candles take no cap -->
   <CandlestickChart :data="[]" :max-bar-width="40" />
   <!-- @vue-expect-error bars take no points -->
@@ -204,9 +224,20 @@ const hosts = [
   <!-- @vue-expect-error not an option -->
   <Plot :marks="pie" :dim="'high'" />
   <Plot :marks="pie" :a11y="tip" :table="{ tip, label: 'Rows', x: 'day' }" />
-  <!-- @vue-expect-error a11y takes a tooltip's text, not a boolean -->
+  <Plot :marks="pie" :defaults="false" :animate="{ enter: 'fade' }" :dim="0.5" crosshair />
+  <Plot :marks="pie" :animate="false" :dim="false" :tooltip="false" :crosshair="false" :a11y="false" />
+  <!-- @vue-expect-error a11y takes a tooltip's text or false -->
   <Plot :marks="pie" :a11y="true" />
   <Plot :marks="pie" :tooltip="tip" />
-  <!-- @vue-expect-error tooltip takes a tooltip's text, not a boolean -->
+  <!-- @vue-expect-error tooltip takes a tooltip's text or false -->
   <Plot :marks="pie" :tooltip="true" />
+  <BarePlot ref="chart" :marks="pie" :tooltip="tip" v-model:view="view" @hover="v => v?.hit?.row">
+    <template #default="{ layout }">{{ layout.width }}</template>
+  </BarePlot>
+  <!-- @vue-expect-error it has no defaults to turn off -->
+  <BarePlot :marks="pie" :defaults="false" />
+  <!-- @vue-expect-error it has no tooltip to turn off -->
+  <BarePlot :marks="pie" :tooltip="false" />
+  <!-- @vue-expect-error marks is required -->
+  <BarePlot frame="polar" />
 </template>

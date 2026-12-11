@@ -18,9 +18,13 @@ type AxisProps = {
   label?: string | false;
 };
 export type YAxisProps = AxisProps & {
-  /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it. */
+  /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it. */
   step?: number;
-  /** Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it. */
+  /** No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. @default false */
+  integer?: boolean;
+  /** At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it. */
+  maxTicks?: number;
+  /** Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it. */
   ticks?: readonly number[];
   /** The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
@@ -38,9 +42,13 @@ type TurnedAxisProps = AxisProps & {
   rotate?: number;
 };
 export type XAxisProps = TurnedAxisProps & {
-  /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it. */
+  /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it. */
   step?: number;
-  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it. */
+  /** On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it. @default false */
+  integer?: boolean;
+  /** On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it. */
+  maxTicks?: number;
+  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it. */
   ticks?: readonly XValue[];
   /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
@@ -85,7 +93,7 @@ type Aligned = {
   align?: 'zero';
 };
 export type ScaledYAxisProps = YAxisProps & {
-  /** 'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply. @default 'linear' */
+  /** 'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply. @default 'linear' */
   scale?: 'linear' | 'log';
 };
 export type ScaledY2AxisProps = ScaledYAxisProps & Aligned;
@@ -347,6 +355,10 @@ type Dashed = {
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
 };
+export type Crosshair = {
+  /** A dashed line down the plot at the pointer's x, with the tooltip or without it. @default true */
+  crosshair?: boolean;
+};
 type Sparkline = {
   /** A small chart for a tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data, and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `{ last: true }` also puts a dot on each series' last point with a value, which answers no pointer. @default false */
   sparkline?: boolean | { last?: boolean };
@@ -362,6 +374,10 @@ type LineWidth = {
 type MaxBarWidth = {
   /** The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws. */
   maxBarWidth?: number;
+};
+export type HoverColor = {
+  /** A CSS colour for the bar under the pointer, or the one the keys chose, in place of its own; the same for every series, and in a stack for that member alone. The other bars dim as without it; on a combo, a line within 30 px of the pointer is lit in the bar's place. Anything but a string throws. */
+  hoverColor?: string;
 };
 type Compare = {
   /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
@@ -391,6 +407,7 @@ export type LineProps<D> = Props<D> &
   Following &
   ScaledAxes &
   Overlays &
+  Crosshair &
   Curve &
   Dashed &
   LineHit &
@@ -408,6 +425,7 @@ export type LineProps<D> = Props<D> &
 export type AreaProps<D> = Props<D> &
   Following &
   Overlays &
+  Crosshair &
   Curve &
   Points &
   Sparkline & {
@@ -421,6 +439,7 @@ type GroupField<D> =
   | Readonly<Record<string, string>>;
 export type BarProps<D> = Props<D> &
   Overlays &
+  HoverColor &
   MaxBarWidth & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
@@ -816,7 +835,10 @@ type ComboBase = Axes &
   ScaledAxes &
   Overlays &
   Base &
+  Crosshair &
+  Curve &
   Dashed &
+  HoverColor &
   LineHit &
   LineWidth &
   MaxBarWidth &

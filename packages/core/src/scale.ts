@@ -46,6 +46,37 @@ export const spaced = <T>(
   return kept.length ? kept : ticks.slice(0, 1);
 };
 
+/**
+ * The ticks to label, as many as fit, of an axis ticked at every multiple of the step from `lo` to `hi`. Ticks at both
+ * ends are both labelled, in even steps where a step divides the axis. With zero inside, or an end off a tick, even steps
+ * from zero are labelled and an end may not be.
+ */
+export const ended = (
+  ticks: number[],
+  step: number,
+  lo: number,
+  hi: number,
+  room: Room,
+  format: (v: number) => string,
+) => {
+  const ends = (ts: number[]) => +(ts[0]! - lo < step * 1e-9) + +(hi - ts.at(-1)! < step * 1e-9);
+  const free = (ticks[0]! < 0 && ticks.at(-1)! > 0) || ends(ticks) < 2;
+  const from = free ? 0 : ticks[0]!;
+  let shown = ticks.slice(0, 1);
+  let best = 0;
+  for (let k = 1; k <= ticks.length; k++) {
+    const kept = ticks.filter(t => Math.round((t - from) / step) % k === 0);
+    const count = kept.length;
+    const score = count * 3 + (free ? ends(kept) : count > 2 && ends(kept) > 1 ? ticks.length * 3 : 0);
+    if (!free && count > 1) kept[count - 1] = ticks.at(-1)!;
+    if (score > best && (count < 2 || fits(count, widestIn(kept.map(format), room), room))) {
+      best = score;
+      shown = kept;
+    }
+  }
+  return shown;
+};
+
 export const fixed = (domain: Axis['domain']): domain is Span =>
   typeof domain !== 'string' && typeof domain[0] === 'number' && typeof domain[1] === 'number';
 
@@ -105,45 +136,33 @@ export function scale(
   const fixed = fix?.(lo, hi);
   const step = fixed || niceStep(hi - lo) || hi - lo;
   // Cleaning to 15 digits is undone where it moves a value by more than float error, so it never merges multiples.
-  const clean = (v: number, tick: number) => {
+  const clean = (v: number) => {
     const c = +v.toPrecision(15);
-    return Math.abs(c - v) <= tick * 1e-9 ? c : v;
+    return Math.abs(c - v) <= step * 1e-9 ? c : v;
   };
   // The nearest multiple, or the next one outward when it falls inside v: the quotient's own rounding can
   // land either side, so only the cleaned bound is tested. Where no multiple is representable, v is kept.
   const multiple = (v: number, out: 1 | -1) => {
     const n = Math.round(v / step);
     for (const k of [n, n + out]) {
-      const b = clean(held(k * step), step);
+      const b = clean(held(k * step));
       if ((b - v) * out >= 0) return b;
     }
     return v;
   };
   if (first === 'nice') lo = multiple(lo, -1);
   if (last === 'nice') hi = multiple(hi, 1);
-  const at = (tick: number) => {
-    const digits = Math.max(0, -Math.floor(Math.log10(tick)));
-    const first = Math.ceil(lo / tick - 1e-9);
-    const ticks: number[] = [];
-    // Counted, not run until past hi: beyond 2^53 a step no longer changes the value, and a loop
-    // on the value would never end. Equal neighbours are what such a step leaves behind.
-    for (let k = 0; k < 1000 && (first + k) * tick <= hi + tick * 1e-9; k++) {
-      // toFixed takes at most 100 decimals; a smaller tick is cleaned to 15 significant digits.
-      const v =
-        fixed || digits > 100 ? clean((first + k) * tick, tick) : +((first + k) * tick).toFixed(digits);
-      if (v !== ticks.at(-1)) ticks.push(v);
-    }
-    return ticks;
-  };
-  const widest = () => widestIn(ticks.map(format), room);
-  let ticks = at(step);
-  if (fixed) return { lo, hi, ticks };
-  // Only the ticks thin out, to as few as it takes for their labels not to collide.
-  for (let max = 9; room && max > 0 && ticks.length > 1 && !fits(ticks.length, widest(), room); max--) {
-    // A coarser step can fall between the bounds and hit nothing; the last ticks found are kept.
-    const coarser = at(Math.max(step, niceStep(hi - lo, max)));
-    if (!coarser.length) break;
-    ticks = coarser;
+  const digits = Math.max(0, -Math.floor(Math.log10(step)));
+  const from = Math.ceil(lo / step - 1e-9);
+  const ticks: number[] = [];
+  // Counted, not run until past hi: beyond 2^53 a step no longer changes the value, and a loop
+  // on the value would never end. Equal neighbours are what such a step leaves behind.
+  for (let k = 0; k < 1000 && (from + k) * step <= hi + step * 1e-9; k++) {
+    // toFixed takes at most 100 decimals; a smaller step is cleaned to 15 significant digits.
+    const v = fixed || digits > 100 ? clean((from + k) * step) : +((from + k) * step).toFixed(digits);
+    if (v !== ticks.at(-1)) ticks.push(v);
   }
-  return { lo, hi, ticks: thin(ticks, ticks.length ? widest() : 0, room) };
+  if (fixed || !room) return { lo, hi, ticks };
+  const shown = ended(ticks, step, lo, hi, room, format);
+  return { lo, hi, ticks: shown, lines: shown.length < ticks.length ? ticks : undefined };
 }

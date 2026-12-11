@@ -27,20 +27,25 @@ deepStrictEqual(
     'ScatterChart',
     'SunburstChart',
     'TreemapChart',
+    'place',
   ],
   'exports',
 );
-match(readFileSync(new URL('../dist/index.js', import.meta.url), 'utf8'), /^'use client';\n/, 'use client');
+const bare = await import('../dist/bare.js');
+deepStrictEqual(Object.keys(bare), ['BarePlot'], 'bare exports');
+for (const entry of ['index.js', 'bare.js'])
+  match(readFileSync(new URL(`../dist/${entry}`, import.meta.url), 'utf8'), /^'use client';\n/, entry);
 
 const rows = [
   { date: '2026-11-01', api: 1 },
   { date: '2026-11-02', api: 3 },
 ];
-for (const name of Object.keys(lib).filter(name => name !== 'Plot')) {
+for (const name of Object.keys(lib).filter(name => name.endsWith('Chart'))) {
   strictEqual(
     renderToString(h(lib[name], { data: rows, width: 400, height: 200 })),
     '<div style="width:400px;height:200px"></div>',
     name,
   );
 }
-strictEqual(renderToString(h(lib.Plot, { marks: [] })), '<div></div>', 'Plot');
+for (const C of [lib.Plot, bare.BarePlot])
+  strictEqual(renderToString(h(C, { marks: [] })), '<div></div>', 'Plot and BarePlot');

@@ -11,6 +11,7 @@ import {
   type TooltipOptions,
 } from 'swiftplot';
 import type {
+  BarePlotOptions,
   LineChartProps as CoreLineChartProps,
   PieChartProps as CorePieChartProps,
   PlotOptions,
@@ -19,6 +20,7 @@ import type {
 import { useRef, type ReactNode } from 'react';
 import { expectTypeOf, test } from 'vitest';
 
+import { BarePlot, type BarePlotProps } from '../src/bare.js';
 import type { HostProps } from '../src/bind.js';
 import {
   AreaChart,
@@ -148,8 +150,16 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} points />,
     // @ts-expect-error points take a glyph of a dot
     <LineChart data={rows} points={{ shape: 'tick' }} />,
+    <LineChart data={rows} crosshair={false} />,
+    <AreaChart data={rows} crosshair />,
+    <ComboChart data={rows} x="date" lines="api" crosshair={false} />,
+    // @ts-expect-error bars take no crosshair
+    <BarChart data={rows} x="date" y="api" crosshair={false} />,
     <LineChart data={rows} lineWidth={2} />,
     <ComboChart data={rows} x="date" lines="api" lineWidth={0} />,
+    <ComboChart data={rows} x="date" lines="api" curve="smooth" join />,
+    // @ts-expect-error not a curve
+    <ComboChart data={rows} x="date" lines="api" curve="x" />,
     // @ts-expect-error an area draws no outline
     <AreaChart data={rows} lineWidth={2} />,
     // @ts-expect-error bars have no line
@@ -158,6 +168,10 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} lineWidth={2} />,
     <BarChart data={rows} x="date" y="api" maxBarWidth={40} />,
     <ComboChart data={rows} x="date" bars="api" maxBarWidth={0} />,
+    <BarChart data={rows} x="date" y="api" hoverColor="red" />,
+    <ComboChart data={rows} x="date" bars="api" hoverColor="red" />,
+    // @ts-expect-error a line chart has no bars
+    <LineChart data={rows} hoverColor="red" />,
     // @ts-expect-error a bin is an interval, not a bar to cap
     <HistogramChart data={[1, 2]} maxBarWidth={40} />,
     // @ts-expect-error candles take no cap
@@ -349,9 +363,11 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
     />,
     <Plot marks={[]} table={{ mode: 'nearest', text: label => label }} />,
     <Plot marks={[]} tooltip={{ mode: 'x', title: String, value: String, snap: x => x }} />,
-    // @ts-expect-error tooltip takes a tooltip's text, not a boolean
+    <Plot marks={[]} defaults={false} animate={{ enter: 'fade' }} dim={0.5} crosshair />,
+    <Plot marks={[]} animate={false} dim={false} tooltip={false} crosshair={false} a11y={false} />,
+    // @ts-expect-error tooltip takes a tooltip's text or false
     <Plot marks={[]} tooltip />,
-    // @ts-expect-error a11y takes a tooltip's text, not a boolean
+    // @ts-expect-error a11y takes a tooltip's text or false
     <Plot marks={[]} a11y />,
     // @ts-expect-error table takes a tooltip's text, not a boolean
     <Plot marks={[]} table />,
@@ -361,9 +377,20 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
   expectTypeOf<
     Omit<
       PlotOptions,
-      'theme' | 'tooltip' | 'a11y' | 'table' | 'onLayout' | 'onClick' | 'onHover' | 'onPointerChange'
+      | 'defaults'
+      | 'animate'
+      | 'crosshair'
+      | 'dim'
+      | 'theme'
+      | 'tooltip'
+      | 'a11y'
+      | 'table'
+      | 'onLayout'
+      | 'onClick'
+      | 'onHover'
+      | 'onPointerChange'
     >
-  >().toEqualTypeOf<Omit<Options, 'theme'>>();
+  >().toEqualTypeOf<Omit<Options, 'theme' | 'dim'>>();
   expectTypeOf<PlotProps['onLayout']>().toEqualTypeOf<((layout: Layout) => void) | undefined>();
   expectTypeOf<PlotProps['onHover']>().toEqualTypeOf<((hover: Hover | null) => void) | undefined>();
   expectTypeOf<PlotProps['onPointerChange']>().toEqualTypeOf<
@@ -372,13 +399,42 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
   expectTypeOf<Parameters<NonNullable<PlotProps['onClick']>>>().toEqualTypeOf<
     [hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }]
   >();
-  expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | undefined>();
-  expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | undefined>();
+  expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | false | undefined>();
+  expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | false | undefined>();
   expectTypeOf<LineChartProps<Row[]>>().toEqualTypeOf<CoreLineChartProps<Row[]> & HostProps>();
   expectTypeOf<AreaChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<BarChartProps<Row[]>['stack']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<AreaChartProps<Row[]>['cumulative']>().toEqualTypeOf<boolean | undefined>();
   expectTypeOf<NonNullable<ScatterChartProps<Row[]>['y']>>().not.toBeArray();
+});
+
+test('types: BarePlot takes the core options, tooltip, a11y and table plus the host props, and no defaults', () => {
+  const tip = { mode: 'nearest', text: (label: string) => label } as const;
+  const ref = { current: null as ChartRef | null };
+  const elements = [
+    <BarePlot
+      frame="polar"
+      marks={[arcs({ values: [1], colors: ['red'] })]}
+      use={[legend()]}
+      theme="auto"
+      tooltip={tip}
+      a11y={tip}
+      table={{ tip, label: 'Rows' }}
+      className="c"
+      onError={() => {}}
+      ref={ref}
+    >
+      {(layout, hover) => (hover ? layout.width : null)}
+    </BarePlot>,
+    // @ts-expect-error it has none to turn off
+    <BarePlot marks={[]} defaults={false} />,
+    // @ts-expect-error it has no tooltip to turn off
+    <BarePlot marks={[]} tooltip={false} />,
+    // @ts-expect-error marks is required
+    <BarePlot frame="polar" />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf<BarePlotProps>().toEqualTypeOf<BarePlotOptions & HostProps>();
 });
 
 test('types: children is a function of the layout and the hover on Plot and on an easy chart', () => {

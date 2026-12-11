@@ -12,6 +12,7 @@ import {
   brand,
   brush,
   candlestick,
+  crosshair,
   dark,
   dots,
   errorBars,
@@ -22,6 +23,8 @@ import {
   funnel,
   gradient,
   heatmap,
+  hover,
+  hoverFocus,
   legend,
   light,
   line,
@@ -70,7 +73,7 @@ const marks = {
   treemap,
   zone,
 };
-const features = { a11y, animate, brush, follow, legend, table, tooltip, zoom };
+const features = { a11y, animate, brush, crosshair, follow, hover, hoverFocus, legend, table, tooltip, zoom };
 const scales = { linear: (o: Axis): Axis => o, time, log, band, bare };
 const helpers = { bands, bin, fiveNumbers, fromLinks, fromTree, gradient, sequential, stack };
 const refs = { brand, dark, light, monotoneX, palette, paletteDark };

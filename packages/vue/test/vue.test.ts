@@ -34,15 +34,17 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { mount as mountChart } from 'swiftplot/charts';
+import { mount as mountChart, mountBare } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
-import { CHARTS, SPECIMENS, answered, answers, spies } from '../../core/test/acceptance.js';
+import { ALL_SPECIMENS, CHARTS, answered, answers, specOf, spies } from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
+import { BarePlot } from '../src/bare.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
   AreaChart,
   BarChart,
   BoxPlotChart,
+  CandlestickChart,
   ComboChart,
   HeatmapChart,
   HistogramChart,
@@ -51,6 +53,7 @@ import {
   Plot,
   SankeyChart,
   ScatterChart,
+  place,
 } from '../src/index.js';
 import {
   callsWith,
@@ -263,6 +266,39 @@ test('a bare zoom attribute zooms the real chart and an absent tooltip still sho
   const shown = tipOf(tipped.el);
   hover(tipped.el, 50, 50);
   expect(shown()).toBe(true);
+});
+
+test('crosshair reaches LineChart, AreaChart and ComboChart, absent or bare draws the line, and :tooltip="false" keeps it and the dim', async () => {
+  const data = rows(() => 0.5).map(r => ({ ...r, b: 0.2 }));
+  const given = ref<Record<string, unknown>>({ tooltip: false });
+  const box = {
+    data,
+    x: 'x',
+    width: 100,
+    height: 100,
+    legend: false,
+    ...look,
+    colors: ['#ff0000', '#0000ff'],
+  };
+  const charts = [
+    mount(LineChart, () => ({ ...box, y: ['a', 'b'], ...given.value })),
+    mount(AreaChart, () => ({ ...box, y: ['a', 'b'], ...given.value })),
+    mount(ComboChart, () => ({ ...box, lines: ['a', 'b'], ...given.value })),
+  ];
+  const lines = () =>
+    charts.map(c => [...c.el.querySelectorAll('div')].some(d => d.style.borderLeftStyle === 'dashed'));
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  const rest = urls();
+  for (const c of charts) hover(c.el, 50, 50);
+  expect(urls().map((u, i) => u !== rest[i])).toEqual([true, true, true]);
+  expect(lines()).toEqual([true, true, true]);
+  given.value = { crosshair: false };
+  await nextTick();
+  expect(lines()).toEqual([false, false, false]);
+  given.value = { crosshair: '' };
+  await nextTick();
+  expect(lines()).toEqual([true, true, true]);
+  for (const c of charts) expect(c.el.querySelector('[crosshair]')).toBeNull();
 });
 
 test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges with no text, and an object adds the dot', () => {
@@ -505,8 +541,9 @@ test("grid='x' reaches every component with axes and Plot as a string, and a bar
   expect(warnings).not.toHaveBeenCalled();
 });
 
-test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use', async () => {
-  const group = (el: HTMLElement) => el.querySelector('[role=group]');
+const group = (el: HTMLElement) => el.querySelector('[role=group]');
+
+test('a11y reaches the chart as a LineChart prop', async () => {
   const on = ref<boolean | undefined>(false);
   const r = mount(LineChart, () => ({
     data: rows(() => 0.5),
@@ -519,6 +556,14 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   on.value = undefined;
   await nextTick();
   expect(group(r.el)).not.toBeNull();
+});
+
+const DOORS = [
+  ['Plot', Plot, mountChart],
+  ['BarePlot', BarePlot, mountBare],
+] as const;
+
+test.each(DOORS)('a %s takes a11y() in use', (_, Plot) => {
   const p = mount(Plot, () => ({
     width: 100,
     height: 100,
@@ -528,76 +573,86 @@ test('a11y reaches the chart as a LineChart prop, and a Plot takes a11y() in use
   expect(group(p.el)).not.toBeNull();
 });
 
-test('a Plot given new inline a11y and table tips keeps its chart and zoom, and reads the new text', async () => {
-  let made = 0;
-  const count: Feature = () => (made++, { destroy() {} });
-  const onViewChange = vi.fn();
-  const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
-  const p = ref('p');
-  const r = mount(Plot, () => {
-    const at = p.value;
-    const tip = { mode: 'x', title: (x: number) => `${at}${x}`, value: (y: number) => `${at}${y}` } as const;
-    return {
-      width: 100,
-      height: 100,
-      margin: ZERO,
-      marks,
-      use: [zoom(), count],
-      'onUpdate:view': onViewChange,
-      a11y: tip,
-      table: { tip, label: 'Rows' },
-    };
-  });
-  wheel(r.el, 50, 50, -300, { ctrlKey: true });
-  await twoFrames();
-  const zoomed = onViewChange.mock.calls.length;
-  expect(zoomed).toBeGreaterThan(0);
-  r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
-  p.value = 'q';
-  await nextTick();
-  await twoFrames();
-  expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
-  expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
-  r.el
-    .querySelector('[role=group]')!
-    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-  expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
-});
-
-test('a Plot given new data and a new inline tooltip writes the new text on the same chart', async () => {
-  const tipRows = (el: HTMLElement) =>
-    [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
-      c => c.textContent,
-    );
-  const p = ref('p');
-  const last = ref(4);
-  const r = mount(Plot, () => {
-    const at = p.value;
-    return {
-      width: 100,
-      height: 100,
-      margin: ZERO,
-      x: { domain: [0, 1], label: '' },
-      y: { domain: [0, 10], label: '' },
-      marks: [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, last.value], color: '#ff0000' })],
-      tooltip: {
+test.each(DOORS)(
+  'a %s given new inline a11y and table tips keeps its chart and zoom, and reads the new text',
+  async (_, Plot) => {
+    let made = 0;
+    const count: Feature = () => (made++, { destroy() {} });
+    const onViewChange = vi.fn();
+    const marks = [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, 4], color: '#ff0000' })];
+    const p = ref('p');
+    const r = mount(Plot, () => {
+      const at = p.value;
+      const tip = {
         mode: 'x',
         title: (x: number) => `${at}${x}`,
         value: (y: number) => `${at}${y}`,
-        snap: (x: number) => Math.round(x * 2) / 2,
-      },
-    };
-  });
-  const canvas = r.el.querySelector('canvas');
-  hover(r.el, 99, 50);
-  expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
-  [p.value, last.value] = ['q', 5];
-  await nextTick();
-  expect(r.el.querySelector('canvas')).toBe(canvas);
-  expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
-  hover(r.el, 50, 50);
-  expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
-});
+      } as const;
+      return {
+        width: 100,
+        height: 100,
+        margin: ZERO,
+        marks,
+        use: [zoom(), count],
+        'onUpdate:view': onViewChange,
+        a11y: tip,
+        table: { tip, label: 'Rows' },
+      };
+    });
+    wheel(r.el, 50, 50, -300, { ctrlKey: true });
+    await twoFrames();
+    const zoomed = onViewChange.mock.calls.length;
+    expect(zoomed).toBeGreaterThan(0);
+    r.el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    p.value = 'q';
+    await nextTick();
+    await twoFrames();
+    expect([made, onViewChange.mock.calls.length]).toEqual([1, zoomed]);
+    expect(r.el.querySelector('tbody td')!.textContent).toMatch(/^q/);
+    r.el
+      .querySelector('[role=group]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(said(r.el)).toEqual([expect.stringMatching(/^q/), expect.stringMatching(/^a: q/)]);
+  },
+);
+
+test.each(DOORS)(
+  'a %s given new data and a new inline tooltip writes the new text on the same chart',
+  async (_, Plot) => {
+    const tipRows = (el: HTMLElement) =>
+      [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
+        c => c.textContent,
+      );
+    const p = ref('p');
+    const last = ref(4);
+    const r = mount(Plot, () => {
+      const at = p.value;
+      return {
+        width: 100,
+        height: 100,
+        margin: ZERO,
+        x: { domain: [0, 1], label: '' },
+        y: { domain: [0, 10], label: '' },
+        marks: [line({ label: 'a', x: [0, 0.5, 1], y: [2, 3, last.value], color: '#ff0000' })],
+        tooltip: {
+          mode: 'x',
+          title: (x: number) => `${at}${x}`,
+          value: (y: number) => `${at}${y}`,
+          snap: (x: number) => Math.round(x * 2) / 2,
+        },
+      };
+    });
+    const canvas = r.el.querySelector('canvas');
+    hover(r.el, 99, 50);
+    expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
+    [p.value, last.value] = ['q', 5];
+    await nextTick();
+    expect(r.el.querySelector('canvas')).toBe(canvas);
+    expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
+    hover(r.el, 50, 50);
+    expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
+  },
+);
 
 test('table reaches the chart as a LineChart prop', async () => {
   const on = ref<boolean | undefined>(true);
@@ -1372,7 +1427,7 @@ test("BarChart takes color as a prop and redraws each bar in its row's colour", 
   expect(bars.el.querySelector('[color]')).toBeNull();
 });
 
-test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
+test('LineChart and ComboChart take curve, join, dash, dashes, dashFrom and lineWidth as props and ScatterChart shapes and tickWidth, and redraw with them', async () => {
   const data = rows(x => x / 10);
   const lined = ref<Record<string, unknown>>({});
   const shaped = ref<Record<string, unknown>>({});
@@ -1397,6 +1452,16 @@ test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as prop
   lined.value = { lineWidth: 4 };
   await nextTick();
   expect(urls().map((u, i) => u !== plain[i])).toEqual([true, true]);
+  const bumpy = { data: [0.1, 0.5, 0.2, null, 0.9, 0.3].map((a, x) => ({ x, a })) };
+  lined.value = bumpy;
+  await nextTick();
+  const gapped = urls();
+  lined.value = { ...bumpy, curve: 'smooth' };
+  await nextTick();
+  expect(urls().map((u, i) => u !== gapped[i])).toEqual([true, true]);
+  lined.value = { ...bumpy, join: '' };
+  await nextTick();
+  expect(urls().map((u, i) => u !== gapped[i])).toEqual([true, true]);
   const round = canvasOf(dots.el).toDataURL();
   shaped.value = { shapes: { a: 'square' } };
   await nextTick();
@@ -1411,12 +1476,12 @@ test('LineChart and ComboChart take dash, dashes, dashFrom and lineWidth as prop
   for (const c of charts)
     expect(
       c.el.querySelector(
-        '[dash], [dashes], [dashfrom], [dash-from], [linewidth], [line-width], [shapes], [tickwidth], [tick-width]',
+        '[curve], [join], [dash], [dashes], [dashfrom], [dash-from], [linewidth], [line-width], [shapes], [tickwidth], [tick-width]',
       ),
     ).toBeNull();
 });
 
-test('BarChart and ComboChart take maxBarWidth as a prop and redraw their bars with it', async () => {
+test('BarChart and ComboChart take maxBarWidth and hoverColor as props and redraw their bars with the width', async () => {
   const capped = ref<Record<string, unknown>>({});
   const box = { data: [{ c: 'a', v: 1 }], x: 'c', width: 100, height: 100, legend: false, ...look };
   const charts = [
@@ -1425,10 +1490,11 @@ test('BarChart and ComboChart take maxBarWidth as a prop and redraw their bars w
   ];
   const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
   const wide = urls();
-  capped.value = { maxBarWidth: 10 };
+  capped.value = { maxBarWidth: 10, hoverColor: 'red' };
   await nextTick();
   expect(urls().map((u, i) => u !== wide[i])).toEqual([true, true]);
-  for (const c of charts) expect(c.el.querySelector('[maxbarwidth], [max-bar-width]')).toBeNull();
+  for (const c of charts)
+    expect(c.el.querySelector('[maxbarwidth], [max-bar-width], [hovercolor], [hover-color]')).toBeNull();
 });
 
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
@@ -2064,6 +2130,7 @@ test('Plot draws a pie and its legend', () => {
   const r = mount(Plot, () => ({
     width: 100,
     height: 124,
+    defaults: false,
     margin: ZERO,
     frame: 'polar',
     marks: [arcs({ values: [1, 1], colors: ['#ff0000', '#0000ff'], labels: ['one', 'two'] })],
@@ -2267,6 +2334,44 @@ test('@layout taken away and given back reports the unchanged layout at once, ea
     expect(onLayout).toHaveBeenCalledTimes(3);
     expect(new Set(onLayout.mock.calls.map(([l]) => JSON.stringify(l))).size).toBe(1);
   }
+});
+
+test('a card measured in a function ref follows the hover where place() puts it', async () => {
+  const sizes: number[][] = [];
+  const put = (card: unknown, hit: NonNullable<Hover['hit']>, layout: Layout) => {
+    if (!(card instanceof HTMLElement)) return;
+    sizes.push([hit.px, hit.py, card.offsetWidth, card.offsetHeight]);
+    const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, layout);
+    card.style.translate = `${left}px ${top}px`;
+  };
+  const style = 'position: absolute; left: 0; top: 0; width: max-content';
+  const r = render(() =>
+    h(
+      ScatterChart<Row[]>,
+      { data: rows(x => x / 10), width: 300, height: 200, ...look, tooltip: false } as never,
+      {
+        default: ({ layout, hover: at }: Scope) => {
+          const hit = at?.hit;
+          return hit
+            ? h('i', { style, ref: card => put(card, hit, layout) }, 'wide '.repeat(hit.row! + 1))
+            : [];
+        },
+      },
+    ),
+  );
+  mounted.push(r.unmount);
+  await nextTick();
+  const box = r.el.getBoundingClientRect();
+  for (const row of [1, 4, 6, 9]) {
+    await point(r.el, 30 * row, 200 - 20 * row);
+    const card = r.el.querySelector('i')!.getBoundingClientRect();
+    const [px, py, w, high] = sizes.at(-1)! as [number, number, number, number];
+    expect(w).toBeGreaterThan(20 * row);
+    const { left, top } = place(px, py, w, high, { width: 300, height: 200 });
+    expect(card.left - box.left).toBeCloseTo(left, 1);
+    expect(card.top - box.top).toBeCloseTo(top, 1);
+  }
+  expect(new Set(sizes.map(([px]) => px)).size).toBe(4);
 });
 
 test('@hover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', async () => {
@@ -2923,6 +3028,7 @@ test('a template ref on LineChart and on Plot is a ChartRef toBlob exports a PNG
   mount(LineChart, () => ({ ref: line, data: rows(() => 0.5), width: 100, height: 100, ...look }));
   mount(Plot, () => ({
     ref: plotted,
+    animate: false,
     width: 100,
     height: 100,
     margin: ZERO,
@@ -3152,8 +3258,9 @@ test('a slot of a pie receives the centre and radius of its circle, and a Plot w
   expect(text(flat.el)).toBe('  ');
 });
 
-test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', () => {
+test.each(DOORS)('a %s takes a ticked() axis and a bar() with maxWidth, and draws them', (name, Plot) => {
   const p = mount(Plot, () => ({
+    ...(name === 'Plot' && { animate: false }),
     width: 100,
     height: 100,
     margin: { top: 0, right: 0, bottom: 0, left: 0 },
@@ -3169,13 +3276,22 @@ test('a Plot takes a ticked() axis and a bar() with maxWidth, and draws them', (
 const labelsIn = (el: HTMLElement) =>
   [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
 
-const SPECIMEN_COMPONENTS = { line: LineChart, bar: BarChart, scatter: ScatterChart } as const;
+const SPECIMEN_COMPONENTS = {
+  line: LineChart,
+  area: AreaChart,
+  bar: BarChart,
+  scatter: ScatterChart,
+  combo: ComboChart,
+  histogram: HistogramChart,
+  boxPlot: BoxPlotChart,
+  candlestick: CandlestickChart,
+} as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
   answered((el, calls) => draw(el, { ...props, ...calls })).seen;
 
-test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spelled as on 0.12.0, draw and answer as the chart functions', () => {
-  for (const [kind, name, props] of SPECIMENS) {
+test('acceptance: each component given its specimens draws and answers as the chart function', () => {
+  for (const [kind, name, props] of ALL_SPECIMENS) {
     const calls = spies();
     const r = mount(SPECIMEN_COMPONENTS[kind] as Component, () => ({ ...props, ...calls }));
     const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
@@ -3183,11 +3299,70 @@ test('acceptance: LineChart, BarChart and ScatterChart given each specimen, spel
   }
 });
 
-test('acceptance: Plot given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()', () => {
-  for (const [kind, name, props] of SPECIMENS) {
-    const spec = CHARTS[kind].spec(props as never);
-    const calls = spies();
-    const r = mount(Plot, () => ({ ...spec, ...calls }));
-    expect(answers(r.el, calls), name).toEqual(answersOf(mountChart as never, spec));
-  }
+test.each(DOORS)(
+  'acceptance: %s given each specimen as its spec, with the new values in marks and the callbacks as props, draws and answers as mount()',
+  (title, Plot, door) => {
+    for (const [kind, name, props] of ALL_SPECIMENS) {
+      const spec = {
+        ...specOf(kind, props),
+        ...(title === 'Plot' && { animate: false }),
+      };
+      const calls = spies();
+      const r = mount(Plot, () => ({ ...spec, ...calls }));
+      expect(answers(r.el, calls), name).toEqual(answersOf(door as never, spec));
+    }
+  },
+);
+
+const plotLines = [
+  line({ label: 'a', x: [0, 5, 10], y: [2, 2, 2], color: '#ff0000', width: 4 }),
+  line({ label: 'b', x: [0, 5, 10], y: [1, 1, 1], color: '#0000ff', width: 4 }),
+];
+const plotLined = {
+  width: 100,
+  height: 100,
+  margin: ZERO,
+  x: { domain: [0, 10] as [number, number], label: '' },
+  y: { domain: [0, 4] as [number, number], label: '' },
+  marks: plotLines,
+};
+const plotParts = (el: HTMLElement) => {
+  const divs = [...el.querySelectorAll('div')];
+  return [
+    divs.filter(d => d.style.zIndex === '100').length,
+    divs.filter(d => d.style.borderLeftStyle === 'dashed').length,
+    el.querySelectorAll('[role=group]').length,
+    red(pixel(el, 50, 50)),
+  ];
+};
+
+test.each([
+  ['', {}, [1, 1, 1, false]],
+  ['tooltip off', { tooltip: false }, [0, 1, 1, false]],
+  ['crosshair off', { crosshair: false }, [1, 0, 1, false]],
+  ['a11y off', { a11y: false }, [1, 1, 0, false]],
+  ['animate off', { animate: false }, [1, 1, 1, true]],
+  ['defaults off', { defaults: false }, [0, 0, 0, true]],
+] as const)('Plot has the defaults, %s', (_, props, parts) => {
+  expect(plotParts(mount(Plot, () => ({ ...plotLined, ...props })).el)).toEqual(parts);
+});
+
+test("Plot's entrance honours reduced motion", () => {
+  const real = window.matchMedia.bind(window);
+  const spy = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation(q => (q.includes('reduced-motion') ? real('all') : real(q)));
+  onTestFinished(() => spy.mockRestore());
+  expect(plotParts(mount(Plot, () => plotLined).el)).toEqual([1, 1, 1, true]);
+});
+
+test('a Plot rendered with defaults: false drops them, and takes them again without it', async () => {
+  const given = ref<object>({});
+  const r = mount(Plot, () => ({ ...plotLined, animate: false, ...given.value }));
+  given.value = { defaults: false };
+  await nextTick();
+  expect(plotParts(r.el)).toEqual([0, 0, 0, true]);
+  given.value = {};
+  await nextTick();
+  expect(plotParts(r.el)).toEqual([1, 1, 1, true]);
 });

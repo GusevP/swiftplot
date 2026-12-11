@@ -1,6 +1,6 @@
 {
   "name": "@swiftplot/vue",
-  "version": "0.13.2",
+  "version": "0.14.0",
   "description": "Vue components for swiftplot charts",
   "keywords": [
     "chart",
@@ -29,6 +29,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./bare": {
+      "types": "./dist/bare.d.ts",
+      "default": "./dist/bare.js"
     },
     "./styles.css": "./styles.css"
   },

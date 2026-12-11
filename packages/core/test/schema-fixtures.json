@@ -1271,6 +1271,26 @@
       }
     },
     {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": "#d97706"
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 0,
+            "b": 2
+          }
+        ],
+        "bars": "b",
+        "hoverColor": "var(--accent)"
+      }
+    },
+    {
       "chart": "line",
       "props": {
         "data": [
@@ -1327,6 +1347,66 @@
           "scale": "log",
           "ticks": [10, 30, 100]
         }
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 2, 3],
+        "xAxis": {
+          "integer": true
+        },
+        "yAxis": {
+          "integer": true,
+          "maxTicks": 5
+        }
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 1,
+            "a": 1,
+            "b": 10
+          }
+        ],
+        "x": "x",
+        "bars": "a",
+        "y2Lines": "b",
+        "y2Axis": {
+          "integer": false,
+          "maxTicks": 4
+        }
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 1,
+            "a": 1,
+            "b": 10
+          },
+          {
+            "x": 2,
+            "a": null,
+            "b": 100
+          },
+          {
+            "x": 3,
+            "a": 2,
+            "b": 40
+          }
+        ],
+        "x": "x",
+        "y2Lines": "a",
+        "bars": "b",
+        "crosshair": false,
+        "curve": "smooth",
+        "join": true
       }
     }
   ],
@@ -1439,6 +1519,20 @@
         }
       }
     },
+    "crosshair on bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "crosshair": false
+      }
+    },
+    "crosshair that is not a boolean": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "crosshair": "x"
+      }
+    },
     "hit on an area": {
       "chart": "area",
       "props": {
@@ -1500,6 +1594,20 @@
       "props": {
         "data": [1, 2],
         "yAxis": true
+      }
+    },
+    "a wrong curve on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "m": "jan",
+            "sales": 3
+          }
+        ],
+        "x": "m",
+        "lines": "sales",
+        "curve": "x"
       }
     },
     "horizontal on a combo": {
@@ -1744,6 +1852,27 @@
         "maxBarWidth": 40
       }
     },
+    "hoverColor on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": "red"
+      }
+    },
+    "hoverColor on a histogram": {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": "red"
+      }
+    },
+    "hoverColor as a flag": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "hoverColor": true
+      }
+    },
     "maxBarWidth as a string": {
       "chart": "bar",
       "props": {
@@ -1775,6 +1904,33 @@
         "data": [1, 2],
         "yAxis": {
           "ticks": ["1"]
+        }
+      }
+    },
+    "integer as text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "integer": "true"
+        }
+      }
+    },
+    "maxTicks as text": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "maxTicks": "5"
+        }
+      }
+    },
+    "maxTicks on a heatmap axis": {
+      "chart": "heatmap",
+      "props": {
+        "data": [],
+        "yAxis": {
+          "maxTicks": 5
         }
       }
     },

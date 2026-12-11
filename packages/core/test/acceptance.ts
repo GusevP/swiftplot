@@ -1,6 +1,15 @@
 import { vi } from 'vitest';
 
-import { barChart, lineChart, scatterChart } from '../src/charts/index.js';
+import {
+  areaChart,
+  barChart,
+  boxPlotChart,
+  candlestickChart,
+  comboChart,
+  histogramChart,
+  lineChart,
+  scatterChart,
+} from '../src/charts/index.js';
 import { host } from './helpers.js';
 
 /** Rows for the line specimens: a dips below zero, so y2Axis.align 'zero' moves the right axis. */
@@ -57,8 +66,79 @@ export const SPECIMENS = [
   ],
 ] as const;
 
+const counts = [0, 1, 2].map(v => ({ x: v, c: `c${v}`, v, w: v }));
+const counted = { ...shown, data: counts, x: 'x', y: 'v' };
+/** Every kind with number axes, counts of 0 to 2 along each of those named. */
+const COUNTED = [
+  ['line', 'line', { ...counted, y2: 'w' }, ['xAxis', 'yAxis', 'y2Axis']],
+  ['area', 'area', { ...counted, y2: 'w' }, ['xAxis', 'yAxis', 'y2Axis']],
+  ['bar', 'bar', { ...counted, x: 'c', y2: 'w' }, ['yAxis', 'y2Axis']],
+  ['bar', 'lying bar', { ...counted, x: 'c', horizontal: true }, ['xAxis']],
+  ['scatter', 'scatter', { ...counted, y2: 'w' }, ['xAxis', 'yAxis', 'y2Axis']],
+  [
+    'combo',
+    'combo',
+    { ...shown, data: counts, x: 'x', lines: 'v', y2Lines: 'w' },
+    ['xAxis', 'yAxis', 'y2Axis'],
+  ],
+  ['histogram', 'histogram', { ...shown, data: [0, 1, 1, 2] }, ['xAxis', 'yAxis']],
+  ['boxPlot', 'boxPlot', { ...counted, x: 'c' }, ['yAxis']],
+  [
+    'candlestick',
+    'candlestick',
+    {
+      ...shown,
+      data: counts.map(r => ({ ...r, x: r.x / 2 })),
+      x: 'x',
+      open: 'v',
+      high: 'v',
+      low: 'v',
+      close: 'v',
+    },
+    ['xAxis', 'yAxis'],
+  ],
+] as const;
+const crossed = [
+  ['line', lines],
+  ['area', lines],
+  ['combo', { ...shown, data: rows, x: 'x', lines: ['a', 'b'] }],
+] as const;
+const coloured = [
+  ['bar', { ...shown, data: bars, x: 'c', y: 'a' }],
+  ['combo', { ...shown, data: bars, x: 'c', bars: 'a' }],
+] as const;
+
+type Specimen = readonly [kind: keyof typeof CHARTS, name: string, props: object, without: object];
+/** Each option of 0.14 on every kind that takes it, beside the same chart without it; all of it JSON too. */
+export const SPECIMENS_14: readonly Specimen[] = [
+  ...crossed.map(([kind, p]): Specimen => [kind, `${kind} crosshair`, { ...p, crosshair: false }, p]),
+  ...coloured.map(([kind, p]): Specimen => [kind, `${kind} hoverColor`, { ...p, hoverColor: '#00ff00' }, p]),
+  ...(['integer', 'maxTicks'] as const).flatMap(option =>
+    COUNTED.map(([kind, name, p, axes]): Specimen => {
+      const axis = { [option]: option === 'integer' ? true : 3 };
+      return [kind, `${name} ${option}`, { ...p, ...Object.fromEntries(axes.map(a => [a, axis])) }, p];
+    }),
+  ),
+];
+export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14];
+
 /** The chart function of each specimen's kind. */
-export const CHARTS = { line: lineChart, bar: barChart, scatter: scatterChart } as const;
+export const CHARTS = {
+  line: lineChart,
+  area: areaChart,
+  bar: barChart,
+  scatter: scatterChart,
+  combo: comboChart,
+  histogram: histogramChart,
+  boxPlot: boxPlotChart,
+  candlestick: candlestickChart,
+} as const;
+
+/** A specimen's options for plot() and mount(), whose own crosshair a spec without one does not turn off. */
+export const specOf = (kind: keyof typeof CHARTS, props: object) => ({
+  ...CHARTS[kind].spec(props as never),
+  ...('crosshair' in props && { crosshair: props.crosshair as boolean }),
+});
 
 /** Every canvas as drawn and the text of every div that has some: read in the task that drew it, as a WebGL canvas needs. */
 export const picture = (root: ParentNode) => ({
@@ -66,12 +146,18 @@ export const picture = (root: ParentNode) => ({
   text: [...root.querySelectorAll('div')].flatMap(d => d.textContent || []).join('|'),
 });
 
+export const crosshairs = (root: ParentNode) =>
+  [...root.querySelectorAll('div')].filter(
+    d => d.style.borderLeftStyle === 'dashed' && d.style.display !== 'none',
+  ).length;
+
 export const spies = () => ({ onHover: vi.fn(), onClick: vi.fn(), onLayout: vi.fn() });
 export type Calls = ReturnType<typeof spies>;
 
-/** What a chart in el draws, then what its callbacks are given by a move, a press and a click at two places. */
+/** What a chart in el draws, at rest and under the pointer, then what its callbacks are given by a move, a press and a click at two places. */
 export function answers(el: HTMLElement, calls: Calls) {
   const drawn = picture(el);
+  const lit: (ReturnType<typeof picture> & { crosshairs: number })[] = [];
   const root = el.firstElementChild!;
   const box = root.getBoundingClientRect();
   for (const [x, y] of [
@@ -86,12 +172,14 @@ export function answers(el: HTMLElement, calls: Calls) {
       clientX: box.left + x,
       clientY: box.top + y,
     };
-    for (const type of ['pointermove', 'pointerdown', 'pointerup'])
-      root.dispatchEvent(new PointerEvent(type, where));
+    root.dispatchEvent(new PointerEvent('pointermove', where));
+    lit.push({ ...picture(el), crosshairs: crosshairs(el) });
+    for (const type of ['pointerdown', 'pointerup']) root.dispatchEvent(new PointerEvent(type, where));
     root.dispatchEvent(new MouseEvent('click', where));
   }
   return {
     ...drawn,
+    lit,
     layout: plain(calls.onLayout.mock.calls.at(-1)),
     hover: plain(calls.onHover.mock.calls),
     click: plain(calls.onClick.mock.calls),

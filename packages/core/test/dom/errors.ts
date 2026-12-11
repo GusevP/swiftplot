@@ -15,3 +15,15 @@ export function errors(dom = (globalThis as { jsdom?: Jsdom }).jsdom) {
   });
   return seen;
 }
+
+/** A 2D context that answers everything, as vitest-canvas-mock gives. */
+export const contextMock = () => {
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
+  const mock: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
+    apply: () => mock,
+    construct: () => mock,
+    set: () => true,
+  });
+  return mock;
+};

@@ -105,6 +105,19 @@ export const scripted: readonly ScriptedExample[] = [
     ],
   },
   {
+    ...page,
+    id: 'hover-own-tooltip',
+    title: 'Your own tooltip',
+    summary:
+      'Made-up bookings of a cinema over a week: the tooltip is the page’s own card, and checkboxes switch the dim, the crosshair and the colour of the bar pointed at.',
+    notes: [
+      'tooltip: false takes away the built-in box alone: the dim and the crosshair stay, as dim: false and crosshair: false take those away.',
+      'onHover gives the bar under the pointer, whose source is its row in data, and the point to put the card at. place() turns that point and the card’s size into a left and a top beside it, inside the chart.',
+      'The card is placed from onLayout too: a resize can change the room and leave the point where it is.',
+      'hoverColor fills the bar under the pointer. The line across takes the place of a bar within 30 px of it, and answers no pointer, as hit is left out.',
+    ],
+  },
+  {
     kind: 'scripted',
     group: 'Bar',
     tags: ['compare'],

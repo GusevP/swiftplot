@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { examples } from '../../src/examples/index';
-import { days, hover, seriesPixels, tooltipOf, watch, xTicks, zoomIn } from './charts';
+import { days, hover, seriesPixels, tooltipOf, watch, xTicks, yTicks, zoomIn } from './charts';
 
 const chart = '[data-example] .chart';
 const plot = (page: Page) => page.locator(chart);
@@ -77,6 +77,20 @@ test('switch values in the URL set those switches and the code; unknown keys and
   await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
   await expect(page.getByLabel('Curve')).toHaveValue('linear');
   expect(await shownCode(page)).not.toContain('curve');
+  expect(errors).toEqual([]);
+});
+
+test('the switches of /examples/bar-counts tick its counts as its notes say', async ({ page }) => {
+  const errors = watch(page);
+  const ticks = () => yTicks(plot(page)).then(t => t.map(Number).sort((a, b) => a - b));
+  await page.goto('/examples/bar-counts');
+  await expect.poll(ticks).toEqual([0, 1, 2, 3]);
+  await page.getByLabel('Whole numbers').uncheck();
+  await expect.poll(ticks).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
+  await page.getByLabel('Counts').selectOption('large');
+  await expect.poll(ticks).toEqual([0, 20, 40, 60, 80, 100, 120, 140, 160, 180]);
+  await page.getByLabel('At most 5 ticks').check();
+  await expect.poll(ticks).toEqual([0, 50, 100, 150, 200]);
   expect(errors).toEqual([]);
 });
 

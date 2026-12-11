@@ -1,5 +1,6 @@
 import type { Feature, Internals, Mark } from '../types.js';
-import { atX, nearest, reading, readable, sampleOf, xsOf as xs } from './describe.js';
+import { atX, lineOf, nearest, reading, readable, sampleOf, xsOf as xs } from './describe.js';
+import { kinded } from './kinds.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -22,7 +23,7 @@ export function a11y(text: TooltipOptions): Feature {
 }
 
 export function accessible(t: Grouped): Feature {
-  return chart => {
+  return kinded('a11y', chart => {
     const { canvas, doc } = chart;
     const group = chart.layer('div', 'inset:0');
     unprinted.add(group);
@@ -83,13 +84,13 @@ export function accessible(t: Grouped): Feature {
     };
     /**
      * The first drawn row from `from` in `dir` at least `px` pixels away (rows in mode 'nearest'), else the last drawn one
-     * there, with the least and greatest value of the drawn rows passed over on the way.
+     * there, with the rows of the least and greatest value among the drawn ones passed over on the way.
      */
     const go = (k: Mark, from: number, dir: 1 | -1, px: number) => {
       const start = pos(k, from);
       let to = -1;
-      let lo = Infinity;
-      let hi = -Infinity;
+      let [least, most] = [Infinity, -Infinity];
+      let [lo, hi] = [-1, -1];
       let passed = [lo, hi] as const;
       for (let i = from + dir; i >= 0 && i < count(k); i += dir) {
         if (!drawn(k, i)) continue;
@@ -98,8 +99,8 @@ export function accessible(t: Grouped): Feature {
         if (!(Math.abs(pos(k, i) - start) < px)) break;
         if (rowed) continue;
         const v = valueOf(k, i);
-        lo = Math.min(lo, v);
-        hi = Math.max(hi, v);
+        if (v < least) [least, lo] = [v, i];
+        if (v > most) [most, hi] = [v, i];
       }
       return to < 0 ? null : { row: to, passed };
     };
@@ -136,9 +137,8 @@ export function accessible(t: Grouped): Feature {
           same.length > 1 && label ? `${label}, ${same.indexOf(k) + 1} of ${same.length}` : label,
         );
       }
-      if (t.mode === 'x' && passed && passed[0] <= passed[1]) {
-        const on = chart.yAxis(k);
-        const format = (v: number) => t.value(v, on, label!, k.group ?? label!, -1);
+      if (t.mode === 'x' && passed && passed[0] >= 0) {
+        const format = (i: number) => lineOf(chart, t, k, sampleOf(k, i), -1).value;
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
       }
       at = { k, row };
@@ -275,5 +275,5 @@ export function accessible(t: Grouped): Feature {
         canvas.removeAttribute('aria-hidden');
       },
     };
-  };
+  });
 }

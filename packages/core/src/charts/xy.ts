@@ -3,9 +3,10 @@ import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar } from '../marks/bar.js';
-import { middle, stackKey, upTo, widthOf } from '../marks/common.js';
+import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
+import { hoverColorOf } from '../marks/hovered.js';
 import { DASH, dashed } from '../marks/dashed.js';
 import { line } from '../marks/line.js';
 import { monotoneX } from '../marks/monotoneX.js';
@@ -99,6 +100,7 @@ type XyProps = Axes &
     tickWidth?: number;
     lineWidth?: number;
     maxBarWidth?: number;
+    hoverColor?: string;
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
@@ -477,14 +479,6 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
     return [decorOn(o, stacked)];
   });
 
-/** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */
-function nearest(x: Col, v: number): number {
-  const after = upTo(x, v);
-  const next = x[after];
-  if (next === undefined) return after - 1;
-  return after && v - x[after - 1]! <= next - v ? after - 1 : upTo(x, next) - 1;
-}
-
 /** Bars that answer an x with the value of their nearest row; the columns are theirs with x ascending. */
 function sampled(m: Mark, { x, y }: { x: Col; y: Col }, row: (i: number) => number): Mark {
   const { arrange } = m;
@@ -546,6 +540,8 @@ export function xy(
     const combo = kind === 'combo';
     const capping = (kind === 'bar' || combo) && p.maxBarWidth !== undefined;
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
+    const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
+    hoverColorOf(name, hoverColor);
     const pts =
       (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
         ? asChart(name, () => {
@@ -697,7 +693,9 @@ export function xy(
         throw new Error(
           `${name}: ${role}.scale 'log' does not apply, as ${owner}s start at zero, which it cannot show`,
         );
-      if (a.step !== undefined) throw new Error(`${name}: ${role}.step does not apply to a log scale`);
+      for (const k of ['step', 'integer', 'maxTicks'] as const)
+        if (a[k] !== undefined && a[k] !== false)
+          throw new Error(`${name}: ${role}.${k} does not apply to a log scale`);
       if (role === 'yAxis' && ay.categories)
         throw new Error(`${name}: yAxis.scale 'log' does not apply to a text y`);
       const { domain } = a;
@@ -818,6 +816,7 @@ export function xy(
       lined && p.hit,
       lined && p.lineWidth,
       capping && p.maxBarWidth,
+      hoverColor,
       cmp,
       faded,
       prior && labelOf(prior, 1),
@@ -893,6 +892,7 @@ export function xy(
             ...(r.yAxis && { yAxis: r.yAxis }),
             ...(room && { width: room.width }),
             ...(capping && { maxWidth: p.maxBarWidth }),
+            ...(hoverColor !== undefined && { hoverColor }),
             ...(stacks
               ? { stack: stacks[i]!, dodge: 'dodge' }
               : stacked

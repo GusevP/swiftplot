@@ -1,4 +1,4 @@
-import { fixed, scale, spaced, widestIn } from '../scale.js';
+import { ended, fixed, niceStep, scale, spaced, widestIn } from '../scale.js';
 import { dateText, type Locale } from '../text.js';
 import type { Axis, Resolved, Room, Span } from '../types.js';
 import { calendar } from '../zone.js';
@@ -7,7 +7,8 @@ import { MONTHS, pad, type TimeAxis } from './time.js';
 
 type Scale = NonNullable<Axis['scale']>;
 type Ticked = Axis & { tickList: string; wrapped: Scale };
-type Stepped = Axis & { tickStep?: number };
+type Ticking = { readonly step?: number; readonly integer?: boolean; readonly maxTicks?: number };
+type Stepped = Axis & { tickStep?: number; tickWhole?: boolean; tickMost?: number };
 
 function dates(axis: TimeAxis, values: number[], locale: Locale): (t: number) => string {
   const clock = calendar(axis.timeZone ?? axis.utc);
@@ -55,33 +56,84 @@ function resolve(
 }
 
 function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
-  const { tickStep: step } = axis as Stepped;
+  const { tickStep, tickWhole, tickMost } = axis as Stepped;
+  const whole = (v: number) => (tickWhole ? Math.max(1, Math.ceil(v)) : v);
+  const most = tickMost && Math.min(tickMost, 1000);
   // The domain check calls this with no room, on a stand-in extent whose ticks are never drawn.
   const format = room ? (axis.format ?? number ?? String) : String;
+  const of = fixed(axis.domain) ? axis.domain : extent();
+  let unit = 1;
   let kept = 0;
-  // A step too fine for the 1000 ticks scale() counts would leave ticks at the low end only, so it gives way.
-  const { lo, hi, ticks } = scale(
-    axis.domain,
-    fixed(axis.domain) ? axis.domain : extent(),
-    room,
-    format,
-    (lo, hi) => (kept = Number.isFinite(step) && step! > 0 && (hi - lo) / step! < 990 ? step! : 0),
-  );
-  const shown = kept
-    ? spaced(
-        ticks,
-        ticks.length ? widestIn(ticks.map(format), room) : 0,
-        room,
-        (v, _, k) => Math.round(v / kept) % k === 0,
-      )
-    : ticks;
-  return { lo, hi, ticks: shown.map(value => ({ value, label: format(value) })) };
+  const first = (lo: number, hi: number) => {
+    // A step too fine for the 1000 ticks scale() counts would leave ticks at the low end only, so it gives way.
+    const given = tickStep! > 0 && Number.isFinite(tickStep) ? whole(tickStep!) : 0;
+    const taken = given && (hi - lo) / given < 990 ? given : 0;
+    unit = taken || 1;
+    const auto = tickWhole || most ? whole(niceStep(hi - lo, most ? most + 1 : 10)) : 0;
+    const step = taken || (most && auto === 0 ? Number.MIN_VALUE : auto);
+    return (kept = Number.isFinite(step) ? step : 0);
+  };
+  const cut = (fix: (lo: number, hi: number) => number) => {
+    const all = scale(axis.domain, of, room, format, fix);
+    // Near the largest number the multiple past the end is Infinity.
+    return { ...all, ticks: all.ticks.filter(Number.isFinite) };
+  };
+  let s = cut(first);
+  // scale() stops at 1000 ticks, which says nothing of one more inside the end.
+  const over = (n: number) => {
+    const next = (Math.ceil(s.lo / kept - 1e-9) + 1000) * kept;
+    return s.ticks.length > n || (Number.isFinite(next) && next <= s.hi + kept * 1e-9);
+  };
+  const coarser = () => {
+    for (let e = Math.floor(Math.log10(kept / unit)); e < 309; e++)
+      for (const k of [1, 2, 5]) {
+        const step = unit * k * 10 ** e;
+        // Near the smallest number 1.01 of a step is the step itself.
+        if (step > kept * 1.01) return step;
+      }
+    return Infinity;
+  };
+  // Counted once the ends are rounded. Across zero a step that spans both sides still leaves three ticks.
+  while (most && kept && over(most) && kept * (1 + 1e-9) < Math.max(Math.abs(s.lo), Math.abs(s.hi))) {
+    const next = coarser();
+    if (!Number.isFinite(next)) break;
+    kept = next;
+    s = cut(() => kept);
+  }
+  let { ticks: shown, lines } = s;
+  if (kept && (tickWhole || most)) {
+    if (room) shown = ended(s.ticks, kept, s.lo, s.hi, room, format);
+    lines = shown.length < s.ticks.length ? s.ticks : undefined;
+  } else if (kept)
+    shown = spaced(
+      s.ticks,
+      s.ticks.length ? widestIn(s.ticks.map(format), room) : 0,
+      room,
+      (v, _, k) => Math.round(v / kept) % k === 0,
+    );
+  return {
+    lo: s.lo,
+    hi: s.hi,
+    ticks: shown.map(value => ({ value, label: format(value) })),
+    lines: lines?.map(value => ({ value })),
+  };
 }
 
 export function stepless(who: string, axis: object | undefined): void {
-  for (const k of ['step', 'unit', 'every'])
-    if ((axis as Record<string, unknown> | undefined)?.[k] !== undefined)
+  for (const k of ['step', 'integer', 'maxTicks', 'unit', 'every']) {
+    const v = (axis as Record<string, unknown> | undefined)?.[k];
+    if (v !== undefined && !(k === 'integer' && v === false))
       throw new Error(`${who} does not apply with ${k}`);
+  }
+}
+
+const KEYS = ['step', 'integer', 'maxTicks'] as const;
+const keyOf = (by: Ticking) => KEYS.find(k => by[k]) ?? 'step';
+
+/** Throws, starting with `who`, on a `maxTicks` that is not a whole number of 2 or more. */
+export function checkMost(who: string, most: unknown): void {
+  if (most !== undefined && !(Number.isInteger(most) && (most as number) >= 2))
+    throw new Error(`${who} takes a whole number, 2 or more`);
 }
 
 function tickable(who: string, axis: Axis): void {
@@ -92,7 +144,10 @@ function tickable(who: string, axis: Axis): void {
 /** ticked() with a list, its throws starting with `who`, as an easy chart names its prop. */
 export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly number[]): A {
   tickable(who, axis);
-  if ('tickStep' in axis) throw new Error(`${who} does not apply with step`);
+  if ('tickStep' in axis) {
+    const { tickStep: step, tickWhole: integer, tickMost: maxTicks } = axis as Stepped;
+    throw new Error(`${who} does not apply with ${keyOf({ step, integer, maxTicks })}`);
+  }
   const finite = (v: unknown) =>
     Number.isFinite(v) && (!axis.to || Number.isFinite(axis.to(v as number, axis)));
   if (!Array.isArray(list) || list.findIndex(v => !finite(v)) !== -1)
@@ -110,20 +165,27 @@ export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly nu
  * The axis given, ticked at exactly these values: every one inside its domain is drawn and none is thinned,
  * and the domain is the axis' own. Labels are its `format`, else the chart's text for a number, else on
  * `time()` a date, with the time of day on every label when any tick drawn is off midnight in its zone.
- * Given `{ step }` instead, a linear axis is ticked at the multiples of the step, thinned to every k-th when
+ * Given `{ step }` alone instead, a linear axis is ticked at the multiples of the step, thinned to every k-th when
  * their labels do not fit, and 'nice' rounds to it; a step that would give 990 ticks or more across what is
  * shown gives way to the automatic one. Its `scale()` called without room labels the ticks as plain numbers
  * (`String`); pass room to have `format` or the chart's text for a number.
+ * Given `{ integer: true }`, alone or with the others, no step is under 1 and a `step` given is rounded up to a whole
+ * number, so a count of up to 3 is ticked at 0, 1, 2 and 3. Given `{ maxTicks: n }`, the axis is ticked at the finest
+ * step of 1, 2 or 5 times a power of ten (that many times `step`, where one is given) that gives at most `n` ticks once
+ * 'nice' has rounded the ends to it, whatever the chart's size; n + 1 where n is 2 and zero lies between the ends. With
+ * either, a short axis labels its ends and keeps its grid lines, as one that is not ticked() does.
  * @param axis A linear axis, or one of `log()` or `time()`; not `band()`, nor an axis with `unit` or `every`.
- * With `{ step }`, a linear axis only.
- * @param list Finite values in any order, real values on `log()` (above zero) and ms on `time()`; or `{ step }`.
+ * With `{ step }`, `{ integer }` or `{ maxTicks }`, a linear axis only.
+ * @param list Finite values in any order, real values on `log()` (above zero) and ms on `time()`; or `{ step, integer, maxTicks }`, any of them.
  */
-export function ticked<A extends Axis>(axis: A, list: readonly number[] | { readonly step: number }): A {
-  if (Array.isArray(list) || !list || typeof list !== 'object' || !('step' in list))
+export function ticked<A extends Axis>(axis: A, list: readonly number[] | Ticking): A {
+  if (Array.isArray(list) || !list || typeof list !== 'object' || !KEYS.some(k => k in list))
     return tickedAs('ticked()', axis, list as readonly number[]);
+  const { step, integer, maxTicks } = list as Ticking;
   tickable('ticked()', axis);
   // oxlint-disable-next-line typescript/unbound-method -- compared, not called
   if (axis.scale && axis.scale !== bare && axis.scale !== stepped)
-    throw new Error('ticked() with step takes a linear axis');
-  return { ...axis, tickStep: list.step, scale: stepped };
+    throw new Error(`ticked() with ${keyOf(list as Ticking)} takes a linear axis`);
+  checkMost('ticked(): maxTicks', maxTicks);
+  return { ...axis, tickStep: step, tickWhole: integer, tickMost: maxTicks, scale: stepped };
 }

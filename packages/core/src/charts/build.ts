@@ -2,14 +2,17 @@ import { annotate } from '../labels.js';
 import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
+import { crosshair } from '../features/crosshair.js';
 import { follow } from '../features/follow.js';
+import { hoverFocus } from '../features/hoverFocus.js';
+import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { stepless, ticked, tickedAs } from '../scales/ticked.js';
+import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
@@ -34,10 +37,12 @@ import type {
   BoxPlotProps,
   CandlestickProps,
   ComboProps,
+  Crosshair,
   Following,
   FunnelProps,
   HeatmapProps,
   HistogramProps,
+  HoverColor,
   Input,
   LineProps,
   PieProps,
@@ -59,6 +64,8 @@ export const defined = <T extends object>(o: T) =>
 export const on = <T extends object>(v: boolean | T | undefined): T | false =>
   v === true ? ({} as T) : v || false;
 
+export const dimOf = (p: Pick<Base, 'dim'>) => (p.dim === false ? 1 : (p.dim ?? 0.3));
+
 export const sizeOf = (p: Base) =>
   defined({
     width: p.width,
@@ -66,11 +73,21 @@ export const sizeOf = (p: Base) =>
     margin: p.margin,
     description: p.description,
     locale: p.locale,
-    dim: p.dim === false ? 1 : (p.dim ?? 0.3),
+    dim: dimOf(p),
   });
 
-export const featuresOf = (p: Base & Pick<Axes, 'zoom'> & Following, listed: number) => ({
+export const featuresOf = (
+  p: Pick<Base, 'tooltip' | 'dim' | 'a11y' | 'table' | 'legend' | 'animate'> &
+    Pick<Axes, 'zoom'> &
+    Following &
+    Crosshair &
+    HoverColor,
+  listed: number,
+) => ({
   tooltip: p.tooltip !== false,
+  // Even where nothing is dimmed, a tooltip's focus clears the rows `selected` while it shows.
+  focus: p.tooltip !== false || dimOf(p) < 1 || p.hoverColor !== undefined,
+  crosshair: p.crosshair !== false,
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
@@ -98,20 +115,34 @@ const listedIn = (feature: Feature, order?: () => readonly string[] | undefined)
         )
     : feature;
 
+/** The features that show what the pointer is over, all reading one text. */
+export const hovers = (
+  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'>,
+  tip: Grouped,
+): Feature[] =>
+  [
+    f.focus && hoverFocus(tip),
+    f.tooltip && grouped(tip),
+    // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
+    f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
+  ].filter(x => !!x);
+
 export const install = (
   f: ReturnType<typeof featuresOf>,
   tip: Grouped,
   order?: () => readonly string[] | undefined,
-): Feature[] =>
-  [
-    f.tooltip && grouped(tip),
+): Feature[] => {
+  const shown = hovers(f, tip);
+  return [
+    shown.length > 0 && preset(...shown),
     f.a11y && accessible(tip),
     f.table && tabled(tip),
     f.legend && listedIn(legend(f.legend), order),
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
     f.animate && animate(f.animate),
-  ].filter((x): x is Feature => !!x);
+  ].filter(x => !!x);
+};
 
 const blank = (text: string, backdrop: boolean): Built => ({
   type: 'empty',
@@ -169,6 +200,8 @@ const withAxes =
         legend: legend ?? false,
       }),
     };
+    for (const k of ROLES)
+      checkMost(`${name}: ${k}.maxTicks`, (shown[k] as YAxisProps | undefined)?.maxTicks);
     const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
     for (const k of optioned) {
       const a = shown[k] as YAxisProps & { format: Intl.NumberFormatOptions };
@@ -242,7 +275,10 @@ export const linear = (
     format: a?.format,
     fit: a?.fit,
   });
-  return a?.step === undefined ? axis : ticked(axis, { step: a.step });
+  const { step, integer, maxTicks } = a ?? {};
+  return step === undefined && !integer && maxTicks === undefined
+    ? axis
+    : ticked(axis, { step, integer, maxTicks });
 };
 
 /**

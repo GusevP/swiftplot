@@ -48,7 +48,6 @@ const LIGHT = new Set([
   'focused',
 ]);
 
-type Scaled = Resolved & { lines?: Resolved['ticks'] };
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
 type Lit = readonly [id: string | null, of: (k: Mark) => string | undefined];
@@ -102,17 +101,21 @@ const checked = (o: Options, hidden = o.hidden) => {
 export function plot(el: HTMLElement, options: Options): Chart {
   checked(options);
   let o = options;
-  const resolve = (a: Axis, of: () => [number, number], room: Room): Scaled => {
+  const resolve = (a: Axis, of: () => [number, number], room: Room): Resolved => {
     const number = numberText(o.locale);
     const format = a.format ?? number;
     let s: Resolved;
     if (a.scale) s = a.scale(a, of, room, number, o.locale);
     else {
       const r = scale(a.domain, fixed(a.domain) ? a.domain : of(), room, format);
-      s = { ...r, ticks: r.ticks.map(value => ({ value, label: format(value) })) };
+      s = {
+        ...r,
+        ticks: r.ticks.map(value => ({ value, label: format(value) })),
+        lines: r.lines?.map(value => ({ value })),
+      };
     }
     // Compact, a hidden axis loses its text and tick marks, not a grid the app gives.
-    return a.hidden ? { ...s, ticks: [], ...(o.compact && { lines: s.ticks }) } : s;
+    return a.hidden ? { ...s, ticks: [], lines: o.compact ? (s.lines ?? s.ticks) : [] } : s;
   };
   const turn = () => {
     const deg = axisOf(o, 'x').rotate || 0;
@@ -199,8 +202,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     scanned = {};
     return relaid;
   };
-  let xs!: Scaled;
-  let ys!: Scaled;
+  let xs!: Resolved;
+  let ys!: Resolved;
   let ys2: Resolved | undefined;
   let view!: View;
   // What a mark on y2 is given: the same plot with the second scale as its y.
@@ -471,9 +474,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (w[0] === whole.lo && w[1] === whole.hi) return whole;
     // The window's own bounds, not the scale's: a band scale keeps the bounds of all its categories.
     const { ticks, lines } = resolve({ ...axisOf(o, which), domain: w }, of, room);
-    const inside = (ts: Resolved['ticks']) =>
+    const inside = <T extends { value: number }>(ts: T[]) =>
       ts.filter(t => t.value >= Math.min(...w) && t.value <= Math.max(...w));
-    return { lo: w[0], hi: w[1], ticks: inside(ticks), ...(lines && { lines: inside(lines) }) };
+    return { lo: w[0], hi: w[1], ticks: inside(ticks), lines: lines && inside(lines) };
   };
   const aligning: Aligning = { axis: k => axisOf(o, k), resolve, extentOf, fitted, fits, wholes };
   // Before the first layout the room is judged from the margins as given; after it, from the real
@@ -492,7 +495,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ys2 = has2() ? fitted('y2', room) : undefined;
       return;
     }
-    [ys, ys2] = o.y2!.align.scale(aligning, room) as [Scaled, Scaled];
+    [ys, ys2] = o.y2!.align.scale(aligning, room);
   };
 
   // The theme last taken, kept from later writes in place.
@@ -850,7 +853,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const lighting = () => [drawnFocus(), drawnRow(), hovered() ? undefined : chosen()] as const;
   // While an ease of the dim runs: how far it is, 0 at full strength and 1 at `dim`; what was lit last is kept for its way back.
   let shade: number | undefined;
-  let held: [Lit | null, typeof focusedRow] = [null, undefined];
+  let held: [Lit | null, typeof focusedRow?] = [null];
   let moved = false;
   const unshade = () => {
     if (shade === undefined) return;
@@ -861,7 +864,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const render = (reveal = 1, settled = false) => {
     let [lit, only, picked] = lighting();
     const k = settled ? undefined : shade;
-    if (lit || only || picked) held = [lit, only];
+    if (lit || only || picked || !shade) held = [lit, only];
     else if (k) [lit, only] = held;
     const [d, s] = [o.dim ?? 1, k ?? 1];
     const dim = 1 - s + s * d;
@@ -1068,8 +1071,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     shade(k) {
       shade = k;
-      const [lit, only, picked] = lighting();
-      return [(o.dim ?? 1) !== 1 && !!(lit || only || picked), moved];
+      return [(o.dim ?? 1) !== 1 && lighting().some(v => v), moved];
     },
     morph(t) {
       for (const p of morphs) p.morph!(t);

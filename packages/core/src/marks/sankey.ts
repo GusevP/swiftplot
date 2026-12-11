@@ -81,6 +81,19 @@ export function fromLinks(links: { source: string; target: string; value: number
   return { nodes: [...place.keys()], source: source!, target: target!, value: value! };
 }
 
+/** Each node's larger of its sums in and out, every value taken times scale. */
+export function totalsOf(
+  { nodes, source, target, value }: Pick<SankeyOptions, 'nodes' | 'source' | 'target' | 'value'>,
+  scale = 1,
+) {
+  const [out, into] = [new Float64Array(nodes.length), new Float64Array(nodes.length)];
+  for (let i = 0; i < source.length; i++) {
+    out[source[i]!]! += worth(value[i]!) * scale;
+    into[target[i]!]! += worth(value[i]!) * scale;
+  }
+  return out.map((v, i) => Math.max(v, into[i]!));
+}
+
 const nameIn = (nodes: string[]) => (i: number) => nodes[i] ?? `#${i}`;
 
 export function checkOrder(order: unknown) {

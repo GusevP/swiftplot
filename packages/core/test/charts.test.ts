@@ -9,6 +9,7 @@ import {
   equal,
   lineChart,
   mount,
+  mountBare,
   scatterChart,
   type AreaChartProps,
   type BarChartProps,
@@ -44,6 +45,7 @@ import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
+import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
@@ -66,11 +68,14 @@ import {
   band,
   bar,
   bin,
+  crosshair,
   dots,
   fiveNumbers,
   gradient,
+  hover as hoverOf,
   legend,
   line,
+  monotoneX,
   onClick as onClickOf,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
@@ -89,6 +94,7 @@ import {
 import type { BandAxis } from '../src/scales/band.js';
 import type { BarOptions } from '../src/marks/bar.js';
 import { dashed } from '../src/marks/dashed.js';
+import { totalsUnder } from '../src/marks/tree.js';
 import type { ColorScale } from '../src/scales/color.js';
 import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark, type Gradient } from '../src/paint.js';
@@ -117,7 +123,8 @@ import {
   wheel,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
-import { CHARTS, SPECIMENS, answered } from './acceptance.js';
+import schema from '../schema.json';
+import { ALL_SPECIMENS, CHARTS, SPECIMENS, SPECIMENS_14, answered, specOf } from './acceptance.js';
 import * as swiftplot from '../src/index.js';
 
 afterEach(() => {
@@ -2122,7 +2129,7 @@ test('lineChart long data draws a line per series over its own x; a missing y is
   ]);
 
   const data = [1.2, 1.2, null, 1.2, 1.2].map((v, t) => ({ t, v }));
-  const props = { data, ...BOX, yAxis: { domain: [0, 2] as [number, number] } };
+  const props = { data, ...BOX, grid: false, yAxis: { domain: [0, 2] as [number, number] } };
   const gap = host();
   lineChart(gap, props);
   expect(pixel(gap, 10, 40)[3]).toBeGreaterThan(0);
@@ -2153,7 +2160,14 @@ test('areaChart fills one y from zero, and two y overlap at half alpha', () => {
 
   const data = days(5, () => ({ a: 0.75, b: 0.25 }));
   const two = host();
-  areaChart(two, { data, ...BOX, legend: false, colors: [RED, BLUE], yAxis: { domain: [0, 1] } });
+  areaChart(two, {
+    data,
+    ...BOX,
+    grid: false,
+    legend: false,
+    colors: [RED, BLUE],
+    yAxis: { domain: [0, 1] },
+  });
   expect(near(pixel(two, 50, 40), [255, 0, 0, 128])).toBe(true);
   expect(near(pixel(two, 50, 90), [85, 0, 170, 191])).toBe(true);
   expect(areaChart.spec({ data }).marks.map(m => areaOptions(m).alpha)).toEqual([0.5, 0.5]);
@@ -2267,6 +2281,90 @@ test("lineChart takes xAxis.step, yAxis.step and y2Axis.step, with y2Axis.align 
   );
 });
 
+test('integer and maxTicks tick the number axes of an easy chart, at build and on update, at any height', () => {
+  const rows = (top: number) => [0, top / 2, top].map((v, i) => ({ t: `t${i}`, n: i, v, w: v }));
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const values = (k: 'x' | 'y' | 'y2') => onLayout.mock.lastCall![0][k]!.ticks.map(t => t.value);
+  const twenties = Array.from({ length: 10 }, (_, i) => i * 20);
+  for (const height of [160, 400]) {
+    const bars = barChart(host(), {
+      data: rows(3),
+      x: 't',
+      y: 'v',
+      ...BOX,
+      width: 400,
+      height,
+      margin: { top: 10, right: 10, bottom: 20, left: 40 },
+      yAxis: { integer: true },
+      onLayout,
+    });
+    expect(values('y')).toEqual([0, 1, 2, 3]);
+    bars.update({ data: rows(175) });
+    expect(values('y')).toEqual(height === 160 ? [0, 60, 120, 180] : twenties);
+    bars.update({ yAxis: { maxTicks: 5 } });
+    expect(values('y')).toEqual([0, 50, 100, 150, 200]);
+    bars.update({ yAxis: { maxTicks: 3 } });
+    expect(values('y')).toEqual([0, 100, 200]);
+    bars.update({ data: rows(0), yAxis: { integer: true } });
+    expect(values('y')).toEqual([-1, 0, 1]);
+    const before = onLayout.mock.lastCall![0];
+    expect(() => bars.update({ yAxis: { maxTicks: 1 } })).toThrow(
+      'barChart: yAxis.maxTicks takes a whole number, 2 or more',
+    );
+    expect(onLayout.mock.lastCall![0]).toBe(before);
+    bars.destroy();
+  }
+  lineChart(host(), {
+    data: rows(2),
+    x: 'n',
+    y: 'v',
+    y2: 'w',
+    ...BOX,
+    width: 800,
+    height: 400,
+    xAxis: { integer: true },
+    yAxis: { maxTicks: 3 },
+    y2Axis: { integer: true, align: 'zero' },
+    onLayout,
+  });
+  expect([values('x'), values('y'), values('y2')]).toEqual([
+    [0, 1, 2],
+    [0, 1, 2],
+    [0, 1, 2],
+  ]);
+});
+
+test('integer and maxTicks throw with ticks and on a log scale, and are ignored on dates and categories', () => {
+  const data = [1, 2].map(v => ({ v, w: v, n: v }));
+  for (const [k, v] of [
+    ['integer', true],
+    ['maxTicks', 5],
+  ] as const) {
+    for (const role of ['xAxis', 'yAxis', 'y2Axis'] as const)
+      expect(() =>
+        lineChart.spec({ data, x: 'n', y: 'v', y2: 'w', [role]: { ticks: [1], [k]: v } } as never),
+      ).toThrow(`lineChart: ${role}.ticks does not apply with ${k}`);
+    for (const role of ['yAxis', 'y2Axis'] as const)
+      expect(() =>
+        lineChart.spec({ data, x: 'n', y: 'v', y2: 'w', [role]: { scale: 'log', [k]: v } } as never),
+      ).toThrow(`lineChart: ${role}.${k} does not apply to a log scale`);
+    const xAxis = { [k]: v };
+    expect(lineChart.spec({ data: days(3, i => ({ v: i })), xAxis }).x).toEqual(
+      lineChart.spec({ data: days(3, i => ({ v: i })) }).x,
+    );
+    const bars = { data: [{ t: 'a', v: 1 }], x: 't', y: 'v' } as const;
+    expect(barChart.spec({ ...bars, xAxis }).x).toEqual(barChart.spec(bars).x);
+    expect(barChart.spec({ ...bars, horizontal: true, yAxis: xAxis }).y).toEqual(
+      barChart.spec({ ...bars, horizontal: true }).y,
+    );
+  }
+  for (const yAxis of [{ ticks: [1], integer: false }, { scale: 'log', integer: false } as const])
+    expect(() => lineChart.spec({ data, x: 'n', y: 'v', yAxis })).not.toThrow();
+  expect(lineChart.spec({ data, x: 'n', y: 'v', yAxis: { integer: false } }).y).toEqual(
+    lineChart.spec({ data, x: 'n', y: 'v' }).y,
+  );
+});
+
 test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, stacked areas too", () => {
   const data = [0, 10, 0].map((v, t) => ({ t, v, w: v }));
   const sampled = (o: Options) => o.marks.map(m => m.sampleAtX!(0.5));
@@ -2284,7 +2382,7 @@ test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, s
 
 test('areaChart unstacked: a missing y is a gap that join bridges; curve, sorting and long data are as for lineChart', () => {
   const data = [1.2, 1.2, null, 1.2, 1.2].map((v, t) => ({ t, v }));
-  const props = { data, ...BOX, yAxis: { domain: [0, 2] as [number, number] } };
+  const props = { data, ...BOX, grid: false, yAxis: { domain: [0, 2] as [number, number] } };
   const gap = host();
   areaChart(gap, props);
   expect(pixel(gap, 10, 80)[3]).toBeGreaterThan(0);
@@ -3212,6 +3310,7 @@ test('scatterChart tickWidth paints a tick that wide, redraws on update, and an 
     x: 'minutes' as const,
     y: 'late' as const,
     ...BOX,
+    grid: false,
     xAxis: { domain: [0, 10] as [number, number] },
     yAxis: { domain: [0, 4] as [number, number] },
     colors: [RED],
@@ -3315,6 +3414,7 @@ test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px t
     x: 'minutes' as const,
     y: 'late' as const,
     ...BOX,
+    grid: false,
     xAxis: { domain: [0, 10] as [number, number] },
     yAxis: { domain: [0, 4] as [number, number] },
     shape: 'tick' as const,
@@ -4956,80 +5056,103 @@ const explicit = (): Options => ({
   marks: [line({ key: 'a', label: 'a', x: XS, y: HALF, color: RED, width: 4 })],
 });
 
-test('mount draws what plot draws, draws new marks, exposes the core chart and is gone after destroy', () => {
-  const [a, b] = [host(), host()];
-  const m = mount(a, { ...explicit(), use: [legend()] });
-  plot(b, { ...explicit(), use: [legend()] });
-  expect(drawn(a)).toBe(drawn(b));
-  expect(a.textContent).toBe(b.textContent);
-  expect(shows(a, RED)).toBe(true);
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update({ marks: [line({ key: 'a', label: 'a', x: XS, y: QUARTER, color: BLUE, width: 4 })] });
-  expect(spy).toHaveBeenCalledTimes(1);
-  expect(shows(a, BLUE)).toBe(true);
-  expect(shows(a, RED)).toBe(false);
-  m.destroy();
-  expect(a.childElementCount).toBe(0);
-  m.update({ marks: [] });
-  expect(a.childElementCount).toBe(0);
-});
+const DOORS = [
+  ['mount', mount],
+  ['mountBare', mountBare],
+] as const;
 
-test('mount sends nothing for an equal copy of the options, so a tapped tooltip stays', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), use: [tooltip({ mode: 'x', title: String, value: String })] });
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update(explicit());
-  m.update({ ...explicit(), x: { ...explicit().x! }, y: { domain: [0, 1], label: '' } });
-  expect(spy).not.toHaveBeenCalled();
-  tap(el, 100, 50);
-  const shown = tipOf(el);
-  expect(shown()).toBe(true);
-  m.update(explicit());
-  expect(shown()).toBe(true);
-});
+test.each(DOORS)(
+  '%s draws what plot draws, draws new marks, exposes the core chart and is gone after destroy',
+  (_, mount) => {
+    const [a, b] = [host(), host()];
+    const m = mount(a, { ...explicit(), defaults: false, use: [legend()] });
+    plot(b, { ...explicit(), use: [legend()] });
+    expect(drawn(a)).toBe(drawn(b));
+    expect(a.textContent).toBe(b.textContent);
+    expect(shows(a, RED)).toBe(true);
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update({ marks: [line({ key: 'a', label: 'a', x: XS, y: QUARTER, color: BLUE, width: 4 })] });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(shows(a, BLUE)).toBe(true);
+    expect(shows(a, RED)).toBe(false);
+    m.destroy();
+    expect(a.childElementCount).toBe(0);
+    m.update({ marks: [] });
+    expect(a.childElementCount).toBe(0);
+  },
+);
 
-test('mount keeps an uncontrolled window and hidden series, sends given state and drops it once undefined', async () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), marks: twoLines(), use: [zoom(), legend(), grab] });
-  await zoomIn(el);
-  const zoomed = grabbed.view().x;
-  narrower(zoomed, grabbed.domain().x);
-  hideFirst(el);
-  expect(grabbed.hidden()).toEqual(['a']);
-  m.update({ marks: twoLines(BLUE, RED) });
-  expect(grabbed.view().x).toEqual(zoomed);
-  expect(grabbed.hidden()).toEqual(['a']);
-  const spy = vi.spyOn(m.chart, 'update');
-  const view = { x: [2 * DAY, 4 * DAY] as [number, number] };
-  m.update({ view, hidden: ['b'] });
-  expect(keysOf(spy)).toEqual([['hidden', 'view']]);
-  expect(grabbed.view().x).toEqual(view.x);
-  expect(grabbed.hidden()).toEqual(['b']);
-  m.update({ view: undefined, hidden: undefined, marks: twoLines() });
-  expect(keysOf(spy).at(-1)).toEqual(['marks']);
-  expect(grabbed.view().x).toEqual(view.x);
-  m.update({ view, hidden: ['b'] });
-  expect(keysOf(spy).at(-1)).toEqual(['hidden', 'view']);
-});
+test.each(DOORS)(
+  '%s sends nothing for an equal copy of the options, so a tapped tooltip stays',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), use: [tooltip({ mode: 'x', title: String, value: String })] });
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update(explicit());
+    m.update({ ...explicit(), x: { ...explicit().x! }, y: { domain: [0, 1], label: '' } });
+    expect(spy).not.toHaveBeenCalled();
+    tap(el, 100, 50);
+    const shown = tipOf(el);
+    expect(shown()).toBe(true);
+    m.update(explicit());
+    expect(shown()).toBe(true);
+  },
+);
 
-test('mount keeps an uncontrolled window through an update that gives an equal axis with a new scale function', async () => {
-  const el = host();
-  const axis = () => {
-    const t = time({ label: '' });
-    return { ...t, scale: (...a: Parameters<NonNullable<typeof t.scale>>) => t.scale!(...a) };
-  };
-  const use = [zoom(), grab];
-  const m = mount(el, { ...explicit(), x: axis(), use });
-  await zoomIn(el);
-  const zoomed = grabbed.view().x;
-  narrower(zoomed, grabbed.domain().x);
-  m.update({ ...explicit(), x: axis(), use });
-  expect(grabbed.view().x).toEqual(zoomed);
-});
+test.each(DOORS)(
+  '%s keeps an uncontrolled window and hidden series, sends given state and drops it once undefined',
+  async (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), marks: twoLines(), use: [zoom(), legend(), grab] });
+    await zoomIn(el);
+    const zoomed = grabbed.view().x;
+    narrower(zoomed, grabbed.domain().x);
+    hideFirst(el);
+    expect(grabbed.hidden()).toEqual(['a']);
+    m.update({ marks: twoLines(BLUE, RED) });
+    expect(grabbed.view().x).toEqual(zoomed);
+    expect(grabbed.hidden()).toEqual(['a']);
+    const spy = vi.spyOn(m.chart, 'update');
+    const view = { x: [2 * DAY, 4 * DAY] as [number, number] };
+    m.update({ view, hidden: ['b'] });
+    expect(keysOf(spy)).toEqual([['hidden', 'view']]);
+    expect(grabbed.view().x).toEqual(view.x);
+    expect(grabbed.hidden()).toEqual(['b']);
+    m.update({ view: undefined, hidden: undefined, marks: twoLines() });
+    expect(keysOf(spy).at(-1)).toEqual(['marks']);
+    expect(grabbed.view().x).toEqual(view.x);
+    m.update({ view, hidden: ['b'] });
+    expect(keysOf(spy).at(-1)).toEqual(['hidden', 'view']);
+  },
+);
 
-test('mount sends an option set to undefined, so the core goes back to its default', () => {
+test.each(DOORS)(
+  '%s keeps an uncontrolled window through an update that gives an equal axis with a new scale function',
+  async (_, mount) => {
+    const el = host();
+    const axis = () => {
+      const t = time({ label: '' });
+      return { ...t, scale: (...a: Parameters<NonNullable<typeof t.scale>>) => t.scale!(...a) };
+    };
+    const use = [zoom(), grab];
+    const m = mount(el, { ...explicit(), x: axis(), use });
+    await zoomIn(el);
+    const zoomed = grabbed.view().x;
+    narrower(zoomed, grabbed.domain().x);
+    m.update({ ...explicit(), x: axis(), use });
+    expect(grabbed.view().x).toEqual(zoomed);
+  },
+);
+
+test.each(DOORS)('%s sends an option set to undefined, so the core goes back to its default', (_, mount) => {
   const [el, ref] = [host(), host()];
-  const m = mount(el, { ...explicit(), dim: 0.5, x: { domain: [0, 100 * DAY], label: '' } });
+  const m = mount(el, {
+    ...explicit(),
+    defaults: false,
+    tooltip: tipFrom('p'),
+    dim: 0.5,
+    x: { domain: [0, 100 * DAY], label: '' },
+  });
   const spy = vi.spyOn(m.chart, 'update');
   m.update({ dim: undefined });
   m.update({ x: undefined });
@@ -5038,54 +5161,60 @@ test('mount sends an option set to undefined, so the core goes back to its defau
   expect(drawn(el)).toBe(drawn(ref));
 });
 
-test("mount reads use once, and with no theme follows the page's switch as an easy chart does", async () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), use: [grab] });
-  const root = el.firstElementChild;
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update({ use: [zoom()] });
-  expect(spy).not.toHaveBeenCalled();
-  expect(el.firstElementChild).toBe(root);
-  expect(el.childElementCount).toBe(1);
-  expect(grabbed.theme()).toBe(light);
+test.each(DOORS)(
+  "%s reads use once, and with no theme follows the page's switch as an easy chart does",
+  async (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), use: [grab] });
+    const root = el.firstElementChild;
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update({ use: [zoom()] });
+    expect(spy).not.toHaveBeenCalled();
+    expect(el.firstElementChild).toBe(root);
+    expect(el.childElementCount).toBe(1);
+    expect(grabbed.theme()).toBe(light);
 
-  const off = marker('dark');
-  await twoFrames();
-  expect(spy.mock.calls).toEqual([[{ theme: dark }]]);
-  expect(spy.mock.calls[0]![0].theme).toBe(dark);
-  off();
-  await twoFrames();
-  expect(grabbed.theme()).toBe(light);
-  m.destroy();
+    const off = marker('dark');
+    await twoFrames();
+    expect(spy.mock.calls).toEqual([[{ theme: dark }]]);
+    expect(spy.mock.calls[0]![0].theme).toBe(dark);
+    off();
+    await twoFrames();
+    expect(grabbed.theme()).toBe(light);
+    m.destroy();
 
-  const darkPage = schemed('dark');
-  mount(darkPage, { ...explicit(), use: [grab] }).destroy();
-  expect(grabbed.theme()).toBe(dark);
-  darkPage.remove();
-});
+    const darkPage = schemed('dark');
+    mount(darkPage, { ...explicit(), use: [grab] }).destroy();
+    expect(grabbed.theme()).toBe(dark);
+    darkPage.remove();
+  },
+);
 
-test("mount keeps 'light' on a dark page, and passes a Theme object through, read again on a switch", async () => {
-  const darkPage = schemed('dark');
-  const lit = mount(darkPage, { ...explicit(), theme: 'light', use: [grab] });
-  expect(grabbed.theme()).toBe(light);
-  lit.destroy();
-  darkPage.remove();
+test.each(DOORS)(
+  "%s keeps 'light' on a dark page, and passes a Theme object through, read again on a switch",
+  async (_, mount) => {
+    const darkPage = schemed('dark');
+    const lit = mount(darkPage, { ...explicit(), theme: 'light', use: [grab] });
+    expect(grabbed.theme()).toBe(light);
+    lit.destroy();
+    darkPage.remove();
 
-  const own: Theme = { ...dark };
-  const el = host();
-  const m = mount(el, { ...explicit(), theme: own, use: [grab] });
-  expect(grabbed.theme()).toBe(own);
-  const spy = vi.spyOn(m.chart, 'update');
-  m.update({ marks: twoLines() });
-  expect(spy.mock.calls.map(([o]) => Object.keys(o))).toEqual([['marks']]);
-  marker('light');
-  await twoFrames();
-  expect(spy).toHaveBeenCalledTimes(2);
-  const copy = spy.mock.calls[1]![0].theme;
-  expect(copy).toEqual(own);
-  expect(copy).not.toBe(own);
-  m.destroy();
-});
+    const own: Theme = { ...dark };
+    const el = host();
+    const m = mount(el, { ...explicit(), theme: own, use: [grab] });
+    expect(grabbed.theme()).toBe(own);
+    const spy = vi.spyOn(m.chart, 'update');
+    m.update({ marks: twoLines() });
+    expect(spy.mock.calls.map(([o]) => Object.keys(o))).toEqual([['marks']]);
+    marker('light');
+    await twoFrames();
+    expect(spy).toHaveBeenCalledTimes(2);
+    const copy = spy.mock.calls[1]![0].theme;
+    expect(copy).toEqual(own);
+    expect(copy).not.toBe(own);
+    m.destroy();
+  },
+);
 
 test('equal compares plain objects and arrays by value and anything else by identity', () => {
   const f = () => 0;
@@ -5144,7 +5273,7 @@ test('DataViews are compared by identity and not copied', () => {
   expect(sameData({ a }, { a: new Uint8Array(8) })).toBe(false);
 });
 
-test('mount installs a mark whose key alone changed and prepares it', () => {
+test.each(DOORS)('%s installs a mark whose key alone changed and prepares it', (_, mount) => {
   const el = host();
   const m = mount(el, explicit());
   const old = explicit().marks[0]!;
@@ -5372,7 +5501,7 @@ test('a mount whose rollback fails before its features start restores the series
     return { destroy() {} };
   };
   const good = (): Options => ({ ...explicit(), marks: twoLines(), use: [flaky, legend(), grab] });
-  const m = mount(el, good());
+  const m = mount(el, { ...good(), defaults: false });
   hideFirst(el);
   expect(() => m.update({ hidden: ['b'], marks: [throwing] })).toThrow('boom');
   expect(el.childElementCount).toBe(0);
@@ -5413,7 +5542,7 @@ test('a mount whose rollback fails plots again on the next update, even an uncha
     return { destroy() {} };
   };
   const good = (): Options => ({ ...explicit(), marks: twoLines(), use: [flaky, grab] });
-  const m = mount(el, good());
+  const m = mount(el, { ...good(), defaults: false });
   expect(() => m.update({ marks: [throwing] })).toThrow('boom');
   expect(inits).toBe(2);
   expect(el.childElementCount).toBe(0);
@@ -5454,7 +5583,7 @@ test('a failed update recovers: the last good options draw, answer hits and keep
     marks: [...twoLines(), dots({ label: 'b', x: XS, y: QUARTER, r, color: BLUE })],
     use: [zoom(), legend(), grab],
   });
-  const m = mount(el, good());
+  const m = mount(el, { ...good(), defaults: false });
   await zoomIn(el);
   const zoomed = grabbed.view().x;
   narrower(zoomed, grabbed.domain().x);
@@ -8658,6 +8787,8 @@ test('comboChart identity: an equal copy sends nothing, and a field moved betwee
       x: x as 'n',
       lines: ['temperature'],
       y2Bars: ['rain'],
+      curve: 'smooth',
+      join: true,
       y2Axis: { step: 20 },
       zones: [{ y: [1, 2] }],
     });
@@ -8680,6 +8811,119 @@ test('comboChart identity: an equal copy sends nothing, and a field moved betwee
       expect(drawn(el)).toBe(fresh(p));
     }
   }
+});
+
+test('comboChart gives curve and join to its lines on both axes and to no bar, and draws a smooth line on y2 beside bars', () => {
+  const data = [0, 10, 0].map((v, n) => ({ n, v, w: v * 2, b: 4 }));
+  const props = { data, x: 'n', lines: 'v', bars: 'b', y2Lines: 'w', curve: 'smooth', join: true } as const;
+  for (const cumulative of [false, true]) {
+    const { marks } = comboChart.spec({ ...props, cumulative });
+    expect(linesOf({ marks }).map(m => [m.group, m.yAxis, m.options])).toEqual([
+      ['v', undefined, expect.objectContaining({ curve: monotoneX, join: true })],
+      ['w', 'y2', expect.objectContaining({ curve: monotoneX, join: true })],
+    ]);
+    const [own] = marks.filter(m => m.type === 'bar');
+    expect(own!.options).not.toHaveProperty('curve');
+    expect(own!.options).not.toHaveProperty('join');
+  }
+  const { marks } = comboChart.spec(props);
+  expect(linesOf({ marks }).map(m => m.sampleAtX!(0.5))).toEqual([6.25, 12.5]);
+  const [bent, straight] = [host(), host()];
+  comboChart(bent, { ...BOX, ...props, lines: undefined });
+  comboChart(straight, { ...BOX, ...props, lines: undefined, curve: 'linear' });
+  expect(drawn(bent)).not.toBe(drawn(straight));
+  const [bars, plain] = [host(), host()];
+  comboChart(bars, { ...BOX, data, x: 'n', bars: 'b', curve: 'smooth', join: true });
+  comboChart(plain, { ...BOX, data, x: 'n', bars: 'b' });
+  expect(drawn(bars)).toBe(drawn(plain));
+});
+
+test("comboChart's lines draw as lineChart's with each curve and join: gaps, running totals, a dash and any kind of x", () => {
+  const v = [null, 1, 4, null, 2, 6, null];
+  const xs = {
+    number: v.map((_, i) => i * i),
+    date: v.map((_, i) => `2024-01-0${i + 1}`),
+    text: v.map((_, i) => `p${i}`),
+  };
+  const look = { ...BOX, legend: false, tooltip: false } as const;
+  for (const [kind, n] of Object.entries(xs))
+    for (const curve of ['linear', 'step', 'smooth', undefined, null])
+      for (const join of [false, true])
+        for (const more of [
+          {},
+          { cumulative: true },
+          { dashFrom: n[3]! },
+          { data: { n: [n[2]!], v: [3] } },
+        ]) {
+          const props = { ...look, data: { n, v }, curve, join, ...more };
+          const [combo, line] = [host(), host()];
+          comboChart(combo, { ...props, x: 'n', lines: 'v' } as never);
+          lineChart(line, { ...props, x: 'n', y: 'v' } as never);
+          const of = [kind, curve, join, Object.keys(more)].join();
+          expect(drawn(combo) === drawn(line), of).toBe(true);
+        }
+});
+
+test('comboChart join bridges a gap beside bars, and the bars keep their gap', () => {
+  const data = [1.2, 1.2, null, 1.2, 1.2].map((v, n) => ({ n, v, b: v && 0.4 }));
+  const props = { ...BOX, grid: false, data, x: 'n', lines: 'v', bars: 'b', legend: false } as const;
+  const axes = { xAxis: { domain: 'data' as const }, yAxis: { domain: [0, 2] as [number, number] } };
+  const [gap, joined] = [host(), host()];
+  comboChart(gap, { ...props, ...axes });
+  comboChart(joined, { ...props, ...axes, join: true });
+  expect(pixel(gap, 50, 40)[3]).toBe(0);
+  expect(pixel(joined, 50, 40)[3]).toBeGreaterThan(0);
+  expect(pixel(joined, 50, 95)[3]).toBe(0);
+});
+
+test('comboChart update of curve and of join rebuilds the lines, and leaving them out puts them back', () => {
+  const data = [1, 5, 2, null, 2, 5].map((v, n) => ({ n, v, b: 1 }));
+  const props = { ...BOX, data, x: 'n', bars: 'b', y2Lines: 'v' } as const;
+  const el = host();
+  const c = comboChart(el, props);
+  const plain = drawn(el);
+  const seen = new Set([plain]);
+  for (const p of [{ curve: 'smooth' }, { curve: 'step' }, { join: true }, { curve: 'linear' }] as const) {
+    c.update(p);
+    seen.add(drawn(el));
+  }
+  expect(seen.size).toBe(5);
+  const fresh = host();
+  comboChart(fresh, { ...props, curve: 'linear', join: true });
+  expect(drawn(el)).toBe(drawn(fresh));
+  c.update({ curve: undefined, join: undefined });
+  expect(drawn(el)).toBe(plain);
+});
+
+test('comboChart throws on another curve, with rows or without and from update(), and takes none as a null', () => {
+  const props = { data: MIXED, lines: 'a' } as const;
+  const message = "comboChart: curve takes 'linear', 'step' or 'smooth'";
+  for (const curve of ['x', '', true, monotoneX])
+    for (const given of [props, { data: MIXED, bars: 'a' }, { data: null }])
+      expect(() => comboChart.spec({ ...given, curve } as never)).toThrow(message);
+  const c = comboChart(host(), { ...BOX, ...props });
+  expect(() => c.update({ curve: 'x' } as never)).toThrow(message);
+  for (const curve of ['linear', 'step', 'smooth', null, undefined])
+    expect(() => comboChart.spec({ ...props, curve } as never)).not.toThrow();
+});
+
+test('lineChart takes curve with compare, which comboChart does not have', () => {
+  const props = { data: daily(60, i => (i * 7) % 5), ...COMPARED } as const;
+  const { marks } = lineChart.spec({ ...props, curve: 'smooth' });
+  expect(linesOf({ marks }).map(m => [m.group, (m.options as { curve?: unknown }).curve])).toEqual([
+    ['v', monotoneX],
+    ['previous', monotoneX],
+  ]);
+  const [bent, straight] = [host(), host()];
+  lineChart(bent, { ...BOX, ...props, curve: 'smooth' });
+  lineChart(straight, { ...BOX, ...props });
+  expect(drawn(bent)).not.toBe(drawn(straight));
+});
+
+test('types: comboChart takes curve and join', () => {
+  comboChart.spec({ data: CLIMATE, lines: 'temperature', curve: 'smooth', join: true });
+  // @ts-expect-error not a curve
+  expect(() => comboChart.spec({ data: CLIMATE, lines: 'temperature', curve: 'x' })).toThrow('curve takes');
 });
 
 test('types: comboChart takes number fields of rows and columns', () => {
@@ -9290,31 +9534,35 @@ const LOCALE_KINDS = [
   ['sankeyChart', sankeyChart, { data: [{ source: 'a', target: 'b', value: BIG }] }],
   ['treemapChart', treemapChart, { data: TREE }],
   ['sunburstChart', sunburstChart, { data: TREE }],
-  ['mount', mount, { marks: [line({ x: [1000.25, 2000.5], y: [BIG, 2345.75], label: 'a', color: RED })] }],
+  [
+    'mount',
+    mount,
+    { defaults: false, marks: [line({ x: [1000.25, 2000.5], y: [BIG, 2345.75], label: 'a', color: RED })] },
+  ],
 ] as const;
 /** '_' for the no-break space ru-RU groups digits with. */
 const nb = (s: string) => s.replaceAll('_', '\u00a0');
 // The chart's text, then the tooltip's: recorded before locale existed, without the axis titles 0.9 dropped, and in ru-RU.
 const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
   lineChart: [
-    ['10001500200015002000ab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
-    ['1_0001_5002_0001_5002_000ab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+    ['10001400180022001200160020002400ab', '1,015 / a: 1,250.89 / b: 2,329.36'],
+    ['1_0001_4001_8002_2001_2001_6002_0002_400ab', '1_005,23 / a: 1_240,03 / b: 2_340,22'],
   ],
   areaChart: [
-    ['10001500200005001000150020002500ab', '1,014.88 / a: 1,250.75 / b: 2,329.5'],
-    ['1_0001_5002_00005001_0001_5002_0002_500ab', '1_005,11 / a: 1_239,9 / b: 2_340,35'],
+    ['100014001800220005001000150020002500ab', '1,015 / a: 1,250.89 / b: 2,329.36'],
+    ['1_0001_4001_8002_20005001_0001_5002_0002_500ab', '1_005,23 / a: 1_240,03 / b: 2_340,22'],
   ],
   barChart: [
     ['1000.252000.505001000150020002500ab', '1000.25 · b: 2,345.75'],
     ['1000.252000.505001_0001_5002_0002_500ab', '1000.25 · b: 2_345,75'],
   ],
   scatterChart: [
-    ['1000150020001200140016001800200022002400', 'a: 2,000.5, 2,345.75'],
-    ['1_0001_5002_0001_2001_4001_6001_8002_0002_2002_400', 'a: 2_000,5, 2_345,75'],
+    ['10001400180022001200140016001800200022002400', 'a: 2,000.5, 2,345.75'],
+    ['1_0001_4001_8002_2001_2001_4001_6001_8002_0002_2002_400', 'a: 2_000,5, 2_345,75'],
   ],
   comboChart: [
-    ['10001500200005001000150020002500', '1,000.25 / a: 1,234.5'],
-    ['1_0001_5002_00005001_0001_5002_0002_500', '1_000,25 / a: 1_234,5'],
+    ['60012001800240005001000150020002500', '1,000.25 / a: 1,234.5'],
+    ['6001_2001_8002_40005001_0001_5002_0002_500', '1_000,25 / a: 1_234,5'],
   ],
   pieChart: [
     ['ab66%34%', 'b: 2,345.75'],
@@ -9337,16 +9585,19 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['abbv 1_234,51_234,8', 'a · b · v: 1_234,5'],
   ],
   histogramChart: [
-    ['1000.5100100.20.40.60.81', '1,000.25 – 1,000.58 · count: 1'],
-    ['1_000,51_00100,20,40,60,81', '1_000,25 – 1_000,58 · count: 1'],
+    ['1000.21000.51000.81001.300.20.40.60.81', '1,000.25 – 1,000.58 · count: 1'],
+    ['1_000,21_000,61_001,300,20,40,60,81', '1_000,25 – 1_000,58 · count: 1'],
   ],
   boxPlotChart: [
-    ['100015002000', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
-    ['1_0001_5002_000', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
+    ['1000140018002400', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
+    ['1_0001_4001_8002_400', 'value: min 1_000,25, q1 1_117,38, median 1_234,5, q3 1_790,13, max 2_345,75'],
   ],
   candlestickChart: [
-    ['10001000.51001100015002000', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
-    ['1_0001_000,51_0011_0001_5002_000', '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5'],
+    ['10001000.510011000140018002400', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
+    [
+      '1_0001_000,51_0011_0001_4001_8002_400',
+      '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5',
+    ],
   ],
   sankeyChart: [
     ['ab', 'a: 1,234.5'],
@@ -9361,8 +9612,8 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['rootba', 'root · b: 2_345,75'],
   ],
   mount: [
-    ['1000150020001200140016001800200022002400', ''],
-    ['1_0001_5002_0001_2001_4001_6001_8002_0002_2002_400', ''],
+    ['10001400180022001200140016001800200022002400', ''],
+    ['1_0001_4001_8002_2001_2001_4001_6001_8002_0002_2002_400', ''],
   ],
 };
 /** The chart's text, then the tooltip's at the first point, scanning the chart in rows, where one shows. */
@@ -9945,7 +10196,7 @@ test('a format the app passes wins over the locale, and the locale writes the da
   ] as const)
     lineChart(el, { width: 300, height: 200, animate: false, data, locale, yAxis: { format } });
   const [text, tip] = textsOf(ru);
-  expect(text).toContain('1234.5 u');
+  expect(text).toContain('1234.4 u');
   expect(tip).toMatch(/a: 1234\.5\d* u/);
   const [plainText, plainTip] = textsOf(plain);
   expect(plainText).toContain('Jan');
@@ -11383,7 +11634,7 @@ test('the label a screen reader gets is on the group alone, and update({ a11y })
   expect(heard()).toEqual([groupOf(el)]);
 });
 
-test('mount() takes a11y() as a feature', async () => {
+test.each(DOORS)('%s() takes a11y() as a feature', async (_, mount) => {
   const el = host();
   mount(el, { ...explicit(), description: 'Half', use: [a11y({ mode: 'x', title: String, value: String })] });
   expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
@@ -11398,36 +11649,39 @@ const tipFrom = (p: string) =>
 const press = (el: HTMLElement, key = 'ArrowRight') =>
   groupOf(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 
-test('mount() given a11y: tip reads as with use: [a11y(tip)], and update turns it off and on and keeps a new tip of one mode', async () => {
-  const [prop, used] = [host(), host()];
-  const m = mount(prop, { ...explicit(), description: 'Half', a11y: tipFrom('p') });
-  mount(used, { ...explicit(), description: 'Half', use: [a11y(tipFrom('p'))] });
-  for (const el of [prop, used]) {
-    expect(groupOf(el).tabIndex).toBe(0);
-    expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
-    groupOf(el).focus();
-    expect(await keys('{ArrowRight}')).toBe(true);
-  }
-  expect(said(prop)).toEqual(['p0', 'a: p0.5']);
-  expect(said(prop)).toEqual(said(used));
+test.each(DOORS)(
+  '%s() given a11y: tip reads as with use: [a11y(tip)], and update turns it off and on and keeps a new tip of one mode',
+  async (_, mount) => {
+    const [prop, used] = [host(), host()];
+    const m = mount(prop, { ...explicit(), defaults: false, description: 'Half', a11y: tipFrom('p') });
+    mount(used, { ...explicit(), defaults: false, description: 'Half', use: [a11y(tipFrom('p'))] });
+    for (const el of [prop, used]) {
+      expect(groupOf(el).tabIndex).toBe(0);
+      expect(groupOf(el).getAttribute('aria-label')).toBe('Half');
+      groupOf(el).focus();
+      expect(await keys('{ArrowRight}')).toBe(true);
+    }
+    expect(said(prop)).toEqual(['p0', 'a: p0.5']);
+    expect(said(prop)).toEqual(said(used));
 
-  const first = m.chart;
-  m.update({ a11y: tipFrom('q') });
-  expect(m.chart).toBe(first);
-  press(prop);
-  expect(said(prop)).toEqual([`q${XS[1]}`, 'a: q0.5']);
+    const first = m.chart;
+    m.update({ a11y: tipFrom('q') });
+    expect(m.chart).toBe(first);
+    press(prop);
+    expect(said(prop)).toEqual([`q${XS[1]}`, 'a: q0.5']);
 
-  m.update({ a11y: undefined });
-  expect(prop.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
-  m.update({ a11y: tipFrom('q') });
-  const back = m.chart;
-  expect(groupOf(prop).textContent).toContain('Left and right arrows step along x');
-  m.update({ a11y: { mode: 'nearest', text: label => label } });
-  expect(m.chart).not.toBe(back);
-  expect(groupOf(prop).textContent).toContain('Left and right arrows step through the rows.');
-});
+    m.update({ a11y: undefined });
+    expect(prop.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
+    m.update({ a11y: tipFrom('q') });
+    const back = m.chart;
+    expect(groupOf(prop).textContent).toContain('Left and right arrows step along x');
+    m.update({ a11y: { mode: 'nearest', text: label => label } });
+    expect(m.chart).not.toBe(back);
+    expect(groupOf(prop).textContent).toContain('Left and right arrows step through the rows.');
+  },
+);
 
-test('mount() keeps the tip it drew with when an update with a new tip throws', () => {
+test.each(DOORS)('%s() keeps the tip it drew with when an update with a new tip throws', (_, mount) => {
   const el = host();
   const m = mount(el, { ...explicit(), a11y: tipFrom('p') });
   expect(() => m.update({ a11y: tipFrom('q'), grid: 'z' as never })).toThrow();
@@ -11435,46 +11689,52 @@ test('mount() keeps the tip it drew with when an update with a new tip throws', 
   expect(said(el)).toEqual(['p0', 'a: p0.5']);
 });
 
-test('mount() given table: tip or { tip, label, x } shows the View data button, and update turns it off and on', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), table: tipFrom('p') });
-  expect(viewData(el).textContent).toBe('View data');
-  viewData(el).click();
-  expect(dataOf(el)!.head).toEqual(['', 'a']);
-  expect(dataOf(el)!.body[0]).toEqual(['p0', 'p0.5']);
+test.each(DOORS)(
+  '%s() given table: tip or { tip, label, x } shows the View data button, and update turns it off and on',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), table: tipFrom('p') });
+    expect(viewData(el).textContent).toBe('View data');
+    viewData(el).click();
+    expect(dataOf(el)!.head).toEqual(['', 'a']);
+    expect(dataOf(el)!.body[0]).toEqual(['p0', 'p0.5']);
 
-  m.update({ table: undefined });
-  expect(viewData(el)).toBeNull();
-  m.update({ table: { tip: tipFrom('q'), label: 'Rows', x: 'day' } });
-  expect(viewData(el).textContent).toBe('Rows');
-  viewData(el).click();
-  expect(dataOf(el)!.head).toEqual(['day', 'a']);
-  expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
+    m.update({ table: undefined });
+    expect(viewData(el)).toBeNull();
+    m.update({ table: { tip: tipFrom('q'), label: 'Rows', x: 'day' } });
+    expect(viewData(el).textContent).toBe('Rows');
+    viewData(el).click();
+    expect(dataOf(el)!.head).toEqual(['day', 'a']);
+    expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
 
-  const kept = m.chart;
-  m.update({ table: { tip: tipFrom('r'), label: 'Rows', x: 'day' } });
-  expect(m.chart).toBe(kept);
-  expect(dataOf(el)!.body[0]).toEqual(['r0', 'r0.5']);
-  m.update({ table: { tip: tipFrom('r'), label: 'Values', x: 'day' } });
-  expect(m.chart).not.toBe(kept);
-  expect(viewData(el).textContent).toBe('Values');
-});
+    const kept = m.chart;
+    m.update({ table: { tip: tipFrom('r'), label: 'Rows', x: 'day' } });
+    expect(m.chart).toBe(kept);
+    expect(dataOf(el)!.body[0]).toEqual(['r0', 'r0.5']);
+    m.update({ table: { tip: tipFrom('r'), label: 'Values', x: 'day' } });
+    expect(m.chart).not.toBe(kept);
+    expect(viewData(el).textContent).toBe('Values');
+  },
+);
 
-test('mount() given a new table tip of the same mode redraws the open table on the page it shows', () => {
-  const el = host();
-  const xs = Float64Array.from({ length: 150 }, (_, i) => i);
-  const marks = [line({ key: 'a', label: 'a', x: xs, y: new Float64Array(150).fill(0.5), color: RED })];
-  const m = mount(el, { ...explicit(), marks, table: tipFrom('p') });
-  viewData(el).click();
-  [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
-  expect(dataOf(el)!.body[0]).toEqual(['p100', 'p0.5']);
-  const kept = m.chart;
-  m.update({ table: tipFrom('q') });
-  expect(m.chart).toBe(kept);
-  expect(viewData(el).getAttribute('aria-expanded')).toBe('true');
-  expect(dataOf(el)!.body[0]).toEqual(['q100', 'q0.5']);
-  expect(el.textContent).toContain('Rows 101–150 of 150');
-});
+test.each(DOORS)(
+  '%s() given a new table tip of the same mode redraws the open table on the page it shows',
+  (_, mount) => {
+    const el = host();
+    const xs = Float64Array.from({ length: 150 }, (_, i) => i);
+    const marks = [line({ key: 'a', label: 'a', x: xs, y: new Float64Array(150).fill(0.5), color: RED })];
+    const m = mount(el, { ...explicit(), marks, table: tipFrom('p') });
+    viewData(el).click();
+    [...el.querySelectorAll('button')].find(b => b.textContent === 'Next')!.click();
+    expect(dataOf(el)!.body[0]).toEqual(['p100', 'p0.5']);
+    const kept = m.chart;
+    m.update({ table: tipFrom('q') });
+    expect(m.chart).toBe(kept);
+    expect(viewData(el).getAttribute('aria-expanded')).toBe('true');
+    expect(dataOf(el)!.body[0]).toEqual(['q100', 'q0.5']);
+    expect(el.textContent).toContain('Rows 101–150 of 150');
+  },
+);
 
 test("an easy chart's open table shows a new y format at once", () => {
   const el = host();
@@ -11527,17 +11787,20 @@ test('an update whose formatter throws for an open table row throws and keeps th
   expect(dataOf(plain)!.body[0]![0]).toBe('q0');
 });
 
-test('mount() given a11y or table both as a prop and in use installs both', () => {
-  const el = host();
-  mount(el, {
-    ...explicit(),
-    a11y: tipFrom('p'),
-    table: tipFrom('p'),
-    use: [a11y(tipFrom('p')), tableOf(tipFrom('p'))],
-  });
-  expect(el.querySelectorAll('[role=group]')).toHaveLength(2);
-  expect(el.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
-});
+test.each(DOORS)(
+  "%s() given a11y or table both as a prop and in use installs both, but for mount()'s a11y, whose place the one in use takes",
+  (name, mount) => {
+    const el = host();
+    mount(el, {
+      ...explicit(),
+      a11y: tipFrom('p'),
+      table: tipFrom('p'),
+      use: [a11y(tipFrom('p')), tableOf(tipFrom('p'))],
+    });
+    expect(el.querySelectorAll('[role=group]')).toHaveLength(name === 'mount' ? 1 : 2);
+    expect(el.querySelectorAll('button[aria-expanded]')).toHaveLength(2);
+  },
+);
 
 const dotted = () => [
   dots({ key: 'a', label: 'a', x: XS, y: HALF, r: new Float64Array(11).fill(3), color: RED }),
@@ -11549,118 +11812,1635 @@ const counted = () => {
   return { made, probe };
 };
 
-test('mount() given tooltip shows its text, and a new tip of one mode is read by the open tooltip and the next on the same chart', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
-  const [chart, canvas] = [m.chart, el.querySelector('canvas')];
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+test.each(DOORS)(
+  '%s() given tooltip shows its text, and a new tip of one mode is read by the open tooltip and the next on the same chart',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), defaults: false, tooltip: tipFrom('p') });
+    const [chart, canvas] = [m.chart, el.querySelector('canvas')];
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
 
-  const sized = (names: string[]) =>
-    ({
-      mode: 'x',
-      title: (x: number) => names[x / DAY]!,
-      value: (y: number) => `${y * 100}%`,
-      snap: (x: number) => Math.floor(x / DAY / 2) * 2 * DAY,
-    }) as const;
-  const names = Array.from({ length: 11 }, (_, i) => `arm ${i}`);
-  m.update({ tooltip: sized(names) });
-  expect(tipRows(el)).toEqual(['arm 4', 'a: 50%']);
-  hover(el, 130, 50);
-  expect(tipRows(el)).toEqual(['arm 6', 'a: 50%']);
-  m.update({ tooltip: sized(names.map(n => n.toUpperCase())) });
-  expect(tipRows(el)).toEqual(['ARM 6', 'a: 50%']);
-  m.update({ tooltip: tipFrom('q') });
-  expect(tipRows(el)).toEqual([`q${6.5 * DAY}`, 'a: q0.5']);
-  expect([m.chart, el.querySelector('canvas')]).toEqual([chart, canvas]);
+    const sized = (names: string[]) =>
+      ({
+        mode: 'x',
+        title: (x: number) => names[x / DAY]!,
+        value: (y: number) => `${y * 100}%`,
+        snap: (x: number) => Math.floor(x / DAY / 2) * 2 * DAY,
+      }) as const;
+    const names = Array.from({ length: 11 }, (_, i) => `arm ${i}`);
+    m.update({ tooltip: sized(names) });
+    expect(tipRows(el)).toEqual(['arm 4', 'a: 50%']);
+    hover(el, 130, 50);
+    expect(tipRows(el)).toEqual(['arm 6', 'a: 50%']);
+    m.update({ tooltip: sized(names.map(n => n.toUpperCase())) });
+    expect(tipRows(el)).toEqual(['ARM 6', 'a: 50%']);
+    m.update({ tooltip: tipFrom('q') });
+    expect(tipRows(el)).toEqual([`q${6.5 * DAY}`, 'a: q0.5']);
+    expect([m.chart, el.querySelector('canvas')]).toEqual([chart, canvas]);
 
-  const near = (p: string) =>
-    ({ mode: 'nearest', text: (label: string, x: number) => `${p}${label} ${x / DAY}` }) as const;
-  m.update({ tooltip: near('p'), marks: dotted() });
-  const rebuilt = m.chart;
-  expect(rebuilt).not.toBe(chart);
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual(['pa 5']);
-  m.update({ tooltip: near('q') });
-  expect(tipRows(el)).toEqual(['qa 5']);
-  expect(m.chart).toBe(rebuilt);
+    const near = (p: string) =>
+      ({ mode: 'nearest', text: (label: string, x: number) => `${p}${label} ${x / DAY}` }) as const;
+    m.update({ tooltip: near('p'), marks: dotted() });
+    const rebuilt = m.chart;
+    expect(rebuilt).not.toBe(chart);
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual(['pa 5']);
+    m.update({ tooltip: near('q') });
+    expect(tipRows(el)).toEqual(['qa 5']);
+    expect(m.chart).toBe(rebuilt);
 
-  m.update({ tooltip: undefined });
-  expect(tipRows(el)).toBeUndefined();
-  hover(el, 100, 50);
-  expect(tipRows(el)).toBeUndefined();
-});
+    m.update({ tooltip: undefined });
+    expect(tipRows(el)).toBeUndefined();
+    hover(el, 100, 50);
+    expect(tipRows(el)).toBeUndefined();
+  },
+);
 
-test('mount() given one tip as tooltip, a11y and table reads a new one in all three, and an equal copy runs no feature update()', () => {
-  const el = host();
-  const { made, probe } = counted();
-  const all = (tip: ReturnType<typeof tipFrom>) => ({ tooltip: tip, a11y: tip, table: tip });
-  const p = tipFrom('p');
-  const m = mount(el, { ...explicit(), ...all(p), use: [probe] });
-  hover(el, 100, 50);
-  viewData(el).click();
-  const updates = made.updates;
-  m.update(all({ ...p }));
-  expect(made).toEqual({ features: 1, updates });
-  m.update(all(tipFrom('q')));
-  expect(made.features).toBe(1);
-  expect(tipRows(el)).toEqual([`q${5 * DAY}`, 'a: q0.5']);
-  expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
-  press(el);
-  expect(said(el)).toEqual(['q0', 'a: q0.5']);
-});
+test.each(DOORS)(
+  '%s() given one tip as tooltip, a11y and table reads a new one in all three, and an equal copy runs no feature update()',
+  (_, mount) => {
+    const el = host();
+    const { made, probe } = counted();
+    const all = (tip: ReturnType<typeof tipFrom>) => ({ tooltip: tip, a11y: tip, table: tip });
+    const p = tipFrom('p');
+    const m = mount(el, { ...explicit(), ...all(p), use: [probe] });
+    hover(el, 100, 50);
+    viewData(el).click();
+    const updates = made.updates;
+    m.update(all({ ...p }));
+    expect(made).toEqual({ features: 1, updates });
+    m.update(all(tipFrom('q')));
+    expect(made.features).toBe(1);
+    expect(tipRows(el)).toEqual([`q${5 * DAY}`, 'a: q0.5']);
+    expect(dataOf(el)!.body[0]).toEqual(['q0', 'q0.5']);
+    press(el);
+    expect(said(el)).toEqual(['q0', 'a: q0.5']);
+  },
+);
 
-test('mount() given only a11y runs no feature update() for a new tip of the same mode', () => {
-  const { made, probe } = counted();
-  const m = mount(host(), { ...explicit(), a11y: tipFrom('p'), use: [probe] });
-  const updates = made.updates;
-  m.update({ a11y: tipFrom('q') });
-  expect(made).toEqual({ features: 1, updates });
-});
+test.each(DOORS)(
+  '%s() given only a11y runs no feature update() for a new tip of the same mode',
+  (_, mount) => {
+    const { made, probe } = counted();
+    const m = mount(host(), { ...explicit(), a11y: tipFrom('p'), use: [probe] });
+    const updates = made.updates;
+    m.update({ a11y: tipFrom('q') });
+    expect(made).toEqual({ features: 1, updates });
+  },
+);
 
-test('mount() keeps the tooltip it drew with when an update with a new tip throws, or its formatter throws on the open tooltip', () => {
-  const el = host();
-  const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
-  expect(() => m.update({ tooltip: tipFrom('q'), grid: 'z' as never })).toThrow();
-  hover(el, 100, 50);
-  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
-  const failing = () => {
-    throw new Error('no text');
+test.each(DOORS)(
+  '%s() keeps the tooltip it drew with when an update with a new tip throws, or its formatter throws on the open tooltip',
+  (_, mount) => {
+    const el = host();
+    const m = mount(el, { ...explicit(), tooltip: tipFrom('p') });
+    expect(() => m.update({ tooltip: tipFrom('q'), grid: 'z' as never })).toThrow();
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+    const failing = () => {
+      throw new Error('no text');
+    };
+    expect(() => m.update({ tooltip: { ...tipFrom('q'), title: failing } })).toThrow('no text');
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+  },
+);
+
+const crossesOf = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.borderLeftStyle === 'dashed');
+
+test.each(DOORS)(
+  '%s() given tooltip both as a prop and in use installs one of each, the one in use',
+  (_, mount) => {
+    for (const own of [tooltip, hoverOf]) {
+      const el = host();
+      mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [own(tipFrom('u'))] });
+      expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(1);
+      expect(crossesOf(el)).toHaveLength(1);
+      hover(el, 100, 50);
+      expect(tipRows(el)).toEqual([`u${5 * DAY}`, 'a: u0.5']);
+    }
+  },
+);
+
+test.each(DOORS)(
+  "%s() given a crosshair of mode 'nearest' in use draws no line for its tooltip prop",
+  (_, mount) => {
+    const el = host();
+    mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [crosshair({ mode: 'nearest' })] });
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+    expect(crossesOf(el)).toEqual([]);
+  },
+);
+
+test.each([
+  ['before', (defaults: readonly Feature[], own: Feature) => [own, ...defaults]],
+  ['after', (defaults: readonly Feature[], own: Feature) => [...defaults, own]],
+] as const)("a hover feature listed %s a spec's own is not installed twice", (place, list) => {
+  const spec = lineChart.spec({ data: [1, 2], ...BOX });
+  const spots = scatterChart.spec({ data: [1, 2], ...BOX });
+  const installed = ({ use, ...options }: Options, own: Feature) => {
+    const el = host();
+    plot(el, { ...options, use: [...list(use!, own)] });
+    const boxes = [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
+    hover(el, 50, 50);
+    return { el, count: [boxes.length, crossesOf(el).length] };
   };
-  expect(() => m.update({ tooltip: { ...tipFrom('q'), title: failing } })).toThrow('no text');
+  expect(installed(spec, crosshair()).count).toEqual([1, 1]);
+  expect(installed(spec, hoverOf(tipFrom('u'))).count).toEqual([1, 1]);
+  expect(installed(spec, crosshair({ mode: 'nearest' })).count).toEqual([1, place === 'before' ? 0 : 1]);
+  expect(installed(spots, crosshair()).count).toEqual([1, 1]);
+  for (const chart of [scatterChart, barChart])
+    for (const dim of [false, 1, 0.3] as const) {
+      const off = chart.spec({ data: [1, 2], ...BOX, tooltip: false, dim });
+      const own = installed(off, hoverOf(tipFrom('u')));
+      expect([...own.count, linesShown(own.el)]).toEqual([1, 1, 1]);
+      expect(installed(off, tooltip(tipFrom('u'))).count).toEqual([1, 0]);
+    }
+  expect(installed(spots, hoverOf(tipFrom('u'))).count).toEqual([1, place === 'before' ? 1 : 0]);
+  const { el, count } = installed(spec, tooltip(tipFrom('u')));
+  expect(count).toEqual([1, 1]);
+  expect(tipRows(el)![0]!.startsWith('u')).toBe(place === 'before');
+});
+
+test.each([
+  ['a line', { mark: lineChart, props: {}, lines: ['50px'] }],
+  ['an area', { mark: areaChart, props: {}, lines: ['50px'] }],
+  ['a standing bar', { mark: barChart, props: {}, lines: [] }],
+  ['a lying bar', { mark: barChart, props: { horizontal: true }, lines: [] }],
+  ['a line with no tooltip', { mark: lineChart, props: { tooltip: false }, lines: ['50px'] }],
+  ['a bar with no tooltip', { mark: barChart, props: { tooltip: false }, lines: [] }],
+] as const)(
+  "%s chart draws the crosshair where its kind's tooltip is in mode x",
+  (_, { mark, props, lines }) => {
+    const el = host();
+    mark(el, { data: [1, 2, 3], ...BOX, xAxis: false, yAxis: false, ...props } as never);
+    hover(el, 50, 50);
+    const shown = crossesOf(el).filter(d => d.style.display !== 'none');
+    expect(shown.map(d => d.style.left)).toEqual(lines);
+  },
+);
+
+const linesShown = (el: HTMLElement) => crossesOf(el).filter(d => d.style.display !== 'none').length;
+
+const ROW_XS = [0, 5, 10];
+const framed = (o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>): PlotOptions => ({
+  width: 200,
+  height: 100,
+  margin: ZERO,
+  grid: false,
+  x: { domain: [0, 10], label: '' },
+  y: { domain: [0, 4], label: '', format: v => `${v} kg` },
+  ...o,
+});
+const lineA = (color = RED) => line({ label: 'a', x: ROW_XS, y: [2, 2, 2], color, width: 4 });
+const dotsOf = (label: string, x: number, color: string) => dots({ label, x: [x], y: [2], r: [6], color });
+const tipBoxes = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
+
+test.each([
+  [
+    'a line',
+    [lineA(), line({ label: 'b', x: ROW_XS, y: [1, 1, 1], color: BLUE, width: 4 })],
+    [100, 50],
+    ['5', 'a: 2 kg', 'b: 1 kg'],
+    true,
+  ],
+  [
+    'bars',
+    [
+      bar({ label: 'a', x1: [4], x2: [6], y: [3], color: RED }),
+      bar({ label: 'b', x1: [8], x2: [10], y: [3], color: BLUE }),
+    ],
+    [100, 50],
+    ['5 · a: 3 kg'],
+    false,
+  ],
+  ['dots', [dotsOf('a', 5, RED), dotsOf('b', 9, BLUE)], [100, 50], ['5 · a: 2 kg'], false],
+] as const)(
+  'mount() over %s has every easy default, and each opt-out turns its own off',
+  async (_, marks, [px, py], text, crossed) => {
+    const opened = (o: Partial<PlotOptions> = {}) => {
+      const el = host();
+      const m = mount(el, framed({ marks: [...marks], ...o }));
+      return { el, m };
+    };
+    const { el } = opened();
+    expect(shows(el, RED)).toBe(false);
+    await vi.waitFor(() => expect(shows(el, RED)).toBe(true));
+    hover(el, px, py);
+    expect(tipRows(el)).toEqual(text);
+    expect(linesShown(el)).toBe(crossed ? 1 : 0);
+    const blue = () => shows(el, BLUE);
+    await vi.waitFor(() => expect(blue()).toBe(false));
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el).at(-1)).toContain('kg');
+
+    const still = opened({ animate: false }).el;
+    expect(shows(still, RED)).toBe(true);
+    hover(still, px, py);
+    expect(shows(still, BLUE)).toBe(false);
+
+    const bright = opened({ animate: false, dim: false }).el;
+    hover(bright, px, py);
+    expect(shows(bright, BLUE)).toBe(true);
+    expect(tipRows(bright)).toEqual(text);
+
+    const boxless = opened({ animate: false, tooltip: false }).el;
+    hover(boxless, px, py);
+    expect(tipBoxes(boxless)).toBe(0);
+    expect(shows(boxless, BLUE)).toBe(false);
+    expect(linesShown(boxless)).toBe(crossed ? 1 : 0);
+    groupOf(boxless).focus();
+    await keys('{ArrowRight}');
+    expect(said(boxless).join()).toBe(said(el).join());
+
+    const lineless = opened({ crosshair: false }).el;
+    expect([crossesOf(lineless).length, tipBoxes(lineless)]).toEqual([0, 1]);
+
+    const mute = opened({ a11y: false }).el;
+    expect(mute.querySelector('[role=group], [aria-live], canvas[aria-hidden]')).toBeNull();
+    expect(tipBoxes(mute)).toBe(1);
+
+    const off = opened({ defaults: false }).el;
+    const bare = host();
+    mountBare(bare, framed({ marks: [...marks] }) as never);
+    expect(off.innerHTML).toBe(bare.innerHTML);
+    expect(drawn(off)).toBe(drawn(bare));
+    hover(off, px, py);
+    expect(shows(off, BLUE)).toBe(true);
+  },
+);
+
+test('mount() puts one of each where a default and its twin in use meet', () => {
+  const counts = (o: Partial<PlotOptions>) => {
+    const el = host();
+    mount(el, framed({ marks: [lineA()], ...o }));
+    hover(el, 100, 50);
+    return [tipBoxes(el), crossesOf(el).length, el.querySelectorAll('[role=group]').length, tipRows(el)?.[0]];
+  };
+  const u = tipFrom('u');
+  expect(counts({})).toEqual([1, 1, 1, '5']);
+  expect(counts({ use: [tooltip(u)] })).toEqual([1, 1, 1, 'u5']);
+  expect(counts({ use: [hoverOf(u)] })).toEqual([1, 1, 1, 'u5']);
+  expect(counts({ use: [crosshair()] })).toEqual([1, 1, 1, '5']);
+  expect(counts({ use: [crosshair({ mode: 'nearest' })] })).toEqual([1, 0, 1, '5']);
+  expect(counts({ use: [a11y(u)], a11y: u })).toEqual([1, 1, 1, '5']);
+  expect(counts({ use: [tooltip(u)], tooltip: false })).toEqual([1, 1, 1, 'u5']);
+  expect(counts({ tooltip: u, use: [hoverOf(tipFrom('w'))] })).toEqual([1, 1, 1, 'w5']);
+});
+
+test("an animate() in use, even one that does nothing, stands in place of mount()'s, and so does a painter of the app's own", () => {
+  for (const feature of [
+    swiftplot.animate({ duration: 0 }),
+    ((c: Internals) => (c.onPaint(draw => draw()), { destroy() {} })) as Feature,
+  ]) {
+    const el = host();
+    mount(el, framed({ marks: [lineA()], use: [feature] }));
+    expect(shows(el, RED)).toBe(true);
+  }
+});
+
+test('a11y with no text of its own reads that of the tooltip given as a prop or in use', async () => {
+  for (const o of [
+    { tooltip: tipFrom('u') },
+    { use: [tooltip(tipFrom('u'))] },
+    { use: [hoverOf(tipFrom('u'))] },
+  ]) {
+    const el = host();
+    mount(el, framed({ marks: [lineA()], ...o }));
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el)).toEqual(['u0', 'a: u2']);
+  }
+  const el = host();
+  mount(el, framed({ marks: [lineA()], a11y: tipFrom('p') }));
   hover(el, 100, 50);
-  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['p0', 'a: p2']);
 });
 
-test('mount() given tooltip both as a prop and in use installs both', () => {
+test('update() turns the defaults of mount() off and on, and reads the axes and marks it has now', () => {
   const el = host();
-  mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [tooltip(tipFrom('p'))] });
-  expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(2);
-});
-
-test("mount() puts an app's legend before the tooltip: an entry pointed at focuses its series and hides the tip, which the plot brings back", () => {
-  const el = host();
-  mount(el, {
-    ...explicit(),
-    marks: twoLines(),
-    dim: 0.3,
-    tooltip: tipFrom('p'),
-    use: [legend({ toggle: false }), grab],
+  const m = mount(el, framed({ marks: [], animate: false }));
+  const empty = m.chart;
+  m.update({ marks: [lineA()] });
+  expect(m.chart).not.toBe(empty);
+  const first = m.chart;
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+  m.update({ y: { domain: [0, 4], label: '', format: v => `${v} lb` } });
+  expect(tipRows(el)).toEqual(['5', 'a: 2 lb']);
+  m.update({
+    y: { domain: [0, 4], label: '' },
+    locale: 'de',
+    marks: [line({ label: 'a', x: ROW_XS, y: [2, 2.5, 2], color: RED })],
   });
-  const focus = vi.spyOn(grabbed, 'focus');
-  const shown = tipOf(el);
+  expect(tipRows(el)).toEqual(['5', 'a: 2,5']);
+  expect(m.chart).toBe(first);
+  m.update({ tooltip: false });
+  expect(tipBoxes(el)).toBe(0);
+  m.update({ tooltip: undefined, marks: [dotsOf('a', 5, RED)] });
   hover(el, 100, 50);
-  expect(shown()).toBe(true);
-  const entry = entriesOf(el)[1]!;
-  entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
-  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'b']);
-  hover(el, 100, 50);
-  expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'a']);
+  expect(tipRows(el)).toEqual(['5 · a: 2']);
+  m.update({ defaults: false });
+  expect([tipBoxes(el), groupOf(el)]).toEqual([0, null]);
+  m.update({ defaults: undefined });
+  expect([tipBoxes(el), groupOf(el).tabIndex]).toEqual([1, 0]);
 });
 
-test.each(['x', 'nearest'] as const)(
-  'mount(): a %s tooltip pinned while the pointer is on a legend entry reads a new tip where it is, and the entry keeps the focus',
-  mode => {
+test('mount() keeps a tooltip and an a11y that an update leaves out, gives its own for undefined and none for false', () => {
+  const el = host();
+  const m = mount(
+    el,
+    framed({ marks: [lineA()], animate: false, tooltip: tipFrom('p'), a11y: tipFrom('p') }),
+  );
+  const shown = (px: number) => {
+    hover(el, px, 50);
+    const tip = tipRows(el);
+    press(el, 'Home');
+    return [tip, said(el)];
+  };
+  m.update({ grid: false });
+  expect(shown(100)).toEqual([
+    ['p5', 'a: p2'],
+    ['p0', 'a: p2'],
+  ]);
+  m.update({ tooltip: undefined, a11y: undefined });
+  expect(shown(180)).toEqual([
+    ['10', 'a: 2 kg'],
+    ['0', 'a: 2 kg'],
+  ]);
+  m.update({ tooltip: false, a11y: false });
+  expect([tipBoxes(el), groupOf(el)]).toEqual([0, null]);
+});
+
+test('with defaults: false what is given is on, and nothing else', () => {
+  const seen = (o: Partial<PlotOptions>) => {
+    const el = host();
+    mount(el, framed({ defaults: false, marks: [lineA()], ...o }));
+    return [tipBoxes(el), crossesOf(el).length, el.querySelectorAll('[role=group]').length, shows(el, RED)];
+  };
+  const tip = tipFrom('p');
+  expect(seen({})).toEqual([0, 0, 0, true]);
+  expect(seen({ tooltip: tip })).toEqual([1, 1, 0, true]);
+  expect(seen({ tooltip: tip, crosshair: false })).toEqual([1, 0, 0, true]);
+  expect(seen({ crosshair: true })).toEqual([0, 1, 0, true]);
+  expect(seen({ a11y: tip })).toEqual([0, 0, 1, true]);
+  expect(seen({ animate: true })).toEqual([0, 0, 0, false]);
+  expect(seen({ dim: 0.3 })).toEqual([0, 0, 0, true]);
+});
+
+test('a bar with a hoverColor takes it on mount() with neither a dim nor a tooltip', () => {
+  const el = host();
+  mount(
+    el,
+    framed({
+      animate: false,
+      dim: false,
+      tooltip: false,
+      marks: [bar({ label: 'a', x1: [4], x2: [6], y: [4], color: RED, hoverColor: BLUE })],
+    }),
+  );
+  hover(el, 100, 50);
+  expect(shows(el, BLUE)).toBe(true);
+});
+
+test('a dim or a hoverColor given with defaults: false shows on hover with nothing else on', () => {
+  const b = line({ label: 'b', x: ROW_XS, y: [1, 1, 1], color: BLUE, width: 4 });
+  const opened = (o: Partial<PlotOptions>) => {
+    const el = host();
+    const m = mount(el, framed({ defaults: false, marks: [lineA(), b], ...o }));
+    hover(el, 100, 50);
+    return { el, m };
+  };
+  for (const [dim, lit] of [
+    [undefined, true],
+    [false, true],
+    [1, true],
+    [0.3, false],
+    [0, false],
+  ] as const)
+    expect(shows(opened({ dim }).el, BLUE), String(dim)).toBe(lit);
+
+  const { el, m } = opened({});
+  for (const dim of [0.3, undefined, 0.3, false] as const) {
+    m.update({ dim });
+    hover(el, 100, 50);
+    expect(shows(el, BLUE)).toBe(!dim);
+    expect([tipBoxes(el), crossesOf(el).length, groupOf(el)]).toEqual([0, 0, null]);
+  }
+  m.update({ dim: 0.3, marks: [dotsOf('a', 5, RED), dotsOf('b', 9, BLUE)] });
+  hover(el, 100, 50);
+  expect(shows(el, BLUE)).toBe(false);
+
+  const bars = [bar({ label: 'a', x1: [4], x2: [6], y: [4], color: RED, hoverColor: BLUE })];
+  expect(shows(opened({ marks: bars }).el, BLUE)).toBe(true);
+});
+
+test("the default text of mount() is each axis's own", () => {
+  const said = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {
+    const el = host();
+    mount(el, framed(o));
+    hover(el, px, py);
+    return tipRows(el);
+  };
+  const y2 = { domain: [0, 100] as Span, label: '', format: (v: number) => `${v} %` };
+  const onY2 = dots({ label: 'a', x: [8], y: [50], r: [6], color: BLUE, yAxis: 'y2' });
+  expect(said(100, 50, { y2, marks: [dotsOf('a', 5, RED), onY2] })).toEqual(['5 · a: 2 kg']);
+  expect(said(160, 50, { y2, marks: [dotsOf('a', 5, RED), onY2] })).toEqual(['8 · a: 50 %']);
+  const lineY2 = line({ label: 'a', x: ROW_XS, y: [50, 50, 50], color: BLUE, yAxis: 'y2' });
+  expect(said(100, 50, { y2, marks: [lineA(), lineY2] })).toEqual(['5', 'a: 2 kg', 'a: 50 %']);
+
+  const gappy = line({ label: 'a', x: ROW_XS, y: [2, NaN, 2], color: RED });
+  expect(said(100, 50, { marks: [gappy, line({ label: 'b', x: [5], y: [1e21], color: BLUE })] })).toEqual([
+    '5',
+    'a: –',
+    'b: 1e+21 kg',
+  ]);
+  // Between rows the nearest row is read.
+  expect(said(140, 50, { marks: [lineA()] })).toEqual(['5', 'a: 2 kg']);
+  expect(said(100, 50, { marks: [line({ x: ROW_XS, y: [2, 2, 2], color: RED })] })).toEqual(['5']);
+  expect(said(100, 50, { marks: [dots({ x: [5], y: [2], r: [6], color: RED })] })).toEqual(['5 · 2 kg']);
+
+  const named = swiftplot.band({ label: '', categories: ['mon', 'tue'] });
+  expect(
+    said(150, 50, { x: named, marks: [bar({ label: 'a', dodge: 'd', x: [0, 1], y: [3, 4], color: RED })] }),
+  ).toEqual(['tue · a: 4 kg']);
+  expect(
+    said(50, 75, {
+      x: { domain: [0, 10], label: '' },
+      y: named,
+      valueAxis: 'x',
+      marks: [bar({ label: 'a', dodge: 'd', x: [6, 8], y: [0, 1], horizontal: true, color: RED })],
+    }),
+  ).toEqual(['mon · a: 6']);
+
+  const days = [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2), Date.UTC(2026, 0, 3)];
+  expect(
+    said(100, 50, {
+      x: time({ label: '' }),
+      marks: [line({ label: 'a', x: days, y: [2, 2, 2], color: RED })],
+    }),
+  ).toEqual(['2026-01-02', 'a: 2 kg']);
+  expect(
+    said(100, 50, {
+      x: time({ label: '', format: () => 'day' }),
+      marks: [line({ label: 'a', x: days, y: [2, 2, 2], color: RED })],
+    }),
+  ).toEqual(['day', 'a: 2 kg']);
+
+  const powers = swiftplot.log({ label: '', domain: [0.001, 10] });
+  expect(
+    said(100, 50, {
+      y: powers,
+      marks: [dots({ label: 'a', x: [5], y: powers.col([0.003]), r: [100], color: RED })],
+    }),
+  ).toEqual(['5 · a: 0.003']);
+
+  const grid = swiftplot.heatmap({ values: [7, 8], columns: 2 });
+  expect(said(50, 50, { x: named, y: named, marks: [grid] })).toEqual(['mon · mon · 7']);
+
+  const polar = { x: undefined, y: undefined, frame: 'polar' } as const;
+  const slices = (labels?: string[]) =>
+    swiftplot.arcs({ values: [1, 3], colors: [RED, BLUE], ...(labels && { labels }) });
+  expect(said(110, 30, { ...polar, marks: [slices(['one', 'two'])] })).toEqual(['one: 1']);
+  expect(said(110, 30, { ...polar, marks: [slices()] })).toEqual(['1']);
+});
+
+const highLine = () =>
+  line({ label: 'ma', x: ROW_XS, y: [3.9, 3.9, 3.9], color: BLUE, hit: swiftplot.nearestOnLine });
+
+test.each([
+  [
+    'candles',
+    () =>
+      swiftplot.candlestick({
+        label: 'c',
+        x: [5],
+        open: [1],
+        high: [3.5],
+        low: [0.5],
+        close: [3],
+        color: RED,
+      }),
+    '5 · c: 3 kg',
+  ],
+  [
+    'boxes',
+    () =>
+      swiftplot.box({
+        label: 'b',
+        x: [5],
+        min: [0.5],
+        q1: [1],
+        median: [2],
+        q3: [3],
+        max: [3.5],
+        color: RED,
+      }),
+    '5 · b: 2 kg',
+  ],
+  ['a heatmap', () => swiftplot.heatmap({ values: Array(55).fill(7), columns: 11 }), '5 · 2 kg · 7'],
+  ['ticks', () => swiftplot.ticks({ label: 't', x: [5], y: [2], size: 8, color: RED }), '5 · t: 2 kg'],
+  ['bars', () => bar({ label: 'b', x1: [4], x2: [6], y: [3], color: RED }), '5 · b: 3 kg'],
+  ['dots', () => dotsOf('d', 5, RED), '5 · d: 2 kg'],
+] as const)('the default text and keys of mount() reach %s beside a line', async (_, mark, text) => {
+  const el = host();
+  mount(el, framed({ animate: false, marks: [mark(), highLine()] }));
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual([text]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el).join()).toMatch(/ · /);
+  await keys('{ArrowDown}');
+  expect(said(el).join()).toContain('ma: 3.9 kg');
+});
+
+test('the default text of mount() reads lines and areas at the x beside rules, zones and error bars', () => {
+  const marks = [
+    swiftplot.zone({ x1: 2, x2: 4, color: BLUE }),
+    swiftplot.rule({ y: 1, color: BLUE }),
+    swiftplot.errorBars({ x: [5], y1: [1], y2: [3], color: RED }),
+  ];
+  const filled = swiftplot.area({ label: 'f', x: ROW_XS, y: [1, 1, 1], color: RED });
+  expect(pointed(100, 50, { marks: [...marks, lineA(), filled] })).toEqual(['5', 'a: 2 kg', 'f: 1 kg']);
+  expect(pointed(140, 50, { marks })).toEqual([]);
+});
+
+test.each([true, false] as const)(
+  'mount() keeps the chart as marks come and go beside a line, with tooltip: %s',
+  tooltip => {
+    const el = host();
+    const onHover = vi.fn();
+    const m = mount(el, framed({ animate: false, marks: [lineA()], tooltip, onHover } as never));
+    const { chart } = m;
+    const rows = tooltip ? ['5', 'a: 2 kg'] : undefined;
+    hover(el, 100, 50);
+    onHover.mockClear();
+    for (const extra of [[dotsOf('d', 5, BLUE)], [], [bar({ x1: [4], x2: [6], y: [3], color: RED })], []]) {
+      m.update({ marks: [lineA(), ...extra] });
+      expect(m.chart).toBe(chart);
+      expect(linesShown(el)).toBe(1);
+      expect(tipRows(el)).toEqual(rows);
+    }
+    expect(onHover).not.toHaveBeenCalledWith(null);
+
+    m.update({ marks: [dotsOf('d', 5, RED)] });
+    expect(m.chart).not.toBe(chart);
+    hover(el, 100, 50);
+    expect(tipRows(el)).toEqual(tooltip ? ['5 · d: 2 kg'] : undefined);
+    const spots = m.chart;
+    m.update({ marks: [lineA(), dotsOf('d', 5, RED)] });
+    expect(m.chart).toBe(spots);
+  },
+);
+
+test('a failed update() of mount() and a tooltip given for a while leave the mode of the default text', () => {
+  const el = host();
+  const m = mount(el, framed({ animate: false, marks: [lineA()] }));
+  const both = [lineA(), dotsOf('d', 5, BLUE)];
+  expect(() => m.update({ marks: [dotsOf('d', 5, BLUE)], grid: 'z' as never })).toThrow();
+  m.update({ marks: both });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+  m.update({ tooltip: { mode: 'nearest', text: () => 'own' } });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['own']);
+  m.update({ tooltip: undefined });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg']);
+});
+
+test('the default mode of mount() follows the marks it has had, through failed updates and tooltips given for a while', () => {
+  const lines = () => [lineA()];
+  const both = () => [lineA(), dotsOf('d', 5, BLUE)];
+  const spots = () => [dotsOf('d', 5, BLUE)];
+  const own = { mode: 'nearest', text: () => 'own' } as const;
+  const steps = [lines, both, spots, () => []].flatMap(marks =>
+    [undefined, own, tipFrom('u')].flatMap(tooltip =>
+      [false, true].map(fails => ({ marks, tooltip, fails })),
+    ),
+  );
+  type Has = Pick<(typeof steps)[number], 'tooltip'> & { x: boolean };
+  const modeOf = ({ tooltip, x }: Has) => tooltip?.mode ?? (x ? 'x' : 'nearest');
+  for (const start of [lines, spots])
+    for (const a of steps)
+      for (const b of steps) {
+        const el = host();
+        const m = mount(el, framed({ animate: false, marks: start() }));
+        let has: Has = { tooltip: undefined, x: start === lines };
+        const now = { marks: both, tooltip: undefined, fails: false };
+        for (const s of [now, a, b, now]) {
+          const { chart } = m;
+          const update = () =>
+            m.update({ marks: s.marks(), tooltip: s.tooltip, ...(s.fails && { grid: 'z' as never }) });
+          if (s.fails) {
+            expect(update).toThrow();
+            continue;
+          }
+          update();
+          const next = { tooltip: s.tooltip, x: s.marks === lines || (has.x && s.marks === both) };
+          expect(m.chart === chart).toBe(modeOf(next) === modeOf(has));
+          has = next;
+        }
+        hover(el, 100, 50);
+        expect(tipRows(el)).toEqual(has.x ? ['5', 'a: 2 kg'] : ['5 · d: 2 kg']);
+        m.destroy();
+        el.remove();
+      }
+});
+
+test('the default time title of mount() is made once for the same columns, zone, locale and unit', () => {
+  const el = host();
+  const sorts = vi.spyOn(Object.getPrototypeOf(Float64Array.prototype) as Float64Array, 'sort');
+  const at = (step: number) => [0, 1, 2].map(i => Date.UTC(2026, 0, 1, 9) + i * step);
+  const [minutes, halves] = [at(6e4), at(3e4)];
+  const given = (x: Col, o: object = {}, locale?: string) =>
+    framed({
+      animate: false,
+      locale,
+      x: time({ label: '', ...o }),
+      marks: [line({ label: 'a', x, y: [2, 2, 2], color: RED })],
+    });
+  const m = mount(el, given(minutes));
+  const title = (x: Col, o?: object, locale?: string) => {
+    for (let i = 0; i < 3; i++) {
+      m.update(given(x, o, locale));
+      hover(el, 98 + i, 50);
+    }
+    return tipRows(el)![0]!;
+  };
+  hover(el, 100, 50);
+  expect(title(minutes)).toBe('2026-01-01 09:01');
+  expect(sorts).toHaveBeenCalledTimes(1);
+  expect(title(halves)).toBe('2026-01-01 09:00:30');
+  expect(title(halves, { timeZone: 'Asia/Tokyo' })).toBe('2026-01-01 18:00:30');
+  expect(title(halves, { utc: false })).toBe('2026-01-01 04:00:30');
+  expect(title(halves, {}, 'de')).toBe('1. Jan. 2026, 09:00:30');
+  expect(sorts).toHaveBeenCalledTimes(5);
+  expect(title(halves, { unit: 'day' })).toBe('2026-01-01');
+  expect(title(minutes)).toBe('2026-01-01 09:01');
+  expect(sorts).toHaveBeenCalledTimes(6);
+
+  title(minutes, { utc: false });
+  expect(sorts).toHaveBeenCalledTimes(7);
+  const options = new Intl.DateTimeFormat().resolvedOptions();
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+    ...options,
+    timeZone: 'America/Chicago',
+  });
+  title(minutes, { utc: false });
+  expect(sorts).toHaveBeenCalledTimes(8);
+});
+
+test.each(['x', 'y', 'y2'] as const)(
+  'the default title on %s of mount() after any updates is that of a chart made anew',
+  k => {
+    const real = new Intl.DateTimeFormat().resolvedOptions();
+    const system = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+    const move = (utc: boolean) => system.mockReturnValue({ ...real, ...(utc && { timeZone: 'UTC' }) });
+    const at = (step: number) => [0, 1, 2].map(i => Date.UTC(2026, 0, 1, 9) + i * step);
+    const minutes = at(6e4);
+    const columns = [minutes, at(1e3), at(DAY)];
+    const axes: [string, Axis][] = [
+      ['utc', time({ label: '' })],
+      ['local', time({ label: '', utc: false })],
+      ['named', time({ label: '', timeZone: 'Asia/Tokyo' })],
+      ['a unit', time({ label: '', unit: 'day' })],
+      ['a format', time({ label: '', utc: false, format: t => `at ${t}` })],
+      ['numbers', { domain: 'nice', label: '' }],
+    ];
+    const other = k === 'y' ? 'y2' : 'y';
+    const given = (axis: Axis, c: Col) =>
+      framed({
+        animate: false,
+        x: { domain: [0, 10], label: '' },
+        ...(k !== 'x' && { [other]: { domain: [0, 4], label: '' } }),
+        [k]: axis,
+        marks: [
+          line({
+            label: 'a',
+            x: k === 'x' ? c : ROW_XS,
+            y: k === 'x' ? [2, 2, 2] : c,
+            color: RED,
+            yAxis: k === 'y2' ? 'y2' : 'y',
+          }),
+          ...(k === 'x' ? [] : [line({ label: 'b', x: ROW_XS, y: [1, 1.5, 2], color: BLUE, yAxis: other })]),
+        ],
+      });
+    const read = (el: HTMLElement) => {
+      hover(el, 98, 50);
+      hover(el, 100, 50);
+      return tipRows(el);
+    };
+    const fresh = (o: PlotOptions) => {
+      const el = host();
+      const m = mount(el, o);
+      const rows = read(el);
+      m.destroy();
+      el.remove();
+      return rows;
+    };
+    // Other columns on one axis and other axes over one column; the product of both takes seconds.
+    const options = axes.flatMap(([name, axis], n) =>
+      (n ? [minutes] : columns).map((c, i) => ({ name: `${name} ${i}`, o: () => given(axis, c) })),
+    );
+    for (const a of options)
+      for (const b of options) {
+        move(true);
+        const el = host();
+        const m = mount(el, a.o());
+        expect(read(el), a.name).toEqual(fresh(a.o()));
+        expect(() => m.update({ ...b.o(), grid: 'z' as never })).toThrow();
+        expect(read(el), `${a.name}, a failed ${b.name}`).toEqual(fresh(a.o()));
+        m.update(b.o());
+        move(false);
+        m.update(b.o());
+        expect(read(el), `${a.name}, ${b.name}`).toEqual(fresh(b.o()));
+        m.update(a.o());
+        expect(read(el), `${a.name}, ${b.name}, ${a.name}`).toEqual(fresh(a.o()));
+        m.destroy();
+        el.remove();
+      }
+    move(true);
+    expect(fresh(options[3]!.o())!.join()).toContain('2026-01-01 09:01');
+    move(false);
+    expect(fresh(options[3]!.o())!.join()).toContain('2026-01-01 04:01');
+  },
+);
+
+test.each<[string, (x: Col) => Mark[]]>([
+  ['a line', x => [line({ label: 'a', x, y: [2, 2, 2], color: RED })]],
+  ['an area', x => [swiftplot.area({ label: 'a', x, y: [2, 2, 2], color: RED })]],
+  ['dots', x => [dots({ label: 'a', x, y: [2, 2, 2], r: [4, 4, 4], color: RED })]],
+  ['bars', x => [bar({ x1: x, x2: x, y: [2, 2, 2], color: RED })]],
+  ['stacked bars', x => [bar({ x, y: [2, 2, 2], stack: 's', width: 3e4, color: RED })]],
+  ['lying stacked bars', x => [bar({ x, y: [1, 2, 3], stack: 's', horizontal: true, color: RED })]],
+  [
+    'a line and error bars with a missing end',
+    x => [
+      line({ label: 'a', x, y: [2, 2, 2], color: RED }),
+      swiftplot.errorBars({ x, y1: [1, Number.NaN, 1], y2: [3, 3, 3], color: RED }),
+    ],
+  ],
+  [
+    'a line and level error bars with a missing end',
+    x => [
+      line({ label: 'a', x, y: [2, 2, 2], color: RED }),
+      swiftplot.errorBars({ y: [1, 2, 3], x1: x, x2: [x[2]!, x[2]!, Number.NaN], color: RED }),
+    ],
+  ],
+  [
+    'a line and a heatmap',
+    x => [
+      line({ label: 'a', x, y: [2, 2, 2], color: RED }),
+      swiftplot.heatmap({ values: [1, 2, 3], columns: 3, x: [x[0]!, x[2]!], y: [0, 4] }),
+    ],
+  ],
+])('the default title of mount() over %s sorts its times again only for other columns', (_, marks) => {
+  const minutes = (n: number) => Float64Array.from([0, 1, 2], i => Date.UTC(2026, 0, 1, 9 + n) + i * 6e4);
+  const [a, b] = [minutes(0), minutes(1)];
+  const sorts = vi.spyOn(Object.getPrototypeOf(Float64Array.prototype) as Float64Array, 'sort');
+  const memos = new Map<string, { deps: readonly unknown[]; value: unknown }>();
+  const memo = <T>(name: string, deps: readonly unknown[], make: () => T): T => {
+    const hit = memos.get(name);
+    if (hit?.deps.length === deps.length && hit.deps.every((d, i) => Object.is(d, deps[i])))
+      return hit.value as T;
+    const value = make();
+    memos.set(name, { deps, value });
+    return value;
+  };
+  const read = (x: Col, axis: Axis) => {
+    const list = marks(x);
+    const tip = defaultTip({ marks: list, x: axis }, () => list, { memo });
+    const hit = { x: x[1]!, y: 2, distance: 0, row: 1, mark: list[0]! };
+    return tip.mode === 'x' ? tip.title(x[1]!) : tip.text('', x[1]!, 2, undefined, '', 'y', hit as never);
+  };
+  const axis = time({ label: '' });
+  for (let i = 0; i < 3; i++) expect(read(a, axis)).toContain('2026-01-01 09:01');
+  expect(sorts).toHaveBeenCalledTimes(1);
+  for (let i = 0; i < 3; i++) expect(read(b, axis)).toContain('2026-01-01 10:01');
+  expect(sorts).toHaveBeenCalledTimes(2);
+  read(b, { domain: 'nice', label: '' });
+  expect(memos.get('title x')!.deps).toEqual([]);
+  expect(read(b, axis)).toContain('2026-01-01 10:01');
+  read(b, time({ label: '', format: String }));
+  expect(memos.get('title x')!.deps).toEqual([]);
+});
+
+test('the default title of a heatmap and of level error bars has the time where their days alone are not enough', () => {
+  const t = Date.UTC(2026, 0, 1);
+  const H = 36e5;
+  const values = Array.from({ length: 25 }, (_, i) => i);
+  const x = time({ label: '', domain: [t, t + 25 * H] });
+  // The first and the last of the 25 hours are a day apart.
+  const hours = [t, t + 25 * H] as Span;
+  const grid = (o: object) => [swiftplot.heatmap({ values, columns: 25, ...o } as never)];
+  expect(pointed(100, 50, { x, marks: grid({ x: hours, y: [0, 4] }) })![0]).toMatch(/^2026-01-01 12:30/);
+  const up = time({ label: '', domain: hours });
+  expect(pointed(100, 50, { y: up, marks: grid({ columns: 1, x: [0, 10], y: hours }) })![0]).toContain(
+    '2026-01-01 12:30',
+  );
+  const days = [t, t + 3 * DAY] as Span;
+  const three = { values: [1, 2, 3], columns: 3, x: days, y: [0, 4] };
+  expect(pointed(100, 50, { x: time({ label: '', domain: days }), marks: grid(three) })![0]).toMatch(
+    /^2026-01-02 12:00|^2026-01-02 ·/,
+  );
+  for (const columns of [1, 0, 1.5, Number.NaN, Infinity])
+    expect(pointed(100, 50, { x, marks: grid({ values: [1], columns, x: hours, y: [0, 4] }) })![0]).toMatch(
+      /^2026-01-01 ·/,
+    );
+  expect(pointed(100, 50, { x, marks: grid({ values: [], x: hours, y: [0, 4] }) })).toEqual([]);
+
+  const level = swiftplot.errorBars({
+    y: [1, 2],
+    x1: [t, t + 9 * H],
+    x2: [t + 12 * H, t + 16 * H],
+    color: RED,
+  });
+  expect(pointed(100, 50, { x, marks: [level] })![0]).toMatch(/^2026-01-01 12:30/);
+});
+
+const HOUR = 36e5;
+const FOLD = [Date.UTC(2026, 9, 30, 4), Date.UTC(2026, 9, 30, 4) + 100 * HOUR] as Span;
+const { errorBars } = swiftplot;
+const grid = (columns: number, rows: number, edges: object) =>
+  swiftplot.heatmap({ values: Array<number>(columns * rows).fill(1), columns, ...edges });
+
+test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?]>([
+  ['dots', 'x', c => [dots({ x: c(1, 1.5, 3), y: [1, 2, 3], r: [9, 9, 9], color: RED })]],
+  ['dots', 'y', c => [dots({ y: c(1, 1.5, 3), x: [1, 5, 9], r: [9, 9, 9], color: RED })]],
+  ['bars over spans', 'x', c => [bar({ x1: c(0, 0), x2: c(4, 3), y1: [0, 2], y2: [1, 4], color: RED })]],
+  [
+    'lying bars over spans',
+    'y',
+    c => [bar({ y1: c(0, 0), y2: c(4, 3), x1: [0, 5], x2: [3, 9], horizontal: true, color: RED })],
+  ],
+  ['bars to an end', 'y', c => [bar({ y1: c(0, 0), y2: c(3, 2.5), x1: [0, 5], x2: [3, 9], color: RED })]],
+  ['bars to an x and a y', 'x', () => [bar({ x: [18e4, 12e4], y: [1, 3], color: RED })], 'minutes'],
+  ['bars to an x and a y', 'y', () => [bar({ x: [4, 2], y: [12e4, 18e4], color: RED })], 'minutes'],
+  ['bars over spans to a y', 'x', c => [bar({ x1: c(0, 0), x2: c(4, 3), y: [1, 3], color: RED })]],
+  ['bars over spans to a y', 'y', c => [bar({ x1: [0, 4], x2: [4, 9], y: c(2.375, 2.625), color: RED })]],
+  ['lying bars to an x', 'x', c => [bar({ x: c(2.375, 2.625), y1: [0, 2], y2: [2, 4], color: RED })]],
+  ['lying bars to an x', 'y', c => [bar({ x: [3, 9], y1: c(0, 0), y2: c(4, 3), color: RED })]],
+  [
+    'lying bars to an x and a y',
+    'x',
+    () => [bar({ x: [18e4, 12e4], y: [1, 3], horizontal: true, color: RED } as BarOptions)],
+    'minutes',
+  ],
+  [
+    'lying bars to an x and a y',
+    'y',
+    () => [bar({ x: [4, 2], y: [12e4, 18e4], horizontal: true, color: RED } as BarOptions)],
+    'minutes',
+  ],
+  ...(['stack', 'dodge'] as const).flatMap(by => {
+    const way = { [by]: 'a', width: DAY / 4, color: RED };
+    const [at, to] = [
+      [1, 2],
+      [1.375, 2.625],
+    ] as const;
+    const flat = { ...way, horizontal: true };
+    return [
+      [`a ${by} of bars`, 'x', c => [bar({ ...way, x: c(...at), y: [3, 3] } as never)]],
+      [`a ${by} of bars`, 'y', c => [bar({ ...way, x: [2, 6], width: 2, y: c(...to) } as never)]],
+      [`lying ${by} of bars`, 'x', c => [bar({ ...flat, x: c(...to), y: [1, 3], width: 1 } as never)]],
+      [`lying ${by} of bars`, 'y', c => [bar({ ...flat, x: [9, 9], y: c(...at) } as never)]],
+    ] as [string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[]][];
+  }),
+  ['level error bars', 'x', c => [errorBars({ y: [1, 3], x1: c(1, 1), x2: c(3, 4), color: RED })]],
+  ['upright error bars', 'y', c => [errorBars({ x: [2, 8], y1: c(1, 1), y2: c(3, 4), color: RED })]],
+  [
+    'level error bars with points',
+    'x',
+    c => [errorBars({ y: [1, 3], x1: c(1, 1), x2: c(3, 3), point: c(2.375, 2.625), color: RED })],
+  ],
+  [
+    'upright error bars with points',
+    'y',
+    c => [errorBars({ x: [2, 8], y1: c(1, 1), y2: c(3, 3), point: c(2.375, 2.625), color: RED })],
+  ],
+  [
+    'error bars with a point missing',
+    'x',
+    c => [errorBars({ y: [1, 3], x1: c(1, 1), x2: c(3, 3), point: c(Number.NaN, 2.375), color: RED })],
+  ],
+  [
+    'boxes',
+    'y',
+    c => [
+      swiftplot.box({
+        x: [2, 8],
+        min: c(0, 0),
+        q1: c(1, 1),
+        median: c(2.375, 2.625),
+        q3: c(3, 3),
+        max: c(4, 4),
+        width: 3,
+        color: RED,
+      }),
+    ],
+  ],
+  [
+    'candles',
+    'y',
+    c => [
+      swiftplot.candlestick({
+        x: [2, 8],
+        open: c(1, 1),
+        high: c(4, 4),
+        low: c(0, 0),
+        close: c(2.375, 2.625),
+        width: 3,
+        color: RED,
+      }),
+    ],
+  ],
+  ['a heatmap', 'x', c => [grid(4, 2, { x: Array.from(c(0, 4)), y: [0, 4] })]],
+  ['a heatmap', 'y', c => [grid(2, 4, { y: Array.from(c(0, 4)), x: [0, 10] })]],
+  ['a heatmap of minutes not whole', 'x', () => [grid(4, 1, { x: [3e4, 19e4], y: [0, 4] })], 'minutes'],
+  ['a heatmap of minutes not whole', 'y', () => [grid(1, 4, { y: [19e4, 3e4], x: [0, 10] })], 'minutes'],
+  ['a heatmap over a clock change', 'x', () => [grid(100, 1, { x: FOLD, y: [0, 4] })], 'fold'],
+  ['a heatmap over a clock change', 'y', () => [grid(1, 100, { y: FOLD, x: [0, 10] })], 'fold'],
+])(
+  'the default titles over %s on %s are those of the times its hits report, no two alike',
+  (name, on, marks, at) => {
+    const t = Date.UTC(2026, 0, 1);
+    const domain = (
+      at === 'minutes'
+        ? [3e4, 19e4]
+        : at === 'fold'
+          ? [FOLD[0] + 48 * HOUR, FOLD[0] + 52 * HOUR]
+          : [t, t + 4 * DAY]
+    ) as Span;
+    const zone = at === 'fold' ? 'America/New_York' : 'UTC';
+    const el = host();
+    const onHover = vi.fn();
+    mount(
+      el,
+      framed({
+        animate: false,
+        [on]: time({ label: '', domain, timeZone: zone }),
+        marks: marks((...days) => days.map(d => t + d * DAY)),
+        onHover,
+      }),
+    );
+    const titles = new Map<number, string[]>();
+    for (let px = 3; px < 200; px += 10)
+      for (let py = 2; py < 100; py += 5) {
+        hover(el, px, py);
+        const hit = lastHit(onHover);
+        if (hit) titles.set(hit[on], tipRows(el)![0]!.split(' · '));
+      }
+    expect(titles.size).toBeGreaterThan(1);
+    const times = [...titles.keys()];
+    const read = times.map(v => titles.get(v)![(on === 'x') === name.startsWith('lying') ? 1 : 0]!);
+    expect(new Set(read).size).toBe(times.length);
+    expect(read).toEqual(times.map(timeTitle([times], zone, true)));
+  },
+);
+
+test('a heatmap reads its cells anew for another number of them, and bars for other spans', () => {
+  const x = time({ label: '', domain: [3e4, 19e4] });
+  const el = host();
+  const of = (columns: number, count = columns) =>
+    swiftplot.heatmap({ values: Array<number>(count).fill(1), columns, x: [3e4, 19e4], y: [0, 4] });
+  const m = mount(el, framed({ animate: false, x, marks: [of(1)] }));
+  const title = (marks: Mark[], px = 125) => {
+    m.update({ marks });
+    hover(el, px, 50);
+    hover(el, px + 1, 50);
+    return tipRows(el)![0]!.split(' · ')[0];
+  };
+  expect(title([of(1)])).toBe('1970-01-01');
+  expect(title([of(4)])).toBe('1970-01-01 00:02:10');
+  // Two cells of a row of four are drawn, in minutes apart.
+  expect(title([of(4, 2)], 25)).toBe('1970-01-01 00:00');
+  const spans = (x1: number[], x2: number[]) => [bar({ x1, x2, y1: [0, 2], y2: [2, 4], color: RED })];
+  expect(title(spans([3e4, 3e4], [19e4, 19e4]))).toBe('1970-01-01');
+  expect(title(spans([3e4, 3e4], [19e4, 189e3]), 30)).toMatch(/^1970-01-01 00:01:(49|50)$/);
+});
+
+const pointed = (px: number, py: number, o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>) => {
+  const el = host();
+  mount(el, framed({ animate: false, ...o }));
+  hover(el, px, py);
+  return tipRows(el);
+};
+const stepsDown = (el: HTMLElement) =>
+  el.querySelector('[role=group] > [hidden]')!.textContent.startsWith('Up and down arrows step');
+
+test('the default text of mount() reads each bar by its own orientation and axis, whatever bars are beside it', () => {
+  const up = bar({ label: 'up', x1: [1], x2: [3], y: [3], color: RED });
+  const down = bar({ label: 'down', x: [9], y1: [0.2], y2: [0.6], color: BLUE });
+  const el = host();
+  const m = mount(el, framed({ animate: false, marks: [up] }));
+  hover(el, 40, 50);
+  expect(tipRows(el)).toEqual(['2 · up: 3 kg']);
+  expect(stepsDown(el)).toBe(false);
+  m.update({ marks: [up, down] });
+  expect(tipRows(el)).toEqual(['2 · up: 3 kg']);
+  expect(stepsDown(el)).toBe(false);
+  hover(el, 150, 90);
+  expect(tipRows(el)).toEqual(['0.4 kg · down: 9']);
+  m.update({ marks: [down] });
+  expect(stepsDown(el)).toBe(true);
+
+  const y2 = { domain: [0, 100] as Span, label: '', format: (v: number) => `${v} %` };
+  const onY2 = bar({ label: 'b', x: [9], y1: [5], y2: [15], yAxis: 'y2', color: BLUE });
+  expect(pointed(150, 90, { y2, marks: [up, onY2] })).toEqual(['10 % · b: 9']);
+});
+
+test('the default text and keys of mount() take a bar given a single x and y edges as lying, as bar() does', async () => {
+  const el = host();
+  const y = swiftplot.band({ label: '', categories: ['mon', 'tue'] });
+  const [y1, y2] = swiftplot.bands(2);
+  mount(el, framed({ animate: false, y, marks: [bar({ label: 'Orders', x: [6, 8], y1, y2, color: RED })] }));
+  hover(el, 50, 75);
+  expect(tipRows(el)).toEqual(['mon · Orders: 6']);
+  expect(stepsDown(el)).toBe(true);
+  groupOf(el).focus();
+  await keys('{Home}{ArrowUp}');
+  expect(said(el)).toEqual(['tue · Orders: 8']);
+});
+
+test('the default x of mount() snaps to the rows of the shown lines alone', async () => {
+  const el = host();
+  const a = line({ label: 'a', x: [0, 10], y: [2, 2], color: RED });
+  const b = line({ label: 'b', x: [5], y: [1], color: BLUE });
+  const m = mount(el, framed({ animate: false, marks: [a, b], use: [legend()] }));
+  hover(el, 120, 60);
+  expect(tipRows(el)).toEqual(['5', 'a: 2 kg', 'b: 1 kg']);
+  const entry = entriesOf(el)[1]!;
+  entry.dispatchEvent(new MouseEvent('click', middleOf(entry)));
+  hover(el, 120, 60);
+  expect(tipRows(el)).toEqual(['10', 'a: 2 kg']);
+  m.update({ hidden: ['a'] });
+  expect(tipRows(el)).toEqual(['5', 'b: 1 kg']);
+  m.update({ hidden: ['a', 'b'] });
+  expect(tipRows(el)).toEqual(['6']);
+  m.update({ hidden: [] });
+  expect(tipRows(el)![0]).toBe('5');
+});
+
+test('the default text of mount() names a dodged or stacked bar by the place of its row', () => {
+  const DAY = 864e5;
+  const days = [1, 2, 3].map(d => Date.UTC(2026, 0, d));
+  const x = time({ label: '', domain: [days[0]! - DAY, days[2]! + DAY] });
+  const two = (o: {
+    x: Col;
+    width?: number;
+    dodge?: string;
+    stack?: string;
+    horizontal?: boolean;
+    y?: Col;
+  }) => ['a', 'b'].map(label => bar({ label, y: [3, 3, 3], color: RED, ...o } as BarOptions));
+  const daily = two({ x: days, dodge: 'd', width: 0.8 * DAY });
+  expect(pointed(90, 90, { x, marks: daily })).toEqual(['2026-01-02 · a: 3 kg']);
+  expect(pointed(110, 90, { x, marks: daily })).toEqual(['2026-01-02 · b: 3 kg']);
+  const plain = two({ x: [1, 2, 3], dodge: 'd' });
+  expect(pointed(36, 90, { marks: plain })).toEqual(['2 · a: 3 kg']);
+  expect(pointed(44, 90, { marks: plain })).toEqual(['2 · b: 3 kg']);
+  const logged = swiftplot.log({ label: '', domain: [1, 1000] });
+  expect(pointed(50, 90, { x: logged, marks: two({ x: logged.col([1, 10, 100]), dodge: 'd' }) })).toEqual([
+    '10 · a: 3 kg',
+  ]);
+  const y = { domain: [0, 8] as Span, label: '' };
+  const x1 = [1.1, 2.2, 3.3];
+  expect(pointed(44, 45, { y, marks: two({ x: x1, stack: 's', width: 0.7 }) })).toEqual(['2.2 · b: 3']);
+
+  const over = time({ label: '', domain: x.domain as Span });
+  const lying = { y: days, horizontal: true, width: 0.8 * DAY };
+  expect(pointed(50, 55, { y: over, marks: two({ ...lying, x: [6, 7, 8], dodge: 'd' }) })).toEqual([
+    '2026-01-02 · a: 7',
+  ]);
+  expect(pointed(80, 50, { y: over, marks: two({ ...lying, x: [3, 3, 3], stack: 's' }) })).toEqual([
+    '2026-01-02 · b: 3',
+  ]);
+});
+
+test('the default text of mount() writes every digit of a number and no error of a float sum', () => {
+  const at = (x: number, y: number) => dots({ x: [x], y: [y], r: [6], color: RED });
+  const on = (lo: number, hi: number): Axis => ({ domain: [lo, hi], label: '' });
+  const ms = 1234567890123;
+  expect(pointed(100, 50, { x: on(ms - 5, ms + 5), y: on(ms - 5, ms + 5), marks: [at(ms, ms)] })).toEqual([
+    `${ms} · ${ms}`,
+  ]);
+  const most = Number.MAX_SAFE_INTEGER;
+  expect(pointed(100, 50, { x: on(0, 2 * most), marks: [at(most, 2)] })).toEqual([`${most} · 2 kg`]);
+  expect(pointed(100, 50, { x: on(0, 0.6), marks: [at(0.1 + 0.2, 2)] })).toEqual(['0.3 · 2 kg']);
+  expect(pointed(100, 50, { x: on(-1, 1), marks: [at(0, 2)] })).toEqual(['0 · 2 kg']);
+  const x = swiftplot.log({ label: '', domain: [1e12, 1e13] });
+  const px = (Math.log10(ms) - 12) * 200;
+  expect(pointed(px, 50, { x, marks: [at(x.to(ms, x), 2)] })).toEqual([`${ms} · 2 kg`]);
+});
+
+test('the default text of mount() gives each part of a tree and a sankey its name and value', async () => {
+  const bare = { x: undefined, y: undefined, frame: 'blank' } as const;
+  // A parent listed after its child.
+  const tree = {
+    nodes: ['a', 'root', 'b', 'c'],
+    parent: [1, -1, 1, 1],
+    value: [3, 99, 1, -2],
+    colors: [RED, BLUE],
+    text: false,
+  } as const;
+  expect(
+    pointed(20, 50, {
+      ...bare,
+      marks: [swiftplot.treemap({ ...tree, nodes: [...tree.nodes], colors: [...tree.colors] })],
+    }),
+  ).toEqual(['a: 3']);
+  const rings = swiftplot.sunburst({
+    ...tree,
+    nodes: [...tree.nodes],
+    colors: [...tree.colors],
+    label: 'Sizes',
+  });
+  expect(pointed(100, 50, { ...bare, frame: 'polar', marks: [rings] })).toEqual(['root: 4']);
+  expect(pointed(140, 60, { ...bare, frame: 'polar', marks: [rings] })).toEqual(['a: 3']);
+
+  const links = swiftplot.fromLinks([
+    { source: 'A', target: 'B', value: 5 },
+    { source: 'A', target: 'C', value: 3 },
+    { source: 'B', target: 'D', value: Number.NaN },
+  ]);
+  for (const label of [undefined, 'Flow']) {
+    const marks = [swiftplot.sankey({ ...links, colors: [RED, BLUE], text: false, ...(label && { label }) })];
+    const el = host();
+    mount(el, framed({ ...bare, animate: false, marks }));
+    hover(el, 5, 50);
+    expect(tipRows(el)).toEqual(['A: 8']);
+    groupOf(el).focus();
+    await keys('{End}');
+    expect(said(el).at(-1)).toBe('A → C: 3');
+    await keys('{ArrowLeft}');
+    expect(said(el).at(-1)).toBe('A → B: 5');
+  }
+});
+
+test('the default text of mount() reads a band without the error of taking one end from the other', async () => {
+  const x = [0, 5, 10];
+  const each = (v: number) => [v, v, v];
+  const on = (hi: number): Axis => ({ domain: [0, hi], label: '' });
+  const rows = (y: Axis, marks: Mark[]) => pointed(100, 50, { y, marks })!.slice(1);
+  const layer = (label: string, v: number) =>
+    swiftplot.area({ label, x, y: each(v), stack: 's', color: RED });
+  const band = (y1: number, y2: number) =>
+    swiftplot.area({ label: 'a', x, y1: each(y1), y2: each(y2), color: RED });
+
+  const el = host();
+  mount(el, framed({ animate: false, y: on(110), marks: [layer('a', 100.1), layer('b', 0.2)] }));
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual(['5', 'a: 100.1', 'b: 0.2']);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(expect.arrayContaining(['a: 100.1', 'b: 0.2']));
+
+  expect(rows(on(2e6), [layer('a', 1000000.1), layer('b', 0.2)])).toEqual(['a: 1000000.1', 'b: 0.2']);
+  expect(rows(on(110), [band(100.1, 100.3)])).toEqual(['a: 0.2']);
+  expect(rows(on(110), [band(100.3, 100.1)])).toEqual(['a: -0.2']);
+  expect(rows(on(110), [band(100.1, 100.1)])).toEqual(['a: 0']);
+  expect(rows(on(110), [band(0, 0)])).toEqual(['a: 0']);
+  expect(rows(on(4e-200), [band(1e-200, 3e-200)])).toEqual(['a: 2e-200']);
+  expect(pointed(100, 50, { y: on(1), locale: 'en-US', marks: [band(0.1 + 0.2, 0.3)] })![1]).toBe('a: 0');
+  const most = Number.MAX_SAFE_INTEGER;
+  expect(rows(on(2 * most), [band(0, most)])).toEqual([`a: ${most}`]);
+  const y = swiftplot.log({ label: '', domain: [1, 1000] });
+  const at = (v: number) => y.to(v, y);
+  expect(rows(y, [band(at(100.1), at(100.3))])).toEqual(['a: 0.2']);
+  const own = swiftplot.log({ label: '', domain: [1, 1000], format: v => `${v} own` });
+  const exact = own.from(at(100.3), own) - own.from(at(100.1), own);
+  expect(exact).not.toBe(0.2);
+  expect(rows(own, [band(at(100.1), at(100.3))])).toEqual([`a: ${exact} own`]);
+});
+
+const FAR = 1e14;
+const BANDS_READ: [string, y1: number, y2: number, text: string][] = [
+  ['a fraction over a large baseline', FAR, FAR + 0.25, '0.25'],
+  ['the same below zero', -FAR, -FAR - 0.25, '-0.25'],
+  ['two steps of a large baseline', FAR, FAR + 2 ** -5, '0.03'],
+  ['one step, which is the rounding of its edges', FAR, FAR + 2 ** -6, '0'],
+  ['whole numbers', FAR, FAR + 3, '3'],
+  ['one layer on another', 100.1, 100.1 + 0.2, '0.2'],
+  ['edges given as decimals', 1735.6, 1740.4, '4.8'],
+  ['a thickness the size of its edges', -0.1, 0.2, '0.3'],
+  ['tiny edges', 1e-200, 3e-200, '2e-200'],
+  ['edges that meet', 100.1, 100.1, '0'],
+  ['an edge of -0', 0, -0, '0'],
+];
+test.each(BANDS_READ)(
+  'a band of %s reaches a formatter as measured, and the default text without its rounding error',
+  async (_, y1, y2, text) => {
+    const x = Array.from({ length: 1001 }, (__, i) => i / 100);
+    const pad = Math.max(1, Math.abs(y2 - y1));
+    const y = { domain: [Math.min(y1, y2) - pad, Math.max(y1, y2) + pad] as Span, label: '' };
+    const marks = [swiftplot.area({ label: 'a', x, y1: x.map(() => y1), y2: x.map(() => y2), color: RED })];
+    const el = host();
+    const m = mount(el, framed({ animate: false, y, marks }));
+    const read = async () => {
+      hover(el, 100, 50);
+      const tip = tipRows(el)![1]!;
+      groupOf(el).focus();
+      await keys('{Home}', '{ArrowRight}');
+      return [tip, ...said(el).slice(1)];
+    };
+    expect(await read()).toEqual([`a: ${text}`, `a: ${text}`, `a, passed over: ${text} to ${text}`]);
+
+    const value = vi.fn((v: number) => (Object.is(v, y2 - y1) ? 'measured' : String(v)));
+    const tip = { mode: 'x', title: String, value } as const;
+    m.update({ tooltip: tip });
+    expect(await read()).toEqual(['a: measured', 'a: measured', 'a, passed over: measured to measured']);
+    expect(value.mock.calls.every((c: unknown[]) => c.length === 3)).toBe(true);
+    const tabled = host();
+    mount(tabled, framed({ animate: false, y, marks, table: tip }));
+    viewData(tabled).click();
+    expect(dataOf(tabled)!.body[0]![1]).toBe('measured');
+
+    const y2Axis = host();
+    const right = marks.map(k => ({ ...k, yAxis: 'y2' as const }));
+    mount(y2Axis, framed({ animate: false, y2: y, marks: right }));
+    hover(y2Axis, 100, 50);
+    expect(tipRows(y2Axis)![1]).toBe(`a: ${text}`);
+
+    for (const on of ['y', 'y2'] as const) {
+      const format = vi.fn((v: number) => (Object.is(v, y2 - y1) ? 'measured' : String(v)));
+      const own = host();
+      const given = marks.map(k => ({ ...k, yAxis: on }));
+      mount(own, framed({ animate: false, locale: 'en-US', [on]: { ...y, format }, marks: given }));
+      format.mockClear();
+      hover(own, 100, 50);
+      expect(tipRows(own)![1]).toBe('a: measured');
+      expect(format).toHaveBeenLastCalledWith(y2 - y1);
+      groupOf(own).focus();
+      await keys('{Home}', '{ArrowRight}');
+      expect(said(own).slice(1)).toEqual(['a: measured', 'a, passed over: measured to measured']);
+    }
+  },
+);
+
+test('the range passed over runs from the least row to the greatest, in either direction', async () => {
+  const x = Array.from({ length: 41 }, (_, i) => i / 4);
+  const y = x.map((_, i) => [2, 1, 3][i % 3]!);
+  const el = host();
+  mount(el, framed({ animate: false, marks: [line({ label: 'a', x, y, color: RED })] }));
+  groupOf(el).focus();
+  await keys('{Home}', '{PageUp}');
+  expect(said(el).at(-1)).toBe('a, passed over: 1 kg to 3 kg');
+  await keys('{End}', '{PageDown}');
+  expect(said(el).at(-1)).toBe('a, passed over: 1 kg to 3 kg');
+});
+
+test('the totals of a tree read the rows of its nodes alone and end on any columns', () => {
+  const nodes = ['r', 'a', 'b'];
+  const total = (parent: Col, value: Col = [0, 2, 3, 100], of = nodes) =>
+    Array.from(totalsUnder({ nodes: of, parent, value }));
+  for (const extra of [NaN, 9, 3, 0, 1, -1, 0.5, Infinity]) {
+    expect(total(Float64Array.of(-1, 0, 0, extra))).toEqual([5, 2, 3]);
+    expect(total([-1, 0, 0, extra])).toEqual([5, 2, 3]);
+  }
+  // Columns no chart draws, as one changed in place after it was drawn may be.
+  for (const parent of [NaN, 9, 0.5, Infinity, 1]) expect(total([-1, parent, 0])).toHaveLength(3);
+  expect(total([1, 2, 0])).toEqual([0, 0, 0]);
+  expect(total([-1])).toHaveLength(3);
+  expect(total([-1, 0, 0], [0, 2])).toEqual([2, 2, 0]);
+  expect(total([], [], [])).toEqual([]);
+});
+
+test.each([
+  ['treemap', swiftplot.treemap, 'blank', 20, 50, /^[ab]: [23]$/],
+  ['sunburst', swiftplot.sunburst, 'polar', 100, 50, /^r: 5$/],
+] as const)(
+  'the default text of mount() over a %s with more parents than nodes reads what is drawn',
+  (_, draw, frame, px, py, text) => {
+    const bare = { x: undefined, y: undefined, frame };
+    for (const extra of [NaN, 9, 0]) {
+      const parent = Float64Array.of(-1, 0, 0, extra);
+      const mark = draw({
+        nodes: ['r', 'a', 'b'],
+        parent,
+        value: [0, 2, 3, 100],
+        colors: [RED],
+        text: false,
+      });
+      expect(pointed(px, py, { ...bare, marks: [mark] })).toEqual([expect.stringMatching(text)]);
+    }
+  },
+);
+
+test('the default text of mount() tells the rows of a time axis apart', async () => {
+  const noon = Date.UTC(2026, 0, 1, 12);
+  const titles = (ts: number[], o: object = {}, locale?: string) => {
+    const x = time({ label: '', domain: [ts[0]!, ts.at(-1)!], ...o });
+    return ts.map(
+      (t, i) =>
+        pointed((200 * i) / (ts.length - 1), 50, {
+          x,
+          ...(locale && { locale }),
+          marks: [line({ label: 'a', x: ts, y: ts.map(() => 2), color: RED })],
+        })![0],
+    );
+  };
+  const close = [noon + 1e3, noon + 45e3];
+  const seconds = ['2026-01-01 12:00:01', '2026-01-01 12:00:45'];
+  expect(titles(close, { unit: 'second' })).toEqual(seconds);
+  expect(titles(close)).toEqual(seconds);
+  expect(titles(close, {}, 'en-GB')).toEqual(['1 Jan 2026, 12:00:01', '1 Jan 2026, 12:00:45']);
+  expect(titles([noon, noon + 1])).toEqual(['2026-01-01 12:00:00.000', '2026-01-01 12:00:00.001']);
+  expect(titles([noon, noon + 6e4])).toEqual(['2026-01-01 12:00', '2026-01-01 12:01']);
+  expect(titles([noon, noon + 864e5])).toEqual(['2026-01-01', '2026-01-02']);
+  const fold = [Date.UTC(2026, 10, 1, 5, 30), Date.UTC(2026, 10, 1, 6, 30)];
+  for (const zone of [{ utc: false }, { timeZone: 'America/New_York' }])
+    expect(titles(fold, zone)).toEqual(['2026-11-01 01:30 UTC-04:00', '2026-11-01 01:30 UTC-05:00']);
+
+  const el = host();
+  const x = time({ label: '', domain: [noon, noon + 6e4] });
+  const at = (label: string, t: number) => line({ label, x: [t], y: [2], color: RED });
+  mount(el, framed({ animate: false, x, marks: [at('a', close[0]!), at('b', close[1]!)] }));
+  hover(el, 5, 50);
+  expect(tipRows(el)![0]).toBe(seconds[0]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toContain(seconds[0]);
+
+  const spot = (px: number, o: Partial<PlotOptions>, marks: Mark[]) => pointed(px, 50, { ...o, marks });
+  const dot = (label: string, t: number) => dots({ label, x: [t], y: [2], r: [6], color: RED });
+  expect(spot(150, { x }, [dot('a', close[0]!), dot('b', close[1]!)])).toEqual([`${seconds[1]} · b: 2 kg`]);
+  const y = time({ label: '', domain: close as Span });
+  const up = dots({ label: 'a', x: [5, 5], y: close, r: [6, 6], color: RED });
+  expect(pointed(100, 98, { y, marks: [up] })).toEqual([`5 · a: ${seconds[0]}`]);
+});
+
+test('the default text of mount() adds up a tree and a sankey once for all reads, and again after an update', () => {
+  const bare = { x: undefined, y: undefined, frame: 'blank', animate: false } as const;
+  let reads = 0;
+  const counted = (of: number[]) =>
+    new Proxy(of, {
+      get: (c, k) => {
+        if (typeof k === 'string' && /^\d+$/.test(k)) reads++;
+        return Reflect.get(c, k);
+      },
+    });
+  const parent = counted([-1, 0, 0, 0, 0]);
+  const tree = (value: number[]) =>
+    swiftplot.treemap({ nodes: ['r', 'a', 'b', 'c', 'd'], parent, value, colors: [RED], text: false });
+  const el = host();
+  const m = mount(el, framed({ ...bare, marks: [tree([0, 1, 1, 1, 1])] }));
+  const text = (px: number, py: number) => {
+    hover(el, px, py);
+    return tipRows(el)![0]!;
+  };
+  expect(text(20, 20)).toMatch(/^[abcd]: 1$/);
+  reads = 0;
+  for (const [px, py] of [
+    [22, 22],
+    [180, 80],
+    [20, 80],
+    [180, 20],
+  ] as const)
+    expect(text(px, py)).toMatch(/^[abcd]: 1$/);
+  expect(reads).toBe(0);
+  m.update({ marks: [tree([0, 2, 2, 2, 2])] });
+  expect(text(20, 20)).toMatch(/^[abcd]: 2$/);
+
+  const source = counted([0, 0]);
+  const flow = (value: number[]) =>
+    swiftplot.sankey({ nodes: ['A', 'B', 'C'], source, target: [1, 2], value, colors: [RED], text: false });
+  m.update({ marks: [flow([5, 3])] });
+  expect(text(5, 50)).toBe('A: 8');
+  reads = 0;
+  expect(text(5, 52)).toBe('A: 8');
+  const unread = reads;
+  m.update({ marks: [flow([6, 3])] });
+  expect(text(5, 50)).toBe('A: 9');
+  expect(unread).toBe(0);
+});
+
+test('the default text of mount() gives a total without the error of adding up, and one value in full', () => {
+  const bare = { x: undefined, y: undefined, frame: 'polar' } as const;
+  const rings = (value: number[]) =>
+    swiftplot.sunburst({
+      nodes: ['root', ...value.map((_, i) => `n${i}`)],
+      parent: [-1, ...value.map(() => 0)],
+      value: [0, ...value],
+      colors: [RED],
+      text: false,
+    });
+  const root = (value: number[]) => pointed(100, 50, { ...bare, marks: [rings(value)] });
+  expect(root(Array<number>(1000).fill(0.1))).toEqual(['root: 100']);
+  expect(root([1234567890123, 1])).toEqual(['root: 1234567890124']);
+  expect(root([1234567890123, 0.5])).toEqual(['root: 1234567890123.5']);
+  expect(root([0, -1])).toEqual([]);
+  const alone = swiftplot.sunburst({
+    nodes: ['one'],
+    parent: [-1],
+    value: [1700000000.125],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(100, 50, { ...bare, marks: [alone] })).toEqual(['one: 1700000000.125']);
+});
+
+/** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
+const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([name, chart, given]) => {
+  const several: Record<string, object> = {
+    comboChart: { lines: 'b' },
+    radarChart: { data: ['a', 'b', 'c'].map((f, i) => ({ f, y: i + 1, z: 4 - i })), y: ['y', 'z'] },
+    boxPlotChart: { data: ['a', 'a', 'b', 'b'].map((g, i) => ({ g, v: i })) },
+    candlestickChart: { data: [0, 1].map(t => ({ t, o: 1, h: 3, l: 0, c: 2 })) },
+    sankeyChart: { data: ['a', 'b'].map(s => ({ source: s, target: s + s, value: 1 })) },
+  };
+  const drawnOf = { ...given, ...several[name] };
+  const along = ['lineChart', 'areaChart', 'comboChart'].includes(name);
+  return name === 'mount' ? [] : [[name, chart as unknown as Loose, drawnOf, along]];
+});
+
+test('the hover kinds are every easy kind', () => {
+  const names = Object.keys(schema.$defs).map(kind => `${kind}Chart`);
+  expect(HOVER_KINDS.map(([name]) => name).sort()).toEqual(names.sort());
+});
+
+test.each(HOVER_KINDS)(
+  '%s without its tooltip dims, draws its crosshair and calls onHover the same, with no tooltip box',
+  (_, chart, given, along) => {
+    const made = (props: object) => {
+      const el = host();
+      chart(el, { width: 300, height: 200, animate: false, ...given, ...props });
+      return el;
+    };
+    const lit = made({});
+    const rest = drawn(lit);
+    const spots = Array.from({ length: 19 * 29 }, (_, i) => [
+      (i % 29) * 10 + 10,
+      Math.floor(i / 29) * 10 + 10,
+    ]);
+    const at = spots.find(([x, y]) => (hover(lit, x!, y!), drawn(lit) !== rest)) as [number, number];
+    expect(at).toBeDefined();
+    const dimmed = drawn(lit);
+    const seen = (props: object) => {
+      const el = made(props);
+      hover(el, ...at);
+      const now = drawn(el);
+      return [now === dimmed ? 'dimmed' : now === rest ? 'rest' : 'other', linesShown(el)];
+    };
+    const line = along ? 1 : 0;
+    expect(seen({})).toEqual(['dimmed', line]);
+    for (const more of [{ tooltip: true }, { tooltip: false }, { tooltip: false, onHover() {} }]) {
+      expect(seen(more)).toEqual(['dimmed', line]);
+      expect(seen({ ...more, crosshair: false })).toEqual(['dimmed', 0]);
+      for (const dim of [false, 1]) expect(seen({ ...more, dim })).toEqual(['rest', line]);
+      expect(seen({ ...more, dim: false, crosshair: false })).toEqual(['rest', 0]);
+    }
+    const told = [vi.fn<(hover: Hover | null) => void>(), vi.fn<(hover: Hover | null) => void>()];
+    const full = made({ onHover: told[0] });
+    const bare = made({ tooltip: false, onHover: told[1] });
+    for (const [x, y] of [...spots.filter((_, i) => i % 29 === 14), at] as [number, number][]) {
+      hover(full, x, y);
+      hover(bare, x, y);
+      expect([drawn(bare), linesShown(bare)]).toEqual([drawn(full), linesShown(full)]);
+    }
+    expect(drawn(bare)).toBe(dimmed);
+    expect(tipBoxes(bare)).toBe(0);
+    const places = told.map(f =>
+      f.mock.calls.map(([r]) => r && [r.px, r.py, r.hit?.px, r.hit?.py, r.hit?.row, r.hit?.mark.label]),
+    );
+    expect(places[1]).toEqual(places[0]);
+    const reports = told[1]!.mock.calls.flatMap(([r]) => r ?? []);
+    expect(reports.length).toBeGreaterThan(0);
+    for (const { px, py } of reports.flatMap(r => [r, r.hit ?? r]))
+      expect([px, py].every(Number.isFinite)).toBe(true);
+    bare.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave'));
+    expect([drawn(bare) === rest, linesShown(bare)]).toEqual([true, 0]);
+  },
+);
+
+const CROSSED = [1, 2, 3].map(n => ({ n, a: n, b: 4 - n }));
+
+test('an easy chart whose tooltip is turned off and on again keeps one focus and one line', () => {
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: CROSSED, x: 'n' });
+  const seen = () => {
+    const focus = vi.spyOn(internalsOf(c), 'focus');
+    hover(el, 50, 50);
+    return [focus.mock.calls.length, crossesOf(el).length, linesShown(el), !!tipRows(el)];
+  };
+  expect(seen()).toEqual([1, 1, 1, true]);
+  c.update({ tooltip: false });
+  expect(seen()).toEqual([1, 1, 1, false]);
+  c.update({ tooltip: true });
+  expect(seen()).toEqual([1, 1, 1, true]);
+  c.update({ crosshair: false });
+  expect(seen()).toEqual([1, 0, 0, true]);
+  c.update({ crosshair: undefined });
+  expect(seen()).toEqual([1, 1, 1, true]);
+});
+
+test('an easy chart without its tooltip dims or not as update() of dim says, and one with it keeps its chart', () => {
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: CROSSED, x: 'n', tooltip: false, crosshair: false, dim: false });
+  const dims = () => {
+    el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave'));
+    const rest = drawn(el);
+    hover(el, 50, 50);
+    return drawn(el) !== rest;
+  };
+  expect(dims()).toBe(false);
+  for (const [dim, on] of [
+    [0, true],
+    [1, false],
+    [0.5, true],
+    [false, false],
+    [undefined, true],
+  ] as const) {
+    c.update({ dim });
+    expect([dim, dims()]).toEqual([dim, on]);
+  }
+  c.update({ tooltip: true });
+  const { chart } = c;
+  c.update({ dim: false });
+  expect([dims(), c.chart === chart]).toEqual([false, true]);
+});
+
+test('dim: false: a hover clears the rows selected under a tooltip, and leaves them with none', () => {
+  for (const tooltip of [true, false]) {
+    const el = host();
+    const data = { ...BOX, data: [1, 2, 3], dim: false, tooltip } as const;
+    barChart(el, { ...data, selected: [{ id: 'value', rows: [0] }] });
+    const rest = drawn(el);
+    hover(el, 50, 80);
+    expect(drawn(el) === rest).toBe(!tooltip);
+  }
+});
+
+test('an easy chart without its tooltip pins its line under a tap and moves it with the keys', () => {
+  const el = host();
+  lineChart(el, { ...A11Y_BOX, data: CROSSED, x: 'n', tooltip: false });
+  tap(el, 50, 50);
+  expect(linesShown(el)).toBe(1);
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  expect(linesShown(el)).toBe(0);
+  press(el);
+  const left = crossesOf(el)[0]!.style.left;
+  expect(linesShown(el)).toBe(1);
+  press(el);
+  expect(crossesOf(el)[0]!.style.left).not.toBe(left);
+});
+
+test('an easy chart with no data takes a hover without its tooltip', () => {
+  for (const chart of [lineChart, areaChart, comboChart] as unknown as Loose[]) {
+    const el = host();
+    chart(el, { ...BOX, data: null, tooltip: false });
+    const rest = drawn(el);
+    hover(el, 50, 50);
+    expect(drawn(el)).toBe(rest);
+  }
+});
+
+test('types: line, area and combo charts take crosshair', () => {
+  lineChart.spec({ data: [1], crosshair: false });
+  areaChart.spec({ data: [1], crosshair: false });
+  comboChart.spec({ data: CROSSED, lines: 'a', crosshair: true });
+  // @ts-expect-error bars take no crosshair
+  barChart.spec({ data: [1], crosshair: false });
+  // @ts-expect-error a scatter takes no crosshair
+  scatterChart.spec({ data: [1], crosshair: false });
+});
+
+test.each(DOORS)(
+  "%s() puts an app's legend before the tooltip: an entry pointed at focuses its series and hides the tip, which the plot brings back",
+  (_, mount) => {
+    const el = host();
+    mount(el, {
+      ...explicit(),
+      marks: twoLines(),
+      dim: 0.3,
+      tooltip: tipFrom('p'),
+      use: [legend({ toggle: false }), grab],
+    });
+    const focus = vi.spyOn(grabbed, 'focus');
+    const shown = tipOf(el);
+    hover(el, 100, 50);
+    expect(shown()).toBe(true);
+    const entry = entriesOf(el)[1]!;
+    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    expect([shown(), focus.mock.lastCall?.[0]]).toEqual([false, 'b']);
+    hover(el, 100, 50);
+    expect([shown(), focus.mock.lastCall?.[0]]).toEqual([true, 'a']);
+  },
+);
+
+test.each(
+  DOORS.flatMap(([name, mount]) => (['x', 'nearest'] as const).map(mode => [name, mode, mount] as const)),
+)(
+  '%s(): a %s tooltip pinned while the pointer is on a legend entry reads a new tip where it is, and the entry keeps the focus',
+  (_, mode, mount) => {
     const el = host();
     const tip = (p: string) =>
       mode === 'x' ? tipFrom(p) : ({ mode: 'nearest', text: (label: string) => `${p}${label}` } as const);
@@ -11686,32 +13466,35 @@ test.each(['x', 'nearest'] as const)(
   },
 );
 
-test('mount(): a nearest tooltip pinned on coincident dots keeps the dot it was pinned on when its text changes under a legend entry of the other series', () => {
-  const el = host();
-  const tip = (p: string) => ({ mode: 'nearest', text: (label: string) => `${p}${label}` }) as const;
-  const r = new Float64Array(11).fill(3);
-  const m = mount(el, {
-    ...explicit(),
-    marks: [
-      dots({ key: 'a', label: 'a', x: XS, y: HALF, r, color: RED }),
-      dots({ key: 'b', label: 'b', x: XS, y: HALF, r, color: BLUE }),
-    ],
-    dim: 0.3,
-    tooltip: tip('p'),
-    use: [legend({ toggle: false }), grab],
-  });
-  el.scrollIntoView();
-  hover(el, 100, 50);
-  click(el, 100, 50);
-  const pinned = tipRows(el)!;
-  expect(pinned).toHaveLength(1);
-  for (const entry of entriesOf(el)) {
-    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
-    m.update({ tooltip: tip('q') });
-    expect(tipRows(el)).toEqual(pinned.map(r => r.replace('p', 'q')));
-    m.update({ tooltip: tip('p') });
-  }
-});
+test.each(DOORS)(
+  '%s(): a nearest tooltip pinned on coincident dots keeps the dot it was pinned on when its text changes under a legend entry of the other series',
+  (_, mount) => {
+    const el = host();
+    const tip = (p: string) => ({ mode: 'nearest', text: (label: string) => `${p}${label}` }) as const;
+    const r = new Float64Array(11).fill(3);
+    const m = mount(el, {
+      ...explicit(),
+      marks: [
+        dots({ key: 'a', label: 'a', x: XS, y: HALF, r, color: RED }),
+        dots({ key: 'b', label: 'b', x: XS, y: HALF, r, color: BLUE }),
+      ],
+      dim: 0.3,
+      tooltip: tip('p'),
+      use: [legend({ toggle: false }), grab],
+    });
+    el.scrollIntoView();
+    hover(el, 100, 50);
+    click(el, 100, 50);
+    const pinned = tipRows(el)!;
+    expect(pinned).toHaveLength(1);
+    for (const entry of entriesOf(el)) {
+      entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+      m.update({ tooltip: tip('q') });
+      expect(tipRows(el)).toEqual(pinned.map(r => r.replace('p', 'q')));
+      m.update({ tooltip: tip('p') });
+    }
+  },
+);
 
 /** Each kind with table on. */
 const TABLE_KINDS: [string, unknown, object][] = [
@@ -17968,6 +19751,7 @@ test('mount takes a ticked() axis and a bar() with maxWidth, and draws them', ()
   const el = host();
   mount(el, {
     ...SIZE,
+    defaults: false,
     x: ticked({ domain: [-0.5, 0.5], label: '' }, [-0.25, 0.25]),
     y: { domain: [0, 1], label: '', hidden: true },
     marks: [bar({ x1: [-0.4], x2: [0.4], y: [1], color: RED, maxWidth: 40 })],
@@ -18189,12 +19973,12 @@ test('each option of 0.12 reaches every kind that takes it, and is absent withou
 const unsourced = (v: unknown) =>
   JSON.parse(JSON.stringify(v, (k, x: unknown) => (k === 'source' ? undefined : x)));
 
-test('acceptance: easy charts given the 0.12.0 spellings draw and answer as mount() given their spec and callbacks, and plot() given it and the features, each unlike the chart without the option', () => {
-  for (const [kind, name, props, without] of SPECIMENS) {
+test('acceptance: easy charts given each specimen draw and answer as mount() given their spec and callbacks, and plot() given it and the features, each unlike the chart without the option', () => {
+  for (const [kind, name, props, without] of ALL_SPECIMENS) {
     const chart = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => unknown;
-    const spec = CHARTS[kind].spec(props as never);
+    const spec = specOf(kind, props);
     const easy = answered((el, calls) => chart(el, { ...props, ...calls }));
-    const mounted = answered((el, calls) => mount(el, { ...spec, ...calls }));
+    const mounted = answered((el, calls) => mount(el, { ...spec, animate: false, ...calls }));
     const plotted = answered((el, calls) =>
       plot(el, {
         ...spec,
@@ -18233,6 +20017,151 @@ test('acceptance: each specimen on an easy chart shows what its option does', ()
   const gl = el.querySelectorAll('canvas')[1]!;
   const blank = Object.assign(document.createElement('canvas'), { width: gl.width, height: gl.height });
   expect(gl.toDataURL()).not.toBe(blank.toDataURL());
+});
+
+const AXES = ['x', 'y', 'y2'] as const;
+/** Each kind the schema gives this option, with the axes that take it, or none for an option of the chart. */
+const takers = (option: string) => {
+  type Part = { properties?: Record<string, Part>; anyOf?: Part[] };
+  const kinds = schema.$defs as unknown as Record<string, Part>;
+  const has = (p: Part | undefined, key: string): boolean =>
+    !!p && (key in (p.properties ?? {}) || !!p.anyOf?.some(q => has(q, key)));
+  const part = (p: Part, key: string) => [p, ...(p.anyOf ?? [])].flatMap(q => q.properties?.[key] ?? []);
+  return Object.entries(kinds).flatMap(([kind, def]) => {
+    const axes = AXES.filter(a => part(def, `${a}Axis`).some(axis => has(axis, option)));
+    return has(def, option) || axes.length ? [[kind, ...axes].join(' ')] : [];
+  });
+};
+
+test('acceptance: the specimens of 0.14 cover every kind and axis the schema gives each option', () => {
+  for (const option of ['crosshair', 'hoverColor', 'integer', 'maxTicks']) {
+    const covered = new Map<string, Set<string>>();
+    for (const [kind, name, props] of SPECIMENS_14.filter(([, name]) => name.endsWith(option))) {
+      const axes = AXES.filter(a => `${a}Axis` in props);
+      if (axes.length) expect(name).toMatch(/integer|maxTicks/);
+      covered.set(kind, new Set([...(covered.get(kind) ?? []), ...axes]));
+    }
+    const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
+    expect(rows.sort(), option).toEqual(takers(option).sort());
+  }
+});
+
+test('acceptance: each specimen of 0.14 on an easy chart shows what its option does', () => {
+  const whole = (ticks: number[]) => ticks.every(Number.isInteger);
+  const few = (ticks: number[]) => ticks.length <= 3;
+  for (const [kind, name, props, without] of SPECIMENS_14) {
+    const [on, off] = [props, without].map(p =>
+      answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls })),
+    ) as [ReturnType<typeof answered>, ReturnType<typeof answered>];
+    const lines = [on, off].map(({ seen }) => seen.lit.map(l => l.crosshairs));
+    if (name.endsWith('crosshair'))
+      expect(lines, name).toEqual([
+        [0, 0],
+        [1, 1],
+      ]);
+    if (name.endsWith('hoverColor')) {
+      expect(on.seen.canvases, name).toEqual(off.seen.canvases);
+      expect(on.seen.lit[0]!.canvases, name).not.toEqual(off.seen.lit[0]!.canvases);
+    }
+    const shows = name.endsWith('integer') ? whole : few;
+    for (const a of AXES.filter(a => `${a}Axis` in props)) {
+      const ticks = [on, off].map(({ calls }) =>
+        (calls.onLayout.mock.lastCall![0] as Layout)[a]!.ticks.map(t => t.value),
+      );
+      expect(ticks.map(shows), `${name} ${a}: ${ticks.join(' / ')}`).toEqual([true, false]);
+    }
+  }
+});
+
+const upTo = (low: number, top: number) =>
+  [low, (low + top) / 2, top].map((v, i) => ({ n: v, v, w: v, c: `c${i}` }));
+/** Each easy kind with the linear axes it ends on its data, and its props for values from low to top. */
+const LINEAR: [string, Loose, readonly (typeof AXES)[number][], (low: number, top: number) => object][] = [
+  ['lineChart', lineChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
+  ['areaChart', areaChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
+  ['barChart', barChart as never, ['y', 'y2'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v', y2: 'w' })],
+  ['barChart', barChart as never, ['x'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v', horizontal: true })],
+  ['scatterChart', scatterChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
+  [
+    'comboChart',
+    comboChart as never,
+    AXES,
+    (...v) => ({ data: upTo(...v), x: 'n', lines: 'v', y2Lines: 'w' }),
+  ],
+  ['histogramChart', histogramChart as never, ['x'], (...v) => ({ data: upTo(...v).map(r => r.v) })],
+  ['histogramChart', histogramChart as never, ['y'], (low, top) => ({ data: Array(top).fill(low) })],
+  ['boxPlotChart', boxPlotChart as never, ['y'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v' })],
+  [
+    'candlestickChart',
+    candlestickChart as never,
+    ['y'],
+    (...v) => ({ data: upTo(...v), x: 'n', open: 'v', high: 'v', low: 'v', close: 'v' }),
+  ],
+];
+/** An axis of a chart at 120 px and at 600 px: its ends and its labels. */
+const axisAt = (chart: Loose, props: object, a: (typeof AXES)[number]) =>
+  [120, 600].map(size => {
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    chart(host(), { ...BOX, legend: false, ...props, width: size, height: size, onLayout });
+    const { domain, ticks } = onLayout.mock.lastCall![0][a]!;
+    return { domain, labels: ticks.map(t => t.value) };
+  });
+
+test('the kinds with a linear axis are those that take integer', () => {
+  const kinds = takers('integer').map(k => `${k.split(' ')[0]}Chart`);
+  expect([...new Set(LINEAR.map(([name]) => name))].sort()).toEqual(kinds.sort());
+});
+
+test.each(LINEAR.map(row => [`${row[0]} ${row[2].join(', ')}`, ...row] as const))(
+  '%s: a linear axis has the same end at 120 px and at 600 px, labelled at both',
+  (_, name, chart, axes, propsOf) => {
+    for (const [top, end, along, up] of [
+      [175, 180, [0, 80, 180], [0, 60, 120, 180]],
+      [140, 140, [0, 60, 140], [0, 40, 80, 140]],
+      [101, 120, [0, 60, 120], [0, 40, 80, 120]],
+      [99, 100, [0, 50, 100], [0, 50, 100]],
+    ] as const) {
+      for (const a of axes) {
+        const [short, tall] = axisAt(chart, propsOf(0, top), a);
+        expect([short!.domain, tall!.domain], a).toEqual([
+          [0, end],
+          [0, end],
+        ]);
+        expect(short!.labels, a).toEqual(a === 'x' ? along : up);
+        expect(tall!.labels.at(-1), a).toBe(end);
+      }
+    }
+    // The exceptions: zero inside the axis, and an end off a tick. Even labels from zero, and the end may have none.
+    for (const a of axes) {
+      const ends = name === 'histogramChart' && a === 'y' ? [] : axisAt(chart, propsOf(-20, 90), a);
+      for (const { domain } of ends) expect(domain, a).toEqual([-20, 100]);
+      if (ends.length) expect(ends[0]!.labels, a).toEqual([0, 40, 80]);
+      const given = { ...propsOf(0, 150), [`${a}Axis`]: { domain: [0, 170] } };
+      const [short, tall] = axisAt(chart, given, a);
+      expect([short!.domain, tall!.domain], a).toEqual([
+        [0, 170],
+        [0, 170],
+      ]);
+      expect(short!.labels, a).toEqual(a === 'x' ? [0, 60, 120] : [0, 40, 80, 120, 160]);
+      expect(tall!.labels.at(-1), a).toBe(160);
+    }
+  },
+);
+
+test('a radar writes the value of its rim, the same at 120 px and at 600 px', () => {
+  for (const size of [120, 600]) {
+    const el = host();
+    radarChart(el, {
+      ...BOX,
+      data: [10, 175, 20].map((v, i) => ({ f: 'abc'[i]!, v })),
+      x: 'f',
+      y: 'v',
+      width: size,
+      height: size,
+    });
+    const texts = [...el.querySelectorAll('div')].filter(d => !d.children.length).map(d => d.textContent);
+    expect(texts).toContain('180');
+  }
 });
 
 test('acceptance: the bare API as the plan writes it draws, steps its x ticks and calls its features', () => {
@@ -18287,4 +20216,174 @@ test('acceptance: the bare API as the plan writes it draws, steps its x ticks an
   click(el, px, py);
   expect(open).toHaveBeenCalledTimes(1);
   expect(open.mock.lastCall![0]).toMatchObject({ x: 20, y: 4, row: 2 });
+});
+
+const LIT = [0, 255, 0, 255];
+const HOVERED = [
+  { c: 'a', v: 4, w: 3, l: 1 },
+  { c: 'b', v: 4, w: 3, l: 1 },
+];
+const HOVER = { ...BARE, data: HOVERED, x: 'c', colors: [RED, BLUE], hoverColor: GREEN };
+const hoverBar = barChart as unknown as Loose;
+const hoverCombo = comboChart as unknown as Loose;
+const solid = (hex: string) => [...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), 255];
+
+test('barChart hoverColor lights the bar under the pointer with series, a stack or horizontal, with the tooltip and the dim off too', () => {
+  for (const off of [{}, { tooltip: false }, { dim: false }, { tooltip: false, dim: false }] as const) {
+    const one = host();
+    hoverBar(one, { ...HOVER, ...off, y: 'v' });
+    hover(one, 25, 50);
+    expect(pixel(one, 25, 50)).toEqual(LIT);
+    expect(pixel(one, 75, 50)[3]).toBe('dim' in off ? 255 : 77);
+    const two = host();
+    hoverBar(two, { ...HOVER, ...off, y: ['w', 'v'] });
+    hover(two, 35, 50);
+    expect([pixel(two, 35, 50), pixel(two, 85, 50)]).toEqual([LIT, solid(BLUE)]);
+    expect(pixel(two, 15, 50)[3]).toBe('dim' in off ? 255 : 77);
+  }
+  const stacked = host();
+  hoverBar(stacked, { ...HOVER, yAxis: { domain: [0, 8] }, y: ['v', 'w'], stack: true });
+  hover(stacked, 25, 40);
+  expect(pixel(stacked, 25, 40)).toEqual(LIT);
+  expect(pixel(stacked, 25, 75)).not.toEqual(LIT);
+  const lying = host();
+  hoverBar(lying, { ...HOVER, yAxis: false, xAxis: { domain: [0, 4] }, y: 'v', horizontal: true });
+  hover(lying, 50, 75);
+  expect(pixel(lying, 50, 75)).toEqual(LIT);
+});
+
+test('barChart and comboChart update({ hoverColor }) recolour the bar under a resting pointer, and take it away', () => {
+  for (const [chart, fields] of [
+    [barChart, { y: 'v' }],
+    [comboChart, { bars: 'v' }],
+  ] as const) {
+    for (const tooltip of [true, false]) {
+      const el = host();
+      const c = (chart as unknown as Loose)(el, {
+        ...HOVER,
+        ...fields,
+        tooltip,
+        dim: false,
+        hoverColor: undefined,
+      });
+      hover(el, 25, 50);
+      expect(pixel(el, 25, 50)).toEqual(solid(RED));
+      c.update({ hoverColor: GREEN });
+      hover(el, 25, 51);
+      expect(pixel(el, 25, 50)).toEqual(LIT);
+      c.update({ hoverColor: BLUE });
+      expect(pixel(el, 25, 50)).toEqual(solid(BLUE));
+      c.update({ hoverColor: undefined });
+      expect(pixel(el, 25, 50)).toEqual(solid(RED));
+    }
+  }
+});
+
+test.each([
+  ['barChart', barChart, { y: 'v' }],
+  ['comboChart', comboChart, { bars: 'v' }],
+] as const)(
+  '%s hoverColor takes a colour, at build with rows and without, and on update, the chart left as it was',
+  (name, chart, fields) => {
+    const mount = chart as unknown as Loose;
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    const wrong = new RegExp(`^${name}: hoverColor takes a colour$`);
+    for (const hoverColor of [1, true, null, {}]) {
+      expect(() => spec({ ...HOVER, ...fields, hoverColor })).toThrow(wrong);
+      expect(() => spec({ hoverColor })).toThrow(wrong);
+      const el = host();
+      const c = mount(el, { ...HOVER, ...fields });
+      const before = drawn(el);
+      expect(() => c.update({ hoverColor })).toThrow(wrong);
+      expect(drawn(el)).toBe(before);
+    }
+  },
+);
+
+test('comboChart without hoverColor dims no sibling of the one visible bar series it hovers, and with it does', () => {
+  for (const hoverColor of [undefined, GREEN]) {
+    const el = host();
+    hoverCombo(el, { ...HOVER, bars: 'v', hoverColor });
+    hover(el, 25, 50);
+    expect(pixel(el, 25, 50)).toEqual(hoverColor ? LIT : solid(RED));
+    expect(pixel(el, 75, 50)[3]).toBe(hoverColor ? 77 : 255);
+  }
+});
+
+test('comboChart hoverColor lights the bar the pointer is in, over the top of its neighbour too, and the line near the pointer in its place', async () => {
+  const el = host();
+  hoverCombo(el, {
+    ...HOVER,
+    lines: 'l',
+    bars: ['v', 'w'],
+    colors: ['#000000', RED, BLUE],
+    table: false,
+  });
+  hover(el, 15, 27);
+  expect(pixel(el, 15, 50)).toEqual(LIT);
+  hover(el, 35, 27);
+  expect([pixel(el, 35, 50), pixel(el, 15, 50)[3], pixel(el, 85, 50)]).toEqual([LIT, 77, solid(BLUE)]);
+  hover(el, 35, 70);
+  expect([pixel(el, 15, 50)[3], pixel(el, 35, 50)[3]]).toEqual([77, 77]);
+  hover(el, 35, 10);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect([pixel(el, 15, 50), pixel(el, 65, 50)]).toEqual([LIT, solid(RED)]);
+  await keys('{ArrowRight}');
+  expect([pixel(el, 15, 50), pixel(el, 65, 50)]).toEqual([solid(RED), LIT]);
+  await keys('{Escape}');
+  expect([pixel(el, 15, 50), pixel(el, 65, 50)]).toEqual([solid(RED), solid(RED)]);
+});
+
+test('comboChart with several rows out of order lights by key the bar it reads', async () => {
+  const el = host();
+  hoverCombo(el, {
+    ...HOVER,
+    data: [
+      { x: 2, v: 4 },
+      { x: 0, v: 4 },
+      { x: 1, v: 4 },
+    ],
+    x: 'x',
+    bars: 'v',
+    margin: ZERO,
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  const lit = runOf(el, 50, 0, p => p[1]! > 128 && p[0]! < 128);
+  expect(lit[0]).toBeLessThan(20);
+});
+
+test('barChart inks the value inside the hovered bar for its hoverColor, and for its own again once let go', async () => {
+  const [pale, navy, dark_] = ['#fde68a', '#1e3a8a', 'rgb(68, 68, 68)'];
+  for (const animate of [false, true])
+    for (const stack of [false, true]) {
+      const el = host();
+      const c = barChart(el, {
+        ...TEXT_BOX,
+        animate,
+        data: [{ c: 'a', v: 100, w: 0 }],
+        x: 'c',
+        y: stack ? ['v', 'w'] : 'v',
+        stack,
+        horizontal: true,
+        text: true,
+        margin: ZERO,
+        colors: [pale, pale],
+        hoverColor: navy,
+        xAxis: { domain: [0, 100] },
+      });
+      await whenSettled(c);
+      const ink = () =>
+        [...el.querySelectorAll('div')].find(
+          d => !d.children.length && d.textContent === '100' && d.style.lineHeight === '16px',
+        )!.style.color;
+      expect(ink()).toBe(dark_);
+      const root = hover(el, 200, 150);
+      await whenSettled(c);
+      expect(ink()).toBe('rgb(255, 255, 255)');
+      root.dispatchEvent(new PointerEvent('pointerleave'));
+      await whenSettled(c);
+      expect(ink()).toBe(dark_);
+    }
 });

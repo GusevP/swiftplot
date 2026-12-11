@@ -13,13 +13,13 @@ marks you give it, on the axes you set, with the features you add. Use it to mix
 no easy chart does, for a mark of your own, or to pass large typed arrays straight in.
 
 ```js
-import { line, plot, time, tooltip } from 'swiftplot';
+import { hover, line, plot, time } from 'swiftplot';
 
 const chart = plot(el, {
   x: time({ label: 'Day' }),
   y: { domain: 'nice', label: 'Requests' },
   marks: [line({ x: day, y: requests, color: '#2563eb', label: 'API' })],
-  use: [tooltip({ mode: 'nearest', text: (label, x, y) => `${label}: ${y} requests` })],
+  use: [hover({ mode: 'nearest', text: (label, x, y) => `${label}: ${y} requests` })],
 });
 ```
 
@@ -34,11 +34,34 @@ no element and runs in Node; with the `'auto'` theme it gives no theme and the l
 takes the `plot()` options and returns `{ update(options), destroy(), overlay, chart }`, as an easy chart does: an
 update sends the core only the options that changed, comparing marks by key, type and options and `theme` by identity,
 and leaves `view`, `hidden`, `selected`, `pointer` and `focused` alone unless given. `use` is read once, so a
-feature that must change later is a prop: `a11y` and `table` take the tooltip's options, as `a11y(tip)` and
-`table(tip)` do, and a new tip of the same mode keeps the chart. `theme` also takes `'auto'`, the default,
+feature that must change later is a prop: `tooltip`, `a11y` and `table` take the tooltip's options, as `tooltip(tip)`,
+`a11y(tip)` and `table(tip)` do, and a new tip of the same mode keeps the chart. `theme` also takes `'auto'`, the default,
 `'light'` and `'dark'`, as on an easy chart. `equal(a, b)`, which `mount` compares with, takes plain objects and arrays by value, cycles
 included, and anything else, such as typed arrays, functions and `Date`s, by identity; `plain(v)` tells whether `v` is
 a plain object or array.
+
+## What each way in turns on
+
+`plot()` does only what it is told. The other ways in turn on more:
+
+| Way in                                                    | Animation            | Dim on hover                        | Tooltip and crosshair                      | Keyboard             | Legend                                                                                                 | Theme     |
+| --------------------------------------------------------- | -------------------- | ----------------------------------- | ------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------ | --------- |
+| The charts from data, their components and `<swift-plot>` | yes                  | to 0.3                              | yes; the crosshair on line, area and combo | yes                  | with two or more series or named parts; a heatmap's colour strip; none on sankey, treemap and sunburst | `'auto'`  |
+| `mount()` and `<Plot>`                                    | yes                  | to 0.3                              | yes; the crosshair in mode `'x'`           | yes                  | `legend()` in `use`                                                                                    | `'auto'`  |
+| `mountBare()` and `<BarePlot>`                            | `animate()` in `use` | `dim: 0.3`, with `tooltip`          | the `tooltip` prop                         | the `a11y` prop      | `legend()` in `use`                                                                                    | `'auto'`  |
+| `plot()`                                                  | `animate()` in `use` | `dim: 0.3`, with `hover()` in `use` | `hover(tip)` in `use`                      | `a11y(tip)` in `use` | `legend()` in `use`                                                                                    | `'light'` |
+
+What you give `mount()` or `<Plot>` replaces its default: `animate`, `dim`, `tooltip`, `crosshair` or `a11y`, each
+`false` to turn it off, or a feature of the same kind in `use`, such as `hover(tip)`. `defaults: false`,
+`defaults={false}` in React, turns off all that is not given. Left out, the tooltip's text is the axes' own: over lines and
+areas alone, with any rules, zones and error bars, a row for each that has a `label` at the pointer's x (mode `'x'`), and
+over any other mark what is nearest (mode `'nearest'`), a line there only with `hit: nearestOnLine`. In mode `'x'` a line or
+an area with no `label` has no row, and the keys do not step it: with no label at all, the box holds the x alone. An update
+that adds other marks keeps mode `'x'` while a line or an area is left.
+
+`mountBare()` from `swiftplot/charts`, and `BarePlot` from `@swiftplot/react/bare` or `@swiftplot/vue/bare`, have no
+defaults to turn off, and load less code. There a `tooltip` brings the box, the focus and the crosshair, and `dim: 0.3` what
+the focus dims.
 
 ## Props as JSON
 
@@ -320,9 +343,19 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
   `[5, 5]` gives `[5, 6]`. An end that adding one does not change, such as `1e300`, is widened by half its size instead.
 
 On a linear axis `ticked(axis, { step })` on `plot()`, and `step` on an easy chart's axis, put ticks on multiples of a
-value, and `format` writes their labels. `time()` takes `every`,
+value, and `format` writes their labels. `integer: true` in its place, or beside it, keeps the step at 1 or more, for a
+count: data up to 3 gets 0, 1, 2 and 3. `maxTicks: 5` ticks the axis at most five times at every size and ends it on a
+tick: data from 0 to 175 gets 0, 50, 100, 150 and 200. A number in `domain` stays where it is, and `maxTicks: 2` gives
+three ticks where zero lies between the ends. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
 [scales reference](/reference/scales) lists every option.
+
+An axis too short for every label keeps its ends and its grid lines and leaves out labels. Where both ends stand on a
+tick, as `'nice'` puts them, both are labelled: in even steps where a step divides the axis, 0, 60, 120 and 180 on an
+axis to 180, else with a wider gap at the top, 0, 40, 80 and 140. With zero inside the axis, or an end off a tick, as
+under zoom, the labels stand in even steps from zero and an end may have none: −30, 0, 30 and 60 on −40 to 60. With
+`step` alone every k-th multiple is labelled. [Counts](/examples/bar-counts) shows `integer` and `maxTicks` on a small
+count and a large one.
 
 A tick list puts a tick at each value given and nowhere else: `ticked(axis, list)` on `plot()`, as
 `ticked({ label: 'Age', domain: 'nice' }, [20, 30, 40, 65])`, and `ticks` on an easy chart's `xAxis`, `yAxis` and
@@ -331,7 +364,7 @@ its label and its grid line, none is thinned, and it does not widen the domain. 
 chart's edge is left out, as on any axis, with its tick and grid line drawn. `ticked()` wraps a linear axis, `log()`,
 with the values as they are, not their logarithms, or `time()`, in milliseconds; an easy chart takes dates as a rule's `x`
 does. The labels are the axis' `format`, else numbers in the chart's text, else on `time()` a full date, with the time
-of day on every label when any tick drawn is off midnight. A tick list does not go with `step`, `unit` or `every`, with
+of day on every label when any tick drawn is off midnight. A tick list does not go with `step`, `integer`, `maxTicks`, `unit` or `every`, with
 categories, or on y or y2 with `y2Axis.align: 'zero'`. Where labels touch, give a
 shorter `format`, or `rotate` the x labels. Ticks at the bin edges in [Histogram](/examples/histogram) puts a tick at
 each edge.
@@ -497,7 +530,7 @@ take the marks and axes of `plot()` with the same imports.
 - `dash: dashed([6, 6], { fromX })` on `line()`
 - `hit: nearestOnLine` on `line()`
 - `fill: gradient(0.18, 0)` or `stroke: gradient(...)` on `line()`
-- `ticked(axis, { step: 5 })` for ticks on multiples of a value
+- `ticked(axis, { step: 5 })` for ticks on multiples of a value, and `{ integer: true }` and `{ maxTicks: 5 }`
 - `y2: { align: sharedZero }`
 
 The spelling an option had before, such as `curve: 'smooth'` on `line()` or `onHover` in the options of `plot()`,

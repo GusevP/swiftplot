@@ -10,6 +10,8 @@ import {
   dashed,
   dots,
   gradient,
+  crosshair,
+  hoverFocus,
   legend,
   light,
   line,
@@ -39,6 +41,7 @@ import {
   histogramChart,
   lineChart,
   mount,
+  mountBare,
   pieChart,
   radarChart,
   radialBarChart,
@@ -49,22 +52,12 @@ import {
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
-import { errors } from './errors.js';
+import { contextMock, errors } from './errors.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
 const SIZE = { width: 300, height: 200 };
 
-const contextMock = () => {
-  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
-  const mock: any = new Proxy(function () {}, {
-    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : mock),
-    apply: () => mock,
-    construct: () => mock,
-    set: () => true,
-  });
-  return mock;
-};
 const ramp = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i, a: i / (n - 1), b: 1 - i / n }));
 const fruit = () => [
   { name: 'apples', visits: 3 },
@@ -104,6 +97,12 @@ const KINDS = [
   ['sunburstChart', sunburstChart, { data: disk() }],
 ] as const;
 
+const DOORS = [
+  ['mount', mount],
+  ['mountBare', mountBare],
+] as const;
+const RED_LINE = [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })];
+
 const host = (doc = document) => doc.body.appendChild(doc.createElement('div'));
 const text = (el: HTMLElement) => el.textContent ?? '';
 const series = (el: HTMLElement) => [...el.querySelectorAll('[role=button]')].map(e => e.textContent);
@@ -124,7 +123,7 @@ test.runIf('jsdom' in globalThis)('the error spy sees what jsdom logs for getCon
 
 test.each([
   ...KINDS,
-  ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })], use: [legend()] }],
+  ...DOORS.map(([name, door]) => [name, door, { marks: RED_LINE, use: [legend()] }] as const),
 ] as const)('%s is made, updated and destroyed without a canvas', (_, chart, given) => {
   const seen = errors();
   const el = host();
@@ -174,29 +173,34 @@ test.each([
   },
 );
 
-test.each([
-  ...KINDS,
-  ['mount', mount, { marks: [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })] }],
-] as const)('%s writes its text in --swiftplot-text set on its element', (_, chart, given) => {
-  const seen = errors();
-  const el = host();
-  el.style.setProperty('--swiftplot-text', '#102030');
-  (chart as unknown as Loose)(el, { ...SIZE, ...given });
-  const colors = [...el.querySelectorAll('div')].map(d => d.style.color);
-  expect(colors.filter(c => c === 'rgb(16, 32, 48)' || c === '#102030')).not.toEqual([]);
-  expect(seen).toEqual([]);
-});
+test.each([...KINDS, ...DOORS.map(([name, door]) => [name, door, { marks: RED_LINE }] as const)] as const)(
+  '%s writes its text in --swiftplot-text set on its element',
+  (_, chart, given) => {
+    const seen = errors();
+    const el = host();
+    el.style.setProperty('--swiftplot-text', '#102030');
+    (chart as unknown as Loose)(el, { ...SIZE, ...given });
+    const colors = [...el.querySelectorAll('div')].map(d => d.style.color);
+    expect(colors.filter(c => c === 'rgb(16, 32, 48)' || c === '#102030')).not.toEqual([]);
+    expect(seen).toEqual([]);
+  },
+);
 
 test.each([
   ['barChart', barChart, { data: fruit(), x: 'name', y: 'visits' }],
   ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
 ] as const)(
-  'a %s with maxBarWidth is made, updated and destroyed without a canvas, its axis written',
+  'a %s with maxBarWidth and hoverColor is made, hovered, updated and destroyed without a canvas, its axis written',
   (_, chart, given) => {
     const seen = errors();
     const el = host();
-    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, maxBarWidth: 4 });
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given, maxBarWidth: 4, hoverColor: 'red' });
     expect(el.textContent).toMatch(/\d/);
+    const over = (clientX: number) =>
+      el.firstElementChild!.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY: 50 }));
+    for (let x = 0; x < SIZE.width; x += 5) over(x);
+    c.update({ hoverColor: 'blue' });
+    c.update({ hoverColor: undefined });
     c.update({ maxBarWidth: 0 });
     c.update({ maxBarWidth: undefined });
     c.destroy();
@@ -478,12 +482,59 @@ test('mount() given a11y and table props writes the live region and the table', 
   expect(seen).toEqual([]);
 });
 
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+  [
+    'a canvas mock and matchMedia stubbed, as a jsdom setup does',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener() {},
+        removeEventListener() {},
+      }));
+    },
+  ],
+] as const)(
+  'with %s, mount() with its defaults and an easy chart with its entrance are made, updated and destroyed',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    const m = mount(el, { ...SIZE, marks: RED_LINE });
+    expect(el.querySelector('[role=group]')).not.toBeNull();
+    expect([...el.querySelectorAll('div')].some(d => d.style.zIndex === '100')).toBe(true);
+    m.update({ marks: [line({ label: 'a', x: [0, 1], y: [1, 0], color: 'red' })] });
+    m.update({ defaults: false });
+    expect(el.querySelector('[role=group]')).toBeNull();
+    m.destroy();
+    const c = lineChart(el, { ...SIZE, data: ramp(5) });
+    c.update({ data: ramp(6) });
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
 test('mount() given tooltip is made, given a new tip, one of the other mode and none, and destroyed without a canvas', () => {
   const seen = errors();
   const el = host();
   const tips = () => [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
   const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
-  const c = mount(el, { ...SIZE, marks, tooltip: { mode: 'x', title: String, value: String } });
+  const c = mount(el, {
+    ...SIZE,
+    defaults: false,
+    marks,
+    tooltip: { mode: 'x', title: String, value: String },
+  });
   expect(tips()).toBe(1);
   c.update({ tooltip: { mode: 'x', title: x => `t${x}`, value: String } });
   c.update({ tooltip: { mode: 'nearest', text: label => label } });
@@ -656,7 +707,7 @@ test('without a canvas, a host sized by its inline style takes that size', () =>
 
 test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
   vi.stubGlobal('CanvasRenderingContext2D', class {});
-  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
+  const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
   const onLayout = vi.fn();
@@ -954,6 +1005,35 @@ test('a chart with onHover, onClick and onPointerChange mounts, and takes a move
     root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
   chart.update({ width: 200 });
   chart.destroy();
+  expect(errored).toEqual([]);
+});
+
+test('a chart with hoverFocus and crosshair mounts, takes the pointer, a pin, Escape and the keys, and draws nothing', () => {
+  const errored = errors();
+  for (const mode of ['x', 'nearest'] as const) {
+    const el = host();
+    const onHover = vi.fn();
+    const chart = plot(el, {
+      ...SIZE,
+      dim: 0.3,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [
+        line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a', group: 'a' }),
+        dots({ x: [0.5], y: [0.5], r: [4], color: 'red', label: 'b', group: 'b' }),
+      ],
+      pointer: { x: 0.5, y: 0.5 },
+      use: [onHoverOf(onHover), hoverFocus({ mode }), crosshair({ mode })],
+    });
+    const root = el.firstElementChild!;
+    for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click', 'pointerleave', 'pointercancel'])
+      root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    chart.update({ pointer: null });
+    expect([...root.children].every(e => e.textContent === '' || e.ariaHidden === 'true')).toBe(true);
+    chart.destroy();
+    document.dispatchEvent(new MouseEvent('pointerdown'));
+  }
   expect(errored).toEqual([]);
 });
 

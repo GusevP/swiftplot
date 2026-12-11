@@ -253,11 +253,19 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -450,11 +458,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -599,7 +615,7 @@
                   ]
                 },
                 "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
                   "enum": ["linear", "log"]
                 }
               },
@@ -1038,6 +1054,10 @@
             }
           ]
         },
+        "crosshair": {
+          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "type": "boolean"
+        },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",
           "enum": ["linear", "step", "smooth"]
@@ -1217,11 +1237,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -1370,7 +1398,7 @@
                   "const": "zero"
                 },
                 "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
                   "enum": ["linear", "log"]
                 }
               },
@@ -1524,11 +1552,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -1677,7 +1713,7 @@
                   "const": "zero"
                 },
                 "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
                   "enum": ["linear", "log"]
                 }
               },
@@ -1873,11 +1909,19 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -2070,11 +2114,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -2654,6 +2706,10 @@
             }
           ]
         },
+        "crosshair": {
+          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "type": "boolean"
+        },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",
           "enum": ["linear", "step", "smooth"]
@@ -2735,11 +2791,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -3014,11 +3078,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -3335,11 +3407,19 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -3532,11 +3612,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -4116,6 +4204,10 @@
             }
           ]
         },
+        "hoverColor": {
+          "description": "A CSS colour for the bar under the pointer, or the one the keys chose, in place of its own; the same for every series, and in a stack for that member alone. The other bars dim as without it; on a combo, a line within 30 px of the pointer is lit in the bar's place. Anything but a string throws.",
+          "type": "string"
+        },
         "maxBarWidth": {
           "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
           "type": "number"
@@ -4254,11 +4346,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -4576,11 +4676,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -4975,11 +5083,19 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -5172,11 +5288,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -5321,7 +5445,7 @@
                   ]
                 },
                 "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
                   "enum": ["linear", "log"]
                 },
                 "reverse": {
@@ -5815,11 +5939,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -5968,7 +6100,7 @@
                   "const": "zero"
                 },
                 "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
                   "enum": ["linear", "log"]
                 }
               },
@@ -6114,11 +6246,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -6267,7 +6407,7 @@
                   "const": "zero"
                 },
                 "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
                   "enum": ["linear", "log"]
                 }
               },
@@ -7918,11 +8058,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -8319,7 +8467,7 @@
                   ]
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "label": {
@@ -8337,8 +8485,16 @@
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
                 },
+                "integer": {
+                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -8786,11 +8942,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -9063,11 +9227,19 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -9260,11 +9432,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -9727,11 +9907,19 @@
                   "type": "number"
                 },
                 "step": {
-                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit; dates, text and upright bars ignore it.",
+                  "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -9924,11 +10112,19 @@
                   ]
                 },
                 "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
                   "type": "array",
                   "items": {
                     "type": "number"
@@ -10073,7 +10269,7 @@
                   ]
                 },
                 "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
                   "enum": ["linear", "log"]
                 }
               },
@@ -10135,11 +10331,19 @@
               ]
             },
             "step": {
-              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit; horizontal bars' categories ignore it.",
+              "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+              "type": "number"
+            },
+            "integer": {
+              "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+              "type": "boolean"
+            },
+            "maxTicks": {
+              "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
               "type": "number"
             },
             "ticks": {
-              "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, and a text y and horizontal bars' categories throw on it.",
+              "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
               "type": "array",
               "items": {
                 "type": "number"
@@ -10284,7 +10488,7 @@
               ]
             },
             "scale": {
-              "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step` does not apply.",
+              "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
               "enum": ["linear", "log"]
             },
             "align": {
@@ -10687,6 +10891,18 @@
             }
           ]
         },
+        "crosshair": {
+          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "type": "boolean"
+        },
+        "curve": {
+          "description": "How the points are joined: straight, stepped or smooth.",
+          "enum": ["linear", "step", "smooth"]
+        },
+        "join": {
+          "description": "Draws straight across a missing value instead of leaving a gap.",
+          "type": "boolean"
+        },
         "dash": {
           "description": "Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
           "type": "array",
@@ -10728,6 +10944,10 @@
               "type": "number"
             }
           ]
+        },
+        "hoverColor": {
+          "description": "A CSS colour for the bar under the pointer, or the one the keys chose, in place of its own; the same for every series, and in a stack for that member alone. The other bars dim as without it; on a combo, a line within 30 px of the pointer is lit in the bar's place. Anything but a string throws.",
+          "type": "string"
         },
         "hit": {
           "description": "Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x.",

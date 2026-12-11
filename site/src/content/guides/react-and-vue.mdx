@@ -41,12 +41,27 @@ zoomed window and the hidden series, so the switches below need no `key`.
 way no easy chart does, for a mark of your own, or to pass large typed arrays straight in. In Vue the code builds the
 options in `<script setup>`, typed `PlotProps` from `@swiftplot/vue`, and binds them with `v-bind`.
 
+`Plot` animates, dims on hover, shows a tooltip and takes the keyboard, as the easy charts do. A prop replaces each:
+`animate`, `dim`, `tooltip`, `crosshair` and `a11y` take `false`, and `defaults={false}`, `:defaults="false"` in Vue,
+turns off all that is not given. `BarePlot`, from `@swiftplot/react/bare` or `@swiftplot/vue/bare`, has none of them and
+is smaller; [What each way in turns on](/guides/marks-and-plot#what-each-way-in-turns-on) sets the two side by side.
+
+```tsx
+import { BarePlot } from '@swiftplot/react/bare';
+```
+
+```vue
+<script setup>
+import { BarePlot } from '@swiftplot/vue/bare';
+</script>
+```
+
 `use` is read when the chart mounts, as in `plot()`, so to change the features, change the component's `key`. The code
 for the radar below gives `Plot` a key that differs with Legend, so turning the legend off or on mounts a new chart.
 The tooltip, keyboard access and the data table are props as well, `tooltip={tip}`, `a11y={tip}` and
 `table={{ tip, x: 'Date' }}`, given the tooltip's options: a new tip of the same mode is read from then on and keeps
 the chart, so a tooltip whose text closes over the data follows it on a re-render with no `key`
-([Interaction](/guides/interaction#the-tooltip-as-a-prop)). Give the tooltip there or in `use`, not both.
+([Interaction](/guides/interaction#the-tooltip-as-a-prop)). A `tooltip()` or a `hover()` in `use` stands in place of the prop.
 
 ```tsx
 const tip = useMemo(
@@ -117,19 +132,29 @@ Every component renders nodes of yours over its chart, with the layout and the h
 pointer behaves. In React give a function as children:
 
 ```tsx
-import { ScatterChart } from '@swiftplot/react';
+import { place, ScatterChart } from '@swiftplot/react';
+import { useLayoutEffect, useRef } from 'react';
+import type { Hover, Layout } from 'swiftplot';
 import rows from './points.json';
+
+function Card({ hit, layout }: { hit: NonNullable<Hover['hit']>; layout: Layout }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const card = ref.current!;
+    const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, layout);
+    card.style.translate = `${left}px ${top}px`;
+  });
+  return (
+    <div ref={ref} style={{ position: 'absolute', left: 0, top: 0, width: 'max-content' }}>
+      {hit.x}, {hit.y}
+    </div>
+  );
+}
 
 export function Points() {
   return (
     <ScatterChart data={rows} tooltip={false}>
-      {(layout, hover) =>
-        hover?.hit && (
-          <div style={{ position: 'absolute', left: hover.hit.px, top: hover.hit.py }}>
-            {hover.hit.x}, {hover.hit.y}
-          </div>
-        )
-      }
+      {(layout, hover) => hover?.hit && <Card hit={hover.hit} layout={layout} />}
     </ScatterChart>
   );
 }
@@ -139,21 +164,33 @@ In Vue it is the default slot:
 
 ```vue
 <script setup lang="ts">
-import { ScatterChart } from '@swiftplot/vue';
+import { place, ScatterChart } from '@swiftplot/vue';
+import type { Hover, Layout } from 'swiftplot';
 import rows from './points.json';
+
+const put = (card: unknown, hover: Hover | null, layout: Layout) => {
+  if (!(card instanceof HTMLElement) || !hover?.hit) return;
+  const { left, top } = place(hover.hit.px, hover.hit.py, card.offsetWidth, card.offsetHeight, layout);
+  card.style.translate = `${left}px ${top}px`;
+};
 </script>
 
 <template>
-  <ScatterChart :data="rows" :tooltip="false" v-slot="{ hover }">
+  <ScatterChart :data="rows" :tooltip="false" v-slot="{ layout, hover }">
     <div
       v-if="hover?.hit"
-      :style="{ position: 'absolute', left: `${hover.hit.px}px`, top: `${hover.hit.py}px` }"
+      :ref="card => put(card, hover, layout)"
+      style="position: absolute; left: 0; top: 0; width: max-content"
     >
       {{ hover.hit.x }}, {{ hover.hit.y }}
     </div>
   </ScatterChart>
 </template>
 ```
+
+[`place`](/guides/interaction#drawing-over-the-chart) puts the card beside the point and keeps it inside the chart, as the
+built-in tooltip is. It takes the card's size, so each example calls it once the card is drawn: React from a layout effect,
+Vue from a function ref, which runs again on each update.
 
 - `layout.xPx` and `layout.yPx` are there only on a chart with axes. On a pie, radial bars or a sunburst, `layout.cx`,
   `layout.cy` and `layout.r` give the centre of the circle they fill and its radius, in CSS pixels; a radar draws
@@ -189,7 +226,8 @@ import rows from './points.json';
   inline, with state set from `onLayout`, they would loop. State set from `onHover` does not loop, also with data made anew
   with equal values.
 
-[Your own markers and tooltip](/examples/overlay-tooltip) is a full example in each framework.
+[Your own markers and tooltip](/examples/overlay-tooltip) and [Your own tooltip](/examples/hover-own-tooltip) are full
+examples in each framework.
 
 ## Size
 

@@ -1,6 +1,7 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import Pager from '../../components/Pager.astro';
+import Table from '../../components/Table.astro';
 import Docs from '../../layouts/Docs.astro';
 
 export async function getStaticPaths() {
@@ -33,6 +34,6 @@ const sections = headings.filter(h => h.depth === 2).map(h => ({ id: h.slug, lab
 <Docs title={`${guide.data.title} · swiftplot`} description={guide.data.summary} sidebar={sidebar} sections={sections}>
   <h1>{guide.data.title}</h1>
   <p class="intro">{guide.data.summary}</p>
-  <Content />
+  <Content components={{ table: Table }} />
   <Pager previous={page(previous)} next={page(next)} />
 </Docs>

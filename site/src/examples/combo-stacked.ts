@@ -1,5 +1,6 @@
 import { revenue } from './data/revenue';
 import { example } from './define';
+import { omit } from './tree';
 
 export default example({
   id: 'combo-stacked',
@@ -17,11 +18,15 @@ export default example({
     yAxis: { label: 'Revenue (k)' },
   },
   palette: true,
-  switches: [{ prop: 'stack', label: 'Stack', kind: 'boolean', value: true }],
+  switches: [
+    { prop: 'stack', label: 'Stack', kind: 'boolean', value: true },
+    { prop: 'curve', label: 'Smooth', kind: 'boolean', value: false, puts: { on: 'smooth', off: omit } },
+  ],
   notes: [
     'comboChart draws bars and lines over one x: bars and lines name the columns of each.',
     'stack piles the bars of an axis into one per quarter; its lines are never stacked.',
     'Unstacked, the bars stand side by side and the target sits far above any one of them.',
+    "Smooth sets curve: 'smooth', which curves the line through its points; the bars take no curve.",
     'The revenue is made up for this page.',
   ],
 });
