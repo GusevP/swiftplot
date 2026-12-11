@@ -9164,7 +9164,8 @@ test('lineChart and mount pass onHover on, and a new inline one on every update 
   const fns = [vi.fn(), vi.fn()];
   const c = lineChart(el, { data: pair(), y: 'a', ...BOX, onHover: fns[0] });
   hover(el, 60, 60);
-  expect(fns[0]!.mock.calls).toEqual([[{ px: 60, py: 60, hit: null }]]);
+  const told = [{ px: 60, py: 60, hit: expect.objectContaining({ mark: expect.anything() }) }];
+  expect(fns[0]!.mock.calls).toEqual([told]);
   c.update({ onHover: fns[1] });
   expect(fns[1]).not.toHaveBeenCalled();
   hover(el, 61, 60);
@@ -9174,7 +9175,7 @@ test('lineChart and mount pass onHover on, and a new inline one on every update 
   const bare = host();
   plot(bare, spec);
   hover(bare, 60, 60);
-  expect(fns[0]!.mock.lastCall).toEqual([{ px: 60, py: 60, hit: null }]);
+  expect(fns[0]!.mock.lastCall).toEqual(told);
 
   const mounted = vi.fn();
   const box = host();
@@ -13858,9 +13859,14 @@ test('comboChart bars give their row in the data as source, with a missing x', (
         ...on,
       }),
     );
-    for (const h of hits)
+    const [bars, lines] = ['v', 'w'].map(y => hits.filter(h => h.key === `series:${y}`));
+    for (const h of bars!)
       expect([h.source, data.n[h.source!], data.v[h.source!]]).toEqual([h.row, h.x, h.value ?? h.y]);
-    expect(sourcesOf(hits)).toEqual([1, 2, 4]);
+    for (const h of lines!) expect([data.n[h.source!], data.w[h.source!]]).toEqual([h.x, h.y]);
+    expect([sourcesOf(bars!), sourcesOf(lines!)]).toEqual([
+      [1, 2, 4],
+      [1, 2, 4],
+    ]);
   }
 });
 
@@ -17547,21 +17553,21 @@ test('follow throws on charts with no newest x along their axis and on those wit
   c.destroy();
 });
 
-test('lineChart hit gives onHover and onClick the row of the line with its source, and keeps the x tooltip', () => {
+test('lineChart gives onHover and onClick the row of the line with its source unless hit is false, and keeps the x tooltip', () => {
   const data = [
     { t: 6, v: 2 },
     { t: 2, v: 8 },
     { t: 4, v: 5 },
   ];
   const tips: unknown[] = [];
-  for (const hit of [false, true]) {
+  for (const given of [{ hit: false }, {}, { hit: undefined }, { hit: true }]) {
     const [onHover, onClick] = [vi.fn(), vi.fn()];
     const el = host();
-    lineChart(el, { data, x: 't', y: 'v', hit, ...BOX, ...DOMAINS, onHover, onClick });
+    lineChart(el, { data, x: 't', y: 'v', ...given, ...BOX, ...DOMAINS, onHover, onClick });
     hover(el, 21, 23);
     tips.push(tipRows(el));
     click(el, 21, 23);
-    if (!hit) {
+    if (given.hit === false) {
       expect([lastHit(onHover), onClick.mock.lastCall![0]]).toEqual([null, null]);
       continue;
     }
@@ -17570,10 +17576,10 @@ test('lineChart hit gives onHover and onClick the row of the line with its sourc
     hover(el, 50, 50);
     expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2 });
   }
-  expect(tips[1]).toEqual(tips[0]);
+  for (const tip of tips) expect(tip).toEqual(tips[0]);
 });
 
-test('lineChart hit answers by series and by y with the source of the row', () => {
+test('lineChart answers by series and by y with the source of the row', () => {
   const [bySeries, byY] = [vi.fn(), vi.fn()];
   const long = host();
   lineChart(long, {
@@ -17586,7 +17592,6 @@ test('lineChart hit answers by series and by y with the source of the row', () =
     x: 't',
     y: 'v',
     series: 's',
-    hit: true,
     ...BOX,
     ...DOMAINS,
     onHover: bySeries,
@@ -17599,7 +17604,6 @@ test('lineChart hit answers by series and by y with the source of the row', () =
     ],
     x: 't',
     y: ['a', 'b'],
-    hit: true,
     ...BOX,
     ...DOMAINS,
     onHover: byY,
@@ -17610,7 +17614,7 @@ test('lineChart hit answers by series and by y with the source of the row', () =
   expect(lastHit(byY)).toMatchObject({ row: 1, source: 1, mark: { key: 'series:b' } });
 });
 
-test("lineChart hit's keys report the row to onHover at its point", async () => {
+test("lineChart's keys report the row to onHover at its point", async () => {
   const onHover = vi.fn();
   const el = host();
   lineChart(el, {
@@ -17620,7 +17624,6 @@ test("lineChart hit's keys report the row to onHover at its point", async () => 
     ],
     x: 't',
     y: 'v',
-    hit: true,
     ...A11Y_BOX,
     onHover,
   });
@@ -17633,7 +17636,7 @@ test("lineChart hit's keys report the row to onHover at its point", async () => 
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 0 });
 });
 
-test("comboChart's lines take hit, and its bars still answer first", () => {
+test("comboChart's lines answer, and its bars still answer first", () => {
   const onHover = vi.fn();
   const el = host();
   comboChart(el, {
@@ -17644,7 +17647,6 @@ test("comboChart's lines take hit, and its bars still answer first", () => {
     x: 'x',
     lines: 'a',
     bars: 'b',
-    hit: true,
     ...BOX,
     ...DOMAINS,
     onHover,
@@ -17654,6 +17656,56 @@ test("comboChart's lines take hit, and its bars still answer first", () => {
   hover(el, 80, 88);
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'bar' } });
 });
+
+test.each([
+  ['lineChart', lineChart, { y: 'a' }, 'series:a'],
+  ['comboChart', comboChart, { lines: 'a' }, 'series:a'],
+  ['comboChart on y2', comboChart, { y2Lines: 'a', y2Axis: { domain: [0, 10] } }, 'series:a'],
+  ['lineChart drawn as steps', lineChart, { y: 'a', curve: 'step' }, 'series:a'],
+  ['a smooth sparkline', lineChart, { y: 'a', curve: 'smooth', sparkline: true }, 'series:a'],
+] as const)(
+  '%s reports its line to onHover, onClick, the cursor and a nearest tooltip, and hit: false and back keeps the chart',
+  (_, chart, fields, key) => {
+    const make = chart as unknown as Loose & { spec(p: object): Options };
+    const data = [
+      { x: 2, a: 8 },
+      { x: 6, a: 2 },
+    ];
+    const props = { data, x: 'x', ...fields, ...BOX, ...DOMAINS };
+    const [onHover, onClick] = [vi.fn(), vi.fn()];
+    const el = host();
+    const c = make(el, { ...props, onHover, onClick }) as unknown as { update(p: object): void };
+    const canvas = el.querySelector('canvas');
+    const i = internalsOf(c as never);
+    const at = (k: number) => [i.xPx(data[k]!.x), i.yPx(data[k]!.a, 'y2' in i.view() ? 'y2' : 'y')] as const;
+    const read = (k: number) => {
+      hover(el, at(k)[0], at(k)[1] - 3);
+      click(el, at(k)[0], at(k)[1] - 3);
+      const cursor = (el.firstElementChild as HTMLElement).style.cursor;
+      return [lastHit(onHover)?.source, onClick.mock.lastCall![0]?.source, cursor];
+    };
+    expect(read(0)).toEqual([0, 0, 'pointer']);
+    expect(lastHit(onHover)!.mark.key).toBe(key);
+    c.update({ hit: false });
+    expect(read(1)).toEqual([undefined, undefined, '']);
+    for (const hit of [undefined, false, true, null]) {
+      c.update({ hit });
+      expect(read(1), String(hit)).toEqual(hit === false ? [undefined, undefined, ''] : [1, 1, 'pointer']);
+    }
+    expect(el.querySelector('canvas')).toBe(canvas);
+
+    const tip = (hit?: boolean) => {
+      const other = host();
+      plot(other, {
+        ...make.spec({ ...props, ...(hit !== undefined && { hit }) }),
+        use: [tooltip({ mode: 'nearest', text: (_l, x, y) => `${x} ${y}` })],
+      });
+      hover(other, at(1)[0], at(1)[1] - 3);
+      return tipRows(other);
+    };
+    expect([tip(), tip(false)]).toEqual([['6 2'], []]);
+  },
+);
 
 test('types: hit is for lines and a combo, not areas', () => {
   lineChart.spec({ data: [1, 2], hit: true });
@@ -17770,7 +17822,7 @@ test('sparkline last puts a dot on the last point with a value, whole inside the
   expect(isColor(pixel(el, cx, cy), RED)).toBe(true);
   expect(wordsOf(el)).toEqual([]);
   hover(el, cx, cy);
-  expect(onHover.mock.lastCall![0].hit).toBeNull();
+  expect(lastHit(onHover)!.mark.type).toBe('line');
 });
 
 test.each([
@@ -18131,14 +18183,13 @@ test('a compared tooltip snaps to a day and adds the earlier date and the change
   expect(rows[2]).toMatch(/^Previous: 100 € \(.+, \+27\xa0%\)$/);
 });
 
-test('compare with hit: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
+test('compare: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
   const onHover = vi.fn();
   const el = host();
   const c = lineChart(el, {
     ...BOX,
     data: GROWN,
     ...COMPARED,
-    hit: true,
     onHover,
     yAxis: { domain: [90, 140] },
   });
@@ -18791,7 +18842,7 @@ const GAPPED = [
 
 test.each([
   ['lineChart', lineChart, {}],
-  ['lineChart with hit', lineChart, { hit: true }],
+  ['lineChart with hit: false', lineChart, { hit: false }],
   ['areaChart stacked', areaChart, { stack: true }],
   ['comboChart', comboChart, { lines: 'a', y2Lines: 'b', y: undefined }],
 ] as const)(
@@ -19178,7 +19229,7 @@ test('lineWidth 0 paints no line, dashed or not, at build and on update, and kee
   }
   const el = host();
   const onHover = vi.fn();
-  const c = lineChart(el, { ...props, lineWidth: 4, fill: true, points: true, hit: true, onHover });
+  const c = lineChart(el, { ...props, lineWidth: 4, fill: true, points: true, onHover });
   const under = pixel(el, 30, 70)[3]!;
   expect(under).toBeGreaterThan(0);
   expect(inkDown(el, 30, 40, 50)).toBeGreaterThan(1.5);

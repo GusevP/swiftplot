@@ -1416,7 +1416,7 @@ test('a marker moves in the frame in which a zoom moves its dot', async () => {
   }
 });
 
-test('a hovered dot shows the overlay tooltip at its anchor until the pointer leaves; a line hovers with no hit', () => {
+test('a hovered dot shows the overlay tooltip at its anchor until the pointer leaves; a line with hit: false hovers with none', () => {
   const plotNode = mount(h(Plot, { ...plotted, marks: dot(), children: marked }));
   const scatter = mount(
     h(ScatterChart<Row[]>, { data: rows(() => 0.5), width: 200, height: 100, ...look, children: marked }),
@@ -1430,36 +1430,31 @@ test('a hovered dot shows the overlay tooltip at its anchor until the pointer le
     expect([spot(el, 'i'), spot(el, 'u')]).toEqual([null, null]);
   }
   const line = mount(
-    h(LineChart<Row[]>, { data: rows(() => 0.5), width: 200, height: 100, ...look, children: marked }),
+    h(LineChart<Row[]>, {
+      data: rows(() => 0.5),
+      hit: false,
+      width: 200,
+      height: 100,
+      ...look,
+      children: marked,
+    }),
   );
   point(line.el, 103, 52);
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
 });
 
-test('a LineChart and a ComboChart with hit give children the row of their line under the pointer', () => {
-  for (const chart of [
-    h(LineChart<Row[]>, {
-      data: rows(() => 0.5),
-      hit: true,
-      width: 200,
-      height: 100,
-      ...look,
-      children: marked,
-    }),
-    h(ComboChart<Row[]>, {
-      data: rows(() => 0.5),
-      x: 'x',
-      lines: 'a',
-      hit: true,
-      width: 200,
-      height: 100,
-      ...look,
-      children: marked,
-    }),
-  ]) {
-    const { el } = mount(chart);
-    point(el, 103, 52);
-    expect(el.querySelector('u')!.textContent).toBe('[103,52,true]');
+test('a LineChart and a ComboChart give children the row of their line under the pointer, unless hit is false', () => {
+  const props = { data: rows(() => 0.5), width: 200, height: 100, ...look, children: marked };
+  const line = (hit?: boolean) => h(LineChart<Row[]>, { ...props, hit });
+  const combo = (hit?: boolean) => h(ComboChart<Row[]>, { ...props, x: 'x', lines: 'a', hit });
+  for (const chart of [line, combo]) {
+    const r = mount(chart());
+    const told = () => (point(r.el, 103, 52), r.el.querySelector('u')!.textContent);
+    expect(told()).toBe('[103,52,true]');
+    r.rerender(chart(false));
+    expect(told()).toBe('[103,52,false]');
+    r.rerender(chart());
+    expect(told()).toBe('[103,52,true]');
   }
 });
 

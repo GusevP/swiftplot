@@ -232,17 +232,22 @@ test('a dashed line and one dashed from an x are made and updated without a canv
   expect(seen).toEqual([]);
 });
 
-test('a line with nearestOnLine is made, updated and pointed at without a canvas or layout', () => {
+test('a line with nearestOnLine, and a lineChart, are made, updated and pointed at without a canvas or layout', () => {
   const seen = errors();
   const el = host();
   const onHover = vi.fn();
   const marks = (n: number) => [line({ x: [0, 1, n], y: [0, 1, n], color: 'red', hit: nearestOnLine })];
   const c = plot(el, { ...SIZE, marks: marks(2), use: [onHoverOf(onHover)] });
   c.update({ marks: marks(3) });
-  el.firstElementChild!.dispatchEvent(
-    new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
-  );
+  const easyEl = host();
+  const easy = lineChart(easyEl, { ...SIZE, data: ramp(5), x: 'x', y: 'a', onHover });
+  easy.update({ data: ramp(6) });
+  for (const root of [el, easyEl])
+    root.firstElementChild!.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
+    );
   c.destroy();
+  easy.destroy();
   expect(seen).toEqual([]);
 });
 

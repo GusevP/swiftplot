@@ -214,7 +214,7 @@ export const pointers = (to: Slot<PointerReport>) => (chart: Internals) => {
 /**
  * Calls `cb` as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
  * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
- * that answers no pointer, such as a line without `hit`, gives a null hit. Nothing is called twice for the same
+ * that answers no pointer, such as a `line()` without `hit`, gives a null hit. Nothing is called twice for the same
  * pointer and hit; it is called after onLayout and onPointerChange.
  */
 export const onHover = (cb: HoverReport): Feature => hovers(() => cb);

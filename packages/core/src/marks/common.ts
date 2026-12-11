@@ -147,7 +147,8 @@ export type Curve = 'linear' | 'step' | Smooth;
 export type Smooth = {
   /**
    * A curve on from the path's current point through n points, forwards or backwards: one `bezierCurveTo` per
-   * pair of neighbouring points, which is how `nearestOnLine` tells the points apart.
+   * pair of neighbouring points, which is how `nearestOnLine` tells the points apart. That looks two pixel columns
+   * of points past its reach on each side, so a piece that runs further from its own two points answers only near them.
    */
   trace(
     path: Pick<Path2D, 'bezierCurveTo'>,

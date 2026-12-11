@@ -813,7 +813,7 @@ export function xy(
         Array.isArray(d) && d.every(n => typeof n === 'number') ? [true, String(d)] : [false, d],
       ),
       dashFrom,
-      lined && p.hit,
+      lined && p.hit !== false,
       lined && p.lineWidth,
       capping && p.maxBarWidth,
       hoverColor,
@@ -923,7 +923,7 @@ export function xy(
                   fill,
                   dash:
                     dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
-                  hit: p.hit ? nearestOnLine : undefined,
+                  hit: p.hit === false ? undefined : nearestOnLine,
                   alpha: fade(i),
                   width: p.lineWidth,
                   ...(p.lineWidth === 0 && { stroke: 'transparent' }),

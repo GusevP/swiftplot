@@ -384,7 +384,7 @@ type Compare = {
   compare?: { days: number; label?: string };
 };
 type LineHit = {
-  /** Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. @default false */
+  /** The pointer picks a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. `false` leaves the lines answering nothing. @default true */
   hit?: boolean;
 };
 export type ErrorBars<F> = {

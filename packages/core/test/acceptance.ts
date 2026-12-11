@@ -31,7 +31,8 @@ export const SPECIMENS = [
   ['line', "curve: 'smooth'", { ...lines, curve: 'smooth' }, lines],
   ['line', 'dash', { ...lines, dash: [6, 6] }, lines],
   ['line', 'dashFrom', { ...lines, dash: [6, 6], dashFrom: 4 }, { ...lines, dash: [6, 6] }],
-  ['line', 'hit: true', { ...lines, hit: true }, lines],
+  ['line', 'hit: true', { ...lines, hit: true }, { ...lines, hit: false }],
+  ['line', 'hit: false', { ...lines, hit: false }, lines],
   ['line', 'fill: true', { ...lines, fill: true }, lines],
   [
     'line',

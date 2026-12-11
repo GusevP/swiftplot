@@ -2243,7 +2243,7 @@ test('a slot renders inside the overlay of a Plot, reaches injections, and follo
   expect(r.el.querySelector('b')).toBe(marker);
 });
 
-test('a hovered dot shows the slot tooltip at its anchor until the pointer leaves; a line hovers with no hit', async () => {
+test('a hovered dot shows the slot tooltip at its anchor until the pointer leaves; a line with hit false hovers with none', async () => {
   const data = rows(() => 0.5);
   const inPlot = slotted(
     Plot,
@@ -2266,16 +2266,16 @@ test('a hovered dot shows the slot tooltip at its anchor until the pointer leave
   }
   const line = slotted(
     LineChart,
-    () => ({ data, ...size, ...look }),
+    () => ({ data, ...size, ...look, hit: false }),
     () => ({ default: marked }),
   );
   await point(line.el, 103, 52);
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
 });
 
-test('a LineChart and a ComboChart given hit give the slot the row of their line under the pointer', async () => {
+test('a LineChart and a ComboChart give the slot the row of their line under the pointer, unless hit is false', async () => {
   const data = rows(() => 0.5);
-  const hit = ref(false);
+  const hit = ref<boolean | undefined>(false);
   const charts = [
     slotted(
       LineChart,
@@ -2293,12 +2293,20 @@ test('a LineChart and a ComboChart given hit give the slot the row of their line
     await point(el, 103, 52);
     expect(el.querySelector('u')!.textContent).toBe('[103,52,false]');
   }
-  hit.value = true;
+  hit.value = undefined;
   await nextTick();
   for (const { el } of charts) {
     await point(el, 104, 52);
     expect(el.querySelector('u')!.textContent).toBe('[104,52,true]');
   }
+  const bare = slotted(
+    LineChart,
+    () => ({ data, ...size, ...look }),
+    () => ({ default: marked }),
+  );
+  await nextTick();
+  await point(bare.el, 103, 52);
+  expect(bare.el.querySelector('u')!.textContent).toBe('[103,52,true]');
 });
 
 test('a hit given to the slot names its row in data, counted with a row the chart drops', async () => {

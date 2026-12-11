@@ -22768,6 +22768,65 @@ test('a long sparse smooth line answers on its curve between any two points and 
   }
 });
 
+test.each(
+  [1, 2].flatMap(dpr =>
+    (['linear', 'step'] as const).flatMap(
+      (curve): [number, 'linear' | 'step', [number, number], number][] => [
+        [dpr, curve, [0, 10], 121],
+        [dpr, curve, [10, 0], 79],
+      ],
+    ),
+  ),
+)(
+  'at dpr %i a %s line on x %o with three segments in one column answers the first from the edge of its reach',
+  (dpr, curve, domain, px) => {
+    vi.stubGlobal('devicePixelRatio', dpr);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const { chart } = internalsOf({
+      x: { domain, label: '' },
+      marks: [
+        line({
+          x: [5, 5, 5, 5, 5, 5, 5, 5],
+          y: [0.8, 0.7, NaN, 0.3, 0.2, NaN, 0.1, 0.05],
+          curve,
+          width: 2,
+          color: RED,
+          hit: nearestOnLine,
+        }),
+      ],
+    });
+    expect(chart.hit(px, 50, 20)).toMatchObject({ x: 5, distance: 20 });
+    expect(chart.hit(px, 50, 20)!.y).toBeGreaterThan(0.6);
+    expect(chart.hit(px, 50, 19)).toBeNull();
+  },
+);
+
+test('a curve piece that ends where it starts answers along its loop, and one that goes nowhere does not', () => {
+  // Three rows at (50, 100), (100, 100) and (200, 100): the piece to the second comes back to the first.
+  const looping: Smooth = {
+    trace(path, xs, ys) {
+      const [x, y] = [xs[0]!, ys[0]!];
+      path.bezierCurveTo(x - 80, y - 80, x + 80, y - 80, x, y);
+      path.bezierCurveTo(x, y, xs[2]!, ys[2]!, xs[2]!, ys[2]!);
+    },
+    sample: (_, y, a) => y[a]!,
+  };
+  const { chart: looped } = internalsOf({
+    marks: [line({ x: [2.5, 5, 10], y: [0.5, 0.5, 0.5], curve: looping, color: RED, hit: nearestOnLine })],
+  });
+  expect(looped.hit(50, 40, 5)).toMatchObject({ row: 0, x: 2.5, distance: 0 });
+  const still: Smooth = {
+    trace(path, xs, ys, n) {
+      for (let k = 1; k < n; k++) path.bezierCurveTo(xs[0]!, ys[0]!, xs[0]!, ys[0]!, xs[0]!, ys[0]!);
+    },
+    sample: (_, y, a) => y[a]!,
+  };
+  const { chart } = internalsOf({
+    marks: [line({ x: [5, 10], y: [0.5, 0.5], curve: still, color: RED, hit: nearestOnLine })],
+  });
+  expect(chart.hit(100, 100, 20)).toBeNull();
+});
+
 test('a lone point between gaps draws nothing and answers nothing', () => {
   const { chart } = internalsOf({
     marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: nearestOnLine })],

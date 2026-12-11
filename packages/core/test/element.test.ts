@@ -1250,6 +1250,26 @@ const scatterAt = () => {
   return [el, ...dot!] as const;
 };
 
+test('a line in the element reports the row under the pointer, and none while its spec says hit: false', () => {
+  define({ line: lineChart });
+  const el = element(false);
+  document.body.prepend(el);
+  const onHover = vi.fn();
+  let at: [number, number] | undefined;
+  const given = (props: object): Spec => ({
+    chart: 'line',
+    props: { ...dotted().props, onHover, ...props },
+  });
+  el.spec = given({ onLayout: (l: Layout) => (at = [l.xPx!(1), l.yPx!(3)]) });
+  for (const props of [{}, { hit: false }, {}, { hit: true }]) {
+    el.spec = given(props);
+    sendUnder(el, 'pointermove', ...at!);
+    expect(onHover.mock.lastCall![0].hit?.row, JSON.stringify(props)).toBe(
+      'hit' in props && !props.hit ? undefined : 1,
+    );
+  }
+});
+
 test('onClick given and taken away sets the cursor under a resting pointer at once, each time', () => {
   const [el, x, y] = scatterAt();
   sendUnder(el, 'pointermove', x, y);
