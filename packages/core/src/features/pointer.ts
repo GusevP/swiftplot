@@ -25,8 +25,9 @@ export function pick(
 ): (Hit & { mark: Mark }) | null {
   const r = Math.min(reach, NEAREST_PX);
   const point = (h: (Hit & { mark: Mark }) | null) =>
-    h && h.distance < r && h.mark.type !== 'bar' ? h : null;
-  // A filled shape the pointer is inside reports r, and chart.hit gives a line only where nothing else answers.
+    h && h.mark.type !== 'bar' && (h.distance < r || h.mark.type === 'line') ? h : null;
+  // A filled shape the pointer is inside reports r, as a line on the boundary can; chart.hit gives a line only where
+  // nothing else answers.
   const near = chart.hit(px, py, r, 'bar');
   const shape = point(near) ? null : near;
   const first = point(near) ?? (shape && point(chart.hit(px, py, r, shape.mark.type)));
@@ -35,9 +36,13 @@ export function pick(
   const under = bars ? chart.hit(px, py, 0) : null;
   if (under?.mark.type === 'bar') return under;
   if (shape || !(bars || reach > r)) return shape;
-  // Nothing is under the pointer here, so the nearest other mark is beaten only by a line nearer than it.
   const other = chart.hit(px, py, reach, 'line');
-  return (reach > r ? chart.hit(px, py, other?.distance ?? reach) : null) ?? other;
+  if (!(reach > r)) return other;
+  if (!other) return chart.hit(px, py, reach);
+  // Nothing is under the pointer, so only a line strictly nearer beats other: asked just below its distance, as a mark
+  // may answer at max itself (radar does) and chart.hit prefers it to any line.
+  const line = chart.hit(px, py, other.distance * (1 - Number.EPSILON));
+  return line?.mark.type === 'line' && line.distance < other.distance ? line : other;
 }
 
 /** Where a point of the page is on the chart in CSS pixels, and whether it is inside the plot rectangle. */

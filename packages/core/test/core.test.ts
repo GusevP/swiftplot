@@ -18446,6 +18446,38 @@ test('at a reach of Infinity outside every shape the nearer of a line and a bar 
   expect(pick(chart, 120, 150)).toBeNull();
 });
 
+test('inside a bar a line answers at 19 and 20 px from its drawn edge and the bar at 21, at a reach of 20 and of Infinity', () => {
+  const { chart } = internalsOf({
+    // The bar spans 0 to 200 across and 100 to 200 down; the line's stroke 149 to 151.
+    marks: [
+      bar({ x1: [0], x2: [10], y1: [0], y2: [0.5], color: RED }),
+      line({ x: [0, 10], y: [0.25, 0.25], width: 2, color: BLUE, hit: nearestOnLine }),
+    ],
+  });
+  for (const reach of [20, Infinity]) {
+    const at = (py: number) => pick(chart, 100, py, reach);
+    expect(at(170)).toMatchObject({ mark: { type: 'line' }, distance: 19 });
+    expect(at(171)).toMatchObject({ mark: { type: 'line' }, distance: 20 });
+    expect(at(172)).toMatchObject({ mark: { type: 'bar' }, distance: 0 });
+  }
+});
+
+test('at a reach of Infinity outside every shape a line beats a farther radar corner, which answers at its own distance', () => {
+  const { chart } = internalsOf({
+    // A corner of the radar is at (178, 100); the line runs at 150.
+    marks: [
+      ...radar({ axes: ['a', 'b', 'c', 'd'], max: 1, series: [{ values: [1, 1, 1, 1], color: RED }] }),
+      line({ x: [0, 10], y: [0.25, 0.25], width: 0, color: BLUE, hit: nearestOnLine }),
+    ],
+  });
+  expect(pick(chart, 194, 125, Infinity)).toMatchObject({ mark: { type: 'line' }, distance: 25 });
+  expect(chart.hit(194, 125, Infinity)).toMatchObject({ mark: { type: 'radar' } });
+  // 25 px from both: the tie goes to the corner, found first.
+  expect(pick(chart, 178, 125, Infinity)).toMatchObject({ mark: { type: 'radar' }, distance: 25 });
+  expect(pick(chart, 178, 75, Infinity)).toMatchObject({ mark: { type: 'radar' }, distance: 25 });
+  expect(pick(chart, 178, 125)).toBeNull();
+});
+
 test('a tick of negative size answers as one of that size, and a fractional width from its drawn edge', () => {
   const was = window.devicePixelRatio;
   Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
