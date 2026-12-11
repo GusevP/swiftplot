@@ -18577,6 +18577,54 @@ test.each([false, true])(
   },
 );
 
+test.each([false, true])(
+  'inside both a box and a candlestick a line 3 px away answers in the tooltip, onHover and onClick (a bar elsewhere: %s)',
+  withBar => {
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onClick = vi.fn();
+    const el = host();
+    plot(el, {
+      ...frame,
+      width: 200,
+      height: 200,
+      // The box and the candle span 60 to 140 across and 60 to 140 down; the line runs at 110, the bar far left.
+      marks: [
+        ...(withBar ? [bar({ x1: [0], x2: [0.5], y1: [0], y2: [0.1], color: RED, label: 'bar' })] : []),
+        line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, label: 'line', hit: nearestOnLine }),
+        box({
+          x: [5],
+          min: [0.1],
+          q1: [0.3],
+          median: [0.5],
+          q3: [0.7],
+          max: [0.9],
+          width: 4,
+          color: RED,
+          label: 'box',
+        }),
+        candlestick({
+          x: [5],
+          open: [0.3],
+          high: [0.9],
+          low: [0.1],
+          close: [0.7],
+          width: 4,
+          color: RED,
+          label: 'candle',
+        }),
+      ],
+      use: [tooltip({ mode: 'nearest', text: label => label }), onHoverOf(onHover), onClickOf(onClick)],
+    });
+    const tip = hover(el, 100, 113).innerText;
+    expect(['line', 'box', 'candle'].filter(l => tip.includes(l))).toEqual(['line']);
+    expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('line');
+    click(el, 100, 113);
+    expect(onClick.mock.lastCall![0]?.mark.label).toBe('line');
+    hover(el, 100, 135);
+    expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('candle');
+  },
+);
+
 test('error bars answer within 4 px of a stem or cap and not at 6, at a reach of 0 only on the stroke, upright and level', () => {
   const { chart } = internalsOf({
     marks: [

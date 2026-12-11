@@ -20,6 +20,8 @@ export type HoverFocusOptions = {
 
 const FOCUS_PX = 30;
 
+const isStem = (type: string) => type === 'errorBars';
+
 type Bar = { mark: Mark; row: number };
 
 /** The group to light in mode 'x', or null for none, and the bar of it that takes a colour. */
@@ -28,7 +30,7 @@ function groupAt(chart: Internals, { px, py, key, samples }: Along): [group: str
     row !== undefined && recolours(mark) ? { mark, row } : undefined;
   if (key) return [key.mark.group ?? null, key.hit ? barOf(key.hit) : undefined];
   if (py === undefined) return [null];
-  const under = () => chart.hit(px, py, 0, 'errorBars');
+  const under = () => chart.hit(px, py, 0, isStem);
   const hit = chart.marks().some(recolours) ? under() : undefined;
   const bar = hit ? barOf(hit) : undefined;
   // A line within reach of the pointer is focused before the filled mark the pointer is in, and of
@@ -81,8 +83,7 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
             show({ px, py, hit }, quiet) {
               if (quiet) return;
               // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
-              const { mark, row } =
-                (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, 'errorBars')) || hit;
+              const { mark, row } = (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, isStem)) || hit;
               const at = row === undefined ? undefined : { mark, row };
               light(() => chart.focus(mark.group ?? null, at), at);
             },

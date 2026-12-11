@@ -113,7 +113,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            | 33.5 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       | 69.2 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 91.2 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 165.3 before gzip                | 67.5 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 165.4 before gzip                | 67.5 |
 | cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 239.9 before gzip | 96.3 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 239.9 before gzip                        | 96.3 |
 

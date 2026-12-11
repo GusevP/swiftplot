@@ -1183,7 +1183,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         for (const top of [true, false]) {
           for (let i = list.length - 1; i >= 0; i--) {
             const [mark, p] = list[i]!;
-            if (isLit(mark, lit) !== top || mark.type === without) continue;
+            if (isLit(mark, lit) !== top || without?.(mark.type)) continue;
             if (mark.type === 'line') {
               const near: number = line?.distance ?? Infinity;
               const h = p.hit?.(px, py, Math.min(near, max));

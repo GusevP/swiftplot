@@ -14,8 +14,7 @@ export const settle = (chart: Internals) =>
 
 /**
  * What answers the pointer at (px, py) within reach: a dot, line, tick or error bar within min(reach, 20) px, then the
- * shape the pointer is inside, then the nearest bar's edge or anything else within reach. ponytail: `without` leaves
- * out one type, so where filled shapes of two types lie under the pointer one still hides a line; a filter costs plot-line 1 B.
+ * shape the pointer is inside, then the nearest bar's edge or anything else within reach.
  */
 export function pick(
   chart: Internals,
@@ -28,15 +27,15 @@ export function pick(
     h && h.mark.type !== 'bar' && (h.distance < r || h.mark.type === 'line') ? h : null;
   // A filled shape the pointer is inside reports r, as a line on the boundary can; chart.hit gives a line only where
   // nothing else answers.
-  const near = chart.hit(px, py, r, 'bar');
+  const near = chart.hit(px, py, r, t => t === 'bar');
   const shape = point(near) ? null : near;
-  const first = point(near) ?? (shape && point(chart.hit(px, py, r, shape.mark.type)));
+  const first = point(near) ?? (shape && chart.hit(px, py, r, t => t !== 'line'));
   if (first) return first;
   const bars = chart.marks().some(k => k.type === 'bar');
   const under = bars ? chart.hit(px, py, 0) : null;
   if (under?.mark.type === 'bar') return under;
   if (shape || !(bars || reach > r)) return shape;
-  const other = chart.hit(px, py, reach, 'line');
+  const other = chart.hit(px, py, reach, t => t === 'line');
   if (!(reach > r)) return other;
   if (!other) return chart.hit(px, py, reach);
   // Nothing is under the pointer, so only a line strictly nearer beats other: asked just below its distance, as a mark
