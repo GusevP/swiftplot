@@ -252,13 +252,13 @@ Error bars answer within 4 px of their stem or caps, ahead of the bar or dot the
 
 How far the pointer reaches is `reach`, in CSS pixels, 20 by default: a prop of every chart from data, `mount()` and
 the components, handed to the tooltip, the focus, `onHover` and `onClick`, and an option of `tooltip()`,
-`hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })`, whose own value wins. A dot is measured to its
-centre, a bar and a tick to their drawn edge, 0 inside, and a line to its stroke; an error bar keeps its 4 px at any
+`hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })`, whose own value wins. A dot and a radar's corner
+are measured to their centre, a bar and a tick to their drawn edge, 0 inside, and a line to its stroke; an error bar keeps its 4 px at any
 reach. `reach: 0` answers only on contact, and `Infinity` anywhere in the plot and nothing outside it, where any
 other reach goes no further than 20 px. A tooltip that reads by x shows nothing where the x it reads is farther than `reach` from the pointer's.
 Dots, lines, bars, ticks and a radar's corners follow `reach`; the filled shapes of the charts of one mark (pie,
 funnel, radial bars, sankey, treemap, sunburst, heatmap, box plot and candlestick) answer inside themselves, whatever
-the reach.
+the reach. An area answers nothing itself: `areaChart`'s tooltip reads by x.
 A bar answers from up to 20 px outside its box by default, where 0.14 answered only inside it: `reach: 0` gives that
 back, and also takes the 20 px from dots and lines. [How far the pointer reaches](/examples/line-hit) has a slider for it.
 

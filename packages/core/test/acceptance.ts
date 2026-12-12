@@ -6,8 +6,10 @@ import {
   boxPlotChart,
   candlestickChart,
   comboChart,
+  heatmapChart,
   histogramChart,
   lineChart,
+  radarChart,
   scatterChart,
 } from '../src/charts/index.js';
 import { named } from '../src/sync.js';
@@ -155,6 +157,21 @@ const BASES = {
     low: 'l',
     close: 'c',
   },
+  heatmap: {
+    ...shown,
+    data: ['p', 'q', 'r'].flatMap((d, i) => ['u', 'w'].map((h, j) => ({ d, h, v: i + j }))),
+    x: 'd',
+    y: 'h',
+    value: 'v',
+    // answers() points off the plot last, as on every other kind, so the link is clear for the specimens after it.
+    margin: { left: 40 },
+  },
+  radar: {
+    ...shown,
+    data: ['p', 'q', 'r'].map((f, i) => ({ f, a: [10, 4, 6][i], b: [5, 8, 5][i] })),
+    x: 'f',
+    y: ['a', 'b'],
+  },
 } as const;
 /** A reach each kind whose marks follow one shows at the places answers() points to. */
 const REACHES = [
@@ -163,16 +180,14 @@ const REACHES = [
   ['scatter', 0],
   ['combo', 0],
   ['histogram', 40, { data: [0, 1, 1, 2, 5, 7] }],
+  ['radar', 0],
 ] as const;
 /** sync and a focused list on each kind the schema gives them, and reach on each whose marks follow it, beside the same chart without. */
 export const SPECIMENS_15: readonly Specimen[] = [
-  ...Object.entries(BASES).map(([kind, p]): Specimen => [
-    kind as keyof typeof CHARTS,
-    `${kind} sync`,
-    { ...p, sync: SPECIMEN_SYNC },
-    p,
-  ]),
-  ...(['line', 'area', 'bar', 'scatter', 'combo'] as const).map((kind): Specimen => [
+  ...Object.entries(BASES).flatMap(([kind, p]): Specimen[] =>
+    kind === 'radar' ? [] : [[kind as keyof typeof CHARTS, `${kind} sync`, { ...p, sync: SPECIMEN_SYNC }, p]],
+  ),
+  ...(['line', 'area', 'bar', 'scatter', 'combo', 'radar'] as const).map((kind): Specimen => [
     kind,
     `${kind} focused`,
     { ...BASES[kind], focused: ['a'] },
@@ -195,6 +210,8 @@ export const CHARTS = {
   histogram: histogramChart,
   boxPlot: boxPlotChart,
   candlestick: candlestickChart,
+  heatmap: heatmapChart,
+  radar: radarChart,
 } as const;
 
 /** A specimen's options for plot() and mount(), whose own crosshair a spec without one does not turn off. */

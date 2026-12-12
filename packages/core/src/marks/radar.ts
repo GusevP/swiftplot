@@ -33,6 +33,7 @@ export type RadarOptions = {
   fill?: number;
 };
 
+const DOT = 2;
 const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0);
 
 export function radar(o: RadarOptions): Mark[] {
@@ -164,7 +165,7 @@ export function radar(o: RadarOptions): Mark[] {
         const corners = new Path();
         for (const i of spokes) {
           corners.moveTo(...at(i));
-          corners.arc(...at(i), 2 * dpr, 0, TURN);
+          corners.arc(...at(i), DOT * dpr, 0, TURN);
         }
         return {
           paint(k) {
@@ -177,9 +178,9 @@ export function radar(o: RadarOptions): Mark[] {
             ctx.stroke(shape);
             ctx.fill(corners);
           },
-          // The nearest corner within reach, as a row: the spoke it is on.
+          // The nearest corner within reach or under the pointer, as a row: the spoke it is on.
           hit(px, py, max) {
-            let [row, near] = [-1, max];
+            let [row, near] = [-1, Math.max(max, DOT)];
             for (let i = 0; i < n && r; i++) {
               const [x, y] = at(i);
               const d = Math.hypot(px - x / dpr, py - y / dpr);

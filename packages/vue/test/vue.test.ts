@@ -55,6 +55,7 @@ import {
   LineChart,
   PieChart,
   Plot,
+  RadarChart,
   SankeyChart,
   ScatterChart,
   place,
@@ -3620,6 +3621,8 @@ const SPECIMEN_COMPONENTS = {
   histogram: HistogramChart,
   boxPlot: BoxPlotChart,
   candlestick: CandlestickChart,
+  heatmap: HeatmapChart,
+  radar: RadarChart,
 } as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>

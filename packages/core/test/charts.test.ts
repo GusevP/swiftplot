@@ -22389,33 +22389,60 @@ test('acceptance: sync of one key links each pair of a time, a linear and a band
 
 /** The easy kinds whose marks follow reach: dots, lines, bars, ticks and a radar's corners. */
 const REACHED = ['lineChart', 'barChart', 'scatterChart', 'comboChart', 'histogramChart', 'radarChart'];
+/** Cells at p u, p w and r u: none at r w. */
+const HOLED = {
+  data: [
+    ['p', 'u'],
+    ['p', 'w'],
+    ['r', 'u'],
+  ].map(([d, h], v) => ({ d, h, v })),
+};
 
 test.each(HOVER_KINDS)(
-  'acceptance: %s answers anywhere in the plot at reach Infinity and only on a mark at 0 where its marks follow reach, else inside a shape alone at either',
-  (name, chart, given) => {
-    const answering = (reach?: number) => {
+  'acceptance: %s answers anywhere in the plot at reach Infinity and only on a mark at 0 where its marks follow reach, else inside a shape alone at either, and an area nowhere',
+  (name, chart, kind) => {
+    const given = name === 'heatmapChart' ? { ...kind, ...HOLED } : kind;
+    const said = (hit: Hover['hit']) => hit && `${hit.mark.label} ${hit.row}`;
+    const answering = (reach?: number, probes: (readonly [number, number])[] = []) => {
       const onHover = vi.fn<(h: Hover | null) => void>();
       let layout!: Layout;
       const el = host();
       chart(el, { ...KEPT, ...given, reach, onHover, onLayout: (l: Layout) => (layout = l) });
+      const last = () => onHover.mock.lastCall![0]?.hit ?? null;
       const { left, right, top, bottom } = layout.margin;
       const spots = new Map<string, Hover['hit']>();
       for (let x = left + 2; x < layout.width - right - 1; x += 6)
         for (let y = top + 2; y < layout.height - bottom - 1; y += 6) {
           hover(el, x, y);
-          spots.set(`${x},${y}`, onHover.mock.lastCall![0]?.hit ?? null);
+          spots.set(`${x},${y}`, last());
         }
+      const probed = probes.map(([x, y]) => (hover(el, x, y), said(last())));
       hover(el, left / 2, (top + layout.height - bottom) / 2);
-      return { spots, outside: onHover.mock.lastCall![0]?.hit ?? null, left };
+      return { spots, probed, outside: last(), left };
     };
     const where = (spots: Map<string, Hover['hit']>) =>
       [...spots].flatMap(([at, hit]) => (hit ? [`${at} ${hit.mark.label} ${hit.row}`] : []));
-    const [far, none, plain] = [Infinity, 0, undefined].map(answering) as [
-      ReturnType<typeof answering>,
-      ReturnType<typeof answering>,
-      ReturnType<typeof answering>,
-    ];
-    if (!REACHED.includes(name)) {
+    const plain = answering();
+    const hits = [...plain.spots].flatMap(([at, hit]) => (hit ? [[at, hit] as const] : []));
+    const reached = REACHED.includes(name);
+    // On each mark that answers by default: at its anchor, 1 px below the middle of a bar's top; and in a heatmap's gap.
+    const known = new Map<string, string | null>();
+    for (const [, hit] of hits)
+      known.set(`${hit.px},${hit.py + (hit.mark.type === 'bar' ? 1 : 0)}`, said(hit));
+    if (name === 'heatmapChart') {
+      const [xs, ys] = [new Set(hits.map(([, h]) => h.px)), new Set(hits.map(([, h]) => h.py))];
+      const gaps = [...xs].flatMap(x => [...ys].flatMap(y => (known.has(`${x},${y}`) ? [] : [`${x},${y}`])));
+      expect(gaps).toHaveLength(1);
+      known.set(gaps[0]!, null);
+    }
+    if (name === 'areaChart') expect(hits).toEqual([]);
+    else expect([...known.values()].filter(Boolean)).not.toHaveLength(0);
+    const probes = [...known.keys()].map(at => at.split(',').map(Number) as [number, number]);
+    const [far, none] = [Infinity, 0].map(reach => answering(reach, probes)) as [typeof plain, typeof plain];
+    expect(none.probed).toEqual([...known.values()]);
+    expect(far.probed).toEqual([...known.values()]);
+    if (!reached) {
+      if (name !== 'treemapChart' && name !== 'areaChart') expect(hits.length).toBeLessThan(plain.spots.size);
       expect(where(far.spots)).toEqual(where(plain.spots));
       expect(where(none.spots)).toEqual(where(plain.spots));
       return;
@@ -22428,19 +22455,18 @@ test.each(HOVER_KINDS)(
     expect(touched.length).toBeLessThan(hitAt(plain.spots).length);
     expect(hitAt(plain.spots)).toEqual(expect.arrayContaining(touched));
     for (const hit of none.spots.values())
-      if (hit) expect(hit.distance).toBeLessThanOrEqual(hit.mark.type === 'dots' ? 4 : 0);
+      if (hit) expect(hit.distance).toBeLessThanOrEqual({ dots: 4, radar: 2 }[hit.mark.type as string] ?? 0);
   },
 );
 
-test('acceptance: the specimens of 0.15 give sync and a focused list to each kind of CHARTS the schema gives them, and reach to each whose marks follow it; every other kind refuses sync and focused', () => {
+test('acceptance: the specimens of 0.15 give sync and a focused list to each kind the schema gives them, and reach to each whose marks follow it; every other kind refuses sync and focused', () => {
   const given = (option: string) =>
     SPECIMENS_15.filter(([, name]) => name.endsWith(` ${option}`))
       .map(([kind]) => kind)
       .sort();
-  const ours = (kinds: string[]) => kinds.filter(kind => kind in CHARTS).sort();
-  expect(given('sync')).toEqual(ours(takers('sync')));
-  expect(given('focused')).toEqual(ours(takers('focused')));
-  expect(given('reach')).toEqual(ours(REACHED.map(name => name.replace(/Chart$/, ''))));
+  expect(given('sync')).toEqual(takers('sync').sort());
+  expect(given('focused')).toEqual(takers('focused').sort());
+  expect(given('reach')).toEqual(REACHED.map(name => name.replace(/Chart$/, '')).sort());
   for (const [kind, name, props] of SPECIMENS_15.filter(([, name]) => name.endsWith(' sync'))) {
     const { seen } = answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...props, ...calls }));
     expect(seen.sent.filter(Boolean), name).not.toHaveLength(0);
