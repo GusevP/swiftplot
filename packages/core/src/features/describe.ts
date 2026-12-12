@@ -91,13 +91,15 @@ export function lineOf(
   s: number | Sample | undefined,
   row?: number,
   paired?: (group: string) => number | undefined,
+  between = false,
 ): Line {
   const value = reading(chart, k, s);
   const label = k.label!;
   const on = chart.yAxis(k);
+  // Between rows each edge is interpolated, which adds a few roundings to the one of the edges themselves.
   const size =
     typeof s === 'object' && s.band
-      ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2)))
+      ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2))) * (between ? 8 : 1)
       : undefined;
   return {
     label,
@@ -128,8 +130,10 @@ export function atX(
     const s = samples.get(k);
     if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
     if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
-    else if (!k.atRows) rows.push(lineOf(chart, t, k, s));
-    else {
+    else if (!k.atRows) {
+      const xs = xsOf(k);
+      rows.push(lineOf(chart, t, k, s, undefined, undefined, xs[upTo(xs, x) - 1] !== x));
+    } else {
       const xs = xsOf(k);
       const i = upTo(xs, x) - 1;
       const v = xs[i] === x ? sampleOf(k, i) : undefined;

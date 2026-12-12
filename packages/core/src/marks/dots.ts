@@ -76,7 +76,7 @@ export function dots(o: DotsOptions): Mark {
   let usable = 0;
   for (let i = 0; i < n; i++) {
     const size = r[i]!;
-    widest = Math.max(widest, size);
+    if (size > widest) widest = size;
     if (size > usable && size < Infinity) usable = size;
   }
   const rim = (o.ring ?? 0) / 2 / near;
@@ -146,7 +146,8 @@ export function dots(o: DotsOptions): Mark {
       for (let i = 0; i < n; i++) {
         data[3 * i] = x[i]! - x0;
         data[3 * i + 1] = y[i]! - y0;
-        data[3 * i + 2] = Math.max(0, r[i]!);
+        const size = r[i]!;
+        data[3 * i + 2] = size > 0 && size < Infinity ? size : 0;
       }
       buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -208,7 +209,7 @@ export function dots(o: DotsOptions): Mark {
       if (reached?.[0] === ends) return reached[1];
       const at = (v: number, { lo, hi }: Resolved) => (v - lo) / (hi - lo || 1);
       // No dot edges() keeps reaches further, so a dot whose place alone puts it under both lines is passed over unread.
-      // Not the overhang: one radius that is NaN or infinite makes it NaN or infinite, and every dot would be read.
+      // Not the overhang: one infinite radius makes it infinite, and every dot would be read.
       const most = usable + rim >= 0 ? usable + rim : Infinity;
       // Each axis keeps the dots past a line half as far as asked, a superset of what any line above it keeps: a pan
       // that moves a margin by less than half reuses them, and the solver the hulls it built from them.

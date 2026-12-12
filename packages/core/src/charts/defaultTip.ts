@@ -104,7 +104,7 @@ const totalOf = (k: Mark, row: number) => {
   return made[row]!;
 };
 /** A sum without the error that adding up fractions leaves. */
-const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(v < 1e12 ? 12 : 15));
+const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(v < 1e12 ? 13 : 15));
 
 /** The shortest number within `error` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits. */
 const shortest = (v: number, error: number, digits: number) => {

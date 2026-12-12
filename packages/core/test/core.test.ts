@@ -1381,8 +1381,7 @@ test('a destroyed chart does not repaint when destroy() loses its WebGL context'
 });
 
 /** A WebGL dots mark whose layer is made by `wrap` from the usual one, and whose GPU prepare rejects a lost context. */
-function wrapped(wrap: (layer: GlLayer) => GlLayer): Mark {
-  const base = pile(30_000);
+function wrapped(wrap: (layer: GlLayer) => GlLayer, base = pile(30_000)): Mark {
   const gl = base.gl!;
   return {
     ...base,
@@ -1506,6 +1505,56 @@ test('WebGL dots with a missing first y still draw the later points', () => {
   [x[1], y[1]] = [5, 0.5];
   plot(el, { ...frame, marks: [dots({ x, y, r: new Float64Array(n).fill(3), color: RED })] });
   expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+});
+
+test.each([
+  ['on the canvas', 3],
+  ['on WebGL', 30_000],
+])(
+  'dots %s with a NaN radius draw the others, and with every radius NaN draw none and leave the clip',
+  (_, n) => {
+    const layer = n > 3 ? 1 : 0;
+    const el = host();
+    const [x, y, r] = [
+      new Float64Array(n).fill(2),
+      new Float64Array(n).fill(0.5),
+      new Float64Array(n).fill(NaN),
+    ];
+    [x[0], r[0]] = [5, 3];
+    plot(el, { ...frame, marks: [dots({ x, y, r, color: RED })] });
+    expect(el.querySelectorAll('canvas')[layer]!.style.display).toBe('');
+    expect(pixel(el, 50, 50, layer)).toEqual([255, 0, 0, 255]);
+    expect(pixel(el, 20, 50, layer)).not.toEqual([255, 0, 0, 255]);
+
+    const none = host();
+    const marks = [dots({ x, y, r: new Float64Array(n).fill(NaN), color: RED }), flat(0.5)];
+    const hidden = (domain: Span) => ({ domain, label: '', hidden: true });
+    plot(none, { width: 100, height: 100, compact: true, x: hidden([0, 10]), y: hidden([0, 1]), marks });
+    expect(pixel(none, 50, 50)).toEqual([255, 0, 0, 255]);
+  },
+);
+
+test('WebGL dots give the GPU no size for a radius that is NaN, infinite or negative', () => {
+  const n = 30_000;
+  const r = new Float64Array(n).fill(3);
+  r.set([NaN, Infinity, -1, 0]);
+  const sizes: number[][] = [];
+  const mark = wrapped(
+    layer => {
+      const send = layer.gl.bufferData.bind(layer.gl) as (...a: unknown[]) => void;
+      vi.spyOn(layer.gl, 'bufferData').mockImplementation((...a: unknown[]) => {
+        const data = a[1] as Float32Array;
+        sizes.push([2, 5, 8, 11, 14].map(i => data[i]!));
+        send(...a);
+      });
+      return layer;
+    },
+    dots({ x: new Float64Array(n).fill(5), y: new Float64Array(n).fill(0.5), r, color: RED }),
+  );
+  const el = host();
+  plot(el, { ...frame, marks: [mark] });
+  expect(sizes).toEqual([[0, 0, 0, 0, 3]]);
   expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
 });
 

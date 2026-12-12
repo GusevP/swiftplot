@@ -13027,6 +13027,35 @@ test('the default text of mount() reads a band without the error of taking one e
   expect(rows(own, [band(at(100.1), at(100.3))])).toEqual([`a: ${exact} own`]);
 });
 
+test("the default text of mount() reads a band's thickness between its rows without the error of sampling its edges", async () => {
+  const y: Axis = { domain: [0, 200], label: '' };
+  const read = async (y1: number[], y2: number[], curve?: typeof monotoneX) => {
+    const el = host();
+    const marks = [
+      line({ label: 'l', x: [0, 1, 2, 3, 4], y: [1, 1, 1, 1, 1], color: BLUE }),
+      swiftplot.area({ label: 'a', x: [0, 2, 4].slice(0, y1.length), y1, y2, curve, color: RED }),
+    ];
+    mount(el, framed({ animate: false, y, marks }));
+    hover(el, 20, 50);
+    const tip = tipRows(el)![2];
+    groupOf(el).focus();
+    await keys('{Home}', '{ArrowRight}');
+    return [tip, said(el).find(s => s.startsWith('a'))];
+  };
+  expect(await read([25.2, 123.6], [25.6, 124])).toEqual(['a: 0.4', 'a: 0.4']);
+  expect(await read([33.87, 13.27, 160.57], [34.27, 13.67, 160.97], monotoneX)).toEqual(['a: 0.4', 'a: 0.4']);
+  const big = 1e14;
+  const far: Axis = { domain: [big - 1, big + 1], label: '' };
+  const el = host();
+  const marks = [
+    line({ label: 'l', x: [0, 1, 2], y: [big, big, big], color: BLUE }),
+    swiftplot.area({ label: 'a', x: [0, 2], y1: [big, big], y2: [big + 2 ** -5, big + 2 ** -5], color: RED }),
+  ];
+  mount(el, framed({ animate: false, y: far, marks }));
+  hover(el, 40, 50);
+  expect(tipRows(el)![2]).toBe('a: 0.03');
+});
+
 const FAR = 1e14;
 const BANDS_READ: [string, y1: number, y2: number, text: string][] = [
   ['a fraction over a large baseline', FAR, FAR + 0.25, '0.25'],
@@ -13242,6 +13271,8 @@ test('the default text of mount() gives a total without the error of adding up, 
   expect(root(Array<number>(1000).fill(0.1))).toEqual(['root: 100']);
   expect(root([1234567890123, 1])).toEqual(['root: 1234567890124']);
   expect(root([1234567890123, 0.5])).toEqual(['root: 1234567890123.5']);
+  expect(root([10000000000.1, 2345678901.15])).toEqual(['root: 12345678901.25']);
+  expect(root([90000000000.1, 9999999999.85])).toEqual(['root: 99999999999.95']);
   expect(root([0, -1])).toEqual([]);
   const alone = swiftplot.sunburst({
     nodes: ['one'],
@@ -13251,6 +13282,17 @@ test('the default text of mount() gives a total without the error of adding up, 
     text: false,
   });
   expect(pointed(100, 50, { ...bare, marks: [alone] })).toEqual(['one: 1700000000.125']);
+  const flow = swiftplot.sankey({
+    nodes: ['A', 'B', 'C'],
+    source: [0, 0],
+    target: [1, 2],
+    value: [10000000000.1, 2345678901.15],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(5, 50, { x: undefined, y: undefined, frame: 'blank', marks: [flow] })).toEqual([
+    'A: 12345678901.25',
+  ]);
 });
 
 /** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
