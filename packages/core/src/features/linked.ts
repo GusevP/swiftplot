@@ -260,6 +260,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
  */
 export function relayed() {
   let key: string | Link | undefined;
+  let joined: string | Link | undefined;
   let target: Link | undefined;
   let member: SyncMember | undefined;
   let leave: (() => void) | undefined;
@@ -267,10 +268,11 @@ export function relayed() {
     if (!member || key === undefined) return;
     target = typeof key === 'string' ? named(key) : key;
     leave = target.join(member);
+    joined = key;
   };
   const part = () => {
     const was = leave;
-    leave = target = undefined;
+    leave = target = joined = undefined;
     was?.();
   };
   const link: Link = {
@@ -290,14 +292,14 @@ export function relayed() {
   return {
     link,
     to(next: string | Link | undefined) {
-      if (next === key) return;
       key = next;
-      if (!member) return;
-      part();
-      // Leaving runs the other charts' callbacks, which may destroy this one.
-      if (!member) return;
-      member(null);
-      join();
+      // Leaving runs the other charts' callbacks, which may destroy this one or move its key and join again.
+      while (member && joined !== key) {
+        part();
+        if (!member || joined !== undefined) continue;
+        member(null);
+        join();
+      }
     },
   };
 }

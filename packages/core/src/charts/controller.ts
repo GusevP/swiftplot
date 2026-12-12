@@ -391,6 +391,10 @@ export function create<P extends ControllerProps>(
         built.adopt?.();
         undo?.();
         throw e;
+      } finally {
+        // An update the app makes from a callback run while leaving a link commits first, from the props before this
+        // one, and may join the link again: the link followed ends as the committed sync.
+        if (!destroyed) linkUp(props, built);
       }
     });
   }

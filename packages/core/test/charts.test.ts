@@ -21515,6 +21515,42 @@ test('a receiver that destroys the sender as it leaves its link ends the key cha
   }
 });
 
+test('after an update the sender follows the committed sync, whatever a receiver does to it while it leaves', () => {
+  for (const act of ['update', 'destroy', 'throw'] as const)
+    for (const to of ['removed', 'switched'] as const)
+      for (const more of [{}, { zoom: true }]) {
+        const [link, other] = [sync(), sync()];
+        let armed = true;
+        const a = linkedLineOf(link, FOUR);
+        const b = linkedLineOf(link, FOUR, {
+          onHover: (h: unknown) => {
+            if (h || !armed) return;
+            if (act === 'update') a.chart.update({ focused: null } as never);
+            else if (act === 'destroy') a.chart.destroy();
+            else throw new Error('boom');
+          },
+        });
+        const got = heard(other);
+        const next = { sync: to === 'removed' ? undefined : other, ...more } as never;
+        hover(a.el, 36, 50);
+        const update = () => a.chart.update(next);
+        if (act === 'throw') {
+          expect(update).toThrow('boom');
+          hover(a.el, 70, 50);
+          expect([crossAt(b.el), got.length]).toEqual([67, 0]);
+          armed = false;
+          update();
+        } else expect(update).not.toThrow();
+        if (act === 'destroy') {
+          expect([a.el.querySelector('canvas'), got.length]).toEqual([null, 0]);
+          continue;
+        }
+        out(b.el);
+        hover(a.el, 36, 50);
+        expect([crossAt(b.el), got.length]).toEqual([null, to === 'removed' ? 0 : 1]);
+      }
+});
+
 test('a remount whose leave throws in another chart still syncs once recovered', () => {
   const link = sync();
   let boom = true;
