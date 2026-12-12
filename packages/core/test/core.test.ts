@@ -26133,6 +26133,47 @@ test("tooltip({ mode: 'x' }) reads stacked bars by the categories of every mark 
   expect(at(30)).toEqual(['x=0.40', 'l: 0.5', 'a: 0.1', 'b: 0.3']);
 });
 
+test("tooltip({ mode: 'x' }) reads dodged bars by the categories of a heatmap's places too, whatever its point count", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 2.5], label: '' },
+    marks: [
+      heatmap({ values: [1, 2, 3], columns: 1, x: [0.5, 1.5] }),
+      bar({ x: [0, 2], y: [0.5, 0.7], dodge: 'd', color: BLUE, label: 'a' }),
+    ],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(50)).toEqual(['x=1.00']);
+  expect(at(30)).toEqual(['x=0.40', 'a: 0.5']);
+  expect(at(70)).toEqual(['x=1.60', 'a: 0.7']);
+});
+
+test("comboChart's numeric bars composed with another mark read by x their group's width or the chart's category, after they are laid", () => {
+  const spec = comboChart.spec({
+    data: { d: [0, 2], a: [0.5, 0.7], b: [0.1, 0.2] },
+    x: 'd',
+    bars: ['a', 'b'],
+  });
+  const el = host();
+  const tip = tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) });
+  const chart = plot(el, { ...spec, ...frame, x: { domain: [-0.5, 2.5], label: '' }, y: spec.y, use: [tip] });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  // Alone, the bars' categories are 2 wide.
+  expect([at(49), at(51)]).toEqual([
+    ['x=0.97', 'a: 0.5', 'b: 0.1'],
+    ['x=1.03', 'a: 0.7', 'b: 0.2'],
+  ]);
+  chart.update({ marks: [...spec.marks, line({ x: [0, 1, 2], y: [0.5, 0.6, 0.7], color: GREEN })] });
+  expect(at(50)).toEqual(['x=1.00']);
+  // The group is 1.2 wide: wider than the chart's category of 1.
+  expect(at(36)).toEqual(['x=0.58', 'a: 0.5', 'b: 0.1']);
+  expect(at(37)).toEqual(['x=0.61']);
+  expect(at(63)).toEqual(['x=1.39']);
+  expect(at(64)).toEqual(['x=1.42', 'a: 0.7', 'b: 0.2']);
+});
+
 test("tooltip({ mode: 'x' }) over daily bars on a time x with a day missing reads no bar on that day beside a daily line", () => {
   const day = 86_400_000;
   const el = host();

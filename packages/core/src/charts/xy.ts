@@ -478,17 +478,21 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
     return [decorOn(o, stacked)];
   });
 
-/** Bars that answer an x with the value of the row whose category, `gap` wide, holds it; the columns are theirs with x ascending. */
-function sampled(m: Mark, { x, y }: { x: Col; y: Col }, gap: number, row?: (i: number) => number): Mark {
+/**
+ * Bars that answer an x with the value of the row whose group, `width` wide, or the chart's category about it holds
+ * it; the columns are theirs with x ascending.
+ */
+function sampled(m: Mark, { x, y }: { x: Col; y: Col }, width: number, row?: (i: number) => number): Mark {
   const { arrange } = m;
   return {
     ...m,
     ...byX(() => ({
       x,
-      lo: Float64Array.from(x, v => v - gap / 2),
-      hi: Float64Array.from(x, v => v + gap / 2),
+      lo: Float64Array.from(x, v => v - width / 2),
+      hi: Float64Array.from(x, v => v + width / 2),
       y,
       ...(row && { row }),
+      paced: true,
     })),
     ...(arrange && {
       arrange: {
@@ -907,14 +911,15 @@ export function xy(
               },
             }),
           });
-          const gap = room?.gap ?? 1;
+          // A bar alone has the whole axis as its category, which no gap between marks gives.
+          const width = room && !room.lone ? room.width : (room?.gap ?? 1);
           if (!combo) {
             const swatched =
               tint && ys.length > 1 ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } } : drawn;
-            return lying ? swatched : sampled(swatched, r, gap);
+            return lying ? swatched : sampled(swatched, r, width);
           }
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
-          return sampled(drawn, r, gap, i => assigned.rows?.[kept(i)] ?? kept(i));
+          return sampled(drawn, r, width, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         const drawn = lined
           ? asChart(name, () => {

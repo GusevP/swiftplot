@@ -39,7 +39,7 @@ export function pitchOf(chart: Internals) {
   let had = pitches.get(chart);
   if (had?.[0] !== marks) {
     const at = marks.flatMap(k =>
-      (k.places ?? k.channels.x).flatMap(c => (c.length === k.points ? Array.from(c) : [])),
+      (k.places ?? k.channels.x.filter(c => c.length === k.points)).flatMap(c => Array.from(c)),
     );
     pitches.set(chart, (had = [marks, spacing(at, 0).gap]));
   }
