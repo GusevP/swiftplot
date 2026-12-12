@@ -234,9 +234,11 @@ export function create<P extends ControllerProps>(
   let linking: ReturnType<Feature> | undefined;
   const install = () => {
     if (linking || !linkOn || !syncing) return;
+    // The relay decides whether the window is shared, as `sync` changes without a new linked().
     linking = linked(relay.link, {
       mode: modeOf(wired!),
       snap: x => wired?.rowKey?.(x),
+      view: true,
     })(linkOn);
   };
   const links: Feature = c => {
@@ -253,10 +255,10 @@ export function create<P extends ControllerProps>(
     };
   };
   const linkUp = (p: P, b: Built) => {
-    const key = syncOf(name, p.sync)?.key;
+    const synced = syncOf(name, p.sync);
     wired = b;
-    syncing = key !== undefined;
-    relay.to(key);
+    syncing = !!synced;
+    relay.to(synced?.key, synced?.view);
     install();
   };
   let laid: ReturnType<typeof laying>;

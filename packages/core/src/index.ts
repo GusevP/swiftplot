@@ -18,7 +18,7 @@ export { linked } from './features/linked.js';
 export { onClick, onHover, onPointerChange } from './features/onHover.js';
 export { onLayout } from './features/onLayout.js';
 export { sync } from './sync.js';
-export type { Link, SyncKey, SyncMember, SyncMessage, SyncOptions } from './sync.js';
+export type { Link, SyncKey, SyncMember, SyncMessage, SyncOptions, SyncView } from './sync.js';
 export { table } from './features/table.js';
 export { tooltip } from './features/tooltip.js';
 export { zoom } from './features/zoom.js';

@@ -769,6 +769,32 @@ test.each(DOORS)('a %s takes sync, changed and removed', async (_, Plot) => {
   await leave(sender.el);
 });
 
+test('v-model:view on a receiver of sync with view follows the window another LineChart zooms to', async () => {
+  const key = coreSync();
+  const view = ref<{ x: number[] }>();
+  const sent = vi.fn();
+  const shown = {
+    data: rows(() => 0.5),
+    zoom: true,
+    width: 100,
+    height: 100,
+    ...look,
+    sync: { key, view: true },
+  };
+  const sender = mount(LineChart, () => ({ ...shown, 'onUpdate:view': sent }));
+  mount(LineChart, () => ({
+    ...shown,
+    view: view.value,
+    'onUpdate:view': (v: { x: number[] }) => (view.value = v),
+  }));
+  wheel(sender.el, 50, 50, -300, { ctrlKey: true });
+  await settle();
+  const x = view.value!.x;
+  expect(x[1]! - x[0]!).toBeLessThan(10);
+  expect(x).toEqual(sent.mock.lastCall?.[0].x);
+  expect(sent).toHaveBeenCalledTimes(1);
+});
+
 test('Vue re-exports sync', () => {
   expect(components.sync).toBe(coreSync);
 });

@@ -13154,6 +13154,38 @@ test("a tap pin that another chart's hover cleared on the rest is sent again on 
   expect(shownAt(a.el)).toBe('60px');
 });
 
+test('linked(link, { view: true }) shares a zoom between log x axes of other bases in values, not with a linear x, and not without view', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  const link = sync();
+  const zoomed = (x: Options['x'], cols: number[], view = true) => {
+    const el = host();
+    const onViewChange = vi.fn();
+    plot(el, {
+      ...frame,
+      x,
+      y: { domain: [0, 1], label: '' },
+      marks: [line({ x: cols, y: [0.5, 0.5], color: RED, label: 'a' })],
+      onViewChange,
+      use: [zoom(), linked(link, { view })],
+    });
+    return { el, x: () => onViewChange.mock.lastCall?.[0].x as number[] | undefined };
+  };
+  const ten = log({ label: '', base: 10, domain: [1, 1e4] });
+  const two = log({ label: '', base: 2, domain: [1, 1e4] });
+  const a = zoomed(ten, ten.col([1, 1e4]));
+  const b = zoomed(two, two.col([1, 1e4]));
+  const off = zoomed(ten, ten.col([1, 1e4]), false);
+  const plain = zoomed({ domain: [1, 1e4], label: '' }, [1, 1e4]);
+  wheel(a.el, 50, 50, -300, { ctrlKey: true });
+  await nextFrame();
+  const [lo, hi] = a.x() as [number, number];
+  expect(hi / lo).toBeLessThan(1e4);
+  expect(b.x()!.map((v, i) => v / [lo, hi][i]!)).toEqual([expect.closeTo(1, 9), expect.closeTo(1, 9)]);
+  expect([off.x(), plain.x()]).toEqual([undefined, undefined]);
+  expect(warn.mock.calls).toEqual([['swiftplot: linked() shows no window of a log x axis on a linear one']]);
+});
+
 test('linked() takes a string or a link and throws for anything else', () => {
   for (const bad of [undefined, null, 1, {}, { join() {} }, sync])
     expect(() => linked(bad as never)).toThrow(new TypeError('linked: takes a string or a link from sync()'));

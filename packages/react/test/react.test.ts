@@ -555,6 +555,26 @@ test.each(DOORS)('a %s takes sync, rerendered and removed', (_, Plot) => {
   leave(sender.el);
 });
 
+test('a LineChart given sync with view takes the window another zooms to and tells its onViewChange', async () => {
+  const key = sync();
+  const [sent, heard] = [vi.fn(), vi.fn()];
+  const props = {
+    data: rows(() => 0.5),
+    width: 100,
+    height: 100,
+    ...look,
+    zoom: true,
+    sync: { key, view: true },
+  };
+  const sender = mount(h(LineChart<Row[]>, { ...props, onViewChange: sent }));
+  mount(h(LineChart<Row[]>, { ...props, onViewChange: heard }));
+  wheel(sender.el, 50, 50, -300, { ctrlKey: true });
+  await twoFrames();
+  const x = heard.mock.lastCall?.[0].x as number[];
+  expect(x[1]! - x[0]!).toBeLessThan(10);
+  expect(x).toEqual(sent.mock.lastCall?.[0].x);
+});
+
 test('React re-exports sync', () => {
   expect(components.sync).toBe(sync);
 });

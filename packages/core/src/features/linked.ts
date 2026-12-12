@@ -1,4 +1,12 @@
-import { isLink, named, type Link, type SyncKey, type SyncMember, type SyncMessage } from '../sync.js';
+import {
+  isLink,
+  named,
+  type Link,
+  type SyncKey,
+  type SyncMember,
+  type SyncMessage,
+  type SyncView,
+} from '../sync.js';
 import { lies, type Laid } from '../marks/bar.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
@@ -18,6 +26,14 @@ export type LinkedOptions = {
    * the charts with a continuous x show and those with categories do not. An x it answers undefined is as without it.
    */
   snap?: (x: number) => number | undefined;
+  /**
+   * Shares the window on x too: a zoom, pan, brush or reset here shows the same span of x values on the others that
+   * share it, which call their `onViewChange` and send it on to no one; one that joins later takes the last span
+   * shown, unless it is given a `view` of its own. Only between two x axes of one kind, time, linear or log, or two
+   * bands of the same keys in the same order; another pair keeps its own window and warns once.
+   * @default false
+   */
+  view?: boolean;
 };
 
 type Row = NonNullable<ReturnType<NonNullable<Internals['keyed']>>>;
@@ -37,6 +53,14 @@ type Index = {
   onY: boolean;
 };
 
+const kindOf = (axis: object): SyncView['kind'] =>
+  'categories' in axis ? 'band' : 'utc' in axis ? 'time' : 'base' in axis ? 'log' : 'linear';
+const keyLists = new WeakMap<Band, readonly SyncKey[]>();
+const keysOf = (band: Band) => {
+  let keys = keyLists.get(band);
+  if (!keys) keyLists.set(band, (keys = band.categories.map((c, i) => band.keys?.[i] ?? c)));
+  return keys;
+};
 const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (axis as Band) : undefined);
 const lying = (k: Mark) => k.type === 'bar' && lies(k.options as Laid);
 /**
@@ -91,7 +115,75 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const to = typeof link === 'string' ? named(link) : link;
     const by = (k: SyncKey | undefined) => (typeof k === 'number' && to.by ? to.by(k) : k);
     const usable = (k: SyncKey | undefined) => (typeof k === 'number' ? Number.isFinite(k) : k !== undefined);
-    const leave = to.join(member);
+    let viewed: { view: SyncView; joining: boolean } | undefined;
+    let reported = false;
+    let taking = false;
+    let warned = false;
+    // Shown once the chart is laid out: one heard as it joins yields to a window of its own, the app's `view`.
+    const take = () => {
+      const axis = viewed && xAxisOf(chart);
+      if (!axis) return;
+      const { view, joining } = viewed!;
+      viewed = undefined;
+      if (joining && chart.windowed('x')) return;
+      const band = bandOf(axis);
+      const kind = kindOf(axis);
+      const keys = band && keysOf(band);
+      if (
+        kind !== view.kind ||
+        (keys && !(view.keys?.length === keys.length && keys.every((k, i) => Object.is(k, view.keys![i]))))
+      ) {
+        if (!warned)
+          console.warn(
+            `swiftplot: linked() shows no window of a ${view.kind} x axis on a ${kind} one${keys && kind === view.kind ? ' of other keys' : ''}`,
+          );
+        warned = true;
+        return;
+      }
+      const { to: into } = axis as { to?: (v: number, axis: object) => number };
+      const inward = (v: number) => (into ? into(v, axis) : v);
+      taking = true;
+      try {
+        chart.propose({ x: view.x && [inward(view.x[0]), inward(view.x[1])] });
+      } finally {
+        taking = false;
+      }
+    };
+    const leave = to.join(
+      member,
+      options.view
+        ? view => {
+            viewed = { view, joining: !reported };
+            if (reported) take();
+          }
+        : undefined,
+    );
+    // oxlint-disable-next-line typescript/unbound-method -- called on chart, and put back as it was on destroy
+    const propose = chart.propose;
+    // Every window a feature moves goes through propose(); the app's own `view` does not, and is not sent.
+    const proposing: Internals['propose'] = asked => {
+      const was = shownX();
+      const moved = propose.call(chart, asked);
+      const axis = xAxisOf(chart);
+      if (moved && !taking && axis && shownX() !== was) {
+        const band = bandOf(axis);
+        const [lo, hi] = chart.view().x;
+        to.show(member, {
+          kind: kindOf(axis),
+          ...(chart.windowed('x') && { x: [chart.real('x', lo), chart.real('x', hi)] }),
+          ...(band && { keys: keysOf(band) }),
+        });
+      }
+      return moved;
+    };
+    const shownX = () => (chart.windowed('x') ? String(chart.view().x) : '');
+    if (options.view) {
+      chart.propose = proposing;
+      chart.onReport(() => {
+        reported = true;
+        take();
+      });
+    }
     // In mode 'nearest' bars lying down are keyed on the band up y that holds their categories, else rows are on x.
     const keyed = () => {
       const laid = mode === 'nearest' && chart.listed().some(lying) && chart.laid();
@@ -246,6 +338,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       ...following,
       destroy() {
         if (chart.linked === slot) chart.linked = undefined;
+        if (chart.propose === proposing) chart.propose = propose;
         following.destroy();
         leave();
       },
@@ -256,47 +349,64 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
 /**
  * A link that stands for another, swapped with `to()`: the easy charts keep the one linked() they installed as `sync`
  * changes, as a linked() taken off a live chart would take its other pointer readers' listeners with it. A swap leaves
- * the last link, which clears what this chart sent there, and empties what it showed from it.
+ * the last link, which clears what this chart sent there, and empties what it showed from it. The window is shared
+ * only while `to()` is given `view`, which takes the last window of the link when it turns on.
  */
 export function relayed() {
   let key: string | Link | undefined;
   let joined: string | Link | undefined;
   let target: Link | undefined;
   let member: SyncMember | undefined;
+  let viewer: ((view: SyncView) => void) | undefined;
   let leave: (() => void) | undefined;
+  let viewing = false;
+  let last: SyncView | undefined;
   const join = () => {
     if (!member || key === undefined) return;
     target = typeof key === 'string' ? named(key) : key;
-    leave = target.join(member);
+    last = undefined;
+    leave = target.join(member, view => {
+      last = view;
+      if (viewing) viewer?.(view);
+    });
     joined = key;
   };
   const part = () => {
     const was = leave;
-    leave = target = joined = undefined;
+    leave = target = joined = last = undefined;
     was?.();
   };
   const link: Link = {
-    join(m) {
+    join(m, view) {
       member = m;
+      viewer = view;
       join();
       return () => {
-        member = undefined;
+        member = viewer = undefined;
         part();
       };
     },
     send: (from, message) => target?.send(from, message),
+    show(from, view) {
+      if (!viewing || !target) return;
+      last = view;
+      target.show(from, view);
+    },
     get by() {
       return target?.by;
     },
   };
   return {
     link,
-    to(next: string | Link | undefined) {
+    to(next: string | Link | undefined, view = false) {
       key = next;
-      if (!member || joined === key) return;
-      part();
-      member(null);
-      join();
+      const on = view && !viewing;
+      viewing = view;
+      if (member && joined !== key) {
+        part();
+        member(null);
+        join();
+      } else if (on && last) viewer?.(last);
     },
   };
 }

@@ -370,7 +370,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);
-  if (synced) use.push(linked(synced.key, { mode: b.text?.mode ?? 'x', snap: b.rowKey }));
+  if (synced) use.push(linked(synced.key, { mode: b.text?.mode ?? 'x', snap: b.rowKey, view: synced.view }));
   return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 

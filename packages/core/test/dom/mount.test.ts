@@ -1108,7 +1108,7 @@ test.each([
     },
   ],
 ] as const)(
-  'with %s easy charts given sync mount, take a pointer, change key, leave and let the string go',
+  'with %s easy charts given sync mount, take a pointer and a zoom, change key, leave and let the string go',
   (_, given) => {
     given();
     const seen = errors();
@@ -1116,12 +1116,14 @@ test.each([
     const data = [0, 1, 2].map(x => ({ x, y: x }));
     const els = [host(), host()];
     const charts = [
-      lineChart(els[0]!, { ...SIZE, data, x: 'x', y: 'y', sync: a }),
-      barChart(els[1]!, { ...SIZE, data, x: 'x', y: 'y', sync: { key: a } }),
+      lineChart(els[0]!, { ...SIZE, data, x: 'x', y: 'y', zoom: true, sync: { key: a, view: true } }),
+      barChart(els[1]!, { ...SIZE, data, x: 'x', y: 'y', sync: { key: a, view: true } }),
     ];
     const root = els[0]!.firstElementChild!;
     root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect;
     root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    root.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -300, clientX: 150, clientY: 100 }));
+    root.dispatchEvent(new MouseEvent('dblclick', { clientX: 150, clientY: 100 }));
     charts[1]!.update({ sync: b });
     charts[0]!.update({ sync: undefined });
     root.dispatchEvent(new MouseEvent('pointerleave'));

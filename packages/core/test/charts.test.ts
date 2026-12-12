@@ -114,6 +114,7 @@ import {
   middleOf,
   nextFrame,
   pixel,
+  press as pointing,
   tap,
   swatchOf,
   reddish,
@@ -21352,6 +21353,181 @@ test('mount() and mountBare() take sync: a move over one shows the crosshair on 
   const own = mount(host(), { ...frame, marks, use: [linked('own')] });
   expect(() => own.update({ sync: key })).toThrow('linked: one per chart');
   own.destroy();
+});
+
+const TEN_DAYS = Array.from({ length: 10 }, (_, i) => ({
+  d: `2024-01-${String(i + 1).padStart(2, '0')}`,
+  v: 1 + (i % 4),
+}));
+const CATS = 'abcdefghij'.split('').map((d, i) => ({ d, v: 1 + (i % 4) }));
+type Zooming = {
+  el: HTMLElement;
+  c: PublicChart<object>;
+  onViewChange: ReturnType<typeof vi.fn>;
+  x(): number[] | undefined;
+};
+const zoomingOf = (
+  sync: unknown,
+  more: object = {},
+  data: object[] = TEN_DAYS,
+  chart: (el: HTMLElement, p: never) => PublicChart<object> = lineChart as never,
+): Zooming => {
+  const el = host();
+  const onViewChange = vi.fn();
+  const c = chart(el, { ...BARE, data, x: 'd', y: 'v', zoom: true, sync, onViewChange, ...more } as never);
+  return {
+    el,
+    c,
+    onViewChange,
+    x: () => (onViewChange.mock.lastCall?.[0] as { x: number[] } | undefined)?.x,
+  };
+};
+/** The windows a link shares, as one more member hears them. */
+const windows = (link: Link) => {
+  const got: unknown[] = [];
+  link.join(
+    () => {},
+    v => got.push(v),
+  );
+  return got;
+};
+const quiet = () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  return warn;
+};
+
+test('sync with view: two line charts zoom, pan and reset together, each through its own onViewChange, and the receiver sends nothing on', async () => {
+  const link = sync();
+  const got = windows(link);
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  const zoomed = a.x()!;
+  narrower(zoomed, [day(1), day(10)]);
+  expect(b.x()).toEqual(zoomed);
+  drag(a.el, [30, 50], [60, 50]);
+  await nextFrame();
+  expect(a.x()).not.toEqual(zoomed);
+  expect(b.x()).toEqual(a.x());
+  doubleClick(b.el, 50, 50);
+  await nextFrame();
+  expect(a.x()).toEqual(b.x());
+  expect(b.x()![1]! - b.x()![0]!).toBeGreaterThan(zoomed[1]! - zoomed[0]!);
+  expect(got).toEqual([
+    { kind: 'time', x: zoomed },
+    { kind: 'time', x: a.onViewChange.mock.calls[1]![0].x },
+    { kind: 'time' },
+  ]);
+  expect([a.onViewChange.mock.calls.length, b.onViewChange.mock.calls.length]).toEqual([3, 3]);
+});
+
+test('a wheel on the receiver of a pan zooms the window it shows and is sent back, and the pan goes on from where its drag began', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  pointing(a.el, 'pointerdown', 30, 50);
+  pointing(a.el, 'pointermove', 50, 50);
+  await nextFrame();
+  const panned = a.x()!;
+  expect(b.x()).toEqual(panned);
+  await zoomIn(b.el);
+  narrower(b.x()!, panned);
+  expect(a.x()).toEqual(b.x());
+  pointing(a.el, 'pointermove', 60, 50);
+  await nextFrame();
+  expect(a.x()![1]! - a.x()![0]!).toBeCloseTo(panned[1]! - panned[0]!, 0);
+  expect(b.x()).toEqual(a.x());
+  pointing(a.el, 'pointerup', 60, 50);
+});
+
+test('a chart made later takes the last window and sends nothing, unless it has a view of its own, which a remount keeps; view off neither takes nor sends, and turned on takes it', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  const got = windows(link);
+  got.length = 0;
+  const late = zoomingOf({ key: link, view: true });
+  expect(late.x()).toEqual(a.x());
+  const own = zoomingOf({ key: link, view: true }, { view: { x: [day(2), day(4)] } });
+  const drawn = own.c.chart;
+  own.c.update({ tooltip: false } as never);
+  expect(own.c.chart).not.toBe(drawn);
+  const off = zoomingOf({ key: link });
+  expect([own.onViewChange, off.onViewChange].map(f => f.mock.calls.length)).toEqual([0, 0]);
+  await zoomIn(off.el);
+  expect([got, a.onViewChange.mock.calls.length]).toEqual([[], 1]);
+  await zoomIn(a.el);
+  expect(off.onViewChange).toHaveBeenCalledTimes(1);
+  expect(got).toHaveLength(1);
+  off.c.update({ sync: { key: link, view: true } });
+  expect(off.x()).toEqual(a.x());
+  await zoomIn(off.el);
+  expect(a.x()).toEqual(off.x());
+  expect(got).toHaveLength(2);
+});
+
+test('receivers whose app writes each window back as their view send nothing on', async () => {
+  const link = sync();
+  const got = windows(link);
+  const echoing = () => {
+    const z = zoomingOf({ key: link, view: true });
+    z.onViewChange.mockImplementation(v => z.c.update({ view: v }));
+    return z;
+  };
+  const [a, b] = [echoing(), echoing()];
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(a.x());
+  expect([a.onViewChange.mock.calls.length, b.onViewChange.mock.calls.length, got.length]).toEqual([1, 1, 1]);
+});
+
+test('a line and bars of the same days share the pointer and not the window, which warns once on each', async () => {
+  const warn = quiet();
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true }, {}, FOUR);
+  const b = zoomingOf({ key: link, view: true }, { colors: [RED] }, FOUR, barChart as never);
+  hover(a.el, 36, 50);
+  expect(tipText(b.el)).not.toBeNull();
+  out(a.el);
+  await zoomIn(a.el);
+  await zoomIn(a.el);
+  expect(b.onViewChange).not.toHaveBeenCalled();
+  await zoomIn(b.el);
+  expect(a.onViewChange).toHaveBeenCalledTimes(2);
+  expect(warn.mock.calls.map(c => c[0])).toEqual([
+    'swiftplot: linked() shows no window of a time x axis on a band one',
+    'swiftplot: linked() shows no window of a band x axis on a time one',
+  ]);
+});
+
+test('spec() given sync with view shares the window through plot()', async () => {
+  const link = sync();
+  const b = zoomingOf({ key: link, view: true });
+  const el = host();
+  plot(
+    el,
+    lineChart.spec({ ...BARE, data: TEN_DAYS, x: 'd', y: 'v', zoom: true, sync: { key: link, view: true } }),
+  );
+  await zoomIn(el);
+  narrower(b.x()!, [day(1), day(10)]);
+});
+
+test.each([
+  ['the same keys in the same order', true, CATS.map(r => ({ ...r, v: 5 - r.v }))],
+  ['the keys reordered', false, CATS.toReversed()],
+  ['keys that partly overlap', false, [...CATS.slice(2), { d: 'k', v: 1 }, { d: 'l', v: 2 }]],
+  ['as many keys of other values', false, CATS.map(r => ({ ...r, d: r.d.toUpperCase() }))],
+] as const)('two band charts with %s: the window shared, %s', async (_, shared, data) => {
+  const warn = quiet();
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true }, {}, CATS, barChart as never);
+  const b = zoomingOf({ key: link, view: true }, {}, [...data], barChart as never);
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(shared ? a.x() : undefined);
+  expect(warn.mock.calls.map(c => c[0])).toEqual(
+    shared ? [] : ['swiftplot: linked() shows no window of a band x axis on a band one of other keys'],
+  );
 });
 
 const LAID = { xAxis: { domain: [0, 4] as Span }, yAxis: false as const, horizontal: true };
