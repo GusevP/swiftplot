@@ -98,8 +98,8 @@ export function lineOf(
   const on = chart.yAxis(k);
   const band = typeof s === 'object' && s.band;
   const size = band ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2))) : undefined;
-  // An edge that is not the row's before it was interpolated, off by up to twice the error of a row's own edge.
-  const slack = band && typeof near === 'object' ? 1 + 2 * (+(s.y1 !== near.y1) + +(s.y2 !== near.y2)) : 1;
+  // An edge that is not the row's before it was interpolated, off by up to the error of a row's own edge again.
+  const slack = band && typeof near === 'object' ? 1 + +(s.y1 !== near.y1) + +(s.y2 !== near.y2) : 1;
   return {
     label,
     value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size, slack),

@@ -13062,6 +13062,8 @@ test("the default text of mount() reads a band's thickness between its rows with
   expect(atBig([big, big], [big + thin, big + thin])).toEqual(['a: 0.03', 'a: 0.03']);
   expect(atBig([big, big + 64], [big + thin, big + 64 + thin])).toEqual(['a: 0.03', 'a: 0.03']);
   expect(atBig([big, big], [big + 0.25, big + 0.25])).toEqual(['a: 0.25', 'a: 0.25']);
+  // Two interpolated edges at 1e14 are each off by up to 0.02, so 0.3 is as near as the thickness can be read there.
+  expect(atBig([big, big + 64], [big + 0.25, big + 64.25])).toEqual(['a: 0.3', 'a: 0.25']);
   expect(atBig([big, big], [big, big])).toEqual(['a: 0', 'a: 0']);
 });
 
