@@ -193,20 +193,20 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       const axis = !taking && xAxisOf(chart);
       const into = axis && (relay ? relay.at() : (from: SyncMember, view: SyncView) => to.show(from, view));
       if (!into) return propose.call(chart, asked);
+      // A reset is the gesture's, as zoom() asks it; a zoom out to the whole domain is a span the others show.
+      const reset = !asked || ('x' in asked && asked.x === undefined);
+      const [windowed, was] = [chart.windowed('x'), String(chart.view().x)];
       const { x } = chart.fit(asked);
-      const whole = String(x) === String(chart.domain().x);
       const band = bandOf(axis);
       const view: SyncView = {
         kind: kindOf(axis),
-        ...(!whole && { x: [chart.real('x', x[0]), chart.real('x', x[1])] }),
+        ...(!reset && { x: [chart.real('x', x[0]), chart.real('x', x[1])] }),
         ...(band && { keys: keysOf(band) }),
       };
-      const was = shownX();
       const moved = propose.call(chart, asked);
-      if (moved && (whole ? '' : String(x)) !== was) into(member, view);
+      if (moved && (reset ? windowed : String(x) !== was)) into(member, view);
       return moved;
     };
-    const shownX = () => (chart.windowed('x') ? String(chart.view().x) : '');
     if (options.view) {
       chart.propose = proposing;
       chart.onReport(() => {

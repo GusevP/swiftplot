@@ -21660,6 +21660,66 @@ test('a reset that the sender echoes back as its view resets live and late peers
   ]);
 });
 
+test.each([
+  [
+    'a window received that its domain clamps',
+    async (a: Zooming) => {
+      await zoomIn(a.el);
+      await zoomIn(a.el);
+      wheel(a.el, 50, 50, 300, { ctrlKey: true });
+      await nextFrame();
+    },
+  ],
+  [
+    'a view of its app equal to its domain',
+    async (a: Zooming, b: Zooming) => {
+      await zoomIn(a.el);
+      b.c.update({ view: { x: [day(6), day(15)] } });
+    },
+  ],
+])(
+  'a y zoom and pan on a chart whose x is held at its domain by %s send nothing, and a late peer takes the zoom kept',
+  async (_, hold) => {
+    const link = sync();
+    const got = windows(link);
+    const a = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+    const b = zoomingOf({ key: link, view: true }, { zoom: { axes: 'y' } }, TWENTY_DAYS.slice(5, 15));
+    await hold(a, b);
+    const [zoomed, sent] = [shownX(a.c), got.length];
+    narrower(zoomed, [day(1), day(20)]);
+    expect([shownX(b.c), internalsOf(b.c).windowed('x')]).toEqual([[day(6), day(15)], true]);
+    const told = b.onViewChange.mock.calls.length;
+    await zoomIn(b.el);
+    drag(b.el, [50, 30], [50, 60]);
+    await nextFrame();
+    const late = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+    expect(b.onViewChange.mock.calls.length).toBe(told + 2);
+    expect([shownX(b.c), shownX(a.c), got.length, shownX(late.c)]).toEqual([
+      [day(6), day(15)],
+      zoomed,
+      sent,
+      zoomed,
+    ]);
+  },
+);
+
+test('a wheel zoom out to the whole domain of the sender shows that span on wider peers, live and late', async () => {
+  const link = sync();
+  const got = windows(link);
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  await zoomIn(a.el);
+  wheel(a.el, 50, 50, 3000, { ctrlKey: true });
+  await nextFrame();
+  const late = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  expect([shownX(a.c), shownX(b.c), shownX(late.c), got.at(-1)]).toEqual([
+    [day(1), day(10)],
+    [day(1), day(10)],
+    [day(1), day(10)],
+    { kind: 'time', x: [day(1), day(10)] },
+  ]);
+});
+
 test('a chart with no room given room, its own view and a new onViewChange in one update keeps that view and tells the new callback the window it received', async () => {
   const link = sync();
   const a = zoomingOf({ key: link, view: true });
