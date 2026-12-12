@@ -8,7 +8,7 @@ import {
   type SyncView,
 } from '../sync.js';
 import { lies, type Laid } from '../marks/bar.js';
-import type { Feature, Internals, Mark } from '../types.js';
+import type { Feature, Internals, Mark, Span } from '../types.js';
 import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
 import { reachOf } from './pointer.js';
 import { follows, type Source } from './pointing.js';
@@ -37,6 +37,8 @@ export type LinkedOptions = {
 };
 
 type Row = NonNullable<ReturnType<NonNullable<Internals['keyed']>>>;
+/** The app's onViewChange while it holds a `view` of its own, to which a window received is told in place of shown. */
+type Held = () => ((view: { x: Span; y?: Span; y2?: Span }) => void) | undefined;
 type Band = { categories: readonly string[]; keys?: ArrayLike<SyncKey> };
 type Index = {
   marks: readonly Mark[];
@@ -87,12 +89,13 @@ const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
  * linked() on one chart and a `by`, which goes on `sync()`.
  */
 export function linked(link: Link | string, options: LinkedOptions = {}): Feature {
-  if (typeof link !== 'string' && !isLink(link))
+  if (typeof link !== 'string' && !(isLink(link) && (!options.view || typeof link.show === 'function')))
     throw new TypeError('linked: takes a string or a link from sync()');
   if ((options as { by?: unknown }).by !== undefined)
     throw new Error('linked: by is an option of sync(), not of linked()');
   const mode = options.mode ?? 'x';
   const snap = mode === 'x' ? options.snap : undefined;
+  const { held } = options as { held?: Held };
   return chart => {
     if (chart.linked) throw new Error('linked: one per chart');
     let heard: SyncMessage | null = null;
@@ -116,16 +119,18 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const by = (k: SyncKey | undefined) => (typeof k === 'number' && to.by ? to.by(k) : k);
     const usable = (k: SyncKey | undefined) => (typeof k === 'number' ? Number.isFinite(k) : k !== undefined);
     let viewed: { view: SyncView; joining: boolean } | undefined;
-    let reported = false;
+    // An easy chart's update that turns `sync` on installs it on a chart laid out, whose next report may never come.
+    let reported = !!chart.laid();
     let taking = false;
     let warned = false;
-    // Shown once the chart is laid out: one heard as it joins yields to a window of its own, the app's `view`.
+    // Shown once the chart is laid out: one heard as it joins yields to a window of its own, the app's `view`, unless
+    // `held` decides, which tells it to the app holding a view and shows it on any other.
     const take = () => {
       const axis = viewed && xAxisOf(chart);
       if (!axis) return;
       const { view, joining } = viewed!;
       viewed = undefined;
-      if (joining && chart.windowed('x')) return;
+      if (!held && joining && chart.windowed('x')) return;
       const band = bandOf(axis);
       const kind = kindOf(axis);
       const keys = band && keysOf(band);
@@ -142,9 +147,23 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       }
       const { to: into } = axis as { to?: (v: number, axis: object) => number };
       const inward = (v: number) => (into ? into(v, axis) : v);
+      // A reversed axis or a log base below 1 sends its ends high first, which clamp() takes only on a reversed domain.
+      const ends = view.x && ([inward(view.x[0]), inward(view.x[1])] as Span);
+      const x = ends && ends[0] > ends[1] ? ([ends[1], ends[0]] as Span) : ends;
+      const tell = held?.();
+      if (tell) {
+        const will = chart.fit({ x });
+        if (String(will.x) === String(chart.view().x)) return;
+        const real = (k: 'x' | 'y' | 'y2', s: Span): Span => [chart.real(k, s[0]), chart.real(k, s[1])];
+        return tell({
+          x: real('x', will.x),
+          ...(chart.windowed('y') && { y: real('y', will.y) }),
+          ...(will.y2 && chart.windowed('y2') && { y2: real('y2', will.y2) }),
+        });
+      }
       taking = true;
       try {
-        chart.propose({ x: view.x && [inward(view.x[0]), inward(view.x[1])] });
+        chart.propose({ x });
       } finally {
         taking = false;
       }
@@ -152,9 +171,9 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const leave = to.join(
       member,
       options.view
-        ? view => {
-            viewed = { view, joining: !reported };
-            if (reported) take();
+        ? (view?: SyncView) => {
+            viewed = view && { view, joining: !reported };
+            if (view && reported) take();
           }
         : undefined,
     );
@@ -357,29 +376,41 @@ export function relayed() {
   let joined: string | Link | undefined;
   let target: Link | undefined;
   let member: SyncMember | undefined;
-  let viewer: ((view: SyncView) => void) | undefined;
+  // Told undefined to drop a window it has not shown yet: the relay's member is linked()'s, which takes it.
+  let viewer: ((view?: SyncView) => void) | undefined;
   let leave: (() => void) | undefined;
   let viewing = false;
   let last: SyncView | undefined;
+  let holding = false;
+  let owed = false;
+  const tell = (view: SyncView) => {
+    if (holding) owed = true;
+    else viewer?.(view);
+  };
+  const drop = () => {
+    owed = false;
+    viewer?.();
+  };
   const join = () => {
     if (!member || key === undefined) return;
     target = typeof key === 'string' ? named(key) : key;
     last = undefined;
     leave = target.join(member, view => {
       last = view;
-      if (viewing) viewer?.(view);
+      if (viewing) tell(view);
     });
     joined = key;
   };
   const part = () => {
     const was = leave;
     leave = target = joined = last = undefined;
+    drop();
     was?.();
   };
   const link: Link = {
     join(m, view) {
       member = m;
-      viewer = view;
+      viewer = view as typeof viewer;
       join();
       return () => {
         member = viewer = undefined;
@@ -402,11 +433,22 @@ export function relayed() {
       key = next;
       const on = view && !viewing;
       viewing = view;
+      if (!view) drop();
       if (member && joined !== key) {
         part();
         member(null);
         join();
-      } else if (on && last) viewer?.(last);
+      } else if (on && last) tell(last);
+    },
+    /** Keeps each window received from now on until release(), which shows the last, as an update applies the props. */
+    hold() {
+      holding = true;
+    },
+    release() {
+      holding = false;
+      const due = owed && viewing && last;
+      owed = false;
+      if (due) viewer?.(due);
     },
   };
 }

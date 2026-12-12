@@ -8,7 +8,7 @@ import { follow } from '../features/follow.js';
 import { hoverFocus } from '../features/hoverFocus.js';
 import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
-import { linked } from '../features/linked.js';
+import { linked, type LinkedOptions } from '../features/linked.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { reaching } from '../features/pointer.js';
@@ -18,7 +18,7 @@ import { zoom } from '../features/zoom.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
-import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
+import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js';
 import { zoneFrom } from '../zone.js';
 import {
   create,
@@ -370,7 +370,16 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);
-  if (synced) use.push(linked(synced.key, { mode: b.text?.mode ?? 'x', snap: b.rowKey, view: synced.view }));
+  if (synced)
+    use.push(
+      linked(synced.key, {
+        mode: b.text?.mode ?? 'x',
+        snap: b.rowKey,
+        view: synced.view,
+        held: () =>
+          p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),
+      } as LinkedOptions),
+    );
   return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 

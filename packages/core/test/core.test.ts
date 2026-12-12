@@ -13186,10 +13186,64 @@ test('linked(link, { view: true }) shares a zoom between log x axes of other bas
   expect(warn.mock.calls).toEqual([['swiftplot: linked() shows no window of a log x axis on a linear one']]);
 });
 
+test('linked(link, { view: true }) shares a zoom between a reversed x and an upright one both ways, linear or band, and between log bases above and below 1', async () => {
+  const zoomed = (link: Link, x: Options['x'], cols: number[]) => {
+    const el = host();
+    const onViewChange = vi.fn();
+    plot(el, {
+      ...frame,
+      x,
+      y: { domain: [0, 1], label: '' },
+      marks: [line({ x: cols, y: [0.5, 0.5], color: RED, label: 'a' })],
+      onViewChange,
+      use: [zoom(), linked(link, { view: true })],
+    });
+    return {
+      el,
+      x: () => (onViewChange.mock.lastCall?.[0].x as number[] | undefined)?.toSorted((p, q) => p - q),
+    };
+  };
+  const same = (a: number[], b: number[]) =>
+    expect(a.map((v, i) => v / b[i]!)).toEqual([expect.closeTo(1, 9), expect.closeTo(1, 9)]);
+  const [linear, logs, bands] = [sync(), sync(), sync()];
+  const up = zoomed(linear, { domain: [1, 1e4], label: '' }, [1, 1e4]);
+  const down = zoomed(linear, { domain: [1e4, 1], label: '' }, [1, 1e4]);
+  const [ten, half] = [10, 0.5].map(base => log({ label: '', base, domain: [1, 1e4] }));
+  const high = zoomed(logs, ten!, ten!.col([1, 1e4]));
+  const low = zoomed(logs, half!, half!.col([1, 1e4]));
+  const categories = 'abcdefghij'.split('');
+  const [upright, reversed] = [false, true].map(reverse =>
+    zoomed(
+      bands,
+      band({ label: '', categories, reverse }),
+      categories.map((_, i) => i),
+    ),
+  );
+  for (const [from, to] of [
+    [up, down],
+    [down, up],
+    [high, low],
+    [low, high],
+    [reversed!, upright!],
+    [upright!, reversed!],
+  ] as const) {
+    wheel(from.el, 30, 50, -300, { ctrlKey: true });
+    await nextFrame();
+    const [lo, hi] = from.x()!;
+    expect(hi! / lo!).toBeLessThan(1e4);
+    same(to.x()!, from.x()!);
+  }
+});
+
 test('linked() takes a string or a link and throws for anything else', () => {
   for (const bad of [undefined, null, 1, {}, { join() {} }, sync])
     expect(() => linked(bad as never)).toThrow(new TypeError('linked: takes a string or a link from sync()'));
   expect(() => [linked(''), linked(sync())]).not.toThrow();
+  const bare = { join: () => () => {}, send() {} };
+  expect(() => linked(bare as never, { view: true })).toThrow(
+    new TypeError('linked: takes a string or a link from sync()'),
+  );
+  expect(() => linked(bare as never)).not.toThrow();
 });
 
 /** What a link carries, as one more member hears it. */

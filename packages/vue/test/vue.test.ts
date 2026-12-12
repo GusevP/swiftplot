@@ -795,6 +795,44 @@ test('v-model:view on a receiver of sync with view follows the window another Li
   expect(sent).toHaveBeenCalledTimes(1);
 });
 
+test('a LineChart with a view of its own shows the window another zooms to through v-model:view, and not without it', async () => {
+  const key = coreSync();
+  const shown = {
+    data: rows(() => 0.5),
+    zoom: true,
+    width: 100,
+    height: 100,
+    ...look,
+    sync: { key, view: true },
+  };
+  const sender = mount(LineChart, () => shown);
+  const view = ref({ x: [2, 4] });
+  const layouts: Layout[] = [];
+  const kept = vi.fn();
+  mount(LineChart, () => ({
+    ...shown,
+    view: view.value,
+    'onUpdate:view': (v: { x: number[] }) => (view.value = v),
+    onLayout: (l: Layout) => (layouts[0] = l),
+  }));
+  mount(LineChart, () => ({
+    ...shown,
+    view: { x: [2, 4] },
+    'onUpdate:view': kept,
+    onLayout: (l: Layout) => (layouts[1] = l),
+  }));
+  wheel(sender.el, 50, 50, -300, { ctrlKey: true });
+  await settle();
+  const { x } = view.value;
+  expect(x[1]! - x[0]!).toBeLessThan(10);
+  expect(kept.mock.lastCall?.[0].x).toEqual(x);
+  const ends = (l: Layout, [lo, hi]: number[]) => [l.xPx!(lo!), l.xPx!(hi!)].map(Math.round);
+  expect([ends(layouts[0]!, x), ends(layouts[1]!, [2, 4])]).toEqual([
+    [0, 100],
+    [0, 100],
+  ]);
+});
+
 test('Vue re-exports sync', () => {
   expect(components.sync).toBe(coreSync);
 });

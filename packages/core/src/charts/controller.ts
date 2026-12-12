@@ -3,7 +3,7 @@ import { equal } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
 import { reaching } from '../features/pointer.js';
 import { focusing, track } from '../features/focusing.js';
-import { linked, relayed } from '../features/linked.js';
+import { linked, relayed, type LinkedOptions } from '../features/linked.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
@@ -104,7 +104,8 @@ export const syncOf = (name: string, s: unknown): { key: string | Link; view: bo
     Array.isArray(s) ||
     Object.keys(rest).length ||
     !(typeof key === 'string' || isLink(key)) ||
-    (view !== undefined && typeof view !== 'boolean')
+    (view !== undefined && typeof view !== 'boolean') ||
+    (view && isLink(key) && typeof key.show !== 'function')
   )
     throw new TypeError(`${name}: sync takes a string, a link from sync() or { key, view }`);
   return { key, view: !!view };
@@ -239,7 +240,8 @@ export function create<P extends ControllerProps>(
       mode: modeOf(wired!),
       snap: x => wired?.rowKey?.(x),
       view: true,
-    })(linkOn);
+      held: () => (props.view === undefined ? undefined : tellView),
+    } as LinkedOptions)(linkOn);
   };
   const links: Feature = c => {
     linkOn = c;
@@ -284,9 +286,12 @@ export function create<P extends ControllerProps>(
       else delete windowed[k];
     }
   };
+  const tellView = (v: { x: Span; y?: Span; y2?: Span }) => {
+    if (!dying) props.onViewChange?.(v);
+  };
   const onViewChange = (v: { x: Span; y?: Span; y2?: Span }) => {
     remember(v);
-    if (!dying) props.onViewChange?.(v);
+    tellView(v);
   };
 
   // An update or refresh the app makes while one is being applied, from a callback or another chart leaving a link,
@@ -402,6 +407,8 @@ export function create<P extends ControllerProps>(
   /** undo runs only when change() throws, as a throw from the callbacks flushed after it leaves the update applied. */
   function apply(next: P, r?: Read, undo?: () => void) {
     guarded(() => {
+      // A window the link replays as `sync` changes is shown on the axes and told to the callbacks committed.
+      relay.hold();
       try {
         change(next, r);
       } catch (e) {
@@ -411,6 +418,8 @@ export function create<P extends ControllerProps>(
         built.adopt?.();
         undo?.();
         throw e;
+      } finally {
+        relay.release();
       }
     });
   }

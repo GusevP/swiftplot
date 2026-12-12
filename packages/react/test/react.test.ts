@@ -575,6 +575,46 @@ test('a LineChart given sync with view takes the window another zooms to and tel
   expect(x).toEqual(sent.mock.lastCall?.[0].x);
 });
 
+test('a LineChart with a view of its own is told the window another zooms to and shows it only once its app sets it', async () => {
+  const key = sync();
+  const props = {
+    data: rows(() => 0.5),
+    width: 100,
+    height: 100,
+    ...look,
+    zoom: true,
+    sync: { key, view: true },
+  };
+  const sender = mount(h(LineChart<Row[]>, props));
+  const layouts: Record<string, Layout> = {};
+  const told = { echo: vi.fn(), keep: vi.fn() };
+  const App = ({ echo }: { echo: boolean }) => {
+    const [view, setView] = useState({ x: [2, 4] as [number, number] });
+    const name = echo ? 'echo' : 'keep';
+    return h(LineChart<Row[]>, {
+      ...props,
+      view,
+      onLayout: l => (layouts[name] = l),
+      onViewChange: v => {
+        told[name](v);
+        if (echo) setView(v);
+      },
+    });
+  };
+  mount(h(App, { echo: true }));
+  mount(h(App, { echo: false }));
+  wheel(sender.el, 50, 50, -300, { ctrlKey: true });
+  await twoFrames();
+  const x = told.echo.mock.lastCall?.[0].x as [number, number];
+  expect(x[1] - x[0]).toBeLessThan(10);
+  expect(told.keep.mock.lastCall?.[0].x).toEqual(x);
+  const ends = (l: Layout, [lo, hi]: number[]) => [l.xPx!(lo!), l.xPx!(hi!)].map(Math.round);
+  expect([ends(layouts.echo!, x), ends(layouts.keep!, [2, 4])]).toEqual([
+    [0, 100],
+    [0, 100],
+  ]);
+});
+
 test('React re-exports sync', () => {
   expect(components.sync).toBe(sync);
 });

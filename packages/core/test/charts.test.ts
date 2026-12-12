@@ -21442,7 +21442,12 @@ test('a wheel on the receiver of a pan zooms the window it shows and is sent bac
   pointing(a.el, 'pointerup', 60, 50);
 });
 
-test('a chart made later takes the last window and sends nothing, unless it has a view of its own, which a remount keeps; view off neither takes nor sends, and turned on takes it', async () => {
+const shownX = (c: { chart: object }) => {
+  const i = internalsOf(c);
+  return i.view().x.map(v => i.real('x', v));
+};
+
+test('a chart made later takes the last window and sends nothing, unless it has a view of its own, which keeps it through a remount and is told the window; view off neither takes nor sends, and turned on takes it', async () => {
   const link = sync();
   const a = zoomingOf({ key: link, view: true });
   await zoomIn(a.el);
@@ -21455,7 +21460,8 @@ test('a chart made later takes the last window and sends nothing, unless it has 
   own.c.update({ tooltip: false } as never);
   expect(own.c.chart).not.toBe(drawn);
   const off = zoomingOf({ key: link });
-  expect([own.onViewChange, off.onViewChange].map(f => f.mock.calls.length)).toEqual([0, 0]);
+  expect(own.onViewChange.mock.calls).toEqual([[{ x: a.x() }], [{ x: a.x() }]]);
+  expect([shownX(own.c), off.onViewChange.mock.calls.length]).toEqual([[day(2), day(4)], 0]);
   await zoomIn(off.el);
   expect([got, a.onViewChange.mock.calls.length]).toEqual([[], 1]);
   await zoomIn(a.el);
@@ -21466,6 +21472,115 @@ test('a chart made later takes the last window and sends nothing, unless it has 
   await zoomIn(off.el);
   expect(a.x()).toEqual(off.x());
   expect(got).toHaveLength(2);
+});
+
+test('a chart with a view of its own is told each window received, live, re-keyed and as view turns on, and shows one only when its app gives it back', async () => {
+  const [link, other] = [sync(), sync()];
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: other, view: true });
+  await zoomIn(b.el);
+  const own = zoomingOf({ key: link, view: true }, { view: { x: [day(2), day(4)] } });
+  await zoomIn(a.el);
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
+  own.c.update({ sync: { key: other, view: true } });
+  expect([own.x(), shownX(own.c)]).toEqual([b.x(), [day(2), day(4)]]);
+  own.c.update({ sync: { key: link } });
+  own.c.update({ sync: { key: link, view: true } });
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
+  expect(own.onViewChange).toHaveBeenCalledTimes(3);
+  own.onViewChange.mockImplementation(v => own.c.update({ view: v }));
+  await zoomIn(a.el);
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), a.x()]);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect([own.x(), shownX(own.c)]).toEqual([
+    [day(1), day(10)],
+    [day(1), day(10)],
+  ]);
+  expect(own.onViewChange).toHaveBeenCalledTimes(5);
+});
+
+test('spec() given sync with view and a view of its own tells its onViewChange the window received and keeps its view', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const onViewChange = vi.fn();
+  const chart = plot(
+    host(),
+    lineChart.spec({
+      ...BARE,
+      data: TEN_DAYS,
+      x: 'd',
+      y: 'v',
+      view: { x: [day(2), day(4)] },
+      onViewChange,
+      sync: { key: link, view: true },
+    }),
+  );
+  await zoomIn(a.el);
+  expect([onViewChange.mock.lastCall?.[0].x, shownX({ chart })]).toEqual([a.x(), [day(2), day(4)]]);
+});
+
+test('a chart that an update gives sync with view takes the window shown and each one moved after', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  const b = zoomingOf(undefined);
+  b.c.update({ sync: { key: link, view: true } });
+  expect(b.x()).toEqual(a.x());
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(a.x());
+});
+
+test('one update that turns an x of numbers into dates and joins a zoomed link of dates shows its window and tells the new onViewChange', async () => {
+  const warn = quiet();
+  const [numbers, dates] = [sync(), sync()];
+  const a = zoomingOf({ key: dates, view: true });
+  await zoomIn(a.el);
+  const b = zoomingOf(
+    { key: numbers, view: true },
+    {},
+    TEN_DAYS.map((r, i) => ({ ...r, d: i })),
+  );
+  const fresh = vi.fn();
+  b.c.update({ data: TEN_DAYS, sync: { key: dates, view: true }, onViewChange: fresh } as never);
+  expect([fresh.mock.lastCall?.[0].x, shownX(b.c)]).toEqual([a.x(), a.x()]);
+  expect([b.onViewChange.mock.calls.length, warn.mock.calls.length]).toEqual([0, 0]);
+});
+
+test('a chart zoomed on its own that turns view on shows the shared window, and keeps it through a remount', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link });
+  await zoomIn(b.el);
+  await zoomIn(a.el);
+  await zoomIn(a.el);
+  b.c.update({ sync: { key: link, view: true } });
+  expect([b.x(), shownX(b.c)]).toEqual([a.x(), a.x()]);
+  b.c.update({ tooltip: false } as never);
+  expect(shownX(b.c)).toEqual(a.x());
+});
+
+test.each([
+  ['view turned off', (link: Link) => ({ key: link })],
+  ['another link', () => ({ key: sync(), view: true })],
+])('a window a chart with no room received is dropped by %s before it has room', async (_, next) => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, { width: 0 });
+  await zoomIn(a.el);
+  b.c.update({ sync: next(link) });
+  b.c.update({ width: 100 } as never);
+  await nextFrame();
+  expect(b.onViewChange).not.toHaveBeenCalled();
+  expect(shownX(b.c)).toEqual([day(1), day(10)]);
+});
+
+test('a link given in sync with view must show windows', () => {
+  const bare = { join: () => () => {}, send() {} };
+  expect(() =>
+    lineChart(host(), { ...BARE, data: TEN_DAYS, x: 'd', y: 'v', sync: { key: bare, view: true } } as never),
+  ).toThrow(new TypeError('lineChart: sync takes a string, a link from sync() or { key, view }'));
+  lineChart(host(), { ...BARE, data: TEN_DAYS, x: 'd', y: 'v', sync: { key: bare } } as never).destroy();
 });
 
 test('receivers whose app writes each window back as their view send nothing on', async () => {
