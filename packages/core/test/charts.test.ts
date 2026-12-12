@@ -21169,9 +21169,20 @@ test('two synced daily lines title the same day on either side of noon, the send
   const free = () => (hover(el, 55, 50), tipText(el));
   expect(free()).toBe('2024-01-02 | v: 2.65');
   plain.update({ sync: link } as never);
+  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
   expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
   plain.update({ sync: undefined } as never);
+  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-02 | v: 2.65', null]);
   expect(free()).toBe('2024-01-02 | v: 2.65');
+  plain.update({ sync: link } as never);
+  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  const spec = host();
+  mount(spec, {
+    ...lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v', sync: link } as never),
+    animate: false,
+  });
+  hover(spec, 55, 50);
+  expect([tipText(spec), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
 });
 
 test('linked bars show nothing for a day they lack, find a day by its key in any order, and match a Date to a string of the same instant', () => {

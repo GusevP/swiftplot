@@ -239,7 +239,7 @@ The lines of `lineChart` and `comboChart` answer the pointer: `onHover`, `onClic
 get the row of the line within `reach`. `hit: false` turns that off, and in `plot()` a `line()` answers only given
 `hit: nearestOnLine`, imported from `swiftplot`. On a step line the row is the one whose level the step holds there, on
 another line the nearer end of the segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still
-reads at the pointer's x. In [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its
+reads at the pointer's x, or at the row it sends under `sync`. In [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its
 share and the number at risk.
 
 Where marks overlap, a dot or a line within 20 px of the pointer, or `reach` if smaller, answers first; then the bar or

@@ -258,11 +258,13 @@ export function create<P extends ControllerProps>(
       },
     };
   };
-  const linkUp = (p: P, b: Built) => {
+  const linkUp = (p: P, b: Built, shown = false) => {
     const synced = syncOf(name, p.sync);
     wired = b;
     syncing = !!synced;
     relay.to(synced?.key, synced?.view);
+    // The first linked() comes in under a resting pointer: its tooltip snaps now, before the link could hear it.
+    if (shown && syncing && !linking) internals!.sync();
     install();
   };
   let laid: ReturnType<typeof laying>;
@@ -566,7 +568,7 @@ export function create<P extends ControllerProps>(
     try {
       b.adopt?.();
       lightUp(setOf(next));
-      linkUp(next, b);
+      linkUp(next, b, true);
       if (Object.keys(partial).length) chart.update(partial);
       if (reread) internals!.sync();
     } catch (e) {
