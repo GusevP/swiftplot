@@ -11,6 +11,7 @@ import { legend } from '../features/legend.js';
 import { linked, type LinkedOptions } from '../features/linked.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
+import { reading } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
@@ -23,9 +24,9 @@ import { zoneFrom } from '../zone.js';
 import {
   create,
   focusOf,
-  mountedSync,
   PASSED,
   refuse,
+  syncedOn,
   syncOf,
   type Build,
   type Context,
@@ -342,12 +343,11 @@ const themeFor = (t: Base['theme']): Theme | undefined =>
 /** The options plot() would get, without an element: a theme of 'auto' builds with the light theme and leaves it out. */
 function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P): Options {
   const theme = themeFor(p.theme);
-  let mounted: Context['synced'];
   const context: Context = {
     source: source(p.data as Data | null | undefined) as Source<never>,
     theme: theme ?? light,
     memo: (_name, _deps, make) => make(),
-    synced: () => !!syncOf(name, p.sync) || !!mounted?.(),
+    synced: () => !!syncOf(name, p.sync) || !!(reading && syncedOn.get(reading)?.()),
   };
   const b = build(p, context);
   refuse(name, p, b);
@@ -364,7 +364,6 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   );
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
   const use = b.use();
-  for (const f of use) mountedSync.set(f, s => (mounted = s));
   if (p.onLayout) use.push(onLayout(p.onLayout));
   if (p.onHover) use.push(onHover(p.onHover));
   if (p.onClick) use.push(onClick(p.onClick));

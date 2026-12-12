@@ -9,7 +9,7 @@ import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
 import { dimOf, featuresOf, hovers } from './build.js';
 import { defaultTip } from './defaultTip.js';
-import { create, mountedSync, PASSED, type Built, type Context, type EasyChart } from './controller.js';
+import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
@@ -154,7 +154,6 @@ function open(
         ...rest
       } = props;
       for (const k of PASSED) delete rest[k as keyof typeof rest];
-      for (const f of use) mountedSync.get(f)?.(context.synced);
       const listed = given && ('tip' in given ? given : { tip: given });
       const added = { ...add(props, context, held), shown: listed && grouping(listed.tip) };
       const hold = () => {

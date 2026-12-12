@@ -32,8 +32,8 @@ export type Context = {
   /** Whether `sync` is given now: a tooltip along x then reads the row it sends. */
   synced?: () => boolean;
 };
-/** Each feature of a spec, told the `synced` of the easy chart mount() or mountBare() makes of it. */
-export const mountedSync = new WeakMap<Feature, (synced: Context['synced']) => void>();
+/** Whether each chart an easy chart holds is given `sync` now, which a spec mount() was given reads for its own chart. */
+export const syncedOn = new WeakMap<Internals, () => boolean>();
 type Passed =
   | 'view'
   | 'hidden'
@@ -249,11 +249,13 @@ export function create<P extends ControllerProps>(
   };
   const links: Feature = c => {
     linkOn = c;
+    syncedOn.set(c, () => syncing);
     install();
     return {
       update: () => linking?.update?.(),
       letGo: () => linking?.letGo?.(),
       destroy() {
+        syncedOn.delete(c);
         const was = linking;
         linking = linkOn = undefined;
         was?.destroy();

@@ -32,6 +32,8 @@ type Reader =
 type Pointing = { readers: Reader[]; update: () => void; letGo: () => void; destroy: () => void };
 
 const charts = new WeakMap<Internals, Pointing>();
+/** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
+export let reading: Internals | undefined;
 
 function pointing(chart: Internals): Pointing {
   const { root, doc } = chart;
@@ -114,7 +116,14 @@ function pointing(chart: Internals): Pointing {
       let x = key ? xsOf(key.mark)[key.row]! : snapped.get(from);
       if (x === undefined) {
         free = chart.xValue(px);
-        snapped.set(from, (x = from.snap?.(free) ?? free));
+        const was = reading;
+        reading = chart;
+        try {
+          x = from.snap?.(free) ?? free;
+        } finally {
+          reading = was;
+        }
+        snapped.set(from, x);
       }
       const had = read.get(x);
       if (had) return had;

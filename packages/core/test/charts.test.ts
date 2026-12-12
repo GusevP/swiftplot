@@ -21213,6 +21213,49 @@ test("a spec given sync by mount() or mountBare() titles the row it sends on eit
   expect([tipText(free), tipText(b.el)]).toEqual(['2024-01-02 | v: 2.65', null]);
 });
 
+test('one spec on two charts at once, one synced and one not, snaps only on the synced one, in either order, through update() and after either is destroyed', () => {
+  const link = sync();
+  const b = linkedLineOf(link, FOUR);
+  const spec = lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
+  const SNAPPED = ['2024-01-03 | v: 3', '2024-01-03 | v: 3'];
+  const FREE = ['2024-01-02 | v: 2.65', null];
+  for (const [door, more] of [
+    [mount, { animate: false }],
+    [mountBare, {}],
+  ] as const)
+    for (const linkedFirst of [true, false]) {
+      const make = (linked: boolean) => {
+        const el = host();
+        const c = (door as typeof mount)(el, { ...spec, ...more, ...(linked && { sync: link }) } as never);
+        return { el, c };
+      };
+      const first = make(linkedFirst);
+      const second = make(!linkedFirst);
+      const [linked, plain] = linkedFirst ? [first, second] : [second, first];
+      const titles = (el: HTMLElement, x = 55) => {
+        hover(el, x, 50);
+        const got = [tipText(el), tipText(b.el)];
+        out(el);
+        return got;
+      };
+      expect([titles(plain.el), titles(linked.el), titles(plain.el)]).toEqual([FREE, SNAPPED, FREE]);
+      expect(titles(linked.el, 45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2']);
+      plain.c.update({ sync: link } as never);
+      linked.c.update({ sync: undefined } as never);
+      expect([titles(plain.el), titles(linked.el)]).toEqual([SNAPPED, FREE]);
+      plain.c.update({ sync: undefined } as never);
+      linked.c.update({ sync: link } as never);
+      const gone = linkedFirst ? linked : plain;
+      const kept = linkedFirst ? plain : linked;
+      const keeps = linkedFirst ? FREE : SNAPPED;
+      gone.c.destroy();
+      expect(titles(kept.el)).toEqual(keeps);
+      kept.c.update({ animate: false } as never);
+      expect(titles(kept.el)).toEqual(keeps);
+      kept.c.destroy();
+    }
+});
+
 test('linked bars show nothing for a day they lack, find a day by its key in any order, and match a Date to a string of the same instant', () => {
   const link = sync();
   const a = linkedLineOf(link, FOUR);
