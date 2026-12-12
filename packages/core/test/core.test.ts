@@ -7765,6 +7765,48 @@ test('a radar draws rings and spokes once, a shape per series, and answers at it
   ).not.toThrow();
 });
 
+test('at reach 0 a radar answers on a drawn corner dot, the nearer of two overlapping, and not on spokes thinned out of the drawing', () => {
+  let chart!: Internals;
+  const spy: Options['use'] = [c => ((chart = c), { destroy() {} })];
+  const axes = ['A', 'B', 'C', 'D'];
+  const marks = radar({
+    axes,
+    max: 28,
+    series: [
+      { values: [27, 1, 1, 1], color: BLUE, label: 'low' },
+      { values: [28, 1, 1, 1], color: RED, label: 'top' },
+    ],
+  });
+  const [, low, top] = marks;
+  plot(host(), { ...pie, marks, use: spy });
+  const [a, b] = [chart.row(low!, 0)!, chart.row(top!, 0)!];
+  expect(a.py - b.py).toBeCloseTo(1);
+  expect(chart.hit(a.px, a.py + 0.5, 0)).toMatchObject({ mark: { label: 'low' }, row: 0, distance: 0.5 });
+  expect(chart.hit(b.px, b.py - 0.5, 0)).toMatchObject({ mark: { label: 'top' }, row: 0, distance: 0.5 });
+  expect(chart.hit(a.px, a.py + 2.5, 0)).toBeNull();
+
+  const many = 1000;
+  const values = Float64Array.from({ length: many }, (_, i) => (i % 2 ? 0 : 1));
+  const thick = radar({
+    axes: Array.from({ length: many }, () => ''),
+    max: 1,
+    series: [{ values, color: RED }],
+  });
+  plot(host(), { ...pie, marks: thick, use: spy });
+  const dense = thick[1];
+  const rim = chart.row(dense!, 0)!;
+  expect(chart.hit(rim.px, rim.py + 1, 0)).toMatchObject({ row: 0, distance: 1 });
+  expect(chart.hit(51, 50, 0)).toBeNull();
+  expect(chart.hit(51, 50, 2)).toMatchObject({ distance: 1 });
+
+  plot(host(), {
+    ...pie,
+    marks: radar({ axes, max: 1, series: [{ values: [0, 0, 0, 0], color: RED }] }),
+    use: spy,
+  });
+  expect(chart.hit(51, 50, 0)).toMatchObject({ distance: 1 });
+});
+
 test('a radar keeps its grid while a series is dimmed, and moves every series when the rim changes', () => {
   const el = host();
   let chart!: Internals;
