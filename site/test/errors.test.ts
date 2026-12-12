@@ -368,6 +368,13 @@ const marks: Record<string, () => unknown> = {
       onPointerChange() {},
     } as never),
   'linked: takes a string or a link from sync()': () => linked(1 as never),
+  'linked: one per chart': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      use: [linked('a'), linked('b')],
+    }),
   'plot: step is ticked(axis, { step })': () =>
     plot(document.createElement('div'), {
       width: 100,

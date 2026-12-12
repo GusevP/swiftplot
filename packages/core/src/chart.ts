@@ -1206,8 +1206,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     },
     row: (k, i) =>
       Number.isInteger(i) && i >= 0 && i < k.points ? (cache.get(k)?.p.row?.(i) ?? null) : null,
-    pointer() {
-      const p = o.pointer;
+    pointer(p = o.pointer) {
       if (!p || bare(o) || !drawable) return null;
       const x = xPx(inward('x', p.x));
       if (!(x >= m.left && x <= W - m.right)) return null;

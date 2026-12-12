@@ -743,11 +743,11 @@ export type Internals = {
   keyed?:
     | (() => { mark: Mark; row: number; px: number; py: number; hit: (Hit & { mark: Mark }) | null } | null)
     | null;
-  /** The app's `pointer`, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
-  pointer(): { x: number; y?: number } | null;
+  /** In CSS pixels, the app's `pointer` or the one given, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
+  pointer(p?: Options['pointer']): { x: number; y?: number } | null;
   /**
    * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or null when there is none or it is
-   * outside the plot, shown one rung under `pointer`; `shown` is that x while the pointer's readers show it, for onHover.
+   * outside the plot, shown one rung under `pointer`; `shown` is that x while it is what the pointer shows, for onHover.
    */
   linked?: { at(): number | null; shown: number | null };
   /**

@@ -19,6 +19,8 @@ type Shown<P> = {
   hide(quiet: boolean): void;
   /** False for a reader that draws nothing, such as linked(): what it alone is shown is not pinned by a click or a tap. */
   pins?: false;
+  /** Called once every reader has been shown or hidden. */
+  done?(): void;
 };
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
@@ -49,6 +51,7 @@ function pointing(chart: Internals): Pointing {
     shown = false;
     if (chart.linked) chart.linked.shown = null;
     for (const r of readers) r.hide(quiet);
+    for (const r of readers) r.done?.();
   };
   const place = (quiet = false) => {
     const was = last;
@@ -131,8 +134,9 @@ function pointing(chart: Internals): Pointing {
       return p && !far && (() => r.show(p, quiet, from));
     });
     shown = shows.some((show, i) => show && readers[i]!.pins !== false);
-    if (chart.linked) chart.linked.shown = from === 'link' && shows.some(show => show) ? px : null;
+    if (chart.linked) chart.linked.shown = from === 'link' ? px : null;
     readers.forEach((r, i) => (shows[i] ? shows[i]!() : r.hide(quiet)));
+    for (const r of readers) r.done?.();
   };
   const move = (e: PointerEvent) => {
     inside = true;
@@ -175,7 +179,7 @@ function pointing(chart: Internals): Pointing {
     if (e.pointerType !== 'touch') return out();
     held = !!at && shown;
     if (held) return;
-    at = null;
+    if (at) leave();
     place();
   };
   // Capturing, so a control that stops the tap still dismisses, and a tap on the chart sets its own state after.

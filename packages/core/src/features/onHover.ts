@@ -190,7 +190,8 @@ export const hovers =
       const now = next
         ? [
             next.px,
-            next.py,
+            // A linked hover gives no y: at the x last reported it is the same place.
+            own || key[0] !== next.px ? next.py : key[1],
             k?.type,
             k && (k.key ?? marks.indexOf(k)),
             k?.label,

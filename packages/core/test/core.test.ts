@@ -12907,6 +12907,113 @@ test("a sender's own pan publishes a clear", () => {
   expect(shownAt(b.el)).toBeNull();
 });
 
+test('a tap on a sender whose only reader is linked(), or beside a nearest tooltip that misses, clears the others as the finger lifts', () => {
+  const link = sync();
+  const el = host();
+  plot(el, { ...daysOf(link), use: [linked(link)] });
+  const near = host();
+  plot(near, {
+    ...daysOf(link),
+    marks: [dots({ x: [4 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link), tooltip({ mode: 'nearest', text: label => label })],
+  });
+  const b = linkedDays(link);
+  tap(el, 30, 50);
+  expect(shownAt(b.el)).toBeNull();
+  tap(near, 80, 90);
+  expect(shownAt(b.el)).toBeNull();
+  hover(el, 30, 50);
+  expect(shownAt(b.el)).toBe('30px');
+});
+
+test("a receiver whose only pointer reader is linked() in mode 'nearest' tells its onHover a linked hover once, and its clear once", () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  plot(host(), { ...daysOf(link), use: [linked(link, { mode: 'nearest' }), onHoverOf(onHover)] });
+  hover(a.el, 30, 50);
+  hover(a.el, 30, 50);
+  leave(a.el);
+  leave(a.el);
+  expect(onHover.mock.calls.map(([h]) => h)).toEqual([{ px: 30, py: NaN, hit: null, synced: true }, null]);
+});
+
+test('a second linked() on one chart throws and leaves the link the first joined', () => {
+  const key = 'linked: twice';
+  expect(() => plot(host(), { ...daysOf(key), use: [linked(key), linked(sync())] })).toThrow(
+    new Error('linked: one per chart'),
+  );
+  expect(links()?.has(key)).toBe(false);
+});
+
+test('a member that throws leaves the others told and its error thrown after, and a sender destroyed beside an onHover that throws on the clear still clears the third chart', () => {
+  const link = sync();
+  const [a, b, c] = [
+    vi.fn(),
+    vi.fn(() => {
+      throw new Error('b');
+    }),
+    vi.fn(),
+  ];
+  [a, b, c].forEach(m => link.join(m));
+  expect(() => link.send(a, { x: 1 })).toThrow('b');
+  expect(c.mock.calls).toEqual([[{ x: 1 }]]);
+  const other = sync();
+  const s = linkedDays(other);
+  linkedDays(
+    other,
+    onHoverOf(h => {
+      if (!h) throw new Error('cleared');
+    }),
+  );
+  const third = linkedDays(other);
+  hover(s.el, 30, 50);
+  expect(shownAt(third.el)).toBe('30px');
+  expect(() => s.chart.destroy()).toThrow('cleared');
+  expect(shownAt(third.el)).toBeNull();
+});
+
+test('a local hover on a receiver followed by a linked one at the same x is one report', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  const b = linkedDays(link, onHoverOf(onHover));
+  hover(b.el, 50, 50);
+  hover(a.el, 50, 60);
+  leave(b.el);
+  hover(a.el, 60, 60);
+  leave(a.el);
+  expect(onHover.mock.calls.map(([h]) => h)).toEqual([
+    { px: 50, py: 50, hit: null },
+    { px: 60, py: NaN, hit: null, synced: true },
+    null,
+  ]);
+});
+
+test("a receiver's onHover runs once the sender's own readers are shown", () => {
+  const link = sync();
+  const seen: (string | null)[] = [];
+  const a = linkedDays(link);
+  linkedDays(
+    link,
+    onHoverOf(h => seen.push(h && dayOn(a.el))),
+  );
+  hover(a.el, 30, 50);
+  expect(seen).toEqual(['day 3']);
+});
+
+test("a tap pin that another chart's hover cleared on the rest is sent again on the pinned chart's next change", () => {
+  const link = sync();
+  const a = linkedDays(link);
+  const b = linkedDays(link);
+  tap(b.el, 60, 50);
+  hover(a.el, 40, 50);
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, '60px']);
+  b.chart.update({ pointer: null });
+  expect(shownAt(a.el)).toBe('60px');
+});
+
 test('linked() takes a string or a link and throws for anything else', () => {
   for (const bad of [undefined, null, 1, {}, { join() {} }, sync])
     expect(() => linked(bad as never)).toThrow(new TypeError('linked: takes a string or a link from sync()'));

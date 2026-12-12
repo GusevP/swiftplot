@@ -7,31 +7,26 @@ export type LinkedOptions = {
   mode?: 'x' | 'nearest';
 };
 
-/** Where a value on the x axis is drawn, in CSS pixels, or null outside the plot or while there is no layout. */
-const pxOf = (chart: Internals, x: number) => {
-  const laid = chart.laid();
-  const axis = laid && laid.axes.find(a => a[0] === 'x')?.[1];
-  if (!axis) return null;
-  const px = chart.xPx(axis.to ? axis.to(x, axis) : x);
-  const m = chart.margin();
-  return px >= m.left && px <= chart.size().width - m.right ? px : null;
-};
-
 /**
  * Shares the pointer with the other charts given the same link, a `sync()` or a string that names one: what the
  * user's pointer, a pin, a tap or a11y()'s keys show here, the others show at the same x, one rung under their app's
- * `pointer`; the pointer they show is not sent on. A string or link of any other kind throws.
+ * `pointer`; the pointer they show is not sent on. A string or link of any other kind throws, and so does a second
+ * linked() on one chart.
  */
 export function linked(link: Link | string, options: LinkedOptions = {}): Feature {
   if (typeof link !== 'string' && !isLink(link))
     throw new TypeError('linked: takes a string or a link from sync()');
   const mode = options.mode ?? 'x';
   return chart => {
+    if (chart.linked) throw new Error('linked: one per chart');
     let heard: number | null = null;
     let sent: number | null = null;
+    let wanted: number | null = null;
     let hearing = false;
     const member: SyncMember = message => {
       heard = message && message.x;
+      // Another's clear empties every chart, so what this one still shows is sent again on its next change.
+      if (!message) sent = null;
       hearing = true;
       try {
         chart.sync();
@@ -43,32 +38,36 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const to = typeof link === 'string' ? named(link) : link;
     const leave = to.join(member);
     const slot: NonNullable<Internals['linked']> = {
-      at: () => (heard === null ? null : pxOf(chart, heard)),
+      at: () => (heard === null ? null : (chart.pointer({ x: heard })?.x ?? null)),
       shown: null,
     };
     chart.linked = slot;
-    const tell = (x: number | null) => {
-      if (hearing || Object.is(x, sent)) return;
-      sent = x;
-      // What this chart sends replaces what it heard, whose clear the link now drops.
-      if (x !== null) heard = null;
-      to.send(member, x === null ? null : { x });
+    const show = (x: number, from: Source) => {
+      wanted = from === 'own' || from === 'keys' ? chart.real('x', x) : null;
     };
-    const show = (x: number, from: Source) =>
-      tell(from === 'own' || from === 'keys' ? chart.real('x', x) : null);
-    const hide = () => tell(null);
+    const hide = () => {
+      wanted = null;
+    };
+    // Sent once every reader is shown, so the app code a receiver runs comes after this chart's own readers.
+    const done = () => {
+      if (hearing || Object.is(wanted, sent)) return;
+      sent = wanted;
+      // What this chart sends replaces what it heard, whose clear the link now drops.
+      if (wanted !== null) heard = null;
+      to.send(member, wanted === null ? null : { x: wanted });
+    };
     const following = follows(
       chart,
       mode === 'nearest'
-        ? { mode, pins: false, show: (p, _, from) => show(p.hit.x, from), hide }
-        : { mode: 'x', pins: false, from: {}, show: (p, _, from) => show(p.x, from), hide },
+        ? { mode, pins: false, show: (p, _, from) => show(p.hit.x, from), hide, done }
+        : { mode: 'x', pins: false, from: {}, show: (p, _, from) => show(p.x, from), hide, done },
     );
     return {
       ...following,
       destroy() {
-        leave();
         if (chart.linked === slot) chart.linked = undefined;
         following.destroy();
+        leave();
       },
     };
   };
