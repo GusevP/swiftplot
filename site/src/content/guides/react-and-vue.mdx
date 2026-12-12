@@ -130,8 +130,16 @@ can be written inline. Start a list's state from `null`, not `useState([])` or `
 series.
 
 `sync` links charts with no state of your own: `<LineChart sync="traffic" />` above `<BarChart sync="traffic" />`
-share the pointer, and `sync={{ key: 'traffic', view: true }}` the zoom too
-([Linked charts](/guides/interaction#linked-charts)). An inline object is compared by its content, and a changed key
+share the pointer ([Linked charts](/guides/interaction#linked-charts)). `sync={{ key: 'traffic', view: true }}` shares
+the zoom too, between x axes of one kind only: a line of dates above bars of days keeps its own window, as its x is time
+and theirs categories, where two lines of dates zoom together.
+
+```tsx
+<LineChart data={visits} x="date" y="visits" zoom sync={{ key: 'traffic', view: true }} />
+<LineChart data={errors} x="date" y="errors" zoom sync={{ key: 'traffic', view: true }} />
+```
+
+An inline object is compared by its content, and a changed key
 moves the chart to the other link with no remount. Both packages re-export `sync()`, for a link object with `by`. `<Plot>` and `<BarePlot>` take `sync`, `reach` and a `focused` list as the charts do.
 
 ## Your own nodes over the chart

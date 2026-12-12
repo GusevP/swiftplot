@@ -345,6 +345,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
     source: source(p.data as Data | null | undefined) as Source<never>,
     theme: theme ?? light,
     memo: (_name, _deps, make) => make(),
+    synced: () => !!syncOf(name, p.sync),
   };
   const b = build(p, context);
   refuse(name, p, b);

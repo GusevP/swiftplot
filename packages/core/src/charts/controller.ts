@@ -29,6 +29,8 @@ export type Context = {
   zoneMoves?: number;
   /** Told when the build reads a value in the system's zone off the x axis, as a date on an axis of numbers. */
   local?: () => void;
+  /** Whether `sync` is given now: a tooltip along x then reads the row it sends. */
+  synced?: () => boolean;
 };
 type Passed =
   | 'view'
@@ -186,7 +188,7 @@ export function create<P extends ControllerProps>(
   let local = false;
   const context = (c: Pick<Context, 'source' | 'theme' | 'palette'>): Context => {
     local = false;
-    return { ...c, memo, zoneMoves, local: () => (local = true) };
+    return { ...c, memo, zoneMoves, local: () => (local = true), synced: () => syncing };
   };
   const zoneOf = (b: Built) => (local || zoneOfAxis(b.options.x) === false ? systemZone() : undefined);
   const moved = () => {

@@ -47,7 +47,7 @@ export const scripted: readonly ScriptedExample[] = [
     summary:
       'Made-up visits and errors over the same sixty days: point at one chart and the other shows the same day; zoom or pan one and the other follows.',
     notes: [
-      'sync gives the charts one link by its key: what the pointer, a tap or the keys show on one, the other shows at the same x, its tooltip and crosshair included. Only x is shared, as the two y axes measure different things.',
+      'sync gives the charts one link by its key: what the pointer, a tap or the keys show on one, the other shows at the same day, its tooltip and crosshair included: the day nearest the pointer, which the chart pointed at names in its own tooltip too. Only x is shared, as the two y axes measure different things.',
       'view: true in { key, view } shares the window on x too: a zoom, a pan or a double-click to reset on one shows the same days on the other.',
       'pointer and onPointerChange still link charts by hand, for an app that moves the pointer itself: a chart shows the pointer it is given only while the reader’s own is not on it, and sends it to no link.',
     ],

@@ -100,16 +100,18 @@ test('/examples/linked-crosshairs shows the day pointed at in both charts', asyn
   const errors = watch(page);
   const canvas = await open(page, 'linked-crosshairs');
   const box = (await canvas.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2);
   const tips = tooltipOf(demo(page));
-  await expect(tips).toHaveCount(2);
-  const day = (text: string) => Date.parse(text.match(/\d{4}-\d\d-\d\d/)?.[0] ?? '');
-  const [first, second] = (await tips.allTextContents()).map(day);
-  expect(first).not.toBeNaN();
-  // The sender's title is the day under the pointer; the other chart shows the row nearest it, up to a day later.
-  expect(second! - first!).toBeGreaterThanOrEqual(0);
-  expect(second! - first!).toBeLessThanOrEqual(86_400_000);
+  const days = new Set<string>();
+  // A tenth of the plot holds six of the sixty days, so the steps cross noons, each a change of the day named.
+  for (let i = 0; i <= 10; i++) {
+    await page.mouse.move(box.x + box.width * (0.45 + i / 100), box.y + box.height / 2);
+    await expect(tips).toHaveCount(2);
+    const [first, second] = (await tips.allTextContents()).map(t => t.match(/\d{4}-\d\d-\d\d/)?.[0]);
+    expect(first).toBeDefined();
+    expect(second).toBe(first);
+    days.add(first!);
+  }
+  expect(days.size).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
 
@@ -127,6 +129,18 @@ test('/examples/linked-line-bars shows the day of the bar pointed at on the line
   const [line, bar] = (await tips.allTextContents()).map(day);
   expect(bar).toBeDefined();
   expect(line).toBe(bar);
+  const lineBox = (await demo(page).locator('canvas').first().boundingBox())!;
+  const lit = new Set<string>();
+  // Two fifths of the plot hold five of the fourteen days, so the steps cross noons.
+  for (let i = 0; i <= 10; i++) {
+    await page.mouse.move(lineBox.x + lineBox.width * (0.3 + i / 25), lineBox.y + lineBox.height / 2);
+    await expect(tips).toHaveCount(2);
+    const [onLine, onBars] = (await tips.allTextContents()).map(day);
+    expect(onLine).toBeDefined();
+    expect(onBars).toBe(onLine);
+    lit.add(onLine!);
+  }
+  expect(lit.size).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
 

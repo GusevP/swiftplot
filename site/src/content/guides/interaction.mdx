@@ -275,7 +275,9 @@ state of your own; `pointer` is for an app that moves the pointer itself.
 ## Linked charts
 
 Charts given the same `sync` key share the pointer: what the pointer, a tap or the keys show on one, the others show at
-the same row, their tooltip, crosshair and the dim included, and `onHover` reports it there with `synced: true`.
+the same row, their tooltip, crosshair and the dim included, and `onHover` reports it there with `synced: true`. The
+chart pointed at reads its own tooltip at that row too, the row nearest the pointer, where without `sync` a line's
+tooltip reads at the pointer's x.
 
 ```js
 lineChart(top, { data: days, x: 'date', y: 'visits', sync: 'traffic' });

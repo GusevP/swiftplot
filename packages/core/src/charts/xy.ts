@@ -521,7 +521,7 @@ export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
-  return (p, { source: s, theme, palette, memo, zoneMoves, local }) => {
+  return (p, { source: s, theme, palette, memo, zoneMoves, local, synced }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
     const keyed = zoneKey(zone, zoneMoves);
     const scatter = kind === 'scatter';
@@ -1042,7 +1042,7 @@ export function xy(
       xLabel: label,
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded || lying ? v => bandTitle(categories, v) : titled,
-      snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
+      snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : synced?.() ? (text.rowKey(v) ?? v) : v),
       rowKey: v => {
         const xs = snapped ?? (rowXs ??= union(ys));
         return xs[nearest(xs, v)];

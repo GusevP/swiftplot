@@ -272,7 +272,8 @@ export type Base = {
   /**
    * Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here,
    * they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with
-   * no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts
+   * no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the
+   * pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts
    * given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own
    * pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush
    * or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the
