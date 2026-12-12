@@ -32,6 +32,8 @@ export type Context = {
   /** Whether `sync` is given now: a tooltip along x then reads the row it sends. */
   synced?: () => boolean;
 };
+/** Each feature of a spec, told the `synced` of the easy chart mount() or mountBare() makes of it. */
+export const mountedSync = new WeakMap<Feature, (synced: Context['synced']) => void>();
 type Passed =
   | 'view'
   | 'hidden'

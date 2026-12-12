@@ -21185,6 +21185,34 @@ test('two synced daily lines title the same day on either side of noon, the send
   expect([tipText(spec), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
 });
 
+test("a spec given sync by mount() or mountBare() titles the row it sends on either side of noon, as update() turns sync on and off; unlinked it reads at the pointer's x", () => {
+  const link = sync();
+  const b = linkedLineOf(link, FOUR);
+  const specOf = () => lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
+  for (const [door, more] of [
+    [mount, { animate: false }],
+    [mountBare, {}],
+  ] as const) {
+    const el = host();
+    const c = (door as typeof mount)(el, { ...specOf(), ...more, sync: link } as never);
+    const titles = (x: number) => (hover(el, x, 50), [tipText(el), tipText(b.el)]);
+    expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2']);
+    expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+    c.update({ sync: undefined } as never);
+    expect(tipText(el)).toBe('2024-01-02 | v: 2.65');
+    expect(titles(55)).toEqual(['2024-01-02 | v: 2.65', null]);
+    c.update({ sync: link } as never);
+    expect(tipText(el)).toBe('2024-01-03 | v: 3');
+    expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+    out(el);
+    c.destroy();
+  }
+  const free = host();
+  mount(free, { ...specOf(), animate: false });
+  hover(free, 55, 50);
+  expect([tipText(free), tipText(b.el)]).toEqual(['2024-01-02 | v: 2.65', null]);
+});
+
 test('linked bars show nothing for a day they lack, find a day by its key in any order, and match a Date to a string of the same instant', () => {
   const link = sync();
   const a = linkedLineOf(link, FOUR);
