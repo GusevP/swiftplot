@@ -20,12 +20,13 @@ const made = (gone?: () => void): Link => {
     else return;
     const now = ++sends;
     let failed: { e: unknown } | undefined;
-    // A member told may send, or leave, as an app may destroy a chart from its onHover: the newer message has reached
-    // every member then, and this one stops so it lands on none after it.
-    for (const m of members) {
+    // A member told may send, leave or join, as an app may destroy and remount a chart from its onHover: the newer
+    // message has reached every member then, so this one stops, and it reaches only those there before and still there.
+    for (const m of Array.from(members)) {
       if (sends !== now) break;
+      if (m === from || !members.has(m)) continue;
       try {
-        if (m !== from) m(message);
+        m(message);
       } catch (e) {
         failed ??= { e };
       }

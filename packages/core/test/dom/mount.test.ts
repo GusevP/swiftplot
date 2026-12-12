@@ -31,6 +31,7 @@ import {
   toBlob,
   tooltip,
   whenSettled,
+  type Link,
 } from '../../src/index.js';
 import {
   areaChart,
@@ -1054,7 +1055,7 @@ test.each([
     },
   ],
 ] as const)(
-  'with %s two charts linked by a string mount, take a pointer, leave and let the string go',
+  'with %s two charts linked by a string mount, take a pointer, clear it while shrunk to nothing and send it again, leave and let the string go',
   (_, given) => {
     given();
     const seen = errors();
@@ -1073,9 +1074,20 @@ test.each([
         ],
       }),
     );
+    const heard = vi.fn();
+    const leave = (globalThis as Record<symbol, Map<string, Link>>)
+      [Symbol.for('swiftplot.sync.1')]!.get(key)!
+      .join(heard);
     const root = els[0]!.firstElementChild!;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect;
     root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    expect(heard.mock.lastCall?.[0]).toEqual({ x: expect.any(Number) });
+    charts[0]!.update({ width: 0, height: 0 });
+    expect(heard.mock.lastCall?.[0]).toBeNull();
+    charts[0]!.update(SIZE);
+    expect(heard.mock.lastCall?.[0]).toEqual({ x: expect.any(Number) });
     root.dispatchEvent(new MouseEvent('pointerleave'));
+    leave();
     for (const c of charts) c.destroy();
     expect(
       (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')]?.has(

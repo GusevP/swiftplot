@@ -48,14 +48,17 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const hide = () => {
       wanted = null;
     };
-    // Sent once every reader is shown, so the app code a receiver runs comes after this chart's own readers.
+    // Sent once every reader is shown, so the app code a receiver runs comes after this chart's own readers. A chart
+    // with no layout shows nothing, and a resize there runs no reader, so its report clears what it sent.
     const done = () => {
-      if (hearing || Object.is(wanted, sent)) return;
-      sent = wanted;
+      const x = wanted !== null && chart.laid() ? wanted : null;
+      if (hearing || Object.is(x, sent)) return;
+      sent = x;
       // What this chart sends replaces what it heard, whose clear the link now drops.
-      if (wanted !== null) heard = null;
-      to.send(member, wanted === null ? null : { x: wanted });
+      if (x !== null) heard = null;
+      to.send(member, x === null ? null : { x });
     };
+    chart.onReport(done);
     const following = follows(
       chart,
       mode === 'nearest'

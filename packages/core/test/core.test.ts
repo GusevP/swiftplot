@@ -12783,6 +12783,73 @@ test('a link tells every other member, drops a clear from any but the last sende
   expect(d.mock.calls).toEqual([[null]]);
 });
 
+test('a send reaches each member there when it starts and still there once, so a member that leaves and joins again from its call, or one remade with a new function, is told once', () => {
+  const link = sync();
+  const a = vi.fn();
+  link.join(a);
+  const b = vi.fn();
+  let leaveB = link.join(b);
+  b.mockImplementation(() => {
+    leaveB();
+    leaveB = link.join(b);
+  });
+  let made = 0;
+  let leaveC = () => {};
+  const fresh = () => () => {
+    made++;
+    leaveC();
+    leaveC = link.join(fresh());
+  };
+  leaveC = link.join(fresh());
+  const d = vi.fn();
+  link.join(d);
+  link.send(a, { x: 1 });
+  expect([b.mock.calls.length, made, d.mock.calls.length]).toEqual([1, 1, 1]);
+  link.send(a, { x: 2 });
+  expect([b.mock.calls.length, made, d.mock.calls.length]).toEqual([2, 2, 2]);
+});
+
+test("a chart whose onHover destroys it and mounts it again on the same link is told the sender's hover once", () => {
+  const link = sync();
+  const s = linkedDays(link);
+  let mounts = 0;
+  const el = host();
+  const remount = (): ReturnType<typeof plot> => {
+    mounts++;
+    return plot(
+      el,
+      daysOf(
+        link,
+        onHoverOf(h => {
+          if (h && mounts < 50) {
+            r.destroy();
+            r = remount();
+          }
+        }),
+      ),
+    );
+  };
+  let r = remount();
+  hover(s.el, 30, 50);
+  expect(mounts).toBe(2);
+});
+
+test('a keyboard step sent from a chart shrunk past drawing, to zero or below its margins, is cleared on the others and sent again once it is drawn', async () => {
+  const link = sync();
+  const a = linkedDays(link, a11y(DAY_TIP));
+  const b = linkedDays(link);
+  groupOf(a.el).focus();
+  await keys('{ArrowRight}');
+  expect(shownAt(b.el)).toBe('0px');
+  const wide = { top: 0, bottom: 0, left: 50, right: 50 };
+  for (const size of [{ width: 0 }, { width: 0, height: 0 }, { height: 0 }, { margin: wide }]) {
+    a.chart.update(size);
+    expect(shownAt(b.el)).toBeNull();
+    a.chart.update({ width: frame.width, height: frame.height, margin: frame.margin });
+    expect(shownAt(b.el)).toBe('0px');
+  }
+});
+
 test('a member that makes the sender leave while it is told leaves the rest with the clear, not the message', () => {
   const link = sync();
   const [b, c] = [vi.fn(), vi.fn()];
