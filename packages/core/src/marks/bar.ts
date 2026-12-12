@@ -277,8 +277,11 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
   return box;
 }
 
-/** `paced`: each row reads at least the chart's category about its x as well, the `pitch` holding() is given. */
-type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number; paced?: true };
+/**
+ * `paced`: each row reads at least the chart's category about its x as well, the `pitch` holding() is given, or `paced`
+ * where that is none.
+ */
+type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number; paced?: number };
 
 /**
  * Bars read by x, made at the first read: row i, at x[i], reads every x from lo[i] to hi[i], and no other. x ascends;
@@ -286,11 +289,11 @@ type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number; pa
  */
 export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX'>> {
   let s: Spans | undefined;
-  let made: { pitch: number; hi: Col; by: number[]; from: Col; top: Col } | undefined;
+  let made: { pitch: number | false; hi: Col; by: number[]; from: Col; top: Col } | undefined;
   const get = () => (s ??= spans());
   const reading = (given = 0) => {
     const { x, lo: own, hi: end, row, paced } = get();
-    const pitch = paced && given > 0 ? given : 0;
+    const pitch = paced !== undefined && (given || paced);
     if (made?.pitch === pitch) return made;
     const lo = pitch ? Float64Array.from(x, (v, i) => Math.min(own[i]!, v - pitch / 2)) : own;
     const hi = pitch ? Float64Array.from(x, (v, i) => Math.max(end[i]!, v + pitch / 2)) : end;
@@ -354,7 +357,7 @@ const spansOf = (o: BarOptions, { x1, x2, y1, y2 }: Bounds, value?: Col): Spans 
     hi: of(hi),
     y: of(y),
     row: i => order[i]!,
-    ...(at && { paced: true }),
+    ...(at && { paced: 0 }),
   };
 };
 

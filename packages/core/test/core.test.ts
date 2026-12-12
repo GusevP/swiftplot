@@ -26150,6 +26150,61 @@ test("tooltip({ mode: 'x' }) reads dodged bars by the categories of a heatmap's 
   expect(at(70)).toEqual(['x=1.60', 'a: 0.7']);
 });
 
+test.each([[[1, 2, 3]], [[1, 2, 3, 4, 5, 6]]])(
+  "tooltip({ mode: 'x' }) reads dodged bars by every column centre of a heatmap of %j",
+  values => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x: { domain: [-0.5, 2.5], label: '' },
+      marks: [
+        heatmap({ values, columns: 3 }),
+        bar({ x: [0, 2], y: [0.5, 0.7], dodge: 'd', color: BLUE, label: 'a' }),
+      ],
+      use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+    });
+    const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+    expect(at(50)).toEqual(['x=1.00']);
+    expect(at(33)).toEqual(['x=0.49', 'a: 0.5']);
+    expect(at(35)).toEqual(['x=0.55']);
+    expect(at(65)).toEqual(['x=1.45']);
+    expect(at(67)).toEqual(['x=1.51', 'a: 0.7']);
+  },
+);
+
+test('a heatmap stands at each column centre that holds a cell, however many columns it is given', () => {
+  expect(Array.from(heatmap({ values: [1, 2, 3], columns: 3, x: [3, 0] }).places![0]!)).toEqual([
+    2.5, 1.5, 0.5,
+  ]);
+  expect(Array.from(heatmap({ values: [1, 2], columns: 1e9 }).places![0]!)).toEqual([0, 1]);
+  expect(heatmap({ values: [], columns: 3 }).places![0]!.length).toBe(0);
+});
+
+test.each([
+  ['comboChart', 1, () => comboChart.spec({ data: { d: [0], a: [0.5] }, x: 'd', bars: ['a'] })],
+  [
+    'comboChart on a time x',
+    86_400_000,
+    () => comboChart.spec({ data: { d: [new Date(0)], a: [0.5] }, x: 'd', bars: ['a'] }),
+  ],
+] as const)(
+  'a lone bar of %s reads the whole axis alone, and its own width while another mark gives the chart a category',
+  (_, unit, make) => {
+    const spec = make();
+    const el = host();
+    const tip = tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) });
+    const x = { ...spec.x, domain: [-unit / 2, unit / 2] as [number, number], label: '' };
+    const chart = plot(el, { ...spec, ...frame, x, y: spec.y, use: [tip] });
+    const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+    expect(at(95)).toEqual(['t', 'a: 0.5']);
+    const other = line({ x: [0, unit / 4], y: [0.5, 0.6], color: GREEN });
+    chart.update({ marks: [...spec.marks, other] });
+    expect([at(95), at(79), at(81)]).toEqual([['t'], ['t', 'a: 0.5'], ['t']]);
+    chart.update({ marks: spec.marks });
+    expect(at(95)).toEqual(['t', 'a: 0.5']);
+  },
+);
+
 test("comboChart's numeric bars composed with another mark read by x their group's width or the chart's category, after they are laid", () => {
   const spec = comboChart.spec({
     data: { d: [0, 2], a: [0.5, 0.7], b: [0.1, 0.2] },

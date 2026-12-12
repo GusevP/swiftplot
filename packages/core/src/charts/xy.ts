@@ -479,11 +479,17 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
   });
 
 /**
- * Bars that answer an x with the value of the row whose group, `width` wide, or the chart's category about it holds
- * it; the columns are theirs with x ascending.
+ * Bars that answer an x with the value of the row whose group, as wide as `room` gives, or the chart's category about it
+ * holds it; the columns are theirs with x ascending.
  */
-function sampled(m: Mark, { x, y }: { x: Col; y: Col }, width: number, row?: (i: number) => number): Mark {
+function sampled(
+  m: Mark,
+  { x, y }: { x: Col; y: Col },
+  room: ReturnType<typeof spacing> | undefined,
+  row?: (i: number) => number,
+): Mark {
   const { arrange } = m;
+  const width = room?.width ?? 1;
   return {
     ...m,
     ...byX(() => ({
@@ -492,7 +498,8 @@ function sampled(m: Mark, { x, y }: { x: Col; y: Col }, width: number, row?: (i:
       hi: Float64Array.from(x, v => v + width / 2),
       y,
       ...(row && { row }),
-      paced: true,
+      // A bar alone has the whole axis as its category while no other mark gives the chart one.
+      paced: room?.lone ? room.gap : 0,
     })),
     ...(arrange && {
       arrange: {
@@ -911,15 +918,13 @@ export function xy(
               },
             }),
           });
-          // A bar alone has the whole axis as its category, which no gap between marks gives.
-          const width = room && !room.lone ? room.width : (room?.gap ?? 1);
           if (!combo) {
             const swatched =
               tint && ys.length > 1 ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } } : drawn;
-            return lying ? swatched : sampled(swatched, r, width);
+            return lying ? swatched : sampled(swatched, r, room);
           }
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
-          return sampled(drawn, r, width, i => assigned.rows?.[kept(i)] ?? kept(i));
+          return sampled(drawn, r, room, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         const drawn = lined
           ? asChart(name, () => {

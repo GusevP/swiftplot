@@ -48,7 +48,7 @@ export function heatmap(o: HeatmapOptions): Mark {
     options: o,
     points: values.length,
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
-    places: values.length ? [[x0 + (x1 - x0) / columns / 2, x1 - (x1 - x0) / columns / 2]] : [],
+    places: [Array.from({ length: Math.min(columns, values.length) }, (_, c) => cell(c, 0).x)],
     ramp() {
       const [lo, hi] = domain();
       return { table: color.table, lo, hi };
