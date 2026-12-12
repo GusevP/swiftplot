@@ -1528,10 +1528,12 @@ test.each([
     expect(pixel(el, 20, 50, layer)).not.toEqual([255, 0, 0, 255]);
 
     const none = host();
-    const marks = [dots({ x, y, r: new Float64Array(n).fill(NaN), color: RED }), flat(0.5)];
+    const marks = [dots({ x, y, r: new Float64Array(n).fill(NaN), color: RED }), flat(0.25)];
     const hidden = (domain: Span) => ({ domain, label: '', hidden: true });
     plot(none, { width: 100, height: 100, compact: true, x: hidden([0, 10]), y: hidden([0, 1]), marks });
-    expect(pixel(none, 50, 50)).toEqual([255, 0, 0, 255]);
+    expect(pixel(none, 50, 50, layer)).not.toEqual([255, 0, 0, 255]);
+    expect(pixel(none, 20, 50, layer)).not.toEqual([255, 0, 0, 255]);
+    expect(pixel(none, 50, 75)).toEqual([255, 0, 0, 255]);
   },
 );
 

@@ -174,6 +174,14 @@ export const TURN = 2 * Math.PI;
 
 export const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
 
+/** Adds v to sums[i], and to lost[i] what the addition rounds off, so sums[i] + lost[i] is the sum as if exact (Neumaier). */
+export function addTo(sums: Float64Array, lost: Float64Array, i: number, v: number) {
+  const s = sums[i]!;
+  const t = s + v;
+  if (Number.isFinite(t)) lost[i]! += Math.abs(s) >= Math.abs(v) ? s - t + v : v - t + s;
+  sums[i] = t;
+}
+
 /** The centre of a rectangle and half its shorter side: the circle a pie, radial bars and a sunburst fill. */
 export const circleIn = (left: number, top: number, width: number, height: number) => ({
   cx: left + width / 2,

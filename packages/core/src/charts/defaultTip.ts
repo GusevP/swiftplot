@@ -13,8 +13,11 @@ import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
 import { bandTitle, timeTitle } from './defaults.js';
 
-/** `size` is given for a difference of two values: the larger of them, whatever its sign. */
-type Text = (v: number, size?: number) => string;
+/**
+ * `size` is given for a difference of two values: the larger of them, whatever its sign. `slack` widens the error
+ * allowed in its digits, but not the one under which it reads 0.
+ */
+type Text = (v: number, size?: number, slack?: number) => string;
 
 /**
  * A value as the axis writes it at a tick, and a date on an axis with no format as the easy charts title it. Two rows
@@ -27,13 +30,14 @@ function textOf(a: Axis | undefined, locale: Options['locale']): Text {
   const number = numberText(locale);
   // Off by a few ulps: a sum such as 0.1 + 0.2, and by more a value back from a logarithm.
   const [digits, ulp] = a?.from ? [13, 1e-13] : [15, Number.EPSILON];
-  return (v, size = 0) => number(!a?.from && Number.isInteger(v) ? v + 0 : shortest(v, size * ulp, digits));
+  return (v, size = 0, slack = 1) =>
+    number(!a?.from && Number.isInteger(v) ? v + 0 : shortest(v, size * ulp, digits, slack));
 }
 
 /** A text made on its first call, as one of a time axis reads every row. */
 const lazy = (make: () => Text): Text => {
   let made: Text | undefined;
-  return (v, size) => (made ??= make())(v, size);
+  return (v, size, slack) => (made ??= make())(v, size, slack);
 };
 
 const isBar = (k: Mark): k is Mark & { options: Laid } => k.type === 'bar';
@@ -103,15 +107,15 @@ const totalOf = (k: Mark, row: number) => {
   }
   return made[row]!;
 };
-/** A sum without the error that adding up fractions leaves. */
-const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(v < 1e12 ? 13 : 15));
+/** A sum of positive values without the error that writing them in binary leaves. */
+const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(15));
 
-/** The shortest number within `error` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits. */
-const shortest = (v: number, error: number, digits: number) => {
+/** The shortest number within `error` times `slack` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits; 0 within `error`. */
+const shortest = (v: number, error: number, digits: number, slack: number) => {
   if (Math.abs(v) <= error) return 0;
   for (let d = 1; d < digits; d++) {
     const short = +v.toPrecision(d);
-    if (Math.abs(short - v) <= error) return short;
+    if (Math.abs(short - v) <= error * slack) return short;
   }
   return +v.toPrecision(digits);
 };
@@ -188,7 +192,8 @@ export function defaultTip(
     return {
       mode: 'x',
       title: x,
-      value: (v, axis, _label, _group, _row, _paired, size) => (axis === 'y2' ? y2 : y)(v, size),
+      value: (v, axis, _label, _group, _row, _paired, size, slack) =>
+        (axis === 'y2' ? y2 : y)(v, size, slack),
       snap: v => rowNear(v) ?? v,
       rowKey: rowNear,
     };

@@ -91,19 +91,18 @@ export function lineOf(
   s: number | Sample | undefined,
   row?: number,
   paired?: (group: string) => number | undefined,
-  between = false,
+  near?: number | Sample,
 ): Line {
   const value = reading(chart, k, s);
   const label = k.label!;
   const on = chart.yAxis(k);
-  // Between rows each edge is interpolated, which adds a few roundings to the one of the edges themselves.
-  const size =
-    typeof s === 'object' && s.band
-      ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2))) * (between ? 8 : 1)
-      : undefined;
+  const band = typeof s === 'object' && s.band;
+  const size = band ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2))) : undefined;
+  // An edge that is not the row's before it was interpolated, off by up to twice the error of a row's own edge.
+  const slack = band && typeof near === 'object' ? 1 + 2 * (+(s.y1 !== near.y1) + +(s.y2 !== near.y2)) : 1;
   return {
     label,
-    value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size),
+    value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size, slack),
     color: k.color,
   };
 }
@@ -131,8 +130,8 @@ export function atX(
     if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
     if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
     else if (!k.atRows) {
-      const xs = xsOf(k);
-      rows.push(lineOf(chart, t, k, s, undefined, undefined, xs[upTo(xs, x) - 1] !== x));
+      const near = typeof s === 'object' && s.band ? sampleOf(k, upTo(xsOf(k), x) - 1) : undefined;
+      rows.push(lineOf(chart, t, k, s, undefined, undefined, near));
     } else {
       const xs = xsOf(k);
       const i = upTo(xs, x) - 1;

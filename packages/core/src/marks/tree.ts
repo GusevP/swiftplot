@@ -1,5 +1,5 @@
 import type { Col } from '../types.js';
-import { worth } from './common.js';
+import { addTo, worth } from './common.js';
 
 /**
  * A hierarchy in columns, one row per node. A node with children is as large as they are together,
@@ -62,6 +62,7 @@ export function totalsUnder({ nodes, parent, value }: TreeColumns) {
   const left = new Uint32Array(n);
   for (let i = 0; i < n; i++) if (parent[i]! >= 0) left[parent[i]!]!++;
   const totals = new Float64Array(n);
+  const lost = new Float64Array(n);
   const done: number[] = [];
   left.forEach((kids, i) => {
     if (kids) return;
@@ -71,8 +72,11 @@ export function totalsUnder({ nodes, parent, value }: TreeColumns) {
   for (let k = 0; k < done.length; k++) {
     const above = parent[done[k]!]!;
     if (!left[above]) continue;
-    totals[above]! += totals[done[k]!]!;
-    if (!--left[above]!) done.push(above);
+    addTo(totals, lost, above, totals[done[k]!]!);
+    if (!--left[above]!) {
+      totals[above]! += lost[above]!;
+      done.push(above);
+    }
   }
   return totals;
 }
