@@ -181,7 +181,7 @@ export function accessible(t: Grouped): Feature {
       ringX = p.px;
       ringY = p.py;
       Object.assign(ring.style, { left: `${p.px}px`, top: `${p.py}px`, borderColor: chart.theme().text });
-      const lines = heard(p.mark, p.row);
+      const lines = heard(p.mark, at!.row);
       const text = lines.join('\n');
       if (text === said) return;
       said = text;

@@ -13423,9 +13423,22 @@ test("bars out of x order resolve every row by its own x: a hover, a keyboard st
   value.mockClear();
   groupOf(stepped).focus();
   await keys('{ArrowRight}');
-  expect([got.at(-1), ...shown()]).toEqual([{ x: 2, key: 2 }, true, 2, true, 2, 0.8]);
+  expect([said(stepped), got.at(-1), ...shown()]).toEqual([
+    [' 2 0.5 row 0'],
+    { x: 2, key: 2 },
+    true,
+    2,
+    true,
+    2,
+    0.8,
+  ]);
   await keys('{ArrowRight}');
-  expect([got.at(-1), tipOf(near)(), tipOf(along)()]).toEqual([{ x: 1, key: 1 }, false, false]);
+  expect([said(stepped), got.at(-1), tipOf(near)(), tipOf(along)()]).toEqual([
+    [' 1 0.5 row 1'],
+    { x: 1, key: 1 },
+    false,
+    false,
+  ]);
 });
 
 test('a key heard with no x shows the first continuous bar of that key in the order of the data, not of x', () => {
