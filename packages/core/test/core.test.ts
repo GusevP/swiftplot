@@ -13382,6 +13382,52 @@ test('dodged bars stepped by the keys send their category where it repeats in a 
   ]);
 });
 
+test("bars out of x order resolve every row by its own x: a hover, a keyboard step in mode 'nearest', a receiver's overlapping bars and its mode 'x' tooltip", async () => {
+  const link = sync();
+  const got = sentOn(link);
+  const outOfOrder = (...use: Feature[]) => {
+    const el = host();
+    const marks = [bar({ x1: [1.6, 0.6], x2: [2.4, 1.4], y1: [0, 0], y2: [0.5, 0.5], color: RED })];
+    plot(el, { ...frame, marks, use });
+    return el;
+  };
+  const hovered = outOfOrder(
+    linked(link, { mode: 'nearest' }),
+    tooltip({ mode: 'nearest', text: () => 'bar' }),
+  );
+  const stepped = outOfOrder(linked(link), a11y(nearText));
+  // The interval of the row centred at 2.5 holds 2 too, and starts later.
+  const overlapping = (...use: Feature[]) => {
+    const el = host();
+    const marks = [bar({ x1: [1.5, 1], x2: [3.5, 3], y1: [0, 0], y2: [0.3, 0.8], color: RED, label: 'a' })];
+    plot(el, { ...frame, marks, use: [linked(link, { mode: 'nearest' }), ...use] });
+    return el;
+  };
+  const text = vi.fn((_l: string, x: number) => `${x}`);
+  const near = overlapping(tooltip({ mode: 'nearest', text }));
+  const title = vi.fn((x: number) => `${x}`);
+  const value = vi.fn((y: number) => `${y}`);
+  const along = overlapping(tooltip({ mode: 'x', title, value }));
+  const shown = () => [
+    tipOf(near)(),
+    text.mock.lastCall?.[1],
+    tipOf(along)(),
+    title.mock.lastCall?.[0],
+    value.mock.lastCall?.[0],
+  ];
+  hover(hovered, 20, 80);
+  expect([got.at(-1), ...shown()]).toEqual([{ x: 2, key: 2 }, true, 2, true, 2, 0.8]);
+  leave(hovered);
+  text.mockClear();
+  title.mockClear();
+  value.mockClear();
+  groupOf(stepped).focus();
+  await keys('{ArrowRight}');
+  expect([got.at(-1), ...shown()]).toEqual([{ x: 2, key: 2 }, true, 2, true, 2, 0.8]);
+  await keys('{ArrowRight}');
+  expect([got.at(-1), tipOf(near)(), tipOf(along)()]).toEqual([{ x: 1, key: 1 }, false, false]);
+});
+
 test('a key heard with no x shows the first continuous bar of that key in the order of the data, not of x', () => {
   const link = sync({ by: () => 0 });
   const el = host();

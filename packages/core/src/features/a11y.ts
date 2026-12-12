@@ -1,5 +1,5 @@
 import type { Feature, Internals, Mark } from '../types.js';
-import { atX, lineOf, nearest, reading, readable, sampleOf, xsOf as xs } from './describe.js';
+import { atX, inOrder, lineOf, nearest, reading, readable, sampleOf, xsOf as xs } from './describe.js';
 import { kinded } from './kinds.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
@@ -163,7 +163,7 @@ export function accessible(t: Grouped): Feature {
       if (!p || !drawn(p.k, p.row)) return null;
       const { k, row } = p;
       const { hit, px, py } = anchor(k, row);
-      return { mark: k, row, px, py, hit: hit && { ...hit, mark: k } };
+      return { mark: k, row: rowed ? inOrder(k, row) : row, px, py, hit: hit && { ...hit, mark: k } };
     };
     let moved: number[] = [];
     let ringX = NaN;

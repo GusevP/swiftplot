@@ -103,19 +103,19 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | ------------------------------ | ------------------------------------------------------------------------ | ----: |
 | plot-line                      | `plot` and `line` from `swiftplot`                                       |  13.9 |
 | plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  22.1 |
-| line-chart                     | `lineChart` from `swiftplot/charts`                                      |  69.9 |
+| line-chart                     | `lineChart` from `swiftplot/charts`                                      |  70.0 |
 | all-charts                     | every chart of `swiftplot/charts`                                        |  91.9 |
-| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  72.0 |
+| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  72.1 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  30.9 |
-| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  34.6 |
-| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  72.7 |
-| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  31.4 |
-| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  35.3 |
-| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  71.6 |
-| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   |  93.6 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 173.8 before gzip                |  70.8 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 249.4 before gzip | 100.0 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 249.4 before gzip                        | 100.0 |
+| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  34.7 |
+| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  72.8 |
+| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  31.5 |
+| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  35.4 |
+| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  71.7 |
+| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   |  93.7 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 174.0 before gzip                |  70.8 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 249.5 before gzip | 100.1 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 249.6 before gzip                        | 100.1 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

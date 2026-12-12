@@ -1,6 +1,6 @@
 import { isLink, named, type Link, type SyncKey, type SyncMember, type SyncMessage } from '../sync.js';
 import type { Feature, Internals, Mark } from '../types.js';
-import { heldRow, xAxisOf, xsOf } from './describe.js';
+import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
 import { reachOf } from './pointer.js';
 import { follows, type Source } from './pointing.js';
 
@@ -25,10 +25,8 @@ type Index = {
   marks: readonly Mark[];
   axis: unknown;
   rows: Map<SyncKey, Set<number>>;
-  /** In mode 'nearest', each row at each x of the marks not read by intervals, in the order of the marks. */
+  /** In mode 'nearest', each row at each x, as chart.row() numbers it, in the order of the marks. */
   at: Map<number, [Mark, number][]>;
-  /** The x of each row of each mark, by the row hits and chart.row() know: a dodged bar's category, not its drawn centre. */
-  places: Map<Mark, number[]>;
   band?: Band;
 };
 
@@ -84,7 +82,6 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       if (index?.marks === marks && index.axis === axis) return index;
       const found = new Map<SyncKey, Set<number>>();
       const at = new Map<number, [Mark, number][]>();
-      const places = new Map<Mark, number[]>();
       const add = (k: SyncKey | undefined, x: number) => {
         const key = by(k);
         if (!usable(key)) return;
@@ -95,17 +92,15 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       for (const k of marks) {
         if (!k.points) continue;
         const xs = rowXs(k);
-        const place: number[] = [];
-        for (let i = 0; i < xs.length; i++) place[k.rows?.row?.(i) ?? i] = xs[i]!;
-        places.set(k, place);
-        const listed = mode === 'nearest' && !k.rows?.holding;
         // In data order, so a key heard with no x finds its first row, though rows.x is sorted.
-        place.forEach((x, row) => {
+        for (let row = 0; row < k.points; row++) {
+          const x = xs[inOrder(k, row)];
+          if (x === undefined) continue;
           if (!band) add(chart.real('x', x), x);
-          if (listed) (at.get(x) ?? at.set(x, []).get(x)!).push([k, row]);
-        });
+          if (mode === 'nearest') (at.get(x) ?? at.set(x, []).get(x)!).push([k, row]);
+        }
       }
-      return (index = { marks, axis, rows: found, at, places, ...(band && { band }) });
+      return (index = { marks, axis, rows: found, at, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
     const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
@@ -119,17 +114,19 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       return best;
     };
     // In mode 'nearest', the row the keys would show at x: of the marks with rows, the first with one drawn there.
-    const rowAt = (x: number, { at }: Index): Row | null => {
+    const rowAt = (x: number, { at, band }: Index): Row | null => {
       const drawn = (k: Mark, row: number): Row | null => {
         const p = row < 0 ? null : chart.row(k, row);
-        return p && { mark: k, row, px: p.px, py: p.py, hit: { ...p, mark: k } };
+        return p && { mark: k, row: inOrder(k, row), px: p.px, py: p.py, hit: { ...p, mark: k } };
       };
       for (const k of chart.marks()) {
         if (!k.points) continue;
         if (k.rows?.holding) {
-          const found = drawn(k, heldRow(chart, k, x));
+          // Of overlapping intervals the one holding x may be another row's, so off a band it must be at x itself.
+          const row = heldRow(chart, k, x);
+          const found = (band || xsOf(k)[inOrder(k, row)] === x) && drawn(k, row);
           if (found) return found;
-          continue;
+          if (band) continue;
         }
         for (const [m, i] of at.get(x) ?? []) {
           const found = m === k && drawn(k, i);
@@ -189,10 +186,9 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
             mode,
             reach: () => reachOf(chart, undefined),
             pins: false,
-            show: ({ hit }, _, from) => {
-              const axis = hit.mark.rows && xAxisOf(chart);
-              show((axis && rows(axis).places.get(hit.mark)?.[hit.row!]) ?? hit.x, true, from);
-            },
+            // A row's own x, a dodged bar's category, not its drawn centre.
+            show: ({ hit }, _, from) =>
+              show((hit.mark.rows && xsOf(hit.mark)[inOrder(hit.mark, hit.row!)]) ?? hit.x, true, from),
             hide,
             done,
           }

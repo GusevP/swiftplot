@@ -53,6 +53,18 @@ export function pitchOf(chart: Internals) {
 
 /** Row i of a mark read by intervals at x, on this chart: its category's width there is the chart's. */
 export const holding = (chart: Internals, k: Mark, x: number) => k.rows?.holding?.(x, pitchOf(chart)) ?? -1;
+const orders = new WeakMap<Mark, number[]>();
+/** Of a row as chart.row() numbers it, its index among its mark's rows in x order, as xsOf and sampleOf read them, or -1. */
+export function inOrder(k: Mark, row: number) {
+  const r = k.rows;
+  if (!r?.row) return row;
+  let of = orders.get(k);
+  if (!of) {
+    orders.set(k, (of = []));
+    for (let i = r.x.length; i--;) of[r.row(i)] = i;
+  }
+  return of[row] ?? -1;
+}
 /** The row of a mark read by intervals that holds x with a value there, as chart.row() numbers it, or -1. */
 export function heldRow(chart: Internals, k: Mark, x: number) {
   const i = holding(chart, k, x);

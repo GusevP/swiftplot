@@ -739,6 +739,7 @@ export type Internals = {
   /**
    * The point the keys chose, set by the feature that steps through rows: until the user's pointer next moves it wins
    * over both pointers in the tooltip, the dimming and onHover. Asked each time, it gives null while its row is not drawn.
+   * `row` counts the mark's rows in x order, as xsOf() and sampleOf() read them; the hit's row is chart.row()'s.
    */
   keyed?:
     | (() => { mark: Mark; row: number; px: number; py: number; hit: (Hit & { mark: Mark }) | null } | null)
