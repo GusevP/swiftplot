@@ -343,11 +343,12 @@ const themeFor = (t: Base['theme']): Theme | undefined =>
 /** The options plot() would get, without an element: a theme of 'auto' builds with the light theme and leaves it out. */
 function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P): Options {
   const theme = themeFor(p.theme);
+  let synced: ReturnType<typeof syncOf>;
   const context: Context = {
     source: source(p.data as Data | null | undefined) as Source<never>,
     theme: theme ?? light,
     memo: (_name, _deps, make) => make(),
-    synced: () => !!syncOf(name, p.sync) || !!(reading && syncedOn.get(reading)?.()),
+    synced: () => !!synced || !!(reading && syncedOn.get(reading)?.()),
   };
   const b = build(p, context);
   refuse(name, p, b);
@@ -372,7 +373,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   const { core, set } = focusOf(name, p.focused);
   if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
-  const synced = syncOf(name, p.sync);
+  synced = syncOf(name, p.sync);
   if (synced)
     use.push(
       linked(synced.key, {

@@ -39,7 +39,16 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
-import { ALL_SPECIMENS, CHARTS, answered, answers, specOf, spies } from '../../core/test/acceptance.js';
+import {
+  ALL_SPECIMENS,
+  AXISLESS,
+  CHARTS,
+  REACH_KINDS,
+  answered,
+  answers,
+  specOf,
+  spies,
+} from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -646,31 +655,6 @@ const DOORS = [
   ['BarePlot', BarePlot, mountBare],
 ] as const;
 
-const REACH_KINDS: Record<string, object> = {
-  LineChart: { data: rows(() => 0.5) },
-  AreaChart: { data: rows(() => 0.5) },
-  BarChart: { data: rows(() => 0.5) },
-  ScatterChart: { data: rows(() => 0.5) },
-  ComboChart: { data: rows(() => 0.5), x: 'x', bars: 'a' },
-  PieChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
-  FunnelChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
-  RadialBarChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
-  RadarChart: { data: ['a', 'b', 'c'].map((f, i) => ({ f, y: i + 1 })), x: 'f', y: 'y' },
-  HeatmapChart: { data: [{ d: 'a', h: 'b', v: 1 }], x: 'd', y: 'h', value: 'v' },
-  HistogramChart: { data: [1, 2, 3] },
-  BoxPlotChart: { data: [1, 2, 3] },
-  CandlestickChart: {
-    data: [{ t: 1, o: 1, h: 2, l: 0, c: 1 }],
-    x: 't',
-    open: 'o',
-    high: 'h',
-    low: 'l',
-    close: 'c',
-  },
-  SankeyChart: { data: [{ source: 'a', target: 'b', value: 1 }] },
-  TreemapChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
-  SunburstChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
-};
 const nameOf = (component: string) => component[0]!.toLowerCase() + component.slice(1);
 
 test.each(Object.entries(REACH_KINDS))(
@@ -690,15 +674,6 @@ test.each(Object.entries(REACH_KINDS))(
   },
 );
 
-const AXISLESS = [
-  'PieChart',
-  'FunnelChart',
-  'RadialBarChart',
-  'RadarChart',
-  'SankeyChart',
-  'TreemapChart',
-  'SunburstChart',
-];
 const named = () =>
   (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')];
 

@@ -368,8 +368,8 @@ export function create<P extends ControllerProps>(
       onViewChange,
       onHiddenChange: p.onHiddenChange,
     };
-    for (const k of STATE) if (p[k] !== undefined) w[k] = p[k];
-    if (p.focused !== undefined) w.focused = focusOf(name, p.focused).core;
+    for (const k of STATE)
+      if (p[k] !== undefined) w[k] = k === 'focused' ? focusOf(name, p.focused).core : p[k];
     return w;
   };
 

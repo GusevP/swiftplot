@@ -1042,7 +1042,7 @@ export function xy(
       xLabel: label,
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded || lying ? v => bandTitle(categories, v) : titled,
-      snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : synced?.() ? (text.rowKey(v) ?? v) : v),
+      snap: v => (snapped || synced?.() ? (text.rowKey(v) ?? v) : v),
       rowKey: v => {
         const xs = snapped ?? (rowXs ??= union(ys));
         return xs[nearest(xs, v)];

@@ -231,6 +231,46 @@ export const crosshairs = (root: ParentNode) =>
     d => d.style.borderLeftStyle === 'dashed' && d.style.display !== 'none',
   ).length;
 
+const half = () => Array.from({ length: 11 }, (_, x) => ({ x, a: 0.5 }));
+
+/** Props each framework component draws with, by component name. */
+export const REACH_KINDS: Record<string, object> = {
+  LineChart: { data: half() },
+  AreaChart: { data: half() },
+  BarChart: { data: half() },
+  ScatterChart: { data: half() },
+  ComboChart: { data: half(), x: 'x', bars: 'a' },
+  PieChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  FunnelChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  RadialBarChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  RadarChart: { data: ['a', 'b', 'c'].map((f, i) => ({ f, y: i + 1 })), x: 'f', y: 'y' },
+  HeatmapChart: { data: [{ d: 'a', h: 'b', v: 1 }], x: 'd', y: 'h', value: 'v' },
+  HistogramChart: { data: [1, 2, 3] },
+  BoxPlotChart: { data: [1, 2, 3] },
+  CandlestickChart: {
+    data: [{ t: 1, o: 1, h: 2, l: 0, c: 1 }],
+    x: 't',
+    open: 'o',
+    high: 'h',
+    low: 'l',
+    close: 'c',
+  },
+  SankeyChart: { data: [{ source: 'a', target: 'b', value: 1 }] },
+  TreemapChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
+  SunburstChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
+};
+
+/** The components REACH_KINDS names that have no x axis, so refuse sync. */
+export const AXISLESS = [
+  'PieChart',
+  'FunnelChart',
+  'RadialBarChart',
+  'RadarChart',
+  'SankeyChart',
+  'TreemapChart',
+  'SunburstChart',
+];
+
 export const spies = () => ({ onHover: vi.fn(), onClick: vi.fn(), onLayout: vi.fn() });
 export type Calls = ReturnType<typeof spies>;
 

@@ -70,11 +70,12 @@ const pointing = (chart: Internals): Pointing => {
    * change the reach of the next.
    */
   const picks = (e: Point | undefined, wanted: { reach: Reach }[]) => {
-    const at = new Map<number, Under | undefined>();
     const under = new Map<{ reach: Reach }, Under | undefined>();
-    for (const w of e ? wanted : []) {
+    if (!e) return under;
+    const at = new Map<number, Under | undefined>();
+    for (const w of wanted) {
       const r = reachOf(chart, w.reach()) ?? NEAREST_PX;
-      if (!at.has(r)) at.set(r, clicked(e!, r));
+      if (!at.has(r)) at.set(r, clicked(e, r));
       under.set(w, at.get(r));
     }
     return under;
