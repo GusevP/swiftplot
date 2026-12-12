@@ -45,11 +45,24 @@ export const scripted: readonly ScriptedExample[] = [
     id: 'linked-crosshairs',
     title: 'Linked crosshairs',
     summary:
-      'Made-up visits and errors over the same sixty days: point at one chart and the other shows the same day.',
+      'Made-up visits and errors over the same sixty days: point at one chart and the other shows the same day; zoom or pan one and the other follows.',
     notes: [
-      'onPointerChange reports where the pointer is in the values of the axes, and null once it leaves.',
-      'pointer shows a tooltip as if the pointer were there. Only x is passed on, as the two y axes measure different things.',
-      'A chart shows the pointer it is given only while the reader’s own is not on it.',
+      'sync gives the charts one link by its key: what the pointer, a tap or the keys show on one, the other shows at the same x, its tooltip and crosshair included. Only x is shared, as the two y axes measure different things.',
+      'view: true in { key, view } shares the window on x too: a zoom, a pan or a double-click to reset on one shows the same days on the other.',
+      'pointer and onPointerChange still link charts by hand, for an app that moves the pointer itself: a chart shows the pointer it is given only while the reader’s own is not on it, and sends it to no link.',
+    ],
+  },
+  {
+    ...page,
+    tags: ['time'],
+    id: 'linked-line-bars',
+    title: 'A line above bars of the same days',
+    summary:
+      'Two made-up weeks of visits as a line and signups as bars: point at a day on either chart and the other shows that day.',
+    notes: [
+      'Both charts are given sync: "week". On the line the day nearest the pointer is sent; the bars light that day’s bar and show its tooltip, and a bar pointed at puts the crosshair and the tooltip on the line at its day.',
+      'Days meet by value: the line’s dates and the dates behind the bars’ categories are the same instants. A day one chart lacks shows nothing on it, never the nearest day.',
+      'Shared zoom: sync: { key, view: true } shares the window only between x axes of one kind, dates with dates, numbers with numbers, or categories of the same values in the same order. A time axis and categories are not, so zooming the line leaves the bars as they are.',
     ],
   },
   {
@@ -76,6 +89,8 @@ export const scripted: readonly ScriptedExample[] = [
       'dashFrom draws every line solid up to an x and dashed past it, here from today on, in its dash or else 6 px on and 6 off.',
       'dashes gives a line its own dash, by series id or as a list in order: [8, 4] is long dashes and [0, 6] dots, as the caps are round. dash would give every line one.',
       'focused draws one series on top and dims the others. Here pointing at or tabbing to a button sets it; the legend and the pointer on the chart win while they focus a series, and the prop shows again once they leave.',
+      'A click pins a series: focused: { ids, pin: true } lights every series pinned, and keeps them lit while the pointer or the legend focuses another. A second click lets it go.',
+      'With nothing pinned the app passes the name pointed at or null, not an empty list: [] would dim every series.',
     ],
   },
   {
@@ -83,13 +98,13 @@ export const scripted: readonly ScriptedExample[] = [
     group: 'Line',
     tags: ['click'],
     id: 'line-hit',
-    title: 'Rows from a step line under the pointer',
+    title: 'How far the pointer reaches',
     summary:
-      'Made-up Kaplan–Meier curves of two arms of a trial: point at a step to read its month, its share event-free and how many were at risk.',
+      'Made-up Kaplan–Meier curves of two arms of a trial and a histogram of thin bins, with a slider for how far from the pointer a step or a bin answers.',
     notes: [
-      "hit: true lets a line answer the pointer: onHover and onClick get the row of the line within 20 px, and its mark's label names the line.",
+      "A line answers the pointer: onHover and onClick get the row of the line within reach, and its mark's label names the line. hit: false turns that off.",
       'On a step line the row is the one whose level the step holds there, so the text matches the plateau pointed at; source is its index in data, to read the other columns by.',
-      'A line without hit answers nothing, and the tooltip, here turned off, still reads at the pointer’s x.',
+      'reach is in CSS pixels, 20 when left out. A line is measured to its stroke and a bin to its drawn edge, 0 inside, so a bin two pixels wide answers from beside it. 0 answers only on contact, and Infinity anywhere in the plot.',
     ],
   },
   {
@@ -114,7 +129,7 @@ export const scripted: readonly ScriptedExample[] = [
       'tooltip: false takes away the built-in box alone: the dim and the crosshair stay, as dim: false and crosshair: false take those away.',
       'onHover gives the bar under the pointer, whose source is its row in data, and the point to put the card at. place() turns that point and the card’s size into a left and a top beside it, inside the chart.',
       'The card is placed from onLayout too: a resize can change the room and leave the point where it is.',
-      'hoverColor fills the bar under the pointer. The line across takes the place of a bar within 30 px of it, and answers no pointer, as hit is left out.',
+      'hoverColor fills the bar under the pointer. The line across takes the place of a bar within 30 px of it, and onHover gives its row as it gives a bar’s, so the card names the night either way.',
     ],
   },
   {

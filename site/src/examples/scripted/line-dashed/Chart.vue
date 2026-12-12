@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { LineChart } from '@swiftplot/vue';
 
 const names = ['api', 'web', 'jobs'];
@@ -12,7 +12,13 @@ const days = Array.from({ length: 30 }, (_, i) => ({
 const today = new Date(Date.UTC(2026, 10, 20));
 const dashes = { web: [8, 4], jobs: [0, 6] };
 
-const focused = ref<string | null>(null);
+const hovered = ref<string | null>(null);
+const pinned = ref<string[]>([]);
+const toggle = (name: string) =>
+  (pinned.value = pinned.value.includes(name)
+    ? pinned.value.filter(n => n !== name)
+    : [...pinned.value, name]);
+const focused = computed(() => (pinned.value.length ? { ids: pinned.value, pin: true } : hovered.value));
 </script>
 
 <template>
@@ -21,10 +27,12 @@ const focused = ref<string | null>(null);
       v-for="name in names"
       :key="name"
       type="button"
-      @pointerenter="focused = name"
-      @pointerleave="focused = null"
-      @focus="focused = name"
-      @blur="focused = null"
+      :aria-pressed="pinned.includes(name)"
+      @click="toggle(name)"
+      @pointerenter="hovered = name"
+      @pointerleave="hovered = null"
+      @focus="hovered = name"
+      @blur="hovered = null"
     >
       {{ name }}
     </button>

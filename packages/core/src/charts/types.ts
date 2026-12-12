@@ -413,7 +413,7 @@ type Compare = {
   compare?: { days: number; label?: string };
 };
 type LineHit = {
-  /** The pointer picks a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. `false` leaves the lines answering nothing. @default true */
+  /** The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x. `false` leaves the lines answering nothing. @default true */
   hit?: boolean;
 };
 export type ErrorBars<F> = {
@@ -515,7 +515,7 @@ export type ScatterProps<D> = {
   Overlays & {
     /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`. */
     y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
-    /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
+    /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
     shape?: 'dot' | 'tick' | DotShape;
     /** The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half. @default 1 */
     tickWidth?: number;

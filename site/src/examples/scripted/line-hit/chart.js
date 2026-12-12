@@ -1,4 +1,4 @@
-import { lineChart } from 'swiftplot/charts';
+import { histogramChart, lineChart } from 'swiftplot/charts';
 
 const months = [
   { month: 0, treated: 1, control: 1, treatedAtRisk: 120, controlAtRisk: 118 },
@@ -15,6 +15,10 @@ const months = [
   { month: 22, treated: 0.67, control: 0.38, treatedAtRisk: 43, controlAtRisk: 24 },
   { month: 24, treated: 0.66, control: 0.36, treatedAtRisk: 37, controlAtRisk: 19 },
 ];
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const loads = Array.from({ length: 400 }, () => Math.round(180 + 900 * random() ** 2));
+const reaches = [0, 20, Infinity];
 
 /** @param {import('swiftplot').Hover['hit'] | undefined} hit */
 function describe(hit) {
@@ -26,17 +30,32 @@ function describe(hit) {
   return `${hit?.mark.label}, month ${row.month}: ${Math.round(survival * 100)}% event-free, ${atRisk} at risk`;
 }
 
+/** @param {import('swiftplot').Hover['hit'] | undefined} hit */
+function bin(hit) {
+  return hit ? `${hit.y} loads in the bin at ${Math.round(hit.x)} ms` : 'Point at a bin.';
+}
+
 /** @param {HTMLElement} el */
 export function mount(el) {
   const box = el.appendChild(document.createElement('div'));
-  const host = box.appendChild(document.createElement('div'));
-  const note = box.appendChild(document.createElement('p'));
+  const label = box.appendChild(document.createElement('label'));
+  const slider = label.appendChild(document.createElement('input'));
+  const shown = label.appendChild(document.createElement('span'));
+  const lineHost = box.appendChild(document.createElement('div'));
+  const lineNote = box.appendChild(document.createElement('p'));
+  const binHost = box.appendChild(document.createElement('div'));
+  const binNote = box.appendChild(document.createElement('p'));
   box.style.cssText = 'display: flex; flex-direction: column; height: 100%';
-  host.style.cssText = 'flex: 1; min-height: 0';
-  note.style.cssText = 'margin: 8px 0 0; min-height: 1.5em';
-  note.textContent = describe(null);
+  label.style.cssText = 'display: flex; gap: 8px; align-items: center';
+  lineHost.style.cssText = binHost.style.cssText = 'flex: 1; min-height: 0';
+  lineNote.style.cssText = binNote.style.cssText = 'margin: 4px 0 8px; min-height: 1.5em';
+  label.prepend('Reach');
+  Object.assign(slider, { type: 'range', min: '0', max: '2', step: '1', value: '1' });
+  shown.textContent = '20 px';
+  lineNote.textContent = describe(null);
+  binNote.textContent = bin(null);
 
-  const chart = lineChart(host, {
+  const line = lineChart(lineHost, {
     data: months,
     x: 'month',
     y: [
@@ -44,17 +63,32 @@ export function mount(el) {
       { field: 'control', label: 'Control' },
     ],
     curve: 'step',
-    hit: true,
     tooltip: false,
     xAxis: { label: 'Months' },
     yAxis: { domain: [0, 1], label: 'Event-free' },
     onHover(hover) {
-      note.textContent = describe(hover?.hit);
+      lineNote.textContent = describe(hover?.hit);
     },
   });
+  const bins = histogramChart(binHost, {
+    data: loads,
+    bins: 120,
+    tooltip: false,
+    xAxis: { label: 'Load time (ms)' },
+    onHover(hover) {
+      binNote.textContent = bin(hover?.hit);
+    },
+  });
+  slider.oninput = () => {
+    const reach = reaches[Number(slider.value)];
+    shown.textContent = reach === Infinity ? 'Infinity' : `${reach} px`;
+    line.update({ reach });
+    bins.update({ reach });
+  };
   return {
     destroy() {
-      chart.destroy();
+      line.destroy();
+      bins.destroy();
       box.remove();
     },
   };

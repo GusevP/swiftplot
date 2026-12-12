@@ -60,6 +60,14 @@ A new spec is the whole chart, not a change to the last one: a prop it leaves ou
 includes the state an easy chart otherwise keeps when a prop is left out, `hidden`, `view`, `selected`,
 `pointer` and `focused`, so a series the reader hid with the legend shows again and a zoom goes back to the whole domain. The chart
 is updated in place where it can be, so a spec with new data or colours animates; one of another kind replaces it.
+A `focused` list or `{ ids, pin }` is read again with each spec, so a spec that leaves out `pin` lets the set go.
+
+## Linked elements
+
+Two elements whose specs give the same `sync` share the pointer, with no script between them:
+`"sync": "traffic"` in both, or `"sync": { "key": "traffic", "view": true }` to share the zoom on x too
+([Linked charts](/guides/interaction#linked-charts)). A link object from `sync()`, as for `by`, is not JSON and goes
+through the property. A spec that changes the key moves the chart to that link, and removing the element takes it off.
 
 Removing the element destroys its chart, and putting it back draws its spec again.
 

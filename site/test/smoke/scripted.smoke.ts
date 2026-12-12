@@ -104,10 +104,29 @@ test('/examples/linked-crosshairs shows the day pointed at in both charts', asyn
   await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2);
   const tips = tooltipOf(demo(page));
   await expect(tips).toHaveCount(2);
-  const day = (text: string) => text.match(/\d{4}-\d\d-\d\d/)?.[0];
+  const day = (text: string) => Date.parse(text.match(/\d{4}-\d\d-\d\d/)?.[0] ?? '');
   const [first, second] = (await tips.allTextContents()).map(day);
-  expect(first).toBeDefined();
-  expect(second).toBe(first);
+  expect(first).not.toBeNaN();
+  // The sender's title is the day under the pointer; the other chart shows the row nearest it, up to a day later.
+  expect(second! - first!).toBeGreaterThanOrEqual(0);
+  expect(second! - first!).toBeLessThanOrEqual(86_400_000);
+  expect(errors).toEqual([]);
+});
+
+test('/examples/linked-line-bars shows the day of the bar pointed at on the line', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, 'linked-line-bars');
+  const bars = demo(page).locator('canvas').nth(1);
+  await expect.poll(() => onMark(bars).catch(() => null)).not.toBeNull();
+  const box = (await bars.boundingBox())!;
+  const at = await onMark(bars);
+  await page.mouse.move(box.x + at.x + 4, box.y + at.y + 20);
+  const tips = tooltipOf(demo(page));
+  await expect(tips).toHaveCount(2);
+  const day = (text: string) => text.match(/\d{4}-\d\d-\d\d/)?.[0];
+  const [line, bar] = (await tips.allTextContents()).map(day);
+  expect(bar).toBeDefined();
+  expect(line).toBe(bar);
   expect(errors).toEqual([]);
 });
 
@@ -118,17 +137,34 @@ test('/examples/line-dashed picks out the series of the button pointed at, and l
   const canvas = await open(page, 'line-dashed');
   const drawn = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const before = await drawn();
-  await demo(page).locator('button', { hasText: /^web$/ }).hover();
+  const web = demo(page).locator('button', { hasText: /^web$/ });
+  await web.hover();
   await expect.poll(drawn).not.toBe(before);
+  await page.mouse.move(0, 0);
+  await expect.poll(drawn).toBe(before);
+  await web.click();
+  await expect(web).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  const pinned = await drawn();
+  expect(pinned).not.toBe(before);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40);
+  await page.waitForTimeout(400);
+  await page.mouse.move(0, 0);
+  await expect.poll(drawn).toBe(pinned);
+  await web.click();
   await page.mouse.move(0, 0);
   await expect.poll(drawn).toBe(before);
   expect(errors).toEqual([]);
 });
 
-test('/examples/line-hit names the row of the step pointed at, and lets it go', async ({ page }) => {
+test('/examples/line-hit names the row of the step pointed at, lets it go, and a bin far off answers at Infinity', async ({
+  page,
+}) => {
   const errors = watch(page);
   const canvas = await open(page, 'line-hit');
-  const note = demo(page).locator('p');
+  const note = demo(page).locator('p').first();
   await expect(note).toHaveText('Point at a step of either line.');
   const at = await onMark(canvas);
   const box = (await canvas.boundingBox())!;
@@ -136,6 +172,15 @@ test('/examples/line-hit names the row of the step pointed at, and lets it go', 
   await expect(note).toHaveText(/^(Treated|Control), month \d+: \d+% event-free, \d+ at risk$/);
   await page.mouse.move(0, 0);
   await expect(note).toHaveText('Point at a step of either line.');
+
+  const bins = (await demo(page).locator('canvas').nth(1).boundingBox())!;
+  const binNote = demo(page).locator('p').nth(1);
+  const above = { x: bins.x + bins.width / 2, y: bins.y + 30 };
+  await page.mouse.move(above.x, above.y);
+  await expect(binNote).toHaveText('Point at a bin.');
+  await demo(page).locator('input[type=range]').fill('2');
+  await page.mouse.move(above.x + 1, above.y);
+  await expect(binNote).toHaveText(/^\d+ loads in the bin at \d+ ms$/);
   expect(errors).toEqual([]);
 });
 

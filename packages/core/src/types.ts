@@ -766,8 +766,9 @@ export type Internals = {
     set?: readonly [true, (k: Mark) => boolean],
   ): void;
   /**
-   * Set by focusing() while it is installed: what the legend and the pointer focus through, in place of focus(), and
-   * whether a pinned set holds the focus, so the pointer picks no bar for its `hoverColor`.
+   * Set by the first focusing() installed, or by its track() on a chart of mount() or the easy charts, and kept after:
+   * what the legend and the pointer focus through, in place of focus(), each focus replacing the last while no
+   * focusing() is installed; and whether a pinned set holds the focus, so the pointer picks no bar for its `hoverColor`.
    */
   focusBy?: { legend: Internals['focus']; pointer: Internals['focus']; pinned(): boolean };
 };

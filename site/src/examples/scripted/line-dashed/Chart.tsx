@@ -12,7 +12,11 @@ const today = new Date(Date.UTC(2026, 10, 20));
 const dashes = { web: [8, 4], jobs: [0, 6] };
 
 export function Chart() {
-  const [focused, setFocused] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string[]>([]);
+  const toggle = (name: string) =>
+    setPinned(pinned.includes(name) ? pinned.filter(n => n !== name) : [...pinned, name]);
+  const focused = pinned.length ? { ids: pinned, pin: true } : hovered;
   return (
     <>
       <p style={{ display: 'flex', gap: 8 }}>
@@ -20,10 +24,12 @@ export function Chart() {
           <button
             key={name}
             type="button"
-            onPointerEnter={() => setFocused(name)}
-            onPointerLeave={() => setFocused(null)}
-            onFocus={() => setFocused(name)}
-            onBlur={() => setFocused(null)}
+            aria-pressed={pinned.includes(name)}
+            onClick={() => toggle(name)}
+            onPointerEnter={() => setHovered(name)}
+            onPointerLeave={() => setHovered(null)}
+            onFocus={() => setHovered(name)}
+            onBlur={() => setHovered(null)}
           >
             {name}
           </button>

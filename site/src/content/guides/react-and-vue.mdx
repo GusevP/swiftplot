@@ -124,6 +124,15 @@ const view = ref<Options['view']>();
 `selected` is a plain prop in both: the app sets it, from a click for example. So is `focused`, the series drawn on
 top while the pointer and the legend focus none, set from a list of your own as in
 [Dashed forecasts](/examples/line-dashed): `focused={name}` in React, `:focused="name"` in Vue, `null` for none.
+A list lights several, and `{ ids, pin: true }` keeps them lit over the pointer and the legend
+([Interaction](/guides/interaction#legend-and-hidden-series)). A new list or object of the same ids is no change, so it
+can be written inline. Start a list's state from `null`, not `useState([])` or `ref([])`: an empty list dims every
+series.
+
+`sync` links charts with no state of your own: `<LineChart sync="traffic" />` above `<BarChart sync="traffic" />`
+share the pointer, and `sync={{ key: 'traffic', view: true }}` the zoom too
+([Linked charts](/guides/interaction#linked-charts)). An inline object is compared by its content, and a changed key
+moves the chart to the other link with no remount. Both packages re-export `sync()`, for a link object with `by`. `<Plot>` and `<BarePlot>` take `sync`, `reach` and a `focused` list as the charts do.
 
 ## Your own nodes over the chart
 

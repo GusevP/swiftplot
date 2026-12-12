@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LineChart } from '@swiftplot/react';
+import { HistogramChart, LineChart } from '@swiftplot/react';
 import type { Hover } from 'swiftplot';
 
 const months = [
@@ -17,6 +17,10 @@ const months = [
   { month: 22, treated: 0.67, control: 0.38, treatedAtRisk: 43, controlAtRisk: 24 },
   { month: 24, treated: 0.66, control: 0.36, treatedAtRisk: 37, controlAtRisk: 19 },
 ];
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const loads = Array.from({ length: 400 }, () => Math.round(180 + 900 * random() ** 2));
+const reaches = [0, 20, Infinity];
 
 function describe(hit: Hover['hit'] | undefined) {
   const row = hit?.source === undefined ? undefined : months[hit.source];
@@ -27,10 +31,29 @@ function describe(hit: Hover['hit'] | undefined) {
   return `${hit?.mark.label}, month ${row.month}: ${Math.round(survival * 100)}% event-free, ${atRisk} at risk`;
 }
 
+function bin(hit: Hover['hit'] | undefined) {
+  return hit ? `${hit.y} loads in the bin at ${Math.round(hit.x)} ms` : 'Point at a bin.';
+}
+
 export function Chart() {
-  const [text, setText] = useState(describe(null));
+  const [step, setStep] = useState(1);
+  const [lineText, setLineText] = useState(describe(null));
+  const [binText, setBinText] = useState(bin(null));
+  const reach = reaches[step];
   return (
     <>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        Reach
+        <input
+          type="range"
+          min={0}
+          max={2}
+          step={1}
+          value={step}
+          onChange={e => setStep(Number(e.target.value))}
+        />
+        <span>{reach === Infinity ? 'Infinity' : `${reach} px`}</span>
+      </label>
       <LineChart
         data={months}
         x="month"
@@ -39,14 +62,24 @@ export function Chart() {
           { field: 'control', label: 'Control' },
         ]}
         curve="step"
-        hit
         tooltip={false}
+        reach={reach}
         xAxis={{ label: 'Months' }}
         yAxis={{ domain: [0, 1], label: 'Event-free' }}
-        height={320}
-        onHover={hover => setText(describe(hover?.hit))}
+        height={220}
+        onHover={hover => setLineText(describe(hover?.hit))}
       />
-      <p>{text}</p>
+      <p>{lineText}</p>
+      <HistogramChart
+        data={loads}
+        bins={120}
+        tooltip={false}
+        reach={reach}
+        xAxis={{ label: 'Load time (ms)' }}
+        height={180}
+        onHover={hover => setBinText(bin(hover?.hit))}
+      />
+      <p>{binText}</p>
     </>
   );
 }
