@@ -13479,6 +13479,37 @@ test("a sender in mode 'nearest' sends its hit's own key, not its snap's", () =>
   expect(got).toEqual([{ x: 3.4 * DAY, key: 3.4 * DAY }]);
 });
 
+test('a row at x = 5 is one key on a linear x and on a log x of base 10 or 2, sent either way, where 10 ** Math.log10(5) is not 5', () => {
+  const link = sync();
+  const got = sentOn(link);
+  const at = (x: Options['x'], xs: number[]) => {
+    const el = host();
+    const text = vi.fn(() => 'here');
+    plot(el, {
+      ...frame,
+      x,
+      marks: [dots({ x: xs, y: xs.map(() => 0.5), r: xs.map(() => 4), color: RED })],
+      use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })],
+    });
+    return { el, shown: () => tipOf(el)() };
+  };
+  const ten = log({ label: '', base: 10, domain: [1, 100] });
+  const two = log({ label: '', base: 2, domain: [1, 100] });
+  const plain = at(frame.x, [5]);
+  const tens = at(ten, ten.col([0, 5]));
+  const twos = at(two, two.col([5]));
+  hover(plain.el, 50, 50);
+  expect([tens.shown(), twos.shown()]).toEqual([true, true]);
+  leave(plain.el);
+  hover(tens.el, (100 * Math.log10(5)) / 2, 50);
+  expect([plain.shown(), twos.shown()]).toEqual([true, true]);
+  leave(tens.el);
+  hover(twos.el, (100 * Math.log2(5)) / Math.log2(100), 50);
+  expect([plain.shown(), tens.shown()]).toEqual([true, true]);
+  leave(twos.el);
+  expect(got.filter(Boolean).map(m => (m as { key: number }).key)).toEqual([5, 5, 5]);
+});
+
 test('a scatter receiver in mode nearest shows the drawn dot of the key when the first at it is outside the view', () => {
   const link = sync();
   const el = host();

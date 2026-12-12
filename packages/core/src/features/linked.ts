@@ -101,7 +101,8 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     throw new Error('linked: by is an option of sync(), not of linked()');
   const mode = options.mode ?? 'x';
   const snap = mode === 'x' ? options.snap : undefined;
-  const { held } = options as { held?: Held };
+  // The easy charts' nearest tooltip's own reach, which a nearest reader here takes before the chart's.
+  const { held, reach } = options as { held?: Held; reach?: () => number | undefined };
   return chart => {
     if (chart.linked) throw new Error('linked: one per chart');
     let heard: SyncMessage | null = null;
@@ -109,6 +110,17 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     let wanted: SyncMessage | null = null;
     let hearing = false;
     let index: Index | undefined;
+    // A log axis's real value comes back from the marks' space a float step off, as 10 ** Math.log10(5) does: a row's
+    // key is the shortest number that lands on its place, so a linear chart's 5 and a log one's are one key.
+    const keyAt = (x: number, axis: object | undefined) => {
+      const v = chart.real('x', x);
+      const { to: into } = (axis ?? {}) as { to?: (v: number, axis: object) => number };
+      for (let p = 1; into && p < 17; p++) {
+        const r = +v.toPrecision(p);
+        if (into(r, axis!) === x) return r;
+      }
+      return v;
+    };
     const member: SyncMember = message => {
       heard = message;
       // Another's clear empties every chart, so what this one still shows is sent again on its next change.
@@ -245,7 +257,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
           const places = k.places?.[0] ?? [];
           for (let c = 0; c < places.length; c++) {
             const x = places[c]!;
-            if (!band) add(chart.real('x', x), x);
+            if (!band) add(keyAt(x, axis), x);
             if (mode === 'nearest') put(x, [k, c, places.length]);
           }
           continue;
@@ -255,7 +267,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         for (let row = 0; row < k.points; row++) {
           const x = xs[inOrder(k, row)];
           if (x === undefined) continue;
-          if (!band) add(chart.real('x', x), x);
+          if (!band) add(keyAt(x, axis), x);
           if (mode === 'nearest') put(x, [k, row]);
         }
       }
@@ -317,14 +329,15 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       const snapped = snap?.(x);
       const near = Number.isFinite(snapped) ? snapped : undefined;
       const at = near ?? x;
-      const band = bandOf(keyed().axis);
+      const { axis } = keyed();
+      const band = bandOf(axis);
       if (band) {
         const i = Math.round(at);
         const key = by(band.keys?.[i] ?? band.categories[i]);
         wanted = usable(key) ? { key: key! } : null;
         return;
       }
-      const key = row || near !== undefined ? by(chart.real('x', at)) : undefined;
+      const key = row || near !== undefined ? by(keyAt(at, axis)) : undefined;
       wanted = { x: chart.real('x', x), ...(usable(key) && { key: key! }) };
     };
     const hide = () => {
@@ -348,7 +361,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       mode === 'nearest'
         ? {
             mode,
-            reach: () => reachOf(chart, undefined),
+            reach: () => reachOf(chart, reach?.()),
             pins: false,
             // A row's own x, a dodged bar's category, not its drawn centre.
             show: ({ hit }, _, from) =>

@@ -21559,6 +21559,26 @@ test('mount() and mountBare() take sync: a move over one shows the crosshair on 
   own.destroy();
 });
 
+test("mount() and mountBare() sync in mode 'nearest' sends the row its tooltip's own reach finds past the chart's reach of 0, and none past the tooltip's", () => {
+  const marks = [dots({ x: [1], y: [2], r: [2], color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const tooltip = { mode: 'nearest' as const, text: () => 'here', reach: 30 };
+  for (const open of [mount, mountBare] as const) {
+    const link = sync();
+    const got = heard(link);
+    const el = host();
+    const c = (open as typeof mountBare)(el, { ...frame, marks, sync: link, reach: 0, tooltip });
+    hover(el, 100 / 3 + 10, 50);
+    hover(el, 100 / 3 + 40, 50);
+    expect(got).toEqual([{ x: 1, key: 1 }, null]);
+    c.destroy();
+  }
+});
+
 const TEN_DAYS = Array.from({ length: 10 }, (_, i) => ({
   d: `2024-01-${String(i + 1).padStart(2, '0')}`,
   v: 1 + (i % 4),
