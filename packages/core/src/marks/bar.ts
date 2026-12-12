@@ -4,7 +4,7 @@ import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
-import { base, inside, stackKey, toBox, upTo, widthOf } from './common.js';
+import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
 import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
@@ -280,20 +280,32 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
 type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number };
 
 /**
- * Bars read by x, made at the first read: row i, at x[i], reads every x from lo[i] to hi[i], and no other. lo ascends;
- * an end two rows share is the later row's.
+ * Bars read by x, made at the first read: row i, at x[i], reads every x from lo[i] to hi[i], and no other. x ascends;
+ * where intervals overlap, x reads the one holding it with the greatest lo, of equal ones the later row.
  */
 export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX'>> {
-  let made: Spans | undefined;
-  const get = () => (made ??= spans());
+  let made: (Spans & { by: number[]; from: Col; top: Col }) | undefined;
+  const get = () => {
+    if (made) return made;
+    const s = spans();
+    const of = (i: number) => s.row?.(i) ?? i;
+    const by = Array.from(s.x, (_, i) => i).sort((i, j) => s.lo[i]! - s.lo[j]! || of(i) - of(j));
+    let most = -Infinity;
+    return (made = {
+      ...s,
+      by,
+      from: Float64Array.from(by, i => s.lo[i]!),
+      top: Float64Array.from(by, i => (most = Math.max(most, s.hi[i]!))),
+    });
+  };
   const at = (i: number) => {
     const v = get().y[i]!;
     return Number.isFinite(v) ? v : undefined;
   };
   const holding = (v: number) => {
-    const { lo, hi } = get();
-    const i = upTo(lo, v) - 1;
-    return i >= 0 && v <= hi[i]! ? i : -1;
+    const { hi, by, from, top } = get();
+    for (let j = upTo(from, v) - 1; j >= 0 && top[j]! >= v; j--) if (hi[by[j]!]! >= v) return by[j]!;
+    return -1;
   };
   return {
     rows: {
@@ -311,21 +323,23 @@ export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX
   };
 }
 
-/** An upright bar's interval along x: a laid bar's whole category, padding included, else its two ends. */
+/** An upright bar's interval along x: a laid bar's whole category, padding included, or its group where that is wider, else its two ends. */
 const spansOf = (o: BarOptions, { x1, x2 }: Bounds, y: Col): Spans => {
-  const at = (o as Laid).slot?.at;
+  const { at, width = 1 } = (o as Laid).slot ?? {};
+  const half = Math.max(1, width) / 2;
   const n = x2.length;
-  const [lo, hi] = [new Float64Array(n), new Float64Array(n)];
+  const [lo, hi, mid] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < n; i++) {
-    const [a, b] = at ? [at[i]! - 0.5, at[i]! + 0.5] : [x1 ? x1[i]! : 0, x2[i]!];
+    const [a, b] = at ? [at[i]! - half, at[i]! + half] : [x1 ? x1[i]! : 0, x2[i]!];
     [lo[i], hi[i]] = a < b ? [a, b] : [b, a];
+    mid[i] = at ? at[i]! : middle(a, b);
   }
   const order = Array.from(x2, (_, i) => i)
-    .filter(i => Number.isFinite(lo[i]! + hi[i]!))
-    .sort((i, j) => lo[i]! - lo[j]! || i - j);
+    .filter(i => Number.isFinite(lo[i]!) && Number.isFinite(hi[i]!))
+    .sort((i, j) => mid[i]! - mid[j]! || i - j);
   const of = (c: Col) => Float64Array.from(order, i => c[i]!);
   return {
-    x: at ? of(at) : Float64Array.from(order, i => (lo[i]! + hi[i]!) / 2),
+    x: of(mid),
     lo: of(lo),
     hi: of(hi),
     y: of(y),

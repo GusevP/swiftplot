@@ -25966,6 +25966,84 @@ test('bar() reads by x the row whose interval holds it: a bin from end to end, t
     for (const key of ['sampleAtX', 'rows']) expect(lying).not.toHaveProperty(key);
 });
 
+test('bar() reads by x where intervals nest or overlap, from the centres ascending, a laid bar over its width where that is wider than its category, and bounds near the largest double', () => {
+  const nested = bar({ x1: [0, 2], x2: [10, 3], y: [1, 2], color: RED });
+  expect([0, 1.9, 2, 2.5, 3, 3.1, 5, 10, 10.1].map(v => nested.sampleAtX!(v))).toEqual([
+    1,
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    undefined,
+  ]);
+  expect(Array.from(nested.rows!.x)).toEqual([2.5, 5]);
+  expect([0, 1].map(i => nested.rows!.row!(i))).toEqual([1, 0]);
+  expect(nested.rows!.holding!(5)).toBe(1);
+  const fromZero = bar({ x: [3, 2, 1], y: [0.3, 0.2, 0.1], color: RED });
+  expect([-0.1, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map(v => fromZero.sampleAtX!(v))).toEqual([
+    undefined,
+    0.1,
+    0.1,
+    0.1,
+    0.2,
+    0.2,
+    0.3,
+    0.3,
+    undefined,
+  ]);
+  expect(Array.from(fromZero.rows!.x)).toEqual([0.5, 1, 1.5]);
+  const day = 86_400_000;
+  const daily = bar({ x: [0, day], y: [1, 2], stack: 's', width: day * 0.8, color: RED });
+  expect([-0.4, 0, 0.4, 0.45, 0.6, 1.4].map(v => daily.sampleAtX!(v * day))).toEqual([
+    1,
+    1,
+    1,
+    undefined,
+    2,
+    2,
+  ]);
+  const wide = bar({ x: [0, 3], y: [1, 2], dodge: 'd', width: 2, color: RED });
+  expect([-1, 0.9, 1.5, 2].map(v => wide.sampleAtX!(v))).toEqual([1, 1, undefined, 2]);
+  const huge = bar({ x1: [1e308, -Infinity], x2: [1.1e308, 0], y: [1, 2], color: RED });
+  expect(huge.sampleAtX!(1.05e308)).toBe(1);
+  expect(Array.from(huge.rows!.x)).toEqual([1e308 / 2 + 1.1e308 / 2]);
+});
+
+test("tooltip({ mode: 'x' }) over bars stacked on a time x lists them across their width", () => {
+  const day = 86_400_000;
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-day / 2, (day * 3) / 2], label: '' },
+    marks: [
+      bar({ x: [0, day], y: [0.1, 0.2], stack: 's', width: day * 0.8, color: RED, label: 'a' }),
+      bar({ x: [0, day], y: [0.3, 0.4], stack: 's', width: day * 0.8, color: BLUE, label: 'b' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) })],
+  });
+  // 50 px a day: the bars take 40 of it about its centre.
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(10)).toEqual(['t', 'a: 0.1', 'b: 0.3']);
+  expect(at(50)).toEqual(['t']);
+  expect(at(90)).toEqual(['t', 'a: 0.2', 'b: 0.4']);
+});
+
+test("hoverFocus() in mode 'x' lights a bar by the column of the pointer's own x, not the x its snap reads", () => {
+  const { el } = windowed({
+    grid: false,
+    marks: [bar({ x1: [0.5], x2: [1.5], y: [0.5], color: BLUE, hoverColor: GREEN, label: 'a' })],
+    dim: 0.3,
+    use: [hoverFocus({ snap: () => 1 })],
+  });
+  hover(el, 35, 10);
+  expect(pixel(el, 10, 80)).toEqual(BLUE_PIXEL);
+  hover(el, 10, 10);
+  expect(pixel(el, 10, 80)).toEqual(GREEN_PIXEL);
+});
+
 test("tooltip({ mode: 'x' }) over bins reads nothing outside the first and last", () => {
   const el = host();
   plot(el, {

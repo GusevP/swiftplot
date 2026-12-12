@@ -9,7 +9,8 @@ import { repaints } from './unprinted.js';
 
 export type HoverFocusOptions = {
   /**
-   * `'x'`: the line within 30 CSS pixels of the pointer at its x, else the area it is in, else the bar or dot under it.
+   * `'x'`: the line within 30 CSS pixels of the pointer at its x, else the area it is in, else the bar or dot under it, else
+   * the bar whose column holds the pointer's x.
    * A bar with a `hoverColor` lights as that one bar, ahead of other bars whose value is near the pointer.
    * `'nearest'`: what is nearest the pointer, within `reach` (20 CSS pixels by default), or a dot it is inside. Give
    * the mode of the tooltip beside it.
@@ -32,13 +33,14 @@ const isStem = (type: string) => type === 'errorBars';
 
 type Bar = { mark: Mark; row: number };
 
-/** Of the bars whose interval holds x, the one nearest the pointer across, then along: a dodged bar's own column, a stack's member nearest its end. */
-function columnAt(chart: Internals, { px, py, x, samples }: Along & { py: number }): Bar | undefined {
+/** Of the bars whose interval holds the pointer's x, the one nearest the pointer across, then along: a dodged bar's own column, a stack's member nearest its end. */
+function columnAt(chart: Internals, { px, py, samples }: Along & { py: number }): Bar | undefined {
   let bar: Bar | undefined;
   let [across, along] = [Infinity, Infinity];
-  for (const [k, s] of samples) {
-    const i = s === undefined ? -1 : (k.rows?.holding?.(x) ?? -1);
-    if (i < 0) continue;
+  const x = chart.xValue(px);
+  for (const k of samples.keys()) {
+    const i = k.rows?.holding?.(x) ?? -1;
+    if (i < 0 || k.rows!.at(i) === undefined) continue;
     const row = k.rows!.row?.(i) ?? i;
     const at = chart.row(k, row);
     if (!at) continue;
