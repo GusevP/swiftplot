@@ -742,9 +742,16 @@ export type Internals = {
   pointer(): { x: number; y?: number } | null;
   /**
    * Dims everything outside the group. When the chart holds no second group to dim, a row focuses
-   * that one row of its mark instead and dims the mark's other rows.
+   * that one row of its mark instead and dims the mark's other rows. `set` lights the marks its test is true for, while
+   * no group or row is focused and in place of `focused`, even none; a call without it lets go of the last.
    */
-  focus(group: string | null, row?: { mark: Mark; row: number }): void;
+  focus(
+    group: string | null,
+    row?: { mark: Mark; row: number },
+    set?: readonly [true, (k: Mark) => boolean],
+  ): void;
+  /** Set by focusing() while it is installed: what the legend and the pointer focus through, in place of focus(). */
+  focusBy?: { legend: Internals['focus']; pointer: Internals['focus'] };
 };
 
 /**

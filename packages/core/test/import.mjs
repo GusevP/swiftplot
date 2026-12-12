@@ -29,6 +29,7 @@ deepStrictEqual(
     'dots',
     'errorBars',
     'fiveNumbers',
+    'focusing',
     'follow',
     'fromLinks',
     'fromTree',

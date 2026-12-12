@@ -50,7 +50,7 @@ const LIGHT = new Set([
 
 const AUTO: Axis = { domain: 'nice', label: '' };
 const NONE: Axis = { domain: [0, 1], label: '', scale: () => ({ lo: 0, hi: 1, ticks: [] }) };
-type Lit = readonly [id: string | null, of: (k: Mark) => string | undefined];
+type Lit = readonly [id: unknown, of: (k: Mark) => unknown];
 const groupOf = (k: Mark) => k.group;
 const isLit = (k: Mark, lit: Lit | null) => !!lit && !k.backdrop && lit[1](k) === lit[0];
 const bare = (o: Options) => o.frame === 'polar' || o.frame === 'blank';
@@ -217,6 +217,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
   let flat: [Mark, Prepared][] = [];
   let onGl: [Mark, Prepared][] = [];
   let focused: string | null = null;
+  let lighted: Lit | undefined;
   let m: Margin = { top: 0, right: 0, bottom: 0, left: 0 };
   let above: Parameters<Internals['reserve']>[0] | undefined;
   let replaced = new Map<Mark, Mark>();
@@ -841,13 +842,13 @@ export function plot(el: HTMLElement, options: Options): Chart {
     }
     return rows.size ? rows : undefined;
   };
-  const hovered = () => focused !== null || focusedRow !== undefined;
+  const hovered = () => focused !== null || !!focusedRow;
   // Hover lights a group alone, so a mark with only a label hovers as on 0.8.0; the app's id may be either.
   const drawnFocus = (): Lit | null => {
     if ((o.dim ?? 1) === 1 || drawnRow()) return null;
     if (focused !== null) return [focused, groupOf];
     const lit: Lit = [o.focused ?? null, idOf];
-    return visible.some(k => isLit(k, lit)) ? lit : null;
+    return lighted ?? (visible.some(k => isLit(k, lit)) ? lit : null);
   };
 
   const lighting = () => [drawnFocus(), drawnRow(), hovered() ? undefined : chosen()] as const;
@@ -971,10 +972,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (lost) focused = null;
     return lost;
   };
-  const focus: Internals['focus'] = (group, row) => {
+  const focus: Internals['focus'] = (group, row, set) => {
     const [was, wasRow, wasHovered] = [drawnFocus(), drawnRow(), hovered()];
     focused = group;
-    focusedRow = row && { mark: row.mark, row: row.row };
+    lighted = set;
+    focusedRow = row;
     // Only what is drawn counts: a new row inside a focused series changes nothing on screen.
     const now = drawnRow();
     const lit = drawnFocus();

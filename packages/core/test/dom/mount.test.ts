@@ -9,6 +9,7 @@ import {
   brand,
   dashed,
   dots,
+  focusing,
   gradient,
   crosshair,
   hoverFocus,
@@ -1039,6 +1040,36 @@ test('a chart with hoverFocus and crosshair mounts, takes the pointer, a pin, Es
     chart.destroy();
     document.dispatchEvent(new MouseEvent('pointerdown'));
   }
+  expect(errored).toEqual([]);
+});
+
+test('a chart with focusing() beside hoverFocus and the legend mounts, takes a set, the pointer and a pin, and draws nothing', () => {
+  const errored = errors();
+  const el = host();
+  const lit = focusing(['a'], { pin: true });
+  const chart = plot(el, {
+    ...SIZE,
+    dim: 0.3,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [
+      line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a' }),
+      line({ x: [0, 1], y: [1, 0], color: 'blue', label: 'b' }),
+    ],
+    pointer: { x: 0.5, y: 0.5 },
+    use: [hoverFocus(), legend(), lit],
+  });
+  const root = el.firstElementChild!;
+  for (const type of ['pointermove', 'pointerdown', 'pointerleave'])
+    root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+  for (const [ids, pin] of [
+    [[], true],
+    [['b'], false],
+    [null, false],
+  ] as const)
+    lit.set(ids, { pin });
+  chart.update({ pointer: null, hidden: ['a'] });
+  chart.destroy();
   expect(errored).toEqual([]);
 });
 

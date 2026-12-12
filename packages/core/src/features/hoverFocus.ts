@@ -102,6 +102,8 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
   reachIn('hoverFocus', options.reach);
   return kinded('hoverFocus', chart => {
     const reach = () => reachOf(chart, options.reach);
+    const point: Internals['focus'] = (group, row) =>
+      chart.focusBy ? chart.focusBy.pointer(group, row) : chart.focus(group, row);
     const light = (focus: () => void, at?: Bar) => {
       const painted = pickBar(chart.canvas, at);
       focus();
@@ -109,7 +111,7 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
       const draw = captures.get(chart.root);
       if (draw?.(true)) (repaints.get(chart) ?? draw)();
     };
-    const hide = (quiet: boolean) => light(() => !quiet && chart.focus(null));
+    const hide = (quiet: boolean) => light(() => !quiet && point(null));
     return follows(
       chart,
       options.mode === 'nearest'
@@ -121,7 +123,7 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
               // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
               const { mark, row } = (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, isStem)) || hit;
               const at = row === undefined ? undefined : { mark, row };
-              light(() => chart.focus(mark.group ?? null, at), at);
+              light(() => point(mark.group ?? null, at), at);
             },
             hide,
           }
@@ -132,7 +134,7 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
             show(at, quiet) {
               if (quiet) return;
               const [group, bar] = groupAt(chart, at, reach());
-              light(() => chart.focus(group, bar), bar);
+              light(() => point(group, bar), bar);
             },
             hide,
           },

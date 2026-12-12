@@ -212,7 +212,9 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       hovered = id;
       current = e;
       const mark = e?.part && chart.listed()[e.part[0]];
-      chart.focus(e?.group ?? null, mark && { mark, row: e.part![1] });
+      const row = mark && { mark, row: e.part![1] };
+      if (chart.focusBy) chart.focusBy.legend(e?.group ?? null, row);
+      else chart.focus(e?.group ?? null, row);
     };
     // One listener on the chart, not enter and leave on each entry: an entry rebuilt or removed
     // under the pointer never gets its leave. Capturing on the host, so a tooltip sets its own focus after.

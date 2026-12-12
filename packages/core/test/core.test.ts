@@ -25,6 +25,7 @@ import {
   dots,
   errorBars,
   fiveNumbers,
+  focusing,
   follow,
   fromLinks,
   fromTree,
@@ -26380,4 +26381,160 @@ test('bar() takes a string as hoverColor or none, and throws for anything else',
   const made = (hoverColor: unknown) => () => bar({ x: [0], y: [1], color: RED, hoverColor } as never);
   for (const c of [1, true, null, {}, [RED]]) expect(made(c)).toThrow(/^bar: hoverColor takes a colour$/);
   for (const c of [undefined, GREEN, 'var(--accent)']) expect(made(c)).not.toThrow();
+});
+
+const FOUR = () => [series('A', 0.25), series('B', 0.45, BLUE), series('C', 0.65, GREEN), series('D', 0.85)];
+/** The alpha of the four series of FOUR(), off the grid lines. */
+const fourAlphas = (el: HTMLElement, internals: Internals) =>
+  [0.25, 0.45, 0.65, 0.85].map(y => pixel(el, internals.xPx(1.5), internals.yPx(y))[3]);
+const fourLit = (lit: Feature, options: Partial<Options> = {}, use: Feature[] = []) => {
+  const el = host();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: FOUR(),
+    ...options,
+    use: [...use, lit, grab(c => (internals = c))],
+  });
+  return { el, chart, internals, alphas: () => fourAlphas(el, internals) };
+};
+
+test('focusing() lights two series of four, keeps their ids, and dims all for a list that names no shown series, where an unknown focused string dims none', () => {
+  const lit = focusing(['A', 'C']);
+  const { chart, internals, alphas } = fourLit(lit);
+  expect(alphas()).toEqual([255, 77, 255, 77]);
+  expect(internals.marks().map(k => [k.group, k.label])).toEqual(['A', 'B', 'C', 'D'].map(id => [id, id]));
+  chart.update({ hidden: ['A'] });
+  expect([internals.hidden(), alphas()]).toEqual([['A'], [0, 77, 255, 77]]);
+  chart.update({ hidden: ['A', 'C'] });
+  expect(alphas()).toEqual([0, 77, 0, 77]);
+  chart.update({ hidden: [] });
+  expect(alphas()).toEqual([255, 77, 255, 77]);
+  for (const ids of [['x'], []]) {
+    lit.set(ids);
+    expect(alphas(), String(ids)).toEqual([77, 77, 77, 77]);
+  }
+  lit.set(null);
+  expect(alphas()).toEqual([255, 255, 255, 255]);
+  chart.update({ focused: 'x' });
+  expect(alphas()).toEqual([255, 255, 255, 255]);
+  chart.update({ focused: 'B' });
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+  lit.set(['D']);
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  chart.update({ dim: 1 });
+  expect(alphas()).toEqual([255, 255, 255, 255]);
+});
+
+test('an unpinned set yields to the pointer and the legend and comes back when they leave; a pinned one stays over both', () => {
+  const lit = focusing(['A']);
+  const { el, internals, alphas } = fourLit(lit, { width: 300, height: 200 }, [hoverFocus(), legend()]);
+  const entry = (name: string) => [...el.querySelectorAll('span')].find(s => s.textContent === name)!;
+  const point = (name: string) =>
+    entry(name).dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+  expect(alphas()).toEqual([255, 77, 77, 77]);
+  hover(el, internals.xPx(1.5), internals.yPx(0.65));
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+  lit.set(['B']);
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+  leave(el);
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+  point('D');
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  leave(el);
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+
+  lit.set(['A', 'B'], { pin: true });
+  hover(el, internals.xPx(1.5), internals.yPx(0.65));
+  expect(alphas()).toEqual([255, 255, 77, 77]);
+  leave(el);
+  point('D');
+  expect(alphas()).toEqual([255, 255, 77, 77]);
+  lit.set(['A', 'B']);
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  leave(el);
+  lit.set([], { pin: true });
+  hover(el, internals.xPx(1.5), internals.yPx(0.65));
+  expect(alphas()).toEqual([77, 77, 77, 77]);
+  lit.set(null);
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+});
+
+test("with focusing() the legend's leave gives the focus back to the app's pointer it covered", () => {
+  const { el, alphas } = fourLit(focusing(), { width: 300, height: 200, pointer: { x: 1.5, y: 0.45 } }, [
+    hoverFocus(),
+    legend(),
+  ]);
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+  const entry = [...el.querySelectorAll('span')].find(s => s.textContent === 'D')!;
+  entry.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+});
+
+test('the pinned sets of two focusing() in one use are lit together, over the unpinned ones', () => {
+  const [a, c, d] = [focusing(['A'], { pin: true }), focusing(['C'], { pin: true }), focusing(['D'])];
+  const { alphas } = fourLit(a, {}, [c, d]);
+  expect(alphas()).toEqual([255, 77, 255, 77]);
+  a.set(null);
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+  c.set(['C']);
+  expect(alphas()).toEqual([77, 77, 255, 255]);
+});
+
+test.each([
+  ['the canvas', 1, 0],
+  ['WebGL', 15_000, 1],
+])(
+  'on %s a set lights its dots, a pinned [] dims all, and selected rows stay strong beside either',
+  (_, n, nth) => {
+    const el = host();
+    const lit = focusing(['A'], { pin: true });
+    const chart = plot(el, { ...frame, dim: 0.3, marks: seriesAB('label', n), use: [lit] });
+    const [a, b] = [() => pixel(el, 20, 45, nth), () => pixel(el, 80, 45, nth)[3]];
+    expect(a()).toEqual(RED_PIXEL);
+    expect(b()).toBeCloseTo(77, -0.5);
+    chart.update({ selected: [{ id: 'B', rows: [0] }] });
+    expect(b()).toBe(255);
+    lit.set([], { pin: true });
+    expect(a()[3]).toBeCloseTo(77, -0.5);
+    expect(b()).toBe(255);
+    chart.update({ selected: null });
+    expect(b()).toBeCloseTo(77, -0.5);
+  },
+);
+
+test('a row the pointer focuses under a pinned set changes nothing, and is drawn once the set is unpinned', () => {
+  const el = host();
+  const lit = focusing(['only'], { pin: true });
+  plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: [bar({ x1: [0, 4, 8], x2: [2, 6, 10], y: [1, 1, 1], color: RED, label: 'only' })],
+    use: [hoverFocus({ mode: 'nearest' }), lit],
+  });
+  const alphas = () => [15, 45, 85].map(x => pixel(el, x, 75)[3]);
+  hover(el, 45, 75);
+  expect(alphas()).toEqual([255, 255, 255]);
+  lit.set(['only']);
+  expect(alphas()).toEqual([77, 255, 77]);
+});
+
+test('the dim eases into a set and back, a second set is lit at once, and toBlob and whenSettled take the set', async () => {
+  const lit = focusing();
+  const { chart, alpha } = eased({ marks: [series('A', 0.25), series('B', 0.55, BLUE)] }, [lit]);
+  lit.set(['A']);
+  const into = settling(chart);
+  vi.advanceTimersByTime(60);
+  expect([alpha(0.25), partway(alpha(0.55))]).toEqual([255, true]);
+  await vi.advanceTimersByTimeAsync(120);
+  expect([into.settled, alpha(0.55)]).toEqual([true, 77]);
+  lit.set(['B']);
+  expect([alpha(0.25), alpha(0.55)]).toEqual([77, 255]);
+  vi.useRealTimers();
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(50, 45)).toEqual(BLUE_PIXEL);
+  expect(png.at(50, 75)).not.toEqual(RED_PIXEL);
 });

@@ -1,0 +1,80 @@
+import type { Feature, Internals, Mark } from '../types.js';
+
+export type FocusingOptions = {
+  /** Whether the set is lit over what the pointer or the legend focuses. @default false */
+  pin?: boolean;
+};
+
+/** focusing()'s feature, and what gives it other series to light. */
+export type Focusing = Feature & {
+  /** Lights these series in place of the last ones, `null` for none. */
+  set(ids: readonly string[] | null, options?: FocusingOptions): void;
+};
+
+type Given = { ids: readonly string[]; pin: boolean };
+type Hover = { by: string; group: string | null; row?: { mark: Mark; row: number } };
+type Lit = readonly [true, (k: Mark) => boolean];
+type Tiers = { sets: Map<object, Given>; hovers: Hover[]; lit?: [key: string, lit: Lit] };
+
+const charts = new WeakMap<Internals, Tiers>();
+
+function apply(chart: Internals, t: Tiers) {
+  const union = (pin: boolean) => {
+    const of = [...t.sets.values()].filter(s => s.pin === pin);
+    return of.length ? new Set(of.flatMap(s => s.ids)) : undefined;
+  };
+  const pinned = union(true);
+  const ids = pinned ?? union(false);
+  if (ids) {
+    const key = JSON.stringify([...ids].sort());
+    // One test per set, so that focus() sees the same set as no change.
+    if (t.lit?.[0] !== key) t.lit = [key, [true, k => ids.has((k.group ?? k.label)!)]];
+  }
+  const hover = pinned ? undefined : t.hovers.at(-1);
+  chart.focus(hover?.group ?? null, hover?.row, ids && t.lit![1]);
+}
+
+/**
+ * Lights several series at once, by the ids `hidden` uses, with `dim` below 1: an id no series has is ignored, and a
+ * list that names none, `[]` too, dims every series. What the pointer or the legend focuses is lit in its place
+ * while it lasts, unless the set is pinned. Of several in `use`, the pinned sets are lit together, and else the others.
+ */
+export function focusing(ids: readonly string[] | null = null, options: FocusingOptions = {}): Focusing {
+  let now = { ids, pin: !!options.pin };
+  const writer = {};
+  const on = new Set<Internals>();
+  const put = (chart: Internals, t: Tiers) => {
+    if (now.ids) t.sets.set(writer, { ids: now.ids, pin: now.pin });
+    else t.sets.delete(writer);
+    apply(chart, t);
+  };
+  const feature = ((chart: Internals) => {
+    let t = charts.get(chart);
+    if (!t) {
+      const tiers: Tiers = (t = { sets: new Map(), hovers: [] });
+      charts.set(chart, tiers);
+      // The last to focus is lit; when it lets go, the one before it is lit again.
+      const by =
+        (name: string): Internals['focus'] =>
+        (group, row) => {
+          const was = tiers.hovers.find(h => h.by === name);
+          // A writer that says again what it focuses keeps its place: the pointer repeats itself on every move.
+          if (!was || was.group !== group || was.row?.mark !== row?.mark || was.row?.row !== row?.row) {
+            tiers.hovers = tiers.hovers.filter(h => h !== was);
+            if (group !== null || row) tiers.hovers.push({ by: name, group, row });
+          }
+          apply(chart, tiers);
+        };
+      chart.focusBy = { legend: by('legend'), pointer: by('pointer') };
+    }
+    const tiers = t;
+    on.add(chart);
+    put(chart, tiers);
+    return { destroy: () => void on.delete(chart) };
+  }) as Focusing;
+  feature.set = (ids, options = {}) => {
+    now = { ids, pin: !!options.pin };
+    for (const chart of on) put(chart, charts.get(chart)!);
+  };
+  return feature;
+}
