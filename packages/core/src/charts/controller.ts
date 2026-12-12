@@ -287,8 +287,11 @@ export function create<P extends ControllerProps>(
     props.onViewChange?.(v);
   };
 
-  // The app may update the chart from onLayout or onHover, which must not run inside an update still being applied.
+  // An update or destroy the app makes while one is being applied, from a callback or another chart leaving a link,
+  // waits for it to end: the update then merges with the props committed, and a destroy drops what it left.
   let applying = false;
+  let queued: Partial<P> | undefined;
+  let dying = false;
   let pending: { layout?: Layout; hover?: Hover | null } = {};
   let hovered = false;
   let shown: Hover | null = null;
@@ -391,10 +394,6 @@ export function create<P extends ControllerProps>(
         built.adopt?.();
         undo?.();
         throw e;
-      } finally {
-        // An update the app makes from a callback run while leaving a link commits first, from the props before this
-        // one, and may join the link again: the link followed ends as the committed sync.
-        if (!destroyed) linkUp(props, built);
       }
     });
   }
@@ -405,7 +404,14 @@ export function create<P extends ControllerProps>(
       run();
     } finally {
       applying = false;
-      flush();
+      try {
+        flush();
+      } finally {
+        const q = queued;
+        queued = undefined;
+        if (dying) easy.destroy();
+        else if (q) easy.update(q);
+      }
     }
   }
 
@@ -459,7 +465,6 @@ export function create<P extends ControllerProps>(
       if (t !== themed) t.dispose();
       pending = hovered ? { hover: null } : {};
       held = hidden;
-      if (destroyed) throw e;
       try {
         lightUp(was);
         linkUp(props, built);
@@ -505,7 +510,6 @@ export function create<P extends ControllerProps>(
         drop();
         lightUp(setOf(next));
         linkUp(next, b);
-        if (destroyed) return void (t !== themed && t.dispose());
         chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep, lights, links] } as Options);
         live = true;
       } catch (e) {
@@ -537,7 +541,6 @@ export function create<P extends ControllerProps>(
       b.adopt?.();
       lightUp(setOf(next));
       linkUp(next, b);
-      if (destroyed) return void (t !== themed && t.dispose());
       if (Object.keys(partial).length) chart.update(partial);
       if (reread) internals!.sync();
     } catch (e) {
@@ -555,7 +558,7 @@ export function create<P extends ControllerProps>(
       pending.hover = shown;
   }
 
-  return {
+  const easy: EasyChart<P> = {
     get chart() {
       return chart;
     },
@@ -564,6 +567,7 @@ export function create<P extends ControllerProps>(
     },
     update(partial) {
       if (destroyed) return;
+      if (applying) return void (queued = { ...queued, ...partial });
       const next = { ...props, ...partial };
       const changed =
         moved() ||
@@ -578,9 +582,11 @@ export function create<P extends ControllerProps>(
     },
     destroy() {
       if (destroyed) return;
+      if (applying) return void (dying = true);
       destroyed = true;
       themed.dispose();
       if (live) chart.destroy();
     },
   };
+  return easy;
 }

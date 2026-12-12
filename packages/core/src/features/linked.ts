@@ -293,13 +293,10 @@ export function relayed() {
     link,
     to(next: string | Link | undefined) {
       key = next;
-      // Leaving runs the other charts' callbacks, which may destroy this one or move its key and join again.
-      while (member && joined !== key) {
-        part();
-        if (!member || joined !== undefined) continue;
-        member(null);
-        join();
-      }
+      if (!member || joined === key) return;
+      part();
+      member(null);
+      join();
     },
   };
 }

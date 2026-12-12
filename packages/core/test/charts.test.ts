@@ -21551,6 +21551,49 @@ test('after an update the sender follows the committed sync, whatever a receiver
       }
 });
 
+test('an update or destroy made on a chart while it updates waits for that update, on every path out of a link', () => {
+  for (const act of ['update', 'resync', 'destroy', 'throw'] as const)
+    for (const to of ['removed', 'switched'] as const)
+      for (const more of [{}, { zoom: true }]) {
+        const [link, other] = [sync(), sync()];
+        let armed = true;
+        const laid = vi.fn();
+        const a = linkedLineOf(link, FOUR);
+        const b = linkedLineOf(link, FOUR, {
+          onHover: (h: unknown) => {
+            if (h || !armed) return;
+            armed = act === 'throw';
+            if (act === 'update') a.chart.update({ focused: null, onLayout: laid } as never);
+            else if (act === 'resync') a.chart.update({ sync: link } as never);
+            else if (act === 'destroy') a.chart.destroy();
+            else throw new Error('boom');
+          },
+        });
+        const got = heard(other);
+        expect(a.el.children.length).toBe(1);
+        hover(a.el, 36, 50);
+        const update = () => a.chart.update({ sync: to === 'removed' ? undefined : other, ...more } as never);
+        if (act === 'throw') {
+          expect(update).toThrow('boom');
+          expect(a.el.children.length).toBe(1);
+          armed = false;
+        }
+        update();
+        if (act === 'destroy') {
+          expect([a.el.children.length, got.length]).toEqual([0, 0]);
+          continue;
+        }
+        expect(a.el.children.length).toBe(1);
+        if (act === 'update') expect(laid).toHaveBeenCalled();
+        out(b.el);
+        hover(a.el, 36, 50);
+        const joined = act === 'resync' ? 'link' : to === 'removed' ? 'none' : 'other';
+        expect([crossAt(b.el) !== null, got.length]).toEqual([joined === 'link', joined === 'other' ? 1 : 0]);
+        a.chart.destroy();
+        expect(a.el.children.length).toBe(0);
+      }
+});
+
 test('a remount whose leave throws in another chart still syncs once recovered', () => {
   const link = sync();
   let boom = true;
