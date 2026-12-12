@@ -13018,6 +13018,51 @@ test('a local hover on a dot of a receiver followed by a linked one at the same 
   ]);
 });
 
+test('a linked hover after a local hit on a receiver repeats that hit until what it says changes: the series hidden, the dot moved, the marks removed or replaced, the pointer gone', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  const el = host();
+  const dotA = () => dots({ x: [5 * DAY], y: [0.5], r: [3], color: RED, label: 'A' });
+  const options = { ...daysOf(link), marks: [dotA()], use: [linked(link), onHoverOf(onHover)] };
+  const taller = { ...options, y: { domain: [0, 1.1], label: '' } } satisfies Partial<Options>;
+  const b = plot(el, options);
+  const handOff = () => {
+    leave(a.el);
+    hover(el, 50, 50);
+    hover(a.el, 50, 60);
+    leave(el);
+  };
+  handOff();
+  b.update({ ...options, marks: [dotA()] });
+  b.update({ ...options, hidden: ['A'] });
+  b.update({ ...options, hidden: [] });
+  handOff();
+  b.update(taller);
+  handOff();
+  b.update({ ...taller, marks: [] });
+  b.update(taller);
+  handOff();
+  b.update({ ...taller, marks: [dots({ x: [5 * DAY], y: [0.25], r: [3], color: RED, label: 'B' })] });
+  leave(a.el);
+  expect(
+    onHover.mock.calls.map(([h]) => h && [h.hit?.mark.label ?? h.synced, Math.round(h.hit?.py ?? h.py)]),
+  ).toEqual([
+    ['A', 50],
+    [true, NaN],
+    null,
+    ['A', 50],
+    [true, NaN],
+    null,
+    ['A', 55],
+    [true, NaN],
+    null,
+    ['A', 55],
+    [true, NaN],
+    null,
+  ]);
+});
+
 test("a receiver's onHover runs once the sender's own readers are shown", () => {
   const link = sync();
   const seen: (string | null)[] = [];

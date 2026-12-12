@@ -156,38 +156,21 @@ export const hovers =
       key = [];
       mark = data = undefined;
     };
-    const report = () => {
-      const cb = to();
-      if (!cb) return forget();
-      const marks = chart.listed();
-      // A press on a child holds the hover, but not over data that no longer has what it names.
-      if (chart.drag.child && p.at) {
-        const [, , type, id] = key;
-        const seen = marks.find((k, i) => k.type === type && (k.key ?? i) === id && unchanged(k));
-        if (seen) mark = seen;
-        if (seen || !mark) return;
-      }
-      let next: Hover | null = null;
-      const own = chart.keyed?.() ?? p.under.get(hovered);
-      const heard = own ? null : (chart.linked?.shown ?? null);
-      const u = own ?? (heard === null ? undefined : { px: heard, py: NaN, hit: null });
-      if (u && chart.laid()) {
-        const { px, py, hit } = u;
-        next = {
-          px,
-          py,
-          hit: hit && {
-            ...shaped(chart, hit),
-            px: chart.xPx(hit.x),
-            py: chart.yPx(hit.y, chart.yAxis(hit.mark)),
-          },
-          ...(!own && { synced: true as const }),
-        };
-      }
+    const said = ({ px, py, hit }: Under, synced: boolean): Hover => ({
+      px,
+      py,
+      hit: hit && {
+        ...shaped(chart, hit),
+        px: chart.xPx(hit.x),
+        py: chart.yPx(hit.y, chart.yAxis(hit.mark)),
+      },
+      ...(synced && { synced: true as const }),
+    });
+    // Not the mark itself, which an app may make anew in each update: one made from the report would report without end.
+    const keyOf = (next: Hover | null, marks: readonly Mark[]): readonly unknown[] => {
       const h = next?.hit;
       const k = h?.mark;
-      // Not the mark itself, which an app may make anew in each update: one made from the report would report without end.
-      const now = next
+      return next
         ? [
             next.px,
             next.py,
@@ -205,15 +188,50 @@ export const hovers =
             h?.distance,
           ]
         : [];
-      // A linked hover gives no y and no hit: at the x last reported it is the same place, while the marks are those reported.
-      if (!own && next && key[0] === next.px && (!mark || marks.some(unchanged))) return;
-      const repeated = same(key, now) && (!k || unchanged(k));
+    };
+    const repeats = (next: Hover | null, marks: readonly Mark[]) => {
+      const k = next?.hit?.mark;
+      const repeated = same(key, keyOf(next, marks)) && (!k || unchanged(k));
       mark = k;
-      if (repeated) return;
+      return repeated;
+    };
+    const report = () => {
+      const cb = to();
+      if (!cb) return forget();
+      const marks = chart.listed();
+      // A press on a child holds the hover, but not over data that no longer has what it names.
+      if (chart.drag.child && p.at) {
+        const [, , type, id] = key;
+        const seen = marks.find((k, i) => k.type === type && (k.key ?? i) === id && unchanged(k));
+        if (seen) mark = seen;
+        if (seen || !mark) return;
+      }
+      const own = chart.keyed?.() ?? p.under.get(hovered);
+      const heard = own ? null : (chart.linked?.shown ?? null);
+      const u = own ?? (heard === null ? undefined : { px: heard, py: NaN, hit: null });
+      const next = u && chart.laid() ? said(u, !own) : null;
+      if (!own && next && key[0] === next.px) {
+        // A linked hover gives no y and no hit: at the x last reported it is the same place while a pointer left there
+        // would report the same.
+        if (!mark) return;
+        const py = key[1] as number;
+        if (
+          repeats(
+            said(
+              { px: next.px, py, hit: pick(chart, next.px, py, reachOf(chart, reach()) ?? NEAREST_PX) },
+              false,
+            ),
+            marks,
+          )
+        )
+          return;
+      } else if (repeats(next, marks)) return;
+      const h = next?.hit;
+      const k = (mark = h?.mark);
       row = h?.row;
       if (k && data?.of === k.options) data.to(row);
       else data = k && keep(k.options, row);
-      key = now;
+      key = keyOf(next, marks);
       cb(next);
     };
     const hovered = { to, reach, report };
