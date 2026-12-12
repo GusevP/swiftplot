@@ -38,6 +38,11 @@ export type LinkedOptions = {
 };
 
 type Row = NonNullable<ReturnType<NonNullable<Internals['keyed']>>>;
+/**
+ * The easy charts' link: `at()` binds a window to the link joined as the gesture is made, and `after()` runs a take
+ * once the update being applied commits.
+ */
+type Relay = Link & { at(): Link['show'] | undefined; after(take: () => void): void };
 /** The app's onViewChange while it holds a `view` of its own, to which a window received is told in place of shown. */
 type Held = () => ((view: { x: Span; y?: Span; y2?: Span }) => void) | undefined;
 type Band = { categories: readonly string[]; keys?: ArrayLike<SyncKey> };
@@ -169,31 +174,36 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         taking = false;
       }
     };
+    const relay = 'after' in to ? (to as Relay) : undefined;
+    const due = () => (relay ? relay.after(take) : take());
     const leave = to.join(
       member,
       options.view
         ? (view?: SyncView) => {
             viewed = view && { view, joining: !reported };
-            if (view && reported) take();
+            if (view && reported) due();
           }
         : undefined,
     );
     // oxlint-disable-next-line typescript/unbound-method -- called on chart, and put back as it was on destroy
     const propose = chart.propose;
-    // Every window a feature moves goes through propose(); the app's own `view` does not, and is not sent.
+    // Every window a feature moves goes through propose(); the app's own `view` does not, and is not sent. The window
+    // and its link are read before propose() calls onViewChange, whose app may re-key, remount or echo the window back.
     const proposing: Internals['propose'] = asked => {
+      const axis = !taking && xAxisOf(chart);
+      const into = axis && (relay ? relay.at() : (from: SyncMember, view: SyncView) => to.show(from, view));
+      if (!into) return propose.call(chart, asked);
+      const { x } = chart.fit(asked);
+      const whole = String(x) === String(chart.domain().x);
+      const band = bandOf(axis);
+      const view: SyncView = {
+        kind: kindOf(axis),
+        ...(!whole && { x: [chart.real('x', x[0]), chart.real('x', x[1])] }),
+        ...(band && { keys: keysOf(band) }),
+      };
       const was = shownX();
       const moved = propose.call(chart, asked);
-      const axis = xAxisOf(chart);
-      if (moved && !taking && axis && shownX() !== was) {
-        const band = bandOf(axis);
-        const [lo, hi] = chart.view().x;
-        to.show(member, {
-          kind: kindOf(axis),
-          ...(chart.windowed('x') && { x: [chart.real('x', lo), chart.real('x', hi)] }),
-          ...(band && { keys: keysOf(band) }),
-        });
-      }
+      if (moved && (whole ? '' : String(x)) !== was) into(member, view);
       return moved;
     };
     const shownX = () => (chart.windowed('x') ? String(chart.view().x) : '');
@@ -201,7 +211,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       chart.propose = proposing;
       chart.onReport(() => {
         reported = true;
-        take();
+        due();
       });
     }
     // In mode 'nearest' bars lying down are keyed on the band up y that holds their categories, else rows are on x.
@@ -383,22 +393,15 @@ export function relayed() {
   let viewing = false;
   let last: SyncView | undefined;
   let holding = false;
-  let owed = false;
-  const tell = (view: SyncView) => {
-    if (holding) owed = true;
-    else viewer?.(view);
-  };
-  const drop = () => {
-    owed = false;
-    viewer?.();
-  };
+  let pending: (() => void) | undefined;
+  const drop = () => viewer?.();
   const join = () => {
     if (!member || key === undefined) return;
     target = typeof key === 'string' ? named(key) : key;
     last = undefined;
     leave = target.join(member, view => {
       last = view;
-      if (viewing) tell(view);
+      if (viewing) viewer?.(view);
     });
     joined = key;
   };
@@ -408,21 +411,31 @@ export function relayed() {
     drop();
     was?.();
   };
-  const link: Link = {
+  const link: Relay = {
     join(m, view) {
       member = m;
       viewer = view as typeof viewer;
       join();
       return () => {
-        member = viewer = undefined;
+        member = viewer = pending = undefined;
         part();
       };
     },
     send: (from, message) => target?.send(from, message),
-    show(from, view) {
-      if (!viewing || !target) return;
-      last = view;
-      target.show(from, view);
+    show: (from, view) => link.at()?.(from, view),
+    at() {
+      const t = viewing ? target : undefined;
+      return (
+        t &&
+        ((from, view) => {
+          if (t === target) last = view;
+          t.show(from, view);
+        })
+      );
+    },
+    after(take) {
+      if (holding) pending = take;
+      else take();
     },
     get by() {
       return target?.by;
@@ -439,17 +452,17 @@ export function relayed() {
         part();
         member(null);
         join();
-      } else if (on && last) tell(last);
+      } else if (on && last) viewer?.(last);
     },
-    /** Keeps each window received from now on until release(), which shows the last, as an update applies the props. */
+    /** Shows no window received, pending or new, until release(), as an update applies the props it is shown against. */
     hold() {
       holding = true;
     },
     release() {
       holding = false;
-      const due = owed && viewing && last;
-      owed = false;
-      if (due) viewer?.(due);
+      const take = pending;
+      pending = undefined;
+      take?.();
     },
   };
 }

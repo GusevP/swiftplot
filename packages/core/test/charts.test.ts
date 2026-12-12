@@ -21607,6 +21607,74 @@ test('receivers whose app writes each window back as their view send nothing on'
   expect([a.onViewChange.mock.calls.length, b.onViewChange.mock.calls.length, got.length]).toEqual([1, 1, 1]);
 });
 
+test.each([
+  ['re-keys', (z: Zooming, other: Link) => z.c.update({ sync: { key: other, view: true } })],
+  ['remounts', (z: Zooming) => z.c.update({ tooltip: false } as never)],
+  [
+    'remounts on another link',
+    (z: Zooming, other: Link) => z.c.update({ tooltip: false, sync: { key: other, view: true } } as never),
+  ],
+])(
+  'a sender whose onViewChange %s shares the gesture with the link it was made on and no other',
+  async (_, change) => {
+    const [link, other] = [sync(), sync()];
+    const [got, elsewhere] = [windows(link), windows(other)];
+    const a = zoomingOf({ key: link, view: true });
+    const b = zoomingOf({ key: link, view: true });
+    const c = zoomingOf({ key: other, view: true });
+    a.onViewChange.mockImplementationOnce(() => change(a, other));
+    await zoomIn(a.el);
+    const zoomed = a.onViewChange.mock.calls[0]![0].x;
+    narrower(zoomed, [day(1), day(10)]);
+    expect([b.x(), got, elsewhere, c.onViewChange.mock.calls.length]).toEqual([
+      zoomed,
+      [{ kind: 'time', x: zoomed }],
+      [],
+      0,
+    ]);
+  },
+);
+
+const TWENTY_DAYS = Array.from({ length: 20 }, (_, i) => ({
+  d: `2024-01-${String(i + 1).padStart(2, '0')}`,
+  v: 1 + (i % 4),
+}));
+
+test('a reset that the sender echoes back as its view resets live and late peers of a wider domain to their own', async () => {
+  const link = sync();
+  const got = windows(link);
+  const a = zoomingOf({ key: link, view: true });
+  a.onViewChange.mockImplementation(v => a.c.update({ view: v }));
+  const b = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(a.x());
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  const late = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  expect([a.x(), b.x(), shownX(b.c), shownX(late.c), got.at(-1)]).toEqual([
+    [day(1), day(10)],
+    [day(1), day(20)],
+    [day(1), day(20)],
+    [day(1), day(20)],
+    { kind: 'time' },
+  ]);
+});
+
+test('a chart with no room given room, its own view and a new onViewChange in one update keeps that view and tells the new callback the window it received', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, { width: 0 });
+  await zoomIn(a.el);
+  const fresh = vi.fn();
+  b.c.update({ width: 100, view: { x: [day(2), day(4)] }, onViewChange: fresh } as never);
+  await nextFrame();
+  expect([shownX(b.c), fresh.mock.calls, b.onViewChange.mock.calls]).toEqual([
+    [day(2), day(4)],
+    [[{ x: a.x() }]],
+    [],
+  ]);
+});
+
 test('a line and bars of the same days share the pointer and not the window, which warns once on each', async () => {
   const warn = quiet();
   const link = sync();
