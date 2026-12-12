@@ -21014,6 +21014,32 @@ const linkedLineOf = (link: Link | string, data: object[], more: object = {}) =>
   return { el, chart: linkedLine(link)(el, { ...BARE, data, x: 'd', y: 'v', ...more }) };
 };
 
+const linkedScatterOf = (link: Link, more: object = {}) => {
+  const el = host();
+  const make = easyChart(
+    'scatter',
+    withLink(xy('scatterChart', 'scatter'), link) as never,
+  ) as unknown as Loose;
+  const data = [3, 1, 2].map(x => ({ x, y: 5 }));
+  make(el, { ...BOX, ...DOMAINS, data, x: 'x', y: 'y', r: 2, colors: [RED], ...more });
+  return el;
+};
+
+test('an easy scatter sends the key of the dot it hits, in data out of x order, within the reach its pointer has', () => {
+  const link = sync();
+  const got = heard(link);
+  const plain = linkedScatterOf(link);
+  hover(plain, 30, 60);
+  out(plain);
+  const none = linkedScatterOf(link, { reach: 0 });
+  hover(none, 30, 60);
+  out(none);
+  const far = linkedScatterOf(link, { reach: Infinity });
+  hover(far, 30, 80);
+  out(far);
+  expect(got).toEqual([{ x: 3, key: 3 }, null, { x: 3, key: 3 }, null]);
+});
+
 test("a lineChart above a barChart of the same days: the bars show the tip and the lit bar of the line's day, the line its crosshair and tip at the day of the bar", () => {
   const link = sync();
   const a = linkedLineOf(link, FOUR);

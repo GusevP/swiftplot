@@ -12946,20 +12946,20 @@ test("a receiver shows its app's pointer over the link's, keeps a pinned tip, an
   expect(shownAt(b.el)).toBeNull();
 });
 
-test("in mode 'nearest' a sender sends the x of the point within reach and a clear past it, and a receiver shows nothing outside its window", () => {
+test("in mode 'nearest' a sender sends the key of the point within reach and a clear past it, and a receiver shows nothing outside its window", () => {
   const link = sync();
   const el = host();
   plot(el, {
     ...daysOf(link),
-    marks: [dots({ x: [4 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    marks: [dots({ x: [0], y: [0.5], r: [3], color: RED, label: 'A' })],
     use: [linked(link, { mode: 'nearest' })],
   });
   const b = linkedDays(link);
   const c = linkedDays(link);
   c.chart.update({ view: { x: [5 * DAY, 10 * DAY] } });
-  hover(el, 45, 52);
-  expect([shownAt(b.el), shownAt(c.el)]).toEqual(['40px', null]);
-  hover(el, 90, 52);
+  hover(el, 5, 52);
+  expect([shownAt(b.el), shownAt(c.el)]).toEqual(['0px', null]);
+  hover(el, 50, 52);
   expect(shownAt(b.el)).toBeNull();
 });
 
@@ -13286,6 +13286,45 @@ test('a candlestick receiver in mode nearest shows the candle of the key', () =>
   expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, 3 * DAY]);
   hover(sender, 42, 50);
   expect(tipOf(el)()).toBe(false);
+});
+
+test("a sender in mode 'nearest' sends its hit's own key, not its snap's", () => {
+  const link = sync();
+  const got = sentOn(link);
+  const el = host();
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest', snap: toDay })),
+    marks: [dots({ x: [3.4 * DAY], y: [0.5], r: [4], color: RED })],
+  });
+  hover(el, 34, 50);
+  expect(got).toEqual([{ x: 3.4 * DAY, key: 3.4 * DAY }]);
+});
+
+test('a scatter receiver in mode nearest shows the drawn dot of the key when the first at it is outside the view', () => {
+  const link = sync();
+  const el = host();
+  const text = vi.fn((_l: string, x: number, y: number) => `${x / DAY}, ${y}`);
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [dots({ x: [2 * DAY, 2 * DAY], y: [5, 0.25], r: [4, 4], color: RED })],
+  });
+  const sender = host();
+  plot(sender, daysLine(linked(link, { snap: toDay })));
+  hover(sender, 22, 50);
+  expect([tipOf(el)(), text.mock.lastCall?.slice(1, 3)]).toEqual([true, [2 * DAY, 0.25]]);
+});
+
+test('a key heard with no x shows the first row of that key, in the order of the data', () => {
+  const link = sync({ by: () => 0 });
+  const el = host();
+  const text = vi.fn((_l: string, x: number) => `${x / DAY}`);
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [dots({ x: [3 * DAY, 1 * DAY, 2 * DAY], y: [0.5, 0.5, 0.5], r: [4, 4, 4], color: RED })],
+  });
+  const sender = bandBars(link, ['a', 'b', 'c'], [DAY, 2 * DAY, 3 * DAY]);
+  hover(sender, 17, 90);
+  expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, 3 * DAY]);
 });
 
 test('linked() throws for a by, which goes on sync()', () => {

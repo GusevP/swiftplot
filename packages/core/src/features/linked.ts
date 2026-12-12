@@ -1,6 +1,7 @@
 import { isLink, named, type Link, type SyncKey, type SyncMember, type SyncMessage } from '../sync.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import { heldRow, xAxisOf, xsOf } from './describe.js';
+import { reachOf } from './pointer.js';
 import { follows, type Source } from './pointing.js';
 
 export type LinkedOptions = {
@@ -20,7 +21,14 @@ export type LinkedOptions = {
 
 type Row = NonNullable<ReturnType<NonNullable<Internals['keyed']>>>;
 type Band = { categories: readonly string[]; keys?: ArrayLike<SyncKey> };
-type Index = { marks: readonly Mark[]; axis: unknown; rows: Map<SyncKey, number[]>; band?: Band };
+type Index = {
+  marks: readonly Mark[];
+  axis: unknown;
+  rows: Map<SyncKey, Set<number>>;
+  /** In mode 'nearest', each row at each x of the marks not read by intervals, in the order of the marks. */
+  at: Map<number, [Mark, number][]>;
+  band?: Band;
+};
 
 const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (axis as Band) : undefined);
 /** The x of each row of a mark that has rows: its `rows`, else its one x, else its first x as long as its rows. */
@@ -43,8 +51,8 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     throw new TypeError('linked: takes a string or a link from sync()');
   if ((options as { by?: unknown }).by !== undefined)
     throw new Error('linked: by is an option of sync(), not of linked()');
-  const { snap } = options;
   const mode = options.mode ?? 'x';
+  const snap = mode === 'x' ? options.snap : undefined;
   return chart => {
     if (chart.linked) throw new Error('linked: one per chart');
     let heard: SyncMessage | null = null;
@@ -72,43 +80,55 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const rows = (axis: object): Index => {
       const marks = chart.marks();
       if (index?.marks === marks && index.axis === axis) return index;
-      const found = new Map<SyncKey, number[]>();
+      const found = new Map<SyncKey, Set<number>>();
+      const at = new Map<number, [Mark, number][]>();
       const add = (k: SyncKey | undefined, x: number) => {
         const key = by(k);
         if (!usable(key)) return;
-        const had = found.get(key!);
-        if (!had) found.set(key!, [x]);
-        else if (!had.includes(x)) had.push(x);
+        (found.get(key!) ?? found.set(key!, new Set()).get(key!)!).add(x);
       };
       const band = bandOf(axis);
       if (band) band.categories.forEach((c, i) => add(band.keys?.[i] ?? c, i));
-      else
-        for (const k of marks) {
-          const xs = k.points ? rowXs(k) : [];
-          for (let i = 0; i < xs.length; i++) add(chart.real('x', xs[i]!), xs[i]!);
+      for (const k of marks) {
+        if (!k.points) continue;
+        const xs = rowXs(k);
+        const listed = mode === 'nearest' && !k.rows?.holding;
+        for (let i = 0; i < xs.length; i++) {
+          const x = xs[i]!;
+          if (!band) add(chart.real('x', x), x);
+          if (listed) (at.get(x) ?? at.set(x, []).get(x)!).push([k, i]);
         }
-      for (const xs of found.values()) xs.sort((a, b) => a - b);
-      return (index = { marks, axis, rows: found, ...(band && { band }) });
+      }
+      return (index = { marks, axis, rows: found, at, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
-    const matched = (m: SyncMessage & { key: SyncKey }, axis: object): number | undefined => {
-      const { rows: found, band } = rows(axis);
-      const xs = found.get(m.key);
-      if (!xs || m.x === undefined) return xs?.[0];
+    const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
       const off = (x: number) => {
         const v = band ? band.keys?.[x] : chart.real('x', x);
         return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
       };
-      return xs.reduce((a, b) => (off(b) < off(a) ? b : a));
+      let best: number | undefined;
+      for (const x of found.get(m.key) ?? [])
+        if (best === undefined || (m.x !== undefined && off(x) < off(best))) best = x;
+      return best;
     };
     // In mode 'nearest', the row the keys would show at x: of the marks with rows, the first with one drawn there.
-    const rowAt = (x: number): Row | null => {
+    const rowAt = (x: number, { at }: Index): Row | null => {
+      const drawn = (k: Mark, row: number): Row | null => {
+        const p = row < 0 ? null : chart.row(k, row);
+        return p && { mark: k, row, px: p.px, py: p.py, hit: { ...p, mark: k } };
+      };
       for (const k of chart.marks()) {
         if (!k.points) continue;
-        let row = k.rows?.holding ? heldRow(chart, k, x) : Array.prototype.indexOf.call(rowXs(k), x);
-        if (row >= 0 && !k.rows?.holding) row = k.rows?.row?.(row) ?? row;
-        const at = row < 0 ? null : chart.row(k, row);
-        if (at) return { mark: k, row, px: at.px, py: at.py, hit: { ...at, mark: k } };
+        if (k.rows?.holding) {
+          const found = drawn(k, heldRow(chart, k, x));
+          if (found) return found;
+          continue;
+        }
+        for (const [m, i] of at.get(x) ?? []) {
+          const found = m === k && drawn(k, k.rows?.row?.(i) ?? i);
+          if (found) return found;
+        }
       }
       return null;
     };
@@ -118,9 +138,10 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         if (!heard || !axis) return null;
         if (heard.key === undefined)
           return bandOf(axis) || heard.x === undefined ? null : (chart.pointer({ x: heard.x })?.x ?? null);
-        const x = matched(heard as SyncMessage & { key: SyncKey }, axis);
+        const found = rows(axis);
+        const x = matched(heard as SyncMessage & { key: SyncKey }, found);
         if (x === undefined) return null;
-        return mode === 'nearest' ? rowAt(x) : (chart.pointer({ x: chart.real('x', x) })?.x ?? null);
+        return mode === 'nearest' ? rowAt(x, found) : (chart.pointer({ x: chart.real('x', x) })?.x ?? null);
       },
       shown: null,
     };
@@ -158,7 +179,14 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const following = follows(
       chart,
       mode === 'nearest'
-        ? { mode, pins: false, show: (p, _, from) => show(p.hit.x, true, from), hide, done }
+        ? {
+            mode,
+            reach: () => reachOf(chart, undefined),
+            pins: false,
+            show: (p, _, from) => show(p.hit.x, true, from),
+            hide,
+            done,
+          }
         : { mode: 'x', pins: false, from: {}, show: (p, _, from) => show(p.x, !!p.key, from), hide, done },
     );
     return {
