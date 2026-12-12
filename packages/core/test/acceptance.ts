@@ -10,6 +10,7 @@ import {
   lineChart,
   scatterChart,
 } from '../src/charts/index.js';
+import { named } from '../src/sync.js';
 import { host } from './helpers.js';
 
 /** Rows for the line specimens: a dips below zero, so y2Axis.align 'zero' moves the right axis. */
@@ -121,7 +122,68 @@ export const SPECIMENS_14: readonly Specimen[] = [
     }),
   ),
 ];
-export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14];
+/** The key of every sync specimen, which answers() hears. */
+export const SPECIMEN_SYNC = 'specimens';
+const BASES = {
+  line: lines,
+  area: lines,
+  bar: { ...shown, data: bars, x: 'c', y: ['a', 'b'] },
+  scatter: {
+    ...shown,
+    data: rows.flatMap(r => [
+      { x: r.x, y: r.a, s: 'a' },
+      { x: r.x, y: r.b, s: 'b' },
+    ]),
+    x: 'x',
+    y: 'y',
+    series: 's',
+  },
+  combo: { ...shown, data: rows, x: 'x', lines: 'a', bars: 'b' },
+  histogram: { ...shown, data: [1, 2, 2, 3, 3, 3, 4, 4, 5] },
+  boxPlot: {
+    ...shown,
+    data: ['p', 'q', 'r'].flatMap(g => [1, 2, 3, 4, 5].map(v => ({ g, v }))),
+    x: 'g',
+    y: 'v',
+  },
+  candlestick: {
+    ...shown,
+    data: [0, 1, 2].map(t => ({ t, o: 1, h: 3, l: 0, c: 2 })),
+    x: 't',
+    open: 'o',
+    high: 'h',
+    low: 'l',
+    close: 'c',
+  },
+} as const;
+/** A reach each kind whose marks follow one shows at the places answers() points to. */
+const REACHES = [
+  ['line', 0],
+  ['bar', 40],
+  ['scatter', 0],
+  ['combo', 0],
+  ['histogram', 40, { data: [0, 1, 1, 2, 5, 7] }],
+] as const;
+/** sync and a focused list on each kind the schema gives them, and reach on each whose marks follow it, beside the same chart without. */
+export const SPECIMENS_15: readonly Specimen[] = [
+  ...Object.entries(BASES).map(([kind, p]): Specimen => [
+    kind as keyof typeof CHARTS,
+    `${kind} sync`,
+    { ...p, sync: SPECIMEN_SYNC },
+    p,
+  ]),
+  ...(['line', 'area', 'bar', 'scatter', 'combo'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} focused`,
+    { ...BASES[kind], focused: ['a'] },
+    BASES[kind],
+  ]),
+  ...REACHES.map(([kind, reach, more]): Specimen => {
+    const p = { ...BASES[kind], ...more };
+    return [kind, `${kind} reach`, { ...p, reach }, p];
+  }),
+];
+export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14, ...SPECIMENS_15];
 
 /** The chart function of each specimen's kind. */
 export const CHARTS = {
@@ -155,9 +217,14 @@ export const crosshairs = (root: ParentNode) =>
 export const spies = () => ({ onHover: vi.fn(), onClick: vi.fn(), onLayout: vi.fn() });
 export type Calls = ReturnType<typeof spies>;
 
-/** What a chart in el draws, at rest and under the pointer, then what its callbacks are given by a move, a press and a click at two places. */
+/**
+ * What a chart in el draws, at rest and under the pointer, then what its callbacks are given by a move, a press and a
+ * click at two places, and what it sends to the charts synced with it on SPECIMEN_SYNC.
+ */
 export function answers(el: HTMLElement, calls: Calls) {
   const drawn = picture(el);
+  const sent: unknown[] = [];
+  const leave = named(SPECIMEN_SYNC).join(m => sent.push(m));
   const lit: (ReturnType<typeof picture> & { crosshairs: number })[] = [];
   const root = el.firstElementChild!;
   const box = root.getBoundingClientRect();
@@ -178,9 +245,11 @@ export function answers(el: HTMLElement, calls: Calls) {
     for (const type of ['pointerdown', 'pointerup']) root.dispatchEvent(new PointerEvent(type, where));
     root.dispatchEvent(new MouseEvent('click', where));
   }
+  leave();
   return {
     ...drawn,
     lit,
+    sent,
     layout: plain(calls.onLayout.mock.calls.at(-1)),
     hover: plain(calls.onHover.mock.calls),
     click: plain(calls.onClick.mock.calls),

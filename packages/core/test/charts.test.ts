@@ -128,7 +128,15 @@ import {
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 import schema from '../schema.json';
-import { ALL_SPECIMENS, CHARTS, SPECIMENS, SPECIMENS_14, answered, specOf } from './acceptance.js';
+import {
+  ALL_SPECIMENS,
+  CHARTS,
+  SPECIMENS,
+  SPECIMENS_14,
+  SPECIMENS_15,
+  answered,
+  specOf,
+} from './acceptance.js';
 import * as swiftplot from '../src/index.js';
 
 afterEach(() => {
@@ -22335,4 +22343,118 @@ test("mountBare reads the mode of a tooltip given in use: a nearest one shows th
   mountBare(b, { ...frame, marks, sync: link, use: use() });
   hover(a, 75, 50);
   expect(tipText(b)).toBe('at 3');
+});
+
+test('acceptance: sync of one key links each pair of a time, a linear and a band axis, each an easy chart, at the same key or not at all, and a chart with no x axis refuses it', () => {
+  const iso = (n: number) => `2024-01-0${n}`;
+  const X_KINDS = {
+    time: [lineChart, iso, '2024-01-02 | v: 2'],
+    linear: [scatterChart, (n: number) => day(n), 'v: 1,704,153,600,000, 2'],
+    band: [barChart, iso, '2024-01-02 · v: 2'],
+  } as const;
+  const drawn = (chart: Loose, x: (n: number) => unknown, days: number[], more: object) => {
+    const el = host();
+    const c = chart(el, { ...KEPT, data: days.map(n => ({ d: x(n), v: n })), x: 'd', y: 'v', ...more });
+    return { el, c };
+  };
+  for (const [from, [sender, sentX]] of Object.entries(X_KINDS))
+    for (const [to, [receiver, x, shown]] of Object.entries(X_KINDS)) {
+      const key = `pairs: ${from} to ${to}`;
+      let layout!: Layout;
+      const s = drawn(sender as Loose, sentX, [1, 2, 3, 4], {
+        sync: key,
+        onLayout: (l: Layout) => (layout = l),
+      });
+      const full = drawn(receiver as Loose, x, [1, 2, 3, 4], { sync: key });
+      const lacking = drawn(receiver as Loose, x, [1, 3, 4], { sync: key });
+      const at = from === 'band' ? [layout.xPx!(1), layout.yPx!(1)] : [layout.xPx!(day(2)), layout.yPx!(2)];
+      hover(s.el, at[0]!, at[1]!);
+      expect([tipText(full.el), tipText(lacking.el), crossAt(lacking.el)], key).toEqual([shown, null, null]);
+      out(s.el);
+      expect(tipText(full.el), key).toBeNull();
+      for (const { c } of [s, full, lacking]) c.destroy();
+      expect(named()?.has(key), key).not.toBe(true);
+    }
+  const key = 'pairs: no x axis';
+  const [sender, receiver] = [1, 2].map(() => drawn(lineChart as Loose, iso, [1, 2, 3, 4], { sync: key }));
+  expect(() => pieChart(host(), { ...KEPT, ...PARTS, sync: key } as never)).toThrow(
+    `pieChart: ${SYNC_THROWS}`,
+  );
+  hover(sender!.el, 150, 100);
+  expect(tipText(receiver!.el)).not.toBeNull();
+  out(sender!.el);
+  for (const { c } of [sender!, receiver!]) c.destroy();
+  expect(named()?.has(key)).not.toBe(true);
+});
+
+/** The easy kinds whose marks follow reach: dots, lines, bars, ticks and a radar's corners. */
+const REACHED = ['lineChart', 'barChart', 'scatterChart', 'comboChart', 'histogramChart', 'radarChart'];
+
+test.each(HOVER_KINDS)(
+  'acceptance: %s answers anywhere in the plot at reach Infinity and only on a mark at 0 where its marks follow reach, else inside a shape alone at either',
+  (name, chart, given) => {
+    const answering = (reach?: number) => {
+      const onHover = vi.fn<(h: Hover | null) => void>();
+      let layout!: Layout;
+      const el = host();
+      chart(el, { ...KEPT, ...given, reach, onHover, onLayout: (l: Layout) => (layout = l) });
+      const { left, right, top, bottom } = layout.margin;
+      const spots = new Map<string, Hover['hit']>();
+      for (let x = left + 2; x < layout.width - right - 1; x += 6)
+        for (let y = top + 2; y < layout.height - bottom - 1; y += 6) {
+          hover(el, x, y);
+          spots.set(`${x},${y}`, onHover.mock.lastCall![0]?.hit ?? null);
+        }
+      hover(el, left / 2, (top + layout.height - bottom) / 2);
+      return { spots, outside: onHover.mock.lastCall![0]?.hit ?? null, left };
+    };
+    const where = (spots: Map<string, Hover['hit']>) =>
+      [...spots].flatMap(([at, hit]) => (hit ? [`${at} ${hit.mark.label} ${hit.row}`] : []));
+    const [far, none, plain] = [Infinity, 0, undefined].map(answering) as [
+      ReturnType<typeof answering>,
+      ReturnType<typeof answering>,
+      ReturnType<typeof answering>,
+    ];
+    if (!REACHED.includes(name)) {
+      expect(where(far.spots)).toEqual(where(plain.spots));
+      expect(where(none.spots)).toEqual(where(plain.spots));
+      return;
+    }
+    expect(where(far.spots)).toHaveLength(far.spots.size);
+    expect(far.left).toBeGreaterThan(0);
+    expect(far.outside).toBeNull();
+    const hitAt = (spots: Map<string, Hover['hit']>) => [...spots.keys()].filter(at => spots.get(at));
+    const touched = hitAt(none.spots);
+    expect(touched.length).toBeLessThan(hitAt(plain.spots).length);
+    expect(hitAt(plain.spots)).toEqual(expect.arrayContaining(touched));
+    for (const hit of none.spots.values())
+      if (hit) expect(hit.distance).toBeLessThanOrEqual(hit.mark.type === 'dots' ? 4 : 0);
+  },
+);
+
+test('acceptance: the specimens of 0.15 give sync and a focused list to each kind of CHARTS the schema gives them, and reach to each whose marks follow it; every other kind refuses sync and focused', () => {
+  const given = (option: string) =>
+    SPECIMENS_15.filter(([, name]) => name.endsWith(` ${option}`))
+      .map(([kind]) => kind)
+      .sort();
+  const ours = (kinds: string[]) => kinds.filter(kind => kind in CHARTS).sort();
+  expect(given('sync')).toEqual(ours(takers('sync')));
+  expect(given('focused')).toEqual(ours(takers('focused')));
+  expect(given('reach')).toEqual(ours(REACHED.map(name => name.replace(/Chart$/, ''))));
+  for (const [kind, name, props] of SPECIMENS_15.filter(([, name]) => name.endsWith(' sync'))) {
+    const { seen } = answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...props, ...calls }));
+    expect(seen.sent.filter(Boolean), name).not.toHaveLength(0);
+  }
+  for (const [name, chart, props] of LOCALE_KINDS) {
+    const kind = name.replace(/Chart$/, '');
+    if (name === 'mount') continue;
+    for (const [option, value, refused] of [
+      ['sync', 'specimens refused', SYNC_THROWS],
+      ['focused', ['a'], FOCUS_THROWS],
+    ] as const) {
+      const make = () => (chart as unknown as Loose)(host(), { ...props, [option]: value }).destroy();
+      if (takers(option).includes(kind)) expect(make, `${name} ${option}`).not.toThrow();
+      else expect(make, `${name} ${option}`).toThrow(refused);
+    }
+  }
 });

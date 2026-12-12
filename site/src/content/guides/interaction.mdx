@@ -256,8 +256,9 @@ the components, handed to the tooltip, the focus, `onHover` and `onClick`, and a
 centre, a bar and a tick to their drawn edge, 0 inside, and a line to its stroke; an error bar keeps its 4 px at any
 reach. `reach: 0` answers only on contact, and `Infinity` anywhere in the plot and nothing outside it, where any
 other reach goes no further than 20 px. A tooltip that reads by x shows nothing where the x it reads is farther than `reach` from the pointer's.
-Dots, lines, bars and ticks follow `reach`; the filled shapes of the charts of one mark (pie, funnel, radial bars,
-sankey, treemap, sunburst, heatmap, box plot, candlestick and radar) answer inside themselves, whatever the reach.
+Dots, lines, bars, ticks and a radar's corners follow `reach`; the filled shapes of the charts of one mark (pie,
+funnel, radial bars, sankey, treemap, sunburst, heatmap, box plot and candlestick) answer inside themselves, whatever
+the reach.
 A bar answers from up to 20 px outside its box by default, where 0.14 answered only inside it: `reach: 0` gives that
 back, and also takes the 20 px from dots and lines. [How far the pointer reaches](/examples/line-hit) has a slider for it.
 
