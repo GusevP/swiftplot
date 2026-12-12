@@ -1145,7 +1145,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
       if (bare(o)) return false;
       const want = loose(linked(asked));
       const [shown, will] = [internals.view(), internals.fit(want)];
-      if (keys().every(k => String(will[k]) === String(shown[k]))) return false;
+      // A side shown the same still changes when a window held on it is let go. The casts stand in for String() to keep
+      // plot-line's bytes (CONTRIBUTING.md, "The size of plot-line").
+      if (
+        keys().every(
+          k =>
+            (will[k] as unknown as string) + !wanted(want)[k] ===
+            (shown[k] as unknown as string) + !windowAt(k),
+        )
+      )
+        return false;
       letGo();
       // A y2 window given while the chart has no second axis is kept for when it has one, unless y is shown whole again.
       const whole = !want || ('y' in want && want.y === undefined);

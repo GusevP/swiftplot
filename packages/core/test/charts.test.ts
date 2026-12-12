@@ -21718,6 +21718,41 @@ test('a wheel zoom out to the whole domain of the sender shows that span on wide
     [day(1), day(10)],
     { kind: 'time', x: [day(1), day(10)] },
   ]);
+  expect(internalsOf(a.c).windowed('x')).toBe(true);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  const sent = got.length;
+  const later = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  expect([internalsOf(a.c).windowed('x'), shownX(b.c), shownX(late.c), shownX(later.c), got.at(-1)]).toEqual([
+    false,
+    [day(1), day(20)],
+    [day(1), day(20)],
+    [day(1), day(20)],
+    { kind: 'time' },
+  ]);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect(got.length).toBe(sent);
+  a.c.update({ data: TWENTY_DAYS } as never);
+  expect(shownX(a.c)).toEqual([day(1), day(20)]);
+});
+
+test('a reset heard by a chart whose x is held at its domain by a window received lets that window go', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  const b = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS.slice(5, 15));
+  await zoomIn(a.el);
+  await zoomIn(a.el);
+  wheel(a.el, 50, 50, 300, { ctrlKey: true });
+  await nextFrame();
+  expect([shownX(b.c), internalsOf(b.c).windowed('x')]).toEqual([[day(6), day(15)], true]);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect([shownX(a.c), shownX(b.c), internalsOf(b.c).windowed('x')]).toEqual([
+    [day(1), day(20)],
+    [day(6), day(15)],
+    false,
+  ]);
 });
 
 test('a chart with no room given room, its own view and a new onViewChange in one update keeps that view and tells the new callback the window it received', async () => {
