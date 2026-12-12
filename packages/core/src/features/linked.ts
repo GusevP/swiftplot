@@ -27,6 +27,8 @@ type Index = {
   rows: Map<SyncKey, Set<number>>;
   /** In mode 'nearest', each row at each x of the marks not read by intervals, in the order of the marks. */
   at: Map<number, [Mark, number][]>;
+  /** The x of each row of each mark, by the row hits and chart.row() know: a dodged bar's category, not its drawn centre. */
+  places: Map<Mark, number[]>;
   band?: Band;
 };
 
@@ -82,6 +84,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       if (index?.marks === marks && index.axis === axis) return index;
       const found = new Map<SyncKey, Set<number>>();
       const at = new Map<number, [Mark, number][]>();
+      const places = new Map<Mark, number[]>();
       const add = (k: SyncKey | undefined, x: number) => {
         const key = by(k);
         if (!usable(key)) return;
@@ -92,14 +95,17 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       for (const k of marks) {
         if (!k.points) continue;
         const xs = rowXs(k);
+        const place: number[] = [];
+        for (let i = 0; i < xs.length; i++) place[k.rows?.row?.(i) ?? i] = xs[i]!;
+        places.set(k, place);
         const listed = mode === 'nearest' && !k.rows?.holding;
-        for (let i = 0; i < xs.length; i++) {
-          const x = xs[i]!;
+        // In data order, so a key heard with no x finds its first row, though rows.x is sorted.
+        place.forEach((x, row) => {
           if (!band) add(chart.real('x', x), x);
-          if (listed) (at.get(x) ?? at.set(x, []).get(x)!).push([k, i]);
-        }
+          if (listed) (at.get(x) ?? at.set(x, []).get(x)!).push([k, row]);
+        });
       }
-      return (index = { marks, axis, rows: found, at, ...(band && { band }) });
+      return (index = { marks, axis, rows: found, at, places, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
     const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
@@ -126,7 +132,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
           continue;
         }
         for (const [m, i] of at.get(x) ?? []) {
-          const found = m === k && drawn(k, k.rows?.row?.(i) ?? i);
+          const found = m === k && drawn(k, i);
           if (found) return found;
         }
       }
@@ -183,7 +189,10 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
             mode,
             reach: () => reachOf(chart, undefined),
             pins: false,
-            show: (p, _, from) => show(p.hit.x, true, from),
+            show: ({ hit }, _, from) => {
+              const axis = hit.mark.rows && xAxisOf(chart);
+              show((axis && rows(axis).places.get(hit.mark)?.[hit.row!]) ?? hit.x, true, from);
+            },
             hide,
             done,
           }

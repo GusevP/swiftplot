@@ -13327,6 +13327,75 @@ test('a key heard with no x shows the first row of that key, in the order of the
   expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, 3 * DAY]);
 });
 
+const dodgedPair = (...use: Feature[]) => {
+  const el = host();
+  const one = (color: string, label: string) => bar({ x: [2], y: [0.5], dodge: 'd', color, label });
+  plot(el, { ...frame, marks: [one(RED, 'a'), one(BLUE, 'b')], use });
+  return el;
+};
+
+test("a dodged bar on a continuous x sends its category as the key in mode 'nearest', hovered or stepped by the keys, and a twin or a line shows it", async () => {
+  const link = sync();
+  const got = sentOn(link);
+  const sender = dodgedPair(linked(link, { mode: 'nearest' }), a11y(nearText));
+  const title = vi.fn((x: number) => `${x}`);
+  const twin = dodgedPair(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'bar' }));
+  const lined = host();
+  plot(lined, {
+    ...frame,
+    marks: [line({ x: [1, 2, 3], y: [0.5, 0.5, 0.5], color: RED })],
+    use: [linked(link), tooltip({ mode: 'x', title, value: y => `${y}` })],
+  });
+  for (const x of [18, 22]) {
+    hover(sender, x, 80);
+    expect([got.at(-1), tipOf(twin)(), tipOf(lined)(), title.mock.lastCall?.[0]]).toEqual([
+      { x: 2, key: 2 },
+      true,
+      true,
+      2,
+    ]);
+    leave(sender);
+  }
+  groupOf(sender).focus();
+  await keys('{ArrowRight}');
+  expect([got.at(-1), tipOf(twin)()]).toEqual([{ x: 2, key: 2 }, true]);
+  await keys('{ArrowDown}');
+  expect([said(sender)[0], got.at(-1), tipOf(lined)()]).toEqual(['b', { x: 2, key: 2 }, true]);
+});
+
+test('dodged bars stepped by the keys send their category where it repeats in a mark or sits closer than their width', async () => {
+  const link = sync();
+  const got = sentOn(link);
+  const el = host();
+  const one = (color: string, label: string) =>
+    bar({ x: [1, 1.5, 1.5], y: [0.5, 0.5, 0.5], dodge: 'd', color, label });
+  plot(el, {
+    ...frame,
+    marks: [one(RED, 'a'), one(BLUE, 'b')],
+    use: [linked(link, { mode: 'nearest' }), a11y(nearText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}', '{ArrowRight}');
+  expect(got).toEqual([
+    { x: 1, key: 1 },
+    { x: 1.5, key: 1.5 },
+  ]);
+});
+
+test('a key heard with no x shows the first continuous bar of that key in the order of the data, not of x', () => {
+  const link = sync({ by: () => 0 });
+  const el = host();
+  const text = vi.fn((_l: string, x: number) => `${x}`);
+  plot(el, {
+    ...frame,
+    marks: [bar({ x1: [2.6, 0.6], x2: [3.4, 1.4], y1: [0, 0], y2: [0.5, 0.5], color: RED })],
+    use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })],
+  });
+  const sender = bandBars(link, ['a', 'b', 'c'], [1, 2, 3]);
+  hover(sender, 17, 90);
+  expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, 3]);
+});
+
 test('linked() throws for a by, which goes on sync()', () => {
   expect(() => linked('a', { by: (k: number) => k } as never)).toThrow(
     new Error('linked: by is an option of sync(), not of linked()'),
