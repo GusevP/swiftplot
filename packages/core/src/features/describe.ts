@@ -26,14 +26,19 @@ export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
 /** What row i of a mark shows, read as a sample is. */
 export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
 
+/** The chart's x axis as it was given, while it has a layout. */
+export const xAxisOf = (chart: Internals) => {
+  const laid = chart.laid();
+  return laid ? laid.axes.find(a => a[0] === 'x')?.[1] : undefined;
+};
+
 const pitches = new WeakMap<Internals, [marks: readonly Mark[], pitch: number]>();
 /**
  * The width of a category on the chart's x: 1 on a band axis, else the smallest gap between the places of all its
  * marks, hidden ones too, or 0 where there is none.
  */
 export function pitchOf(chart: Internals) {
-  const laid = chart.laid();
-  const x = laid && laid.axes.find(a => a[0] === 'x')?.[1];
+  const x = xAxisOf(chart);
   if (x && 'categories' in x) return 1;
   const marks = chart.listed();
   let had = pitches.get(chart);
@@ -48,6 +53,11 @@ export function pitchOf(chart: Internals) {
 
 /** Row i of a mark read by intervals at x, on this chart: its category's width there is the chart's. */
 export const holding = (chart: Internals, k: Mark, x: number) => k.rows?.holding?.(x, pitchOf(chart)) ?? -1;
+/** The row of a mark read by intervals that holds x with a value there, as chart.row() numbers it, or -1. */
+export function heldRow(chart: Internals, k: Mark, x: number) {
+  const i = holding(chart, k, x);
+  return i < 0 || k.rows!.at(i) === undefined ? -1 : (k.rows!.row?.(i) ?? i);
+}
 
 export type Samples = ReadonlyMap<Mark, number | Sample | undefined>;
 /** What each shown mark that reads at an x shows at this one, in the marks' space. */

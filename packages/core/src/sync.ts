@@ -1,5 +1,10 @@
-/** What a chart's pointer shows, sent to the other charts of a link: its x as the app sees it, ms on a time axis. */
-export type SyncMessage = { x: number };
+/** The value of a row: ms for a date, a number, or the text of a category. */
+export type SyncKey = number | string;
+/**
+ * What a chart's pointer shows, sent to the other charts of a link: its x as the app sees it, ms on a time axis, left out
+ * on a band axis; and the key of the row it shows, where it knows one.
+ */
+export type SyncMessage = { x?: number; key?: SyncKey };
 /** A member of a link: told each message another member sends, and null when it ends. */
 export type SyncMember = (message: SyncMessage | null) => void;
 /** Charts that share their pointer: what `sync()` makes and `linked()` joins. */
@@ -8,9 +13,19 @@ export type Link = {
   join(member: SyncMember): () => void;
   /** Tells every other member. A clear from a member other than the last to send is dropped. */
   send(from: SyncMember, message: SyncMessage | null): void;
+  /** Applied to a number key before it is sent and before a row's is matched with it: `sync()`'s `by`. */
+  by?: (key: number) => number;
+};
+export type SyncOptions = {
+  /**
+   * Makes the number keys of rows that should meet equal, such as an hour and its day: `by: startOfDay` links an hourly
+   * line to daily bars. Without it a key matches only a row of exactly that value: a date in local time and the same date
+   * in UTC are different instants and do not meet, unless the page's zone is UTC.
+   */
+  by?: (key: number) => number;
 };
 
-const made = (gone?: () => void): Link => {
+const made = (gone?: () => void, by?: Link['by']): Link => {
   const members = new Set<SyncMember>();
   let last: SyncMember | undefined;
   let sends = 0;
@@ -43,11 +58,12 @@ const made = (gone?: () => void): Link => {
       };
     },
     send,
+    ...(by && { by }),
   };
 };
 
 /** Makes a link: the charts given it in `linked()` share their pointer. */
-export const sync = (): Link => made();
+export const sync = (options: SyncOptions = {}): Link => made(undefined, options.by);
 
 export const isLink = (v: unknown): v is Link =>
   typeof (v as Link | null)?.join === 'function' && typeof (v as Link).send === 'function';

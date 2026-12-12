@@ -368,6 +368,7 @@ const marks: Record<string, () => unknown> = {
       onPointerChange() {},
     } as never),
   'linked: takes a string or a link from sync()': () => linked(1 as never),
+  'linked: by is an option of sync(), not of linked()': () => linked('a', { by: (k: number) => k } as never),
   'linked: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,

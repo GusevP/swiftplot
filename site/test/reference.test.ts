@@ -258,6 +258,7 @@ describe('extractApi()', () => {
       ['label', 'string'],
       ['categories', 'readonly string[]'],
       ['reverse', 'boolean'],
+      ['keys', 'ArrayLike<number | string>'],
     ]);
   });
 

@@ -1,30 +1,59 @@
-import { isLink, named, type Link, type SyncMember } from '../sync.js';
-import type { Feature, Internals } from '../types.js';
+import { isLink, named, type Link, type SyncKey, type SyncMember, type SyncMessage } from '../sync.js';
+import type { Feature, Internals, Mark } from '../types.js';
+import { heldRow, xAxisOf, xsOf } from './describe.js';
 import { follows, type Source } from './pointing.js';
 
 export type LinkedOptions = {
-  /** What is sent: `'x'` the pointer's x, `'nearest'` the x of the point nearest it, while there is one. @default 'x' */
+  /**
+   * What is sent: `'x'` the pointer's x, `'nearest'` the row nearest it, while there is one; what is received is shown
+   * to readers of the same mode: an x, or in `'nearest'` the row of that key. Give the mode of the tooltip beside it.
+   * @default 'x'
+   */
   mode?: 'x' | 'nearest';
+  /**
+   * In mode 'x', the x of the row nearest an x, both in the marks' space, which is sent as the key the other charts
+   * match: the tooltip's own `snap` where it gives a row. Without it a continuous x sends only the pointer's x, which
+   * the charts with a continuous x show and those with categories do not.
+   */
+  snap?: (x: number) => number;
+};
+
+type Row = NonNullable<ReturnType<NonNullable<Internals['keyed']>>>;
+type Band = { categories: readonly string[]; keys?: ArrayLike<SyncKey> };
+type Index = { marks: readonly Mark[]; axis: unknown; rows: Map<SyncKey, number[]>; band?: Band };
+
+const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (axis as Band) : undefined);
+/** The x of each row of a mark that has rows: its `rows`, else its one x, else its first x as long as its rows. */
+const rowXs = (k: Mark) => {
+  const xs = xsOf(k);
+  const first = k.channels.x[0];
+  return xs.length || !first || first.length !== k.points ? xs : first;
 };
 
 /**
  * Shares the pointer with the other charts given the same link, a `sync()` or a string that names one: what the
- * user's pointer, a pin, a tap or a11y()'s keys show here, the others show at the same x, one rung under their app's
- * `pointer`; the pointer they show is not sent on. A string or link of any other kind throws, and so does a second
- * linked() on one chart.
+ * user's pointer, a pin, a tap or a11y()'s keys show here, the others show, one rung under their app's `pointer`; the
+ * pointer they show is not sent on. A row is matched by its key: its x as the app sees it, ms on a time axis, or on a
+ * band axis its category's key or text; a chart with no row of that key shows nothing. Only between two continuous x
+ * with no key is the pointer's x shown as it is. A string or link of any other kind throws, and so does a second
+ * linked() on one chart and a `by`, which goes on `sync()`.
  */
 export function linked(link: Link | string, options: LinkedOptions = {}): Feature {
   if (typeof link !== 'string' && !isLink(link))
     throw new TypeError('linked: takes a string or a link from sync()');
+  if ((options as { by?: unknown }).by !== undefined)
+    throw new Error('linked: by is an option of sync(), not of linked()');
+  const { snap } = options;
   const mode = options.mode ?? 'x';
   return chart => {
     if (chart.linked) throw new Error('linked: one per chart');
-    let heard: number | null = null;
-    let sent: number | null = null;
-    let wanted: number | null = null;
+    let heard: SyncMessage | null = null;
+    let sent: SyncMessage | null = null;
+    let wanted: SyncMessage | null = null;
     let hearing = false;
+    let index: Index | undefined;
     const member: SyncMember = message => {
-      heard = message && message.x;
+      heard = message;
       // Another's clear empties every chart, so what this one still shows is sent again on its next change.
       if (!message) sent = null;
       hearing = true;
@@ -36,34 +65,101 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     };
     // Per chart, so a chart made again with the same feature, as React's StrictMode does, finds the link a string names.
     const to = typeof link === 'string' ? named(link) : link;
+    const by = (k: SyncKey | undefined) => (typeof k === 'number' && to.by ? to.by(k) : k);
+    const usable = (k: SyncKey | undefined) => (typeof k === 'number' ? Number.isFinite(k) : k !== undefined);
     const leave = to.join(member);
+    // Built on the first key heard, and again once the marks or the categories change.
+    const rows = (axis: object): Index => {
+      const marks = chart.marks();
+      if (index?.marks === marks && index.axis === axis) return index;
+      const found = new Map<SyncKey, number[]>();
+      const add = (k: SyncKey | undefined, x: number) => {
+        const key = by(k);
+        if (!usable(key)) return;
+        const had = found.get(key!);
+        if (!had) found.set(key!, [x]);
+        else if (!had.includes(x)) had.push(x);
+      };
+      const band = bandOf(axis);
+      if (band) band.categories.forEach((c, i) => add(band.keys?.[i] ?? c, i));
+      else
+        for (const k of marks) {
+          const xs = k.points ? rowXs(k) : [];
+          for (let i = 0; i < xs.length; i++) add(chart.real('x', xs[i]!), xs[i]!);
+        }
+      for (const xs of found.values()) xs.sort((a, b) => a - b);
+      return (index = { marks, axis, rows: found, ...(band && { band }) });
+    };
+    // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
+    const matched = (m: SyncMessage & { key: SyncKey }, axis: object): number | undefined => {
+      const { rows: found, band } = rows(axis);
+      const xs = found.get(m.key);
+      if (!xs || m.x === undefined) return xs?.[0];
+      const off = (x: number) => {
+        const v = band ? band.keys?.[x] : chart.real('x', x);
+        return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
+      };
+      return xs.reduce((a, b) => (off(b) < off(a) ? b : a));
+    };
+    // In mode 'nearest', the row the keys would show at x: of the marks with rows, the first with one drawn there.
+    const rowAt = (x: number): Row | null => {
+      for (const k of chart.marks()) {
+        if (!k.points) continue;
+        let row = k.rows?.holding ? heldRow(chart, k, x) : Array.prototype.indexOf.call(rowXs(k), x);
+        if (row >= 0 && !k.rows?.holding) row = k.rows?.row?.(row) ?? row;
+        const at = row < 0 ? null : chart.row(k, row);
+        if (at) return { mark: k, row, px: at.px, py: at.py, hit: { ...at, mark: k } };
+      }
+      return null;
+    };
     const slot: NonNullable<Internals['linked']> = {
-      at: () => (heard === null ? null : (chart.pointer({ x: heard })?.x ?? null)),
+      at() {
+        const axis = heard && xAxisOf(chart);
+        if (!heard || !axis) return null;
+        if (heard.key === undefined)
+          return bandOf(axis) || heard.x === undefined ? null : (chart.pointer({ x: heard.x })?.x ?? null);
+        const x = matched(heard as SyncMessage & { key: SyncKey }, axis);
+        if (x === undefined) return null;
+        return mode === 'nearest' ? rowAt(x) : (chart.pointer({ x: chart.real('x', x) })?.x ?? null);
+      },
       shown: null,
     };
     chart.linked = slot;
-    const show = (x: number, from: Source) => {
-      wanted = from === 'own' || from === 'keys' ? chart.real('x', x) : null;
+    // What this chart shows at x in the marks' space, a row's own where `row` is set. A band's index never leaves it.
+    const show = (x: number, row: boolean, from: Source) => {
+      if (from !== 'own' && from !== 'keys') return void (wanted = null);
+      const at = snap ? snap(x) : x;
+      const band = bandOf(xAxisOf(chart));
+      if (band) {
+        const i = Math.round(at);
+        const key = by(band.keys?.[i] ?? band.categories[i]);
+        wanted = usable(key) ? { key: key! } : null;
+        return;
+      }
+      const key = row || snap ? by(chart.real('x', at)) : undefined;
+      wanted = { x: chart.real('x', x), ...(usable(key) && { key: key! }) };
     };
     const hide = () => {
       wanted = null;
     };
+    const same = (a: SyncMessage | null, b: SyncMessage | null) =>
+      a === b || (!!a && !!b && Object.is(a.x, b.x) && Object.is(a.key, b.key));
     // Sent once every reader is shown, so the app code a receiver runs comes after this chart's own readers. A chart
     // with no layout shows nothing, and a resize there runs no reader, so its report clears what it sent.
     const done = () => {
-      const x = wanted !== null && chart.laid() ? wanted : null;
-      if (hearing || Object.is(x, sent)) return;
-      sent = x;
+      const m = wanted && chart.laid() ? wanted : null;
+      if (hearing || same(m, sent)) return;
+      sent = m;
       // What this chart sends replaces what it heard, whose clear the link now drops.
-      if (x !== null) heard = null;
-      to.send(member, x === null ? null : { x });
+      if (m) heard = null;
+      to.send(member, m);
     };
     chart.onReport(done);
     const following = follows(
       chart,
       mode === 'nearest'
-        ? { mode, pins: false, show: (p, _, from) => show(p.hit.x, from), hide, done }
-        : { mode: 'x', pins: false, from: {}, show: (p, _, from) => show(p.x, from), hide, done },
+        ? { mode, pins: false, show: (p, _, from) => show(p.hit.x, true, from), hide, done }
+        : { mode: 'x', pins: false, from: {}, show: (p, _, from) => show(p.x, !!p.key, from), hide, done },
     );
     return {
       ...following,

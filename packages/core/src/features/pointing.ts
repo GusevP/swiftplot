@@ -60,7 +60,7 @@ function pointing(chart: Internals): Pointing {
       const h = quiet && was.get(reach);
       return h && chart.marks().includes(h.mark) ? h : null;
     };
-    const key = chart.keyed?.() ?? null;
+    let key = chart.keyed?.() ?? null;
     let px: number;
     let py: number | undefined;
     let from: Source = 'keys';
@@ -77,9 +77,8 @@ function pointing(chart: Internals): Pointing {
     } else {
       const app = inside ? null : chart.pointer();
       const heard = app || inside ? null : (chart.linked?.at() ?? null);
-      const p = app ?? (heard === null ? null : { x: heard });
       from = app ? 'pointer' : 'link';
-      if (!p) {
+      if (!app && heard === null) {
         if (fromApp) {
           fromApp = false;
           hide(quiet);
@@ -87,7 +86,10 @@ function pointing(chart: Internals): Pointing {
         return;
       }
       fromApp = true;
-      ({ x: px, y: py } = p);
+      if (app) ({ x: px, y: py } = app);
+      else if (typeof heard === 'number') px = heard;
+      // A row the link matched is shown wherever it is, as one the keys chose.
+      else ({ px, py } = key = heard!);
     }
     if (chart.drag.active || chart.drag.child) return hide(quiet);
     const near = (reach = NEAREST_PX): Near | null => {

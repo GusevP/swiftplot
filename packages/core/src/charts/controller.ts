@@ -50,6 +50,8 @@ export type Built = {
   texts?: unknown;
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
+  /** The x of the row nearest x, in the marks' space, NaN with none: what `linked()` is given as `snap`. */
+  rowKey?: (x: number) => number;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */

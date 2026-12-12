@@ -746,10 +746,14 @@ export type Internals = {
   /** In CSS pixels, the app's `pointer` or the one given, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
   pointer(p?: Options['pointer']): { x: number; y?: number } | null;
   /**
-   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or null when there is none or it is
-   * outside the plot, shown one rung under `pointer`; `shown` is that x while it is what the pointer shows, for onHover.
+   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or in mode 'nearest' the row it
+   * matched, or null when there is none or it is outside the plot, shown one rung under `pointer`; `shown` is that x
+   * while it is what the pointer shows, for onHover.
    */
-  linked?: { at(): number | null; shown: number | null };
+  linked?: {
+    at(): number | NonNullable<ReturnType<NonNullable<Internals['keyed']>>> | null;
+    shown: number | null;
+  };
   /**
    * Dims everything outside the group. When the chart holds no second group to dim, a row focuses
    * that one row of its mark instead and dims the mark's other rows. `set` lights the marks its test is true for, while

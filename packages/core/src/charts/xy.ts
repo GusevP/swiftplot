@@ -114,6 +114,8 @@ type Text = {
   xLabel: string;
   title: (x: number) => string;
   snap: (x: number) => number;
+  /** The x of the row nearest x, NaN with none: the key linked() sends. */
+  rowKey: (x: number) => number;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
@@ -688,7 +690,7 @@ export function xy(
     const x: Axis = lying
       ? linear(xa, ay.label, ay.titled)
       : banded
-        ? band({ ...named, categories })
+        ? band({ ...named, categories, ...(bars && ax.kind !== 'text' && { keys: bars.slots }) })
         : ax.kind === 'time'
           ? dates(xa, ax.label, zone)
           : linear(xa, ax.label);
@@ -1017,15 +1019,16 @@ export function xy(
             timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale, p.xAxis?.unit),
           )
         : number;
+    const union = (rows: readonly Placed[]) => {
+      const xs = [...new Set(rows.map(r => r.x))];
+      return xs.length === 1 ? xs[0]! : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
+    };
     const snapped =
       kind !== 'bar' && (combo || cumulative || cmp)
-        ? memo('snapped', [ys, !!cmp], () => {
-            const xs = [...new Set((cmp ? ys.slice(0, 1) : ys).map(r => r.x))];
-            return xs.length === 1
-              ? xs[0]!
-              : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
-          })
+        ? memo('snapped', [ys, !!cmp], () => union(cmp ? ys.slice(0, 1) : ys))
         : undefined;
+    // Made on the first send of linked(), not at build.
+    let rowXs: Col | undefined;
     const slots = new Map<string, string[]>();
     if (lying && !down)
       ids.forEach((id, i) => {
@@ -1039,6 +1042,10 @@ export function xy(
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded || lying ? v => bandTitle(categories, v) : titled,
       snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
+      rowKey: v => {
+        const xs = snapped ?? (rowXs ??= union(ys));
+        return xs[nearest(xs, v)] ?? Number.NaN;
+      },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
         const format = formatOn(axis);
@@ -1199,6 +1206,7 @@ export function xy(
       ...(!lying && !s.length && { openX: true }),
       features,
       text: said,
+      rowKey: v => ref.current!.rowKey(v),
       rowOf: (m, row) => {
         const i = ys.findIndex(r => m.key === `series:${r.name}`);
         if (i < 0) {

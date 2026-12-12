@@ -75,6 +75,8 @@ import {
   hover as hoverOf,
   legend,
   line,
+  linked,
+  type Link,
   monotoneX,
   onClick as onClickOf,
   onHover as onHoverOf,
@@ -82,6 +84,7 @@ import {
   plot,
   sequential,
   sharedZero,
+  sync,
   table as tableOf,
   ticked,
   time,
@@ -20963,4 +20966,171 @@ test('barChart inks the value inside the hovered bar for its hoverColor, and for
       await whenSettled(c);
       expect(ink()).toBe(dark_);
     }
+});
+
+const withLink =
+  <P>(build: Build<P>, link: Link | string): Build<P> =>
+  (p, context) => {
+    const b = build(p, context);
+    return { ...b, use: () => [...b.use(), linked(link, { mode: b.text!.mode, snap: b.rowKey })] };
+  };
+const linkedLine = (link: Link | string) =>
+  easyChart('line', withLink(xy('lineChart'), link) as never) as unknown as Loose;
+const linkedBars = (link: Link | string) =>
+  easyChart('bar', withLink(xy('barChart', 'bar'), link) as never) as unknown as Loose;
+const crossIn = (el: HTMLElement) =>
+  [...el.firstElementChild!.children].find(e => (e as HTMLElement).style.borderLeftStyle === 'dashed') as
+    | HTMLElement
+    | undefined;
+const tipText = (el: HTMLElement) =>
+  tipOf(el)()
+    ? tipRowsOf(el)
+        .map(r => r.textContent)
+        .join(' | ')
+    : null;
+const FOUR = [1, 2, 3, 4].map(v => ({ d: `2024-01-0${v}`, v }));
+const out = (el: HTMLElement) =>
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+const crossAt = (el: HTMLElement) => {
+  const c = crossIn(el);
+  return c && c.style.display !== 'none' ? Math.round(parseFloat(c.style.left)) : null;
+};
+/** The messages a link carries, as one more member hears them. */
+const heard = (link: Link) => {
+  const got: unknown[] = [];
+  link.join(m => got.push(m));
+  return got;
+};
+const day = (n: number, hours = 0) => Date.UTC(2024, 0, n, hours);
+const linkedBarsOf = (link: Link | string, data: object[], more: object = {}) => {
+  const el = host();
+  return {
+    el,
+    chart: linkedBars(link)(el, { ...BARE, data, x: 'd', y: 'v', colors: [RED], hoverColor: GREEN, ...more }),
+  };
+};
+const linkedLineOf = (link: Link | string, data: object[], more: object = {}) => {
+  const el = host();
+  return { el, chart: linkedLine(link)(el, { ...BARE, data, x: 'd', y: 'v', ...more }) };
+};
+
+test("a lineChart above a barChart of the same days: the bars show the tip and the lit bar of the line's day, the line its crosshair and tip at the day of the bar", () => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedBarsOf(link, FOUR);
+  hover(a.el, 36, 50);
+  expect(tipText(b.el)).toBe('2024-01-02 · v: 2');
+  expect([pixel(b.el, 37, 90), pixel(b.el, 12, 90)[3]]).toEqual([LIT, 77]);
+  out(a.el);
+  expect([tipText(b.el), pixel(b.el, 37, 90)]).toEqual([null, solid(RED)]);
+  hover(b.el, 62, 90);
+  expect([crossAt(a.el), tipText(a.el)]).toEqual([67, '2024-01-03 | v: 3']);
+  out(b.el);
+  expect([crossAt(a.el), tipText(a.el)]).toEqual([null, null]);
+});
+
+test('linked bars show nothing for a day they lack, find a day by its key in any order, and match a Date to a string of the same instant', () => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const lacking = linkedBarsOf(
+    link,
+    FOUR.filter(r => r.v !== 2),
+  );
+  const turned = linkedBarsOf(link, FOUR.toReversed());
+  const dated = linkedBarsOf(
+    link,
+    FOUR.map(r => ({ ...r, d: new Date(day(r.v)) })),
+  );
+  hover(a.el, 36, 50);
+  expect(tipText(lacking.el)).toBeNull();
+  expect([0, 1, 2].map(i => pixel(lacking.el, 100 / 6 + (i * 100) / 3, 95))).not.toContainEqual(LIT);
+  expect([tipText(turned.el), pixel(turned.el, 62, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  expect([tipText(dated.el), pixel(dated.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  hover(a.el, 70, 50);
+  expect([tipText(lacking.el), pixel(lacking.el, 50, 95)]).toEqual(['2024-01-03 · v: 3', LIT]);
+});
+
+test('a line of local days and bars of UTC days meet only where local midnight is UTC midnight', () => {
+  const link = sync();
+  const a = linkedLineOf(
+    link,
+    FOUR.map(r => ({ ...r, d: new Date(2024, 0, r.v) })),
+  );
+  const b = linkedBarsOf(link, FOUR);
+  hover(a.el, 36, 50);
+  const same = new Date(2024, 0, 2).getTime() === day(2);
+  expect(tipText(b.el)).toBe(same ? '2024-01-02 · v: 2' : null);
+});
+
+test("a move between two rows of a line sends the nearer row's key, with the tooltip on, off, or onHover alone", () => {
+  for (const more of [{}, { tooltip: false }, { tooltip: false, onHover: () => {} }]) {
+    const link = sync();
+    const got = heard(link);
+    const a = linkedLineOf(link, FOUR, more);
+    const b = linkedBarsOf(link, FOUR);
+    hover(a.el, 45, 50);
+    hover(a.el, 55, 50);
+    expect(got.map(m => (m as { key: number }).key)).toEqual([day(2), day(3)]);
+    expect(tipText(b.el)).toBe('2024-01-03 · v: 3');
+  }
+});
+
+test('a linked line shows a key only at a row of exactly that key: never between two rows of sparse data', () => {
+  const link = sync();
+  const sparse = linkedLineOf(
+    link,
+    FOUR.filter(r => r.v !== 3),
+  );
+  const full = linkedLineOf(link, FOUR);
+  hover(sparse.el, 60, 50);
+  expect(crossAt(full.el)).toBe(33);
+  hover(sparse.el, 80, 50);
+  expect(crossAt(full.el)).toBe(100);
+  out(sparse.el);
+  hover(full.el, 67, 50);
+  expect([crossAt(sparse.el), tipText(sparse.el)]).toEqual([null, null]);
+  hover(full.el, 34, 50);
+  expect(crossAt(sparse.el)).toBe(33);
+});
+
+test('linked bars whose data is replaced under a linked hover light the bar of that day in its new place', () => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedBarsOf(link, FOUR);
+  hover(a.el, 36, 50);
+  expect(pixel(b.el, 37, 95)).toEqual(LIT);
+  b.chart.update({ data: FOUR.toReversed() });
+  expect([tipText(b.el), pixel(b.el, 62, 95), pixel(b.el, 37, 95)[3]]).toEqual([
+    '2024-01-02 · v: 2',
+    LIT,
+    77,
+  ]);
+  b.chart.update({ data: FOUR.filter(r => r.v !== 2) });
+  expect(tipText(b.el)).toBeNull();
+});
+
+test('sync({ by }) links an hourly line to daily bars: a key of each row by its day, and of two rows of one day the one nearest the x sent', () => {
+  const startOfDay = (k: number) => k - (k % 864e5);
+  const hourly = Array.from({ length: 13 }, (_, i) => ({ d: new Date(day(1, i * 6)), v: 1 + (i % 4) }));
+  const byDay = sync({ by: startOfDay });
+  const a = linkedLineOf(byDay, hourly);
+  const b = linkedBarsOf(byDay, FOUR);
+  // 13 rows over 3 days: row i at i * 100 / 12 px; row 7 is 18:00 on Jan 2.
+  hover(a.el, (7 * 100) / 12, 50);
+  expect([tipText(b.el), pixel(b.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  out(a.el);
+  hover(b.el, 62, 95);
+  expect(crossAt(a.el)).toBe(Math.round((8 * 100) / 12));
+  const plain = sync();
+  const c = linkedLineOf(plain, hourly);
+  const d = linkedBarsOf(plain, FOUR);
+  hover(c.el, (7 * 100) / 12, 50);
+  expect(tipText(d.el)).toBeNull();
+  hover(c.el, (4 * 100) / 12, 50);
+  expect([tipText(d.el), pixel(d.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  const daily = linkedLineOf(byDay, FOUR);
+  out(b.el);
+  // At 10:00 on Jan 2 the daily line sends that day's key and that x, nearest 12:00 of the hourly rows of the day.
+  hover(daily.el, (100 / 3) * (1 + 10 / 24), 50);
+  expect(crossAt(a.el)).toBe(Math.round((6 * 100) / 12));
 });
