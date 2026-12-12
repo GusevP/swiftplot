@@ -1,4 +1,5 @@
 import { upTo } from '../marks/common.js';
+import { spacing } from '../transforms.js';
 import type { Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped } from './tooltip.js';
 
@@ -25,10 +26,40 @@ export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
 /** What row i of a mark shows, read as a sample is. */
 export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
 
+const pitches = new WeakMap<Internals, [marks: readonly Mark[], pitch: number]>();
+/**
+ * The width of a category on the chart's x: 1 on a band axis, else the smallest gap between the places of all its
+ * marks, hidden ones too, or 0 where there is none.
+ */
+export function pitchOf(chart: Internals) {
+  const laid = chart.laid();
+  const x = laid && laid.axes.find(a => a[0] === 'x')?.[1];
+  if (x && 'categories' in x) return 1;
+  const marks = chart.listed();
+  let had = pitches.get(chart);
+  if (had?.[0] !== marks) {
+    const at = marks.flatMap(k =>
+      (k.places ?? k.channels.x).flatMap(c => (c.length === k.points ? Array.from(c) : [])),
+    );
+    pitches.set(chart, (had = [marks, spacing(at, 0).gap]));
+  }
+  return had[1];
+}
+
+/** Row i of a mark read by intervals at x, on this chart: its category's width there is the chart's. */
+export const holding = (chart: Internals, k: Mark, x: number) => k.rows?.holding?.(x, pitchOf(chart)) ?? -1;
+
 export type Samples = ReadonlyMap<Mark, number | Sample | undefined>;
 /** What each shown mark that reads at an x shows at this one, in the marks' space. */
 export const sampled = (chart: Internals, x: number): Samples =>
-  new Map(chart.marks().flatMap(k => (k.sampleAtX ? [[k, k.sampleAtX(x)] as const] : [])));
+  new Map(
+    chart.marks().flatMap(k => {
+      if (!k.sampleAtX) return [];
+      if (!k.rows?.holding) return [[k, k.sampleAtX(x)] as const];
+      const i = holding(chart, k, x);
+      return [[k, i < 0 ? undefined : k.rows.at(i)] as const];
+    }),
+  );
 
 /** A labelled mark's line for this sample: its reading, else a dash, as the value. */
 export function lineOf(

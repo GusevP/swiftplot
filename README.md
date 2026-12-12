@@ -102,20 +102,20 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | entry                          | imports                                                                  |   KB |
 | ------------------------------ | ------------------------------------------------------------------------ | ---: |
 | plot-line                      | `plot` and `line` from `swiftplot`                                       | 13.9 |
-| plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  | 21.7 |
-| line-chart                     | `lineChart` from `swiftplot/charts`                                      | 68.6 |
-| all-charts                     | every chart of `swiftplot/charts`                                        | 90.5 |
-| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   | 70.7 |
-| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               | 29.6 |
-| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        | 33.4 |
-| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       | 71.4 |
-| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   | 30.1 |
-| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            | 34.1 |
-| element-line                   | `define` from `swiftplot/element` with `lineChart`                       | 70.3 |
-| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 92.3 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 168.2 before gzip                | 68.6 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 242.9 before gzip | 97.4 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 242.9 before gzip                        | 97.5 |
+| plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  | 22.0 |
+| line-chart                     | `lineChart` from `swiftplot/charts`                                      | 68.8 |
+| all-charts                     | every chart of `swiftplot/charts`                                        | 90.7 |
+| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   | 70.9 |
+| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               | 29.9 |
+| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        | 33.7 |
+| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       | 71.6 |
+| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   | 30.4 |
+| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            | 34.3 |
+| element-line                   | `define` from `swiftplot/element` with `lineChart`                       | 70.5 |
+| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 92.5 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 168.7 before gzip                | 68.9 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 243.3 before gzip | 97.6 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 243.3 before gzip                        | 97.7 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

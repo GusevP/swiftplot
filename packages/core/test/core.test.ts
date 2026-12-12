@@ -25926,7 +25926,13 @@ test("tooltip({ mode: 'x' }) over bar() lists a row per bar series at the catego
   expect(at(87.5)).toEqual(['x=3.00', 'a: 0.4']);
 });
 
-test('bar() reads by x the row whose interval holds it: a bin from end to end, the later of two at a shared end, a laid bar its whole category', () => {
+/** What a mark read by intervals shows at x on a chart whose category is `pitch` wide. */
+const readAt = (k: Mark, pitch?: number) => (v: number) => {
+  const i = k.rows!.holding!(v, pitch);
+  return i < 0 ? undefined : k.rows!.at(i);
+};
+
+test('bar() reads by x the row whose interval holds it: a bin from end to end, the later of two at a shared end, a laid bar its category', () => {
   const bins = bar({ x1: [2, 0, 2], x2: [3, 1, 1], y: [0.6, 0.2, 0.4], color: RED, label: 'n' });
   const read = (v: number) => bins.sampleAtX!(v);
   expect([-0.01, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.01, NaN].map(read)).toEqual([
@@ -25945,8 +25951,16 @@ test('bar() reads by x the row whose interval holds it: a bin from end to end, t
   expect([0, 1, 2].map(i => bins.rows!.row!(i))).toEqual([1, 2, 0]);
   expect(bins.rows!.holding!(2.5)).toBe(2);
   const laid = bar({ x: [2, 0], y: [0.3, NaN], dodge: 'd', color: RED, label: 'a' });
-  // Alone, its categories are 2 apart: its group has no category at 1 for it to leave empty.
-  expect([-1.01, -0.5, 0.5, 1, 1.5, 2.5, 3, 3.01].map(v => laid.sampleAtX!(v))).toEqual([
+  // With no chart to give its category, a laid bar reads its own width: it guesses none from its rows.
+  expect([0, 1.59, 1.6, 2.4, 2.41].map(v => laid.sampleAtX!(v))).toEqual([
+    undefined,
+    undefined,
+    0.3,
+    0.3,
+    undefined,
+  ]);
+  for (const pitch of [NaN, -1, 0]) expect([1.59, 1.6].map(readAt(laid, pitch))).toEqual([undefined, 0.3]);
+  expect([-1.01, -0.5, 0.5, 1, 1.5, 2.5, 3, 3.01].map(readAt(laid, 2))).toEqual([
     undefined,
     undefined,
     undefined,
@@ -26000,7 +26014,8 @@ test('bar() reads by x where intervals nest or overlap, from the centres ascendi
   expect(Array.from(fromZero.rows!.x)).toEqual([0.5, 1, 1.5]);
   const day = 86_400_000;
   const daily = bar({ x: [0, day], y: [1, 2], stack: 's', width: day * 0.8, color: RED });
-  expect([-0.51, -0.5, 0, 0.45, 0.5, 1.5, 1.51].map(v => daily.sampleAtX!(v * day))).toEqual([
+  expect([0.39, 0.4, 0.41].map(v => daily.sampleAtX!(v * day))).toEqual([1, 1, undefined]);
+  expect([-0.51, -0.5, 0, 0.45, 0.5, 1.5, 1.51].map(v => readAt(daily, day)(v * day))).toEqual([
     undefined,
     1,
     1,
@@ -26010,7 +26025,7 @@ test('bar() reads by x where intervals nest or overlap, from the centres ascendi
     undefined,
   ]);
   const wide = bar({ x: [0, 3], y: [1, 2], dodge: 'd', width: 2, color: RED });
-  expect([-1.51, -1.5, 0.9, 1.5, 2, 4.5, 4.51].map(v => wide.sampleAtX!(v))).toEqual([
+  expect([-1.51, -1.5, 0.9, 1.5, 2, 4.5, 4.51].map(readAt(wide, 3))).toEqual([
     undefined,
     1,
     1,
@@ -26020,7 +26035,7 @@ test('bar() reads by x where intervals nest or overlap, from the centres ascendi
     undefined,
   ]);
   const close = bar({ x: [0, 0.5, 1], y: [1, 2, 3], stack: 's', width: 0.4, color: RED });
-  expect([-0.26, -0.25, 0.1, 0.2, 0.25, 0.3, 1.25, 1.26].map(v => close.sampleAtX!(v))).toEqual([
+  expect([-0.26, -0.25, 0.1, 0.2, 0.25, 0.3, 1.25, 1.26].map(readAt(close, 0.5))).toEqual([
     undefined,
     1,
     1,
@@ -26031,18 +26046,18 @@ test('bar() reads by x where intervals nest or overlap, from the centres ascendi
     undefined,
   ]);
   const crowded = bar({ x: [0, 0.5], y: [1, 2], dodge: 'd', color: RED });
-  expect([-0.4, 0.05, 0.1, 0.9, 0.91].map(v => crowded.sampleAtX!(v))).toEqual([1, 1, 2, 2, undefined]);
+  expect([-0.4, 0.05, 0.1, 0.9, 0.91].map(readAt(crowded, 0.5))).toEqual([1, 1, 2, 2, undefined]);
   const lone = bar({ x: [NaN, Infinity, 4], y: [1, 2, 3], dodge: 'd', color: RED });
-  expect([3.49, 3.5, 4.5, 4.51].map(v => lone.sampleAtX!(v))).toEqual([undefined, 3, 3, undefined]);
+  expect([3.49, 3.5, 4.5, 4.51].map(readAt(lone, 1))).toEqual([undefined, 3, 3, undefined]);
   expect(Array.from(lone.rows!.x)).toEqual([4]);
   const far = bar({ x: [1.7e308, 1e308], y: [1, 2], dodge: 'd', color: RED });
-  expect([1.79e308, 1.3e308, 0.66e308, 0.64e308].map(v => far.sampleAtX!(v))).toEqual([1, 2, 2, undefined]);
+  expect([1.79e308, 1.3e308, 0.66e308, 0.64e308].map(readAt(far, 0.7e308))).toEqual([1, 2, 2, undefined]);
   const huge = bar({ x1: [1e308, -Infinity], x2: [1.1e308, 0], y: [1, 2], color: RED });
   expect(huge.sampleAtX!(1.05e308)).toBe(1);
   expect(Array.from(huge.rows!.x)).toEqual([1e308 / 2 + 1.1e308 / 2]);
 });
 
-test('bar() reads by x no value where either end of a floating bar is missing, a zero kept, and a laid bar by the categories of its whole group', () => {
+test('bar() reads by x no value where either end of a floating bar is missing, a zero kept, and a laid bar by the category it is given', () => {
   const floating = bar({
     x1: [0, 2, 4, 6],
     x2: [1, 3, 5, 7],
@@ -26054,9 +26069,9 @@ test('bar() reads by x no value where either end of a floating bar is missing, a
   expect(Array.from(floating.rows!.x)).toEqual([0.5, 2.5, 4.5, 6.5]);
   const a = bar({ x: [0, 1, 2], y: [0.1, 0.2, 0.3], dodge: 'd', color: RED });
   const b = bar({ x: [2, 0], y: [0.6, 0.5], dodge: 'd', color: BLUE });
-  expect(b.sampleAtX!(1)).toBe(0.6);
+  expect(b.sampleAtX!(1)).toBeUndefined();
   const [, together] = a.arrange!.lay([a, b]);
-  expect([-0.5, 0.49, 0.51, 1, 1.49, 1.5, 2.5, 2.51].map(v => together!.sampleAtX!(v))).toEqual([
+  expect([-0.5, 0.49, 0.51, 1, 1.49, 1.5, 2.5, 2.51].map(readAt(together!, 1))).toEqual([
     0.5,
     0.5,
     undefined,
@@ -26071,6 +26086,71 @@ test('bar() reads by x no value where either end of a floating bar is missing, a
   const [under, over] = low.arrange!.lay([low, high]);
   expect([0, 1].map(v => under!.sampleAtX!(v))).toEqual([undefined, 0]);
   expect([0, 1].map(v => over!.sampleAtX!(v))).toEqual([2, 3]);
+});
+
+test("tooltip({ mode: 'x' }) and hoverFocus() read no bar at a band category no bar has", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: band({ label: '', categories: ['A', 'B', 'C'] }),
+    marks: [bar({ x: [0, 2], y: [0.5, 0.7], dodge: 'd', color: BLUE, hoverColor: GREEN, label: 'a' })],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) }), hoverFocus()],
+  });
+  // 100/3 px a category, B's centred at 50; C's bar takes 70 to 96.7 of C's 66.7 to 100.
+  const at = (px: number) => (hover(el, px, 80), tipRowsOf(el).map(r => r.textContent));
+  expect(at(50)).toEqual(['x=1.00']);
+  expect(pixel(el, 85, 80)).toEqual(BLUE_PIXEL);
+  expect(at(65)).toEqual(['x=1.45']);
+  expect(at(68)).toEqual(['x=1.54', 'a: 0.7']);
+  expect(pixel(el, 85, 80)).toEqual(GREEN_PIXEL);
+});
+
+test("tooltip({ mode: 'x' }) reads stacked bars by the categories of every mark on the chart: none at an x only a line has", () => {
+  const el = host();
+  const bars = [
+    bar({ x: [0, 2], y: [0.1, 0.2], stack: 's', color: RED, label: 'a' }),
+    bar({ x: [0, 2], y: [0.3, 0.3], stack: 's', color: BLUE, label: 'b' }),
+  ];
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 2.5], label: '' },
+    marks: bars,
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  // Alone, the bars' categories are 2 wide.
+  expect([at(49), at(51)]).toEqual([
+    ['x=0.97', 'a: 0.1', 'b: 0.3'],
+    ['x=1.03', 'a: 0.2', 'b: 0.3'],
+  ]);
+  chart.update({ marks: [line({ x: [0, 1, 2], y: [0.5, 0.6, 0.7], color: GREEN, label: 'l' }), ...bars] });
+  expect([at(49), at(51)]).toEqual([
+    ['x=0.97', 'l: 0.6'],
+    ['x=1.03', 'l: 0.6'],
+  ]);
+  expect(at(63)).toEqual(['x=1.39', 'l: 0.6']);
+  expect(at(70)).toEqual(['x=1.60', 'l: 0.7', 'a: 0.2', 'b: 0.3']);
+  expect(at(30)).toEqual(['x=0.40', 'l: 0.5', 'a: 0.1', 'b: 0.3']);
+});
+
+test("tooltip({ mode: 'x' }) over daily bars on a time x with a day missing reads no bar on that day beside a daily line", () => {
+  const day = 86_400_000;
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: time({ label: '', domain: [-day / 2, (day * 7) / 2] }),
+    marks: [
+      line({ x: [0, day, 2 * day, 3 * day], y: [0.5, 0.6, 0.7, 0.8], color: GREEN, label: 'l' }),
+      bar({ x: [0, 2 * day], y: [0.1, 0.2], stack: 's', width: day * 0.8, color: RED, label: 'a' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) })],
+  });
+  // 25 px a day, day 1 centred at 37.5.
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(37.5)).toEqual(['t', 'l: 0.6']);
+  expect(at(49)).toEqual(['t', 'l: 0.6']);
+  expect(at(51)).toEqual(['t', 'l: 0.7', 'a: 0.2']);
+  expect(at(24)).toEqual(['t', 'l: 0.5', 'a: 0.1']);
 });
 
 test("tooltip({ mode: 'x' }) over bars stacked on a time x lists them across their whole day, padding included", () => {

@@ -2,6 +2,7 @@ import { captures } from '../chart.js';
 import { pickBar, recolours } from '../marks/hovered.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import { reachIn } from '../shared.js';
+import { holding } from './describe.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
 import { follows, type Along } from './pointing.js';
@@ -39,7 +40,7 @@ function columnAt(chart: Internals, { px, py, samples }: Along & { py: number })
   let [across, along] = [Infinity, Infinity];
   const x = chart.xValue(px);
   for (const k of samples.keys()) {
-    const i = k.rows?.holding?.(x) ?? -1;
+    const i = holding(chart, k, x);
     if (i < 0 || k.rows!.at(i) === undefined) continue;
     const row = k.rows!.row?.(i) ?? i;
     const at = chart.row(k, row);

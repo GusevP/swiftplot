@@ -2,7 +2,7 @@ import { arranger } from '../arrange.js';
 import { annotate } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
-import { bands, spacing, stack } from '../transforms.js';
+import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
@@ -93,7 +93,7 @@ type Arranged = Common & {
 };
 
 /** A laid bar knows its slot, which it shrinks with under its `maxWidth`. */
-export type Laid = BarOptions & { slot?: Slot & { pitch?: () => number } };
+export type Laid = BarOptions & { slot?: Slot };
 
 /** `on`: for a stack, the member each row's label ends in, by index into `members`. */
 type Said = {
@@ -162,28 +162,18 @@ const arranged = (members: readonly Arranged[]) => {
   const drawn: Mark[] = [];
   const caps = members.flatMap(m => (m.maxWidth === undefined ? [] : [m.maxWidth]));
   const cap = caps.length ? Math.min(...caps) : undefined;
-  let gap: number | undefined;
-  const pitch = () =>
-    (gap ??= spacing(Float64Array.from(members.flatMap(m => Array.from(m.horizontal ? m.y : m.x))), 1).gap);
   slots.forEach((slot, s) =>
     laidIn(
       slot.map(i => members[i]!),
       s,
       slots.length,
-      pitch,
       cap,
     ).forEach((d, k) => (drawn[slot[k]!] = d)),
   );
   return drawn;
 };
 
-const laidIn = (
-  members: readonly Arranged[],
-  slot: number,
-  of: number,
-  pitch: () => number,
-  maxWidth?: number,
-) => {
+const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth?: number) => {
   const lying = !!members[0]?.horizontal;
   const values = members.map(m => (lying ? m.x : m.y));
   const stacked = members[0]?.stack !== undefined && stack(values);
@@ -203,7 +193,7 @@ const laidIn = (
       ...(stacked && { text: undefined }),
       ...shape,
       maxWidth,
-      slot: { at, slot, of, width, pitch },
+      slot: { at, slot, of, width },
     } as Laid;
   });
   let said: Said | undefined;
@@ -287,33 +277,40 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
   return box;
 }
 
-type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number };
+/** `paced`: each row reads at least the chart's category about its x as well, the `pitch` holding() is given. */
+type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number; paced?: true };
 
 /**
  * Bars read by x, made at the first read: row i, at x[i], reads every x from lo[i] to hi[i], and no other. x ascends;
  * where intervals overlap, x reads the one holding it with the greatest lo, of equal ones the later row.
  */
 export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX'>> {
-  let made: (Spans & { by: number[]; from: Col; top: Col }) | undefined;
-  const get = () => {
-    if (made) return made;
-    const s = spans();
-    const of = (i: number) => s.row?.(i) ?? i;
-    const by = Array.from(s.x, (_, i) => i).sort((i, j) => s.lo[i]! - s.lo[j]! || of(i) - of(j));
+  let s: Spans | undefined;
+  let made: { pitch: number; hi: Col; by: number[]; from: Col; top: Col } | undefined;
+  const get = () => (s ??= spans());
+  const reading = (given = 0) => {
+    const { x, lo: own, hi: end, row, paced } = get();
+    const pitch = paced && given > 0 ? given : 0;
+    if (made?.pitch === pitch) return made;
+    const lo = pitch ? Float64Array.from(x, (v, i) => Math.min(own[i]!, v - pitch / 2)) : own;
+    const hi = pitch ? Float64Array.from(x, (v, i) => Math.max(end[i]!, v + pitch / 2)) : end;
+    const of = (i: number) => row?.(i) ?? i;
+    const by = Array.from(x, (_, i) => i).sort((i, j) => lo[i]! - lo[j]! || of(i) - of(j));
     let most = -Infinity;
     return (made = {
-      ...s,
+      pitch,
+      hi,
       by,
-      from: Float64Array.from(by, i => s.lo[i]!),
-      top: Float64Array.from(by, i => (most = Math.max(most, s.hi[i]!))),
+      from: Float64Array.from(by, i => lo[i]!),
+      top: Float64Array.from(by, i => (most = Math.max(most, hi[i]!))),
     });
   };
   const at = (i: number) => {
     const v = get().y[i]!;
     return Number.isFinite(v) ? v : undefined;
   };
-  const holding = (v: number) => {
-    const { hi, by, from, top } = get();
+  const holding = (v: number, pitch?: number) => {
+    const { hi, by, from, top } = reading(pitch);
     for (let j = upTo(from, v) - 1; j >= 0 && top[j]! >= v; j--) if (hi[by[j]!]! >= v) return by[j]!;
     return -1;
   };
@@ -334,17 +331,16 @@ export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX
 }
 
 /**
- * An upright bar's interval along x: a laid bar's whole category, as far as the nearest categories of its group allow,
- * or its bars where they are wider; else its two ends. A row with an end missing reads no value.
+ * An upright bar's interval along x: a laid bar's own width about its category, paced to the chart's category; else its
+ * two ends. A row with an end missing reads no value.
  */
 const spansOf = (o: BarOptions, { x1, x2, y1, y2 }: Bounds, value?: Col): Spans => {
-  const { at, width = 0.8, pitch } = (o as Laid).slot ?? {};
-  const half = at ? Math.max(width, pitch!()) / 2 : 0;
+  const { at, width = 0.8 } = (o as Laid).slot ?? {};
   const y = value ?? (y1 ? Float64Array.from(y2, (v, i) => (Number.isFinite(y1[i]) ? v : NaN)) : y2);
   const n = x2.length;
   const [lo, hi, mid] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < n; i++) {
-    const [a, b] = at ? [at[i]! - half, at[i]! + half] : [x1 ? x1[i]! : 0, x2[i]!];
+    const [a, b] = at ? [at[i]! - width / 2, at[i]! + width / 2] : [x1 ? x1[i]! : 0, x2[i]!];
     [lo[i], hi[i]] = a < b ? [a, b] : [b, a];
     mid[i] = at ? at[i]! : middle(a, b);
   }
@@ -358,6 +354,7 @@ const spansOf = (o: BarOptions, { x1, x2, y1, y2 }: Bounds, value?: Col): Spans 
     hi: of(hi),
     y: of(y),
     row: i => order[i]!,
+    ...(at && { paced: true }),
   };
 };
 

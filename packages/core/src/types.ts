@@ -253,8 +253,11 @@ export type Mark = {
     x: Col;
     at(i: number): number | Sample | undefined;
     row?(i: number): number;
-    /** Of rows that each read an interval of x, such as bars, the row i whose interval holds x, else -1: nothing reads there. */
-    holding?(x: number): number;
+    /**
+     * Of rows that each read an interval of x, such as bars, the row i whose interval holds x, else -1: nothing reads there.
+     * `pitch` is the width of a category on the chart, which a stacked or dodged bar reads at least, about its x.
+     */
+    holding?(x: number, pitch?: number): number;
   };
   /**
    * The tooltip and the live region read the mark at its rows' own x only, where sampleAtX would interpolate between
