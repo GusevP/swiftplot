@@ -15795,6 +15795,38 @@ test("a custom mark's sample on a linear axis shows its own value", () => {
   expect(value).toHaveBeenLastCalledWith(2, 'y', 'c');
 });
 
+test("a custom mark's band with no rows, or before its first row, reads in mode x", () => {
+  const at = (i: number) => {
+    if (i < 0) throw new Error(`row ${i}`);
+    return { y1: 1, y2: 2, band: true };
+  };
+  for (const rows of [undefined, { x: [8, 9], at }]) {
+    const mark: Mark = {
+      type: 'custom',
+      color: RED,
+      label: 'c',
+      options: {},
+      points: 0,
+      channels: { x: [], y: [] },
+      places: [],
+      prepare: () => ({ paint() {} }),
+      sampleAtX: () => ({ y1: 10, y2: 12, band: true }),
+      rows,
+    };
+    const value = vi.fn<(...a: unknown[]) => string>(() => '');
+    hover(
+      windowed({
+        y: { domain: [0, 20], label: '' },
+        marks: [mark],
+        use: [tooltip({ mode: 'x', title: String, value })],
+      }).el,
+      50,
+      50,
+    );
+    expect(value).toHaveBeenLastCalledWith(2, 'y', 'c');
+  }
+});
+
 test('a pointer given at creation shows its tooltip on a chart of fixed size, before any update', () => {
   const el = host();
   plot(el, { ...frame, marks: twoLines(), pointer: { x: 3 }, use: [xTip(), crosshair()] });

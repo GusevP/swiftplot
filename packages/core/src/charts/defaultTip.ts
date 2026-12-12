@@ -31,7 +31,11 @@ function textOf(a: Axis | undefined, locale: Options['locale']): Text {
   // Off by a few ulps: a sum such as 0.1 + 0.2, and by more a value back from a logarithm.
   const [digits, ulp] = a?.from ? [13, 1e-13] : [15, Number.EPSILON];
   return (v, size = 0, slack = 1) =>
-    number(!a?.from && Number.isInteger(v) ? v + 0 : shortest(v, size * ulp, digits, slack));
+    number(
+      !a?.from && (Number.isInteger(v) || (!a && Math.abs(v) >= 1e15))
+        ? v + 0
+        : shortest(v, size * ulp, digits, slack),
+    );
 }
 
 /** A text made on its first call, as one of a time axis reads every row. */
@@ -108,7 +112,7 @@ const totalOf = (k: Mark, row: number) => {
   return made[row]!;
 };
 /** A sum of positive values without the error that writing them in binary leaves. */
-const summed = (v: number) => (Number.isInteger(v) ? v : +v.toPrecision(15));
+const summed = (v: number) => (Number.isInteger(v) || v >= 1e15 ? v : +v.toPrecision(15));
 
 /** The shortest number within `error` times `slack` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits; 0 within `error`. */
 const shortest = (v: number, error: number, digits: number, slack: number) => {

@@ -13289,6 +13289,22 @@ test('the default text of mount() gives a total without the error of adding up, 
   expect(root(Array<number>(10_000).fill(0.07))).toEqual(['root: 700']);
   expect(root(Array<number>(100_000).fill(0.1))).toEqual(['root: 10000']);
   expect(root([0.1, 0.2])).toEqual(['root: 0.3']);
+  expect(root([1234567890123456, 0.5])).toEqual(['root: 1234567890123456.5']);
+  expect(root([1e15, 0.25])).toEqual(['root: 1000000000000000.2']);
+  const wraps = 59;
+  const nested = swiftplot.sunburst({
+    nodes: [...Array<string>(wraps).fill('p'), ...Array<string>(wraps + 1).fill('leaf')],
+    parent: [
+      -1,
+      ...Array.from({ length: wraps - 1 }, (_, i) => i),
+      ...Array.from({ length: wraps }, (_, i) => i),
+      wraps - 1,
+    ],
+    value: [...Array<number>(wraps).fill(0), ...Array<number>(wraps + 1).fill(0.1)],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(100, 50, { ...bare, marks: [nested] })).toEqual(['p: 6']);
   expect(root([0, -1])).toEqual([]);
   const alone = swiftplot.sunburst({
     nodes: ['one'],
@@ -13298,6 +13314,14 @@ test('the default text of mount() gives a total without the error of adding up, 
     text: false,
   });
   expect(pointed(100, 50, { ...bare, marks: [alone] })).toEqual(['one: 1700000000.125']);
+  const huge = swiftplot.sunburst({
+    nodes: ['one'],
+    parent: [-1],
+    value: [1234567890123456.5],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(100, 50, { ...bare, marks: [huge] })).toEqual(['one: 1234567890123456.5']);
   const flow = swiftplot.sankey({
     nodes: ['A', 'B', 'C'],
     source: [0, 0],

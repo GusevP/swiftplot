@@ -130,7 +130,8 @@ export function atX(
     if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
     if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
     else if (!k.atRows) {
-      const near = typeof s === 'object' && s.band ? sampleOf(k, upTo(xsOf(k), x) - 1) : undefined;
+      const i = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
+      const near = i < 0 ? undefined : k.rows!.at(i);
       rows.push(lineOf(chart, t, k, s, undefined, undefined, near));
     } else {
       const xs = xsOf(k);

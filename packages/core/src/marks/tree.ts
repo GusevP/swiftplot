@@ -73,12 +73,10 @@ export function totalsUnder({ nodes, parent, value }: TreeColumns) {
     const above = parent[done[k]!]!;
     if (!left[above]) continue;
     addTo(totals, lost, above, totals[done[k]!]!);
-    if (!--left[above]!) {
-      totals[above]! += lost[above]!;
-      done.push(above);
-    }
+    lost[above]! += lost[done[k]!]!;
+    if (!--left[above]!) done.push(above);
   }
-  return totals;
+  return totals.map((v, i) => v + lost[i]!);
 }
 
 /** The `count` first of `list` in the order `before` gives, without sorting all of it. */
