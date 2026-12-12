@@ -25945,10 +25945,13 @@ test('bar() reads by x the row whose interval holds it: a bin from end to end, t
   expect([0, 1, 2].map(i => bins.rows!.row!(i))).toEqual([1, 2, 0]);
   expect(bins.rows!.holding!(2.5)).toBe(2);
   const laid = bar({ x: [2, 0], y: [0.3, NaN], dodge: 'd', color: RED, label: 'a' });
-  expect([-0.5, 0.5, 1, 1.5, 2.5, 2.51].map(v => laid.sampleAtX!(v))).toEqual([
+  // Alone, its categories are 2 apart: its group has no category at 1 for it to leave empty.
+  expect([-1.01, -0.5, 0.5, 1, 1.5, 2.5, 3, 3.01].map(v => laid.sampleAtX!(v))).toEqual([
     undefined,
     undefined,
     undefined,
+    0.3,
+    0.3,
     0.3,
     0.3,
     undefined,
@@ -25997,22 +26000,80 @@ test('bar() reads by x where intervals nest or overlap, from the centres ascendi
   expect(Array.from(fromZero.rows!.x)).toEqual([0.5, 1, 1.5]);
   const day = 86_400_000;
   const daily = bar({ x: [0, day], y: [1, 2], stack: 's', width: day * 0.8, color: RED });
-  expect([-0.4, 0, 0.4, 0.45, 0.6, 1.4].map(v => daily.sampleAtX!(v * day))).toEqual([
-    1,
-    1,
-    1,
+  expect([-0.51, -0.5, 0, 0.45, 0.5, 1.5, 1.51].map(v => daily.sampleAtX!(v * day))).toEqual([
     undefined,
+    1,
+    1,
+    1,
     2,
     2,
+    undefined,
   ]);
   const wide = bar({ x: [0, 3], y: [1, 2], dodge: 'd', width: 2, color: RED });
-  expect([-1, 0.9, 1.5, 2].map(v => wide.sampleAtX!(v))).toEqual([1, 1, undefined, 2]);
+  expect([-1.51, -1.5, 0.9, 1.5, 2, 4.5, 4.51].map(v => wide.sampleAtX!(v))).toEqual([
+    undefined,
+    1,
+    1,
+    2,
+    2,
+    2,
+    undefined,
+  ]);
+  const close = bar({ x: [0, 0.5, 1], y: [1, 2, 3], stack: 's', width: 0.4, color: RED });
+  expect([-0.26, -0.25, 0.1, 0.2, 0.25, 0.3, 1.25, 1.26].map(v => close.sampleAtX!(v))).toEqual([
+    undefined,
+    1,
+    1,
+    1,
+    2,
+    2,
+    3,
+    undefined,
+  ]);
+  const crowded = bar({ x: [0, 0.5], y: [1, 2], dodge: 'd', color: RED });
+  expect([-0.4, 0.05, 0.1, 0.9, 0.91].map(v => crowded.sampleAtX!(v))).toEqual([1, 1, 2, 2, undefined]);
+  const lone = bar({ x: [NaN, Infinity, 4], y: [1, 2, 3], dodge: 'd', color: RED });
+  expect([3.49, 3.5, 4.5, 4.51].map(v => lone.sampleAtX!(v))).toEqual([undefined, 3, 3, undefined]);
+  expect(Array.from(lone.rows!.x)).toEqual([4]);
+  const far = bar({ x: [1.7e308, 1e308], y: [1, 2], dodge: 'd', color: RED });
+  expect([1.79e308, 1.3e308, 0.66e308, 0.64e308].map(v => far.sampleAtX!(v))).toEqual([1, 2, 2, undefined]);
   const huge = bar({ x1: [1e308, -Infinity], x2: [1.1e308, 0], y: [1, 2], color: RED });
   expect(huge.sampleAtX!(1.05e308)).toBe(1);
   expect(Array.from(huge.rows!.x)).toEqual([1e308 / 2 + 1.1e308 / 2]);
 });
 
-test("tooltip({ mode: 'x' }) over bars stacked on a time x lists them across their width", () => {
+test('bar() reads by x no value where either end of a floating bar is missing, a zero kept, and a laid bar by the categories of its whole group', () => {
+  const floating = bar({
+    x1: [0, 2, 4, 6],
+    x2: [1, 3, 5, 7],
+    y1: [NaN, 0, 0, -1],
+    y2: [5, NaN, 0, 0],
+    color: RED,
+  });
+  expect([0.5, 2.5, 4.5, 6.5].map(v => floating.sampleAtX!(v))).toEqual([undefined, undefined, 0, 0]);
+  expect(Array.from(floating.rows!.x)).toEqual([0.5, 2.5, 4.5, 6.5]);
+  const a = bar({ x: [0, 1, 2], y: [0.1, 0.2, 0.3], dodge: 'd', color: RED });
+  const b = bar({ x: [2, 0], y: [0.6, 0.5], dodge: 'd', color: BLUE });
+  expect(b.sampleAtX!(1)).toBe(0.6);
+  const [, together] = a.arrange!.lay([a, b]);
+  expect([-0.5, 0.49, 0.51, 1, 1.49, 1.5, 2.5, 2.51].map(v => together!.sampleAtX!(v))).toEqual([
+    0.5,
+    0.5,
+    undefined,
+    undefined,
+    undefined,
+    0.6,
+    0.6,
+    undefined,
+  ]);
+  const low = bar({ x: [0, 1], y: [NaN, 0], stack: 's', color: RED });
+  const high = bar({ x: [0, 1], y: [2, 3], stack: 's', color: BLUE });
+  const [under, over] = low.arrange!.lay([low, high]);
+  expect([0, 1].map(v => under!.sampleAtX!(v))).toEqual([undefined, 0]);
+  expect([0, 1].map(v => over!.sampleAtX!(v))).toEqual([2, 3]);
+});
+
+test("tooltip({ mode: 'x' }) over bars stacked on a time x lists them across their whole day, padding included", () => {
   const day = 86_400_000;
   const el = host();
   plot(el, {
@@ -26027,7 +26088,8 @@ test("tooltip({ mode: 'x' }) over bars stacked on a time x lists them across the
   // 50 px a day: the bars take 40 of it about its centre.
   const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
   expect(at(10)).toEqual(['t', 'a: 0.1', 'b: 0.3']);
-  expect(at(50)).toEqual(['t']);
+  expect(at(48)).toEqual(['t', 'a: 0.1', 'b: 0.3']);
+  expect(at(52)).toEqual(['t', 'a: 0.2', 'b: 0.4']);
   expect(at(90)).toEqual(['t', 'a: 0.2', 'b: 0.4']);
 });
 

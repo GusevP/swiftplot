@@ -19,7 +19,7 @@ import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
 import { sharedZero } from '../scales/sharedZero.js';
-import { bands, cumulate, stack } from '../transforms.js';
+import { bands, cumulate, spacing, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
@@ -52,7 +52,6 @@ import {
   numberOptions,
   numbersIn,
   perSeries,
-  spacing,
   timeTitle,
   topDown,
 } from './defaults.js';

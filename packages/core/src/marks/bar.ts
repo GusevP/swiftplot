@@ -2,7 +2,7 @@ import { arranger } from '../arrange.js';
 import { annotate } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
-import { bands, stack } from '../transforms.js';
+import { bands, spacing, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
@@ -93,7 +93,7 @@ type Arranged = Common & {
 };
 
 /** A laid bar knows its slot, which it shrinks with under its `maxWidth`. */
-export type Laid = BarOptions & { slot?: Slot };
+export type Laid = BarOptions & { slot?: Slot & { pitch?: () => number } };
 
 /** `on`: for a stack, the member each row's label ends in, by index into `members`. */
 type Said = {
@@ -162,18 +162,28 @@ const arranged = (members: readonly Arranged[]) => {
   const drawn: Mark[] = [];
   const caps = members.flatMap(m => (m.maxWidth === undefined ? [] : [m.maxWidth]));
   const cap = caps.length ? Math.min(...caps) : undefined;
+  let gap: number | undefined;
+  const pitch = () =>
+    (gap ??= spacing(Float64Array.from(members.flatMap(m => Array.from(m.horizontal ? m.y : m.x))), 1).gap);
   slots.forEach((slot, s) =>
     laidIn(
       slot.map(i => members[i]!),
       s,
       slots.length,
+      pitch,
       cap,
     ).forEach((d, k) => (drawn[slot[k]!] = d)),
   );
   return drawn;
 };
 
-const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth?: number) => {
+const laidIn = (
+  members: readonly Arranged[],
+  slot: number,
+  of: number,
+  pitch: () => number,
+  maxWidth?: number,
+) => {
   const lying = !!members[0]?.horizontal;
   const values = members.map(m => (lying ? m.x : m.y));
   const stacked = members[0]?.stack !== undefined && stack(values);
@@ -193,7 +203,7 @@ const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth
       ...(stacked && { text: undefined }),
       ...shape,
       maxWidth,
-      slot: { at, slot, of, width },
+      slot: { at, slot, of, width, pitch },
     } as Laid;
   });
   let said: Said | undefined;
@@ -323,10 +333,14 @@ export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX
   };
 }
 
-/** An upright bar's interval along x: a laid bar's whole category, padding included, or its group where that is wider, else its two ends. */
-const spansOf = (o: BarOptions, { x1, x2 }: Bounds, y: Col): Spans => {
-  const { at, width = 1 } = (o as Laid).slot ?? {};
-  const half = Math.max(1, width) / 2;
+/**
+ * An upright bar's interval along x: a laid bar's whole category, as far as the nearest categories of its group allow,
+ * or its bars where they are wider; else its two ends. A row with an end missing reads no value.
+ */
+const spansOf = (o: BarOptions, { x1, x2, y1, y2 }: Bounds, value?: Col): Spans => {
+  const { at, width = 0.8, pitch } = (o as Laid).slot ?? {};
+  const half = at ? Math.max(width, pitch!()) / 2 : 0;
+  const y = value ?? (y1 ? Float64Array.from(y2, (v, i) => (Number.isFinite(y1[i]) ? v : NaN)) : y2);
   const n = x2.length;
   const [lo, hi, mid] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < n; i++) {
@@ -335,7 +349,7 @@ const spansOf = (o: BarOptions, { x1, x2 }: Bounds, y: Col): Spans => {
     mid[i] = at ? at[i]! : middle(a, b);
   }
   const order = Array.from(x2, (_, i) => i)
-    .filter(i => Number.isFinite(lo[i]!) && Number.isFinite(hi[i]!))
+    .filter(i => Number.isFinite(mid[i]!))
     .sort((i, j) => mid[i]! - mid[j]! || i - j);
   const of = (c: Col) => Float64Array.from(order, i => c[i]!);
   return {
@@ -555,7 +569,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   };
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
-    ...(!flat && byX(() => spansOf(o, own, value ?? y2))),
+    ...(!flat && byX(() => spansOf(o, own, value))),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;
