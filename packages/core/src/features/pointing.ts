@@ -11,10 +11,14 @@ export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
 type Snaps = { snap?: (x: number) => number };
 /** How far the reader reaches, in CSS pixels, read at each move; undefined for its own default. */
 type Reaches = { reach?: () => number | undefined };
+/** What a reader is shown: the point the keys chose, the user's own pointer or a pin, the app's `pointer`, or a link's. */
+export type Source = 'keys' | 'own' | 'pointer' | 'link';
 type Shown<P> = {
   /** Quiet while the pointer is on another feature's layer, such as a legend, whose focus must be left alone. */
-  show(at: P, quiet: boolean): void;
+  show(at: P, quiet: boolean, from: Source): void;
   hide(quiet: boolean): void;
+  /** False for a reader that draws nothing, such as linked(): what it alone is shown is not pinned by a click or a tap. */
+  pins?: false;
 };
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
@@ -43,6 +47,7 @@ function pointing(chart: Internals): Pointing {
   let last = new Map<number, Near['hit'] | null>();
   const hide = (quiet = false) => {
     shown = false;
+    if (chart.linked) chart.linked.shown = null;
     for (const r of readers) r.hide(quiet);
   };
   const place = (quiet = false) => {
@@ -55,17 +60,22 @@ function pointing(chart: Internals): Pointing {
     const key = chart.keyed?.() ?? null;
     let px: number;
     let py: number | undefined;
+    let from: Source = 'keys';
     if (key) {
       if (held) [held, at] = [false, null];
       fromApp = true;
       ({ px, py } = key);
     } else if (at) {
       fromApp = false;
+      from = 'own';
       const [x, y, left, top] = at;
       const box = held ? root.getBoundingClientRect() : { left, top };
       ({ px, py } = position(chart, x + box.left - left, y + box.top - top));
     } else {
-      const p = inside ? null : chart.pointer();
+      const app = inside ? null : chart.pointer();
+      const heard = app || inside ? null : (chart.linked?.at() ?? null);
+      const p = app ?? (heard === null ? null : { x: heard });
+      from = app ? 'pointer' : 'link';
       if (!p) {
         if (fromApp) {
           fromApp = false;
@@ -111,16 +121,17 @@ function pointing(chart: Internals): Pointing {
     const shows = readers.map(r => {
       if (r.mode === 'nearest') {
         const p = near(r.reach?.());
-        return p && (() => r.show(p, quiet));
+        return p && (() => r.show(p, quiet, from));
       }
-      if (r.mode === 'plot') return inPlot() && (() => r.show(px, quiet));
+      if (r.mode === 'plot') return inPlot() && (() => r.show(px, quiet, from));
       const p = along(r.from);
       const reach = r.reach?.();
       // A keyboard step shows its row wherever it is.
       const far = !key && reach !== undefined && p && p.x !== free && Math.abs(chart.xPx(p.x) - px) > reach;
-      return p && !far && (() => r.show(p, quiet));
+      return p && !far && (() => r.show(p, quiet, from));
     });
-    shown = shows.some(show => show);
+    shown = shows.some((show, i) => show && readers[i]!.pins !== false);
+    if (chart.linked) chart.linked.shown = from === 'link' && shows.some(show => show) ? px : null;
     readers.forEach((r, i) => (shows[i] ? shows[i]!() : r.hide(quiet)));
   };
   const move = (e: PointerEvent) => {

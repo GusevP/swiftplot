@@ -36,6 +36,7 @@ import {
   legend,
   light,
   line,
+  linked,
   log,
   monotoneX,
   nearestOnLine,
@@ -55,6 +56,7 @@ import {
   sharedZero,
   stack,
   sunburst,
+  sync,
   table,
   ticked,
   ticks,
@@ -79,6 +81,7 @@ import type {
   Hover,
   Internals,
   Layout,
+  Link,
   Mark,
   Options,
   Smooth,
@@ -12690,6 +12693,271 @@ test('a chart passed a pointer whose y is outside its y range still shows the cr
   expect(crossOf(b).style.left).toBe('30px');
   expect((b.firstElementChild as HTMLElement).innerText).toContain('x=3');
   expect([0.25, 0.75].map(y => pixel(b, 50, internals.yPx(y))[3])).toEqual([255, 255]);
+});
+
+const DAY = 86_400_000;
+const SHARED = Symbol.for('swiftplot.sync.1');
+const links = () => (globalThis as { [SHARED]?: Map<string, Link> })[SHARED];
+const DAY_TIP: TooltipOptions = {
+  mode: 'x',
+  title: x => `day ${Math.round(x / DAY)}`,
+  value: y => y.toFixed(2),
+};
+const daysOf = (link: string | Link, ...use: Feature[]): Partial<Options> & Pick<Options, 'marks'> => ({
+  ...frame,
+  x: time({ label: '', domain: [0, 10 * DAY] }),
+  marks: [line({ x: [0, 10 * DAY], y: [0.25, 0.25], color: RED, width: 4, label: 'aa' })],
+  use: [linked(link), tooltip(DAY_TIP), crosshair(), ...use],
+});
+const linkedDays = (link: string | Link, ...use: Feature[]) => {
+  const el = host();
+  return { el, chart: plot(el, daysOf(link, ...use)) };
+};
+const shownAt = (el: HTMLElement) => (crossOf(el).style.display === 'none' ? null : crossOf(el).style.left);
+const dayOn = (el: HTMLElement) =>
+  /day \d+/.exec((el.firstElementChild as HTMLElement).innerText)?.[0] ?? null;
+
+test('two time charts linked by a string show either pointer at its x on the other, clear it on a leave, and let the string go with the last chart', () => {
+  const key = 'linked: two time charts';
+  const a = linkedDays(key);
+  const b = linkedDays(key);
+  hover(a.el, 30, 50);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual(['30px', '30px']);
+  expect(dayOn(b.el)).toBe('day 3');
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, null]);
+  expect(dayOn(b.el)).toBeNull();
+  hover(b.el, 70, 50);
+  expect([shownAt(a.el), dayOn(a.el)]).toEqual(['70px', 'day 7']);
+  a.chart.destroy();
+  expect(links()?.has(key)).toBe(true);
+  b.chart.destroy();
+  expect(links()?.has(key)).toBe(false);
+});
+
+test('a move onto the other linked chart before the leave of the first leaves no ghost, as the late clear is dropped', () => {
+  const link = sync();
+  const [a, b] = [linkedDays(link), linkedDays(link)];
+  hover(a.el, 30, 50);
+  hover(b.el, 70, 50);
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual(['70px', '70px']);
+  leave(b.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, null]);
+});
+
+test('of three linked charts the others follow the one under the pointer, a receiver destroyed clears nothing, and the sender destroyed mid-hover clears the rest', () => {
+  const link = sync();
+  const [a, b, c] = [linkedDays(link), linkedDays(link), linkedDays(link)];
+  hover(a.el, 30, 50);
+  expect([shownAt(b.el), shownAt(c.el)]).toEqual(['30px', '30px']);
+  b.chart.destroy();
+  expect(shownAt(c.el)).toBe('30px');
+  a.chart.destroy();
+  expect(shownAt(c.el)).toBeNull();
+});
+
+test('a link tells every other member, drops a clear from any but the last sender, skips a member that left while told, and a leave of the last sender clears', () => {
+  const link = sync();
+  const [a, b, c] = [vi.fn(), vi.fn(), vi.fn()];
+  const leaveA = link.join(a);
+  const leaveB = link.join(b);
+  const leaveC = link.join(c);
+  link.send(a, { x: 1 });
+  link.send(b, { x: 2 });
+  link.send(a, null);
+  expect([a.mock.calls, b.mock.calls, c.mock.calls]).toEqual([
+    [[{ x: 2 }]],
+    [[{ x: 1 }]],
+    [[{ x: 1 }], [{ x: 2 }]],
+  ]);
+  a.mockImplementation(() => leaveC());
+  link.send(b, { x: 3 });
+  expect(c.mock.calls).toHaveLength(2);
+  leaveA();
+  leaveA();
+  expect(b.mock.calls).toHaveLength(1);
+  const d = vi.fn();
+  link.join(d);
+  leaveB();
+  expect(d.mock.calls).toEqual([[null]]);
+});
+
+test('a member that makes the sender leave while it is told leaves the rest with the clear, not the message', () => {
+  const link = sync();
+  const [b, c] = [vi.fn(), vi.fn()];
+  const a = vi.fn();
+  const leaveA = link.join(a);
+  link.join(b);
+  link.join(c);
+  b.mockImplementationOnce(() => leaveA());
+  link.send(a, { x: 1 });
+  expect(c.mock.calls).toEqual([[null]]);
+});
+
+test("linked() pins nothing by itself: a click on an empty plot beside a nearest tooltip lets the next hover show its tip, and the sender's onHover hears each move once", () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const el = host();
+  plot(el, {
+    ...daysOf(link),
+    marks: [dots({ x: [4 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link), tooltip({ mode: 'nearest', text: label => `${label} here` }), onHoverOf(onHover)],
+  });
+  const b = linkedDays(link);
+  click(el, 80, 90);
+  expect(shownAt(b.el)).toBe('80px');
+  hover(el, 40, 50);
+  expect((el.firstElementChild as HTMLElement).innerText).toContain('A here');
+  expect(shownAt(b.el)).toBe('40px');
+  expect(onHover.mock.calls.map(([h]) => h && [h.px, h.synced])).toEqual([
+    [80, undefined],
+    [40, undefined],
+  ]);
+});
+
+test('onHover on a linked receiver reports the linked hover once per change with synced and a py of NaN, and its clear once; onPointerChange hears neither', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const onPointer = vi.fn();
+  const a = linkedDays(link);
+  const b = linkedDays(link, onHoverOf(onHover), onPointerChangeOf(onPointer));
+  hover(a.el, 30, 50);
+  hover(a.el, 30, 50);
+  b.chart.update({ dim: 0.5 });
+  hover(a.el, 40, 50);
+  leave(a.el);
+  leave(a.el);
+  expect(onHover.mock.calls.map(([h]) => h)).toEqual([
+    { px: 30, py: NaN, hit: null, synced: true },
+    { px: 40, py: NaN, hit: null, synced: true },
+    null,
+  ]);
+  expect(onPointer).not.toHaveBeenCalled();
+  hover(b.el, 50, 50);
+  expect(onHover.mock.lastCall![0]).toStrictEqual({ px: 50, py: 50, hit: null });
+  expect(onPointer).toHaveBeenCalledTimes(1);
+});
+
+test("a keyboard step is sent, the receiver's live region says nothing of it, and a receiver under a resting pointer sends nothing back", async () => {
+  const link = sync();
+  const a = linkedDays(link, a11y(DAY_TIP));
+  const b = linkedDays(link, a11y(DAY_TIP));
+  hover(b.el, 70, 50);
+  expect(shownAt(a.el)).toBe('70px');
+  groupOf(a.el).focus();
+  await keys('{ArrowRight}');
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual(['0px', '70px']);
+  leave(b.el);
+  expect(shownAt(b.el)).toBe('0px');
+  expect(said(b.el)).toEqual([]);
+  expect(said(a.el)).toEqual(['day 0', 'aa: 0.25']);
+});
+
+test("a receiver shows its app's pointer over the link's, keeps a pinned tip, and hides a linked hover while it is dragged", async () => {
+  const link = sync();
+  const a = linkedDays(link, zoom());
+  const b = linkedDays(link, zoom());
+  b.chart.update({ pointer: { x: 2 * DAY } });
+  hover(a.el, 30, 50);
+  expect(shownAt(a.el)).toBe('30px');
+  expect(shownAt(b.el)).toBe('20px');
+  b.chart.update({ pointer: null });
+  expect(shownAt(b.el)).toBe('30px');
+  tap(b.el, 60, 50);
+  expect(shownAt(a.el)).toBe('60px');
+  hover(a.el, 40, 50);
+  expect(shownAt(b.el)).toBe('60px');
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, '60px']);
+  click(b.el, 90, 5);
+  press(b.el, 'pointerdown', 50, 50);
+  press(b.el, 'pointermove', 80, 50);
+  b.el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect(shownAt(b.el)).toBeNull();
+  hover(a.el, 20, 50);
+  expect(shownAt(b.el)).toBeNull();
+});
+
+test("in mode 'nearest' a sender sends the x of the point within reach and a clear past it, and a receiver shows nothing outside its window", () => {
+  const link = sync();
+  const el = host();
+  plot(el, {
+    ...daysOf(link),
+    marks: [dots({ x: [4 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link, { mode: 'nearest' })],
+  });
+  const b = linkedDays(link);
+  const c = linkedDays(link);
+  c.chart.update({ view: { x: [5 * DAY, 10 * DAY] } });
+  hover(el, 45, 52);
+  expect([shownAt(b.el), shownAt(c.el)]).toEqual(['40px', null]);
+  hover(el, 90, 52);
+  expect(shownAt(b.el)).toBeNull();
+});
+
+test("a sender's own pan publishes a clear", () => {
+  const link = sync();
+  const a = linkedDays(link, zoom());
+  const b = linkedDays(link);
+  hover(a.el, 30, 50);
+  expect(shownAt(b.el)).toBe('30px');
+  press(a.el, 'pointerdown', 30, 50);
+  press(a.el, 'pointermove', 60, 50);
+  expect(shownAt(b.el)).toBeNull();
+});
+
+test('linked() takes a string or a link and throws for anything else', () => {
+  for (const bad of [undefined, null, 1, {}, { join() {} }, sync])
+    expect(() => linked(bad as never)).toThrow(new TypeError('linked: takes a string or a link from sync()'));
+  expect(() => [linked(''), linked(sync())]).not.toThrow();
+});
+
+test('a string finds a link another copy of swiftplot put on the page under the shared key', () => {
+  const key = 'linked: another copy';
+  const theirs = sync();
+  const heard = vi.fn();
+  const shared = ((globalThis as { [SHARED]?: Map<string, Link> })[SHARED] ??= new Map());
+  shared.set(key, theirs);
+  onTestFinished(() => void shared.delete(key));
+  theirs.join(heard);
+  const a = linkedDays(key);
+  hover(a.el, 30, 50);
+  expect(heard.mock.lastCall).toEqual([{ x: expect.closeTo(3 * DAY) }]);
+  leave(a.el);
+  expect(heard.mock.lastCall).toEqual([null]);
+  theirs.send(heard, { x: 6 * DAY });
+  expect(shownAt(a.el)).toBe('60px');
+});
+
+test('a chart in another window shares its pointer through a link object', async () => {
+  const link = sync();
+  const a = linkedDays(link);
+  const { el } = await framed();
+  const other = plot(el, daysOf(link));
+  hover(a.el, 30, 50);
+  expect(shownAt(el)).toBe('30px');
+  leave(a.el);
+  expect(shownAt(el)).toBeNull();
+  other.destroy();
+  hover(a.el, 30, 50);
+  expect(shownAt(a.el)).toBe('30px');
+});
+
+test('charts made, destroyed and made again with the same linked() features, as StrictMode does, join one new link by the string', () => {
+  const key = 'linked: StrictMode';
+  const [ea, eb] = [host(), host()];
+  const [oa, ob] = [daysOf(key), daysOf(key)];
+  plot(ea, oa).destroy();
+  plot(eb, ob).destroy();
+  expect(links()?.has(key)).toBe(false);
+  const [a, b] = [plot(ea, oa), plot(eb, ob)];
+  hover(ea, 30, 50);
+  expect(shownAt(eb)).toBe('30px');
+  a.destroy();
+  expect(shownAt(eb)).toBeNull();
+  b.destroy();
+  expect(links()?.has(key)).toBe(false);
 });
 
 test("the app's pointer moved after the mouse went onto a legend entry leaves the entry's highlight", () => {

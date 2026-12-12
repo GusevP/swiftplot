@@ -1,0 +1,62 @@
+/** What a chart's pointer shows, sent to the other charts of a link: its x as the app sees it, ms on a time axis. */
+export type SyncMessage = { x: number };
+/** A member of a link: told each message another member sends, and null when it ends. */
+export type SyncMember = (message: SyncMessage | null) => void;
+/** Charts that share their pointer: what `sync()` makes and `linked()` joins. */
+export type Link = {
+  /** Adds a member; gives back its leave, which clears what it sent last. */
+  join(member: SyncMember): () => void;
+  /** Tells every other member. A clear from a member other than the last to send is dropped. */
+  send(from: SyncMember, message: SyncMessage | null): void;
+};
+
+const made = (gone?: () => void): Link => {
+  const members = new Set<SyncMember>();
+  let last: SyncMember | undefined;
+  let sends = 0;
+  const send = (from: SyncMember, message: SyncMessage | null) => {
+    if (message) last = from;
+    else if (from === last) last = undefined;
+    else return;
+    const now = ++sends;
+    // A member told may send, or leave, as an app may destroy a chart from its onHover: the newer message has reached
+    // every member then, and this one stops so it lands on none after it.
+    for (const m of members) {
+      if (sends !== now) return;
+      if (m !== from) m(message);
+    }
+  };
+  return {
+    join(member) {
+      members.add(member);
+      return () => {
+        if (!members.delete(member)) return;
+        if (last === member) send(member, null);
+        if (!members.size) gone?.();
+      };
+    },
+    send,
+  };
+};
+
+/** Makes a link: the charts given it in `linked()` share their pointer. */
+export const sync = (): Link => made();
+
+export const isLink = (v: unknown): v is Link =>
+  typeof (v as Link | null)?.join === 'function' && typeof (v as Link).send === 'function';
+
+// Shared by every copy of swiftplot on the page, such as a CDN file beside a bundle; the version is in the key.
+const SHARED = Symbol.for('swiftplot.sync.1');
+
+/** The link a string names, made on the first join and let go when its last member leaves. */
+export function named(key: string): Link {
+  const links = ((globalThis as { [SHARED]?: Map<string, Link> })[SHARED] ??= new Map());
+  let link = links.get(key);
+  if (!link) {
+    const fresh = made(() => {
+      if (links.get(key) === fresh) links.delete(key);
+    });
+    links.set(key, (link = fresh));
+  }
+  return link;
+}

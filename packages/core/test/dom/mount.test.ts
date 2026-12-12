@@ -16,6 +16,7 @@ import {
   legend,
   light,
   line,
+  linked,
   monotoneX,
   nearestOnLine,
   onClick as onClickOf,
@@ -1042,6 +1043,48 @@ test('a chart with hoverFocus and crosshair mounts, takes the pointer, a pin, Es
   }
   expect(errored).toEqual([]);
 });
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    },
+  ],
+] as const)(
+  'with %s two charts linked by a string mount, take a pointer, leave and let the string go',
+  (_, given) => {
+    given();
+    const seen = errors();
+    const key = 'linked: no canvas';
+    const els = [host(), host()];
+    const charts = els.map(el =>
+      plot(el, {
+        ...SIZE,
+        x: time({ label: '' }),
+        marks: RED_LINE,
+        use: [
+          linked(key),
+          tooltip({ mode: 'x', title: String, value: String }),
+          crosshair(),
+          onHoverOf(() => {}),
+        ],
+      }),
+    );
+    const root = els[0]!.firstElementChild!;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    for (const c of charts) c.destroy();
+    expect(
+      (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')]?.has(
+        key,
+      ),
+    ).toBe(false);
+    expect(seen).toEqual([]);
+  },
+);
 
 test('a chart with focusing() beside hoverFocus and the legend mounts, takes a set, the pointer and a pin, and draws nothing', () => {
   const errored = errors();

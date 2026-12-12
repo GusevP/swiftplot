@@ -491,9 +491,14 @@ export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: read
  * The user's pointer, and the nearest thing within `reach` of it (20 px by default) or a dot it is inside, or null.
  * px and py are the pointer in CSS pixels relative to the chart; the hit is the one onClick gets, in real values, and
  * its own px and py are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values,
- * not pixels.
+ * not pixels. `synced` is set for the pointer of another chart that `linked()` brought, whose py is NaN as it gives no y.
  */
-export type Hover = { px: number; py: number; hit: (Hit & { mark: Mark; px: number; py: number }) | null };
+export type Hover = {
+  px: number;
+  py: number;
+  hit: (Hit & { mark: Mark; px: number; py: number }) | null;
+  synced?: true;
+};
 
 export type Options = {
   /** The width in CSS pixels; when omitted the chart follows its container. */
@@ -740,6 +745,11 @@ export type Internals = {
     | null;
   /** The app's `pointer`, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
   pointer(): { x: number; y?: number } | null;
+  /**
+   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or null when there is none or it is
+   * outside the plot, shown one rung under `pointer`; `shown` is that x while the pointer's readers show it, for onHover.
+   */
+  linked?: { at(): number | null; shown: number | null };
   /**
    * Dims everything outside the group. When the chart holds no second group to dim, a row focuses
    * that one row of its mark instead and dims the mark's other rows. `set` lights the marks its test is true for, while

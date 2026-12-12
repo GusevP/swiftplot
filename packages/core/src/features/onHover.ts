@@ -168,7 +168,9 @@ export const hovers =
         if (seen || !mark) return;
       }
       let next: Hover | null = null;
-      const u = chart.keyed?.() ?? p.under.get(hovered);
+      const own = chart.keyed?.() ?? p.under.get(hovered);
+      const heard = own ? null : (chart.linked?.shown ?? null);
+      const u = own ?? (heard === null ? undefined : { px: heard, py: NaN, hit: null });
       if (u && chart.laid()) {
         const { px, py, hit } = u;
         next = {
@@ -179,6 +181,7 @@ export const hovers =
             px: chart.xPx(hit.x),
             py: chart.yPx(hit.y, chart.yAxis(hit.mark)),
           },
+          ...(!own && { synced: true as const }),
         };
       }
       const h = next?.hit;
@@ -249,10 +252,10 @@ export type ReachOptions = {
 };
 
 /**
- * Calls `cb` as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
- * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts. A mark
- * that answers no pointer, such as a `line()` without `hit`, gives a null hit. Nothing is called twice for the same
- * pointer and hit; it is called after onLayout and onPointerChange.
+ * Calls `cb` as the user's pointer, the point a11y()'s keys chose, or another chart's that linked() brings, moves
+ * over the plot, and when what is under it at rest changes, such as after a zoom or new data; with null once as it
+ * leaves the plot or a drag starts. A mark that answers no pointer, such as a `line()` without `hit`, gives a null
+ * hit. Nothing is called twice for the same pointer and hit; it is called after onLayout and onPointerChange.
  */
 export const onHover = (cb: HoverReport, options: ReachOptions = {}): Feature => {
   const reach = reachIn('onHover', options.reach);

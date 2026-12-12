@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { area, bar, dots, line, plot, sankey, sharedZero, ticked, time } from 'swiftplot';
+import { area, bar, dots, line, linked, plot, sankey, sharedZero, ticked, time } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -367,6 +367,7 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       onPointerChange() {},
     } as never),
+  'linked: takes a string or a link from sync()': () => linked(1 as never),
   'plot: step is ticked(axis, { step })': () =>
     plot(document.createElement('div'), {
       width: 100,
