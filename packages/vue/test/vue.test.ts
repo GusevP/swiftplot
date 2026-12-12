@@ -6,6 +6,7 @@ import {
   dots,
   legend,
   light,
+  hoverFocus,
   line,
   ticked,
   toBlob,
@@ -454,6 +455,40 @@ test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and
   pin.value = false;
   await nextTick();
   expect(shot(r.el)).toBe(lineShot('a'));
+
+  const bare = {
+    width: 300,
+    height: 200,
+    dim: 0.3,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 4], label: '' },
+    marks: (['a', 'b', 'c'] as const).map((k, i) =>
+      line({
+        x: data.map(r => r.x),
+        y: data.map(r => r[k]),
+        label: k,
+        color: ['#ff0000', '#0000ff', '#00ff00'][i]!,
+      }),
+    ),
+  };
+  const bareShot = (focused?: unknown) => shot(mount(BarePlot, () => ({ ...bare, focused })).el);
+  const use = [hoverFocus()];
+  const bareArm = ref<string[]>();
+  pin.value = true;
+  const b = mount(BarePlot, () => ({
+    ...bare,
+    use,
+    onLayout: (l: Layout) => (layout = l),
+    onHover: (hovered: Hover | null) => hovered && (bareArm.value = ['a', 'b']),
+    focused: bareArm.value && (pin.value ? { ids: bareArm.value, pin: true } : { ids: bareArm.value }),
+  }));
+  await point(b.el, layout!.xPx!(5), layout!.yPx!(1));
+  await nextTick();
+  expect(shot(b.el)).toBe(bareShot({ ids: ['a', 'b'], pin: true }));
+  expect(shot(b.el)).not.toBe(bareShot('a'));
+  pin.value = false;
+  await nextTick();
+  expect(shot(b.el)).toBe(bareShot('a'));
 });
 
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {

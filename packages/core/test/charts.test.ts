@@ -15116,6 +15116,8 @@ test.each(
 
 const SHAPE_THROWS = 'focused takes an id, a list of ids or { ids, pin }';
 const WRONG_FOCUS = [
+  Array(1),
+  { ids: Array(2).fill('a', 1) },
   1,
   0,
   true,
@@ -15220,18 +15222,97 @@ test('an update without focused, and a failed update, keep the list the chart li
   expect(shotIn(el)).toBe(lit);
 });
 
-test('mount() leaves the legend and the pointer to share the focus as on 0.14 until a list comes', () => {
-  let chart: Internals | undefined;
-  const [, , props] = FOCUS_KINDS.at(-1)!;
-  const c = mount(host(), {
-    ...(props as PlotOptions),
-    use: [i => ((chart = i), { destroy() {} })],
-    focused: 'a',
-  });
-  expect(chart!.focusBy).toBeUndefined();
-  c.update({ focused: ['a'] });
-  expect(chart!.focusBy).toBeDefined();
-});
+const armProps = (name: string) => {
+  const rows = Array.from({ length: 11 }, (_, x) => ({ x, a: 1, b: 2, c: 3 }));
+  return name === 'mount'
+    ? {
+        ...KEPT,
+        dim: 0.3,
+        crosshair: false,
+        use: [legend()],
+        y: { domain: [0, 4], label: '' },
+        x: { domain: [0, 10], label: '' },
+        marks: (['a', 'b', 'c'] as const).map((k, i) =>
+          line({ x: rows.map(r => r.x), y: rows.map(r => r[k]), label: k, color: [RED, BLUE, GREEN][i]! }),
+        ),
+      }
+    : {
+        ...KEPT,
+        legend: true,
+        data: rows,
+        x: 'x',
+        y: ['a', 'b', 'c'],
+        crosshair: false,
+        yAxis: { domain: [0, 4] },
+      };
+};
+const ARM_DOORS = [
+  ['lineChart', lineChart as never],
+  ['mount', mount as never],
+] as [string, (el: HTMLElement, p: object) => PublicChart<object>][];
+
+test.each(ARM_DOORS)(
+  '%s: a list given after the pointer or the legend has focused a series yields to it, and a pin let go gives it back',
+  (name, draw) => {
+    const props = armProps(name);
+    const shotOf = (focused: unknown) => {
+      const el = host();
+      draw(el, { ...props, focused });
+      return shotIn(el);
+    };
+    const made = () => {
+      const el = host();
+      let layout: Layout | undefined;
+      const c = draw(el, { ...props, focused: null, onLayout: (l: Layout) => (layout = l) });
+      return { el, c, layout: layout! };
+    };
+    const entry = (el: HTMLElement, id: string) =>
+      [...el.querySelectorAll('span')]
+        .find(s => s.textContent === id)!
+        .dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+
+    const pointed = made();
+    hover(pointed.el, pointed.layout.xPx!(5), pointed.layout.yPx!(3));
+    expect(shotIn(pointed.el)).toBe(shotOf('c'));
+    pointed.c.update({ focused: ['a'] });
+    expect(shotIn(pointed.el)).toBe(shotOf('c'));
+    pointed.c.update({ focused: { ids: ['a'], pin: true } });
+    expect(shotIn(pointed.el)).toBe(shotOf('a'));
+    pointed.c.update({ focused: null });
+    expect(shotIn(pointed.el)).toBe(shotOf('c'));
+
+    const listed = made();
+    entry(listed.el, 'b');
+    expect(shotIn(listed.el)).toBe(shotOf('b'));
+    listed.c.update({ focused: { ids: ['a'], pin: true } });
+    expect(shotIn(listed.el)).toBe(shotOf('a'));
+    listed.c.update({ focused: ['a'] });
+    expect(shotIn(listed.el)).toBe(shotOf('b'));
+  },
+);
+
+test.each(ARM_DOORS)(
+  '%s: once its list is gone the legend and the pointer share the focus as on a chart that never had one',
+  (name, draw) => {
+    const props = armProps(name);
+    const run = (focused: unknown[]) => {
+      const el = host();
+      let layout: Layout | undefined;
+      const c = draw(el, { ...props, onLayout: (l: Layout) => (layout = l) });
+      for (const f of focused) c.update({ focused: f });
+      hover(el, layout!.xPx!(5), layout!.yPx!(3));
+      [...el.querySelectorAll('span')]
+        .find(s => s.textContent === 'b')!
+        .dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+      return shotIn(el);
+    };
+    const never = run([]);
+    expect(run([['a'], null])).toBe(never);
+    expect(run([{ ids: ['a'], pin: true }, 'a', null])).toBe(never);
+    expect(run([['a']])).not.toBe(never);
+  },
+);
 
 test.each([
   ['lineChart', lineChart as never],

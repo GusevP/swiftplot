@@ -16,7 +16,14 @@ export type Focusing = Feature & {
 type Given = { ids: readonly string[]; pin: boolean };
 type Hover = { by: string; group: string | null; row?: { mark: Mark; row: number } };
 type Lit = readonly [true, (k: Mark) => boolean];
-type Tiers = { sets: Map<object, Given>; hovers: Hover[]; pinned?: boolean; lit?: [key: string, lit: Lit] };
+type Tiers = {
+  sets: Map<object, Given>;
+  hovers: Hover[];
+  /** How many focusing() are installed: with none, each focus replaces the last, as on a chart without focusBy. */
+  users: number;
+  pinned?: boolean;
+  lit?: [key: string, lit: Lit];
+};
 
 const charts = new WeakMap<Internals, Tiers>();
 
@@ -40,6 +47,33 @@ function apply(chart: Internals, t: Tiers) {
   chart.focus(hover?.group ?? null, hover?.row, t.lit?.[1]);
 }
 
+function tiersOf(chart: Internals): Tiers {
+  const had = charts.get(chart);
+  if (had) return had;
+  const tiers: Tiers = { sets: new Map(), hovers: [], users: 0 };
+  charts.set(chart, tiers);
+  // The last to focus is lit; when it lets go, the one before it is lit again.
+  const by =
+    (name: string): Internals['focus'] =>
+    (group, row) => {
+      const was = tiers.hovers.find(h => h.by === name);
+      // A writer that says again what it focuses keeps its place: the pointer repeats itself on every move.
+      if (!was || was.group !== group || was.row?.mark !== row?.mark || was.row?.row !== row?.row) {
+        tiers.hovers = tiers.users ? tiers.hovers.filter(h => h !== was) : [];
+        if (group !== null || row) tiers.hovers.push({ by: name, group, row });
+      }
+      apply(chart, tiers);
+    };
+  chart.focusBy = { legend: by('legend'), pointer: by('pointer'), pinned: () => !!tiers.pinned };
+  return tiers;
+}
+
+/**
+ * Routes the legend's and the pointer's focus through the chart's tiers, so a focusing() installed later starts from
+ * what they focus. Until one is, and after the last goes, each focus replaces the last as without it.
+ */
+export const track = (chart: Internals) => void tiersOf(chart);
+
 /**
  * Lights several series at once, by the ids `hidden` uses, with `dim` below 1: an id no series has is ignored, and a
  * list that names none, `[]` too, dims every series. What the pointer or the legend focuses is lit in its place
@@ -59,28 +93,16 @@ export function focusing(ids: readonly string[] | null = null, options: Focusing
     );
   };
   const feature = ((chart: Internals) => {
-    let t = charts.get(chart);
-    if (!t) {
-      const tiers: Tiers = (t = { sets: new Map(), hovers: [] });
-      charts.set(chart, tiers);
-      // The last to focus is lit; when it lets go, the one before it is lit again.
-      const by =
-        (name: string): Internals['focus'] =>
-        (group, row) => {
-          const was = tiers.hovers.find(h => h.by === name);
-          // A writer that says again what it focuses keeps its place: the pointer repeats itself on every move.
-          if (!was || was.group !== group || was.row?.mark !== row?.mark || was.row?.row !== row?.row) {
-            tiers.hovers = tiers.hovers.filter(h => h !== was);
-            if (group !== null || row) tiers.hovers.push({ by: name, group, row });
-          }
-          apply(chart, tiers);
-        };
-      chart.focusBy = { legend: by('legend'), pointer: by('pointer'), pinned: () => !!tiers.pinned };
-    }
-    const tiers = t;
+    const tiers = tiersOf(chart);
+    tiers.users++;
     on.add(chart);
     put(chart, tiers);
-    return { destroy: () => void on.delete(chart) };
+    return {
+      destroy() {
+        on.delete(chart);
+        if (!--tiers.users) tiers.hovers = tiers.hovers.slice(-1);
+      },
+    };
   }) as Focusing;
   feature.set = (ids, options = {}) => {
     now = { ids, pin: !!options.pin };

@@ -2,7 +2,7 @@ import { plot } from '../chart.js';
 import { equal } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
 import { reaching } from '../features/pointer.js';
-import { focusing } from '../features/focusing.js';
+import { focusing, track } from '../features/focusing.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
@@ -83,13 +83,10 @@ export const focusOf = (name: string, f: unknown): { core?: string | null; set?:
   if (f == null || typeof f === 'string') return { core: f as string | null | undefined };
   const listed = Array.isArray(f);
   const { ids, pin } = (listed ? { ids: f } : f) as { ids?: unknown; pin?: unknown };
-  if (
-    !Array.isArray(ids) ||
-    ids.some(id => typeof id !== 'string') ||
-    (pin !== undefined && typeof pin !== 'boolean')
-  )
+  const list = Array.isArray(ids) ? [...ids] : undefined;
+  if (!list || list.some(id => typeof id !== 'string') || (pin !== undefined && typeof pin !== 'boolean'))
     throw new TypeError(`${name}: focused takes an id, a list of ids or { ids, pin }`);
-  return { core: null, set: { ids: [...ids], pin: !!pin } };
+  return { core: null, set: { ids: list, pin: !!pin } };
 };
 /** Checked at every build and update, as `focused` and `reach` alone rebuild nothing. */
 export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach'>, b: Built) => {
@@ -176,13 +173,15 @@ export function create<P extends ControllerProps>(
   const clicking = clicks(() => props.onClick && onClick);
   const pointing = pointers(() => props.onPointerChange);
   const reached = reaching(() => props.reach ?? undefined);
-  // Installed on a chart only once a list comes, as focusing() changes how the legend and the pointer share the focus.
+  // Installed on a chart only while a list is given, as focusing() changes how the legend and the pointer share the
+  // focus; track() keeps what they focus meanwhile for it to start from.
   const lit = focusing();
   let given: Lit | undefined;
   let on: Internals | undefined;
   let lighting: ReturnType<Feature> | undefined;
   const lights: Feature = c => {
     on = c;
+    track(c);
     lighting = given && lit(c);
     return { destroy: () => void (lighting?.destroy(), (lighting = on = undefined)) };
   };
@@ -190,8 +189,12 @@ export function create<P extends ControllerProps>(
   const setOf = (p: P) => (p.focused === undefined ? given : focusOf(name, p.focused).set);
   const lightUp = (set: Lit | undefined) => {
     given = set;
-    if (set && on && !lighting) lighting = lit(on);
     lit.set(set?.ids ?? null, { pin: set?.pin });
+    if (set && on && !lighting) lighting = lit(on);
+    else if (!set && lighting) {
+      lighting.destroy();
+      lighting = undefined;
+    }
   };
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
