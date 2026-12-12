@@ -21551,22 +21551,42 @@ test('after an update the sender follows the committed sync, whatever a receiver
       }
 });
 
-test('an update or destroy made on a chart while it updates waits for that update, on every path out of a link', () => {
-  for (const act of ['update', 'resync', 'destroy', 'throw'] as const)
+test('an update, refresh or destroy made on a chart while it updates waits for that update, on every path out of a link', () => {
+  for (const act of ['update', 'resync', 'refresh', 'order', 'destroy', 'throw'] as const)
     for (const to of ['removed', 'switched'] as const)
       for (const more of [{}, { zoom: true }]) {
         const [link, other] = [sync(), sync()];
         let armed = true;
         const laid = vi.fn();
-        const a = linkedLineOf(link, FOUR);
+        const told = vi.fn();
+        const heights: number[] = [];
+        let reorder = false;
+        const a = linkedLineOf(link, FOUR, {
+          theme: 'auto',
+          onHover: told,
+          ...(act !== 'update' && {
+            onLayout: ({ height }: Layout) => {
+              heights.push(height);
+              if (act === 'order' && reorder && !(reorder = false)) a.chart.update({ height: 130 } as never);
+            },
+          }),
+        });
+        a.el.style.colorScheme = 'light';
         const b = linkedLineOf(link, FOUR, {
           onHover: (h: unknown) => {
             if (h || !armed) return;
             armed = act === 'throw';
             if (act === 'update') a.chart.update({ focused: null, onLayout: laid } as never);
             else if (act === 'resync') a.chart.update({ sync: link } as never);
-            else if (act === 'destroy') a.chart.destroy();
-            else throw new Error('boom');
+            else if (act === 'refresh') {
+              a.el.style.colorScheme = 'dark';
+              a.chart.refresh();
+            } else if (act === 'order') a.chart.update({ height: 120 } as never);
+            else if (act === 'destroy') {
+              a.chart.destroy();
+              a.chart.update({ height: 120 } as never);
+              a.chart.refresh();
+            } else throw new Error('boom');
           },
         });
         const got = heard(other);
@@ -21578,13 +21598,18 @@ test('an update or destroy made on a chart while it updates waits for that updat
           expect(a.el.children.length).toBe(1);
           armed = false;
         }
+        [told, laid].forEach(f => f.mockClear());
+        heights.length = 0;
+        reorder = true;
         update();
         if (act === 'destroy') {
-          expect([a.el.children.length, got.length]).toEqual([0, 0]);
+          expect([a.el.children.length, got.length, told.mock.calls, heights]).toEqual([0, 0, [], []]);
           continue;
         }
         expect(a.el.children.length).toBe(1);
         if (act === 'update') expect(laid).toHaveBeenCalled();
+        if (act === 'refresh') expect(internalsOf(a.chart).theme()).toBe(dark);
+        if (act === 'order') expect(heights.at(-1)).toBe(130);
         out(b.el);
         hover(a.el, 36, 50);
         const joined = act === 'resync' ? 'link' : to === 'removed' ? 'none' : 'other';

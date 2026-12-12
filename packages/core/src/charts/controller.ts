@@ -284,14 +284,27 @@ export function create<P extends ControllerProps>(
   };
   const onViewChange = (v: { x: Span; y?: Span; y2?: Span }) => {
     remember(v);
-    props.onViewChange?.(v);
+    if (!dying) props.onViewChange?.(v);
   };
 
-  // An update or destroy the app makes while one is being applied, from a callback or another chart leaving a link,
-  // waits for it to end: the update then merges with the props committed, and a destroy drops what it left.
+  // An update or refresh the app makes while one is being applied, from a callback or another chart leaving a link,
+  // waits for it to end and then runs in call order on the props committed; a destroy drops what it left and the rest.
   let applying = false;
-  let queued: Partial<P> | undefined;
+  const later: (() => void)[] = [];
   let dying = false;
+  const serial = (run: () => void) => {
+    if (destroyed || dying) return;
+    if (applying || later.length) later.push(run);
+    else run();
+  };
+  const drain = () => {
+    try {
+      while (later.length) later.shift()!();
+    } catch (e) {
+      later.length = 0;
+      throw e;
+    }
+  };
   let pending: { layout?: Layout; hover?: Hover | null } = {};
   let hovered = false;
   let shown: Hover | null = null;
@@ -319,7 +332,7 @@ export function create<P extends ControllerProps>(
     if (applying) pending.hover = hover;
     else tell(hover);
   };
-  // The hover is read after onLayout, as an update made from it reports a newer one itself.
+  // The hover waits for the work queued until here, as an update made from onLayout reports a newer one itself.
   const flush = () => {
     const { layout } = pending;
     delete pending.layout;
@@ -327,8 +340,10 @@ export function create<P extends ControllerProps>(
       if (layout) props.onLayout?.(layout);
     } finally {
       const { hover } = pending;
-      delete pending.hover;
-      if (hover !== undefined && !destroyed) tell(hover);
+      if (!later.length) {
+        delete pending.hover;
+        if (hover !== undefined && !destroyed) tell(hover);
+      }
     }
   };
 
@@ -405,12 +420,10 @@ export function create<P extends ControllerProps>(
     } finally {
       applying = false;
       try {
-        flush();
+        if (!dying) flush();
       } finally {
-        const q = queued;
-        queued = undefined;
         if (dying) easy.destroy();
-        else if (q) easy.update(q);
+        else drain();
       }
     }
   }
@@ -566,26 +579,28 @@ export function create<P extends ControllerProps>(
       return (overlay ??= chart.overlay);
     },
     update(partial) {
-      if (destroyed) return;
-      if (applying) return void (queued = { ...queued, ...partial });
-      const next = { ...props, ...partial };
-      const changed =
-        moved() ||
-        Object.keys(partial).some(k => !PASSED.has(k) && props[k as keyof P] !== next[k as keyof P]);
-      const r = readSource(next);
-      apply(next, changed || r !== read ? r : undefined);
-      // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
-      if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
+      serial(() => {
+        const next = { ...props, ...partial };
+        const changed =
+          moved() ||
+          Object.keys(partial).some(k => !PASSED.has(k) && props[k as keyof P] !== next[k as keyof P]);
+        const r = readSource(next);
+        apply(next, changed || r !== read ? r : undefined);
+        // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
+        if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
+      });
     },
     refresh() {
-      if (!destroyed) themed.refresh();
+      serial(() => themed.refresh());
     },
     destroy() {
       if (destroyed) return;
+      later.length = 0;
       if (applying) return void (dying = true);
       destroyed = true;
       themed.dispose();
       if (live) chart.destroy();
+      live = false;
     },
   };
   return easy;
