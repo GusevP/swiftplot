@@ -23,7 +23,7 @@ type HeatmapFields<R> = { x?: Field<R>; y?: Field<R>; value?: Field<R> };
 type HeatmapInput = Base &
   HeatmapFields<never> &
   Pick<HeatmapProps<undefined>, 'color' | 'xAxis' | 'yAxis'> & { data?: unknown };
-type Side = { label: string; categories: string[]; kind: Column['kind'] };
+type Side = { label: string; categories: string[]; kind: Column['kind']; keys?: number[] };
 type Picked = {
   x: Side;
   y: Side;
@@ -73,6 +73,7 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Pic
       kind,
       label: typeof f === 'string' ? f : '',
       categories: order.map(namesOf(kind, categories, [order], true, locale)),
+      ...(kind !== 'text' && { keys: order }),
       slots: new Map(order.map((v, i) => [v, i])),
     };
   };
@@ -121,7 +122,14 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
     () => scale,
   );
   const axis = (side: Side | undefined, label: string | false | undefined, reverse?: boolean) =>
-    band(defined({ ...titleFrom(label, side?.label ?? ''), categories: side?.categories ?? [], reverse }));
+    band(
+      defined({
+        ...titleFrom(label, side?.label ?? ''),
+        categories: side?.categories ?? [],
+        keys: side?.keys,
+        reverse,
+      }),
+    );
   const down = picked && topDown(NAME, picked.y.kind === 'text', p.yAxis?.reverse);
   const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale) };

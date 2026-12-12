@@ -147,7 +147,7 @@ export function defaultTip(
   { memo, zoneMoves, local }: Pick<Context, 'memo' | 'zoneMoves' | 'local'>,
   /** Mode 'x' is the chart's now, which it keeps while a line or an area is left: another mode makes the chart again. */
   kept = false,
-): Grouped {
+): Grouped & { rowKey?: (x: number) => number } {
   const { marks } = o;
   const on = (k: 'x' | 'y' | 'y2') => {
     const a = o[k];
@@ -172,22 +172,25 @@ export function defaultTip(
   };
   const [x, y, y2] = [on('x'), on('y'), on('y2')];
   const lined = (m: Mark) => m.type === 'line' || m.type === 'area';
+  /** The x of the row nearest v among the shown marks the tooltip reads. */
+  const rowNear = (v: number) => {
+    let at: number | undefined;
+    let gap = Infinity;
+    for (const m of shown()) {
+      if (!m.sampleAtX || m.label === undefined || !readable(m)) continue;
+      const xs = xsOf(m);
+      const near = xs[nearest(xs, v)];
+      if (near !== undefined && Math.abs(near - v) < gap) [at, gap] = [near, Math.abs(near - v)];
+    }
+    return at;
+  };
   if (marks.some(lined) && (kept || marks.every(m => lined(m) || m.backdrop || m.type === 'errorBars'))) {
     return {
       mode: 'x',
       title: x,
       value: (v, axis, _label, _group, _row, _paired, size) => (axis === 'y2' ? y2 : y)(v, size),
-      snap: v => {
-        let at = v;
-        let gap = Infinity;
-        for (const m of shown()) {
-          if (!m.sampleAtX || m.label === undefined || !readable(m)) continue;
-          const xs = xsOf(m);
-          const near = xs[nearest(xs, v)];
-          if (near !== undefined && Math.abs(near - v) < gap) [at, gap] = [near, Math.abs(near - v)];
-        }
-        return at;
-      },
+      snap: v => rowNear(v) ?? v,
+      rowKey: v => rowNear(v) ?? Number.NaN,
     };
   }
   const number = lazy(() => textOf(undefined, o.locale));

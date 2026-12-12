@@ -110,12 +110,15 @@ export const syncOf = (name: string, s: unknown): { key: string | Link; view: bo
   return { key, view: !!view };
 };
 const AXISLESS = ['polar', 'blank'];
-/** Checked at every build and update, as `focused`, `reach` and `sync` alone rebuild nothing. */
-export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach' | 'sync'>, b: Built) => {
-  if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
+/**
+ * Checked at every build and update, as `focused`, `reach` and `sync` alone rebuild nothing; without a build, only
+ * what the props take, ahead of the build that is checked once made.
+ */
+export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach' | 'sync'>, b?: Built) => {
+  if (b?.unfocused && p.focused != null) throw new Error(b.unfocused);
   focusOf(name, p.focused);
   reachIn(name, p.reach);
-  if (syncOf(name, p.sync) && AXISLESS.includes(b.options.frame!))
+  if (syncOf(name, p.sync) && b && AXISLESS.includes(b.options.frame!))
     throw new Error(`${name}: sync does not apply, as there is no x axis`);
 };
 export const PASSED = new Set<string>([
@@ -233,7 +236,7 @@ export function create<P extends ControllerProps>(
     if (linking || !linkOn || !syncing) return;
     linking = linked(relay.link, {
       mode: modeOf(wired!),
-      snap: wired!.rowKey && (x => built.rowKey?.(x) ?? Number.NaN),
+      snap: x => wired?.rowKey?.(x),
     })(linkOn);
   };
   const links: Feature = c => {
@@ -243,8 +246,9 @@ export function create<P extends ControllerProps>(
       update: () => linking?.update?.(),
       letGo: () => linking?.letGo?.(),
       destroy() {
-        linking?.destroy();
+        const was = linking;
         linking = linkOn = undefined;
+        was?.destroy();
       },
     };
   };
@@ -403,7 +407,7 @@ export function create<P extends ControllerProps>(
 
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
-    refuse(name, next, built);
+    refuse(name, next, r ? undefined : built);
     const was = given;
     // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit,
     // onHover going forgets its last hover, and onClick coming or going sets the cursor.

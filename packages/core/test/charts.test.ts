@@ -21353,3 +21353,172 @@ test('mount() and mountBare() take sync: a move over one shows the crosshair on 
   expect(() => own.update({ sync: key })).toThrow('linked: one per chart');
   own.destroy();
 });
+
+const LAID = { xAxis: { domain: [0, 4] as Span }, yAxis: false as const, horizontal: true };
+
+test('horizontal bars link with a line of the same days both ways, by the category up y: with dates, yAxis.reverse, through spec() and update()', () => {
+  const link = sync();
+  const got = heard(link);
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedBarsOf(link, FOUR, LAID);
+  const dated = linkedBarsOf(
+    link,
+    FOUR.map(r => ({ ...r, d: new Date(day(r.v)) })),
+    LAID,
+  );
+  const turned = linkedBarsOf(link, FOUR, { ...LAID, yAxis: { reverse: true } });
+  const el = host();
+  const spec = mount(el, {
+    ...barChart.spec({ ...BARE, ...LAID, data: FOUR, x: 'd', y: 'v' } as never),
+    animate: false,
+    sync: link,
+  });
+  hover(a.el, 36, 50);
+  for (const c of [b.el, dated.el, turned.el, el]) expect(tipText(c)).toContain('2024-01-02');
+  expect([pixel(b.el, 10, 37), pixel(b.el, 10, 12)[3]]).toEqual([LIT, 77]);
+  out(a.el);
+  got.length = 0;
+  hover(b.el, 10, 62);
+  expect([got, crossAt(a.el)]).toEqual([[{ key: day(3) }], 67]);
+  out(b.el);
+  hover(turned.el, 10, 62);
+  expect(crossAt(a.el)).toBe(33);
+  out(turned.el);
+  hover(el, 10, 87);
+  expect(crossAt(a.el)).toBe(100);
+  out(el);
+  b.chart.update({ horizontal: false, xAxis: false, yAxis: BARE.yAxis });
+  hover(a.el, 36, 50);
+  expect(pixel(b.el, 37, 90)).toEqual(LIT);
+  out(a.el);
+  b.chart.update(LAID);
+  hover(a.el, 70, 50);
+  expect(pixel(b.el, 10, 62)).toEqual(LIT);
+  spec.destroy();
+});
+
+const CELLS = ['a', 'b'].flatMap((c, i) => ['p', 'q'].map((r, j) => ({ c, r, v: 1 + i + 2 * j })));
+const linkedGrid = (link: Link, data: object[]) => {
+  const el = host();
+  heatmapChart(el, { ...BOX, legend: false, data, x: 'c', y: 'r', value: 'v', sync: link } as never);
+  return el;
+};
+
+test('heatmaps link by their columns both ways, showing the first drawn cell of the column; a date column meets a line', () => {
+  const link = sync();
+  const full = linkedGrid(link, CELLS);
+  const holed = linkedGrid(
+    link,
+    CELLS.filter(r => !(r.c === 'b' && r.r === 'p')),
+  );
+  hover(full, 75, 25);
+  expect(tipText(holed)).toBe('b · q · v: 4');
+  out(full);
+  hover(holed, 25, 75);
+  expect(tipText(full)).toBe('a · p · v: 1');
+  out(holed);
+  const days = sync();
+  const line = linkedLineOf(days, FOUR);
+  const dated = linkedGrid(
+    days,
+    FOUR.map(r => ({ c: r.d, r: 'p', v: r.v })),
+  );
+  hover(line.el, 36, 50);
+  expect(tipText(dated)).toContain('v: 2');
+  out(line.el);
+  hover(dated, 62, 50);
+  expect(crossAt(line.el)).toBe(67);
+});
+
+test("mountBare's sync reads the tooltip's snap of each update: none sends no key, a new one keys at once", () => {
+  const link = sync();
+  const got = heard(link);
+  const marks = [line({ x: [0, 1, 2, 3], y: [1, 2, 3, 4], label: 'a', color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const tip = { mode: 'x' as const, title: String, value: String };
+  const el = host();
+  const c = mountBare(el, { ...frame, marks, sync: link, tooltip: tip });
+  hover(el, 50, 50);
+  c.update({ tooltip: { ...tip, snap: Math.floor } });
+  c.update({ tooltip: { ...tip, snap: Math.ceil } });
+  expect(got).toEqual([{ x: 1.5 }, { x: 1.5, key: 1 }, { x: 1.5, key: 2 }]);
+  c.destroy();
+});
+
+test('a default mount() over an unlabelled line sends no key, and one like it shows the x sent', () => {
+  const link = sync();
+  const got = heard(link);
+  const marks = [line({ x: [0, 1], y: [0, 1], color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 1] as Span, label: '' },
+    y: { domain: [0, 1] as Span, label: '' },
+  };
+  const [a, b] = [host(), host()];
+  mount(a, { ...frame, marks, sync: link });
+  mount(b, { ...frame, marks, sync: link });
+  hover(a, 40, 50);
+  expect([got, crossAt(b)]).toEqual([[{ x: 0.4 }], 40]);
+});
+
+test('a remount whose leave throws in another chart still syncs once recovered', () => {
+  const link = sync();
+  let boom = true;
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedLineOf(link, FOUR, {
+    onHover: (h: unknown) => {
+      if (!h && boom) throw new Error('boom');
+    },
+  });
+  hover(a.el, 36, 50);
+  expect(crossAt(b.el)).toBe(33);
+  expect(() => a.chart.update({ zoom: true } as never)).toThrow('boom');
+  boom = false;
+  hover(a.el, 70, 50);
+  expect(crossAt(b.el)).toBe(67);
+});
+
+test('sync with a new frame in one update is checked against that frame, for mount() and mountBare()', () => {
+  const marks = [line({ x: [0, 1, 2, 3], y: [1, 2, 3, 4], label: 'a', color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const tooltip = { mode: 'x' as const, title: String, value: String };
+  for (const open of [mount, mountBare] as const) {
+    const link = sync();
+    const sender = host();
+    mount(sender, { ...frame, marks, sync: link });
+    const el = host();
+    const c = (open as typeof mountBare)(el, { ...frame, marks, tooltip, frame: 'blank' });
+    expect(() => c.update({ frame: 'axes', sync: link })).not.toThrow();
+    hover(sender, 70, 50);
+    expect(crossAt(el)).not.toBeNull();
+    out(sender);
+    expect(() => c.update({ frame: 'blank' })).toThrow('sync does not apply, as there is no x axis');
+    hover(sender, 70, 50);
+    expect(crossAt(el)).not.toBeNull();
+    out(sender);
+  }
+});
+
+test("mountBare reads the mode of a tooltip given in use: a nearest one shows the dot of another's key", () => {
+  const link = sync();
+  const marks = [dots({ x: [1, 2, 3], y: [5, 5, 5], r: [3, 3, 3], color: RED, label: 'a' })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 4] as Span, label: '' },
+    y: { domain: [0, 10] as Span, label: '' },
+  };
+  const use = () => [tooltip({ mode: 'nearest', text: (_: string, x: number) => `at ${x}` })];
+  const [a, b] = [host(), host()];
+  mountBare(a, { ...frame, marks, sync: link, use: use() });
+  mountBare(b, { ...frame, marks, sync: link, use: use() });
+  hover(a, 75, 50);
+  expect(tipText(b)).toBe('at 3');
+});

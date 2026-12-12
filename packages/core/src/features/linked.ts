@@ -1,4 +1,5 @@
 import { isLink, named, type Link, type SyncKey, type SyncMember, type SyncMessage } from '../sync.js';
+import { lies, type Laid } from '../marks/bar.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
 import { reachOf } from './pointer.js';
@@ -16,7 +17,7 @@ export type LinkedOptions = {
    * match: the tooltip's own `snap` where it gives a row. Without it a continuous x sends only the pointer's x, which
    * the charts with a continuous x show and those with categories do not.
    */
-  snap?: (x: number) => number;
+  snap?: (x: number) => number | undefined;
 };
 
 type Row = NonNullable<ReturnType<NonNullable<Internals['keyed']>>>;
@@ -26,14 +27,26 @@ type Index = {
   axis: unknown;
   by: Link['by'];
   rows: Map<SyncKey, Set<number>>;
-  /** In mode 'nearest', each row at each x, as chart.row() numbers it, in the order of the marks. */
-  at: Map<number, [Mark, number][]>;
+  /**
+   * In mode 'nearest', each row at each x, as chart.row() numbers it, in the order of the marks; with a step, the first
+   * of a heatmap's column, whose cells follow at that step.
+   */
+  at: Map<number, [Mark, number, number?][]>;
   band?: Band;
 };
 
 const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (axis as Band) : undefined);
-/** The x of each row of a mark that has rows: its `rows`, else its one x, else its first x as long as its rows. */
-const rowXs = (k: Mark) => {
+const lying = (k: Mark) => k.type === 'bar' && lies(k.options as Laid);
+/**
+ * The place of each row of a mark that has rows: its `rows`, else its one x, else its first x as long as its rows; on y,
+ * the category of each bar lying down, and none for another mark.
+ */
+const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
+  if (onY) {
+    if (!lying(k)) return [];
+    const [a, b] = k.channels.y;
+    return Float64Array.from(a!, (v, i) => Math.round((v + b![i]!) / 2));
+  }
   const xs = xsOf(k);
   const first = k.channels.x[0];
   return xs.length || !first || first.length !== k.points ? xs : first;
@@ -77,12 +90,19 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const by = (k: SyncKey | undefined) => (typeof k === 'number' && to.by ? to.by(k) : k);
     const usable = (k: SyncKey | undefined) => (typeof k === 'number' ? Number.isFinite(k) : k !== undefined);
     const leave = to.join(member);
+    // In mode 'nearest' bars lying down are keyed on the band up y that holds their categories, else rows are on x.
+    const keyed = () => {
+      const laid = mode === 'nearest' && chart.listed().some(lying) && chart.laid();
+      const y = laid && bandOf(laid.axes.find(a => a[0] === 'y')?.[1]);
+      return y ? { axis: y, onY: true } : { axis: xAxisOf(chart), onY: false };
+    };
     // Built on the first key heard, and again once the marks or the categories change.
-    const rows = (axis: object): Index => {
+    const rows = (axis: object, onY: boolean): Index => {
       const marks = chart.marks();
       if (index?.marks === marks && index.axis === axis && index.by === to.by) return index;
       const found = new Map<SyncKey, Set<number>>();
-      const at = new Map<number, [Mark, number][]>();
+      const at = new Map<number, [Mark, number, number?][]>();
+      const put = (x: number, row: [Mark, number, number?]) => (at.get(x) ?? at.set(x, []).get(x)!).push(row);
       const add = (k: SyncKey | undefined, x: number) => {
         const key = by(k);
         if (!usable(key)) return;
@@ -92,13 +112,23 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       if (band) band.categories.forEach((c, i) => add(band.keys?.[i] ?? c, i));
       for (const k of marks) {
         if (!k.points) continue;
-        const xs = rowXs(k);
+        // A heatmap's cells repeat its columns, which are looked up from their places, not cell by cell.
+        if (k.type === 'heatmap' && !onY) {
+          const places = k.places?.[0] ?? [];
+          for (let c = 0; c < places.length; c++) {
+            const x = places[c]!;
+            if (!band) add(chart.real('x', x), x);
+            if (mode === 'nearest') put(x, [k, c, places.length]);
+          }
+          continue;
+        }
+        const xs = rowXs(k, onY);
         // In data order, so a key heard with no x finds its first row, though rows.x is sorted.
         for (let row = 0; row < k.points; row++) {
           const x = xs[inOrder(k, row)];
           if (x === undefined) continue;
           if (!band) add(chart.real('x', x), x);
-          if (mode === 'nearest') (at.get(x) ?? at.set(x, []).get(x)!).push([k, row]);
+          if (mode === 'nearest') put(x, [k, row]);
         }
       }
       return (index = { marks, axis, by: to.by, rows: found, at, ...(band && { band }) });
@@ -129,20 +159,23 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
           if (found) return found;
           if (band) continue;
         }
-        for (const [m, i] of at.get(x) ?? []) {
-          const found = m === k && drawn(k, i);
-          if (found) return found;
+        for (const [m, i, step = k.points] of at.get(x) ?? []) {
+          for (let row = i; m === k && row < k.points; row += step) {
+            const found = drawn(k, row);
+            if (found) return found;
+          }
         }
       }
       return null;
     };
     const slot: NonNullable<Internals['linked']> = {
       at() {
-        const axis = heard && xAxisOf(chart);
-        if (!heard || !axis) return null;
+        if (!heard) return null;
+        const { axis, onY } = keyed();
+        if (!axis) return null;
         if (heard.key === undefined)
           return bandOf(axis) || heard.x === undefined ? null : (chart.pointer({ x: heard.x })?.x ?? null);
-        const found = rows(axis);
+        const found = rows(axis, onY);
         const x = matched(heard as SyncMessage & { key: SyncKey }, found);
         if (x === undefined) return null;
         return mode === 'nearest' ? rowAt(x, found) : (chart.pointer({ x: chart.real('x', x) })?.x ?? null);
@@ -153,15 +186,16 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     // What this chart shows at x in the marks' space, a row's own where `row` is set. A band's index never leaves it.
     const show = (x: number, row: boolean, from: Source) => {
       if (from !== 'own' && from !== 'keys') return void (wanted = null);
-      const at = snap ? snap(x) : x;
-      const band = bandOf(xAxisOf(chart));
+      const near = snap?.(x);
+      const at = near ?? x;
+      const band = bandOf(keyed().axis);
       if (band) {
         const i = Math.round(at);
         const key = by(band.keys?.[i] ?? band.categories[i]);
         wanted = usable(key) ? { key: key! } : null;
         return;
       }
-      const key = row || snap ? by(chart.real('x', at)) : undefined;
+      const key = row || near !== undefined ? by(chart.real('x', at)) : undefined;
       wanted = { x: chart.real('x', x), ...(usable(key) && { key: key! }) };
     };
     const hide = () => {
@@ -189,7 +223,13 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
             pins: false,
             // A row's own x, a dodged bar's category, not its drawn centre.
             show: ({ hit }, _, from) =>
-              show((hit.mark.rows && xsOf(hit.mark)[inOrder(hit.mark, hit.row!)]) ?? hit.x, true, from),
+              show(
+                keyed().onY
+                  ? hit.y
+                  : ((hit.mark.rows && xsOf(hit.mark)[inOrder(hit.mark, hit.row!)]) ?? hit.x),
+                true,
+                from,
+              ),
             hide,
             done,
           }
@@ -231,8 +271,8 @@ export function relayed() {
       member = m;
       join();
       return () => {
-        part();
         member = undefined;
+        part();
       };
     },
     send: (from, message) => target?.send(from, message),

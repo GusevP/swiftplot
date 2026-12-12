@@ -702,21 +702,26 @@ const named = () =>
   (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')];
 
 test.each(Object.entries(REACH_KINDS))(
-  '%s takes sync as a prop, changed to an equal object and removed, where it has an x axis, and not where not',
+  '%s takes sync as a prop, changed to an equal object and removed, where it has an x axis, and sends it to @error where not',
   async (name, props) => {
     const C = (components as unknown as Record<string, Component>)[name]!;
     const onError = vi.fn();
     const key = `vue kinds: ${name}`;
     const sync = ref<unknown>(key);
+    const refused = AXISLESS.includes(name);
     mount(C, () => ({ width: 100, height: 100, animate: false, ...props, onError, sync: sync.value }));
-    expect(named()?.has(key) ?? false).toBe(!AXISLESS.includes(name));
+    expect(named()?.has(key) ?? false).toBe(!refused);
     sync.value = { key };
     await settle();
-    expect(named()?.has(key) ?? false).toBe(!AXISLESS.includes(name));
+    expect(named()?.has(key) ?? false).toBe(!refused);
     sync.value = undefined;
     await settle();
     expect(named()?.has(key) ?? false).toBe(false);
-    expect(onError).not.toHaveBeenCalled();
+    const said = onError.mock.calls.map(([e]) => (e as Error).message);
+    if (refused) {
+      expect(said.length).toBeGreaterThan(0);
+      expect(new Set(said)).toEqual(new Set([`${nameOf(name)}: sync does not apply, as there is no x axis`]));
+    } else expect(said).toEqual([]);
   },
 );
 

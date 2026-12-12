@@ -116,8 +116,10 @@ type Added = {
   options?: Partial<Options>;
   tip?: Grouped;
   said?: Grouped;
-  /** The text whose mode and `snap` `sync` reads, whether or not a tooltip shows it. */
+  /** The text whose mode `sync` reads, whether or not a tooltip shows it. */
   text?: Grouped;
+  /** The x of the row nearest an x, NaN with none: the key `sync` sends in mode 'x'. */
+  rowKey?: (x: number) => number;
   features: unknown;
   /** The mode a tooltip with no text of the app's own has over these marks, whether or not it shows one. */
   mode?: Grouped['mode'];
@@ -160,7 +162,7 @@ function open(
       return {
         options: { ...(rest as Built['options']), ...added.options, theme: context.theme },
         text: added.text,
-        rowKey: added.text?.mode === 'x' ? added.text.snap : undefined,
+        rowKey: added.rowKey,
         features: [
           added.tip?.mode,
           added.said?.mode,
@@ -184,13 +186,19 @@ function open(
   );
 }
 
+const listedIn = (use: Options['use']) => use?.map(tipOf).find(t => t);
+const snapOf = (t: Grouped | undefined) => (t?.mode === 'x' ? t.snap : undefined);
+
 /** `mount()` with no defaults: only what is given is on. */
-export const mountBare: Mount<BarePlotOptions> = (el, options) =>
-  open('mountBare', el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => {
+export const mountBare: Mount<BarePlotOptions> = (el, options) => {
+  const listed = listedIn(options.use);
+  return open('mountBare', el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => {
     const tip = tipped && grouping(tipped);
+    const text = listed ? grouping(listed) : tip;
     return {
       ...('dim' in props && { options: { dim: props.dim as number | undefined } }),
-      ...(tip && { tip, text: tip }),
+      ...(tip && { tip }),
+      ...(text && { text, rowKey: snapOf(text) }),
       ...(spoken && { said: grouping(spoken) }),
       features: false,
       install: (tip, said) => [
@@ -199,12 +207,13 @@ export const mountBare: Mount<BarePlotOptions> = (el, options) =>
       ],
     };
   });
+};
 
 const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object' && v ? v : undefined);
 
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
 export const mount: Mount<PlotOptions> = (el, options) => {
-  const listed = options.use?.map(tipOf).find(t => t);
+  const listed = listedIn(options.use);
   const animated = options.use?.some(u => kindsOf(u).includes('animate'));
   let chart: Internals | undefined;
   const reached: Feature = c => {
@@ -236,6 +245,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       ...((f.focus || f.tooltip || f.crosshair) && { tip }),
       ...(f.a11y && { said }),
       text: tip,
+      rowKey: given ? snapOf(tip) : own.rowKey,
       features: f,
       mode: own.mode,
       first: () => (f.animate && !animated ? [animate(f.animate)] : []),

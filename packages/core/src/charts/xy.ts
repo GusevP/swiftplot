@@ -683,6 +683,7 @@ export function xy(
     const { label } = named;
     const categories = bars?.categories ?? ax.categories ?? [];
     const banded = !lying && (!!bars || ax.kind === 'text');
+    const keys = bars && ax.kind !== 'text' && { keys: bars.slots };
     if (banded && p.follow !== undefined) throw new Error(`${name}: follow does not apply to a text x`);
     if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     else if (banded || ax.kind === 'time')
@@ -690,7 +691,7 @@ export function xy(
     const x: Axis = lying
       ? linear(xa, ay.label, ay.titled)
       : banded
-        ? band({ ...named, categories, ...(bars && ax.kind !== 'text' && { keys: bars.slots }) })
+        ? band({ ...named, categories, ...keys })
         : ax.kind === 'time'
           ? dates(xa, ax.label, zone)
           : linear(xa, ax.label);
@@ -724,7 +725,7 @@ export function xy(
     const down =
       lying || (scatter && s.length) ? topDown(name, lying || !!ay.categories, ya.reverse) : undefined;
     const y: typeof numeric = lying
-      ? band({ ...named, categories, reverse: down })
+      ? band({ ...named, categories, reverse: down, ...keys })
       : ay.categories
         ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories, reverse: down })
         : numeric;
