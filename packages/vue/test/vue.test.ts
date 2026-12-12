@@ -412,6 +412,50 @@ test('focused reaches the chart as a LineChart prop and a Plot option, and null 
   expect(shot(plot('a'))).not.toBe(shot(plot()));
 });
 
+test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and an onHover that pins an arm keeps it lit until pin is left out', async () => {
+  const data = Array.from({ length: 11 }, (_, x) => ({ x, a: 1, b: 2, c: 3 }));
+  const props = {
+    data,
+    y: ['a', 'b', 'c'],
+    width: 300,
+    height: 200,
+    animate: false,
+    crosshair: false,
+    legend: false,
+    yAxis: { domain: [0, 4] },
+  };
+  const shot = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
+  const lineShot = (focused?: unknown) => shot(mount(LineChart, () => ({ ...props, focused })).el);
+  expect(lineShot(['a'])).toBe(lineShot('a'));
+  expect(lineShot({ ids: ['a', 'b'] })).not.toBe(lineShot());
+  const marks = [
+    line({ x: [0, 1], y: [0, 1], color: '#ff0000', width: 4, label: 'a' }),
+    line({ x: [0, 1], y: [1, 0], color: '#0000ff', width: 4, label: 'b' }),
+  ];
+  for (const [, Door] of DOORS) {
+    const plot = (focused?: unknown) =>
+      shot(mount(Door, () => ({ width: 100, height: 100, dim: 0.3, marks, focused })).el);
+    expect(plot(['a'])).toBe(plot('a'));
+    expect(plot({ ids: ['a'], pin: true })).not.toBe(plot());
+  }
+
+  let layout: Layout | undefined;
+  const arm = ref<string[]>();
+  const pin = ref(true);
+  const r = mount(LineChart, () => ({
+    ...props,
+    onLayout: (l: Layout) => (layout = l),
+    onHover: (hovered: Hover | null) => hovered && (arm.value = ['a', 'b']),
+    focused: arm.value && (pin.value ? { ids: arm.value, pin: true } : { ids: arm.value }),
+  }));
+  await point(r.el, layout!.xPx!(5), layout!.yPx!(1));
+  await nextTick();
+  expect(shot(r.el)).toBe(lineShot({ ids: ['a', 'b'], pin: true }));
+  pin.value = false;
+  await nextTick();
+  expect(shot(r.el)).toBe(lineShot('a'));
+});
+
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(

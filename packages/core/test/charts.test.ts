@@ -15099,6 +15099,8 @@ test.each(
   (_, draw, given) => {
     const props = { ...given, ...KEPT };
     expect(() => draw(host(), { ...props, focused: 'a' })).toThrow(FOCUS_THROWS);
+    for (const focused of [['a'], [], { ids: ['a'], pin: true }, 1])
+      expect(() => draw(host(), { ...props, focused })).toThrow(FOCUS_THROWS);
     expect(() => (draw as unknown as { spec(p: object): unknown }).spec({ ...given, focused: 'a' })).toThrow(
       FOCUS_THROWS,
     );
@@ -15106,8 +15108,176 @@ test.each(
     const c = draw(el, { ...props, focused: null });
     const before = el.querySelector('canvas')!.toDataURL();
     expect(() => c.update({ focused: 'a' })).toThrow(FOCUS_THROWS);
+    expect(() => c.update({ focused: ['a'] })).toThrow(FOCUS_THROWS);
     expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
     expect(() => c.update({ focused: null, colors: [RED, BLUE] })).not.toThrow();
+  },
+);
+
+const SHAPE_THROWS = 'focused takes an id, a list of ids or { ids, pin }';
+const WRONG_FOCUS = [
+  1,
+  0,
+  true,
+  {},
+  { ids: 'a' },
+  { ids: [1] },
+  [1],
+  ['a', null],
+  { ids: ['a'], pin: 'yes' },
+];
+const shotIn = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
+
+test.each(FOCUS_KINDS)(
+  '%s lights a list as one id, dims every series for a list that names none, and keeps its chart across a string, a list and null',
+  (_, draw, props) => {
+    const shotOf = (focused: unknown) => {
+      const el = host();
+      draw(el, { ...props, focused });
+      return shotIn(el);
+    };
+    const [plain, a, b] = [shotOf(undefined), shotOf('a'), shotOf('b')];
+    expect(shotOf(['a'])).toBe(a);
+    expect(shotOf({ ids: ['a'] })).toBe(a);
+    expect(shotOf({ ids: ['a'], pin: true })).toBe(a);
+    const none = shotOf([]);
+    expect(none).not.toBe(plain);
+    expect(shotOf(['nobody'])).toBe(none);
+    expect(shotOf('nobody')).toBe(plain);
+
+    const el = host();
+    const c = draw(el, props);
+    const [chart, canvas] = [c.chart, el.querySelector('canvas')];
+    c.update({ focused: 'a' });
+    expect(shotIn(el)).toBe(a);
+    c.update({ focused: ['b'] });
+    expect(shotIn(el)).toBe(b);
+    const spy = vi.spyOn(c.chart, 'update');
+    c.update({ focused: ['b'] });
+    c.update({ focused: { ids: ['b'] } });
+    expect(spy).not.toHaveBeenCalled();
+    expect(shotIn(el)).toBe(b);
+    spy.mockRestore();
+    c.update({ focused: 'a' });
+    expect(shotIn(el)).toBe(a);
+    c.update({ focused: [] });
+    expect(shotIn(el)).toBe(none);
+    c.update({ focused: undefined });
+    expect(shotIn(el)).toBe(none);
+    c.update({ focused: null });
+    expect(shotIn(el)).toBe(plain);
+    expect(c.chart).toBe(chart);
+    expect(el.querySelector('canvas')).toBe(canvas);
+  },
+);
+
+test.each([
+  ...FOCUS_KINDS,
+  ['mountBare', mountBare as never, FOCUS_KINDS.at(-1)![2]] as (typeof FOCUS_KINDS)[number],
+])(
+  '%s throws on a focused of another shape, made and updated, and keeps the list it lights',
+  (_, draw, props) => {
+    for (const wrong of WRONG_FOCUS)
+      expect(() => draw(host(), { ...props, focused: wrong })).toThrow(SHAPE_THROWS);
+    const el = host();
+    const c = draw(el, { ...props, focused: ['a'] });
+    const lit = shotIn(el);
+    for (const wrong of WRONG_FOCUS) expect(() => c.update({ focused: wrong })).toThrow(SHAPE_THROWS);
+    expect(shotIn(el)).toBe(lit);
+  },
+);
+
+test('spec() throws on a focused of another shape, and gives a list to plot() as a focusing() feature', () => {
+  for (const wrong of WRONG_FOCUS)
+    expect(() => lineChart.spec({ data: AB, x: 'x', y: ['a', 'b'], focused: wrong as never })).toThrow(
+      SHAPE_THROWS,
+    );
+  const spec = (focused: LineChartProps<typeof AB>['focused']) =>
+    lineChart.spec({ data: AB, x: 'x', y: ['a', 'b'], ...KEPT, dim: 0.3, focused });
+  expect(spec(['a']).focused).toBe(null);
+  const shot = (o: Options) => {
+    const el = host();
+    plot(el, o);
+    return shotIn(el);
+  };
+  expect(shot(spec(['a']))).toBe(shot(spec('a')));
+  expect(shot(spec({ ids: ['a'], pin: true }))).toBe(shot(spec('a')));
+});
+
+test('an update without focused, and a failed update, keep the list the chart lit before it', () => {
+  const el = host();
+  const c = lineChart(el, { data: AB, x: 'x', y: ['a', 'b'], ...KEPT, focused: ['a'] });
+  const lit = shotIn(el);
+  c.update({ focused: undefined });
+  expect(shotIn(el)).toBe(lit);
+  expect(() => c.update({ focused: ['b'], grid: 'z' as never })).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+  expect(shotIn(el)).toBe(lit);
+  expect(() => c.update({ focused: ['b'], legend: true, grid: 'z' as never })).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+  expect(shotIn(el)).toBe(lit);
+});
+
+test('mount() leaves the legend and the pointer to share the focus as on 0.14 until a list comes', () => {
+  let chart: Internals | undefined;
+  const [, , props] = FOCUS_KINDS.at(-1)!;
+  const c = mount(host(), {
+    ...(props as PlotOptions),
+    use: [i => ((chart = i), { destroy() {} })],
+    focused: 'a',
+  });
+  expect(chart!.focusBy).toBeUndefined();
+  c.update({ focused: ['a'] });
+  expect(chart!.focusBy).toBeDefined();
+});
+
+test.each([
+  ['lineChart', lineChart as never],
+  ['mount', mount as never],
+] as [string, (el: HTMLElement, p: object) => PublicChart<object>][])(
+  "%s: an onHover that pins an arm's series while the pointer is on one keeps both lit, and leaving pin out gives the pointer its own again",
+  (name, draw) => {
+    const rows = Array.from({ length: 11 }, (_, x) => ({ x, a: 1, b: 2, c: 3 }));
+    const props =
+      name === 'mount'
+        ? {
+            ...KEPT,
+            dim: 0.3,
+            crosshair: false,
+            y: { domain: [0, 4], label: '' },
+            x: { domain: [0, 10], label: '' },
+            marks: (['a', 'b', 'c'] as const).map((k, i) =>
+              line({
+                x: rows.map(r => r.x),
+                y: rows.map(r => r[k]),
+                label: k,
+                color: [RED, BLUE, GREEN][i]!,
+              }),
+            ),
+          }
+        : { ...KEPT, data: rows, x: 'x', y: ['a', 'b', 'c'], crosshair: false, yAxis: { domain: [0, 4] } };
+    const shotOf = (focused: unknown) => {
+      const el = host();
+      draw(el, { ...props, focused });
+      return shotIn(el);
+    };
+    const el = host();
+    let pinned = true;
+    let layout: Layout | undefined;
+    const c = draw(el, {
+      ...props,
+      onLayout: (l: Layout) => (layout = l),
+      onHover: (h: Hover | null) =>
+        h && c.update({ focused: pinned ? { ids: ['a', 'b'], pin: true } : { ids: ['a', 'b'] } }),
+    });
+    hover(el, layout!.xPx!(5), layout!.yPx!(1));
+    expect(shotIn(el)).toBe(shotOf({ ids: ['a', 'b'], pin: true }));
+    pinned = false;
+    c.update({ focused: { ids: ['a', 'b'] } });
+    expect(shotIn(el)).toBe(shotOf('a'));
+    expect(shotIn(el)).not.toBe(shotOf(['a', 'b']));
   },
 );
 

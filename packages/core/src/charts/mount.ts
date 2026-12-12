@@ -13,8 +13,8 @@ import { create, PASSED, type Built, type Context, type EasyChart } from './cont
 import type { Base } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
-export type BarePlotOptions = Omit<Options, 'theme'> &
-  Pick<Base, 'theme' | 'reach'> & {
+export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
+  Pick<Base, 'theme' | 'reach' | 'focused'> & {
     /**
      * A tooltip at the pointer, the focus of what it names and, in mode `'x'`, the crosshair, as `use: [hover(tip)]`
      * gives, reading this text. A new tip of the same mode is read from then on and keeps the chart. A `tooltip()`,

@@ -283,6 +283,51 @@ test('focused reaches the chart as a LineChart prop and a Plot option, and null 
   expect(shot(mount(plot('a')).el)).not.toBe(shot(mount(plot()).el));
 });
 
+test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and an onHover that pins an arm keeps it lit until a rerender leaves pin out', () => {
+  const data = Array.from({ length: 11 }, (_, x) => ({ x, a: 1, b: 2, c: 3 }));
+  const props = {
+    data,
+    y: ['a', 'b', 'c'] as const,
+    width: 300,
+    height: 200,
+    animate: false,
+    crosshair: false,
+    legend: false,
+    yAxis: { domain: [0, 4] as [number, number] },
+  };
+  const shot = (el: HTMLElement) => canvasOf(el).toDataURL();
+  const lineShot = (focused?: PlotProps['focused']) =>
+    shot(mount(h(LineChart<typeof data>, { ...props, focused })).el);
+  expect(lineShot(['a'])).toBe(lineShot('a'));
+  expect(lineShot({ ids: ['a', 'b'] })).not.toBe(lineShot());
+  const marks = [
+    line({ x: [0, 1], y: [0, 1], color: '#ff0000', width: 4, label: 'a' }),
+    line({ x: [0, 1], y: [1, 0], color: '#0000ff', width: 4, label: 'b' }),
+  ];
+  for (const [, Door] of DOORS) {
+    const plot = (focused?: PlotProps['focused']) =>
+      shot(mount(h(Door, { width: 100, height: 100, dim: 0.3, marks, focused })).el);
+    expect(plot(['a'])).toBe(plot('a'));
+    expect(plot({ ids: ['a'], pin: true })).not.toBe(plot());
+  }
+
+  let layout: Layout | undefined;
+  const Arm = ({ pin }: { pin: boolean }) => {
+    const [arm, setArm] = useState<string[]>();
+    return h(LineChart<typeof data>, {
+      ...props,
+      onLayout: l => (layout = l),
+      onHover: hovered => hovered && setArm(['a', 'b']),
+      focused: arm && (pin ? { ids: arm, pin: true } : { ids: arm }),
+    });
+  };
+  const r = mount(h(Arm, { pin: true }));
+  point(r.el, layout!.xPx!(5), layout!.yPx!(1));
+  expect(shot(r.el)).toBe(lineShot({ ids: ['a', 'b'], pin: true }));
+  r.rerender(h(Arm, { pin: false }));
+  expect(shot(r.el)).toBe(lineShot('a'));
+});
+
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(

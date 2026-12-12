@@ -2,6 +2,7 @@ import { plot } from '../chart.js';
 import { equal } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
 import { reaching } from '../features/pointer.js';
+import { focusing } from '../features/focusing.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
@@ -76,9 +77,24 @@ export type EasyChart<P> = {
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
+type Lit = { ids: string[]; pin: boolean };
+/** `focused` as the core takes it, a string or null, and the set focusing() lights for a list or `{ ids, pin }`. */
+export const focusOf = (name: string, f: unknown): { core?: string | null; set?: Lit } => {
+  if (f == null || typeof f === 'string') return { core: f as string | null | undefined };
+  const listed = Array.isArray(f);
+  const { ids, pin } = (listed ? { ids: f } : f) as { ids?: unknown; pin?: unknown };
+  if (
+    !Array.isArray(ids) ||
+    ids.some(id => typeof id !== 'string') ||
+    (pin !== undefined && typeof pin !== 'boolean')
+  )
+    throw new TypeError(`${name}: focused takes an id, a list of ids or { ids, pin }`);
+  return { core: null, set: { ids: [...ids], pin: !!pin } };
+};
 /** Checked at every build and update, as `focused` and `reach` alone rebuild nothing. */
 export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach'>, b: Built) => {
   if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
+  focusOf(name, p.focused);
   reachIn(name, p.reach);
 };
 export const PASSED = new Set<string>([
@@ -160,6 +176,23 @@ export function create<P extends ControllerProps>(
   const clicking = clicks(() => props.onClick && onClick);
   const pointing = pointers(() => props.onPointerChange);
   const reached = reaching(() => props.reach ?? undefined);
+  // Installed on a chart only once a list comes, as focusing() changes how the legend and the pointer share the focus.
+  const lit = focusing();
+  let given: Lit | undefined;
+  let on: Internals | undefined;
+  let lighting: ReturnType<Feature> | undefined;
+  const lights: Feature = c => {
+    on = c;
+    lighting = given && lit(c);
+    return { destroy: () => void (lighting?.destroy(), (lighting = on = undefined)) };
+  };
+  /** The set to light for these props: a `focused` left out keeps the last, as the core keeps its string. */
+  const setOf = (p: P) => (p.focused === undefined ? given : focusOf(name, p.focused).set);
+  const lightUp = (set: Lit | undefined) => {
+    given = set;
+    if (set && on && !lighting) lighting = lit(on);
+    lit.set(set?.ids ?? null, { pin: set?.pin });
+  };
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
   let click: ReturnType<typeof clicking>;
@@ -237,6 +270,7 @@ export function create<P extends ControllerProps>(
       onHiddenChange: p.onHiddenChange,
     };
     for (const k of STATE) if (p[k] !== undefined) w[k] = p[k];
+    if (p.focused !== undefined) w.focused = focusOf(name, p.focused).core;
     return w;
   };
 
@@ -266,7 +300,8 @@ export function create<P extends ControllerProps>(
     zone = zoneOf(built);
     refuse(name, props, built);
     sent = wanted(props, built);
-    chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
+    lightUp(setOf(props));
+    chart = plot(el, { ...(sent as Options), use: [...built.use(), keep, lights] });
   } catch (e) {
     themed.dispose();
     throw e;
@@ -306,6 +341,7 @@ export function create<P extends ControllerProps>(
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
     refuse(name, next, built);
+    const was = given;
     // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit,
     // onHover going forgets its last hover, and onClick coming or going sets the cursor.
     const asked = !props.onLayout && !!next.onLayout;
@@ -351,7 +387,12 @@ export function create<P extends ControllerProps>(
       pending = hovered ? { hover: null } : {};
       held = hidden;
       try {
-        chart = plot(el, { ...sent, ...carried(props, windowed), use: [...built.use(), keep] } as Options);
+        lightUp(was);
+        chart = plot(el, {
+          ...sent,
+          ...carried(props, windowed),
+          use: [...built.use(), keep, lights],
+        } as Options);
         live = true;
       } catch {}
       throw e;
@@ -387,7 +428,8 @@ export function create<P extends ControllerProps>(
     if (uses) {
       try {
         drop();
-        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep] } as Options);
+        lightUp(setOf(next));
+        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep, lights] } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -416,6 +458,7 @@ export function create<P extends ControllerProps>(
     const reread = !equal(b.texts, built.texts);
     try {
       b.adopt?.();
+      lightUp(setOf(next));
       if (Object.keys(partial).length) chart.update(partial);
       if (reread) internals!.sync();
     } catch (e) {

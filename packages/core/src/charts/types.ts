@@ -239,10 +239,13 @@ export type Base = {
   onHiddenChange?: Options['onHiddenChange'];
   /**
    * The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend
-   * focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel,
-   * radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.
+   * focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no
+   * series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over
+   * what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused`
+   * does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot,
+   * candlestick).
    */
-  focused?: string | null;
+  focused?: string | readonly string[] | { ids: readonly string[]; pin?: boolean } | null;
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
   selected?: Options['selected'];
   /** Called for a click on the plot with what is within `reach` of it (20 px by default) or a dot it is inside, or null, and the values there. */

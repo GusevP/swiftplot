@@ -390,8 +390,12 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'onHover'
       | 'onPointerChange'
       | 'reach'
+      | 'focused'
     >
-  >().toEqualTypeOf<Omit<Options, 'theme' | 'dim'>>();
+  >().toEqualTypeOf<Omit<Options, 'theme' | 'dim' | 'focused'>>();
+  expectTypeOf<PlotProps['focused']>().toEqualTypeOf<
+    string | readonly string[] | { ids: readonly string[]; pin?: boolean } | null | undefined
+  >();
   expectTypeOf<PlotProps['onLayout']>().toEqualTypeOf<((layout: Layout) => void) | undefined>();
   expectTypeOf<PlotProps['onHover']>().toEqualTypeOf<((hover: Hover | null) => void) | undefined>();
   expectTypeOf<PlotProps['onPointerChange']>().toEqualTypeOf<

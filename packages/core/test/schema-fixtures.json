@@ -988,6 +988,23 @@
       }
     },
     {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": ["a", "b"]
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "focused": {
+          "ids": [],
+          "pin": true
+        }
+      }
+    },
+    {
       "chart": "scatter",
       "props": {
         "data": [[0, 1]],
@@ -1697,6 +1714,32 @@
       "props": {
         "data": [1, 2],
         "focused": 1
+      }
+    },
+    "focused as a list of numbers": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": [1]
+      }
+    },
+    "focused without ids": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": {
+          "pin": true
+        }
+      }
+    },
+    "focused with a pin that is not a boolean": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": {
+          "ids": ["a"],
+          "pin": "yes"
+        }
       }
     },
     "dashes on an area": {

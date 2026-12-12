@@ -355,6 +355,42 @@ test('focused in a JSON spec draws what the chart function draws with it, one wi
   expect(drawn(el)).toBe(reference(pieChart as never, { data: [1, 2], animate: false }));
 });
 
+test('focused as a list or { ids, pin } in a spec lights those series on the same canvas, a spec without it lets go, and an onHover that sets the spec again pins an arm', () => {
+  const el = element();
+  el.setAttribute('spec', JSON.stringify(line({ focused: ['a'] })));
+  const canvas = canvasOf(el);
+  expect(drawn(el)).toBe(reference(lineChart, line({ focused: 'a' }).props));
+  el.spec = line({ focused: { ids: [], pin: true } });
+  expect(drawn(el)).toBe(reference(lineChart, line({ focused: [] }).props));
+  expect(drawn(el)).not.toBe(reference(lineChart, base));
+  el.spec = line();
+  expect(canvasOf(el)).toBe(canvas);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+
+  const three = {
+    ...base,
+    data: rows.map(r => ({ ...r, c: r.a + r.b })),
+    y: ['a', 'b', 'c'],
+    crosshair: false,
+    legend: false,
+  };
+  let layout: Layout | undefined;
+  let pin = true;
+  const onLayout = (l: Layout) => (layout = l);
+  const onHover = (h: unknown) =>
+    h && (el.spec = arm(pin ? { ids: ['a', 'b'], pin: true } : { ids: ['a', 'b'] }));
+  const arm = (focused?: unknown): Spec => ({
+    chart: 'line',
+    props: { ...three, focused, onLayout, onHover },
+  });
+  el.spec = arm();
+  sendUnder(el, 'pointermove', layout!.xPx!(1), layout!.yPx!(3));
+  expect(drawn(el)).toBe(reference(lineChart, { ...three, focused: { ids: ['a', 'b'], pin: true } }));
+  pin = false;
+  el.spec = arm({ ids: ['a', 'b'] });
+  expect(drawn(el)).toBe(reference(lineChart, { ...three, focused: 'a' }));
+});
+
 test('bad JSON, a spec that is not { chart, props } and props the chart throws on keep the last good chart and fire swift-plot-error', () => {
   const el = element();
   const errors = errorsOf(el);

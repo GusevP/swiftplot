@@ -95,7 +95,7 @@ Every chart takes:
 | `empty` | `string` | text in the middle of the frame while there is no data to draw |
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
-| `focused` | `string \| null` | the series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; `null` for none. Line, area, bar, scatter, combo and radar only; the charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick) throw |
+| `focused` | `string \| string[] \| { ids, pin? } \| null` | the series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; `null` for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Line, area, bar, scatter, combo and radar only; the charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick) throw |
 | `selected` | `{ id: string, rows: number[] }[] \| null` | rows picked out |
 | `onClick` | `(hit, at) => void` | `hit` is `{ x, y, distance, value?, row?, source?, color?, mark }` or `null`; `row` is the row's place in its mark, which `selected` takes, and `source` the index in `data` (for columns, into the columns) of the one row that was hit, `undefined` where what was hit stands for no single row, such as a histogram bin or a stack's total |
 | `pointer`, `onPointerChange` | `{ x, y? } \| null` | show a tooltip from code; link two charts |
@@ -460,6 +460,7 @@ the fields with their kinds and says which prop to pass.
 | treemap, sunburst | `<name> does not apply, as data is a tree` | a field prop | leave the prop out |
 | charts without axes | `<name> does not apply, as there are no axes` | `xAxis`, `yAxis`, `zoom` or `follow` | leave the prop out |
 | pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick | `focused does not apply, as its ids are the parts of one mark` | `focused` on a chart of a single mark: pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot or candlestick | leave `focused` out |
+| line, area, bar, scatter, combo, radar | `focused takes an id, a list of ids or { ids, pin }` | a `focused` of another shape, such as a number, a list holding something other than strings, an object without a list `ids`, or a `pin` that is not a boolean, at build or in `update()`; on `mount()` and `<Plot>` too | pass an id, a list of ids or `{ ids, pin: true }` |
 | heatmap | `zoom does not apply to a grid of cells` | `zoom` | leave `zoom` out |
 | line, area, combo, candlestick | `follow does not apply to a text x` | `follow` with an x of text, whose categories have no newest value to keep in view | pass dates or numbers as `x`, or leave `follow` out |
 | bar, histogram, box plot, heatmap | `follow does not apply to` | `follow` on bars, bins, boxes or a grid of cells, which have no newest x to keep in view | leave `follow` out |

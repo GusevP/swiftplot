@@ -1073,6 +1073,30 @@ test('a chart with focusing() beside hoverFocus and the legend mounts, takes a s
   expect(errored).toEqual([]);
 });
 
+test('an easy chart and mount() take focused as a list, { ids, pin } and null beside the pointer, and draw nothing', () => {
+  const errored = errors();
+  const charts = [
+    lineChart(host(), { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'], focused: ['a'] }),
+    mount(host(), {
+      ...SIZE,
+      dim: 0.3,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [
+        line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a' }),
+        line({ x: [0, 1], y: [1, 0], color: 'blue', label: 'b' }),
+      ],
+      focused: { ids: ['a'], pin: true },
+    }),
+  ];
+  for (const c of charts) {
+    for (const focused of [{ ids: [], pin: true }, 'b', ['b'], null]) c.update({ focused });
+    c.update({ pointer: { x: 0.5, y: 0.5 }, focused: ['a'] });
+    c.destroy();
+  }
+  expect(errored).toEqual([]);
+});
+
 test('a local-time chart with a locale writes its ticks and titles in the zone it is made in, after one made in another zone', () => {
   const was = process.env.TZ;
   const t = Date.UTC(2026, 0, 2, 0, 0);

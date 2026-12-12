@@ -207,6 +207,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   '<name> does not apply, as data is a tree': () => ({ value: 'v' }),
   '<name> does not apply, as there are no axes': () => ({ zoom: true }),
   'focused does not apply, as its ids are the parts of one mark': () => ({ focused: 'a' }),
+  'focused takes an id, a list of ids or { ids, pin }': () => ({ focused: { ids: 'a' } }),
   'zoom does not apply to a grid of cells': () => ({ zoom: true }),
   'zoom does not apply to boxes': () => ({ zoom: true }),
   'follow does not apply to': () => ({ follow: true }),

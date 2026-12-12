@@ -829,13 +829,35 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused` does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick).",
           "anyOf": [
             {
               "type": "null"
             },
             {
               "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pin": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["ids"],
+              "additionalProperties": false
             }
           ]
         },
@@ -2485,13 +2507,35 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused` does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick).",
           "anyOf": [
             {
               "type": "null"
             },
             {
               "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pin": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["ids"],
+              "additionalProperties": false
             }
           ]
         },
@@ -3991,13 +4035,35 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused` does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick).",
           "anyOf": [
             {
               "type": "null"
             },
             {
               "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pin": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["ids"],
+              "additionalProperties": false
             }
           ]
         },
@@ -5656,13 +5722,35 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused` does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick).",
           "anyOf": [
             {
               "type": "null"
             },
             {
               "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pin": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["ids"],
+              "additionalProperties": false
             }
           ]
         },
@@ -7597,13 +7685,35 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused` does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick).",
           "anyOf": [
             {
               "type": "null"
             },
             {
               "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pin": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["ids"],
+              "additionalProperties": false
             }
           ]
         },
@@ -10929,13 +11039,35 @@
           }
         },
         "focused": {
-          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.",
+          "description": "The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused` does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick).",
           "anyOf": [
             {
               "type": "null"
             },
             {
               "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pin": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["ids"],
+              "additionalProperties": false
             }
           ]
         },

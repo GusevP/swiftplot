@@ -3,6 +3,7 @@ import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { crosshair } from '../features/crosshair.js';
+import { focusing } from '../features/focusing.js';
 import { follow } from '../features/follow.js';
 import { hoverFocus } from '../features/hoverFocus.js';
 import { preset } from '../features/kinds.js';
@@ -20,6 +21,7 @@ import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
 import { zoneFrom } from '../zone.js';
 import {
   create,
+  focusOf,
   PASSED,
   refuse,
   type Build,
@@ -361,6 +363,9 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   if (p.onClick) use.push(onClick(p.onClick));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
   if (reach != null) use.push(reaching(() => reach as number));
+  const { core, set } = focusOf(name, p.focused);
+  if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
+  if (set) use.push(focusing(set.ids, { pin: set.pin }));
   return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 
