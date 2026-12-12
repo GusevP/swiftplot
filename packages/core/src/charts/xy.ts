@@ -2,7 +2,7 @@ import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
-import { bar } from '../marks/bar.js';
+import { bar, byX } from '../marks/bar.js';
 import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
@@ -479,16 +479,18 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
     return [decorOn(o, stacked)];
   });
 
-/** Bars that answer an x with the value of their nearest row; the columns are theirs with x ascending. */
-function sampled(m: Mark, { x, y }: { x: Col; y: Col }, row: (i: number) => number): Mark {
+/** Bars that answer an x with the value of the row whose category, `gap` wide, holds it; the columns are theirs with x ascending. */
+function sampled(m: Mark, { x, y }: { x: Col; y: Col }, gap: number, row?: (i: number) => number): Mark {
   const { arrange } = m;
   return {
     ...m,
-    rows: { x, at: i => y[i], row },
-    sampleAtX: v => {
-      const at = y[nearest(x, v)];
-      return Number.isFinite(at) ? at : undefined;
-    },
+    ...byX(() => ({
+      x,
+      lo: Float64Array.from(x, v => v - gap / 2),
+      hi: Float64Array.from(x, v => v + gap / 2),
+      y,
+      ...(row && { row }),
+    })),
     ...(arrange && {
       arrange: {
         ...arrange,
@@ -906,12 +908,14 @@ export function xy(
               },
             }),
           });
-          if (!combo)
-            return tint && ys.length > 1
-              ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } }
-              : drawn;
+          const gap = room?.gap ?? 1;
+          if (!combo) {
+            const swatched =
+              tint && ys.length > 1 ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } } : drawn;
+            return lying ? swatched : sampled(swatched, r, gap);
+          }
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
-          return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
+          return sampled(drawn, r, gap, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         const drawn = lined
           ? asChart(name, () => {

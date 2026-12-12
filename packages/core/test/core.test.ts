@@ -25906,6 +25906,160 @@ test("in mode 'x' a bar takes its hoverColor under the pointer, but not while a 
   expect(pixel(el, 25, 60)).toEqual(BLUE_PIXEL);
 });
 
+test("tooltip({ mode: 'x' }) over bar() lists a row per bar series at the category that holds x, padding included, and none at a missing one", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 3.5], label: '' },
+    marks: [
+      bar({ x: [0, 1, 2, 3], y: [0.1, 0.2, 0.3, 0.4], dodge: 'd', color: RED, label: 'a' }),
+      bar({ x: [0, 2, 3], y: [0.5, 0.6, NaN], dodge: 'd', color: BLUE, label: 'b' }),
+    ],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  // 25 px a category: x = px / 25 - 0.5, and each category's bars take 0.8 of it.
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(23.75)).toEqual(['x=0.45', 'a: 0.1', 'b: 0.5']);
+  expect(at(26.25)).toEqual(['x=0.55', 'a: 0.2']);
+  expect(at(37.5)).toEqual(['x=1.00', 'a: 0.2']);
+  expect(at(62.5)).toEqual(['x=2.00', 'a: 0.3', 'b: 0.6']);
+  expect(at(87.5)).toEqual(['x=3.00', 'a: 0.4']);
+});
+
+test('bar() reads by x the row whose interval holds it: a bin from end to end, the later of two at a shared end, a laid bar its whole category', () => {
+  const bins = bar({ x1: [2, 0, 2], x2: [3, 1, 1], y: [0.6, 0.2, 0.4], color: RED, label: 'n' });
+  const read = (v: number) => bins.sampleAtX!(v);
+  expect([-0.01, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.01, NaN].map(read)).toEqual([
+    undefined,
+    0.2,
+    0.2,
+    0.4,
+    0.4,
+    0.6,
+    0.6,
+    0.6,
+    undefined,
+    undefined,
+  ]);
+  expect(Array.from(bins.rows!.x)).toEqual([0.5, 1.5, 2.5]);
+  expect([0, 1, 2].map(i => bins.rows!.row!(i))).toEqual([1, 2, 0]);
+  expect(bins.rows!.holding!(2.5)).toBe(2);
+  const laid = bar({ x: [2, 0], y: [0.3, NaN], dodge: 'd', color: RED, label: 'a' });
+  expect([-0.5, 0.5, 1, 1.5, 2.5, 2.51].map(v => laid.sampleAtX!(v))).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    0.3,
+    0.3,
+    undefined,
+  ]);
+  expect(Array.from(laid.rows!.x)).toEqual([0, 2]);
+  expect(laid.rows!.holding!(0)).toBe(0);
+  const stacked = bar({ x: [0], y: [0.2], stack: 's', color: RED });
+  expect(stacked.sampleAtX!(0)).toBe(0.2);
+  expect(bar({ x1: [NaN, 0], x2: [1, 1], y: [1, 2], color: RED }).rows!.x).toEqual(Float64Array.of(0.5));
+  expect(bar({ x1: [], x2: [], y: [], color: RED }).sampleAtX!(0)).toBeUndefined();
+  for (const lying of [
+    bar({ x: [0.5], y: [0], dodge: 'd', horizontal: true, color: RED }),
+    bar({ x: [1], y1: [0], y2: [1], color: RED }),
+  ])
+    for (const key of ['sampleAtX', 'rows']) expect(lying).not.toHaveProperty(key);
+});
+
+test("tooltip({ mode: 'x' }) over bins reads nothing outside the first and last", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-1, 4], label: '' },
+    marks: [bar({ x1: [0, 1, 2], x2: [1, 2, 3], y: [0.2, 0.4, 0.6], color: RED, label: 'n' })],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(19)).toEqual(['x=-0.05']);
+  expect(at(21)).toEqual(['x=0.05', 'n: 0.2']);
+  expect(at(79)).toEqual(['x=2.95', 'n: 0.6']);
+  expect(at(81)).toEqual(['x=3.05']);
+});
+
+test("hoverFocus() in mode 'x' lights the bar whose column the pointer is in with its hoverColor: a dodge's own, a stack's nearest end", () => {
+  const { el } = windowed({
+    grid: false,
+    x: { domain: [-0.5, 1.5], label: '' },
+    marks: [
+      bar({ x: [0, 1], y: [0.1, 0.9], dodge: 'd', color: RED, hoverColor: GREEN, label: 'a' }),
+      bar({ x: [0, 1], y: [0.9, 0.1], dodge: 'd', color: BLUE, hoverColor: GREEN, label: 'b' }),
+    ],
+    dim: 0.3,
+    use: [hoverFocus()],
+  });
+  // 50 px a category: a is drawn over 5 to 25 px of the first, b over 25 to 45.
+  hover(el, 15, 20);
+  expect([pixel(el, 15, 95), pixel(el, 35, 50)[3]]).toEqual([GREEN_PIXEL, 77]);
+  hover(el, 35, 5);
+  expect([pixel(el, 35, 50), pixel(el, 15, 95)[3]]).toEqual([GREEN_PIXEL, 77]);
+  hover(el, 3, 50);
+  expect(pixel(el, 15, 95)).toEqual(GREEN_PIXEL);
+  const stacked = windowed({
+    grid: false,
+    x: { domain: [-0.5, 1.5], label: '' },
+    marks: [
+      bar({ x: [0], y: [0.2], stack: 's', color: RED, hoverColor: GREEN, label: 'a' }),
+      bar({ x: [0], y: [0.3], stack: 's', color: BLUE, hoverColor: GREEN, label: 'b' }),
+    ],
+    dim: 0.3,
+    use: [hoverFocus()],
+  }).el;
+  hover(stacked, 25, 10);
+  expect([pixel(stacked, 25, 60), pixel(stacked, 25, 90)[3]]).toEqual([GREEN_PIXEL, 77]);
+  hover(stacked, 75, 10);
+  expect([pixel(stacked, 25, 60), pixel(stacked, 25, 90)]).toEqual([BLUE_PIXEL, RED_PIXEL]);
+});
+
+test("table() and a11y() in mode 'x' read bar() by its categories, a missing row empty", async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 2.5], label: '' },
+    marks: [
+      bar({ x: [0, 1, 2], y: [0.1, 0.2, 0.3], dodge: 'd', color: RED, label: 'a' }),
+      bar({ x: [2, 0], y: [0.6, 0.5], dodge: 'd', color: BLUE, label: 'b' }),
+    ],
+    use: [table(xText), a11y(xText)],
+  });
+  viewData(el).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)!.body).toEqual([
+    ['x=0', '0.10', '0.50'],
+    ['x=1', '0.20', ''],
+    ['x=2', '0.30', '0.60'],
+  ]);
+  groupOf(el).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.50']);
+  await userEvent.keyboard('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.20']);
+});
+
+test("fit: 'window' fits y to bars, laid or not, as before bars were read by x", () => {
+  const at = [0, 2, 4, 6, 8];
+  const y = (marks: Mark[]) => windowed({ y: fitY, view: { x: [2.5, 6.5] }, marks }).internals.view().y;
+  expect([
+    y([bar({ x1: at, x2: at.map(v => v + 1), y: [9, 1, 2, 3, 7], color: RED })]),
+    y([
+      bar({ x: at, y: [9, 1, 2, 3, 7], dodge: 'd', color: RED }),
+      bar({ x: at, y: [1, 1, 5, -1, 1], dodge: 'd', color: BLUE }),
+    ]),
+    y([
+      bar({ x: at, y: [9, 1, 2, 3, 7], stack: 's', color: RED }),
+      bar({ x: at, y: [1, 1, 5, -1, 1], stack: 's', color: BLUE }),
+    ]),
+  ]).toEqual([
+    [0, 3],
+    [-1, 5],
+    [-1, 7],
+  ]);
+});
+
 test('bar() takes a string as hoverColor or none, and throws for anything else', () => {
   const made = (hoverColor: unknown) => () => bar({ x: [0], y: [1], color: RED, hoverColor } as never);
   for (const c of [1, true, null, {}, [RED]]) expect(made(c)).toThrow(/^bar: hoverColor takes a colour$/);

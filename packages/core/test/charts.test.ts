@@ -8651,7 +8651,7 @@ test('comboChart tooltip gives every series at the nearest row in the format of 
   });
   for (const x of [35, 65]) {
     hover(timed, x, 50);
-    expect(tipRows(timed)).toEqual(['2024-01-02', 'b: –', 'a: 2']);
+    expect(tipRows(timed)).toEqual(['2024-01-02', 'a: 2']);
   }
 });
 
@@ -20532,6 +20532,50 @@ test('barChart hoverColor lights the bar under the pointer with series, a stack 
   hoverBar(lying, { ...HOVER, yAxis: false, xAxis: { domain: [0, 4] }, y: 'v', horizontal: true });
   hover(lying, 50, 75);
   expect(pixel(lying, 50, 75)).toEqual(LIT);
+});
+
+test("comboChart lights the bar whose column the pointer is in with its hoverColor; barChart's bars answer only within the reach", () => {
+  const combo = host();
+  hoverCombo(combo, { ...HOVER, bars: 'w', lines: 'l' });
+  hover(combo, 25, 2);
+  expect(pixel(combo, 25, 50)).toEqual(LIT);
+  expect(pixel(combo, 75, 50)).toEqual(solid(BLUE));
+  const bars = host();
+  hoverBar(bars, { ...HOVER, y: 'w' });
+  hover(bars, 25, 2);
+  expect(pixel(bars, 25, 50)).toEqual(solid(RED));
+  hover(bars, 25, 10);
+  expect(pixel(bars, 25, 50)).toEqual(LIT);
+});
+
+test('the y domain of a bar chart is the one it had before bars were read by x', () => {
+  const zoomed = { ...BOX, xAxis: { domain: [0.6, 2.4] as [number, number] } };
+  const rows = [
+    { c: 'a', d: '2024-01-01', v: 1, w: 9, x: 0.5 },
+    { c: 'b', d: '2024-01-02', v: 5, w: -2, x: 1.5 },
+    { c: 'c', d: '2024-01-04', v: 2, w: 4, x: 2.5 },
+    { c: 'd', d: '2024-01-05', v: 8, w: 1, x: 2.6 },
+  ];
+  const of = (...keys: (keyof (typeof rows)[number])[]) =>
+    rows.map(r => Object.fromEntries(keys.map(k => [k, r[k]])));
+  const ys = [
+    hoverBar(host(), { ...BOX, data: of('c', 'v'), x: 'c', y: 'v' }),
+    hoverBar(host(), { ...BOX, data: of('c', 'v', 'w'), x: 'c', y: ['v', 'w'], stack: true }),
+    hoverBar(host(), { ...BOX, data: of('d', 'v', 'w'), x: 'd', y: ['v', 'w'] }),
+    hoverBar(host(), { ...zoomed, data: of('x', 'v'), x: 'x', y: 'v' }),
+    histogramChart(host(), { ...BOX, data: rows.map(r => r.x) }),
+    hoverCombo(host(), { ...BOX, data: of('d', 'v', 'w', 'x'), x: 'd', bars: ['v', 'w'], lines: 'x' }),
+    hoverCombo(host(), { ...zoomed, data: of('x', 'v', 'w'), x: 'x', bars: 'w', lines: 'v' }),
+  ].map(c => internalsOf(c).view().y);
+  expect(ys).toEqual([
+    [0, 8],
+    [-2, 10],
+    [-2, 10],
+    [0, 8],
+    [0, 2],
+    [-2, 10],
+    [-2, 10],
+  ]);
 });
 
 test('barChart and comboChart update({ hoverColor }) recolour the bar under a resting pointer, and take it away', () => {

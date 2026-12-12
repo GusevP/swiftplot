@@ -249,7 +249,13 @@ export type Mark = {
    * The mark's rows in the space sampleAtX answers in: their x, ascending, and what row i shows, read as a sample is.
    * `row` is the index Internals.row() and hits know row i by, when it is not i.
    */
-  rows?: { x: Col; at(i: number): number | Sample | undefined; row?(i: number): number };
+  rows?: {
+    x: Col;
+    at(i: number): number | Sample | undefined;
+    row?(i: number): number;
+    /** Of rows that each read an interval of x, such as bars, the row i whose interval holds x, else -1: nothing reads there. */
+    holding?(x: number): number;
+  };
   /**
    * The tooltip and the live region read the mark at its rows' own x only, where sampleAtX would interpolate between
    * them: at an x with no row, or a row with no value, they write no line for it.

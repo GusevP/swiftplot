@@ -4,7 +4,7 @@ import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
-import { base, inside, stackKey, toBox, widthOf } from './common.js';
+import { base, inside, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
 import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
@@ -277,6 +277,62 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
   return box;
 }
 
+type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number };
+
+/**
+ * Bars read by x, made at the first read: row i, at x[i], reads every x from lo[i] to hi[i], and no other. lo ascends;
+ * an end two rows share is the later row's.
+ */
+export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX'>> {
+  let made: Spans | undefined;
+  const get = () => (made ??= spans());
+  const at = (i: number) => {
+    const v = get().y[i]!;
+    return Number.isFinite(v) ? v : undefined;
+  };
+  const holding = (v: number) => {
+    const { lo, hi } = get();
+    const i = upTo(lo, v) - 1;
+    return i >= 0 && v <= hi[i]! ? i : -1;
+  };
+  return {
+    rows: {
+      get x() {
+        return get().x;
+      },
+      at,
+      row: i => get().row?.(i) ?? i,
+      holding,
+    },
+    sampleAtX: v => {
+      const i = holding(v);
+      return i < 0 ? undefined : at(i);
+    },
+  };
+}
+
+/** An upright bar's interval along x: a laid bar's whole category, padding included, else its two ends. */
+const spansOf = (o: BarOptions, { x1, x2 }: Bounds, y: Col): Spans => {
+  const at = (o as Laid).slot?.at;
+  const n = x2.length;
+  const [lo, hi] = [new Float64Array(n), new Float64Array(n)];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = at ? [at[i]! - 0.5, at[i]! + 0.5] : [x1 ? x1[i]! : 0, x2[i]!];
+    [lo[i], hi[i]] = a < b ? [a, b] : [b, a];
+  }
+  const order = Array.from(x2, (_, i) => i)
+    .filter(i => Number.isFinite(lo[i]! + hi[i]!))
+    .sort((i, j) => lo[i]! - lo[j]! || i - j);
+  const of = (c: Col) => Float64Array.from(order, i => c[i]!);
+  return {
+    x: at ? of(at) : Float64Array.from(order, i => (lo[i]! + hi[i]!) / 2),
+    lo: of(lo),
+    hi: of(hi),
+    y: of(y),
+    row: i => order[i]!,
+  };
+};
+
 function rects(box: Float64Array, from: number, count: number) {
   const path = new Path();
   for (let j = from * 4; j < (from + count) * 4; j += 4) {
@@ -485,6 +541,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   };
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
+    ...(!flat && byX(() => spansOf(o, own, value ?? y2))),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;

@@ -32,14 +32,27 @@ const isStem = (type: string) => type === 'errorBars';
 
 type Bar = { mark: Mark; row: number };
 
+/** Of the bars whose interval holds x, the one nearest the pointer across, then along: a dodged bar's own column, a stack's member nearest its end. */
+function columnAt(chart: Internals, { px, py, x, samples }: Along & { py: number }): Bar | undefined {
+  let bar: Bar | undefined;
+  let [across, along] = [Infinity, Infinity];
+  for (const [k, s] of samples) {
+    const i = s === undefined ? -1 : (k.rows?.holding?.(x) ?? -1);
+    if (i < 0) continue;
+    const row = k.rows!.row?.(i) ?? i;
+    const at = chart.row(k, row);
+    if (!at) continue;
+    const [a, b] = [Math.abs(at.px - px), Math.abs(at.py - py)];
+    if (a < across || (a === across && b < along)) [bar, across, along] = [{ mark: k, row }, a, b];
+  }
+  return bar;
+}
+
 /** The group to light in mode 'x', or null for none, and the bar of it that takes a colour. */
-function groupAt(
-  chart: Internals,
-  { px, py, key, samples }: Along,
-  reach = FOCUS_PX,
-): [group: string | null, bar?: Bar] {
+function groupAt(chart: Internals, along: Along, reach = FOCUS_PX): [group: string | null, bar?: Bar] {
   const barOf = ({ mark, row }: { mark: Mark; row?: number }): Bar | undefined =>
     row !== undefined && recolours(mark) ? { mark, row } : undefined;
+  const { px, py, key, samples } = along;
   if (key) return [key.mark.group ?? null, key.hit ? barOf(key.hit) : undefined];
   if (py === undefined) return [null];
   const under = () => chart.hit(px, py, 0, isStem);
@@ -54,8 +67,8 @@ function groupAt(
   let thin = Infinity;
   for (const [k, s] of samples) {
     const on = chart.yAxis(k);
-    // The bar the pointer is in wins over the top of another near it.
-    if (s === undefined || k.group === undefined || (bar && k.type === 'bar')) continue;
+    // Bars, read by their intervals, are lit by their column below.
+    if (s === undefined || k.group === undefined || k.rows?.holding) continue;
     if (typeof s === 'number') {
       const gap = Math.abs(chart.yPx(s, on) - py);
       if (gap < near) [near, line] = [gap, k.group];
@@ -67,10 +80,14 @@ function groupAt(
         [thin, fill] = [span, k.group];
     }
   }
-  // A mark that answers the pointer where it is, such as a bar, is focused where neither applies.
+  // A mark that answers the pointer where it is, such as a bar, is focused where neither applies, then the bar whose
+  // column the pointer is in.
   const group = line ?? fill;
   if (group !== undefined) return [group, bar?.mark.group === group ? bar : undefined];
-  return [(hit === undefined ? under() : hit)?.mark.group ?? null, bar];
+  const at = hit === undefined ? under() : hit;
+  if (at) return [at.mark.group ?? null, bar];
+  const column = columnAt(chart, { ...along, py });
+  return column ? [column.mark.group ?? null, barOf(column)] : [null];
 }
 
 /**

@@ -57,7 +57,7 @@ export function lineOf(
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
  * shown mark with a label that reads its value at x, from `samples`. The mark of
  * `own` reads that row's own value, so two rows at one x read apart, and the other marks are paired with it. A mark read `atRows` gives its last row at x,
- * and no line where it has none or that row has no value.
+ * and no line where it has none or that row has no value; nor does a bar, read by its intervals, where none holds x.
  */
 export function atX(
   chart: Internals,
@@ -73,6 +73,7 @@ export function atX(
   for (const k of chart.marks()) {
     if (!samples.has(k) || k.label === undefined) continue;
     const s = samples.get(k);
+    if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
     if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
     else if (!k.atRows) rows.push(lineOf(chart, t, k, s));
     else {
