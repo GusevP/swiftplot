@@ -26522,6 +26522,95 @@ test('a row the pointer focuses under a pinned set changes nothing, and is drawn
   expect(alphas()).toEqual([77, 255, 77]);
 });
 
+test.each([
+  ['nearest', 0.3],
+  ['x', 1],
+] as const)(
+  'in mode %s at dim %s a pinned set keeps the bar under the pointer out of its hoverColor, and letting go gives it back',
+  (mode, dim) => {
+    const el = host();
+    const lit = focusing(['only'], { pin: true });
+    plot(el, {
+      ...frame,
+      dim,
+      marks: [
+        bar({ x1: [0, 4, 8], x2: [2, 6, 10], y: [1, 1, 1], color: RED, hoverColor: GREEN, label: 'only' }),
+      ],
+      use: [hoverFocus({ mode }), lit],
+    });
+    const at = () => pixel(el, 45, 75);
+    hover(el, 45, 75);
+    expect(at()).toEqual(RED_PIXEL);
+    lit.set(['only']);
+    expect(at()).toEqual(GREEN_PIXEL);
+    lit.set(['only'], { pin: true });
+    expect(at()).toEqual(RED_PIXEL);
+    hover(el, 46, 75);
+    expect(at()).toEqual(RED_PIXEL);
+    lit.set(null);
+    expect(at()).toEqual(GREEN_PIXEL);
+  },
+);
+
+test('a row object given to focus() again with another row lights that row, through focusing() too', () => {
+  for (const through of [false, true]) {
+    const el = host();
+    let internals!: Internals;
+    plot(el, {
+      ...frame,
+      dim: 0.3,
+      marks: [bar({ x1: [0, 4, 8], x2: [2, 6, 10], y: [1, 1, 1], color: RED, label: 'only' })],
+      use: [...(through ? [focusing()] : []), grab(c => (internals = c))],
+    });
+    const focus: Internals['focus'] = (group, row) =>
+      through ? internals.focusBy!.pointer(group, row) : internals.focus(group, row);
+    const alphas = () => [15, 45, 85].map(x => pixel(el, x, 75)[3]);
+    const target = { mark: internals.marks()[0]!, row: 0 };
+    focus(null, target);
+    expect(alphas(), String(through)).toEqual([255, 77, 77]);
+    target.row = 1;
+    focus(null, target);
+    expect(alphas(), String(through)).toEqual([77, 255, 77]);
+  }
+});
+
+test.each([
+  ['the canvas', 1, 0],
+  ['WebGL', 15_000, 1],
+])(
+  'on %s a pinned set keeps the ids hidden uses, holds over a hover of another series, and is what whenSettled and toBlob give',
+  async (_, n, nth) => {
+    const el = host();
+    let internals!: Internals;
+    const lit = focusing(['A'], { pin: true });
+    const chart = plot(el, {
+      ...frame,
+      dim: 0.3,
+      marks: seriesAB('label', n),
+      use: [hoverFocus({ mode: 'nearest' }), lit, grab(c => (internals = c))],
+    });
+    const [a, b] = [() => pixel(el, 20, 45, nth), () => pixel(el, 80, 45, nth)[3]];
+    expect(internals.marks().map(k => [k.group, k.label])).toEqual([
+      ['A', 'A'],
+      ['B', 'B'],
+    ]);
+    hover(el, 80, 45);
+    expect([a(), b()]).toEqual([RED_PIXEL, expect.closeTo(77, -0.5)]);
+    lit.set(['A']);
+    expect([a()[3], b()]).toEqual([expect.closeTo(77, -0.5), 255]);
+    lit.set(['A'], { pin: true });
+    chart.update({ hidden: ['B'] });
+    expect([internals.hidden(), a(), b()]).toEqual([['B'], RED_PIXEL, 0]);
+    chart.update({ hidden: [] });
+    expect([a(), b()]).toEqual([RED_PIXEL, expect.closeTo(77, -0.5)]);
+    await whenSettled(chart);
+    const png = await decode(await toBlob(chart, { scale: 1 }));
+    expect(png.at(20, 45)).toEqual(RED_PIXEL);
+    const [r, g, blue] = png.at(80, 45);
+    expect([r! > 150, g! > 150, blue]).toEqual([true, true, 255]);
+  },
+);
+
 test('the dim eases into a set and back, a second set is lit at once, and toBlob and whenSettled take the set', async () => {
   const lit = focusing();
   const { chart, alpha } = eased({ marks: [series('A', 0.25), series('B', 0.55, BLUE)] }, [lit]);

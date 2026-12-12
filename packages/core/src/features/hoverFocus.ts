@@ -93,6 +93,15 @@ function groupAt(chart: Internals, along: Along, reach = FOCUS_PX): [group: stri
   return column ? [column.mark.group ?? null, barOf(column)] : [null];
 }
 
+/** Picks the bar for its `hoverColor`, or none, then focuses, and repaints if that drew no pick. */
+export function lightBar(chart: Internals, at: Bar | undefined, focus: () => void) {
+  const painted = pickBar(chart.canvas, at);
+  focus();
+  if (painted()) return;
+  const draw = captures.get(chart.root);
+  if (draw?.(true)) (repaints.get(chart) ?? draw)();
+}
+
 /**
  * Focuses the series, or the one bar, dot or slice of a single series, under the pointer, a pinned point, the app's
  * `pointer` or the point a11y()'s keys chose: with `dim` below 1 the rest is drawn at that share of its opacity. It needs
@@ -104,13 +113,8 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
     const reach = () => reachOf(chart, options.reach);
     const point: Internals['focus'] = (group, row) =>
       chart.focusBy ? chart.focusBy.pointer(group, row) : chart.focus(group, row);
-    const light = (focus: () => void, at?: Bar) => {
-      const painted = pickBar(chart.canvas, at);
-      focus();
-      if (painted()) return;
-      const draw = captures.get(chart.root);
-      if (draw?.(true)) (repaints.get(chart) ?? draw)();
-    };
+    const light = (focus: () => void, at?: Bar) =>
+      lightBar(chart, chart.focusBy?.pinned() ? undefined : at, focus);
     const hide = (quiet: boolean) => light(() => !quiet && point(null));
     return follows(
       chart,
