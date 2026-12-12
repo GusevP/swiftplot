@@ -15,7 +15,7 @@ export type LinkedOptions = {
   /**
    * In mode 'x', the x of the row nearest an x, both in the marks' space, which is sent as the key the other charts
    * match: the tooltip's own `snap` where it gives a row. Without it a continuous x sends only the pointer's x, which
-   * the charts with a continuous x show and those with categories do not.
+   * the charts with a continuous x show and those with categories do not. An x it answers undefined is as without it.
    */
   snap?: (x: number) => number | undefined;
 };
@@ -33,6 +33,8 @@ type Index = {
    */
   at: Map<number, [Mark, number, number?][]>;
   band?: Band;
+  /** Keyed on the band up y, where bars lie down. */
+  onY: boolean;
 };
 
 const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (axis as Band) : undefined);
@@ -131,7 +133,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
           if (mode === 'nearest') put(x, [k, row]);
         }
       }
-      return (index = { marks, axis, by: to.by, rows: found, at, ...(band && { band }) });
+      return (index = { marks, axis, by: to.by, rows: found, at, onY, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
     const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
@@ -145,14 +147,14 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       return best;
     };
     // In mode 'nearest', the row the keys would show at x: of the marks with rows, the first with one drawn there.
-    const rowAt = (x: number, { at, band }: Index): Row | null => {
+    const rowAt = (x: number, { at, band, onY }: Index): Row | null => {
       const drawn = (k: Mark, row: number): Row | null => {
         const p = row < 0 ? null : chart.row(k, row);
         return p && { mark: k, row: inOrder(k, row), px: p.px, py: p.py, hit: { ...p, mark: k } };
       };
       for (const k of chart.marks()) {
         if (!k.points) continue;
-        if (k.rows?.holding) {
+        if (k.rows?.holding && !onY) {
           // Of overlapping intervals the one holding x may be another row's, so off a band it must be at x itself.
           const row = heldRow(chart, k, x);
           const found = (band || xsOf(k)[inOrder(k, row)] === x) && drawn(k, row);

@@ -717,11 +717,9 @@ test.each(Object.entries(REACH_KINDS))(
     sync.value = undefined;
     await settle();
     expect(named()?.has(key) ?? false).toBe(false);
-    const said = onError.mock.calls.map(([e]) => (e as Error).message);
-    if (refused) {
-      expect(said.length).toBeGreaterThan(0);
-      expect(new Set(said)).toEqual(new Set([`${nameOf(name)}: sync does not apply, as there is no x axis`]));
-    } else expect(said).toEqual([]);
+    expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(
+      refused ? Array(2).fill(`${nameOf(name)}: sync does not apply, as there is no x axis`) : [],
+    );
   },
 );
 

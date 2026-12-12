@@ -21387,6 +21387,20 @@ test('horizontal bars link with a line of the same days both ways, by the catego
   hover(el, 10, 87);
   expect(crossAt(a.el)).toBe(100);
   out(el);
+  const dodged = linkedBarsOf(
+    link,
+    FOUR.map(r => ({ ...r, w: r.v })),
+    { ...LAID, y: ['v', 'w'] },
+  );
+  hover(a.el, 36, 50);
+  expect(tipText(dodged.el)).toContain('2024-01-02');
+  out(a.el);
+  for (const y of [59, 66]) {
+    got.length = 0;
+    hover(dodged.el, 10, y);
+    expect([got, crossAt(a.el)]).toEqual([[{ key: day(3) }], 67]);
+    out(dodged.el);
+  }
   b.chart.update({ horizontal: false, xAxis: false, yAxis: BARE.yAxis });
   hover(a.el, 36, 50);
   expect(pixel(b.el, 37, 90)).toEqual(LIT);
@@ -21430,9 +21444,7 @@ test('heatmaps link by their columns both ways, showing the first drawn cell of 
   expect(crossAt(line.el)).toBe(67);
 });
 
-test("mountBare's sync reads the tooltip's snap of each update: none sends no key, a new one keys at once", () => {
-  const link = sync();
-  const got = heard(link);
+test("mount() and mountBare() sync reads the tooltip's snap of each update: none sends no key, a new one keys at once", () => {
   const marks = [line({ x: [0, 1, 2, 3], y: [1, 2, 3, 4], label: 'a', color: RED })];
   const frame = {
     ...BOX,
@@ -21440,13 +21452,17 @@ test("mountBare's sync reads the tooltip's snap of each update: none sends no ke
     y: { domain: [0, 4] as Span, label: '' },
   };
   const tip = { mode: 'x' as const, title: String, value: String };
-  const el = host();
-  const c = mountBare(el, { ...frame, marks, sync: link, tooltip: tip });
-  hover(el, 50, 50);
-  c.update({ tooltip: { ...tip, snap: Math.floor } });
-  c.update({ tooltip: { ...tip, snap: Math.ceil } });
-  expect(got).toEqual([{ x: 1.5 }, { x: 1.5, key: 1 }, { x: 1.5, key: 2 }]);
-  c.destroy();
+  for (const open of [mount, mountBare] as const) {
+    const link = sync();
+    const got = heard(link);
+    const el = host();
+    const c = (open as typeof mountBare)(el, { ...frame, marks, sync: link, tooltip: tip });
+    hover(el, 50, 50);
+    c.update({ tooltip: { ...tip, snap: Math.floor } });
+    c.update({ tooltip: { ...tip, snap: Math.ceil } });
+    expect(got).toEqual([{ x: 1.5 }, { x: 1.5, key: 1 }, { x: 1.5, key: 2 }]);
+    c.destroy();
+  }
 });
 
 test('a default mount() over an unlabelled line sends no key, and one like it shows the x sent', () => {
