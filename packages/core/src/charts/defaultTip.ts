@@ -147,7 +147,7 @@ export function defaultTip(
   { memo, zoneMoves, local }: Pick<Context, 'memo' | 'zoneMoves' | 'local'>,
   /** Mode 'x' is the chart's now, which it keeps while a line or an area is left: another mode makes the chart again. */
   kept = false,
-): Grouped & { rowKey?: (x: number) => number } {
+): Grouped & { rowKey?: (x: number) => number | undefined } {
   const { marks } = o;
   const on = (k: 'x' | 'y' | 'y2') => {
     const a = o[k];
@@ -190,7 +190,7 @@ export function defaultTip(
       title: x,
       value: (v, axis, _label, _group, _row, _paired, size) => (axis === 'y2' ? y2 : y)(v, size),
       snap: v => rowNear(v) ?? v,
-      rowKey: v => rowNear(v) ?? Number.NaN,
+      rowKey: rowNear,
     };
   }
   const number = lazy(() => textOf(undefined, o.locale));

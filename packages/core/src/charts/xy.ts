@@ -114,8 +114,8 @@ type Text = {
   xLabel: string;
   title: (x: number) => string;
   snap: (x: number) => number;
-  /** The x of the row nearest x, NaN with none: the key linked() sends. */
-  rowKey: (x: number) => number;
+  /** The x of the row nearest x, undefined with none: the key linked() sends. */
+  rowKey: (x: number) => number | undefined;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
@@ -1045,7 +1045,7 @@ export function xy(
       snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
       rowKey: v => {
         const xs = snapped ?? (rowXs ??= union(ys));
-        return xs[nearest(xs, v)] ?? Number.NaN;
+        return xs[nearest(xs, v)];
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);

@@ -104,13 +104,17 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       if (index?.marks === marks && index.axis === axis && index.by === to.by) return index;
       const found = new Map<SyncKey, Set<number>>();
       const at = new Map<number, [Mark, number, number?][]>();
-      const put = (x: number, row: [Mark, number, number?]) => (at.get(x) ?? at.set(x, []).get(x)!).push(row);
+      const band = bandOf(axis);
+      // A heatmap's place on a band is off its category by an ulp, which the index it is looked up by is not.
+      const put = (x: number, row: [Mark, number, number?]) => {
+        const p = band ? Math.round(x) : x;
+        (at.get(p) ?? at.set(p, []).get(p)!).push(row);
+      };
       const add = (k: SyncKey | undefined, x: number) => {
         const key = by(k);
         if (!usable(key)) return;
         (found.get(key!) ?? found.set(key!, new Set()).get(key!)!).add(x);
       };
-      const band = bandOf(axis);
       if (band) band.categories.forEach((c, i) => add(band.keys?.[i] ?? c, i));
       for (const k of marks) {
         if (!k.points) continue;
@@ -188,7 +192,8 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     // What this chart shows at x in the marks' space, a row's own where `row` is set. A band's index never leaves it.
     const show = (x: number, row: boolean, from: Source) => {
       if (from !== 'own' && from !== 'keys') return void (wanted = null);
-      const near = snap?.(x);
+      const snapped = snap?.(x);
+      const near = Number.isFinite(snapped) ? snapped : undefined;
       const at = near ?? x;
       const band = bandOf(keyed().axis);
       if (band) {
@@ -289,6 +294,8 @@ export function relayed() {
       key = next;
       if (!member) return;
       part();
+      // Leaving runs the other charts' callbacks, which may destroy this one.
+      if (!member) return;
       member(null);
       join();
     },

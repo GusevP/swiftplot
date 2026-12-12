@@ -53,8 +53,8 @@ export type Built = {
   texts?: unknown;
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
-  /** The x of the row nearest x, in the marks' space, NaN with none: what `linked()` is given as `snap`. */
-  rowKey?: (x: number) => number;
+  /** The x of the row nearest x, in the marks' space, undefined with none: what `linked()` is given as `snap`. */
+  rowKey?: (x: number) => number | undefined;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
@@ -455,6 +455,7 @@ export function create<P extends ControllerProps>(
       if (t !== themed) t.dispose();
       pending = hovered ? { hover: null } : {};
       held = hidden;
+      if (destroyed) throw e;
       try {
         lightUp(was);
         linkUp(props, built);
@@ -500,6 +501,7 @@ export function create<P extends ControllerProps>(
         drop();
         lightUp(setOf(next));
         linkUp(next, b);
+        if (destroyed) return void (t !== themed && t.dispose());
         chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep, lights, links] } as Options);
         live = true;
       } catch (e) {
@@ -531,6 +533,7 @@ export function create<P extends ControllerProps>(
       b.adopt?.();
       lightUp(setOf(next));
       linkUp(next, b);
+      if (destroyed) return void (t !== themed && t.dispose());
       if (Object.keys(partial).length) chart.update(partial);
       if (reread) internals!.sync();
     } catch (e) {

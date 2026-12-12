@@ -118,8 +118,8 @@ type Added = {
   said?: Grouped;
   /** The text whose mode `sync` reads, whether or not a tooltip shows it. */
   text?: Grouped;
-  /** The x of the row nearest an x, NaN with none: the key `sync` sends in mode 'x'. */
-  rowKey?: (x: number) => number;
+  /** The x of the row nearest an x, undefined with none: the key `sync` sends in mode 'x'. */
+  rowKey?: (x: number) => number | undefined;
   features: unknown;
   /** The mode a tooltip with no text of the app's own has over these marks, whether or not it shows one. */
   mode?: Grouped['mode'];

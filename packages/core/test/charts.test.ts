@@ -21418,6 +21418,14 @@ const linkedGrid = (link: Link, data: object[]) => {
   return el;
 };
 
+test('heatmaps of eleven columns link column 7, whose place is an ulp off its category', () => {
+  const link = sync();
+  const data = Array.from({ length: 11 }, (_, i) => ({ c: `c${i}`, r: 'p', v: i }));
+  const [a, b] = [linkedGrid(link, data), linkedGrid(link, data)];
+  hover(a, 68, 50);
+  expect(tipText(b)).toBe('c7 · p · v: 7');
+});
+
 test('heatmaps link by their columns both ways, showing the first drawn cell of the column; a date column meets a line', () => {
   const link = sync();
   const full = linkedGrid(link, CELLS);
@@ -21465,20 +21473,46 @@ test("mount() and mountBare() sync reads the tooltip's snap of each update: none
   }
 });
 
-test('a default mount() over an unlabelled line sends no key, and one like it shows the x sent', () => {
-  const link = sync();
-  const got = heard(link);
+test('a default mount() over an unlabelled line sends no key, by or none, and one like it shows the x sent; on a band, the category', () => {
   const marks = [line({ x: [0, 1], y: [0, 1], color: RED })];
   const frame = {
     ...BOX,
     x: { domain: [0, 1] as Span, label: '' },
     y: { domain: [0, 1] as Span, label: '' },
   };
-  const [a, b] = [host(), host()];
-  mount(a, { ...frame, marks, sync: link });
-  mount(b, { ...frame, marks, sync: link });
-  hover(a, 40, 50);
-  expect([got, crossAt(b)]).toEqual([[{ x: 0.4 }], 40]);
+  for (const link of [sync(), sync({ by: () => 0 })]) {
+    const got = heard(link);
+    const [a, b] = [host(), host()];
+    mount(a, { ...frame, marks, sync: link });
+    mount(b, { ...frame, marks, sync: link });
+    hover(a, 40, 50);
+    expect([got, crossAt(b)]).toEqual([[{ x: 0.4 }], 40]);
+  }
+  const link = sync();
+  const got = heard(link);
+  const banded = host();
+  mount(banded, {
+    ...frame,
+    x: swiftplot.band({ label: '', categories: ['a', 'b'] }),
+    marks,
+    sync: link,
+  });
+  hover(banded, 70, 50);
+  expect(got).toEqual([{ key: 'b' }]);
+});
+
+test('a receiver that destroys the sender as it leaves its link ends the key change: no throw, no chart made again', () => {
+  for (const more of [{}, { zoom: true }]) {
+    const [link, other] = [sync(), sync()];
+    const a = linkedLineOf(link, FOUR);
+    linkedLineOf(link, FOUR, { onHover: (h: unknown) => h || a.chart.destroy() });
+    const got = heard(other);
+    hover(a.el, 36, 50);
+    expect(() => a.chart.update({ sync: other, ...more } as never)).not.toThrow();
+    expect(a.el.querySelector('canvas')).toBeNull();
+    hover(linkedLineOf(other, FOUR).el, 36, 50);
+    expect([got.length, a.el.querySelector('canvas')]).toEqual([1, null]);
+  }
 });
 
 test('a remount whose leave throws in another chart still syncs once recovered', () => {
