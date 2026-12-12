@@ -27,6 +27,7 @@ deepStrictEqual(
     'SunburstChart',
     'TreemapChart',
     'place',
+    'sync',
   ],
   'exports',
 );

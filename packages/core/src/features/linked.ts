@@ -24,6 +24,7 @@ type Band = { categories: readonly string[]; keys?: ArrayLike<SyncKey> };
 type Index = {
   marks: readonly Mark[];
   axis: unknown;
+  by: Link['by'];
   rows: Map<SyncKey, Set<number>>;
   /** In mode 'nearest', each row at each x, as chart.row() numbers it, in the order of the marks. */
   at: Map<number, [Mark, number][]>;
@@ -79,7 +80,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     // Built on the first key heard, and again once the marks or the categories change.
     const rows = (axis: object): Index => {
       const marks = chart.marks();
-      if (index?.marks === marks && index.axis === axis) return index;
+      if (index?.marks === marks && index.axis === axis && index.by === to.by) return index;
       const found = new Map<SyncKey, Set<number>>();
       const at = new Map<number, [Mark, number][]>();
       const add = (k: SyncKey | undefined, x: number) => {
@@ -100,7 +101,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
           if (mode === 'nearest') (at.get(x) ?? at.set(x, []).get(x)!).push([k, row]);
         }
       }
-      return (index = { marks, axis, rows: found, at, ...(band && { band }) });
+      return (index = { marks, axis, by: to.by, rows: found, at, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
     const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
@@ -202,5 +203,52 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         leave();
       },
     };
+  };
+}
+
+/**
+ * A link that stands for another, swapped with `to()`: the easy charts keep the one linked() they installed as `sync`
+ * changes, as a linked() taken off a live chart would take its other pointer readers' listeners with it. A swap leaves
+ * the last link, which clears what this chart sent there, and empties what it showed from it.
+ */
+export function relayed() {
+  let key: string | Link | undefined;
+  let target: Link | undefined;
+  let member: SyncMember | undefined;
+  let leave: (() => void) | undefined;
+  const join = () => {
+    if (!member || key === undefined) return;
+    target = typeof key === 'string' ? named(key) : key;
+    leave = target.join(member);
+  };
+  const part = () => {
+    const was = leave;
+    leave = target = undefined;
+    was?.();
+  };
+  const link: Link = {
+    join(m) {
+      member = m;
+      join();
+      return () => {
+        part();
+        member = undefined;
+      };
+    },
+    send: (from, message) => target?.send(from, message),
+    get by() {
+      return target?.by;
+    },
+  };
+  return {
+    link,
+    to(next: string | Link | undefined) {
+      if (next === key) return;
+      key = next;
+      if (!member) return;
+      part();
+      member(null);
+      join();
+    },
   };
 }

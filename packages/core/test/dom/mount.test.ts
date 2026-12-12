@@ -1098,6 +1098,42 @@ test.each([
   },
 );
 
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    },
+  ],
+] as const)(
+  'with %s easy charts given sync mount, take a pointer, change key, leave and let the string go',
+  (_, given) => {
+    given();
+    const seen = errors();
+    const [a, b] = ['sync: dom a', 'sync: dom b'];
+    const data = [0, 1, 2].map(x => ({ x, y: x }));
+    const els = [host(), host()];
+    const charts = [
+      lineChart(els[0]!, { ...SIZE, data, x: 'x', y: 'y', sync: a }),
+      barChart(els[1]!, { ...SIZE, data, x: 'x', y: 'y', sync: { key: a } }),
+    ];
+    const root = els[0]!.firstElementChild!;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    charts[1]!.update({ sync: b });
+    charts[0]!.update({ sync: undefined });
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    for (const c of charts) c.destroy();
+    const links = (globalThis as Record<symbol, Map<string, unknown> | undefined>)[
+      Symbol.for('swiftplot.sync.1')
+    ];
+    expect([links?.has(a), links?.has(b)]).toEqual([false, false]);
+    expect(seen).toEqual([]);
+  },
+);
+
 test('a chart with focusing() beside hoverFocus and the legend mounts, takes a set, the pointer and a pin, and draws nothing', () => {
   const errored = errors();
   const el = host();

@@ -1447,6 +1447,23 @@
         },
         "reach": 0
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "sync": "a"
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "sync": {
+          "key": "a",
+          "view": true
+        }
+      }
     }
   ],
   "invalid": {
@@ -2013,6 +2030,30 @@
       "props": {
         "data": [1, 2],
         "reach": "20"
+      }
+    },
+    "sync with by": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "sync": {
+          "key": "a",
+          "by": "day"
+        }
+      }
+    },
+    "sync on a pie": {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "sync": "a"
+      }
+    },
+    "sync as a number": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "sync": 1
       }
     }
   }

@@ -26,6 +26,7 @@ import {
   light,
   line,
   hoverFocus,
+  sync,
   ticked,
   toBlob,
   whenSettled,
@@ -470,6 +471,93 @@ test.each(Object.entries(REACH_KINDS))(
     ]);
   },
 );
+
+const AXISLESS = [
+  'PieChart',
+  'FunnelChart',
+  'RadialBarChart',
+  'RadarChart',
+  'SankeyChart',
+  'TreemapChart',
+  'SunburstChart',
+];
+
+test.each(Object.entries(REACH_KINDS))(
+  '%s takes sync, rerendered as an equal object and removed, or sends it to onError where it has no x axis',
+  (name, props) => {
+    const C = (components as unknown as Record<string, FunctionComponent<object>>)[name]!;
+    const onError = vi.fn();
+    const node = (own: object) =>
+      h(C, { width: 100, height: 100, animate: false, ...props, onError, ...own } as object);
+    const r = mount(h(StrictMode, null, node({ sync: 'react kinds' })));
+    r.rerender(h(StrictMode, null, node({ sync: { key: 'react kinds' } })));
+    r.rerender(h(StrictMode, null, node({})));
+    expect([...new Set(onError.mock.calls.map(([e]) => (e as Error).message))]).toEqual(
+      AXISLESS.includes(name) ? [`${nameOf(name)}: sync does not apply, as there is no x axis`] : [],
+    );
+    r.unmount();
+    expect(named()?.has('react kinds')).not.toBe(true);
+  },
+);
+
+const named = () =>
+  (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')];
+const dashed = (el: Element) => {
+  const cross = [...el.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed');
+  return !!cross && cross.style.display !== 'none';
+};
+const days = [1, 2, 3, 4].map(v => ({ d: `2024-01-0${v}`, v }));
+
+test("a LineChart above a BarChart with one sync under StrictMode: the bars show the tip of the line's day and the line its crosshair at a bar, with no app state", () => {
+  const tree = (sync: string | { key: string }) =>
+    h(
+      StrictMode,
+      null,
+      h(LineChart<typeof days>, {
+        data: days,
+        x: 'd',
+        y: 'v',
+        width: 200,
+        height: 100,
+        animate: false,
+        sync,
+      }),
+      h(BarChart<typeof days>, { data: days, x: 'd', y: 'v', width: 200, height: 100, animate: false, sync }),
+    );
+  const r = mount(tree('react pair'));
+  const [lineHost, barHost] = [...r.container.children] as HTMLElement[];
+  point(lineHost!, 100, 50);
+  expect(tipOf(barHost!)()).toBe(true);
+  r.rerender(tree({ key: 'react pair' }));
+  expect(tipOf(barHost!)()).toBe(true);
+  leave(lineHost!);
+  expect(tipOf(barHost!)()).toBe(false);
+  point(barHost!, 100, 50);
+  expect(dashed(lineHost!)).toBe(true);
+  leave(barHost!);
+  expect(dashed(lineHost!)).toBe(false);
+  r.unmount();
+  expect(named()?.has('react pair')).not.toBe(true);
+});
+
+test.each(DOORS)('a %s takes sync, rerendered and removed', (_, Plot) => {
+  const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], label: 'a', color: '#ff0000' })];
+  const node = (sync?: string) =>
+    h(Plot, { ...plotted, marks, sync, tooltip: { mode: 'x', title: String, value: String } });
+  const sender = mount(node('doors'));
+  const r = mount(node('doors'));
+  point(sender.el, 100, 50);
+  expect(dashed(r.el)).toBe(true);
+  leave(sender.el);
+  r.rerender(node());
+  point(sender.el, 100, 50);
+  expect(dashed(r.el)).toBe(false);
+  leave(sender.el);
+});
+
+test('React re-exports sync', () => {
+  expect(components.sync).toBe(sync);
+});
 
 test.each(DOORS)('a %s hands reach to onHover, rerendered and removed', (_, Plot) => {
   const onHover = vi.fn<(h: Hover | null) => void>();

@@ -10,6 +10,7 @@ import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
 import type { TimeOptions } from '../scales/time.js';
 import type { Theme } from '../theme.js';
+import type { Link } from '../sync.js';
 import type { Axis, Col, DotShape, Options } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
@@ -268,10 +269,21 @@ export type Base = {
    * throws.
    */
   reach?: number;
+  /**
+   * Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here,
+   * they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with
+   * no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts
+   * given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own
+   * pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do
+   * another shape and a `by` here, which goes on `sync()`.
+   */
+  sync?: string | Link | { key: string | Link; view?: boolean };
 };
 
 /** The props of a chart of a single mark, which takes no `focused`. */
 type Unfocused = Omit<Base, 'focused'>;
+/** The props of a chart of a single mark with no x axis, which takes no `sync` either. */
+type Unlinked = Omit<Unfocused, 'sync'>;
 /** The props of a chart that draws one colour, or none, which take `colors` as a list only and no `focused`. */
 type Uncoloured = Omit<Unfocused, 'colors'>;
 
@@ -517,7 +529,7 @@ export type ScatterProps<D> = {
     yAxis?: false | (ScaledYAxisProps & Reversed);
   };
 
-export type PartRowProps<R> = Unfocused & {
+export type PartRowProps<R> = Unlinked & {
   /** Row objects, one part each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
   /** The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out. */
@@ -525,7 +537,7 @@ export type PartRowProps<R> = Unfocused & {
   /** The field of numbers the parts stand for, by name or accessor; the only number field when left out. */
   value?: YField<R>;
 };
-export type PartColumnProps<C> = Unfocused & {
+export type PartColumnProps<C> = Unlinked & {
   /** An object of columns, arrays or typed arrays of one length, a part per index; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column that names each part; the first text column when left out. */
@@ -534,17 +546,17 @@ export type PartColumnProps<C> = Unfocused & {
   value?: NumberColumn<C>;
 };
 type PositionalPart = { label?: never; value?: never };
-export type PartNumberProps = Unfocused &
+export type PartNumberProps = Unlinked &
   PositionalPart & {
     /** Numbers, one unnamed part each; missing, null or empty draws an empty frame. */
     data?: ArrayLike<number | null | undefined> | null;
   };
-export type PartPairProps = Unfocused &
+export type PartPairProps = Unlinked &
   PositionalPart & {
     /** `[label, value]` pairs, one part each; a row of any other length throws. */
     data?: readonly (readonly unknown[])[] | null;
   };
-type LoosePartProps = Unfocused & { data?: null; label?: string; value?: string };
+type LoosePartProps = Unlinked & { data?: null; label?: string; value?: string };
 
 export type PartProps<D> = { data?: D | null } & (0 extends 1 & D
   ? LoosePartProps
@@ -591,7 +603,7 @@ export type RadialBarProps<D> = PartProps<D> & {
   inner?: number;
 };
 
-export type RadarRowProps<R> = Base & {
+export type RadarRowProps<R> = Omit<Base, 'sync'> & {
   /** Row objects, one spoke each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
   /** The field that names each spoke, by name or as an accessor `(row, index) => value`; the first text field when left out. */
@@ -599,7 +611,7 @@ export type RadarRowProps<R> = Base & {
   /** The field or fields of numbers drawn, one shape each, by name or accessor, or as `{ field, label }` to name the shape; every number field left when left out. */
   y?: OneOrMore<Labelled<YField<R>>>;
 };
-export type RadarColumnProps<C> = Base & {
+export type RadarColumnProps<C> = Omit<Base, 'sync'> & {
   /** An object of columns, arrays or typed arrays of one length, a spoke per index; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column that names each spoke; the first text column when left out. */
@@ -608,17 +620,17 @@ export type RadarColumnProps<C> = Base & {
   y?: OneOrMore<Labelled<NumberColumn<C>>>;
 };
 type PositionalRadar = { x?: never; y?: never };
-export type RadarNumberProps = Base &
+export type RadarNumberProps = Omit<Base, 'sync'> &
   PositionalRadar & {
     /** Numbers, one unnamed spoke each, drawn as the shape `value`; missing, null or empty draws an empty frame. */
     data?: ArrayLike<number | null | undefined> | null;
   };
-export type RadarPairProps = Base &
+export type RadarPairProps = Omit<Base, 'sync'> &
   PositionalRadar & {
     /** `[name, value]` pairs, one spoke each, drawn as the shape `y`; a row of any other length throws. */
     data?: readonly (readonly unknown[])[] | null;
   };
-type LooseRadarProps = Base & { data?: null; x?: string; y?: OneOrMore<Labelled<string>> };
+type LooseRadarProps = Omit<Base, 'sync'> & { data?: null; x?: string; y?: OneOrMore<Labelled<string>> };
 
 export type RadarProps<D> = { data?: D | null } & (0 extends 1 & D
   ? LooseRadarProps
@@ -918,7 +930,7 @@ export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D
         ? ComboColumnProps<D>
         : LooseComboProps);
 
-type SankeyBase = Unfocused & {
+type SankeyBase = Unlinked & {
   /** The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
   colors?: PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
@@ -980,7 +992,7 @@ export type SankeyProps<D> = { data?: D | null } & (0 extends 1 & D
         ? SankeyColumnProps<D>
         : LooseSankeyProps);
 
-type TreeProps = Unfocused & {
+type TreeProps = Unlinked & {
   /** A root `{ name, value, children }`, or a list of roots, where only a node without children counts by its value; missing, null or empty draws an empty frame. */
   data?: Nested | readonly Nested[] | null;
   /** A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */

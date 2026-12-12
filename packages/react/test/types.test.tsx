@@ -40,6 +40,7 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  sync,
   type AreaChartProps,
   type BarChartProps,
   type LineChartProps,
@@ -276,6 +277,15 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <TreemapChart data={[{ name: 'a', value: 1 }]} focused="a" />,
     // @ts-expect-error a chart of a single mark takes no focused
     <SunburstChart data={[{ name: 'a', value: 1 }]} focused="a" />,
+    // @ts-expect-error a chart with no x axis takes no sync
+    <PieChart data={rows} value="api" sync="a" />,
+    // @ts-expect-error a chart with no x axis takes no sync
+    <SankeyChart data={[]} sync="a" />,
+    // @ts-expect-error a chart with no x axis takes no sync
+    <RadarChart data={rows} x="note" y="api" sync="a" />,
+    // @ts-expect-error a chart with no x axis takes no sync
+    <TreemapChart data={[{ name: 'a', value: 1 }]} sync="a" />,
+    <HeatmapChart data={rows} x="date" y="note" value="api" sync={{ key: sync(), view: true }} />,
     <BarChart data={rows} x="date" y="api" color="note" />,
     <BarChart
       data={rows}
@@ -391,6 +401,7 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'onPointerChange'
       | 'reach'
       | 'focused'
+      | 'sync'
     >
   >().toEqualTypeOf<Omit<Options, 'theme' | 'dim' | 'focused'>>();
   expectTypeOf<PlotProps['focused']>().toEqualTypeOf<

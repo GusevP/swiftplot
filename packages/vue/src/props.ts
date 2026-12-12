@@ -28,4 +28,5 @@ export const plotProps = () => ({
   selected: null,
   pointer: null,
   reach: null,
+  sync: null,
 });

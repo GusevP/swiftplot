@@ -618,6 +618,47 @@ test('swiftplot/element/all registers the sixteen kinds, and each draws its sche
   }
 });
 
+test('swiftplot/element/all takes sync on the kinds with an x axis and fires swift-plot-error for it on the rest', async () => {
+  await import('../src/element/all.js');
+  const axisless = ['pie', 'funnel', 'radialBar', 'radar', 'sankey', 'treemap', 'sunburst'];
+  const kinds = [...new Set(fixtures.valid.map(f => f.chart))];
+  for (const chart of kinds) {
+    const { props } = fixtures.valid.find(f => f.chart === chart)!;
+    const el = element();
+    const errors = errorsOf(el);
+    el.setAttribute('spec', JSON.stringify({ chart, props: { ...props, sync: 'fixtures' } }));
+    expect(errors, chart).toEqual(
+      axisless.includes(chart) ? [`${chart}Chart: sync does not apply, as there is no x axis`] : [],
+    );
+  }
+});
+
+const crossOn = (el: HTMLElement) => {
+  const cross = [...el.shadowRoot!.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed');
+  return !!cross && cross.style.display !== 'none';
+};
+const leave = (el: HTMLElement) =>
+  inner(el).firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+
+test('two <swift-plot> elements with sync in their JSON specs share the crosshair with no app state; the same key as an object keeps it, and a spec without sync leaves', () => {
+  define({ line: lineChart });
+  const [a, b] = [element(), element()];
+  for (const el of [a, b]) el.setAttribute('spec', JSON.stringify(line({ sync: 'elements' })));
+  sendUnder(a, 'pointermove', 200, 140);
+  expect([crossOn(a), crossOn(b)]).toEqual([true, true]);
+  b.spec = line({ sync: { key: 'elements', view: false } });
+  expect(crossOn(b)).toBe(true);
+  leave(a);
+  expect(crossOn(b)).toBe(false);
+  sendUnder(b, 'pointermove', 200, 140);
+  expect(crossOn(a)).toBe(true);
+  leave(b);
+  b.spec = line();
+  sendUnder(a, 'pointermove', 200, 140);
+  expect(crossOn(b)).toBe(false);
+  leave(a);
+});
+
 const once = (f: () => void) => {
   let done = false;
   return () => {

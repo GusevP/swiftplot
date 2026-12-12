@@ -20968,16 +20968,14 @@ test('barChart inks the value inside the hovered bar for its hoverColor, and for
     }
 });
 
-const withLink =
-  <P>(build: Build<P>, link: Link | string): Build<P> =>
-  (p, context) => {
-    const b = build(p, context);
-    return { ...b, use: () => [...b.use(), linked(link, { mode: b.text!.mode, snap: b.rowKey })] };
-  };
-const linkedLine = (link: Link | string) =>
-  easyChart('line', withLink(xy('lineChart'), link) as never) as unknown as Loose;
-const linkedBars = (link: Link | string) =>
-  easyChart('bar', withLink(xy('barChart', 'bar'), link) as never) as unknown as Loose;
+const linkedLine =
+  (link: Link | string): Loose =>
+  (el, p) =>
+    lineChart(el, { ...p, sync: link } as never) as never;
+const linkedBars =
+  (link: Link | string): Loose =>
+  (el, p) =>
+    barChart(el, { ...p, sync: link } as never) as never;
 const crossIn = (el: HTMLElement) =>
   [...el.firstElementChild!.children].find(e => (e as HTMLElement).style.borderLeftStyle === 'dashed') as
     | HTMLElement
@@ -21016,12 +21014,18 @@ const linkedLineOf = (link: Link | string, data: object[], more: object = {}) =>
 
 const linkedScatterOf = (link: Link, more: object = {}) => {
   const el = host();
-  const make = easyChart(
-    'scatter',
-    withLink(xy('scatterChart', 'scatter'), link) as never,
-  ) as unknown as Loose;
   const data = [3, 1, 2].map(x => ({ x, y: 5 }));
-  make(el, { ...BOX, ...DOMAINS, data, x: 'x', y: 'y', r: 2, colors: [RED], ...more });
+  scatterChart(el, {
+    ...BOX,
+    ...DOMAINS,
+    data,
+    x: 'x',
+    y: 'y',
+    r: 2,
+    colors: [RED],
+    sync: link,
+    ...more,
+  } as never);
   return el;
 };
 
@@ -21159,4 +21163,193 @@ test('sync({ by }) links an hourly line to daily bars: a key of each row by its 
   // At 10:00 on Jan 2 the daily line sends that day's key and that x, nearest 12:00 of the hourly rows of the day.
   hover(daily.el, (100 / 3) * (1 + 10 / 24), 50);
   expect(crossAt(a.el)).toBe(Math.round((6 * 100) / 12));
+});
+
+const UNSYNCED = [
+  'pieChart',
+  'funnelChart',
+  'radialBarChart',
+  'radarChart',
+  'sankeyChart',
+  'treemapChart',
+  'sunburstChart',
+];
+const SYNC_THROWS = 'sync does not apply, as there is no x axis';
+const named = () =>
+  (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')];
+
+test.each(LOCALE_KINDS as unknown as [string, (el: HTMLElement, p: object) => PublicChart<object>, object][])(
+  '%s takes sync made, updated, as a spec and through mount() where it has an x axis, and throws for it where not',
+  (name, draw, given) => {
+    const key = `every kind: ${name}`;
+    const props = { ...given, width: 300, height: 200, animate: false };
+    const refused = UNSYNCED.includes(name);
+    const expectation = (f: () => unknown) =>
+      refused ? expect(f).toThrow(SYNC_THROWS) : expect(f).not.toThrow();
+    const made: PublicChart<object>[] = [];
+    const keep = (c: PublicChart<object>) => void made.push(c);
+    expectation(() => keep(draw(host(), { ...props, sync: key })));
+    expectation(() => keep(draw(host(), { ...props, sync: { key: sync(), view: true } })));
+    const c = draw(host(), props);
+    keep(c);
+    expectation(() => c.update({ sync: key }));
+    expect(() => c.update({ sync: undefined })).not.toThrow();
+    if (name !== 'mount') {
+      const { spec } = draw as unknown as { spec: (p: object) => Options };
+      expectation(() => spec({ ...given, sync: key }));
+      expectation(() => keep(mount(host(), { ...spec(given), sync: key }) as never));
+    }
+    expect(() => draw(host(), { ...props, sync: 1 })).toThrow(
+      'sync takes a string, a link from sync() or { key, view }',
+    );
+    expect(() => c.update({ sync: { key, by: (k: number) => k } })).toThrow(
+      'by is an option of sync(), not of the sync prop',
+    );
+    for (const m of made) m.destroy();
+    expect(named()?.has(key)).not.toBe(true);
+  },
+);
+
+test.each([
+  ['a key', { key: 1 }],
+  ['a key and another prop', { key: 'a', at: 1 }],
+  ['a view that is not a boolean', { key: 'a', view: 'yes' }],
+  ['a list', ['a']],
+  ['a number', 0],
+  ['true', true],
+])('sync throws for %s, made and updated, and keeps the link it had', (_, wrong) => {
+  const link = sync();
+  const got = heard(link);
+  expect(() => linkedLineOf(wrong as never, FOUR)).toThrow(
+    'sync takes a string, a link from sync() or { key, view }',
+  );
+  const line = linkedLineOf(link, FOUR);
+  expect(() => line.chart.update({ sync: wrong })).toThrow(
+    'sync takes a string, a link from sync() or { key, view }',
+  );
+  hover(line.el, 36, 50);
+  expect(got).toHaveLength(1);
+});
+
+test("update({ sync }) to another link leaves the first and joins the other on the same chart, dropping what the first showed; undefined leaves; an equal object or '' changes nothing", () => {
+  const [a, b] = [sync(), sync()];
+  const sender = linkedLineOf(a, FOUR);
+  const line = linkedLineOf(a, FOUR);
+  const [gotA, gotB] = [heard(a), heard(b)];
+  const drawn = line.chart.chart;
+  hover(sender.el, 36, 50);
+  expect(crossAt(line.el)).not.toBeNull();
+  line.chart.update({ sync: { key: a } });
+  line.chart.update({ sync: a });
+  expect(crossAt(line.el)).not.toBeNull();
+  line.chart.update({ sync: b });
+  expect(crossAt(line.el)).toBeNull();
+  out(sender.el);
+  gotA.length = 0;
+  hover(line.el, 62, 50);
+  expect([gotA, gotB.map(m => !!m)]).toEqual([[], [true]]);
+  expect(crossAt(sender.el)).toBeNull();
+  line.chart.update({ sync: undefined });
+  expect(gotB.map(m => !!m)).toEqual([true, false]);
+  out(line.el);
+  hover(line.el, 36, 50);
+  out(line.el);
+  expect([gotA.length, gotB.length]).toEqual([0, 2]);
+  line.chart.update({ sync: { key: a, view: false } });
+  hover(line.el, 62, 50);
+  expect(crossAt(sender.el)).not.toBeNull();
+  expect(line.chart.chart).toBe(drawn);
+  out(line.el);
+  const empty = linkedLineOf('', FOUR);
+  const other = linkedLineOf('', FOUR);
+  hover(empty.el, 36, 50);
+  expect(crossAt(other.el)).not.toBeNull();
+  for (const c of [sender, line, empty, other]) c.chart.destroy();
+  expect(named()?.has('')).not.toBe(true);
+});
+
+test('sync given by update() to a chart made without it joins with no rebuild, and a remount or a failed update keeps the link', () => {
+  const [a, b] = [sync(), sync()];
+  const gotB = heard(b);
+  const sender = linkedLineOf(a, FOUR);
+  const el = host();
+  const late = lineChart(el, { ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
+  const drawn = late.chart;
+  late.update({ sync: a });
+  expect(late.chart).toBe(drawn);
+  hover(sender.el, 36, 50);
+  const shown = crossAt(el);
+  expect(shown).not.toBeNull();
+  out(sender.el);
+  late.update({ zoom: true } as never);
+  expect(late.chart).not.toBe(drawn);
+  hover(sender.el, 36, 50);
+  expect(crossAt(el)).toBe(shown);
+  out(sender.el);
+  expect(() => late.update({ sync: b, grid: 'z' } as never)).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+  hover(sender.el, 36, 50);
+  expect(crossAt(el)).toBe(shown);
+  out(sender.el);
+  hover(el, 36, 50);
+  expect(gotB).toEqual([]);
+  expect(crossAt(sender.el)).toBe(shown);
+});
+
+test("an app's pointer wins over a linked hover where both give an x, and onPointerChange hears the user's own pointer only", () => {
+  const link = sync();
+  const rows = [0, 1, 2, 3].map(d => ({ d, v: d + 1 }));
+  const sender = linkedLineOf(link, rows);
+  const alone = linkedLineOf(sync(), rows, { pointer: { x: 3 } });
+  const onPointerChange = vi.fn();
+  const line = linkedLineOf(link, rows, { pointer: { x: 3 }, onPointerChange });
+  hover(sender.el, 36, 50);
+  const given = crossAt(line.el);
+  line.chart.update({ pointer: null });
+  const shown = crossAt(line.el);
+  expect([given, shown]).toEqual([crossAt(alone.el), expect.any(Number)]);
+  expect(shown).not.toBe(given);
+  line.chart.update({ pointer: { x: 3 } });
+  expect(crossAt(line.el)).toBe(given);
+  out(sender.el);
+  expect(onPointerChange).not.toHaveBeenCalled();
+  hover(line.el, 36, 50);
+  expect(onPointerChange).toHaveBeenCalledTimes(1);
+});
+
+test('mount() and mountBare() take sync: a move over one shows the crosshair on the other, and a key a lineChart sends', () => {
+  const key = 'mount and bare';
+  const marks = [line({ x: [0, 1, 2, 3], y: [1, 2, 3, 4], label: 'a', color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const plotted = host();
+  const bare = host();
+  const charts = [
+    mount(plotted, { ...frame, animate: false, marks, sync: key }),
+    mountBare(bare, {
+      ...frame,
+      marks,
+      sync: key,
+      tooltip: { mode: 'x', title: String, value: String },
+    }),
+  ];
+  const got = heard(named()!.get(key) as Link);
+  hover(plotted, 70, 50);
+  expect(crossAt(bare)).not.toBeNull();
+  expect(got).toEqual([{ x: expect.any(Number), key: expect.any(Number) }]);
+  out(plotted);
+  hover(bare, 70, 50);
+  expect(crossAt(plotted)).not.toBeNull();
+  out(bare);
+  for (const c of charts) c.destroy();
+  expect(() => mount(host(), { ...frame, marks, use: [linked('own')], sync: key })).toThrow(
+    'linked: one per chart',
+  );
+  const own = mount(host(), { ...frame, marks, use: [linked('own')] });
+  expect(() => own.update({ sync: key })).toThrow('linked: one per chart');
+  own.destroy();
 });

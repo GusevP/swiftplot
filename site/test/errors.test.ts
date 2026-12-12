@@ -310,6 +310,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
   'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),
   'reach takes 0 or more': () => ({ reach: -1 }),
+  'sync does not apply, as there is no x axis': () => ({ sync: 'a' }),
+  'sync takes a string, a link from sync() or { key, view }': () => ({ sync: { key: 1 } }),
+  'by is an option of sync(), not of the sync prop': () => ({ sync: { key: 'a', by: (k: number) => k } }),
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);

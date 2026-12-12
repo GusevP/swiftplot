@@ -865,6 +865,27 @@
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
         },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
         "follow": {
           "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data as without it. An x of text throws.",
           "type": "boolean"
@@ -2543,6 +2564,27 @@
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
         },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
         "follow": {
           "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data as without it. An x of text throws.",
           "type": "boolean"
@@ -4070,6 +4112,27 @@
         "reach": {
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
+        },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
         },
         "rules": {
           "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
@@ -5757,6 +5820,27 @@
         "reach": {
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
+        },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
         },
         "follow": {
           "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data as without it. An x of text throws.",
@@ -7513,6 +7597,25 @@
     "radar": {
       "type": "object",
       "properties": {
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
@@ -7635,25 +7738,6 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
-        },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -8039,6 +8123,27 @@
         "reach": {
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
+        },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
         },
         "grid": {
           "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
@@ -8556,6 +8661,27 @@
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
         },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
         "xAxis": {
           "description": "Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
@@ -8989,6 +9115,27 @@
         "reach": {
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
+        },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
         },
         "grid": {
           "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
@@ -9941,6 +10088,27 @@
         "reach": {
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
+        },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
         },
         "up": {
           "description": "The colour of a candle whose close is not below its open; the first of `colors` when left out.",
@@ -11074,6 +11242,27 @@
         "reach": {
           "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`; `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px, a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up throws.",
           "type": "number"
+        },
+        "sync": {
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
         },
         "crosshair": {
           "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",

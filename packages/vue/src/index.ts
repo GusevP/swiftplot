@@ -40,7 +40,7 @@ import type { AllowedComponentProps, VNode, VNodeProps } from 'vue';
 import { bind, type Context, type Mount } from './bind.js';
 import { bool, choice, flag, plotProps } from './props.js';
 
-export { place } from 'swiftplot';
+export { place, sync } from 'swiftplot';
 export type {
   ScaledY2AxisProps,
   ScaledYAxisProps,
@@ -111,7 +111,7 @@ const oneMark = {
   reach: null,
 };
 const base = { ...oneMark, focused: null };
-const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, view: null };
+const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, view: null, sync: null };
 const overlays = { rules: null, zones: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
 
@@ -209,6 +209,7 @@ export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProp
   xAxis: null,
   yAxis: null,
   grid: choice,
+  sync: null,
 })) as unknown as <D = undefined>(props: HeatmapChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<HistogramProps<unknown>>, () => ({
   ...oneMark,
@@ -225,6 +226,7 @@ export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProp
   xAxis: null,
   yAxis: null,
   grid: choice,
+  sync: null,
 })) as unknown as <D = undefined>(props: BoxPlotChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const CandlestickChart = /*#__PURE__*/ bind(
   candlestickChart as Mount<CandlestickProps<unknown>>,

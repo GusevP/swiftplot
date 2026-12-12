@@ -8,6 +8,7 @@ import { follow } from '../features/follow.js';
 import { hoverFocus } from '../features/hoverFocus.js';
 import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
+import { linked } from '../features/linked.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { reaching } from '../features/pointer.js';
@@ -24,6 +25,7 @@ import {
   focusOf,
   PASSED,
   refuse,
+  syncOf,
   type Build,
   type Context,
   type ControllerProps,
@@ -352,6 +354,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
     onClick: _c,
     onPointerChange: _p,
     reach,
+    sync: _s,
     ...passed
   } = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
@@ -366,6 +369,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   const { core, set } = focusOf(name, p.focused);
   if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
+  const synced = syncOf(name, p.sync);
+  if (synced) use.push(linked(synced.key, { mode: b.text?.mode ?? 'x', snap: b.rowKey }));
   return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 

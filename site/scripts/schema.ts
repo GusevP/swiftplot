@@ -139,6 +139,11 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
         }
         if (!s) {
           if (optional) continue;
+          // An object with a method, such as a link from sync(), is made in code: no JSON gives it.
+          if (checker.getTypeOfSymbol(p).getCallSignatures().length) {
+            open.delete(t);
+            return undefined;
+          }
           fail(`${where}.${p.name} is required and has no JSON form`);
         }
         properties[p.name] = { ...describe(p), ...s };

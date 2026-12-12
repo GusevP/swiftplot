@@ -8,6 +8,7 @@ import {
   light,
   hoverFocus,
   line,
+  sync as coreSync,
   ticked,
   toBlob,
   whenSettled,
@@ -21,6 +22,7 @@ import {
   createApp,
   createSSRApp,
   defineComponent,
+  Fragment,
   h,
   inject,
   nextTick,
@@ -686,6 +688,87 @@ test.each(Object.entries(REACH_KINDS))(
     ]);
   },
 );
+
+const AXISLESS = [
+  'PieChart',
+  'FunnelChart',
+  'RadialBarChart',
+  'RadarChart',
+  'SankeyChart',
+  'TreemapChart',
+  'SunburstChart',
+];
+const named = () =>
+  (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')];
+
+test.each(Object.entries(REACH_KINDS))(
+  '%s takes sync as a prop, changed to an equal object and removed, where it has an x axis, and not where not',
+  async (name, props) => {
+    const C = (components as unknown as Record<string, Component>)[name]!;
+    const onError = vi.fn();
+    const key = `vue kinds: ${name}`;
+    const sync = ref<unknown>(key);
+    mount(C, () => ({ width: 100, height: 100, animate: false, ...props, onError, sync: sync.value }));
+    expect(named()?.has(key) ?? false).toBe(!AXISLESS.includes(name));
+    sync.value = { key };
+    await settle();
+    expect(named()?.has(key) ?? false).toBe(!AXISLESS.includes(name));
+    sync.value = undefined;
+    await settle();
+    expect(named()?.has(key) ?? false).toBe(false);
+    expect(onError).not.toHaveBeenCalled();
+  },
+);
+
+const dashed = (el: Element) => {
+  const cross = [...el.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed');
+  return !!cross && cross.style.display !== 'none';
+};
+const days = [1, 2, 3, 4].map(v => ({ d: `2024-01-0${v}`, v }));
+
+test("a LineChart above a BarChart with one sync: the bars show the tip of the line's day and the line its crosshair at a bar, with no app state", async () => {
+  const sync = ref<string | { key: string }>('vue pair');
+  const shown = { data: days, x: 'd', y: 'v', width: 200, height: 100, animate: false };
+  const r = render(() =>
+    h(Fragment, null, [
+      h(LineChart as Component, { ...shown, sync: sync.value }),
+      h(BarChart as Component, { ...shown, sync: sync.value }),
+    ]),
+  );
+  mounted.push(r.unmount);
+  const [lineHost, barHost] = [...r.container.children] as HTMLElement[];
+  await point(lineHost!, 100, 50);
+  expect(tipOf(barHost!)()).toBe(true);
+  sync.value = { key: 'vue pair' };
+  await settle();
+  expect(tipOf(barHost!)()).toBe(true);
+  await leave(lineHost!);
+  expect(tipOf(barHost!)()).toBe(false);
+  await point(barHost!, 100, 50);
+  expect(dashed(lineHost!)).toBe(true);
+  await leave(barHost!);
+  expect(dashed(lineHost!)).toBe(false);
+});
+
+test.each(DOORS)('a %s takes sync, changed and removed', async (_, Plot) => {
+  const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], label: 'a', color: '#ff0000' })];
+  const tooltip = { mode: 'x', title: String, value: String };
+  const sync = ref<string | undefined>('vue doors');
+  const sender = mount(Plot, () => ({ ...plotted, marks, tooltip, sync: 'vue doors' }));
+  const r = mount(Plot, () => ({ ...plotted, marks, tooltip, sync: sync.value }));
+  await point(sender.el, 100, 50);
+  expect(dashed(r.el)).toBe(true);
+  await leave(sender.el);
+  sync.value = undefined;
+  await settle();
+  await point(sender.el, 100, 50);
+  expect(dashed(r.el)).toBe(false);
+  await leave(sender.el);
+});
+
+test('Vue re-exports sync', () => {
+  expect(components.sync).toBe(coreSync);
+});
 
 test.each(DOORS)('a %s hands reach to onHover, changed and removed', async (_, Plot) => {
   const onHover = vi.fn<(h: Hover | null) => void>();

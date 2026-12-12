@@ -14,7 +14,7 @@ import type { Base } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
 export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
-  Pick<Base, 'theme' | 'reach' | 'focused'> & {
+  Pick<Base, 'theme' | 'reach' | 'focused' | 'sync'> & {
     /**
      * A tooltip at the pointer, the focus of what it names and, in mode `'x'`, the crosshair, as `use: [hover(tip)]`
      * gives, reading this text. A new tip of the same mode is read from then on and keeps the chart. A `tooltip()`,
@@ -116,6 +116,8 @@ type Added = {
   options?: Partial<Options>;
   tip?: Grouped;
   said?: Grouped;
+  /** The text whose mode and `snap` `sync` reads, whether or not a tooltip shows it. */
+  text?: Grouped;
   features: unknown;
   /** The mode a tooltip with no text of the app's own has over these marks, whether or not it shows one. */
   mode?: Grouped['mode'];
@@ -157,6 +159,8 @@ function open(
       };
       return {
         options: { ...(rest as Built['options']), ...added.options, theme: context.theme },
+        text: added.text,
+        rowKey: added.text?.mode === 'x' ? added.text.snap : undefined,
         features: [
           added.tip?.mode,
           added.said?.mode,
@@ -182,16 +186,19 @@ function open(
 
 /** `mount()` with no defaults: only what is given is on. */
 export const mountBare: Mount<BarePlotOptions> = (el, options) =>
-  open('mountBare', el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => ({
-    ...('dim' in props && { options: { dim: props.dim as number | undefined } }),
-    ...(tipped && { tip: grouping(tipped) }),
-    ...(spoken && { said: grouping(spoken) }),
-    features: false,
-    install: (tip, said) => [
-      ...(tip ? [preset(...hovers({ focus: true, tooltip: true, crosshair: true }, tip))] : []),
-      ...(said ? [accessible(said)] : []),
-    ],
-  }));
+  open('mountBare', el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => {
+    const tip = tipped && grouping(tipped);
+    return {
+      ...('dim' in props && { options: { dim: props.dim as number | undefined } }),
+      ...(tip && { tip, text: tip }),
+      ...(spoken && { said: grouping(spoken) }),
+      features: false,
+      install: (tip, said) => [
+        ...(tip ? [preset(...hovers({ focus: true, tooltip: true, crosshair: true }, tip))] : []),
+        ...(said ? [accessible(said)] : []),
+      ],
+    };
+  });
 
 const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object' && v ? v : undefined);
 
@@ -228,6 +235,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       ...((on || props.dim !== undefined) && { options: { dim: dimOf(props) } }),
       ...((f.focus || f.tooltip || f.crosshair) && { tip }),
       ...(f.a11y && { said }),
+      text: tip,
       features: f,
       mode: own.mode,
       first: () => (f.animate && !animated ? [animate(f.animate)] : []),
