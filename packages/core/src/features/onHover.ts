@@ -190,8 +190,7 @@ export const hovers =
       const now = next
         ? [
             next.px,
-            // A linked hover gives no y: at the x last reported it is the same place.
-            own || key[0] !== next.px ? next.py : key[1],
+            next.py,
             k?.type,
             k && (k.key ?? marks.indexOf(k)),
             k?.label,
@@ -206,6 +205,8 @@ export const hovers =
             h?.distance,
           ]
         : [];
+      // A linked hover gives no y and no hit: at the x last reported it is the same place, while the marks are those reported.
+      if (!own && next && key[0] === next.px && (!mark || marks.some(unchanged))) return;
       const repeated = same(key, now) && (!k || unchanged(k));
       mark = k;
       if (repeated) return;

@@ -12990,6 +12990,34 @@ test('a local hover on a receiver followed by a linked one at the same x is one 
   ]);
 });
 
+test('a local hover on a dot of a receiver followed by a linked one at the same x is one report, the clear after it one more, and new marks under it another', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  const el = host();
+  const options = {
+    ...daysOf(link),
+    marks: [dots({ x: [5 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link), onHoverOf(onHover)],
+  };
+  const b = plot(el, options);
+  hover(el, 50, 50);
+  hover(a.el, 50, 60);
+  leave(el);
+  leave(a.el);
+  leave(a.el);
+  hover(el, 50, 50);
+  hover(a.el, 50, 60);
+  leave(el);
+  b.update({ ...options, marks: [dots({ x: [5 * DAY], y: [0.25], r: [3], color: RED, label: 'B' })] });
+  expect(onHover.mock.calls.map(([h]) => h?.hit?.mark.label ?? h?.synced ?? h)).toEqual([
+    'A',
+    null,
+    'A',
+    true,
+  ]);
+});
+
 test("a receiver's onHover runs once the sender's own readers are shown", () => {
   const link = sync();
   const seen: (string | null)[] = [];
