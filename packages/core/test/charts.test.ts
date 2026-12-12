@@ -21482,12 +21482,18 @@ test('a chart with a view of its own is told each window received, live, re-keye
   const own = zoomingOf({ key: link, view: true }, { view: { x: [day(2), day(4)] } });
   await zoomIn(a.el);
   expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
+  own.c.update({ view: { x: [day(2), day(4)] } });
+  expect(shownX(own.c)).toEqual([day(2), day(4)]);
   own.c.update({ sync: { key: other, view: true } });
+  expect([own.x(), shownX(own.c)]).toEqual([b.x(), [day(2), day(4)]]);
+  own.c.update({ tooltip: false, sync: { key: link, view: true } } as never);
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
+  own.c.update({ tooltip: true, sync: { key: other, view: true } } as never);
   expect([own.x(), shownX(own.c)]).toEqual([b.x(), [day(2), day(4)]]);
   own.c.update({ sync: { key: link } });
   own.c.update({ sync: { key: link, view: true } });
   expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
-  expect(own.onViewChange).toHaveBeenCalledTimes(3);
+  expect(own.onViewChange).toHaveBeenCalledTimes(5);
   own.onViewChange.mockImplementation(v => own.c.update({ view: v }));
   await zoomIn(a.el);
   expect([own.x(), shownX(own.c)]).toEqual([a.x(), a.x()]);
@@ -21497,7 +21503,7 @@ test('a chart with a view of its own is told each window received, live, re-keye
     [day(1), day(10)],
     [day(1), day(10)],
   ]);
-  expect(own.onViewChange).toHaveBeenCalledTimes(5);
+  expect(own.onViewChange).toHaveBeenCalledTimes(7);
 });
 
 test('spec() given sync with view and a view of its own tells its onViewChange the window received and keeps its view', async () => {
@@ -21547,17 +21553,21 @@ test('one update that turns an x of numbers into dates and joins a zoomed link o
   expect([b.onViewChange.mock.calls.length, warn.mock.calls.length]).toEqual([0, 0]);
 });
 
-test('a chart zoomed on its own that turns view on shows the shared window, and keeps it through a remount', async () => {
-  const link = sync();
+test("a chart zoomed on its own that turns view on shows the shared window, keeps it through a remount, and takes another link's as a remount switches to it", async () => {
+  const [link, other] = [sync(), sync()];
   const a = zoomingOf({ key: link, view: true });
   const b = zoomingOf({ key: link });
+  const c = zoomingOf({ key: other, view: true });
   await zoomIn(b.el);
   await zoomIn(a.el);
   await zoomIn(a.el);
+  for (let i = 0; i < 3; i++) await zoomIn(c.el);
   b.c.update({ sync: { key: link, view: true } });
   expect([b.x(), shownX(b.c)]).toEqual([a.x(), a.x()]);
   b.c.update({ tooltip: false } as never);
   expect(shownX(b.c)).toEqual(a.x());
+  b.c.update({ tooltip: true, sync: { key: other, view: true } } as never);
+  expect([b.x(), shownX(b.c)]).toEqual([c.x(), c.x()]);
 });
 
 test.each([

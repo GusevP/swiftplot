@@ -17,6 +17,7 @@ import {
   light,
   line,
   linked,
+  sync,
   monotoneX,
   nearestOnLine,
   onClick as onClickOf,
@@ -1132,6 +1133,38 @@ test.each([
       Symbol.for('swiftplot.sync.1')
     ];
     expect([links?.has(a), links?.has(b)]).toEqual([false, false]);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    },
+  ],
+] as const)(
+  'with %s an easy chart an update gives sync with view takes the window shown, and one with no room nothing',
+  (_, given) => {
+    given();
+    const seen = errors();
+    const link = sync();
+    const peer = () => {};
+    link.join(peer);
+    link.show(peer, { kind: 'linear', x: [0.5, 1.5] });
+    const data = [0, 1, 2].map(x => ({ x, y: x }));
+    const [sized, none] = [SIZE, { width: 0, height: 0 }].map(size => {
+      const onViewChange = vi.fn();
+      const c = lineChart(host(), { ...size, data, x: 'x', y: 'y', onViewChange });
+      c.update({ sync: { key: link, view: true } });
+      return { c, onViewChange };
+    });
+    expect(sized!.onViewChange.mock.lastCall?.[0].x).toEqual([0.5, 1.5]);
+    expect(none!.onViewChange).not.toHaveBeenCalled();
+    for (const { c } of [sized!, none!]) c.destroy();
     expect(seen).toEqual([]);
   },
 );

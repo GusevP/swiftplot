@@ -29,8 +29,9 @@ export type LinkedOptions = {
   /**
    * Shares the window on x too: a zoom, pan, brush or reset here shows the same span of x values on the others that
    * share it, which call their `onViewChange` and send it on to no one; one that joins later takes the last span
-   * shown, unless it is given a `view` of its own. Only between two x axes of one kind, time, linear or log, or two
-   * bands of the same keys in the same order; another pair keeps its own window and warns once.
+   * shown, unless it is made with a `view` of its own, which it keeps. An easy chart's `sync` holds a `view` the app
+   * gives it against every span, which it only tells to `onViewChange`. Only between two x axes of one kind, time,
+   * linear or log, or two bands of the same keys in the same order; another pair keeps its own window and warns once.
    * @default false
    */
   view?: boolean;
