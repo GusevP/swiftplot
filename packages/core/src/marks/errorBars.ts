@@ -83,6 +83,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
       };
     },
   });
+  let moved = 0;
   let read: { places: Col[]; ends: Col[] } | undefined;
   const wholeRows = () => {
     if (read) return read;
@@ -108,9 +109,10 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
     },
     oneShape: true,
     overhang: Math.max(cap, width / 2),
+    stand: i => at[i]! + moved,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
-      const moved = place?.(view) ?? 0;
+      moved = place?.(view) ?? 0;
       const c = cap * dpr;
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
@@ -152,7 +154,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
       layer: glLayer,
       under: true,
       prepare(view, { gl }) {
-        const moved = place?.(view) ?? 0;
+        moved = place?.(view) ?? 0;
         const shift: [number, number] = upright ? [moved * view.kx, 0] : [0, -moved * view.ky];
         const { draw, once } = rows.on(view, gl, color, Math.max(cap, width / 2));
         // A line keeps a device pixel of width and is fainter instead, or it would fall between pixels.

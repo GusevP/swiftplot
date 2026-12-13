@@ -87,7 +87,18 @@ export function accessible(t: Grouped): Feature {
     const anchor = (k: Mark, i: number) => {
       const hit = chart.row(k, rowed ? i : (k.rows?.row?.(i) ?? i));
       const mid = alone(k, i);
-      if (mid !== undefined) return { hit, px: chart.xPx(xs(k)[i]!), py: chart.yPx(mid, chart.yAxis(k)) };
+      if (mid !== undefined) {
+        // A bar's error bar stands in its slot, and a cap moves it towards the category's middle.
+        const row = k.rows?.row?.(i);
+        const stem =
+          row === undefined
+            ? undefined
+            : chart
+                .marks()
+                .find(m => m.type === 'errorBars' && m.group === k.group)
+                ?.stand?.(row);
+        return { hit, px: chart.xPx(stem ?? xs(k)[i]!), py: chart.yPx(mid, chart.yAxis(k)) };
+      }
       // A bar with no hit is not drawn unless it is a zero, which stands at its value as a continuous mark at its sample.
       if (hit || rowed || (k.rows?.row && valueOf(k, i) !== 0))
         return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };

@@ -35,8 +35,8 @@ with its label and value, written as the tooltip writes them, so `locale` and a 
 nearest mode it reads the text of the shape. When a step passes over rows closer than a pixel, a last line gives the
 least and the greatest of their values, `api, passed over: 120 to 164`, so a spike the line shows is heard. Moving to
 another series starts with its name. With `errorBars`, a value is followed by the ends of its bar, in the format of
-the axis the bar runs along: `Mean: some, 7 (5 – 8)`. On a line chart the keys also stop on a row with both ends and no
-value, read as `mean: – (5 – 8)`.
+the axis the bar runs along: `Mean: some, 7 (5 – 8)`. On a line chart and an upright bar chart the keys also stop on a
+row with both ends and no value, read as `mean: – (5 – 8)`.
 
 Dates are read as the tooltip's title writes them: daily rows, those sent as timestamps too, as dates with no time
 of day, `xAxis.unit` deciding instead where it is given, and in the zone of `xAxis.timeZone` where there is one. With `compare`, a row adds the earlier row's date and the change in percent.

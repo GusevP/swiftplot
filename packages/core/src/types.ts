@@ -220,6 +220,8 @@ export type Mark = {
    * `channels.x` when left out.
    */
   places?: Col[];
+  /** Where row i stands along its axis as last drawn, in the marks' space, which a slot or a cap can move off its data. */
+  stand?(i: number): number;
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.
