@@ -186,6 +186,7 @@ const hosts = [
   <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest', reach: 5 }" />
   <!-- @vue-expect-error a bar chart's nearest tooltip has no title -->
   <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest', title: { prefix: 'N: ' } }" />
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ text: (l: string) => l }" />
   <!-- @vue-expect-error a text and a title make no mode of the tooltip -->
   <BarChart :data="rows" x="date" y="api" :tooltip="{ text: (l: string) => l, title: { prefix: 'N: ' } }" />
   <!-- @vue-expect-error a pie's tooltip shows what is nearest -->

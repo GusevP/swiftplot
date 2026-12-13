@@ -224,10 +224,11 @@ export function accessible(t: Grouped): Feature {
       if (to === undefined) return;
       const there = rows.filter(r => r.c === to);
       const tall = ({ k, i }: (typeof there)[number]) => !!anchor(k, i).hit;
+      // Of a mark's rows at one x, the later is the one the pointer reads there.
       const { k, i } =
-        there.find(r => r.k === on && tall(r)) ??
+        there.findLast(r => r.k === on && tall(r)) ??
         there.find(tall) ??
-        there.find(r => r.k === on) ??
+        there.findLast(r => r.k === on) ??
         there[0]!;
       say(list, list.indexOf(k), i, null, false, on);
     };

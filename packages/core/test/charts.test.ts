@@ -23256,6 +23256,18 @@ test('one containment query per placement serves the bold row and the lit bar, w
   expect([boldOf(el), pixel(el, 50, 90), pixel(el, 50, 60)[3]]).toEqual([[true, false], LIT, 77]);
   hover(el, 50, 10);
   expect(spy).toHaveBeenCalledTimes(2);
+  const off = host();
+  const o = barChart(off, {
+    ...BOX,
+    legend: false,
+    data: [1],
+    yAxis: { domain: [0, 4] },
+    hoverColor: GREEN,
+    tooltip: false,
+  });
+  const once = vi.spyOn(internalsOf(o), 'hit');
+  hover(off, 50, 90);
+  expect([once.mock.calls.length, pixel(off, 50, 90)]).toEqual([1, LIT]);
 });
 
 test('a tooltip that reads by x over no bar asks for no containment', () => {
@@ -23337,14 +23349,15 @@ test('the keys of an upright barChart step onto a column of zeros, one series or
   const ringOf = (el: HTMLElement) =>
     [...groupOf(el).children].find(e => (e as HTMLElement).style.borderRadius === '50%') as HTMLElement;
   const el = host();
-  barChart(el, { ...A11Y_BOX, data: [1, 0, 2], yAxis: { domain: [0, 4] } });
+  const c = barChart(el, { ...A11Y_BOX, data: [1, 0, 2], yAxis: { domain: [0, 4] } });
   groupOf(el).focus();
   await keys('{Home}');
   await keys('{ArrowRight}');
-  expect([said(el), tipRows(el), ringOf(el).style.display]).toEqual([
+  expect([said(el), tipRows(el), ringOf(el).style.display, parseFloat(ringOf(el).style.top)]).toEqual([
     ['1', 'value: 0'],
     ['1', 'value: 0'],
     '',
+    internalsOf(c).yPx(0),
   ]);
   await keys('{ArrowRight}');
   expect(said(el)).toEqual(['2', 'value: 2']);
@@ -23390,6 +23403,27 @@ test('the keys of bars that share a middle step onto the one drawn, wherever it 
   expect(said(el)).toEqual(['0.5', 'b: 1']);
   await keys('{End}');
   expect(said(el)).toEqual(['0.5', 'b: 1']);
+  const both = host();
+  plot(both, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 2], label: '' },
+    marks: [bar({ label: 'b', x1: [0, 0], x2: [1, 1], y: [1, 2], color: RED })],
+    use: [
+      tooltip({ mode: 'x', title: String, value: String }),
+      a11y({ mode: 'x', title: String, value: String }),
+    ],
+  });
+  hover(both, 50, 90);
+  const hovered = tipRows(both);
+  groupOf(both).focus();
+  await keys('{Home}');
+  expect([said(both), hovered]).toEqual([
+    ['0.5', 'b: 2'],
+    ['0.5', 'b: 2'],
+  ]);
 });
 
 test(`the keys of an upright barChart read the box's rows and say no "passed over" on a page`, async () => {
