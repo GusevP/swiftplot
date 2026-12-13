@@ -2,15 +2,15 @@ import { upTo } from '../marks/common.js';
 import type { BandAxis } from '../scales/band.js';
 import { spacing } from '../transforms.js';
 import type { Hit, Internals, Mark, Sample } from '../types.js';
-import type { Grouped, TooltipText } from './tooltip.js';
+import type { Grouped, TooltipSeries, TooltipText } from './tooltip.js';
 
 type Mode<M> = Extract<Grouped, { mode: M }>;
 
 /** A row as the live region reads it. */
 export const spoken = (r: { label: string; value: string }) => `${r.label}: ${r.value}`;
 
-/** A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour. */
-type Line = { label: string; value: string; color: string };
+/** A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour; a row added by `after` has none. */
+type Line = { label: string; value: string; color?: string };
 /** One value of what is hit in mode 'nearest', under its header. */
 export type Cell = { header: string; value: string };
 
@@ -100,7 +100,14 @@ export const sampled = (chart: Internals, x: number): Samples =>
     }),
   );
 
-/** A labelled mark's line for this sample: its reading, else a dash, as the value. */
+/** An app's rows as text, each label and value through String(), so anything else it gives is written, not kept. */
+const texted = (rows: ArrayLike<{ label?: unknown; value?: unknown } | undefined>) =>
+  Array.from(rows, r => ({ label: String(r?.label), value: String(r?.value) }));
+
+/**
+ * A labelled mark's line for this sample: its reading, else `missing` (a dash by default), as the value; the value is
+ * null where the row is left out. y is its reading in real units, undefined for a gap.
+ */
 export function lineOf(
   chart: Internals,
   t: Mode<'x'>,
@@ -109,7 +116,7 @@ export function lineOf(
   row?: number,
   paired?: (group: string) => number | undefined,
   near?: number | Sample,
-): Line {
+) {
   const value = reading(chart, k, s);
   const label = k.label!;
   const on = chart.yAxis(k);
@@ -119,16 +126,29 @@ export function lineOf(
   const slack = band && typeof near === 'object' ? 1 + +(s.y1 !== near.y1) + +(s.y2 !== near.y2) : 1;
   return {
     label,
-    value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size, slack),
+    value:
+      value === undefined
+        ? t.missing === undefined
+          ? '–'
+          : t.missing
+        : t.value(value, on, label, k.group ?? label, row, paired, size, slack),
     color: k.color,
+    y: value,
+    axis: on,
   };
 }
+
+/** A line's value as the table and "passed over" write it: one the tooltip leaves out is written plain, a gap as ''. */
+export const written = (t: Mode<'x'>, l: ReturnType<typeof lineOf>) =>
+  l.value ?? (l.y === undefined ? '' : t.plain ? t.plain(l.y, l.axis) : String(l.y));
 
 /**
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
  * shown mark with a label that reads its value at x, from `samples`. The mark of
  * `own` reads that row's own value, so two rows at one x read apart, and the other marks are paired with it. A mark read `atRows` gives its last row at x,
  * and no line where it has none or that row has no value; nor does a bar, read by its intervals, where none holds x.
+ * A line whose value is null, or a gap where `missing` is null, is left out; `after`'s rows follow. `series` is what
+ * `after` is given: each mark read, its row shown or not.
  */
 export function atX(
   chart: Internals,
@@ -136,28 +156,36 @@ export function atX(
   x: number,
   samples: Samples = sampled(chart, x),
   own?: { mark: Mark; row: number },
-): { title: string; rows: Line[] } {
+): { title: string; rows: Line[]; series: TooltipSeries[] } {
   // First: a title may note the x that the values after it read.
-  const title = t.title(...titleArgs(chart, x));
+  const args = titleArgs(chart, x);
+  const title = t.title(...args);
   const rows: Line[] = [];
+  const series: TooltipSeries[] = [];
+  const add = ({ label, value, color, y, axis }: ReturnType<typeof lineOf>) => {
+    series.push({ label, y: y ?? null, axis, visible: value !== null });
+    if (value !== null) rows.push({ label, value, color });
+  };
   const paired = own && ((g: string) => (g === (own.mark.group ?? own.mark.label) ? own.row : undefined));
   for (const k of chart.marks()) {
     if (!samples.has(k) || k.label === undefined) continue;
     const s = samples.get(k);
     if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
-    if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
+    if (k === own?.mark) add(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
     else if (!k.atRows) {
       const i = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
       const near = i < 0 ? undefined : k.rows!.at(i);
-      rows.push(lineOf(chart, t, k, s, undefined, undefined, near));
+      add(lineOf(chart, t, k, s, undefined, undefined, near));
     } else {
       const xs = xsOf(k);
       const i = upTo(xs, x) - 1;
       const v = xs[i] === x ? sampleOf(k, i) : undefined;
-      if (typeof v === 'number' ? Number.isFinite(v) : v) rows.push(lineOf(chart, t, k, v, i, paired));
+      if (typeof v === 'number' ? Number.isFinite(v) : v) add(lineOf(chart, t, k, v, i, paired));
     }
   }
-  return { title, rows };
+  const added = t.after?.(args[0], series);
+  if (Array.isArray(added)) rows.push(...texted(added));
+  return { title, rows, series };
 }
 
 /**
@@ -183,12 +211,7 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
       ? (said as TooltipText)
       : undefined;
   const title = shaped?.title === undefined ? undefined : String(shaped.title);
-  const rows =
-    shaped &&
-    Array.from(shaped.rows, (r: { label?: unknown; value?: unknown } | undefined) => ({
-      label: String(r?.label),
-      value: String(r?.value),
-    }));
+  const rows = shaped && texted(shaped.rows);
   const lines = rows ? [...(title === undefined ? [] : [title]), ...rows.map(spoken)] : [String(said)];
   const text = lines.join('\n');
   return {

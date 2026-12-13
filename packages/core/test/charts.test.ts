@@ -11475,6 +11475,35 @@ test('an easy chart makes its text without a tooltip: a time chart its date titl
   expect(combo.mode === 'x' && combo.snap!(0.8)).toBe(1);
 });
 
+test("a line chart's and a combo's mode-x text write a value plainly in its axis' format, y2's on y2, without a running total's change", () => {
+  const data = [
+    { x: 1, a: 1234.5, b: 2 },
+    { x: 2, a: 2, b: 3 },
+  ];
+  const plainOf = (t: ReturnType<typeof textOf>) => {
+    if (t.mode !== 'x') throw new Error('not mode x');
+    return t;
+  };
+  const both = plainOf(
+    textOf(xy('lineChart') as Build<never>, {
+      data,
+      x: 'x',
+      y: 'a',
+      y2: 'b',
+      yAxis: { format: (v: number) => `$${v}` },
+      y2Axis: { format: (v: number) => `${v}%` },
+    }),
+  );
+  expect([both.plain!(1234.5, 'y'), both.plain!(2, 'y2')]).toEqual(['$1234.5', '2%']);
+  const running = plainOf(
+    textOf(xy('lineChart') as Build<never>, { data, x: 'x', y: 'a', cumulative: true }),
+  );
+  expect(running.plain!(1234.5, 'y')).toBe('1,234.5');
+  expect(running.value(1234.5, 'y', 'a', 'a', 0)).toBe('1,234.5 (+1,234.5)');
+  const combo = plainOf(textOf(comboBuild as Build<never>, { data, x: 'x', lines: 'a', y2Lines: 'b' }));
+  expect([combo.plain!(2, 'y'), combo.plain!(3, 'y2')]).toEqual(['2', '3']);
+});
+
 test('a slice gives its name, value and share as cells, and a heatmap cell its column, row and value', () => {
   const pie = textOf(pieBuild as Build<never>, { data: visits(), value: 'visits', locale: 'ru-RU' });
   if (pie.mode !== 'nearest') throw new Error('pie is not nearest');

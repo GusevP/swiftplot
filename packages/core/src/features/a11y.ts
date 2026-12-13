@@ -8,6 +8,7 @@ import {
   readable,
   sampleOf,
   spoken,
+  written,
   xsOf as xs,
 } from './describe.js';
 import { kinded } from './kinds.js';
@@ -148,7 +149,7 @@ export function accessible(t: Grouped): Feature {
         );
       }
       if (t.mode === 'x' && passed && passed[0] >= 0) {
-        const format = (i: number) => lineOf(chart, t, k, sampleOf(k, i), -1).value;
+        const format = (i: number) => written(t, lineOf(chart, t, k, sampleOf(k, i), -1));
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
       }
       at = { k, row };

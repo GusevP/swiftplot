@@ -20,10 +20,18 @@ export type TooltipOptions =
          * pointer is in, and the category comes second.
          */
         title: (x: number, category?: string) => string;
-        /** A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label. */
-        value: (y: number, axis: 'y' | 'y2', label: string) => string;
+        /**
+         * A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label.
+         * `null` leaves its row out of the box and the live region; the table still writes the value.
+         */
+        value: (y: number, axis: 'y' | 'y2', label: string) => string | null;
         /** The x to read the title and the marks at, such as the nearest row's, from the one at the pointer, both in the marks' space. */
         snap?: (x: number) => number;
+        /**
+         * Rows put under the marks' rows, such as a total, each written as text with no swatch. Given x as the title
+         * is, and every mark read there, its row shown or left out. Anything but a list adds none.
+         */
+        after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
       }
     /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
     | {
@@ -45,10 +53,19 @@ export type TooltipOptions =
      * reads at any distance, and in mode `'nearest'` within 20. Anything but a number from 0 up throws.
      */
     reach?: number;
+    /**
+     * The value of a mark with none at the pointer: in mode `'x'` a line's gap, where `null` leaves its row out.
+     * Anything but a string or null throws.
+     * @default '–'
+     */
+    missing?: string | null;
   };
 
 /** A tooltip text of a title and rows, each a label and its value. */
 export type TooltipText = { title?: string; rows: { label: string; value: string }[] };
+
+/** A mark the tooltip reads at x, as `after` is given it: its value in real units, null for a gap, and whether its row is shown. */
+export type TooltipSeries = { label: string; y: number | null; axis: 'y' | 'y2'; visible: boolean };
 
 type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 /** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
@@ -69,7 +86,9 @@ export type Grouped =
         paired?: (group: string) => number | undefined,
         size?: number,
         slack?: number,
-      ) => string;
+      ) => string | null;
+      /** A value the tooltip leaves out as the table and "passed over" write it; String without. */
+      plain?: (y: number, axis: 'y' | 'y2') => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;
     })
@@ -97,6 +116,10 @@ type Row = { label?: string; value?: string; text?: string; color?: string; bold
 /** The app's formatters, called with the arguments they declare and no more. */
 export const grouping = (t: TooltipOptions): Grouped => {
   const reach = reachIn('tooltip', t.reach);
+  const { missing, after } = t as { missing?: unknown; after?: unknown };
+  if (missing != null && typeof missing !== 'string')
+    throw new TypeError('tooltip: missing takes a string or null');
+  if (after != null && typeof after !== 'function') throw new TypeError('tooltip: after takes a function');
   return {
     ...(t.mode === 'x'
       ? {
@@ -104,9 +127,11 @@ export const grouping = (t: TooltipOptions): Grouped => {
           title: (...given) => t.title(...given),
           value: (y, axis, label) => t.value(y, axis, label),
           ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+          ...(t.after && { after: (x: number, series: TooltipSeries[]) => t.after!(x, series) }),
         }
       : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) }),
     ...(reach !== undefined && { reach }),
+    ...(missing !== undefined && { missing: missing as string | null }),
   };
 };
 

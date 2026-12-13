@@ -108,7 +108,13 @@ const current = (read: () => Grouped | undefined): Grouped => {
           text: (...given) => tip<'nearest'>().text(...given),
           lying: () => !!tip<'nearest'>().lying?.(),
         };
-  return Object.defineProperty(text, 'reach', { get: () => read()?.reach, enumerable: true });
+  const live = (get: () => unknown) => ({ get, enumerable: true });
+  return Object.defineProperties(text, {
+    reach: live(() => read()?.reach),
+    missing: live(() => read()?.missing),
+    after: live(() => (read() as Mode<'x'> | undefined)?.after),
+    plain: live(() => (read() as Mode<'x'> | undefined)?.plain),
+  });
 };
 
 /** What a door adds to the options it passes on: the texts read and the features reading them. */

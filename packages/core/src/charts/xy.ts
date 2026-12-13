@@ -1143,6 +1143,8 @@ export function xy(
         : ref.current!.value(v, ref.current!.axis(id), () => seen);
     };
     const seriesOf = (label: string, id: string) => label || ref.current!.name(id);
+    const plain = (v: number, axis: 'y' | 'y2') =>
+      ref.current!.value(v, axis, () => ref.current!.around(shownX, axis));
     const dotCells = (label: string, x: number, y: number, row: number | undefined, id: string) => {
       const { x: at, xLabel, ends, alongX } = ref.current!;
       const e = ends(id, row);
@@ -1187,9 +1189,10 @@ export function xy(
             xLabel: () => ref.current!.xLabel,
             snap: v => ref.current!.snap(v),
             title: v => ref.current!.title((shownX = v)),
+            plain,
             value: (v, axis, _label, id, at, paired) => {
-              const { value, around, added, row } = ref.current!;
-              const shown = value(v, axis, () => around(shownX, axis));
+              const { added, row } = ref.current!;
+              const shown = plain(v, axis);
               return added ? shown + added(id, at ?? row(id, shownX), paired) : shown;
             },
           };

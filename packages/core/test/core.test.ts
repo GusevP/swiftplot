@@ -86,6 +86,7 @@ import type {
   Options,
   Smooth,
   TooltipOptions,
+  TooltipSeries,
 } from '../src/index.js';
 import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
@@ -19226,6 +19227,10 @@ test('describe gives the title and a row per labelled line at x, which joined ar
       { label: 'a', value: '0.2: a, b', color: RED },
       { label: 'b', value: '0.6: a, b', color: BLUE },
     ],
+    series: [
+      { label: 'a', y: 0.2, axis: 'y', visible: true },
+      { label: 'b', y: 0.6, axis: 'y', visible: true },
+    ],
   });
   const { title, rows } = atX(chart, t, 5);
   expect(tipLines(el)).toEqual([title, ...rows.map(r => `${r.label}: ${r.value}`)]);
@@ -27673,6 +27678,159 @@ test("mount()'s tooltip in mode 'x' gives a band axis' title its category, and t
   chart.update({ ...options, tooltip: { mode: 'x', title: (x, c) => `${c} at ${x}`, value: String } });
   hover(el, 50, 50);
   expect(tipLines(el)[0]).toBe('C at 2');
+});
+
+test("mode 'x' leaves a row whose value is null out of the box and the live region, and the table and the keys' passed over still write it", async () => {
+  const el = host();
+  const t = {
+    mode: 'x',
+    title: (x: number) => `x=${x}`,
+    value: (y: number) => (y === 0 ? null : y.toFixed(2)),
+  } as const;
+  const marks = [
+    line({ x: [0, 0.5, 1, 10], y: [0.5, 0, 0.6, 0.6], color: RED, label: 'a' }),
+    line({ x: [0, 0.5, 1, 10], y: [0.2, 0.3, 0, 0.4], color: BLUE, label: 'b' }),
+  ];
+  plot(el, { ...frame, marks, use: [tooltip(t), a11y(t), table(t)] });
+  hover(el, 5, 50);
+  expect(tipLines(el)).toEqual(['x=0.5', 'b: 0.30']);
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}');
+  expect(said(el)).toEqual(['x=0.5', 'b: 0.30']);
+  await keys('{Home}', '{PageUp}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.60', 'a, passed over: 0 to 0']);
+  viewData(el).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)!.body).toEqual([
+    ['x=0', '0.50', '0.20'],
+    ['x=0.5', '0', '0.30'],
+    ['x=1', '0.60', '0'],
+    ['x=10', '0.60', '0.40'],
+  ]);
+});
+
+test("mode 'x' writes a gap as missing or leaves it out with null, adds after()'s rows with no swatch, and gives after() every shown series read, on y and y2", () => {
+  const el = host();
+  const seen: [number, TooltipSeries[]][] = [];
+  const t = (missing?: string | null): TooltipOptions => ({
+    mode: 'x',
+    title: x => `x=${x}`,
+    value: y => (y === 0 ? null : y.toFixed(1)),
+    ...(missing !== undefined && { missing }),
+    after: (x, series) => {
+      seen.push([x, series]);
+      return [{ label: 'sum', value: series.reduce((s, r) => s + (r.y ?? 0), 0).toFixed(1) }];
+    },
+  });
+  const marks = [
+    line({ x: [0, 10], y: [0, 0], color: RED, label: 'a' }),
+    line({ x: [6, 10], y: [0.5, 0.5], color: BLUE, label: 'b' }),
+    line({ x: [0, 10], y: [0.2, 0.2], color: GREEN, label: 'c', yAxis: 'y2' }),
+  ];
+  const draw = (tip: TooltipOptions) =>
+    plot(el, { ...frame, y2: { domain: [0, 1], label: '' }, marks, use: [tooltip(tip)] });
+  let chart = draw(t());
+  const again = (tip: TooltipOptions) => {
+    chart.destroy();
+    chart = draw(tip);
+  };
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
+  expect(at(50)).toEqual(['x=5', 'b: –', 'c: 0.2', 'sum: 0.2']);
+  expect(swatchOf(tipRow(el, 'sum: 0.2'))).toBeFalsy();
+  expect(swatchOf(tipRow(el, 'c: 0.2'))).toBeTruthy();
+  expect(seen.at(-1)).toEqual([
+    5,
+    [
+      { label: 'a', y: 0, axis: 'y', visible: false },
+      { label: 'b', y: null, axis: 'y', visible: true },
+      { label: 'c', y: 0.2, axis: 'y2', visible: true },
+    ],
+  ]);
+  again(t('n/a'));
+  expect(at(40)).toEqual(['x=4', 'b: n/a', 'c: 0.2', 'sum: 0.2']);
+  again(t(''));
+  expect(at(50)).toEqual(['x=5', 'b: ', 'c: 0.2', 'sum: 0.2']);
+  again(t(null));
+  expect(at(40)).toEqual(['x=4', 'c: 0.2', 'sum: 0.2']);
+  expect(seen.at(-1)![1].map(s => s.visible)).toEqual([false, false, true]);
+  chart.update({ hidden: ['c'] });
+  expect(at(50)).toEqual(['x=5', 'sum: 0.0']);
+  expect(seen.at(-1)![1].map(s => s.label)).toEqual(['a', 'b']);
+  again({ mode: 'x', title: x => `x=${x}`, value: () => null, missing: null });
+  expect(at(40)).toEqual(['x=4']);
+});
+
+test("after() is given a band axis' column as x and no bar with no interval at x, which still writes no row", () => {
+  const el = host();
+  const seen: [number, TooltipSeries[]][] = [];
+  plot(el, {
+    ...frame,
+    x: band({ label: '', categories: ['A', 'B', 'C'] }),
+    marks: [bar({ x: [0, 2], y: [0.5, 0.7], dodge: 'd', color: BLUE, label: 'a' })],
+    use: [
+      tooltip({
+        mode: 'x',
+        title: x => `x=${x}`,
+        value: y => y.toFixed(1),
+        after: (x, series) => (seen.push([x, series]), 'none' as never),
+      }),
+    ],
+  });
+  const at = (px: number) => (hover(el, px, 80), tipLines(el));
+  expect(at(50)).toEqual(['x=1']);
+  expect(seen.at(-1)).toEqual([1, []]);
+  expect(at(85)).toEqual(['x=2', 'a: 0.7']);
+  expect(seen.at(-1)).toEqual([2, [{ label: 'a', y: 0.7, axis: 'y', visible: true }]]);
+});
+
+test('tooltip(), a11y(), table(), mount() and its update() throw on a missing not a string or null and an after not a function', () => {
+  const base = { mode: 'x', title: String, value: String } as const;
+  const missing = 'tooltip: missing takes a string or null';
+  const after = 'tooltip: after takes a function';
+  expect(() => tooltip({ ...base, missing: 0 as never })).toThrow(missing);
+  expect(() => tooltip({ mode: 'nearest', text: String, missing: false as never })).toThrow(missing);
+  expect(() => a11y({ ...base, missing: {} as never })).toThrow(missing);
+  expect(() => table({ ...base, after: 'sum' as never })).toThrow(after);
+  expect(() => tooltip({ ...base, after: [] as never })).toThrow(after);
+  for (const ok of ['', null, undefined])
+    expect(() => tooltip({ ...base, missing: ok, after: undefined })).not.toThrow();
+  const marks = [line({ x: [0, 10], y: [0.2, 0.4], color: BLUE, label: 'l' })];
+  expect(() => mount(host(), { ...frame, marks, tooltip: { ...base, after: 1 as never } })).toThrow(after);
+  const chart = mount(host(), { ...frame, marks, tooltip: base });
+  expect(() => chart.update({ ...frame, marks, tooltip: { ...base, missing: 0 as never } })).toThrow(missing);
+  expect(() => chart.update({ ...frame, marks, table: { ...base, after: {} as never } })).toThrow(after);
+  expect(() => chart.update({ ...frame, marks, a11y: { ...base, missing: 1 as never } })).toThrow(missing);
+});
+
+test("mount()'s tooltip and table take a value of null, missing and after, and the next ones after update()", async () => {
+  const el = host();
+  const t = (missing: string | null, sum: string): TooltipOptions => ({
+    mode: 'x',
+    title: x => `x=${x}`,
+    value: y => (y === 0 ? null : y.toFixed(1)),
+    missing,
+    after: () => [{ label: 'sum', value: sum }],
+  });
+  const options = {
+    ...frame,
+    marks: [
+      line({ x: [0, 10], y: [0, 0], color: RED, label: 'a' }),
+      line({ x: [6, 10], y: [0.5, 0.5], color: BLUE, label: 'b' }),
+    ],
+  };
+  const chart = mount(el, { ...options, tooltip: t('n/a', '1'), table: t('n/a', '1') });
+  hover(el, 50, 50);
+  expect(tipLines(el)).toEqual(['x=5', 'b: n/a', 'sum: 1']);
+  chart.update({ ...options, tooltip: t(null, '2'), table: t(null, '2') });
+  hover(el, 40, 50);
+  expect(tipLines(el)).toEqual(['x=4', 'sum: 2']);
+  viewData(el).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)!.body).toEqual([
+    ['x=0', '0', ''],
+    ['x=6', '', '0.5'],
+    ['x=10', '0', '0.5'],
+  ]);
 });
 
 test("tooltip({ mode: 'x' }) reads stacked bars by the categories of every mark on the chart: none at an x only a line has", () => {

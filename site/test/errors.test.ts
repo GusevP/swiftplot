@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { area, bar, dots, line, linked, plot, sankey, sharedZero, ticked, time } from 'swiftplot';
+import { area, bar, dots, line, linked, plot, sankey, sharedZero, ticked, time, tooltip } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -372,6 +372,10 @@ const marks: Record<string, () => unknown> = {
     } as never),
   'linked: takes a string or a link from sync()': () => linked(1 as never),
   'linked: by is an option of sync(), not of linked()': () => linked('a', { by: (k: number) => k } as never),
+  'tooltip: missing takes a string or null': () =>
+    tooltip({ mode: 'x', title: String, value: String, missing: 0 as never }),
+  'tooltip: after takes a function': () =>
+    tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
   'linked: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,

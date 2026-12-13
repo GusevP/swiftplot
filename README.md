@@ -102,20 +102,20 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | entry                          | imports                                                                  |    KB |
 | ------------------------------ | ------------------------------------------------------------------------ | ----: |
 | plot-line                      | `plot` and `line` from `swiftplot`                                       |  13.9 |
-| plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  22.6 |
-| line-chart                     | `lineChart` from `swiftplot/charts`                                      |  74.2 |
-| all-charts                     | every chart of `swiftplot/charts`                                        |  96.2 |
-| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  76.2 |
-| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  34.6 |
-| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  38.5 |
-| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  77.0 |
-| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  35.1 |
-| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  39.2 |
-| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  75.9 |
-| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   |  97.9 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 178.3 before gzip                |  73.3 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 256.5 before gzip | 103.2 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 256.5 before gzip                        | 103.2 |
+| plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  22.8 |
+| line-chart                     | `lineChart` from `swiftplot/charts`                                      |  74.4 |
+| all-charts                     | every chart of `swiftplot/charts`                                        |  96.3 |
+| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  76.4 |
+| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  34.8 |
+| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  38.7 |
+| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  77.1 |
+| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  35.4 |
+| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  39.4 |
+| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  76.0 |
+| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   |  98.1 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 178.9 before gzip                |  73.5 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 257.2 before gzip | 103.5 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 257.2 before gzip                        | 103.5 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 
