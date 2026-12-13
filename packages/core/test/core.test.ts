@@ -113,6 +113,7 @@ import {
   wheel,
   press,
   release,
+  clickUnder,
   drag,
   click,
   doubleClick,
@@ -28521,4 +28522,79 @@ test("onHover with mode 'x' beside a tooltip in mode 'x' reads the bars' samples
   expect(alone[0]).toBeGreaterThan(0);
   expect(reads(onHoverOf(onHover, { mode: 'x' }))).toEqual(alone);
   expect(onHover.mock.calls.map(([h]) => h.rows)).toEqual([[row('B', 3)], [row('B', 3)], [row('B', 1)]]);
+});
+
+test("onClick with mode 'x' reads the rows afresh at each click, with a snap changed since the pointer last moved there", () => {
+  let to = 2;
+  const clicked = vi.fn();
+  const { el } = rowsPlot(tooltip({ ...ROWS_TIP, snap: () => to }), onClickOf(clicked, { mode: 'x' }));
+  hover(el, 40, 50);
+  press(el, 'pointerdown', 40, 50);
+  press(el, 'pointerup', 40, 50);
+  to = 7;
+  clickUnder(el, 40, 50);
+  expect(clicked.mock.lastCall![1].rows).toEqual([row('L', null), row('M', expect.closeTo(0.7))]);
+});
+
+test("the rows of onHover and onClick with mode 'x' are each report's own: an after or a listener that changes its list changes no other", () => {
+  const after = (_: number, series: TooltipSeries[]) => {
+    series.pop()!.y = 9;
+    return [];
+  };
+  const seen: unknown[] = [];
+  const mutate = (h: Hover | null) => {
+    seen.push(structuredClone(h?.rows));
+    h!.rows!.pop();
+    h!.rows![0]!.y = 9;
+  };
+  const clicked = vi.fn();
+  const { el } = rowsPlot(
+    tooltip({ ...ROWS_TIP, after }),
+    onHoverOf(mutate, { mode: 'x' }),
+    onHoverOf(h => seen.push(h?.rows), { mode: 'x' }),
+    onClickOf(clicked, { mode: 'x' }),
+  );
+  hover(el, 40, 50);
+  const both = [row('L', expect.closeTo(0.5)), row('M', expect.closeTo(0.3))];
+  expect(seen).toEqual([both, both]);
+  expect(tipLines(el)).toEqual(['x=3', 'L: 0.50', 'M: 0.30']);
+  click(el, 40, 50);
+  expect(clicked.mock.lastCall![1].rows).toEqual(both);
+});
+
+test("two onHover with mode 'x' on a plot with no tooltip read a bar's rows no more than one", () => {
+  const reads = (n: number) => {
+    const bars = bar({ x1: [0.6, 1.6], x2: [1.4, 2.4], y1: [0, 0], y2: [3, 1], color: RED, label: 'B' });
+    const at = vi.spyOn(bars.rows!, 'at');
+    const cbs = Array.from({ length: n }, () => vi.fn());
+    const el = host();
+    const x: Axis = { domain: [0.5, 2.5], label: '' };
+    const use = cbs.map(cb => onHoverOf(cb, { mode: 'x' }));
+    plot(el, { ...frame, x, y: { domain: [0, 4], label: '' }, marks: [bars], use });
+    hover(el, 20, 50);
+    for (const cb of cbs) expect(cb.mock.lastCall![0].rows).toEqual([row('B', 3)]);
+    return at.mock.calls.length;
+  };
+  const one = reads(1);
+  expect(one).toBeGreaterThan(0);
+  expect(reads(2)).toBe(one);
+});
+
+test("onHover with mode 'x' reads a line and bars at one x, a row each", () => {
+  const onHover = vi.fn();
+  const el = host();
+  plot(el, {
+    ...frame,
+    margin: { top: 0, right: 0, bottom: 0, left: 10 },
+    width: 110,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [
+      bar({ x1: [3], x2: [5], y1: [0], y2: [0.8], color: RED, label: 'B' }),
+      line({ x: [0, 10], y: [0, 1], color: BLUE, label: 'L' }),
+    ],
+    use: [onHoverOf(onHover, { mode: 'x' })],
+  });
+  hover(el, 50, 50);
+  expect(onHover.mock.lastCall![0].rows).toEqual([row('B', 0.8), row('L', expect.closeTo(0.4))]);
 });

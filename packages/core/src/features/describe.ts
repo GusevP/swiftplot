@@ -228,7 +228,11 @@ export function atX(
       add(lineOf(chart, t, k, s, undefined, undefined, near, held), span);
     }
   }
-  const added = t.after?.(args[0], series);
+  // A copy, so what the app does to it reaches no report of the rows.
+  const added = t.after?.(
+    args[0],
+    series.map(s => ({ ...s })),
+  );
   if (Array.isArray(added)) rows.push(...texted(added));
   return { title, rows, series };
 }

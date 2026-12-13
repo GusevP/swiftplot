@@ -116,12 +116,23 @@ function placing(chart: Internals, px: number, py: number | undefined, key: Keye
   return at;
 }
 
-const plain: XText = { mode: 'x', title: () => '', value: y => String(y) };
+const plain: ByX = { text: { mode: 'x', title: () => '', value: y => String(y) }, from: {} };
+/** The placements made while reports are read together, which each report at the same place shares. */
+let pool: Placement[] | undefined;
+export const together = (f: () => void) => {
+  const was = pool;
+  pool = [];
+  try {
+    f();
+  } finally {
+    pool = was;
+  }
+};
 
 /**
  * The series a tooltip in mode 'x' lists where a report is, as `after` is given them, or null outside the plot: read
  * with `by`, else the chart's tooltip, else at the pointer's own x. The placement just shown is reused where it is the
- * same, and the box's list with it.
+ * same, and the box's list with it, unless `fresh`; each report gets its own copy.
  */
 export function seriesAt(
   chart: Internals,
@@ -130,18 +141,23 @@ export function seriesAt(
   py: number | undefined,
   key: Keyed,
   source: Source,
+  fresh = false,
 ): TooltipSeries[] | null {
-  const { text, from } = by ?? xTexts.get(chart) ?? { text: plain, from: {} };
-  const last = charts.get(chart)?.last();
-  const fits =
-    last?.marks === chart.marks() &&
-    last.px === px &&
-    (key
-      ? last.key?.mark === key.mark && last.key.row === key.row
-      : !last.key && last.source === source && last.py === py);
-  const along = (fits ? last : placing(chart, px, py, key, source)).along(from);
+  const { text, from } = by ?? xTexts.get(chart) ?? plain;
+  const fits = (p: Placement | undefined) =>
+    p?.marks === chart.marks() &&
+    p.px === px &&
+    (key ? p.key?.mark === key.mark && p.key.row === key.row : !p.key && p.source === source && p.py === py);
+  const last = fresh ? undefined : charts.get(chart)?.last();
+  let here = fits(last) ? last! : pool?.find(fits);
+  if (!here) {
+    here = placing(chart, px, py, key, source);
+    pool?.push(here);
+  }
+  const along = here.along(from);
   if (!along) return null;
-  return listed.get(along) ?? atX(chart, text, along.x, along.samples, along.key ?? undefined).series;
+  const series = listed.get(along) ?? atX(chart, text, along.x, along.samples, along.key ?? undefined).series;
+  return series.map(s => ({ ...s }));
 }
 
 function pointing(chart: Internals): Pointing {

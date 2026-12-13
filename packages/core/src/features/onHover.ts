@@ -3,7 +3,7 @@ import { copied, keep, sameData } from '../equal.js';
 import { NEAREST_PX, reachIn, same } from '../shared.js';
 import type { Feature, Hit, Hover, Internals, Mark } from '../types.js';
 import { owns, pick, position, reachOf, released, strayed } from './pointer.js';
-import { seriesAt, type ByX } from './pointing.js';
+import { seriesAt, together, type ByX } from './pointing.js';
 import type { TooltipSeries } from './tooltip.js';
 
 type Values = { x: number; y: number; y2?: number };
@@ -93,7 +93,9 @@ const pointing = (chart: Internals): Pointing => {
     root.style.cursor = at?.direct && hit ? 'pointer' : '';
   };
   const hover = () => {
-    for (const h of p.hovers) if (!gone()) h.report();
+    together(() => {
+      for (const h of p.hovers) if (!gone()) h.report();
+    });
   };
   let told = false;
   const tell = (v: Values | null) => {
@@ -123,14 +125,16 @@ const pointing = (chart: Internals): Pointing => {
       if (gone() || e.target !== root || strayed(chart, e)) return;
       const clicks = p.clicks.filter(c => c.to());
       const under = picks(pointOf(e), clicks);
-      for (const k of clicks) {
-        const c = under.get(k);
-        if (!c || gone()) continue;
-        const by = k.rows();
-        const at: Clicked = valuesAt(chart, c.px, c.py);
-        if (by) at.rows = seriesAt(chart, by === true ? undefined : by, c.px, c.py, null, 'own');
-        k.to()?.(c.hit && shaped(chart, c.hit), at);
-      }
+      together(() => {
+        for (const k of clicks) {
+          const c = under.get(k);
+          if (!c || gone()) continue;
+          const by = k.rows();
+          const at: Clicked = valuesAt(chart, c.px, c.py);
+          if (by) at.rows = seriesAt(chart, by === true ? undefined : by, c.px, c.py, null, 'own', true);
+          k.to()?.(c.hit && shaped(chart, c.hit), at);
+        }
+      });
     },
     true,
   );
