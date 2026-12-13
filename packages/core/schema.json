@@ -366,7 +366,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -651,7 +651,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -1564,7 +1564,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -1966,7 +1966,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -2417,7 +2417,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -2702,7 +2702,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -3513,7 +3513,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -3887,7 +3887,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -4310,7 +4310,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -4595,7 +4595,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -5463,7 +5463,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -5880,7 +5880,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -6381,7 +6381,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -6666,7 +6666,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -7451,7 +7451,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -7845,7 +7845,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -9807,7 +9807,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -10350,7 +10350,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -10915,7 +10915,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -11294,7 +11294,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -11579,7 +11579,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -12173,7 +12173,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -12458,7 +12458,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -12764,7 +12764,7 @@
               "additionalProperties": false
             },
             "valueFormat": {
-              "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+              "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
               "type": "object",
               "properties": {
                 "localeMatcher": {

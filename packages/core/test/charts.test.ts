@@ -10750,7 +10750,7 @@ test('valueFormat with tooltip: false writes the live region and the table, and 
 test('valueFormat on y and y2: each axis writes its own, falls back to format, and a gap stays a dash', () => {
   const el = host();
   const de = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1 });
-  const chart = lineChart(el, {
+  const c = lineChart(el, {
     ...BOX,
     legend: false,
     locale: 'de-DE',
@@ -10763,12 +10763,15 @@ test('valueFormat on y and y2: each axis writes its own, falls back to format, a
     y: 'a',
     y2: 'b',
     yAxis: { format: v => `${v} t`, valueFormat: { minimumFractionDigits: 1 } },
-    y2Axis: { format: v => `${v} mm` },
+    y2Axis: { format: v => `${v} mm`, valueFormat: { minimumFractionDigits: 2 } },
   });
-  hover(el, internalsOf(chart).xPx(1), 50);
-  expect(tipRows(el)).toEqual(['1', `a: ${de.format(1)}`, 'b: 10 mm']);
-  hover(el, internalsOf(chart).xPx(2), 50);
+  hover(el, internalsOf(c).xPx(1), 50);
+  expect(tipRows(el)).toEqual(['1', `a: ${de.format(1)}`, 'b: 10,00']);
+  hover(el, internalsOf(c).xPx(2), 50);
   expect(tipRows(el)).toEqual(['2', `a: ${de.format(2.5)}`, 'b: –']);
+  c.update({ y2Axis: { format: v => `${v} mm` } });
+  hover(el, internalsOf(c).xPx(3), 50);
+  expect(tipRows(el)).toEqual(['3', `a: ${de.format(3)}`, 'b: 30 mm']);
 });
 
 test('xAxis.valueFormat writes a line title, a scatter x, lying bars and their ends; xAxis.format still leaves the title', () => {
@@ -10864,6 +10867,58 @@ test('valueFormat writes the tooltips of a histogram, a box plot and a candlesti
   );
   expect(candle).toContain('1.5 u');
   expect(candle).not.toContain(' t');
+});
+
+test("xAxis.valueFormat writes a candlestick's x of numbers or dates in the tooltip and table, and update() takes it back", () => {
+  const el = host();
+  const rows = [1, 2].map(n => ({ n, open: 1, high: 3, low: 0, close: 2 }));
+  const c = (candlestickChart as unknown as Loose)(el, {
+    ...A11Y_BOX,
+    data: rows,
+    x: 'n',
+    table: true,
+    xAxis: { valueFormat: (v: number) => `#${v}` },
+  });
+  expect(textsOf(el)[1]).toMatch(/^#[12] · open 1/);
+  viewData(el).click();
+  const shown = () => dataOf(el)!.body.map(r => r[0]);
+  expect(shown()).toEqual(['#1', '#2']);
+  c.update({ xAxis: {} });
+  expect(shown()).toEqual(['1', '2']);
+  c.update({
+    data: rows.map(r => ({ ...r, n: new Date(FALL[0]! + r.n * DAY_MS) })),
+    xAxis: { valueFormat: (v: number) => `t${v - FALL[0]!}` },
+  });
+  expect(shown()).toEqual([`t${DAY_MS}`, `t${2 * DAY_MS}`]);
+  c.update({ data: rows.map(r => ({ ...r, n: `c${r.n}` })) });
+  expect(shown()).toEqual(['c1', 'c2']);
+});
+
+test("yAxis.valueFormat writes a histogram's cumulative share, which stays a percent without it, and leaves a running count's share a percent", () => {
+  const shares = (cumulative: 'share' | true, yAxis?: object) => {
+    const el = host();
+    histogramChart(el, {
+      ...A11Y_BOX,
+      data: [0.1, 0.2, 0.6],
+      bins: [0, 0.5, 1],
+      cumulative,
+      table: true,
+      yAxis,
+    });
+    const tip = textsOf(el)[1];
+    viewData(el).click();
+    return [tip, ...dataOf(el)!.body.map(r => r.slice(1).join(' '))];
+  };
+  const fraction = (v: number) => v.toFixed(3);
+  const custom = shares('share', { valueFormat: fraction });
+  expect(custom.slice(1)).toEqual(['2 0.667', '3 1.000']);
+  expect(custom[0]).toEqual(expect.stringMatching(/: \d, (0\.667|1\.000)$/));
+  expect(shares('share').slice(1)).toEqual(['2 66.67%', '3 100%']);
+  expect(shares('share', { format: fraction }).slice(1)).toEqual(['2 66.67%', '3 100%']);
+  expect(shares(true, { valueFormat: (v: number) => `${v} rows` }).slice(1)).toEqual([
+    '2 rows 66.67%',
+    '3 rows 100%',
+  ]);
 });
 
 test('valueFormat as options throws on dates and categories at build and at update; a function there is ignored', () => {

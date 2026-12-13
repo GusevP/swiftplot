@@ -85,6 +85,8 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
   const number = numbersIn(p.locale);
   const shares =
     p.locale && new Intl.NumberFormat(p.locale as string[], { style: 'percent', maximumFractionDigits: 2 });
+  const percent = (v: number) =>
+    shares ? shares.format(+formatNumber(v * 100) / 100) : `${formatNumber(v * 100)}%`;
   const text = {
     picked,
     running,
@@ -93,8 +95,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     x: valueText(p.xAxis, picked && edgeFormat(picked.digits, p.locale)),
     y: valueText(p.yAxis, number),
     number,
-    percent: (v: number) =>
-      shares ? shares.format(+formatNumber(v * 100) / 100) : `${formatNumber(v * 100)}%`,
+    percent: (share && p.yAxis?.valueFormat) || percent,
   };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = text);

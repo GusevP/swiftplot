@@ -283,7 +283,6 @@
 .props tr:target {
   background: var(--tone);
 }
-.props td:first-child,
 .props td:nth-child(3) {
   white-space: nowrap;
 }

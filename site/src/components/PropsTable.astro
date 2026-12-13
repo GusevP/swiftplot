@@ -21,7 +21,7 @@ const headers = ['Prop', 'Type', 'Default', 'What it does'] as const;
           <tr id={e.name} data-pagefind-title={e.name}>
             <td>
               <a href={`#${e.name}`}>
-                <code data-pagefind-weight="7">{e.name}</code>
+                <code data-pagefind-weight="7">{e.name.split(/(?<=\.)/).map((part, i) => [i > 0 && <wbr />, part])}</code>
               </a>
             </td>
             <td data-label={headers[1]}>
