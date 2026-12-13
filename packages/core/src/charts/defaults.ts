@@ -22,6 +22,10 @@ export function numbersIn(locale: Base['locale']) {
   return (v: number) => f.format(v);
 }
 
+type Written = { format?: (v: number) => string; valueFormat?: (v: number) => string };
+/** How an easy chart writes a value of an axis apart from its ticks. */
+export const valueText = <F>(a: Written | undefined, fallback: F) => a?.valueFormat ?? a?.format ?? fallback;
+
 export const numberOptions = (format: unknown): format is Intl.NumberFormatOptions =>
   typeof format === 'object' && format !== null;
 

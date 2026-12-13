@@ -21,7 +21,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { DAY, namesOf, numbersIn, oneColor, timeTitle } from './defaults.js';
+import { DAY, namesOf, numbersIn, oneColor, timeTitle, valueText } from './defaults.js';
 import { spacing } from '../transforms.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
@@ -149,7 +149,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
       : [],
   );
   const features = featuresOf(p, 1);
-  const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
+  const text = { picked, value: valueText(p.yAxis, numbersIn(p.locale)) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = text);
   const said: Grouped = {
@@ -176,6 +176,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
       marks,
     },
     features,
+    texts: p.yAxis?.valueFormat,
     text: said,
     rowOf: (_, row) => row,
     unfocused: unfocused(NAME),

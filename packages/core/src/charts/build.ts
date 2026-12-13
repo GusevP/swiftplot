@@ -178,8 +178,13 @@ const withEmpty =
     return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
   };
 
-/** An axis whose `format` given as options has been made a function. */
-export type Formatted<A> = A extends object ? Omit<A, 'format'> & { format?: (v: number) => string } : A;
+/** An axis whose `format` and `valueFormat` given as options have been made functions. */
+export type Formatted<A> = A extends object
+  ? Omit<A, 'format' | 'valueFormat'> & {
+      format?: (v: number) => string;
+      valueFormat?: (v: number) => string;
+    }
+  : A;
 type Visible<P, K extends string> = P extends { [k in K]?: infer A }
   ? { [k in K]?: Formatted<Exclude<A, false>> }
   : unknown;
@@ -191,6 +196,7 @@ export type Shown<P> = P extends unknown
 const SHOWN = Object.freeze({});
 const FITTED = Object.freeze({ domain: 'data' });
 const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
+const FORMATS = ['format', 'valueFormat'] as const;
 const withAxes =
   <P extends ControllerProps>(name: string, build: Build<Shown<P>>, sparks: boolean): Build<P> =>
   (p, context) => {
@@ -209,17 +215,19 @@ const withAxes =
     };
     for (const k of ROLES)
       checkMost(`${name}: ${k}.maxTicks`, (shown[k] as YAxisProps | undefined)?.maxTicks);
-    const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
-    for (const k of optioned) {
-      const a = shown[k] as YAxisProps & { format: Intl.NumberFormatOptions };
-      shown[k] = { ...a, format: formatter(`${name}: ${k}.format`, a.format, p.locale, context.memo) };
+    const optioned = ROLES.flatMap(k =>
+      FORMATS.filter(f => numberOptions((shown[k] as YAxisProps | undefined)?.[f])).map(f => [k, f] as const),
+    );
+    for (const [k, f] of optioned) {
+      const a = shown[k] as Record<string, Intl.NumberFormatOptions>;
+      shown[k] = { ...a, [f]: formatter(`${name}: ${k}.${f}`, a[f]!, p.locale, context.memo) };
     }
     const b = build(shown as Shown<P>, context);
-    for (const k of optioned) {
+    for (const [k, f] of optioned) {
       const a = b.options[k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2'];
       if (a && ('utc' in a || 'categories' in a))
         throw new Error(
-          `${name}: ${k}.format as options does not apply to ${'utc' in a ? 'dates' : 'categories'}. Pass a function.`,
+          `${name}: ${k}.${f} as options does not apply to ${'utc' in a ? 'dates' : 'categories'}. Pass a function.`,
         );
     }
     const options = { ...b.options };

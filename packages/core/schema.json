@@ -365,6 +365,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -478,6 +565,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -1389,6 +1563,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -1619,6 +1880,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -2068,6 +2416,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -2181,6 +2616,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -2990,6 +3512,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -3192,6 +3801,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -3613,6 +4309,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -3726,6 +4509,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -4592,6 +5462,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -4837,6 +5794,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -5336,6 +6380,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -5449,6 +6580,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -6232,6 +7450,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -6454,6 +7759,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -8414,6 +9806,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -8785,6 +10264,93 @@
                 },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -9348,6 +10914,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -9640,6 +11293,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -9753,6 +11493,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -10345,6 +12172,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo or histogram chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's or combo's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -10458,6 +12372,93 @@
                 },
                 "format": {
                   "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -10677,6 +12678,93 @@
             },
             "format": {
               "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+              "type": "object",
+              "properties": {
+                "localeMatcher": {
+                  "enum": ["lookup", "best fit"]
+                },
+                "style": {
+                  "enum": ["decimal", "percent", "currency", "unit"]
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "currencyDisplay": {
+                  "enum": ["symbol", "code", "name", "narrowSymbol"]
+                },
+                "useGrouping": {
+                  "anyOf": [
+                    {
+                      "enum": ["min2", "auto", "always", "true", "false"]
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "minimumIntegerDigits": {
+                  "type": "number"
+                },
+                "minimumFractionDigits": {
+                  "type": "number"
+                },
+                "maximumFractionDigits": {
+                  "type": "number"
+                },
+                "minimumSignificantDigits": {
+                  "type": "number"
+                },
+                "maximumSignificantDigits": {
+                  "type": "number"
+                },
+                "numberingSystem": {
+                  "type": "string"
+                },
+                "compactDisplay": {
+                  "enum": ["short", "long"]
+                },
+                "notation": {
+                  "enum": ["standard", "scientific", "engineering", "compact"]
+                },
+                "signDisplay": {
+                  "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "unitDisplay": {
+                  "enum": ["short", "long", "narrow"]
+                },
+                "currencySign": {
+                  "enum": ["standard", "accounting"]
+                },
+                "roundingPriority": {
+                  "enum": ["auto", "morePrecision", "lessPrecision"]
+                },
+                "roundingIncrement": {
+                  "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                },
+                "roundingMode": {
+                  "enum": [
+                    "ceil",
+                    "floor",
+                    "expand",
+                    "trunc",
+                    "halfCeil",
+                    "halfFloor",
+                    "halfExpand",
+                    "halfTrunc",
+                    "halfEven"
+                  ]
+                },
+                "trailingZeroDisplay": {
+                  "enum": ["auto", "stripIfInteger"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "valueFormat": {
+              "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them. Left out, `format` writes them. Horizontal bars' categories and a text y ignore a function and throw on options.",
               "type": "object",
               "properties": {
                 "localeMatcher": {

@@ -304,6 +304,8 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes options Intl.NumberFormat accepts': () => ({ yAxis: { format: { style: 'currency' } } }),
   'format as options does not apply to': c =>
     c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },
+  'valueFormat as options does not apply to': c =>
+    c === 'scatterChart' ? { y: 't', yAxis: { valueFormat: {} } } : { xAxis: { valueFormat: {} } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
   'utc and timeZone do not go together': () => ({ xAxis: { utc: true, timeZone: 'Europe/Paris' } }),
   'is not a time zone': () => ({ xAxis: { timeZone: 'Mars/Base' } }),

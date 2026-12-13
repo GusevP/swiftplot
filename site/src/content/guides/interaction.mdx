@@ -110,6 +110,12 @@ barChart(el, { data: rows, x: 'site', y: 'response', hoverColor: '#d97706' });
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
   On a band axis `title(x, category)` gets the index of the category the pointer is in, and the category.
 
+On the charts from data, an axis' `valueFormat` writes its values in the tooltip, the live region and the table, apart
+from the ticks and bar value labels, which keep `format`. Given
+`yAxis: { format: { maximumFractionDigits: 1 }, valueFormat: { maximumFractionDigits: 3 } }`, a tick reads 0.2 and the
+tooltip 0.873. Left out, `format` writes both. The title of a line, area or combo chart's tooltip takes
+`xAxis.valueFormat`, but not `xAxis.format`, as before.
+
 Each row is written in the theme's `text` colour after a small swatch of its series' colour, so a pale series stays
 readable on the tooltip's box; the title line of the x mode has none. The swatch is outlined in the theme's `border`,
 keeps its colour in forced-colours mode and is hidden from screen readers, which read the row's text.

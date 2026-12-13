@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `valueFormat` on `xAxis`, `yAxis` and `y2Axis` of the easy charts: a function, or number format options as `format` takes them, for the values in the tooltip, the live region, the table and an error bar's ends, where the ticks and bar value labels keep `format`. Left out, `format` writes them as before. The tooltip title of a line, area or combo chart reads `xAxis.valueFormat`, but still not `xAxis.format`. Options on dates or categories throw `valueFormat as options does not apply to`, at build and at `update()`.
+
 ## 0.15.0 - 2026-12-13
 
 ### Behaviour that changes

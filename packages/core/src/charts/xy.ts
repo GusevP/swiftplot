@@ -54,6 +54,7 @@ import {
   perSeries,
   timeTitle,
   topDown,
+  valueText,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import type {
@@ -768,6 +769,7 @@ export function xy(
 
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
+    const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued, number);
     const written = kind === 'bar' ? p.text : undefined;
     const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
     const ids = ys.map(r => r.name);
@@ -1040,8 +1042,8 @@ export function xy(
       lying,
       ...(slots.size && { order: [...slots.values()].reverse().flat() }),
       xLabel: label,
-      x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
-      title: banded || lying ? v => bandTitle(categories, v) : titled,
+      x: (v: number) => (banded ? text.title : valueText(xa, text.title))(v),
+      title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
       snap: v => (snapped || synced?.() ? (text.rowKey(v) ?? v) : v),
       rowKey: v => {
         const xs = snapped ?? (rowXs ??= union(ys));
@@ -1049,7 +1051,7 @@ export function xy(
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
-        const format = formatOn(axis);
+        const format = writeOn(axis);
         if ((axis === 'y2' ? p.y2Axis : ya)?.scale !== 'log') return format(v);
         const on = axis === 'y2' ? y2! : y;
         // A value back from its logarithm is off by a few ulps, so a row's own value is looked up.
@@ -1080,7 +1082,7 @@ export function xy(
           const r = placed.find(r => r.name === id);
           const own = r?.y[row];
           if (own === undefined || !Number.isFinite(own)) return '';
-          const format = formatOn(r!.yAxis);
+          const format = writeOn(r!.yAxis);
           return ` (${own < 0 ? '' : '+'}${format(own)})`;
         },
       }),
@@ -1114,7 +1116,7 @@ export function xy(
         const r = totals.find(r => r.name === id);
         const [lo, hi] = [r?.low?.[row ?? -1], r?.high?.[row ?? -1]];
         if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(text.at(id, row)[0])) return '';
-        const end = assigned.lying ? text.x : formatOn(r!.yAxis);
+        const end = assigned.lying ? text.x : writeOn(r!.yAxis);
         return ` (${end(lo!)} – ${end(hi!)})`;
       },
       alongX: !!assigned.lying,
@@ -1209,6 +1211,7 @@ export function xy(
       ...((lying || ay.categories) && { down }),
       ...(!lying && !s.length && { openX: true }),
       features,
+      texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat],
       text: said,
       rowKey: v => ref.current!.rowKey(v),
       rowOf: (m, row) => {

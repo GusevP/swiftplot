@@ -192,6 +192,7 @@ describe('extract()', () => {
       'xAxis.maxTicks',
       'xAxis.ticks',
       'xAxis.format',
+      'xAxis.valueFormat',
       'xAxis.fit',
       'xAxis.domain',
     ]);

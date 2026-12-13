@@ -1123,6 +1123,31 @@
       }
     },
     {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "n": 1,
+            "v": 0.873
+          },
+          {
+            "n": 2,
+            "v": 0.2
+          }
+        ],
+        "x": "n",
+        "y": "v",
+        "yAxis": {
+          "format": {
+            "maximumFractionDigits": 1
+          },
+          "valueFormat": {
+            "maximumFractionDigits": 3
+          }
+        }
+      }
+    },
+    {
       "chart": "bar",
       "props": {
         "data": [
@@ -1615,6 +1640,15 @@
         "data": [1, 2],
         "yAxis": {
           "format": "v => v + \"%\""
+        }
+      }
+    },
+    "a function-shaped valueFormat": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "valueFormat": "v => v.toFixed(3)"
         }
       }
     },

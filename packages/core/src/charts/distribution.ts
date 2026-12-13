@@ -18,7 +18,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { formatNumber, namesOf, numbersIn, oneColor } from './defaults.js';
+import { formatNumber, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
@@ -90,8 +90,8 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     running,
     total,
     share,
-    x: p.xAxis?.format ?? (picked && edgeFormat(picked.digits, p.locale)),
-    y: p.yAxis?.format ?? number,
+    x: valueText(p.xAxis, picked && edgeFormat(picked.digits, p.locale)),
+    y: valueText(p.yAxis, number),
     number,
     percent: (v: number) =>
       shares ? shares.format(+formatNumber(v * 100) / 100) : `${formatNumber(v * 100)}%`,
@@ -146,6 +146,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
         : [],
     },
     features,
+    texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat],
     text: said,
     unfocused: unfocused(HISTOGRAM),
     adopt,
@@ -237,7 +238,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   const color = oneColor(BOX_PLOT, theme, p.colors, palette);
   const picked = memo('fields', [s, p.x, p.y, String(p.locale)], () => boxes(s, p, p.locale));
   const features = featuresOf({ ...p, zoom: false }, 1);
-  const text = { picked, value: p.yAxis?.format ?? numbersIn(p.locale) };
+  const text = { picked, value: valueText(p.yAxis, numbersIn(p.locale)) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = text);
   const said: Grouped = {
@@ -278,6 +279,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
         : [],
     },
     features,
+    texts: p.yAxis?.valueFormat,
     text: said,
     unfocused: unfocused(BOX_PLOT),
     adopt,

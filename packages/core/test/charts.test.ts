@@ -10696,6 +10696,210 @@ test('yAxis.format as Intl options writes the ticks, the tooltip, the live regio
   expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(PRICED.map(r => rub(r.v)));
 });
 
+const SHARES = [
+  { n: 1, v: 0.873 },
+  { n: 2, v: 0.2 },
+  { n: 3, v: 0.5 },
+];
+
+test('valueFormat writes the tooltip, the live region and the table, and the ticks keep format', async () => {
+  const el = host();
+  const chart = lineChart(el, {
+    ...A11Y_BOX,
+    data: SHARES,
+    x: 'n',
+    y: 'v',
+    table: true,
+    yAxis: { domain: [0, 1], format: { maximumFractionDigits: 1 }, valueFormat: v => v.toFixed(3) },
+  });
+  const [ticks] = textsOf(el);
+  expect(ticks).toContain('0.2');
+  expect(ticks).not.toContain('0.200');
+  hover(el, internalsOf(chart).xPx(1), 100);
+  expect(tipRows(el)).toEqual(['1', 'v: 0.873']);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  const [at, read] = said(el);
+  expect(read).toBe(`v: ${SHARES.find(r => String(r.n) === at)!.v.toFixed(3)}`);
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(['0.873', '0.200', '0.500']);
+});
+
+test('valueFormat with tooltip: false writes the live region and the table, and update() changes it without new marks', async () => {
+  const el = host();
+  const props = { ...A11Y_BOX, data: SHARES, x: 'n', y: 'v', table: true, tooltip: false } as const;
+  const c = lineChart(el, { ...props, yAxis: { valueFormat: v => `${v} u` } });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)[1]).toMatch(/^v: [\d.]+ u$/);
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(['0.873 u', '0.2 u', '0.5 u']);
+  const { chart } = c;
+  const spy = vi.spyOn(chart, 'update');
+  c.update({ ...props, yAxis: { valueFormat: { style: 'percent' } } });
+  expect(c.chart).toBe(chart);
+  expect(spy).not.toHaveBeenCalled();
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(['87%', '20%', '50%']);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)[1]).toMatch(/^v: \d+%$/);
+  c.update({ yAxis: {} });
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(['0.87', '0.2', '0.5']);
+});
+
+test('valueFormat on y and y2: each axis writes its own, falls back to format, and a gap stays a dash', () => {
+  const el = host();
+  const de = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1 });
+  const chart = lineChart(el, {
+    ...BOX,
+    legend: false,
+    locale: 'de-DE',
+    data: [
+      { n: 1, a: 1, b: 10 },
+      { n: 2, a: 2.5, b: null },
+      { n: 3, a: 3, b: 30 },
+    ],
+    x: 'n',
+    y: 'a',
+    y2: 'b',
+    yAxis: { format: v => `${v} t`, valueFormat: { minimumFractionDigits: 1 } },
+    y2Axis: { format: v => `${v} mm` },
+  });
+  hover(el, internalsOf(chart).xPx(1), 50);
+  expect(tipRows(el)).toEqual(['1', `a: ${de.format(1)}`, 'b: 10 mm']);
+  hover(el, internalsOf(chart).xPx(2), 50);
+  expect(tipRows(el)).toEqual(['2', `a: ${de.format(2.5)}`, 'b: –']);
+});
+
+test('xAxis.valueFormat writes a line title, a scatter x, lying bars and their ends; xAxis.format still leaves the title', () => {
+  const line = (xAxis: object) => {
+    const el = host();
+    const chart = lineChart(el, { ...BOX, data: SHARES, x: 'n', y: 'v', xAxis });
+    hover(el, internalsOf(chart).xPx(2), 50);
+    return tipRows(el);
+  };
+  expect(line({ format: (v: number) => `#${v}` })).toEqual(['2', 'v: 0.2']);
+  expect(line({ format: (v: number) => `#${v}`, valueFormat: (v: number) => `n=${v}` })).toEqual([
+    'n=2',
+    'v: 0.2',
+  ]);
+  const dots = host();
+  const scatter = scatterChart(dots, {
+    ...BOX,
+    data: [{ a: 2, b: 5 }],
+    x: 'a',
+    y: 'b',
+    xAxis: { domain: [0, 4], format: v => `#${v}`, valueFormat: v => `${v} s` },
+    yAxis: { domain: [0, 10] },
+  });
+  hover(dots, internalsOf(scatter).xPx(2), internalsOf(scatter).yPx(5));
+  expect(tipRows(dots)).toEqual(['b: 2 s, 5']);
+  const lying = host();
+  barChart(lying, {
+    data: [{ c: 'a', v: 5, lo: 2, hi: 8.5 }],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    errorBars: ENDS,
+    ...BOX,
+    xAxis: { domain: [0, 10], format: USD, valueFormat: v => `${v}!` },
+  });
+  hover(lying, 25, 50);
+  expect(tipRows(lying)).toEqual(['a · v: 5! (2! – 8.5!)']);
+});
+
+test('valueFormat leaves bar value labels to format, and writes upright error bar ends', () => {
+  const el = host();
+  barChart(el, {
+    ...TEXT_BOX,
+    data: [{ c: 'a', v: 5, lo: 2, hi: 8 }],
+    x: 'c',
+    y: 'v',
+    text: true,
+    errorBars: ENDS,
+    yAxis: { domain: [0, 10], format: v => `${v} t`, valueFormat: v => `${v} u` },
+  });
+  expect(barTexts(el).map(l => l.text)).toEqual(['5 t']);
+  const [, tip] = textsOf(el);
+  expect(tip).toBe('a · v: 5 u (2 u – 8 u)');
+});
+
+test('valueFormat writes the tooltips of a histogram, a box plot and a candlestick', () => {
+  const tipOfChart = (make: (el: HTMLElement) => unknown) => {
+    const el = host();
+    make(el);
+    return textsOf(el)[1];
+  };
+  expect(
+    tipOfChart(el =>
+      histogramChart(el, {
+        width: 300,
+        height: 200,
+        margin: ZERO,
+        animate: false,
+        data: [0.1, 0.2, 0.6],
+        bins: [0, 0.5, 1],
+        xAxis: { format: { style: 'percent' }, valueFormat: { style: 'percent', minimumFractionDigits: 1 } },
+        yAxis: { valueFormat: v => `${v} rows` },
+      }),
+    ),
+  ).toBe('0.0% – 50.0% · count: 2 rows');
+  expect(
+    tipOfChart(el =>
+      boxPlotChart(el, {
+        ...BOX,
+        data: [1, 2, 3].map(v => ({ t: 'a', v })),
+        x: 't',
+        y: 'v',
+        yAxis: { format: v => `${v} t`, valueFormat: v => `${v} u` },
+      }),
+    ),
+  ).toContain('2 u');
+  const candle = tipOfChart(el =>
+    candlestickChart(el, {
+      ...BOX,
+      data: [{ day: '2026-11-01', open: 1, high: 2, low: 0, close: 1.5 }],
+      yAxis: { format: v => `${v} t`, valueFormat: v => `${v} u` },
+    }),
+  );
+  expect(candle).toContain('1.5 u');
+  expect(candle).not.toContain(' t');
+});
+
+test('valueFormat as options throws on dates and categories at build and at update; a function there is ignored', () => {
+  const options = { valueFormat: { style: 'percent' } } as const;
+  const dated = days(2, i => ({ v: i }));
+  expect(() => lineChart.spec({ data: dated, xAxis: options })).toThrow(
+    'lineChart: xAxis.valueFormat as options does not apply to dates',
+  );
+  expect(() => barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', xAxis: options })).toThrow(
+    'barChart: xAxis.valueFormat as options does not apply to categories',
+  );
+  expect(() =>
+    barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', horizontal: true, yAxis: options }),
+  ).toThrow('barChart: yAxis.valueFormat as options does not apply to categories');
+  expect(() =>
+    lineChart.spec({ data: SHARES, x: 'n', y: 'v', yAxis: { valueFormat: { style: 'money' } as never } }),
+  ).toThrow('lineChart: yAxis.valueFormat takes options Intl.NumberFormat accepts');
+  const el = host();
+  const c = barChart(el, {
+    ...BOX,
+    data: [{ c: 'a', v: 1 }],
+    x: 'c',
+    y: 'v',
+    xAxis: { valueFormat: v => `#${v}` },
+  });
+  expect(textsOf(el)[1]).toBe('a · v: 1');
+  const line = host();
+  const l = (lineChart as unknown as Loose)(line, { ...BOX, data: SHARES, x: 'n', y: 'v', xAxis: options });
+  expect(() => l.update({ data: dated, x: 'date' })).toThrow(
+    'lineChart: xAxis.valueFormat as options does not apply to dates',
+  );
+  expect(() => c.update({ xAxis: options })).toThrow(
+    'barChart: xAxis.valueFormat as options does not apply to categories',
+  );
+});
+
 test('format as Intl options: percent, compact and currency, in en-US without a locale, on every axis that takes numbers', () => {
   const y = (format: Intl.NumberFormatOptions, locale?: string) =>
     lineChart.spec({ data: PRICED, x: 'n', y: 'v', locale, yAxis: { format } }).y!.format!;
