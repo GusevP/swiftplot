@@ -1,7 +1,7 @@
 import { before, GAP } from '../place.js';
 import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
-import { atX, nearest, type Cell, type Interval } from './describe.js';
+import { atX, nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
@@ -95,6 +95,8 @@ export type Grouped =
       note?: (x: number) => void;
       /** A mark's error bar at its row i in x order, as xsOf() and sampleOf() read them; undefined without both ends. */
       spans?: (mark: Mark, i: number) => Interval | undefined;
+      /** The words round an error bar's ends and the table's headers of them; the library's without. */
+      interval?: () => Words;
     })
   | (Omit<Mode<'nearest'>, 'text'> & {
       text: (
@@ -143,7 +145,7 @@ export const grouping = (t: TooltipOptions): Grouped => {
   const reach = reachOfTip('tooltip', t);
   const { missing } = t;
   // Not an app's option: a chart's own text passed on as tooltip options, as <Plot> passes its table's.
-  const { spans } = t as Partial<Extract<Grouped, { mode: 'x' }>>;
+  const { spans, interval } = t as Partial<Extract<Grouped, { mode: 'x' }>>;
   return {
     ...(t.mode === 'x'
       ? {
@@ -153,6 +155,7 @@ export const grouping = (t: TooltipOptions): Grouped => {
           ...(t.snap && { snap: (x: number) => t.snap!(x) }),
           ...(t.after && { after: (x: number, series: TooltipSeries[]) => t.after!(x, series) }),
           ...(spans && { spans }),
+          ...(interval && { interval }),
         }
       : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) }),
     ...(reach !== undefined && { reach }),

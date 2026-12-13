@@ -1,3 +1,4 @@
+import { gapOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { radar } from '../marks/radar.js';
 import type { Col, Mark } from '../types.js';
@@ -67,10 +68,11 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
     return [{ ...grid!, key: 'radar-grid' }, ...rest];
   });
   const features = featuresOf({ ...p, zoom: false }, shapes.length);
-  const shown = { ...picked, number: numbersIn(p.locale) };
+  const missing = typeof p.tooltip === 'object' ? p.tooltip?.missing : undefined;
+  const shown = { ...picked, number: numbersIn(p.locale), gap: gapOf(missing) ?? '' };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = shown);
-  const valued = (v: number) => (Number.isFinite(v) ? ref.current!.number(v) : '–');
+  const valued = (v: number) => (Number.isFinite(v) ? ref.current!.number(v) : ref.current!.gap);
   const text: Grouped = {
     mode: 'nearest',
     text: (label, _x, v, row) => {

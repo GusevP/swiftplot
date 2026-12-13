@@ -1,6 +1,7 @@
 import { annotate } from '../labels.js';
 import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
+import { INTERVAL } from '../features/describe.js';
 import { animate } from '../features/animate.js';
 import { crosshair } from '../features/crosshair.js';
 import { focusing } from '../features/focusing.js';
@@ -155,6 +156,17 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
   const { title } = t as { title?: { prefix?: unknown } };
   if (title !== undefined && typeof title !== 'function' && typeof title?.prefix !== 'string')
     throw new TypeError(`${name}: tooltip: title takes a function or { prefix }`);
+  const { interval } = t;
+  if (
+    interval !== undefined &&
+    (typeof interval !== 'object' ||
+      interval === null ||
+      Array.isArray(interval) ||
+      Object.entries(interval).some(
+        ([k, v]) => !Object.hasOwn(INTERVAL, k) || (v !== undefined && typeof v !== 'string'),
+      ))
+  )
+    throw new TypeError(`${name}: tooltip: interval takes { open, to, close, low, high } as strings`);
   for (const k of FUNCTIONS)
     if (t[k] !== undefined && typeof t[k] !== 'function')
       throw new TypeError(`${name}: tooltip: ${k} takes a function`);

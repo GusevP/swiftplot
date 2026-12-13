@@ -179,9 +179,8 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
             }),
           ]);
         }
-        const heads = marks.flatMap((k, j) =>
-          spanned![j] ? [k.label!, INTERVAL.low, INTERVAL.high] : [k.label!],
-        );
+        const { low, high } = t.interval?.() ?? INTERVAL;
+        const heads = marks.flatMap((k, j) => (spanned![j] ? [k.label!, low, high] : [k.label!]));
         return [[t.xLabel?.() ?? '', ...heads], body];
       }
       // Columns by header, a header met twice in one row taking a second column and a series' own cells (its last

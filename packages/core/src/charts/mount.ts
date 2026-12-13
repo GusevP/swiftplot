@@ -115,6 +115,7 @@ const current = (read: () => Grouped | undefined): Grouped => {
     after: live(() => (read() as Mode<'x'> | undefined)?.after),
     plain: live(() => (read() as Mode<'x'> | undefined)?.plain),
     spans: live(() => (read() as Mode<'x'> | undefined)?.spans),
+    interval: live(() => (read() as Mode<'x'> | undefined)?.interval),
   });
 };
 

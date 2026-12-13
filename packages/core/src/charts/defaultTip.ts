@@ -3,7 +3,7 @@ import { middle, nearest, worth } from '../marks/common.js';
 import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
 import { totalsUnder, type TreeColumns } from '../marks/tree.js';
-import { readable, xsOf } from '../features/describe.js';
+import { MISSING, readable, xsOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
@@ -217,7 +217,7 @@ export function defaultTip(
       const of = (name: string, v: string) => (name && v ? `${name}: ${v}` : name || v);
       // Without axes a hit is a place in the frame, which says nothing.
       if ((o.frame ?? 'axes') !== 'axes')
-        return of(part ?? label, held === undefined ? '' : number(held)) || '–';
+        return of(part ?? label, held === undefined ? '' : number(held)) || MISSING;
       const onY = axis === 'y2' ? y2 : y;
       const place = isBar(mark) ? mark.options.slot?.at[row!] : undefined;
       if (down(mark)) {

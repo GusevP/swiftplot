@@ -316,6 +316,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "tooltip: mode takes 'x' or 'nearest'": () => ({ tooltip: { mode: 'y' } }),
   'tooltip: title takes a function or { prefix }': () => ({ tooltip: { title: { prefix: 1 } } }),
   'tooltip: <name> takes a function': () => ({ tooltip: { value: 'v' } }),
+  'tooltip: interval takes { open, to, close, low, high } as strings': () => ({
+    tooltip: { interval: { to: 1 } },
+  }),
   'does not apply, as the tooltip reads by x': c =>
     c === 'barChart' ? { tooltip: { mode: 'x', text: String } } : { tooltip: { mode: 'nearest' } },
   'does not apply, as the tooltip shows what is nearest': c =>

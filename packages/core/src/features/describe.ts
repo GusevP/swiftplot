@@ -9,16 +9,27 @@ type Mode<M> = Extract<Grouped, { mode: M }>;
 /** A row as the live region reads it. */
 export const spoken = (r: { label: string; value: string }) => `${r.label}: ${r.value}`;
 
+/** The library's text for a value with none. */
+export const MISSING = '–';
+/** The value of a mark with none: `missing` as given, null leaving it out, else the dash. */
+export const gapOf = (missing: string | null | undefined) => (missing === undefined ? MISSING : missing);
 /** The library's words for an error bar: round its ends after a value, and the table's headers of its two ends. */
 export const INTERVAL = { open: ' (', to: ' – ', close: ')', low: 'low', high: 'high' };
+export type Words = typeof INTERVAL;
+/** The words given, each one left out the library's. */
+export const worded = (given?: Partial<Words>): Words =>
+  Object.fromEntries(Object.entries(INTERVAL).map(([k, v]) => [k, given?.[k as keyof Words] ?? v])) as Words;
 /**
  * A row's error bar, both ends finite in the data: the ends as written, and where the axis can draw both, the middle
  * of the ends in the marks' space, which a row with no value of its own stands at.
  */
 export type Interval = { ends: readonly [low: string, high: string]; at?: number };
 /** An interval's ends as they follow a value. */
-export const bracketed = ({ ends: [low, high] }: Interval) =>
-  `${INTERVAL.open}${low}${INTERVAL.to}${high}${INTERVAL.close}`;
+export const bracketed = ({ ends: [low, high] }: Interval, w: Words = INTERVAL) =>
+  `${w.open}${low}${w.to}${high}${w.close}`;
+/** A value with its error bar's ends after it, or the ends alone where the value is empty. */
+export const withEnds = (value: string, span: Interval | undefined, w?: Words) =>
+  !span ? value : value ? value + bracketed(span, w) : bracketed(span, w).trimStart();
 /** A sample with no value as undefined, not NaN, so it is written as a gap. */
 export const kept = <T>(v: T) => (typeof v === 'number' && !Number.isFinite(v) ? undefined : v);
 
@@ -156,9 +167,7 @@ export function lineOf(
     label,
     value:
       value === undefined
-        ? t.missing === undefined
-          ? '–'
-          : t.missing
+        ? gapOf(t.missing)
         : t.value(value, on, label, k.group ?? label, row, paired, size, slack),
     color: (held !== undefined && (k.options as { colors?: readonly string[] }).colors?.[held]) || k.color,
     y: value,
@@ -192,10 +201,11 @@ export function atX(
   const title = t.title(...args);
   const rows: Line[] = [];
   const series: TooltipSeries[] = [];
+  const words = t.interval?.();
   const add = (l: ReturnType<typeof lineOf>, span?: Interval) => {
     const { label, color, y, axis, mark, row } = l;
     const ended = span && (y === undefined ? span.at !== undefined : l.value !== null);
-    const value = !ended ? l.value : l.value ? l.value + bracketed(span) : bracketed(span).trimStart();
+    const value = ended ? withEnds(l.value ?? '', span, words) : l.value;
     series.push({ label, y: y ?? null, axis, visible: value !== null });
     if (value !== null) rows.push({ label, value, color, ...(mark && { mark, row }) });
   };

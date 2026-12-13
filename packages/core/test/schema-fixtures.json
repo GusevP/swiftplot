@@ -1526,6 +1526,36 @@
           }
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [{ "t": 1, "v": 2, "lo": 1, "hi": 3 }],
+        "x": "t",
+        "y": "v",
+        "errorBars": { "low": "lo", "high": "hi" },
+        "tooltip": { "interval": { "to": " to ", "low": "min", "high": "max" } }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+        "x": "c",
+        "y": "v",
+        "errorBars": { "low": "lo", "high": "hi" },
+        "tooltip": { "mode": "nearest", "interval": { "open": " [", "close": "]" } }
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [{ "x": 1, "v": 2, "lo": 1, "hi": 3 }],
+        "x": "x",
+        "y": "v",
+        "errorBars": { "low": "lo", "high": "hi" },
+        "tooltip": { "interval": {}, "missing": "n/a" }
+      }
     }
   ],
   "invalid": {
@@ -2188,6 +2218,20 @@
         "tooltip": {
           "mode": "nearest"
         }
+      }
+    },
+    "a tooltip interval on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "tooltip": { "interval": { "to": " to " } }
+      }
+    },
+    "a tooltip interval word that is not text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "tooltip": { "interval": { "to": 1 } }
       }
     }
   }

@@ -1,6 +1,15 @@
 import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
-import { bracketed, categoryAt, INTERVAL, type Cell, type Interval } from '../features/describe.js';
+import {
+  bracketed,
+  categoryAt,
+  gapOf,
+  withEnds,
+  worded,
+  type Cell,
+  type Interval,
+  type Words,
+} from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar, byX } from '../marks/bar.js';
@@ -71,6 +80,7 @@ import type {
   NearestTooltipProps,
   ScatterProps,
   SecondAxis,
+  TooltipInterval,
   XTooltipProps,
   XValue,
 } from './types.js';
@@ -82,7 +92,7 @@ type XyProps = Axes &
   Overlays &
   Omit<Base, 'tooltip'> &
   Omit<FieldProps<never>, 'group'> & {
-    tooltip?: boolean | XTooltipProps | NearestTooltipProps;
+    tooltip?: boolean | ((XTooltipProps | NearestTooltipProps) & { interval?: TooltipInterval });
     data?: unknown;
     curve?: LineProps<undefined>['curve'];
     join?: boolean;
@@ -136,6 +146,10 @@ type Text = {
   spread: boolean;
   /** A scatter's error bars lie along x, so each of its rows is a table row of its own, with its interval's cells after x. */
   alongX: boolean;
+  /** The words round an error bar's ends and the headers of their cells. */
+  interval: Words;
+  /** The value of a row with no value of its own. */
+  gap: string;
   /** The series as the legend lists them, where that is not in their order: lying bars turned over stand bottom-up. */
   order?: string[];
   onBrush: Overlays['onBrush'];
@@ -1153,6 +1167,8 @@ export function xy(
       },
       spread: !!spread,
       alongX: !!assigned.lying,
+      interval: worded(tip?.interval),
+      gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
@@ -1175,7 +1191,7 @@ export function xy(
     const own = (id: string, v: number, row?: number) => {
       const seen = ref.current!.at(id, row);
       return seen.length && !Number.isFinite(seen[0])
-        ? '–'
+        ? ref.current!.gap
         : ref.current!.value(v, ref.current!.axis(id), () => seen);
     };
     const seriesOf = (label: string, id: string) => label || ref.current!.name(id);
@@ -1187,8 +1203,8 @@ export function xy(
     const endCells = (span: Interval | undefined): Cell[] =>
       ref.current!.spread
         ? [
-            { header: INTERVAL.low, value: span?.ends[0] ?? '', own: true },
-            { header: INTERVAL.high, value: span?.ends[1] ?? '', own: true },
+            { header: ref.current!.interval.low, value: span?.ends[0] ?? '', own: true },
+            { header: ref.current!.interval.high, value: span?.ends[1] ?? '', own: true },
           ]
         : [];
     const dotParts = (label: string, x: number, y: number, row: number | undefined, id: string) => {
@@ -1218,10 +1234,12 @@ export function xy(
           mode: 'nearest',
           text: (label, x, y, row, id) => {
             const { span, cells } = dotParts(label, x, y, row, id);
-            const along = ref.current!.alongX;
+            const { alongX: along, interval } = ref.current!;
             const [at, value] = along ? [cells[0], cells.at(-1)] : cells;
-            const e = span ? bracketed(span) : '';
-            return `${value!.header}: ${at!.value}${along ? e : ''}, ${value!.value}${along ? '' : e}`;
+            const [first, second] = along
+              ? [at!.value + (span ? bracketed(span, interval) : ''), value!.value]
+              : [at!.value, withEnds(value!.value, span, interval)];
+            return `${value!.header}: ${first}, ${second}`;
           },
           cells: (...args) => dotParts(...args).cells,
           key: x => (ref.current!.alongX ? undefined : x),
@@ -1232,7 +1250,7 @@ export function xy(
             text: (label, _x, v, row, id) => {
               const { span, value, added, cells } = barParts(label, v, row, id);
               const [at, of] = cells;
-              return `${at!.value} · ${of!.header}: ${value}${span ? bracketed(span) : ''}${added}`;
+              return `${at!.value} · ${of!.header}: ${withEnds(value, span, ref.current!.interval)}${added}`;
             },
             cells: (label, _x, v, row, id) => barParts(label, v, row, id).cells,
             key: (_x, row) => row!,
@@ -1251,6 +1269,7 @@ export function xy(
               return added ? shown + added(id, at ?? row(id, shownX), paired) : shown;
             },
             spans: (k, i) => ref.current!.span((k.group ?? k.label)!, i),
+            interval: () => ref.current!.interval,
           };
     return {
       options: {

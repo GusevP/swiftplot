@@ -194,9 +194,37 @@ type TooltipBase = {
    * `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.
    */
   reach?: number;
-  /** The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out. Anything but a string or null throws. @default '–' */
+  /**
+   * The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out; in mode
+   * `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or
+   * null throws. @default '–'
+   */
   missing?: string | null;
 };
+/** The words an easy chart writes round an error bar's ends, and heads the table's columns of them with. */
+export type TooltipInterval = {
+  /** Between a value and the low end. @default ' (' */
+  open?: string;
+  /** Between the two ends. @default ' – ' */
+  to?: string;
+  /** After the high end. @default ')' */
+  close?: string;
+  /** The table's header of the low ends. @default 'low' */
+  low?: string;
+  /** The table's header of the high ends. @default 'high' */
+  high?: string;
+};
+type Ended = {
+  /**
+   * The words round an error bar's ends, in the box, the live region and the table alike, and the headers of the
+   * table's two columns of ends; one left out keeps its default. Anything but an object of these strings throws.
+   */
+  interval?: TooltipInterval;
+};
+/** XTooltipProps on a chart with error bars, which also takes the words round their ends. */
+export type XTooltipIntervalProps = XTooltipProps & Ended;
+/** NearestTooltipProps on a chart with error bars, which also takes the words round their ends. */
+export type NearestTooltipIntervalProps = NearestTooltipProps & Ended;
 /** An easy chart's tooltip that reads every series at the pointer's x: what is given replaces the chart's own. */
 export type XTooltipProps = TooltipBase & {
   /** Reads every series at the pointer's x, as the chart does without it. */
@@ -329,6 +357,11 @@ export type Base = {
 type ByX = {
   /** The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
   tooltip?: boolean | XTooltipProps;
+};
+/** The tooltip of a line chart, which reads it by x and writes its error bars' ends. */
+type LineTip = {
+  /** The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  tooltip?: boolean | XTooltipIntervalProps;
 };
 
 /** The props of a chart of a single mark, which takes no `focused`. */
@@ -483,7 +516,7 @@ export type LineProps<D> = {
   /** Row objects, an object of columns, numbers or pairs; missing, null or empty draws an empty frame. */
   data?: D | null;
 } & Omit<Props<D>, 'tooltip'> &
-  ByX &
+  LineTip &
   Following &
   ScaledAxes &
   Overlays &
@@ -533,8 +566,8 @@ type BarTip = {
    */
   tooltip?:
     | boolean
-    | (XTooltipProps & { text?: never })
-    | (NearestTooltipProps & { title?: never; value?: never; snap?: never; after?: never });
+    | (XTooltipIntervalProps & { text?: never })
+    | (NearestTooltipIntervalProps & { title?: never; value?: never; snap?: never; after?: never });
 };
 /** Props<D> without its tooltip, left out in each branch: an Omit of Props<D> whole makes a union of easy charts too costly to call. */
 type Untipped<D> = { data?: D | null } & (0 extends 1 & D
@@ -592,10 +625,12 @@ type NotNumbersOrText<D> = [D] extends [readonly (infer R)[]]
 export type ScatterProps<D> = {
   /** Row objects, an object of columns, numbers or pairs; missing, null or empty draws an empty frame. */
   data?: D | null;
-} & Omit<Props<D>, 'y'> &
+} & Omit<Props<D>, 'y' | 'tooltip'> &
   Following &
   ScaledAxes &
   Overlays & {
+    /** The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options. @default true */
+    tooltip?: boolean | NearestTooltipIntervalProps;
     /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`. */
     y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
     /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */

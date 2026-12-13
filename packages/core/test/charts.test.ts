@@ -4526,6 +4526,245 @@ test('mount() passes a text with error bars on to its tooltip and its table', ()
   });
 });
 
+const WORDS = { open: ' [', to: ' to ', close: ']', low: 'min', high: 'max' };
+
+test("tooltip interval on a lineChart: to alone reads the same in the box and the live region, and low and high head the table's columns", async () => {
+  const { el } = lineSpans({ tooltip: { interval: { to: ' to ' } } });
+  hover(el, 25, 50);
+  expect(tipRows(el)).toEqual(['1', 'v: 4 (3 to 5)']);
+  hover(el, 50, 50);
+  expect(tipRows(el)).toEqual(['2', 'v: – (5 to 8)']);
+  hover(el, 200, 200);
+  groupOf(el).focus();
+  await keys('{Home}', '{ArrowRight}');
+  expect(said(el)).toEqual(['1', 'v: 4 (3 to 5)']);
+  (document.activeElement as HTMLElement).blur();
+  viewData(el).click();
+  expect(dataOf(el)!.head).toEqual(['t', 'v', 'low', 'high']);
+
+  const named = lineSpans({ tooltip: { interval: { low: 'min', high: 'max', to: undefined } } }).el;
+  hover(named, 25, 50);
+  expect(tipRows(named)).toEqual(['1', 'v: 4 (3 – 5)']);
+  hover(named, 200, 200);
+  viewData(named).click();
+  expect(dataOf(named)).toMatchObject({
+    head: ['t', 'v', 'min', 'max'],
+    body: expect.arrayContaining([['2', '–', '5', '8']]),
+  });
+});
+
+test('tooltip interval on bars, in their column and nearest, and on a scatter: the box, the live region and the table take the same words', async () => {
+  const bars = [
+    { c: 'p', v: 5, lo: 4, hi: 6 },
+    { c: 'q', v: null, lo: 1, hi: 3 },
+  ];
+  const column = host();
+  barChart(column, {
+    data: bars,
+    x: 'c',
+    y: 'v',
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    ...TEN,
+    tooltip: { interval: WORDS },
+  });
+  hover(column, 25, 80);
+  expect(tipRows(column)).toEqual(['p', 'v: 5 [4 to 6]']);
+  hover(column, 75, 50);
+  expect(tipRows(column)).toEqual(['q', 'v: – [1 to 3]']);
+  hover(column, 200, 200);
+  viewData(column).click();
+  expect(dataOf(column)).toMatchObject({
+    head: ['c', 'v', 'min', 'max'],
+    body: [
+      ['p', '5', '4', '6'],
+      ['q', '–', '1', '3'],
+    ],
+  });
+
+  const nearest = host();
+  barChart(nearest, {
+    data: bars,
+    x: 'c',
+    y: 'v',
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    ...TEN,
+    tooltip: { mode: 'nearest', interval: WORDS },
+  });
+  hover(nearest, 25, 80);
+  expect(tipRows(nearest)).toEqual(['p · v: 5 [4 to 6]']);
+  hover(nearest, 200, 200);
+  groupOf(nearest).focus();
+  await keys('{Home}');
+  expect(said(nearest).join(' ')).toContain('p · v: 5 [4 to 6]');
+  (document.activeElement as HTMLElement).blur();
+  viewData(nearest).click();
+  expect(dataOf(nearest)!.head).toEqual(['c', 'v', 'min', 'max']);
+
+  const dots = host();
+  scatterChart(dots, {
+    data: [{ x: 5, m: 5, lo: 4, hi: 6 }],
+    x: 'x',
+    y: 'm',
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    ...TEN,
+    xAxis: { domain: [0, 10] },
+    tooltip: { interval: WORDS },
+  });
+  hover(dots, 50, 50);
+  expect(tipRows(dots)).toEqual(['m: 5, 5 [4 to 6]']);
+  hover(dots, 200, 200);
+  viewData(dots).click();
+  expect(dataOf(dots)).toMatchObject({ head: ['x', 'm', 'min', 'max'], body: [['5', '5', '4', '6']] });
+
+  const lying = host();
+  scatterChart(lying, {
+    data: [{ s: 'A', est: 2, lo: 1, hi: 3 }],
+    x: 'est',
+    y: 's',
+    errorBars: ENDS,
+    ...BOX,
+    xAxis: { domain: [0, 10] },
+    tooltip: { interval: WORDS },
+  });
+  hover(lying, 20, 50);
+  expect(tipRows(lying)).toEqual(['s: 2 [1 to 3], A']);
+});
+
+test('tooltip interval: low and high of one word head two columns of the nearest table, each with its end', () => {
+  const el = host();
+  scatterChart(el, {
+    data: [{ x: 5, m: 5, lo: 4, hi: 6 }],
+    x: 'x',
+    y: 'm',
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    ...TEN,
+    tooltip: { interval: { low: 'end', high: 'end' } },
+  });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({ head: ['x', 'm', 'end', 'end'], body: [['5', '5', '4', '6']] });
+});
+
+test("tooltip missing in mode nearest: a radar's spoke and a scatter's row with no value take it, null writing an empty value", () => {
+  const ring = ['N', 'E', 'S', 'W'].map(feature => ({ feature, a: feature === 'E' ? 1 : null }));
+  for (const [missing, shown] of [
+    [undefined, '–'],
+    ['n/a', 'n/a'],
+    ['', ''],
+    [null, ''],
+  ] as const) {
+    const radar = host();
+    radarChart(radar, { ...BOX, max: 1, legend: false, data: ring, tooltip: { missing } });
+    hover(radar, 45, 55);
+    expect(tipRows(radar)).toEqual([`W · a: ${shown}`]);
+
+    const dots = host();
+    scatterChart(dots, {
+      data: [{ x: 5, mean: null, low: 1, high: 9 }],
+      x: 'x',
+      y: 'mean',
+      errorBars: SPREAD,
+      ...BOX,
+      ...TEN,
+      xAxis: { domain: [0, 10] },
+      tooltip: { missing },
+    });
+    hover(dots, 50, 50);
+    expect(tipRows(dots)).toEqual([`mean: 5, ${shown}`]);
+  }
+});
+
+test('tooltip interval and missing: an update() of either alone rewrites the box at rest, the live region and the open table, and keeps the chart', async () => {
+  const { el, chart } = lineSpans();
+  const { chart: core } = chart;
+  const spy = vi.spyOn(core, 'update');
+  hover(el, 50, 50);
+  viewData(el).click();
+  chart.update({ tooltip: { interval: WORDS } });
+  expect(tipRows(el)).toEqual(['2', 'v: – [5 to 8]']);
+  expect(dataOf(el)!.head).toEqual(['t', 'v', 'min', 'max']);
+  chart.update({ tooltip: { interval: WORDS, missing: 'none' } });
+  expect(tipRows(el)).toEqual(['2', 'v: none [5 to 8]']);
+  expect(dataOf(el)!.body[2]).toEqual(['2', 'none', '5', '8']);
+  chart.update({ tooltip: true });
+  expect(tipRows(el)).toEqual(['2', 'v: – (5 – 8)']);
+  expect(dataOf(el)!.head).toEqual(['t', 'v', 'low', 'high']);
+  expect(chart.chart).toBe(core);
+  expect(spy).not.toHaveBeenCalled();
+  viewData(el).click();
+  groupOf(el).focus();
+  await keys('{Home}');
+  chart.update({ tooltip: { interval: { to: ' to ' } } });
+  expect(said(el)).toEqual(['0', 'v: 2 (1 to 3)']);
+});
+
+test('a wrong tooltip interval throws at build and at update(), and the chart before the update stays', () => {
+  const message = 'tooltip: interval takes { open, to, close, low, high } as strings';
+  const spec = (interval: unknown) => () =>
+    lineChart.spec({
+      data: LINE_SPANS,
+      x: 't',
+      y: 'v',
+      errorBars: ENDS,
+      tooltip: { interval: interval as never },
+    });
+  for (const wrong of [
+    'x',
+    1,
+    null,
+    [],
+    [' to '],
+    { to: 1 },
+    { to: null },
+    { from: ' (' },
+    { toString: 'x' },
+  ])
+    expect(spec(wrong)).toThrow(`lineChart: ${message}`);
+  for (const fine of [undefined, {}, { to: undefined }, { open: '', to: '', close: '', low: '', high: '' }])
+    expect(spec(fine)).not.toThrow();
+  expect(() => pieChart.spec({ data: [1], tooltip: { interval: { to: 1 } } as never })).toThrow(
+    `pieChart: ${message}`,
+  );
+  const { el, chart } = lineSpans();
+  const { chart: core } = chart;
+  expect(() => chart.update({ tooltip: { interval: { low: 0 } as never } })).toThrow(`lineChart: ${message}`);
+  expect(chart.chart).toBe(core);
+  hover(el, 25, 50);
+  expect(tipRows(el)).toEqual(['1', 'v: 4 (3 – 5)']);
+});
+
+test('mount() passes the words round error bar ends on to its tooltip and its table', () => {
+  const el = host();
+  const tip = {
+    mode: 'x',
+    title: String,
+    value: String,
+    snap: Math.round,
+    spans: (k: Mark, i: number) => (i === 1 ? { ends: ['3', '5'] } : undefined),
+    interval: () => WORDS,
+  } as never;
+  mount(el, {
+    marks: [line({ x: [0, 1, 2], y: [2, 4, 6], label: 'v', color: RED })],
+    x: { domain: [0, 2], label: '' },
+    y: { domain: [0, 10], label: '' },
+    animate: false,
+    ...SIZE,
+    tooltip: tip,
+    table: { tip },
+  });
+  hover(el, 52, 50);
+  expect(tipRows(el)).toEqual(['1', 'v: 4 [3 to 5]']);
+  viewData(el).click();
+  expect(dataOf(el)!.head).toEqual(['', 'v', 'min', 'max']);
+});
+
 test('types: errorBars check field names, and alpha and ring are for scatter', () => {
   const cols = { t: [1], v: [1], lo: [1], hi: [1], note: ['a'] };
   lineChart.spec({
