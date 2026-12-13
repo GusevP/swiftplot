@@ -201,7 +201,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     let frame = 0;
     let timer = 0;
     const settle = () => {
-      chart.win.cancelAnimationFrame(frame);
+      if (frame) chart.win.cancelAnimationFrame(frame);
       chart.win.clearTimeout(timer);
       frame = 0;
       timer = 0;

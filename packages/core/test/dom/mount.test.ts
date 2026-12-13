@@ -1002,6 +1002,25 @@ test('without requestAnimationFrame a zoomable chart mounts and is destroyed', (
   expect(seen).toEqual([]);
 });
 
+test('without requestAnimationFrame a tooltip shows at once, hides and is destroyed', () => {
+  const { dom, win, el } = still();
+  const seen = errors(dom);
+  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a' });
+  const root = el.firstElementChild as HTMLElement;
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+  const box = () => [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  const move = (type: string) =>
+    root.dispatchEvent(new win.MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+  move('pointermove');
+  expect(box().style.display).toBe('grid');
+  expect(box().style.opacity).toBe('');
+  move('pointerleave');
+  expect(box().style.display).toBe('none');
+  move('pointermove');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('without requestAnimationFrame a wheel zooms the view', () => {
   const { dom, win, el } = still();
   const seen = errors(dom);
