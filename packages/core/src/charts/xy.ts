@@ -1194,6 +1194,7 @@ export function xy(
             xLabel: () => ref.current!.xLabel,
             snap: v => ref.current!.snap(v),
             title: v => ref.current!.title((shownX = v)),
+            note: v => void (shownX = v),
             plain,
             value: (v, axis, _label, id, at, paired) => {
               const { added, row } = ref.current!;

@@ -2154,6 +2154,28 @@
           }
         }
       }
+    },
+    "a tooltip title on a pie": {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "title": {
+            "prefix": "N: "
+          }
+        }
+      }
+    },
+    "tooltip mode nearest on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [{ "x": 1, "a": 2 }],
+        "x": "x",
+        "lines": "a",
+        "tooltip": {
+          "mode": "nearest"
+        }
+      }
     }
   }
 }

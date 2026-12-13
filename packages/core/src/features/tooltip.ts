@@ -91,6 +91,8 @@ export type Grouped =
       plain?: (y: number, axis: 'y' | 'y2') => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;
+      /** Takes the x read where an app's title stands in for this one's, so the values still read at it. */
+      note?: (x: number) => void;
     })
   | (Omit<Mode<'nearest'>, 'text'> & {
       text: (

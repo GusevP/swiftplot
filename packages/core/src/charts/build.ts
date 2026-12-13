@@ -14,7 +14,7 @@ import { onLayout } from '../features/onLayout.js';
 import { reading } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
-import { grouped, reachOfTip, type Grouped } from '../features/tooltip.js';
+import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
@@ -174,30 +174,33 @@ const laid = (own: Grouped, read: () => Tip | undefined): Grouped => {
     own.mode === 'x'
       ? {
           ...own,
-          title: (x, category) => {
-            // The chart's own title runs first, as it notes the x its values read.
-            const mine = own.title(x, category);
-            const t = app()?.title;
-            return typeof t === 'function' ? t(x, category) : t ? t.prefix + mine : mine;
+          title: (...args) => {
+            const t = app();
+            if (typeof t?.title !== 'function') return (t?.title?.prefix ?? '') + own.title(...args);
+            own.note?.(args[0]);
+            return t.title(...args);
           },
           value: (...args) => {
-            const value = app()?.value;
-            return value ? value(args[0], args[1], args[2]) : own.value(...args);
+            const t = app();
+            return t?.value ? t.value(args[0], args[1], args[2]) : own.value(...args);
           },
-          snap: x => (app()?.snap ?? own.snap)?.(x) ?? x,
+          snap: x => {
+            const t = app();
+            return (t?.snap ? t.snap(x) : own.snap?.(x)) ?? x;
+          },
         }
       : {
           ...own,
           text: (...args) => {
-            const text = app()?.text;
-            return text ? text(args[0], args[1], args[2], args[3]) : own.text(...args);
+            const t = app();
+            return t?.text ? t.text(args[0], args[1], args[2], args[3]) : own.text(...args);
           },
         };
   return Object.defineProperties(text, {
     missing: live(() => app()?.missing),
     after: live(() => {
-      const after = app()?.after;
-      return after && ((x: number, series: Parameters<typeof after>[1]) => after(x, series));
+      const t = app();
+      return t?.after && ((x: number, series: TooltipSeries[]) => t.after!(x, series));
     }),
   });
 };

@@ -10997,6 +10997,7 @@ test('tooltip options on lineChart replace the text they give and keep the rest,
 });
 
 test("a title given to a combo's text x gets the column and its category; a cumulative line's own rows still read under it", () => {
+  const valueFormat = vi.fn((v: number) => `#${v}`);
   const el = host();
   const c = comboChart(el, {
     ...BOX,
@@ -11024,10 +11025,57 @@ test("a title given to a combo's text x gets the column and its category; a cumu
     series: 's',
     cumulative: true,
     ...BOX,
+    xAxis: { valueFormat },
     tooltip: { title: x => `at ${x}` },
   });
+  valueFormat.mockClear();
   hover(long, 55, 50);
   expect(tipRows(long)).toEqual(['at 2', 'a: 1.5', 'b: 3 (+2)']);
+  expect(valueFormat).not.toHaveBeenCalled();
+});
+
+test('tooltip options given as a class instance are called on it, at build and after update(), and a continuous title gets x alone', () => {
+  class Unit {
+    constructor(
+      readonly unit: string,
+      readonly at: number,
+    ) {}
+    title(...args: unknown[]) {
+      return `${String(args[0])}${this.unit} ${args.length}`;
+    }
+    value(y: number) {
+      return `${y}${this.unit}`;
+    }
+    snap() {
+      return this.at;
+    }
+    after() {
+      return [{ label: 'unit', value: this.unit }];
+    }
+  }
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    legend: false,
+    data: THOUSANDS,
+    x: 'n',
+    y: 'a',
+    tooltip: new Unit('u', 3000),
+  });
+  hover(el, internalsOf(c).xPx(1000), 50);
+  expect(tipRows(el)).toEqual(['3000u 1', 'a: 3u', 'unit: u']);
+  c.update({ tooltip: new Unit('m', 2000) });
+  hover(el, internalsOf(c).xPx(1000), 50);
+  expect(tipRows(el)).toEqual(['2000m 1', 'a: 2m', 'unit: m']);
+  class Text {
+    readonly mark = '!';
+    text(label: string) {
+      return label + this.mark;
+    }
+  }
+  const dots = linkedScatterOf(sync(), { tooltip: new Text() });
+  hover(dots, 30, 60);
+  expect(tipRows(dots)).toEqual(['y!']);
 });
 
 test('each kind takes the tooltip modes of its text and throws on the others, at build and at update()', () => {

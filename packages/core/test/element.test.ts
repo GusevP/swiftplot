@@ -1187,14 +1187,23 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
 });
 
 test('the spec attribute takes the tooltip options JSON can say and refuses a function as text; the spec property takes functions', () => {
-  define({ line: lineChart });
+  define({ line: lineChart, scatter: scatterChart });
   const el = element();
   const errors = errorsOf(el);
   const rowsAt = () => {
     sendUnder(el, 'pointermove', 150, 140);
     return [...(tipBoxOf(el.shadowRoot!)?.children ?? [])].map(r => r.textContent);
   };
-  const tooltip = { mode: 'x', title: { prefix: 'x = ' }, reach: Infinity, missing: null };
+  const dots = (reach: number) =>
+    JSON.stringify({
+      chart: 'scatter',
+      props: { data: rows, x: 'x', y: 'a', animate: false, tooltip: { reach } },
+    });
+  el.setAttribute('spec', dots(0));
+  expect(rowsAt()).toEqual([]);
+  el.setAttribute('spec', dots(1000));
+  expect(rowsAt()).not.toEqual([]);
+  const tooltip = { mode: 'x', title: { prefix: 'x = ' }, reach: 1000, missing: null };
   el.setAttribute('spec', JSON.stringify(line({ tooltip })));
   expect(errors).toEqual([]);
   expect(rowsAt()[0]).toMatch(/^x = [\d.]+$/);
