@@ -13510,6 +13510,59 @@ test('a row at x = 5 is one key on a linear x and on a log x of base 10 or 2, se
   expect(got.filter(Boolean).map(m => (m as { key: number }).key)).toEqual([5, 5, 5]);
 });
 
+test('a row at x = 100 / 3 is one key on a linear x and on a log x, where a shorter number has the same logarithm', () => {
+  const link = sync();
+  const got = sentOn(link);
+  const v = 100 / 3;
+  const at = (x: Options['x'], xs: ArrayLike<number>) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x,
+      marks: [dots({ x: xs, y: [0.5], r: [4], color: RED })],
+      use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'here' })],
+    });
+    return { el, shown: () => tipOf(el)() };
+  };
+  const ten = log({ label: '', base: 10, domain: [1, 100] });
+  const plain = at({ label: '', domain: [0, 100] }, [v]);
+  const tens = at(ten, ten.col(new Float64Array([v])));
+  hover(plain.el, v, 50);
+  expect(tens.shown()).toBe(true);
+  leave(plain.el);
+  hover(tens.el, (100 * Math.log10(v)) / 2, 50);
+  expect(plain.shown()).toBe(true);
+  leave(tens.el);
+  expect(got.filter(Boolean).map(m => (m as { key: number }).key)).toEqual([v, v]);
+});
+
+test.each([
+  ['its own options', true],
+  ['options of its own', false],
+])(
+  "core linked() in mode 'nearest' beside a nearest tooltip given %s sends the row the tooltip's reach finds",
+  (_, shared) => {
+    for (const [reach, near, far] of [
+      [5, 3, 10],
+      [40, 30, 45],
+    ]) {
+      const link = sync();
+      const got = sentOn(link);
+      const el = host();
+      const tip = { mode: 'nearest' as const, text: () => 'here', reach };
+      plot(el, {
+        ...frame,
+        marks: [dots({ x: [5], y: [0.5], r: [2], color: RED })],
+        use: [tooltip(tip), linked(link, shared ? tip : { mode: 'nearest' })],
+      });
+      hover(el, 50 + far!, 50);
+      expect(got).toEqual([]);
+      hover(el, 50 + near!, 50);
+      expect(got).toEqual([{ x: 5, key: 5 }]);
+    }
+  },
+);
+
 test('a scatter receiver in mode nearest shows the drawn dot of the key when the first at it is outside the view', () => {
   const link = sync();
   const el = host();

@@ -879,7 +879,7 @@ Rules of the explicit API:
   removing one, or a new table `label` or `x` creates the chart again.
   `focused` (one id), `hidden` and `selected` are options; `reach` is an option of `tooltip`, `hoverFocus`, `onHover` and `onClick`.
 - **The tooltip of `plot()` has no defaults**: `tooltip({ mode: 'x', title, value })` (one row per
-  labelled series at the pointer's x; for lines and areas; `snap: x => other` reads them
+  labelled series at the pointer's x; for lines, areas and bars; `snap: x => other` reads them
   at another x, such as the nearest row's) or `tooltip({ mode: 'nearest', text })` (the nearest point; every mark).
   It is the box only. `hoverFocus({ mode, snap })` dims the other series to `dim` while one is under the pointer, and
   `crosshair({ mode })` draws a dashed line at the pointer's x in mode `'x'`, none in `'nearest'`; each works beside

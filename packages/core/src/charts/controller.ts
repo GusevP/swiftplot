@@ -243,7 +243,6 @@ export function create<P extends ControllerProps>(
     linking = linked(relay.link, {
       mode: modeOf(wired!),
       snap: x => wired?.rowKey?.(x),
-      reach: () => wired?.text?.reach,
       view: true,
       held: () => (props.view === undefined ? undefined : tellView),
     } as LinkedOptions)(linkOn);

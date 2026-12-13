@@ -379,7 +379,6 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
       linked(synced.key, {
         mode: b.text?.mode ?? 'x',
         snap: b.rowKey,
-        reach: () => b.text?.reach,
         view: synced.view,
         held: () =>
           p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),

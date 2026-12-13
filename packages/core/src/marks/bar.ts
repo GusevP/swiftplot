@@ -555,6 +555,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
           const j = i * 4;
           const [l, t, r, b] = [box[j]!, box[j + 1]!, box[j + 2]!, box[j + 3]!];
           if (x >= l && y >= t && x < r && y < b) return report(i, max, fitted(view));
+          if (!(best > 0)) continue;
           const d = toBox(x, y, l, t, r, b) / dpr;
           if (d < best && inside(view, l, t, r, b)) [best, at] = [d, i];
         }

@@ -163,13 +163,18 @@ test('/examples/line-dashed picks out the series of the button pointed at, and l
   const pinned = await drawn();
   expect(pinned).not.toBe(before);
   const box = (await canvas.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40);
-  await page.waitForTimeout(400);
+  const over = async () => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40);
+    await page.waitForTimeout(400);
+    return drawn();
+  };
+  const overPinned = await over();
   await page.mouse.move(0, 0);
   await expect.poll(drawn).toBe(pinned);
   await web.click();
   await page.mouse.move(0, 0);
   await expect.poll(drawn).toBe(before);
+  expect(await over()).not.toBe(overPinned);
   expect(errors).toEqual([]);
 });
 

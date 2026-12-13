@@ -8,10 +8,12 @@ import {
   type SyncView,
 } from '../sync.js';
 import { lies, type Laid } from '../marks/bar.js';
+import { originals } from '../scales/log.js';
 import type { Feature, Internals, Mark, Span } from '../types.js';
 import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
 import { reachOf } from './pointer.js';
 import { follows, type Source } from './pointing.js';
+import { tipReach } from './tooltip.js';
 
 export type LinkedOptions = {
   /**
@@ -50,7 +52,8 @@ type Index = {
   marks: readonly Mark[];
   axis: unknown;
   by: Link['by'];
-  rows: Map<SyncKey, Set<number>>;
+  /** The place of each key, or its places where it has several. */
+  rows: Map<SyncKey, number | number[]>;
   /**
    * In mode 'nearest', each row at each x, as chart.row() numbers it, in the order of the marks; with a step, the first
    * of a heatmap's column, whose cells follow at that step.
@@ -101,8 +104,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     throw new Error('linked: by is an option of sync(), not of linked()');
   const mode = options.mode ?? 'x';
   const snap = mode === 'x' ? options.snap : undefined;
-  // The easy charts' nearest tooltip's own reach, which a nearest reader here takes before the chart's.
-  const { held, reach } = options as { held?: Held; reach?: () => number | undefined };
+  const { held } = options as { held?: Held };
   return chart => {
     if (chart.linked) throw new Error('linked: one per chart');
     let heard: SyncMessage | null = null;
@@ -110,16 +112,21 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     let wanted: SyncMessage | null = null;
     let hearing = false;
     let index: Index | undefined;
-    // A log axis's real value comes back from the marks' space a float step off, as 10 ** Math.log10(5) does: a row's
-    // key is the shortest number that lands on its place, so a linear chart's 5 and a log one's are one key.
+    let given: { marks: readonly Mark[]; at?: Map<number, number> } | undefined;
+    // On a log x a row's key is the value the app gave log().col(), as 10 ** Math.log10(5) is not 5.
     const keyAt = (x: number, axis: object | undefined) => {
-      const v = chart.real('x', x);
-      const { to: into } = (axis ?? {}) as { to?: (v: number, axis: object) => number };
-      for (let p = 1; into && p < 17; p++) {
-        const r = +v.toPrecision(p);
-        if (into(r, axis!) === x) return r;
+      if (!axis || kindOf(axis) !== 'log') return chart.real('x', x);
+      const marks = chart.marks();
+      if (given?.marks !== marks) {
+        given = { marks };
+        for (const k of marks)
+          for (const c of k.channels.x) {
+            const o = originals.get(c);
+            for (let i = 0; o && i < c.length; i++)
+              if (Number.isFinite(c[i])) (given.at ??= new Map()).set(c[i]!, o[i]!);
+          }
       }
-      return v;
+      return given.at?.get(x) ?? chart.real('x', x);
     };
     const member: SyncMember = message => {
       heard = message;
@@ -171,7 +178,8 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       const tell = held?.();
       if (tell) {
         const will = chart.fit({ x });
-        if (String(will.x) === String(chart.view().x)) return;
+        // A reset lets go of a window held at the domain, which the app is told as propose() tells its own.
+        if (!(x === undefined && chart.windowed('x')) && String(will.x) === String(chart.view().x)) return;
         const real = (k: 'x' | 'y' | 'y2', s: Span): Span => [chart.real(k, s[0]), chart.real(k, s[1])];
         return tell({
           x: real('x', will.x),
@@ -236,7 +244,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     const rows = (axis: object, onY: boolean): Index => {
       const marks = chart.marks();
       if (index?.marks === marks && index.axis === axis && index.by === to.by) return index;
-      const found = new Map<SyncKey, Set<number>>();
+      const found: Index['rows'] = new Map();
       const at = new Map<number, [Mark, number, number?][]>();
       const band = bandOf(axis);
       // A heatmap's place on a band is off its category by an ulp, which the index it is looked up by is not.
@@ -247,7 +255,11 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       const add = (k: SyncKey | undefined, x: number) => {
         const key = by(k);
         if (!usable(key)) return;
-        (found.get(key!) ?? found.set(key!, new Set()).get(key!)!).add(x);
+        const had = found.get(key!);
+        if (had === undefined) found.set(key!, x);
+        else if (typeof had === 'number') {
+          if (had !== x) found.set(key!, [had, x]);
+        } else if (!had.includes(x)) had.push(x);
       };
       if (band) band.categories.forEach((c, i) => add(band.keys?.[i] ?? c, i));
       for (const k of marks) {
@@ -279,8 +291,9 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         const v = band ? band.keys?.[x] : chart.real('x', x);
         return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
       };
+      const had = found.get(m.key) ?? [];
       let best: number | undefined;
-      for (const x of found.get(m.key) ?? [])
+      for (const x of typeof had === 'number' ? [had] : had)
         if (best === undefined || (m.x !== undefined && off(x) < off(best))) best = x;
       return best;
     };
@@ -361,7 +374,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       mode === 'nearest'
         ? {
             mode,
-            reach: () => reachOf(chart, reach?.()),
+            reach: () => reachOf(chart, tipReach.get(chart)?.()),
             pins: false,
             // A row's own x, a dodged bar's category, not its drawn centre.
             show: ({ hit }, _, from) =>

@@ -1,6 +1,6 @@
 import { before, GAP } from '../place.js';
 import { reachIn } from '../shared.js';
-import type { Feature, Hit, Mark } from '../types.js';
+import type { Feature, Hit, Internals, Mark } from '../types.js';
 import { atX, nearest, type Cell } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
@@ -8,12 +8,12 @@ import { reachOf } from './pointer.js';
 import { follows } from './pointing.js';
 import { unprinted } from './unprinted.js';
 
-/** A tooltip at the pointer: a row for each visible, labelled line or area at its x, or the text for what is nearest it. */
+/** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
 export type TooltipOptions =
-  /** A row for each labelled line or area not hidden, at the pointer's x; a band gives its thickness. */
+  /** A row for each labelled line, area or bar not hidden, at the pointer's x; a band gives its thickness. */
   (
     | {
-        /** Shows each labelled line and area that is not hidden, at the pointer's x. */
+        /** Shows each labelled line, area and bar that is not hidden, at the pointer's x. */
         mode: 'x';
         /** The first line of the tooltip, for the x at the pointer. */
         title: (x: number) => string;
@@ -35,8 +35,7 @@ export type TooltipOptions =
      * outside it, where any other reach goes no further than 20. A dot is measured to its centre, a bar and a tick to
      * their drawn edge, 0 inside, a line to its stroke; an error bar answers within 4 px of its strokes at any reach. In
      * mode `'x'` the tooltip shows nothing where the x it reads is farther than this from the pointer's; left out, it
-     * reads at any distance. Anything but a number from 0 up throws.
-     * @default 20
+     * reads at any distance, and in mode `'nearest'` within 20. Anything but a number from 0 up throws.
      */
     reach?: number;
   };
@@ -100,6 +99,9 @@ export const grouping = (t: TooltipOptions): Grouped => {
   };
 };
 
+/** The own reach of each chart's tooltip in mode 'nearest', which linked() reads in that mode. */
+export const tipReach = new WeakMap<Internals, () => number | undefined>();
+
 const given = new WeakMap<Feature, TooltipOptions>();
 /** The feature, which `tipOf` then gives this text for. */
 export const tipped = (feature: Feature, t: TooltipOptions): Feature => {
@@ -155,6 +157,8 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
       tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
     };
+    const reach = () => t.reach;
+    if (t.mode === 'nearest') tipReach.set(chart, reach);
     const following = follows(
       chart,
       t.mode === 'nearest'
@@ -188,6 +192,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
         following.update();
       },
       destroy() {
+        if (tipReach.get(chart) === reach) tipReach.delete(chart);
         following.destroy();
         tip.remove();
       },

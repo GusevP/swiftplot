@@ -21979,6 +21979,17 @@ test('a reset heard by a chart whose x is held at its domain by a window receive
   ]);
 });
 
+test("a peer's reset tells an app holding a view at the whole domain that span, as the chart's own reset does", async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, { view: { x: [day(1), day(10)] } });
+  await zoomIn(a.el);
+  b.onViewChange.mockClear();
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect(b.onViewChange.mock.calls).toEqual([[{ x: [day(1), day(10)] }]]);
+});
+
 test('a chart with no room given room, its own view and a new onViewChange in one update keeps that view and tells the new callback the window it received', async () => {
   const link = sync();
   const a = zoomingOf({ key: link, view: true });
