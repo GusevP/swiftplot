@@ -195,7 +195,8 @@ type TooltipBase = {
    */
   reach?: number;
   /**
-   * The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out; in mode
+   * The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes
+   * the ends alone on a row with an error bar; in mode
    * `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or
    * null throws. @default '–'
    */
@@ -216,8 +217,9 @@ export type TooltipInterval = {
 };
 type Ended = {
   /**
-   * The words round an error bar's ends, in the box, the live region and the table alike, and the headers of the
-   * table's two columns of ends; one left out keeps its default. Anything but an object of these strings throws.
+   * The words round an error bar's ends in the box and the live region, `open`, `to` and `close`, and the headers of
+   * the table's two columns of ends, `low` and `high`; one left out keeps its default. Anything but an object of these
+   * strings throws.
    */
   interval?: TooltipInterval;
 };

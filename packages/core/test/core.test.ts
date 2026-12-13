@@ -1258,6 +1258,21 @@ test('the x tooltip lists the sample of each line at the pointer', () => {
   expect(root.innerText).not.toContain('x=7');
 });
 
+test("tooltip() and table() leave out an app's interval, an easy chart's option they do not take", () => {
+  const el = host();
+  const tip = {
+    mode: 'x',
+    title: (x: number) => `x=${x}`,
+    value: (y: number) => y.toFixed(1),
+    interval: { to: ' to ' },
+  } as never;
+  plot(el, { ...frame, marks: ab(), use: [tooltip(tip), table(tip)] });
+  hover(el, 70, 50);
+  expect(tipLines(el)).toEqual(['x=7', 'a: 0.6', 'b: 0.3']);
+  viewData(el).click();
+  expect(dataOf(el)!.head).toEqual(['', 'a', 'b']);
+});
+
 test('a mode-x tooltip reads snap on every hover, so one removed or added after mount applies', () => {
   const el = host();
   const tip: Parameters<typeof tooltip>[0] & { mode: 'x' } = {

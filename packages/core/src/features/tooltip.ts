@@ -155,7 +155,7 @@ export const grouping = (t: TooltipOptions): Grouped => {
           ...(t.snap && { snap: (x: number) => t.snap!(x) }),
           ...(t.after && { after: (x: number, series: TooltipSeries[]) => t.after!(x, series) }),
           ...(spans && { spans }),
-          ...(interval && { interval }),
+          ...(typeof interval === 'function' && { interval }),
         }
       : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) }),
     ...(reach !== undefined && { reach }),
