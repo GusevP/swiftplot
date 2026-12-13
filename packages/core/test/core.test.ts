@@ -13552,19 +13552,26 @@ const logLinked = (link = sync()) => {
   return { at, keys };
 };
 
-test('a log place made with to(), not col(), is one key with a linear row at 5, sent either way', () => {
-  const { at, keys } = logLinked();
-  const ten = log({ label: '', base: 10, domain: [1, 100] });
-  const plain = at(frame.x, [5]);
-  const tens = at(ten, [ten.to(5, ten)]);
-  hover(plain.el, 50, 50);
-  expect(tens.shown()).toBe(true);
-  leave(plain.el);
-  hover(tens.el, (100 * Math.log10(5)) / 2, 50);
-  expect(plain.shown()).toBe(true);
-  leave(tens.el);
-  expect(keys()).toEqual([5, 5]);
-});
+test.each([
+  ['no by', undefined, 5, [5, 5]],
+  ['by x => x', (x: number) => x, 5, [5, 5]],
+  ['by Math.floor', Math.floor, 8, [8, 8]],
+])(
+  'a log place made with to(), not col(), is one key with a linear row, sent either way, %s',
+  (_, by, v, sent) => {
+    const { at, keys } = logLinked(sync(by && { by }));
+    const ten = log({ label: '', base: 10, domain: [1, 100] });
+    const plain = at({ domain: [0, 10], label: '' }, [v]);
+    const tens = at(ten, [ten.to(v, ten)]);
+    hover(plain.el, v * 10, 50);
+    expect(tens.shown()).toBe(true);
+    leave(plain.el);
+    hover(tens.el, (100 * Math.log10(v)) / 2, 50);
+    expect(plain.shown()).toBe(true);
+    leave(tens.el);
+    expect(keys()).toEqual(sent);
+  },
+);
 
 test('a key made by by() finds no log place by its value, and a by is never given its own key', () => {
   const plainAt = (at: ReturnType<typeof logLinked>['at']) => at({ domain: [0, 20], label: '' }, [10]);

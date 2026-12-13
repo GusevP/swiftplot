@@ -281,7 +281,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
           const places = k.places?.[0] ?? [];
           for (let c = 0; c < places.length; c++) {
             const x = places[c]!;
-            if (!band) add(keyAt(x, axis), x);
+            if (!band) add(keyAt(x, axis, true), x);
             if (mode === 'nearest') put(x, [k, c, places.length]);
           }
           continue;
@@ -291,28 +291,19 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         for (let row = 0; row < k.points; row++) {
           const x = xs[inOrder(k, row)];
           if (x === undefined) continue;
-          if (!band) add(keyAt(x, axis), x);
+          if (!band) add(keyAt(x, axis, true), x);
           if (mode === 'nearest') put(x, [k, row]);
         }
       }
       return (index = { marks, axis, by: to.by, rows: found, at, onY, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
-    const matched = (
-      m: SyncMessage & { key: SyncKey },
-      { rows: found, band, axis }: Index,
-    ): number | undefined => {
+    const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
       const off = (x: number) => {
         const v = band ? band.keys?.[x] : chart.real('x', x);
         return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
       };
-      // A row of no known source is keyed by its place's real value, where a key sent for that place lands; a key
-      // made by by() need not be an x, so it is no place.
-      const log = typeof m.key === 'number' && !to.by && logOf(axis as object);
-      const had =
-        found.get(m.key) ??
-        (log ? found.get(chart.real('x', log.to(m.key as number, log))) : undefined) ??
-        [];
+      const had = found.get(m.key) ?? [];
       let best: number | undefined;
       for (const x of typeof had === 'number' ? [had] : had)
         if (best === undefined || (m.x !== undefined && off(x) < off(best))) best = x;
