@@ -34,7 +34,8 @@ export type SyncOptions = {
   /**
    * Makes the number keys of rows that should meet equal, such as an hour and its day: `by: startOfDay` links an hourly
    * line to daily bars. Without it a key matches only a row of exactly that value: a date in local time and the same date
-   * in UTC are different instants and do not meet, unless the page's zone is UTC.
+   * in UTC are different instants and do not meet, unless the page's zone is UTC. On a log x, `by` is given a row's
+   * value from log().col(), else the shortest number landing on its place, searched for row by row as the rows change.
    */
   by?: (key: number) => number;
 };

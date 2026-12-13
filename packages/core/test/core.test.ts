@@ -13573,6 +13573,55 @@ test.each([
   },
 );
 
+test.each([
+  ['100 / 3', 100 / 3, 33.33333333333334],
+  ['435', 435, 435],
+])(
+  'with no by, a linear row at %s finds a log place made with to() or col() by its place, and a negative one finds none',
+  (_, v, shortest) => {
+    const { at, keys } = logLinked();
+    const ten = () => log({ label: '', base: 10, domain: [1, 1000] });
+    const [a, b] = [ten(), ten()];
+    const made = at(a, [a.to(v, a)]);
+    const given = at(b, b.col([v]));
+    const plain = at({ domain: [-1000, 1000], label: '' }, [v]);
+    const negative = at({ domain: [-1000, 1000], label: '' }, [-v]);
+    const px = (100 * Math.log10(v)) / 3;
+    hover(plain.el, 50 + v / 20, 50);
+    expect([made.shown(), given.shown()]).toEqual([true, true]);
+    leave(plain.el);
+    hover(negative.el, 50 - v / 20, 50);
+    expect([made.shown(), given.shown()]).toEqual([false, false]);
+    leave(negative.el);
+    hover(given.el, px, 50);
+    expect([plain.shown(), made.shown()]).toEqual([true, true]);
+    leave(given.el);
+    // A place made with to() sends the shortest number landing there, which a linear row at 100 / 3 is not.
+    hover(made.el, px, 50);
+    expect([plain.shown(), given.shown()]).toEqual([v === shortest, true]);
+    leave(made.el);
+    expect(keys()).toEqual([v, -v, v, shortest]);
+  },
+);
+
+test('with no by, a log receiver indexes its rows without searching a number for each', () => {
+  const link = sync();
+  const ten = log({ label: '', base: 10, domain: [1, 1000] });
+  const xs = Float64Array.from({ length: 1000 }, (_, i) => ten.to(1 + i / 3, ten));
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: ten,
+    marks: [dots({ x: xs, y: xs.map(() => 0.5), r: xs.map(() => 4), color: RED })],
+    use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'here' })],
+  });
+  const sender = logLinked(link).at({ domain: [0, 1000], label: '' }, [1 + 1 / 3]);
+  const to = vi.spyOn(ten, 'to');
+  hover(sender.el, (1 + 1 / 3) / 10, 50);
+  expect(tipOf(el)()).toBe(true);
+  expect(to.mock.calls.length).toBeLessThan(10);
+});
+
 test('a key made by by() finds no log place by its value, and a by is never given its own key', () => {
   const plainAt = (at: ReturnType<typeof logLinked>['at']) => at({ domain: [0, 20], label: '' }, [10]);
   const ten = () => log({ label: '', base: 10, domain: [1, 100] });

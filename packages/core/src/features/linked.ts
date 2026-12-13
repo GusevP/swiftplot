@@ -62,7 +62,11 @@ type Index = {
   band?: Band;
   /** Keyed on the band up y, where bars lie down. */
   onY: boolean;
+  /** A log x with no by, whose rows are keyed by their places, where a number heard is looked up. */
+  log: Log | undefined;
 };
+
+type Log = { to: (v: number, axis: object) => number };
 
 const kindOf = (axis: object): SyncView['kind'] =>
   'categories' in axis ? 'band' : 'utc' in axis ? 'time' : 'base' in axis ? 'log' : 'linear';
@@ -113,10 +117,9 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     let hearing = false;
     let index: Index | undefined;
     let given: { marks: readonly Mark[]; axis: object; at?: Map<number, number> } | undefined;
-    const logOf = (axis: object | undefined) =>
-      axis && kindOf(axis) === 'log' ? (axis as { to: (v: number, axis: object) => number }) : undefined;
-    // On a log x a row's key is the value the app gave log().col(), as 10 ** Math.log10(5) is not 5; one whose source
-    // was since overwritten, or a place made with to(), has none, and a sent one is the shortest number landing there.
+    const logOf = (axis: object | undefined) => (axis && kindOf(axis) === 'log' ? (axis as Log) : undefined);
+    // On a log x the key sent or given by() is the value the app gave log().col(), as 10 ** Math.log10(5) is not 5; one
+    // whose source was since overwritten, or a place made with to(), has none: it is the shortest number landing there.
     const keyAt = (x: number, axis: object | undefined, sent = false) => {
       const log = logOf(axis);
       if (!log) return chart.real('x', x);
@@ -259,6 +262,8 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       const found: Index['rows'] = new Map();
       const at = new Map<number, [Mark, number, number?][]>();
       const band = bandOf(axis);
+      const log = to.by ? undefined : logOf(axis);
+      const keyOf = (x: number) => (log ? x : keyAt(x, axis, true));
       // A heatmap's place on a band is off its category by an ulp, which the index it is looked up by is not.
       const put = (x: number, row: [Mark, number, number?]) => {
         const p = band ? Math.round(x) : x;
@@ -281,7 +286,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
           const places = k.places?.[0] ?? [];
           for (let c = 0; c < places.length; c++) {
             const x = places[c]!;
-            if (!band) add(keyAt(x, axis, true), x);
+            if (!band) add(keyOf(x), x);
             if (mode === 'nearest') put(x, [k, c, places.length]);
           }
           continue;
@@ -291,19 +296,22 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         for (let row = 0; row < k.points; row++) {
           const x = xs[inOrder(k, row)];
           if (x === undefined) continue;
-          if (!band) add(keyAt(x, axis, true), x);
+          if (!band) add(keyOf(x), x);
           if (mode === 'nearest') put(x, [k, row]);
         }
       }
-      return (index = { marks, axis, by: to.by, rows: found, at, onY, ...(band && { band }) });
+      return (index = { marks, axis, by: to.by, rows: found, at, onY, log, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
-    const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
+    const matched = (
+      m: SyncMessage & { key: SyncKey },
+      { rows: found, band, log }: Index,
+    ): number | undefined => {
       const off = (x: number) => {
         const v = band ? band.keys?.[x] : chart.real('x', x);
         return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
       };
-      const had = found.get(m.key) ?? [];
+      const had = found.get(log && typeof m.key === 'number' ? log.to(m.key, log) : m.key) ?? [];
       let best: number | undefined;
       for (const x of typeof had === 'number' ? [had] : had)
         if (best === undefined || (m.x !== undefined && off(x) < off(best))) best = x;
