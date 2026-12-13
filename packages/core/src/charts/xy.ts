@@ -1057,7 +1057,8 @@ export function xy(
       xLabel: label,
       x: (v: number) => (banded ? text.title : valueText(xa, text.title))(v),
       title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
-      snap: v => (snapped || synced?.() ? (text.rowKey(v) ?? v) : v),
+      // A column is read from the pointer's own x, which a reach can then never find too far.
+      snap: v => (!column && (snapped || synced?.()) ? (text.rowKey(v) ?? v) : v),
       rowKey: v => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;

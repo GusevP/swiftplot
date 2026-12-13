@@ -528,9 +528,24 @@ type BarTip = {
    * bold, or its options; `mode: 'nearest'`, or a `text` given without a mode, shows the bar nearest the pointer instead.
    * With `horizontal` only what is nearest: `mode: 'x'`, `title`, `value`, `snap` and `after` throw there. @default true
    */
-  tooltip?: boolean | XTooltipProps | NearestTooltipProps;
+  tooltip?:
+    | boolean
+    | (XTooltipProps & { text?: never })
+    | (NearestTooltipProps & { title?: never; value?: never; snap?: never; after?: never });
 };
-export type BarProps<D> = Omit<Props<D>, 'tooltip'> &
+/** Props<D> without its tooltip, left out in each branch: an Omit of Props<D> whole makes a union of easy charts too costly to call. */
+type Untipped<D> = { data?: D | null } & (0 extends 1 & D
+  ? Omit<LooseProps, 'tooltip'>
+  : [D] extends [ArrayLike<number | null | undefined>]
+    ? Omit<NumberProps, 'tooltip'>
+    : [D] extends [readonly (readonly unknown[])[]]
+      ? Omit<PairProps, 'tooltip'>
+      : [D] extends [readonly (infer R)[]]
+        ? Omit<RowProps<R>, 'tooltip'>
+        : [D] extends [Record<string, ArrayLike<unknown>>]
+          ? Omit<ColumnProps<D>, 'tooltip'>
+          : Omit<LooseProps, 'tooltip'>);
+export type BarProps<D> = Untipped<D> &
   BarTip &
   Overlays &
   HoverColor &

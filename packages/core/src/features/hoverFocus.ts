@@ -153,6 +153,8 @@ function focusing(options: HoverFocusOptions, columns: boolean): Feature {
             mode: 'x',
             from: options,
             reach,
+            // Without the box's pick, the bar under the pointer is still picked before any reader moves the focus.
+            hits: () => columns || chart.marks().some(recolours),
             show(at, quiet) {
               if (quiet) return;
               const [group, bar] = groupAt(chart, at, reach() ?? FOCUS_PX, columns);

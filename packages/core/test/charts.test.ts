@@ -23186,6 +23186,16 @@ test('an upright barChart reads its whole column: a zero bar, a missing one, neg
   barChart(lone, { ...BOX, data: [2, 3], yAxis: { domain: [0, 4] } });
   hover(lone, 25, 5);
   expect(tipRows(lone)).toEqual(['0', 'value: 2']);
+  const unnamed = host();
+  barChart(unnamed, {
+    ...BOX,
+    data: [{ c: 'a', v: 2 }],
+    x: 'c',
+    y: { field: 'v', label: '' },
+    yAxis: { domain: [0, 4] },
+  });
+  hover(unnamed, 50, 5);
+  expect(shownRows(unnamed).map(r => [...r.children].map(c => c.textContent))).toEqual([['', '2', '', '2']]);
 });
 
 test('an upright barChart writes the bar under the pointer in bold, with no row bold above the bars, and keeps its box the same size', () => {
@@ -23248,6 +23258,23 @@ test('one containment query per placement serves the bold row and the lit bar, w
   expect(spy).toHaveBeenCalledTimes(2);
 });
 
+test('a tooltip that reads by x over no bar asks for no containment', () => {
+  const el = host();
+  const c = plot(el, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ label: 'l', x: [0, 1], y: [0.5, 0.5], color: BLUE })],
+    use: [tooltip({ mode: 'x', title: String, value: String })],
+  });
+  const spy = vi.spyOn(internalsOf({ chart: c }), 'hit');
+  hover(el, 40, 50);
+  hover(el, 60, 20);
+  expect([tipText(el) !== '', spy.mock.calls.length]).toEqual([true, 0]);
+});
+
 const SPARSE = [
   { c: 'a', s: 'A', v: 1 },
   { c: 'b', s: 'B', v: 2 },
@@ -23306,6 +23333,65 @@ test('an upright barChart of sparse series reads, steps and tables each column, 
   expect(said(el)).toEqual(['c', 'A: 3']);
 });
 
+test('the keys of an upright barChart step onto a column of zeros, one series or two, its ring on the baseline', async () => {
+  const ringOf = (el: HTMLElement) =>
+    [...groupOf(el).children].find(e => (e as HTMLElement).style.borderRadius === '50%') as HTMLElement;
+  const el = host();
+  barChart(el, { ...A11Y_BOX, data: [1, 0, 2], yAxis: { domain: [0, 4] } });
+  groupOf(el).focus();
+  await keys('{Home}');
+  await keys('{ArrowRight}');
+  expect([said(el), tipRows(el), ringOf(el).style.display]).toEqual([
+    ['1', 'value: 0'],
+    ['1', 'value: 0'],
+    '',
+  ]);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['2', 'value: 2']);
+  await keys('{ArrowLeft}');
+  expect(said(el)).toEqual(['1', 'value: 0']);
+  const two = host();
+  barChart(two, {
+    ...A11Y_BOX,
+    legend: false,
+    data: [
+      { c: 'a', p: 1, q: 2 },
+      { c: 'b', p: 0, q: 0 },
+      { c: 'c', p: 0, q: 3 },
+    ],
+    x: 'c',
+    y: ['p', 'q'],
+    yAxis: { domain: [0, 4] },
+  });
+  groupOf(two).focus();
+  await keys('{Home}');
+  await keys('{ArrowRight}');
+  expect(said(two)).toEqual(['b', 'p: 0', 'q: 0']);
+  // On p, whose bar has no height, the ring goes to q's.
+  await keys('{ArrowRight}');
+  const left = parseFloat(ringOf(two).style.left);
+  await keys('{ArrowDown}');
+  expect([said(two), parseFloat(ringOf(two).style.left)]).toEqual([['q', 'c', 'p: 0', 'q: 3'], left]);
+});
+
+test('the keys of bars that share a middle step onto the one drawn, wherever it is among them', async () => {
+  const el = host();
+  plot(el, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 2], label: '' },
+    marks: [bar({ label: 'b', x1: [0, 0, 0], x2: [1, 1, 1], y: [NaN, 1, NaN], color: RED })],
+    use: [a11y({ mode: 'x', title: String, value: String })],
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['0.5', 'b: 1']);
+  await keys('{End}');
+  expect(said(el)).toEqual(['0.5', 'b: 1']);
+});
+
 test(`the keys of an upright barChart read the box's rows and say no "passed over" on a page`, async () => {
   const el = host();
   const data = Array.from({ length: 40 }, (_, i) => ({ c: `c${i}`, p: (i % 7) + 1, q: (i % 3) + 1 }));
@@ -23355,6 +23441,17 @@ test('an upright barChart titles and sends the category on the right of a band b
   const free = columnBars();
   hover(free.el, 25, 50);
   expect(tipRows(free.el)).toEqual(['b', 'v: 2']);
+});
+
+test('a synced upright barChart with a reach reads, lights and pins its column however far the pointer is from its middle', () => {
+  const link = sync();
+  const got = heard(link);
+  const { el } = columnBars({ sync: link, reach: 10 });
+  hover(el, 26, 5);
+  expect([tipRows(el), pixel(el, 37, 95), got.at(-1)]).toEqual([['b', 'v: 2'], LIT, { key: 'b' }]);
+  tap(el, 48, 5);
+  out(el);
+  expect(tipRows(el)).toEqual(['b', 'v: 2']);
 });
 
 test('an upright barChart lights and pins the bar of the column under the pointer, its focus and keys reading the column with the tooltip off', async () => {
@@ -23468,8 +23565,14 @@ test('a tooltip that reads by x writes in bold the bar the shared hit is, past a
   expect(bolded(el)).toMatchObject({ b: true, l: false });
 });
 
-test('an upright barChart brushed reads the column under the pointer', () => {
-  const { el } = columnBars({ brush: true });
+test('an upright barChart brushed reads the column under the pointer once the brush is let go', async () => {
+  const onBrush = vi.fn();
+  const { el } = columnBars({ brush: true, onBrush });
+  drag(el, [5, 50], [45, 50]);
+  expect(onBrush).toHaveBeenCalledTimes(1);
+  await new Promise(r => setTimeout(r));
   hover(el, 30, 5);
-  expect(tipRows(el)).toEqual(['b', 'v: 2']);
+  expect([tipRows(el), pixel(el, 37, 95)]).toEqual([['b', 'v: 2'], LIT]);
+  hover(el, 60, 5);
+  expect(tipRows(el)).toEqual(['c', 'v: 3']);
 });

@@ -1,4 +1,3 @@
-import { upTo } from '../marks/common.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import {
   atX,
@@ -84,8 +83,9 @@ export function accessible(t: Grouped): Feature {
     };
     const anchor = (k: Mark, i: number) => {
       const hit = chart.row(k, rowed ? i : (k.rows?.row?.(i) ?? i));
-      // A sampled bar with no hit is not drawn; only a continuous mark falls back to its sample.
-      if (hit || rowed || k.rows?.row) return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };
+      // A bar with no hit is not drawn unless it is a zero, which stands at its value as a continuous mark at its sample.
+      if (hit || rowed || (k.rows?.row && valueOf(k, i) !== 0))
+        return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };
       const s = sampleOf(k, i);
       const y = typeof s === 'number' ? s : s?.y2;
       return { hit, px: chart.xPx(xs(k)[i]!), py: y === undefined ? NaN : chart.yPx(y, chart.yAxis(k)) };
@@ -207,13 +207,14 @@ export function accessible(t: Grouped): Feature {
     const columned = (k: Mark) => !rowed && !!k.rows?.holding;
     /**
      * Of the columns any bar of the list is drawn in, the first from x in dir at least px pixels away, else the last
-     * there; from none, the first or the last. Shown on the bar of `on` there, else on the first drawn there.
+     * there; from none, the first or the last. Shown on a bar of `on` there with a height, else another's, else on a bar
+     * of zero height there.
      */
     const column = (list: Mark[], on: Mark, dir: 1 | -1, px: number, x?: number) => {
-      const bars = list.filter(columned);
-      const cols = [...new Set(bars.flatMap(k => Array.from(xs(k)).filter((_, i) => drawn(k, i))))].sort(
-        (a, b) => (a - b) * dir,
-      );
+      const rows = list
+        .filter(columned)
+        .flatMap(k => Array.from(xs(k), (c, i) => ({ k, i, c })).filter(({ k, i }) => drawn(k, i)));
+      const cols = [...new Set(rows.map(r => r.c))].sort((a, b) => (a - b) * dir);
       let to: number | undefined;
       for (const c of cols) {
         if (x !== undefined && (c - x) * dir <= 0) continue;
@@ -221,12 +222,14 @@ export function accessible(t: Grouped): Feature {
         if (x === undefined || !(Math.abs(chart.xPx(c) - chart.xPx(x)) < px)) break;
       }
       if (to === undefined) return;
-      const rowOf = (k: Mark) => {
-        const i = upTo(xs(k), to!) - 1;
-        return xs(k)[i] === to && drawn(k, i) ? i : -1;
-      };
-      const k = rowOf(on) < 0 ? bars.find(k => rowOf(k) >= 0)! : on;
-      say(list, list.indexOf(k), rowOf(k), null, false, on);
+      const there = rows.filter(r => r.c === to);
+      const tall = ({ k, i }: (typeof there)[number]) => !!anchor(k, i).hit;
+      const { k, i } =
+        there.find(r => r.k === on && tall(r)) ??
+        there.find(tall) ??
+        there.find(r => r.k === on) ??
+        there[0]!;
+      say(list, list.indexOf(k), i, null, false, on);
     };
     // The rows of the next series nearest `to` across the steps: along x, or along y where the rows run down.
     const across = (list: Mark[], s: number, dir: 1 | -1, to: number, down: boolean) => {

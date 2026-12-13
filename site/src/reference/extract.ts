@@ -117,14 +117,24 @@ export function extract(source: string): Record<ChartName, Entry[]> {
     return [node.getText()];
   };
 
-  /** The types a conditional chooses from by the shape of the data, but for those that check no fields. */
-  const branches = (node: ts.TypeNode): ts.TypeAliasDeclaration[] => {
-    if (ts.isConditionalTypeNode(node)) return [node.trueType, node.falseType].flatMap(branches);
+  /**
+   * The types a conditional chooses from by the shape of the data, but for those that check no fields, each with the
+   * keys an Omit around it leaves out.
+   */
+  const branches = (node: ts.TypeNode, left: string[] = []): [ts.TypeAliasDeclaration, string[]][] => {
+    if (ts.isConditionalTypeNode(node)) return [node.trueType, node.falseType].flatMap(n => branches(n));
+    if (isOmit(node)) {
+      const [from, keys] = node.typeArguments!;
+      return branches(
+        from!,
+        render(keys!, undefined, new Map()).map(k => k.slice(1, -1)),
+      );
+    }
     const decl = local(node) ?? fail(`cannot walk ${node.getText()}`);
     if (decl.name.text.startsWith('Loose')) return [];
     if (!Object.values(shapes).some(s => decl.name.text.endsWith(s)))
       fail(`${decl.name.text} is of no known shape`);
-    return [decl];
+    return [[decl, left]];
   };
 
   const extractChart = (chart: string): Entry[] => {
@@ -190,8 +200,10 @@ export function extract(source: string): Record<ChartName, Entry[]> {
         const found = branches(node);
         return Object.entries(shapes).forEach(([s, suffix]) =>
           found
-            .filter(d => d.name.text.endsWith(suffix))
-            .forEach(d => walk(d.type, s as Shape, prefix, omitted)),
+            .filter(([d]) => d.name.text.endsWith(suffix))
+            .forEach(([d, left]) =>
+              walk(d.type, s as Shape, prefix, new Set([...omitted, ...left.map(k => prefix + k)])),
+            ),
         );
       }
       if (ts.isTypeLiteralNode(node))
