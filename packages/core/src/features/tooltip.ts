@@ -113,14 +113,20 @@ export type Grouped =
 /** A line of the box: a title or a text across both columns, else a label and its value in a column each. */
 type Row = { label?: string; value?: string; text?: string; color?: string; bold?: boolean; title?: string };
 
+/** The reach of an app's tooltip options, once `reach`, `missing` and `after` are checked; `name` heads a throw. */
+export const reachOfTip = (name: string, t: { reach?: unknown; missing?: unknown; after?: unknown }) => {
+  const reach = reachIn(name, t.reach);
+  if (t.missing != null && typeof t.missing !== 'string')
+    throw new TypeError(`${name}: missing takes a string or null`);
+  if (t.after !== undefined && typeof t.after !== 'function')
+    throw new TypeError(`${name}: after takes a function`);
+  return reach;
+};
+
 /** The app's formatters, called with the arguments they declare and no more. */
 export const grouping = (t: TooltipOptions): Grouped => {
-  const reach = reachIn('tooltip', t.reach);
-  const { missing, after } = t as { missing?: unknown; after?: unknown };
-  if (missing != null && typeof missing !== 'string')
-    throw new TypeError('tooltip: missing takes a string or null');
-  if (after !== undefined && typeof after !== 'function')
-    throw new TypeError('tooltip: after takes a function');
+  const reach = reachOfTip('tooltip', t);
+  const { missing } = t;
   return {
     ...(t.mode === 'x'
       ? {
@@ -136,7 +142,7 @@ export const grouping = (t: TooltipOptions): Grouped => {
   };
 };
 
-/** The own reach of each chart's tooltip in mode 'nearest', which linked() reads in that mode. */
+/** The reach of the focus beside each chart's tooltip in mode 'nearest', which linked() reads in that mode. */
 export const tipReach = new WeakMap<Internals, () => number | undefined>();
 
 const given = new WeakMap<Feature, TooltipOptions>();
@@ -209,7 +215,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
       tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
     };
-    const reach = () => t.reach;
+    const reach = () => from.reach;
     if (t.mode === 'nearest') tipReach.set(chart, reach);
     const following = follows(
       chart,

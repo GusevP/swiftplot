@@ -66,8 +66,10 @@ import type {
   ScaledAxes,
   BarProps,
   ErrorBarsOn,
+  NearestTooltipProps,
   ScatterProps,
   SecondAxis,
+  XTooltipProps,
   XValue,
 } from './types.js';
 
@@ -76,8 +78,9 @@ type XyProps = Axes &
   SecondAxis &
   ScaledAxes &
   Overlays &
-  Base &
+  Omit<Base, 'tooltip'> &
   Omit<FieldProps<never>, 'group'> & {
+    tooltip?: boolean | XTooltipProps | NearestTooltipProps;
     data?: unknown;
     curve?: LineProps<undefined>['curve'];
     join?: boolean;

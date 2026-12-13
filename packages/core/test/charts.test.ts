@@ -95,6 +95,7 @@ import {
   zoom,
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
+import type { TooltipSeries } from '../src/features/tooltip.js';
 import type { BarOptions } from '../src/marks/bar.js';
 import { dashed } from '../src/marks/dashed.js';
 import { totalsUnder } from '../src/marks/tree.js';
@@ -1140,7 +1141,10 @@ test('the palette is the dark one exactly on the dark theme, colors override it,
 });
 
 type TestProps = Shown<Axes> &
-  Base & { data?: unknown } & Pick<FieldProps<Record<string, number>>, 'x' | 'y' | 'series'>;
+  Omit<Base, 'tooltip'> & { data?: unknown; tooltip?: unknown } & Pick<
+    FieldProps<Record<string, number>>,
+    'x' | 'y' | 'series'
+  >;
 
 const RED = '#ff0000';
 const BLUE = '#0000ff';
@@ -10953,6 +10957,202 @@ test('valueFormat as options throws on dates and categories at build and at upda
   expect(() => c.update({ xAxis: options })).toThrow(
     'barChart: xAxis.valueFormat as options does not apply to categories',
   );
+});
+
+const THOUSANDS = [
+  { n: 1000, a: 1, b: 4 },
+  { n: 2000, a: 2, b: null },
+  { n: 3000, a: 3, b: 6 },
+];
+
+test('tooltip options on lineChart replace the text they give and keep the rest, and { prefix } goes before the title', () => {
+  const tipAt = (tooltip: object, x = 1000) => {
+    const el = host();
+    const c = lineChart(el, { ...BOX, legend: false, data: THOUSANDS, x: 'n', y: ['a', 'b'], tooltip });
+    hover(el, internalsOf(c).xPx(x), 50);
+    return tipRows(el);
+  };
+  expect(tipAt({})).toEqual(['1,000', 'a: 1', 'b: 4']);
+  expect(tipAt({ mode: 'x', title: { prefix: 'N: ' } })).toEqual(['N: 1,000', 'a: 1', 'b: 4']);
+  expect(tipAt({ title: { prefix: '' } })).toEqual(['1,000', 'a: 1', 'b: 4']);
+  expect(tipAt({ title: (x: number, category?: string) => `x=${x} ${category}` })).toEqual([
+    'x=1000 undefined',
+    'a: 1',
+    'b: 4',
+  ]);
+  expect(
+    tipAt({ value: (y: number, axis: string, label: string) => (label === 'b' ? null : `${y} ${axis}`) }),
+  ).toEqual(['1,000', 'a: 1 y']);
+  expect(tipAt({}, 2000)).toEqual(['2,000', 'a: 2', 'b: –']);
+  expect(tipAt({ missing: 'none' }, 2000)).toEqual(['2,000', 'a: 2', 'b: none']);
+  expect(tipAt({ missing: '' }, 2000)).toEqual(['2,000', 'a: 2', 'b: ']);
+  expect(tipAt({ missing: null }, 2000)).toEqual(['2,000', 'a: 2']);
+  const sum = (_: number, series: TooltipSeries[]) => [
+    { label: 'sum', value: String(series.reduce((s, r) => s + (r.y ?? 0), 0)) },
+  ];
+  expect(tipAt({ after: sum }, 2000)).toEqual(['2,000', 'a: 2', 'b: –', 'sum: 2']);
+  expect(tipAt({ after: () => 'not a list' })).toEqual(['1,000', 'a: 1', 'b: 4']);
+  expect(tipAt({ snap: () => 3000 })).toEqual(['3,000', 'a: 3', 'b: 6']);
+  expect(tipAt({ snap: () => 3000, reach: 0 })).toEqual([]);
+});
+
+test("a title given to a combo's text x gets the column and its category; a cumulative line's own rows still read under it", () => {
+  const el = host();
+  const c = comboChart(el, {
+    ...BOX,
+    data: [
+      { t: 'p', v: 1 },
+      { t: 'q', v: 2 },
+    ],
+    x: 't',
+    bars: 'v',
+    tooltip: { title: (x, category) => `${x} ${category}` },
+  });
+  hover(el, internalsOf(c).xPx(1) + 1, 50);
+  expect(tipRows(el)).toEqual(['1 q', 'v: 2']);
+  const long = host();
+  lineChart(long, {
+    data: [
+      { x: 1, s: 'a', v: 1 },
+      { x: 3, s: 'a', v: 1 },
+      { x: 1, s: 'b', v: 1 },
+      { x: 2, s: 'b', v: 2 },
+      { x: 3, s: 'b', v: 3 },
+    ],
+    x: 'x',
+    y: 'v',
+    series: 's',
+    cumulative: true,
+    ...BOX,
+    tooltip: { title: x => `at ${x}` },
+  });
+  hover(long, 55, 50);
+  expect(tipRows(long)).toEqual(['at 2', 'a: 1.5', 'b: 3 (+2)']);
+});
+
+test('each kind takes the tooltip modes of its text and throws on the others, at build and at update()', () => {
+  const rows = [{ t: 'p', v: 1 }];
+  const byX = [
+    [lineChart, { x: 't', y: 'v' }],
+    [areaChart, { x: 't', y: 'v' }],
+    [comboChart, { x: 't', lines: 'v' }],
+  ] as const;
+  for (const [chart, props] of byX) {
+    const spec = (tooltip: object) => () =>
+      (chart.spec as (p: object) => unknown)({ data: rows, ...props, tooltip });
+    for (const taken of [
+      {},
+      { mode: 'x' },
+      { title: { prefix: 'N: ' }, value: String, snap: Number, after: () => [] },
+    ])
+      expect(spec(taken)).not.toThrow();
+    expect(spec({ mode: 'nearest' })).toThrow(
+      /Chart: tooltip: mode 'nearest' does not apply, as the tooltip reads by x$/,
+    );
+    expect(spec({ text: String })).toThrow(/Chart: tooltip: text does not apply, as the tooltip reads by x$/);
+    expect(spec({ mode: 'x', text: String })).toThrow(
+      'tooltip: text does not apply, as the tooltip reads by x',
+    );
+  }
+  const nearest = [
+    [barChart, { x: 't', y: 'v' }],
+    [barChart, { x: 't', y: 'v', horizontal: true }],
+    [scatterChart, { x: 'v', y: 'v' }],
+    [pieChart, { label: 't', value: 'v' }],
+    [histogramChart, { x: 'v' }],
+  ] as const;
+  for (const [chart, props] of nearest) {
+    const spec = (tooltip: object) => () =>
+      (chart.spec as (p: object) => unknown)({ data: rows, ...props, tooltip });
+    for (const taken of [
+      {},
+      { mode: 'nearest' },
+      { text: String },
+      { mode: 'nearest', text: String, reach: 5, missing: null },
+    ])
+      expect(spec(taken)).not.toThrow();
+    expect(spec({ mode: 'x' })).toThrow(
+      "tooltip: mode 'x' does not apply, as the tooltip shows what is nearest",
+    );
+    for (const k of ['title', 'value', 'snap', 'after'])
+      expect(spec({ mode: 'nearest', [k]: String })).toThrow(
+        `tooltip: ${k} does not apply, as the tooltip shows what is nearest`,
+      );
+    expect(spec({ title: { prefix: 'N: ' } })).toThrow(
+      'tooltip: title does not apply, as the tooltip shows what is nearest',
+    );
+  }
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: THOUSANDS, x: 'n', y: 'a' });
+  const { chart } = c;
+  expect(() => c.update({ tooltip: { mode: 'nearest' } as never })).toThrow(
+    "lineChart: tooltip: mode 'nearest' does not apply, as the tooltip reads by x",
+  );
+  expect(() => c.update({ tooltip: { reach: -1 } })).toThrow('lineChart: tooltip: reach takes 0 or more');
+  expect(c.chart).toBe(chart);
+  hover(el, internalsOf(c).xPx(1000), 50);
+  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+});
+
+test('a wrong tooltip option throws with the chart and the option named', () => {
+  const spec = (tooltip: unknown) => () =>
+    lineChart.spec({ data: THOUSANDS, x: 'n', y: 'a', tooltip: tooltip as never });
+  expect(spec(null)).not.toThrow();
+  for (const wrong of ['x', 1, [], () => ''])
+    expect(spec(wrong)).toThrow('lineChart: tooltip takes true, false or an object');
+  expect(spec({ mode: 'y' })).toThrow("lineChart: tooltip: mode takes 'x' or 'nearest'");
+  for (const title of [null, 'N', { prefix: 1 }, {}])
+    expect(spec({ title })).toThrow('lineChart: tooltip: title takes a function or { prefix }');
+  for (const k of ['value', 'snap'])
+    expect(spec({ [k]: 'v' })).toThrow(`lineChart: tooltip: ${k} takes a function`);
+  expect(() => pieChart.spec({ data: [1], tooltip: { text: 'v' as never } })).toThrow(
+    'pieChart: tooltip: text takes a function',
+  );
+  for (const reach of [-1, Number.NaN, '5'])
+    expect(spec({ reach })).toThrow('lineChart: tooltip: reach takes 0 or more');
+  expect(spec({ reach: 0 })).not.toThrow();
+  expect(spec({ reach: Infinity })).not.toThrow();
+  expect(spec({ missing: 0 })).toThrow('lineChart: tooltip: missing takes a string or null');
+  expect(spec({ after: [] })).toThrow('lineChart: tooltip: after takes a function');
+});
+
+test('tooltip: {} reads as true, and update() lays options on and takes them off, the box at rest following, with no new marks', () => {
+  const el = host();
+  const c = lineChart(el, { ...BOX, data: THOUSANDS, x: 'n', y: 'a', tooltip: {} });
+  hover(el, internalsOf(c).xPx(1000), 50);
+  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+  const { chart } = c;
+  const spy = vi.spyOn(chart, 'update');
+  c.update({ tooltip: { title: { prefix: 'N: ' }, value: y => `${y} u` } });
+  expect(tipRows(el)).toEqual(['N: 1,000', 'a: 1 u']);
+  c.update({ tooltip: true });
+  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+  c.update({ tooltip: { missing: null, snap: () => 2000 } });
+  expect(tipRows(el)).toEqual(['2,000', 'a: 2']);
+  c.update({ tooltip: undefined });
+  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+  expect(c.chart).toBe(chart);
+  expect(spy).not.toHaveBeenCalled();
+});
+
+test('an update() of a tooltip function alone re-reads the box at rest, the live region and the open table, and keeps the chart', async () => {
+  const el = host();
+  const props = { ...A11Y_BOX, data: SHARES, x: 'n', y: 'v', table: true } as const;
+  const c = lineChart(el, { ...props, tooltip: { value: v => `${v}!` } });
+  hover(el, internalsOf(c).xPx(1), 100);
+  expect(tipRows(el)).toEqual(['1', 'v: 0.873!']);
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(['0.873!', '0.2!', '0.5!']);
+  const { chart } = c;
+  const spy = vi.spyOn(chart, 'update');
+  c.update({ tooltip: { value: v => `${v}?` } });
+  expect(c.chart).toBe(chart);
+  expect(spy).not.toHaveBeenCalled();
+  expect(tipRows(el)).toEqual(['1', 'v: 0.873?']);
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(['0.873?', '0.2?', '0.5?']);
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)[1]).toMatch(/^v: [\d.]+\?$/);
 });
 
 test('format as Intl options: percent, compact and currency, in en-US without a locale, on every axis that takes numbers', () => {
@@ -21470,6 +21670,36 @@ test('an easy scatter sends the key of the dot it hits, in data out of x order, 
   hover(far, 30, 80);
   out(far);
   expect(got).toEqual([{ x: 3, key: 3 }, null, { x: 3, key: 3 }, null]);
+});
+
+test("a reach given to an easy chart's tooltip reaches the box alone: onHover and sync keep the chart's", () => {
+  const link = sync();
+  const got = heard(link);
+  const onHover = vi.fn();
+  const el = linkedScatterOf(link, { tooltip: { reach: Infinity }, onHover });
+  hover(el, 30, 80);
+  expect(tipRows(el)).toEqual(['y: 3, 5']);
+  expect(onHover.mock.lastCall?.[0]?.hit).toBeNull();
+  expect(got).toEqual([]);
+  hover(el, 30, 60);
+  expect(got).toEqual([{ x: 3, key: 3 }]);
+});
+
+test("a snap given to an easy line's tooltip reads the box there and is the row sync sends", () => {
+  const link = sync();
+  const got = heard(link);
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    data: THOUSANDS,
+    x: 'n',
+    y: 'a',
+    sync: link,
+    tooltip: { snap: () => 3000 },
+  });
+  hover(el, internalsOf(c).xPx(1000), 50);
+  expect(tipRows(el)).toEqual(['3,000', 'a: 3']);
+  expect(got).toEqual([{ x: 1000, key: 3000 }]);
 });
 
 test("a lineChart above a barChart of the same days: the bars show the tip and the lit bar of the line's day, the line its crosshair and tip at the day of the bar", () => {

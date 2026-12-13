@@ -173,6 +173,17 @@ const hosts = [
   <!-- @vue-expect-error not a column -->
   <LineChart :data="columns" x="w" />
   <LineChart :data="[1, null, 3]" tooltip />
+  <LineChart
+    :data="rows"
+    x="date"
+    y="api"
+    :tooltip="{ mode: 'x', title: { prefix: 'N: ' }, missing: null, reach: 10 }"
+  />
+  <!-- @vue-expect-error a line chart's tooltip reads by x -->
+  <LineChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest' }" />
+  <PieChart :data="rows" label="note" value="api" :tooltip="{ mode: 'nearest', missing: '' }" />
+  <!-- @vue-expect-error a pie's tooltip shows what is nearest -->
+  <PieChart :data="rows" label="note" value="api" :tooltip="{ title: { prefix: 'N: ' } }" />
   <!-- @vue-expect-error a number array has no fields to name -->
   <LineChart :data="[1, 2]" y="value" />
   <LineChart :data="pairs" zoom />

@@ -1625,7 +1625,9 @@ test('a line, a scatter and a candlestick chart on numbers in local time read no
     const charts = [
       lineChart(el, { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false }, table: true }),
     ];
-    charts.push(scatterChart(host(), { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false } }));
+    charts.push(
+      scatterChart(host(), { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false } }) as never,
+    );
     candlestickChart(host(), {
       ...SIZE,
       data: [1, 2].map(x => ({ x, open: 1, high: 2, low: 0, close: 1 })),

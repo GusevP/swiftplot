@@ -87,6 +87,22 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     // @ts-expect-error an accessor works on rows only
     <LineChart data={columns} x={() => 1} y="v" />,
     <LineChart data={[1, null, 3]} tooltip />,
+    <LineChart
+      data={rows}
+      x="date"
+      y="api"
+      tooltip={{ title: { prefix: 'N: ' }, value: y => `${y} u`, after: () => [], missing: null, reach: 10 }}
+    />,
+    // @ts-expect-error a line chart's tooltip reads by x
+    <LineChart data={rows} x="date" y="api" tooltip={{ text: () => '' }} />,
+    <BarChart
+      data={rows}
+      x="date"
+      y="api"
+      tooltip={{ mode: 'nearest', text: label => ({ rows: [{ label, value: '1' }] }) }}
+    />,
+    // @ts-expect-error a bar chart's tooltip shows what is nearest
+    <BarChart data={rows} x="date" y="api" tooltip={{ title: { prefix: 'N: ' } }} />,
     // @ts-expect-error a number array has no fields to name
     <LineChart data={new Float32Array()} y="value" />,
     <LineChart data={[] as [number, number][]} zoom />,

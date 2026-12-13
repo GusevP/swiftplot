@@ -3,6 +3,7 @@ import type { BrushOptions } from '../features/brush.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
+import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
 import type { Nested } from '../marks/tree.js';
@@ -187,6 +188,42 @@ export type SecondAxis = {
 /** One value per series: a list in order, repeated when shorter, or an object by series id, where an id no series has does nothing. */
 export type PerSeries<T> = readonly T[] | Readonly<Record<string, T>>;
 
+type TooltipBase = {
+  /**
+   * How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`,
+   * `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.
+   */
+  reach?: number;
+  /** The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out. Anything but a string or null throws. @default '–' */
+  missing?: string | null;
+};
+/** An easy chart's tooltip that reads every series at the pointer's x: what is given replaces the chart's own. */
+export type XTooltipProps = TooltipBase & {
+  /** Reads every series at the pointer's x, as the chart does without it. */
+  mode?: 'x';
+  /**
+   * The first line, for the x read: a function, given on a band axis the index of the column and its category, or
+   * `{ prefix }`, written before the title the chart writes.
+   */
+  title?: ((x: number, category?: string) => string) | { prefix: string };
+  /** A series' value as text, after its label, for its y on the axis it is drawn against, in place of the axis' `valueFormat`; `null` leaves its row out of the box and the live region. */
+  value?: (y: number, axis: 'y' | 'y2', label: string) => string | null;
+  /** The x to read the series at, from the one at the pointer, both in the marks' space; also the row `sync` sends. */
+  snap?: (x: number) => number;
+  /** Rows put under the series', such as a total, given x as the title is and every series read there, its row shown or left out. Anything but a list adds none. */
+  after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
+};
+/** An easy chart's tooltip that shows what is nearest the pointer: what is given replaces the chart's own. */
+export type NearestTooltipProps = TooltipBase & {
+  /** Shows what is nearest the pointer, as the chart does without it. */
+  mode?: 'nearest';
+  /**
+   * The text, from the label of what is hit, its x and y, and its row: a string, or a title and rows. The live region
+   * reads it; "View data" keeps the chart's own values.
+   */
+  text?: (label: string, x: number, y: number, row?: number) => string | TooltipText;
+};
+
 export type Base = {
   /** Bump after changing the data in place, so that it is converted again. */
   dataVersion?: number;
@@ -202,8 +239,8 @@ export type Base = {
    * A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme. @default 'auto'
    */
   theme?: 'auto' | 'light' | 'dark' | Theme;
-  /** The hover tooltip, with each value in the format of its axis, else two decimals at most. @default true */
-  tooltip?: boolean;
+  /** The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options. @default true */
+  tooltip?: boolean | NearestTooltipProps;
   /** Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text. @default true */
   a11y?: boolean;
   /** A "View data" button, hidden until it has focus, that shows the chart's values as a table. @default false */
@@ -287,6 +324,11 @@ export type Base = {
    * treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.
    */
   sync?: string | Link | { key: string | Link; view?: boolean };
+};
+/** The tooltip of the charts that read it by x. */
+type ByX = {
+  /** The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  tooltip?: boolean | XTooltipProps;
 };
 
 /** The props of a chart of a single mark, which takes no `focused`. */
@@ -437,7 +479,11 @@ export type ErrorBarsOn<F> = ErrorBars<F> & {
 };
 /** One field of numbers as `y` takes it, without a label. */
 type SeriesField<D> = NonNullable<Exclude<Props<D>['y'], readonly unknown[] | { label: string }>>;
-export type LineProps<D> = Props<D> &
+export type LineProps<D> = {
+  /** Row objects, an object of columns, numbers or pairs; missing, null or empty draws an empty frame. */
+  data?: D | null;
+} & Omit<Props<D>, 'tooltip'> &
+  ByX &
   Following &
   ScaledAxes &
   Overlays &
@@ -456,7 +502,11 @@ export type LineProps<D> = Props<D> &
     /** An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. */
     errorBars?: ErrorBars<SeriesField<D>>;
   };
-export type AreaProps<D> = Props<D> &
+export type AreaProps<D> = {
+  /** Row objects, an object of columns, numbers or pairs; missing, null or empty draws an empty frame. */
+  data?: D | null;
+} & Omit<Props<D>, 'tooltip'> &
+  ByX &
   Following &
   Overlays &
   Crosshair &
@@ -868,7 +918,8 @@ type ComboBase = Axes &
   Following &
   ScaledAxes &
   Overlays &
-  Base &
+  Omit<Base, 'tooltip'> &
+  ByX &
   Crosshair &
   Curve &
   Dashed &

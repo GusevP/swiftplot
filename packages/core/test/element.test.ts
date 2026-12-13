@@ -56,7 +56,7 @@ const errorsOf = (el: HTMLElement) => {
 };
 
 /** What the chart function draws for these props, at the element's size. */
-function reference(chart: typeof lineChart, props: Record<string, unknown>) {
+function reference(chart: Kind, props: Record<string, unknown>) {
   const div = document.body.appendChild(document.createElement('div'));
   div.style.cssText = 'width:400px;height:300px';
   const c = chart(div, props as never);
@@ -492,7 +492,7 @@ test('toBlob of the element resolves the PNG of the chart it shows, also after a
   const div = document.body.appendChild(document.createElement('div'));
   div.style.cssText = 'width:400px;height:300px';
   made.push(div);
-  const expected = async (chart: typeof lineChart) => {
+  const expected = async (chart: Kind) => {
     const c = chart(div, base as never);
     const all = await png(c);
     c.destroy();
@@ -1184,6 +1184,24 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
   expect(drawn(el)).not.toBe(rest);
   el.spec = line();
   expect(shown()).toEqual([true, true]);
+});
+
+test('the spec attribute takes the tooltip options JSON can say and refuses a function as text; the spec property takes functions', () => {
+  define({ line: lineChart });
+  const el = element();
+  const errors = errorsOf(el);
+  const rowsAt = () => {
+    sendUnder(el, 'pointermove', 150, 140);
+    return [...(tipBoxOf(el.shadowRoot!)?.children ?? [])].map(r => r.textContent);
+  };
+  const tooltip = { mode: 'x', title: { prefix: 'x = ' }, reach: Infinity, missing: null };
+  el.setAttribute('spec', JSON.stringify(line({ tooltip })));
+  expect(errors).toEqual([]);
+  expect(rowsAt()[0]).toMatch(/^x = [\d.]+$/);
+  el.setAttribute('spec', JSON.stringify(line({ tooltip: { value: 'y => y + " u"' } })));
+  expect(errors).toEqual(['lineChart: tooltip: value takes a function']);
+  el.spec = line({ tooltip: { ...tooltip, value: (y: number) => `${y} u` } });
+  expect(rowsAt().slice(1)).toEqual(expect.arrayContaining([expect.stringMatching(/ u$/)]));
 });
 
 test('the element eases the dim of a focus, as the chart function does', () => {
