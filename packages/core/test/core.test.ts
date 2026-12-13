@@ -28598,3 +28598,33 @@ test("onHover with mode 'x' reads a line and bars at one x, a row each", () => {
   hover(el, 50, 50);
   expect(onHover.mock.lastCall![0].rows).toEqual([row('B', 0.8), row('L', expect.closeTo(0.4))]);
 });
+
+test("a listener that zooms leaves the next onHover and onClick with mode 'x' the rows at the new x, with a tooltip or none", () => {
+  const zoom = () => {
+    let done = false;
+    let chart: ReturnType<typeof plot> | undefined;
+    return {
+      at: (c: ReturnType<typeof plot>) => (chart = c),
+      run: () => {
+        if (done) return;
+        done = true;
+        chart!.update({ x: { domain: [0, 20], label: '' } });
+      },
+    };
+  };
+  const zoomed = [row('L', null), row('M', expect.closeTo(0.6))];
+  for (const tip of [[], [tooltip(ROWS_TIP)]]) {
+    const z = zoom();
+    const next = vi.fn();
+    const { el, chart } = rowsPlot(...tip, onHoverOf(z.run, { mode: 'x' }), onHoverOf(next, { mode: 'x' }));
+    z.at(chart);
+    hover(el, 40, 50);
+    expect(next.mock.lastCall![0].rows).toEqual(zoomed);
+  }
+  const z = zoom();
+  const clicked = vi.fn();
+  const { el, chart } = rowsPlot(onClickOf(z.run, { mode: 'x' }), onClickOf(clicked, { mode: 'x' }));
+  z.at(chart);
+  click(el, 40, 50);
+  expect(clicked.mock.lastCall![1]).toEqual({ x: expect.closeTo(6), y: 0.5, rows: zoomed });
+});

@@ -92,11 +92,10 @@ const pointing = (chart: Internals): Pointing => {
     const hit = clicks.some(c => p.under.get(c)?.hit);
     root.style.cursor = at?.direct && hit ? 'pointer' : '';
   };
-  const hover = () => {
-    together(() => {
-      for (const h of p.hovers) if (!gone()) h.report();
-    });
+  const each = () => {
+    for (const h of p.hovers) if (!gone()) h.report();
   };
+  const hover = () => together(each);
   let told = false;
   const tell = (v: Values | null) => {
     if (!v && !told) return;
@@ -160,7 +159,7 @@ export const hovers =
   (chart: Internals) => {
     const p = pointing(chart);
     let key: readonly unknown[] = [];
-    let read: readonly unknown[] = [];
+    let read: readonly unknown[] | undefined;
     let mark: Mark | undefined;
     let row: number | undefined;
     let data: ReturnType<typeof keep> | undefined;
@@ -168,8 +167,8 @@ export const hovers =
     const unchanged = (k: Mark) =>
       k === mark || (sameData(copied(k.options, row), data?.data) && sameData(k.options, mark?.options));
     const forget = () => {
-      key = read = [];
-      mark = data = undefined;
+      key = [];
+      read = mark = data = undefined;
     };
     const said = ({ px, py, hit }: Under, synced: boolean): Hover => ({
       px,
@@ -241,11 +240,11 @@ export const hovers =
       // By content, so an app that redraws from the report is not told again.
       const seen =
         next?.rows === undefined
-          ? []
+          ? undefined
           : next.rows
             ? next.rows.flatMap(r => [r.label, r.y, r.axis, r.visible])
             : [null];
-      const still = same(read, seen);
+      const still = seen === read || (!!seen && !!read && same(read, seen));
       if (!own && next && key[0] === next.px) {
         // A linked hover gives no y and no hit: at the x last reported it is the same place while a pointer left there
         // would report the same.

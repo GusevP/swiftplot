@@ -117,22 +117,26 @@ function placing(chart: Internals, px: number, py: number | undefined, key: Keye
 }
 
 const plain: ByX = { text: { mode: 'x', title: () => '', value: y => String(y) }, from: {} };
-/** The placements made while reports are read together, which each report at the same place shares. */
-let pool: Placement[] | undefined;
+/**
+ * The placements made while reports are read together, which each report at the same place shares; null until one is
+ * made. Reports read inside them mean the chart reported again, so the placements made before are dropped.
+ */
+let pool: Placement[] | null | undefined;
 export const together = (f: () => void) => {
   const was = pool;
-  pool = [];
+  pool = null;
   try {
     f();
   } finally {
-    pool = was;
+    pool = was === undefined ? undefined : null;
   }
 };
 
 /**
  * The series a tooltip in mode 'x' lists where a report is, as `after` is given them, or null outside the plot: read
- * with `by`, else the chart's tooltip, else at the pointer's own x. The placement just shown is reused where it is the
- * same, and the box's list with it, unless `fresh`; each report gets its own copy.
+ * with `by`, else the chart's tooltip, else at the pointer's own x. A placement is reused only while the chart has not
+ * reported since it was made: the one just shown, and the box's list with it, unless `fresh`, or one made earlier in
+ * the same reports. Each report gets its own copy.
  */
 export function seriesAt(
   chart: Internals,
@@ -152,7 +156,7 @@ export function seriesAt(
   let here = fits(last) ? last! : pool?.find(fits);
   if (!here) {
     here = placing(chart, px, py, key, source);
-    pool?.push(here);
+    if (pool !== undefined) (pool ??= []).push(here);
   }
   const along = here.along(from);
   if (!along) return null;
