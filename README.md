@@ -106,7 +106,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | line-chart                     | `lineChart` from `swiftplot/charts`                                      |  74.4 |
 | all-charts                     | every chart of `swiftplot/charts`                                        |  96.3 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  76.4 |
-| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  34.8 |
+| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  34.9 |
 | react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  38.7 |
 | vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  77.1 |
 | vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  35.4 |

@@ -119,7 +119,8 @@ export const grouping = (t: TooltipOptions): Grouped => {
   const { missing, after } = t as { missing?: unknown; after?: unknown };
   if (missing != null && typeof missing !== 'string')
     throw new TypeError('tooltip: missing takes a string or null');
-  if (after != null && typeof after !== 'function') throw new TypeError('tooltip: after takes a function');
+  if (after !== undefined && typeof after !== 'function')
+    throw new TypeError('tooltip: after takes a function');
   return {
     ...(t.mode === 'x'
       ? {

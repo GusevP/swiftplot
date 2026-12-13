@@ -27792,14 +27792,18 @@ test('tooltip(), a11y(), table(), mount() and its update() throw on a missing no
   expect(() => a11y({ ...base, missing: {} as never })).toThrow(missing);
   expect(() => table({ ...base, after: 'sum' as never })).toThrow(after);
   expect(() => tooltip({ ...base, after: [] as never })).toThrow(after);
+  expect(() => tooltip({ ...base, after: null as never })).toThrow(after);
   for (const ok of ['', null, undefined])
     expect(() => tooltip({ ...base, missing: ok, after: undefined })).not.toThrow();
   const marks = [line({ x: [0, 10], y: [0.2, 0.4], color: BLUE, label: 'l' })];
   expect(() => mount(host(), { ...frame, marks, tooltip: { ...base, after: 1 as never } })).toThrow(after);
+  expect(() => mount(host(), { ...frame, marks, table: { ...base, after: null as never } })).toThrow(after);
   const chart = mount(host(), { ...frame, marks, tooltip: base });
   expect(() => chart.update({ ...frame, marks, tooltip: { ...base, missing: 0 as never } })).toThrow(missing);
   expect(() => chart.update({ ...frame, marks, table: { ...base, after: {} as never } })).toThrow(after);
   expect(() => chart.update({ ...frame, marks, a11y: { ...base, missing: 1 as never } })).toThrow(missing);
+  expect(() => chart.update({ ...frame, marks, tooltip: { ...base, after: null as never } })).toThrow(after);
+  expect(() => chart.update({ ...frame, marks, table: { ...base, missing: null } })).not.toThrow();
 });
 
 test("mount()'s tooltip and table take a value of null, missing and after, and the next ones after update()", async () => {
@@ -27816,20 +27820,34 @@ test("mount()'s tooltip and table take a value of null, missing and after, and t
     marks: [
       line({ x: [0, 10], y: [0, 0], color: RED, label: 'a' }),
       line({ x: [6, 10], y: [0.5, 0.5], color: BLUE, label: 'b' }),
+      line({ x: [0, 6, 10], y: [0.3, NaN, 0.3], color: GREEN, label: 'c' }),
     ],
   };
   const chart = mount(el, { ...options, tooltip: t('n/a', '1'), table: t('n/a', '1') });
   hover(el, 50, 50);
-  expect(tipLines(el)).toEqual(['x=5', 'b: n/a', 'sum: 1']);
+  expect(tipLines(el)).toEqual(['x=5', 'b: n/a', 'c: n/a', 'sum: 1']);
+  const body = async () => {
+    viewData(el).focus();
+    await userEvent.keyboard('{Enter}');
+    const rows = dataOf(el)!.body;
+    await userEvent.keyboard('{Escape}');
+    return rows;
+  };
+  expect(await body()).toEqual([
+    ['x=0', '0', '', '0.3'],
+    ['x=6', '', '0.5', ''],
+    ['x=10', '0', '0.5', '0.3'],
+  ]);
   chart.update({ ...options, tooltip: t(null, '2'), table: t(null, '2') });
   hover(el, 40, 50);
   expect(tipLines(el)).toEqual(['x=4', 'sum: 2']);
-  viewData(el).focus();
-  await userEvent.keyboard('{Enter}');
-  expect(dataOf(el)!.body).toEqual([
-    ['x=0', '0', ''],
-    ['x=6', '', '0.5'],
-    ['x=10', '0', '0.5'],
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0', 'c: 0.3', 'sum: 2']);
+  expect(await body()).toEqual([
+    ['x=0', '0', '', '0.3'],
+    ['x=6', '', '0.5', ''],
+    ['x=10', '0', '0.5', '0.3'],
   ]);
 });
 
