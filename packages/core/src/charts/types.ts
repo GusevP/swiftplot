@@ -521,7 +521,17 @@ export type AreaProps<D> = {
 type GroupField<D> =
   | Exclude<NonNullable<Props<D>['series']>, (...args: never[]) => unknown>
   | Readonly<Record<string, string>>;
-export type BarProps<D> = Props<D> &
+/** The tooltip of upright bars, which read their column by x unless asked for the bar nearest. */
+type BarTip = {
+  /**
+   * The hover tooltip, a title and a row per series for the column at the pointer, the bar the pointer is inside in
+   * bold, or its options; `mode: 'nearest'`, or a `text` given without a mode, shows the bar nearest the pointer instead.
+   * With `horizontal` only what is nearest: `mode: 'x'`, `title`, `value`, `snap` and `after` throw there. @default true
+   */
+  tooltip?: boolean | XTooltipProps | NearestTooltipProps;
+};
+export type BarProps<D> = Omit<Props<D>, 'tooltip'> &
+  BarTip &
   Overlays &
   HoverColor &
   MaxBarWidth & {

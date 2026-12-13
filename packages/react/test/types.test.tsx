@@ -101,8 +101,9 @@ test('types: JSX checks field names against the data as the stage 1 functions do
       y="api"
       tooltip={{ mode: 'nearest', text: label => ({ rows: [{ label, value: '1' }] }) }}
     />,
-    // @ts-expect-error a bar chart's tooltip shows what is nearest
-    <BarChart data={rows} x="date" y="api" tooltip={{ title: { prefix: 'N: ' } }} />,
+    <BarChart data={rows} x="date" y="api" tooltip={{ title: { prefix: 'N: ' }, after: () => [] }} />,
+    // @ts-expect-error a bar chart's nearest tooltip has no title
+    <BarChart data={rows} x="date" y="api" tooltip={{ mode: 'nearest', title: { prefix: 'N: ' } }} />,
     // @ts-expect-error a number array has no fields to name
     <LineChart data={new Float32Array()} y="value" />,
     <LineChart data={[] as [number, number][]} zoom />,

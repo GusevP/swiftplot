@@ -4903,39 +4903,6 @@
             }
           ]
         },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "reach": {
-                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
-                  "type": "number"
-                },
-                "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out. Anything but a string or null throws.",
-                  "anyOf": [
-                    {
-                      "type": "null"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "mode": {
-                  "description": "Shows what is nearest the pointer, as the chart does without it.",
-                  "const": "nearest"
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
-        },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
@@ -5109,6 +5076,75 @@
                 }
               },
               "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "tooltip": {
+          "description": "The hover tooltip, a title and a row per series for the column at the pointer, the bar the pointer is inside in bold, or its options; `mode: 'nearest'`, or a `text` given without a mode, shows the bar nearest the pointer instead. With `horizontal` only what is nearest: `mode: 'x'`, `title`, `value`, `snap` and `after` throw there.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "const": "x"
+                },
+                "title": {
+                  "description": "The first line, for the x read: a function, given on a band axis the index of the column and its category, or `{ prefix }`, written before the title the chart writes.",
+                  "type": "object",
+                  "properties": {
+                    "prefix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["prefix"],
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
               "additionalProperties": false
             }
           ]

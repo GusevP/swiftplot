@@ -182,6 +182,10 @@ const hosts = [
   <!-- @vue-expect-error a line chart's tooltip reads by x -->
   <LineChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest' }" />
   <PieChart :data="rows" label="note" value="api" :tooltip="{ mode: 'nearest', missing: '' }" />
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'x', title: { prefix: 'N: ' } }" />
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest', reach: 5 }" />
+  <!-- @vue-expect-error a bar chart's nearest tooltip has no title -->
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest', title: { prefix: 'N: ' } }" />
   <!-- @vue-expect-error a pie's tooltip shows what is nearest -->
   <PieChart :data="rows" label="note" value="api" :tooltip="{ title: { prefix: 'N: ' } }" />
   <!-- @vue-expect-error a number array has no fields to name -->

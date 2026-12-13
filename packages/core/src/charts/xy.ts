@@ -1,5 +1,6 @@
 import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
+import { categoryAt } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar, byX } from '../marks/bar.js';
@@ -544,6 +545,15 @@ export function xy(
     const lined = kind === 'line' || kind === 'combo';
     if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
     const lying = kind === 'bar' && !!p.horizontal;
+    const asked = p.tooltip;
+    const tip = typeof asked === 'object' && asked !== null && !Array.isArray(asked) ? asked : undefined;
+    // Upright bars read their column, unless the app asks for the bar nearest, by mode or by a text of its own.
+    const column =
+      kind === 'bar' &&
+      !lying &&
+      (tip?.mode === undefined
+        ? (tip as { text?: unknown } | undefined)?.text === undefined
+        : tip.mode !== 'nearest');
     if (kind === 'bar' && !lying && p.yAxis?.reverse)
       throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
     const across = lying ? 'yAxis' : 'xAxis';
@@ -1049,6 +1059,8 @@ export function xy(
       title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
       snap: v => (snapped || synced?.() ? (text.rowKey(v) ?? v) : v),
       rowKey: v => {
+        // A band's boundary is the category on its right, as its title and its bars read it.
+        if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
         const xs = snapped ?? (rowXs ??= union(ys));
         return xs[nearest(xs, v)];
       },
@@ -1132,6 +1144,7 @@ export function xy(
     const shown = featuresOf(p, ys.length);
     const features = {
       ...shown,
+      ...(column && { crosshair: false, columns: true }),
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
@@ -1178,7 +1191,7 @@ export function xy(
           cells: dotCells,
           key: x => (ref.current!.alongX ? undefined : x),
         }
-      : kind === 'bar'
+      : kind === 'bar' && !column
         ? {
             mode: 'nearest',
             text: (label, _x, v, row, id) => {
@@ -1197,9 +1210,10 @@ export function xy(
             note: v => void (shownX = v),
             plain,
             value: (v, axis, _label, id, at, paired) => {
-              const { added, row } = ref.current!;
-              const shown = plain(v, axis);
-              return added ? shown + added(id, at ?? row(id, shownX), paired) : shown;
+              const { added, row, ends } = ref.current!;
+              const of = () => at ?? row(id, shownX);
+              const shown = plain(v, axis) + (column ? ends(id, of()) : '');
+              return added ? shown + added(id, of(), paired) : shown;
             },
           };
     return {

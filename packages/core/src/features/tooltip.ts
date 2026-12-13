@@ -112,8 +112,19 @@ export type Grouped =
       lying?: () => boolean;
     });
 
-/** A line of the box: a title or a text across both columns, else a label and its value in a column each. */
-type Row = { label?: string; value?: string; text?: string; color?: string; bold?: boolean; title?: string };
+/**
+ * A line of the box: a title or a text across both columns, else a label and its value in a column each; `twin` keeps
+ * room for the row in bold.
+ */
+type Row = {
+  label?: string;
+  value?: string;
+  text?: string;
+  color?: string;
+  bold?: boolean;
+  title?: string;
+  twin?: boolean;
+};
 
 /** The reach of an app's tooltip options, once `reach`, `missing` and `after` are checked; `name` heads a throw. */
 export const reachOfTip = (name: string, t: { reach?: unknown; missing?: unknown; after?: unknown }) => {
@@ -180,32 +191,50 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
       const { border } = chart.theme();
+      // A twin shares its row's cells, so every cell of the box is placed where a twin is.
+      const placed = rows.some(r => r.twin);
+      const swatched = (e: HTMLElement, color: string | undefined) => {
+        if (!color) return;
+        // A flex row, as the line may break after an inline swatch and leave it alone above the text.
+        e.style.cssText = 'display:flex;align-items:baseline';
+        const swatch = e.appendChild(doc.createElement('span'));
+        swatch.setAttribute('aria-hidden', 'true');
+        swatch.style.cssText =
+          'flex:none;width:0.6em;height:0.6em;margin-right:0.4em;border-radius:1px;outline:1px solid;outline-offset:-1px;forced-color-adjust:none';
+        swatch.style.backgroundColor = chart.color(color);
+        swatch.style.outlineColor = border;
+      };
       tip.replaceChildren(
-        ...rows.map(r => {
+        ...rows.map((r, n) => {
           const e = doc.createElement('div');
-          const paired = r.label !== undefined;
-          const first = paired ? e.appendChild(doc.createElement('div')) : e;
-          if (r.color) {
-            // A flex row, as the line may break after an inline swatch and leave it alone above the text.
-            first.style.cssText = 'display:flex;align-items:baseline';
-            const swatch = first.appendChild(doc.createElement('span'));
-            swatch.setAttribute('aria-hidden', 'true');
-            swatch.style.cssText =
-              'flex:none;width:0.6em;height:0.6em;margin-right:0.4em;border-radius:1px;outline:1px solid;outline-offset:-1px;forced-color-adjust:none';
-            swatch.style.backgroundColor = chart.color(r.color);
-            swatch.style.outlineColor = border;
-          }
-          if (paired) {
+          const at = (c: HTMLElement, column: string) => {
+            if (placed) Object.assign(c.style, { gridRow: String(n + 1), gridColumn: column });
+            return c;
+          };
+          if (r.label !== undefined) {
             e.style.display = 'contents';
-            first.append(String(r.label));
-            const value = e.appendChild(doc.createElement('div'));
-            // break-word, unlike the box's anywhere, keeps a number whole while a long label wraps.
-            value.style.cssText =
-              'text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word';
-            value.append(String(r.value ?? ''));
+            const cells = () => {
+              const first = doc.createElement('div');
+              swatched(first, r.color);
+              first.append(String(r.label));
+              const value = doc.createElement('div');
+              // break-word, unlike the box's anywhere, keeps a number whole while a long label wraps.
+              value.style.cssText =
+                'text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word';
+              value.append(String(r.value ?? ''));
+              return [at(first, '1'), at(value, '2')];
+            };
+            e.append(...cells());
+            if (r.twin)
+              for (const c of cells()) {
+                c.setAttribute('aria-hidden', 'true');
+                Object.assign(c.style, { visibility: 'hidden', fontWeight: 'bold' });
+                e.append(c);
+              }
           } else {
+            swatched(e, r.color);
             e.style.gridColumn = '1 / -1';
-            e.append(String(r.title ?? r.text ?? ''));
+            at(e, '1 / -1').append(String(r.title ?? r.text ?? ''));
           }
           if (r.bold || r.title !== undefined) e.style.fontWeight = 'bold';
           return e;
@@ -244,9 +273,18 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             mode: 'x',
             from,
             reach: () => reachOf(chart, t.reach),
-            show({ px, x, key, samples }) {
+            // The bar under the pointer, whose row is bold, is picked before any reader moves the focus.
+            hits: ({ samples }) => [...samples.keys()].some(k => !!k.rows?.holding),
+            show({ px, x, key, samples, hit }) {
               const { title, rows } = atX(chart, t, x, samples, key ?? undefined);
-              show(px, chart.margin().top, [{ title }, ...rows]);
+              const h = hit();
+              const on = h?.mark.rows?.holding ? h : undefined;
+              show(px, chart.margin().top, [
+                { title },
+                ...rows.map(({ mark, row, ...r }) =>
+                  mark ? { ...r, twin: true, bold: mark === on?.mark && row === on.row } : r,
+                ),
+              ]);
             },
             hide: conceal,
           },

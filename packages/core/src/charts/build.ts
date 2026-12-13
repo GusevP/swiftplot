@@ -5,7 +5,7 @@ import { animate } from '../features/animate.js';
 import { crosshair } from '../features/crosshair.js';
 import { focusing } from '../features/focusing.js';
 import { follow } from '../features/follow.js';
-import { hoverFocus } from '../features/hoverFocus.js';
+import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
 import { linked, type LinkedOptions } from '../features/linked.js';
@@ -128,12 +128,12 @@ const listedIn = (feature: Feature, order?: () => readonly string[] | undefined)
 
 /** The features that show what the pointer is over, all reading one text; `box` is that text with the box's own reach. */
 export const hovers = (
-  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'>,
+  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'> & { columns?: boolean },
   tip: Grouped,
   box = tip,
 ): Feature[] =>
   [
-    f.focus && hoverFocus(tip),
+    f.focus && (f.columns ? columnFocus(tip) : hoverFocus(tip)),
     f.tooltip && grouped(box, tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
     f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
@@ -250,7 +250,7 @@ const withTip =
   };
 
 export const install = (
-  f: ReturnType<typeof featuresOf>,
+  f: ReturnType<typeof featuresOf> & { columns?: boolean },
   own: Grouped,
   order?: () => readonly string[] | undefined,
 ): Feature[] => {

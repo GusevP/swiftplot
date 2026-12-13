@@ -2509,25 +2509,28 @@ test('barChart tooltip names the category, the series under the pointer and its 
     yAxis: { domain: [0, 4] },
   });
   hover(one, 50, 90);
-  expect(tipRows(one)).toEqual(['b · value: 2']);
+  expect(tipRows(one)).toEqual(['b', 'value: 2']);
 
   const data = [
     { name: 'a', p: 1, q: 3 },
     { name: 'b', p: 2, q: 1 },
   ];
   const props = { data, ...BOX, legend: false, yAxis: { domain: [0, 4] as [number, number] } };
-  const side = host();
-  barChart(side, props);
-  hover(side, 15, 95);
-  expect(tipRows(side)).toEqual(['a · p: 1']);
-  hover(side, 35, 95);
-  expect(tipRows(side)).toEqual(['a · q: 3']);
-  const stacked = host();
-  barChart(stacked, { ...props, stack: true });
-  hover(stacked, 25, 50);
-  expect(tipRows(stacked)).toEqual(['a · q: 3']);
-  hover(stacked, 25, 90);
-  expect(tipRows(stacked)).toEqual(['a · p: 1']);
+  for (const tooltip of [true, { mode: 'nearest' as const }]) {
+    const near = tooltip !== true;
+    const side = host();
+    barChart(side, { ...props, tooltip });
+    hover(side, 15, 95);
+    expect(tipRows(side)).toEqual(near ? ['a · p: 1'] : ['a', 'p: 1', 'q: 3']);
+    hover(side, 35, 95);
+    expect(tipRows(side)).toEqual(near ? ['a · q: 3'] : ['a', 'p: 1', 'q: 3']);
+    const stacked = host();
+    barChart(stacked, { ...props, stack: true, tooltip });
+    hover(stacked, 25, 50);
+    expect(tipRows(stacked)).toEqual(near ? ['a · q: 3'] : ['a', 'p: 1', 'q: 3']);
+    hover(stacked, 25, 90);
+    expect(tipRows(stacked)).toEqual(near ? ['a · p: 1'] : ['a', 'p: 1', 'q: 3']);
+  }
 });
 
 test('barChart draws two y side by side within each category, and stack: true stacks them', () => {
@@ -2589,9 +2592,9 @@ test('barChart group stands the stacks of its groups side by side, by series id 
   ]).toEqual([0.25, 0.5, 0.75, 0.25]);
   expect([tallShare(el, 30, GREEN), tallShare(el, 70, BLUE), tallShare(el, 5, RED)]).toEqual([0, 0, 0]);
   hover(el, 30, 50);
-  expect(tipRows(el)).toEqual(['a · q: 2']);
+  expect(tipRows(el)).toEqual(['a', 'p: 1', 'q: 2', 'r: 3', 's: 1']);
   hover(el, 70, 10);
-  expect(tipRows(el)).toEqual(['a · s: 1']);
+  expect(tipRows(el)).toEqual(['a', 'p: 1', 'q: 2', 'r: 3', 's: 1']);
 
   expect(stacksOf(barChart.spec({ ...wide, group: { p: 'one', r: 'one', constructor: 'two' } }))).toEqual([
     ['p', 'group:one', 'dodge'],
@@ -3597,7 +3600,8 @@ test('errorBars on dodged bars answer with the tooltip and colour of their bar, 
   });
   hover(el, 30, 60);
   const [text, color] = [tipRows(el), tipColors(el)];
-  expect(text).toEqual(['one · a: 7 (5 – 8)']);
+  expect(text).toEqual(['one', 'a: 7 (5 – 8)', 'b: 4 (2 – 6)']);
+  expect(color).toEqual([undefined, 'rgb(255, 0, 0)', 'rgb(0, 0, 255)']);
   hover(el, 30, 25);
   expect([tipRows(el), tipColors(el)]).toEqual([text, color]);
   expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 7, mark: { type: 'errorBars' } });
@@ -3621,11 +3625,12 @@ test("a bar coloured by color keeps its row's colour in the tooltip over its cap
     onHover,
   });
   hover(el, 77, 10);
-  expect(tipColors(el)).toEqual(['rgb(0, 255, 0)']);
+  expect(tipColors(el)).toEqual([undefined, 'rgb(0, 255, 0)']);
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'errorBars' } });
   hover(el, 25, 60);
   expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 4, mark: { type: 'errorBars' } });
-  expect(tipRows(el)).toEqual(['a · v: –']);
+  // A column with no bar has no row; the bar nearest still names the error bar's row.
+  expect(tipRows(el)).toEqual(['a']);
 });
 
 test('on a log y, an error bar with no value answers at the middle of its ends as written', () => {
@@ -3851,7 +3856,8 @@ test('error bar ends: a scatter writes them after the value it observes, in the 
 
 test('error bar ends: bars alone, dodged and horizontal write them after the value, in the value axis format', () => {
   const one = [{ c: 'a', v: 5, lo: 2, hi: 8.5 }];
-  const written = `a · v: ${usd(5)} (${usd(2)} – ${usd(8.5)})`;
+  const value = `v: ${usd(5)} (${usd(2)} – ${usd(8.5)})`;
+  const written = `a · ${value}`;
   const upright = host();
   barChart(upright, {
     data: one,
@@ -3862,9 +3868,9 @@ test('error bar ends: bars alone, dodged and horizontal write them after the val
     yAxis: { domain: [0, 10], format: USD },
   });
   hover(upright, 50, 80);
-  expect(tipRows(upright)).toEqual([written]);
+  expect(tipRows(upright)).toEqual(['a', value]);
   hover(upright, 50, 16);
-  expect(tipRows(upright)).toEqual([written]);
+  expect(tipRows(upright)).toEqual(['a', value]);
   const lying = host();
   barChart(lying, {
     data: one,
@@ -3894,9 +3900,9 @@ test('error bar ends: bars alone, dodged and horizontal write them after the val
     legend: false,
   });
   hover(dodged, 30, 60);
-  expect(tipRows(dodged)).toEqual(['one · a: 7 (5 – 8)']);
+  expect(tipRows(dodged)).toEqual(['one', 'a: 7 (5 – 8)', 'b: 4 (2 – 6)']);
   hover(dodged, 70, 80);
-  expect(tipRows(dodged)).toEqual(['one · b: 4 (2 – 6)']);
+  expect(tipRows(dodged)).toEqual(['one', 'a: 7 (5 – 8)', 'b: 4 (2 – 6)']);
 });
 
 const SPANS2 = [
@@ -3944,7 +3950,7 @@ test('error bar ends: the live region and the table cell of two series read them
         ['q', '2 (1 – 3)', ''],
       ],
     });
-    expect(bars.said).toEqual(['p · a: 5 (4 – 6)']);
+    expect(bars.said).toEqual(horizontal ? ['p · a: 5 (4 – 6)'] : ['p', 'a: 5 (4 – 6)', 'b: 5 (3 – 7)']);
   }
 });
 
@@ -4371,9 +4377,9 @@ test('the tooltip gives each value in the format of its axis and follows a new y
   const data = [{ name: 'a', p: 2, q: 30 }];
   barChart(bars, { data, y: 'p', y2: 'q', ...BOX, legend: false, ...formats });
   hover(bars, 30, 90);
-  expect(tipRows(bars)).toEqual(['a · p: 2 h']);
+  expect(tipRows(bars)).toEqual(['a', 'p: 2 h', 'q: 30 mm']);
   hover(bars, 70, 90);
-  expect(tipRows(bars)).toEqual(['a · q: 30 mm']);
+  expect(tipRows(bars)).toEqual(['a', 'p: 2 h', 'q: 30 mm']);
 
   const points = host();
   scatterChart(points, {
@@ -6914,7 +6920,7 @@ test("a cumulative tooltip gives the running total first and the row's own value
     yAxis: { domain: [0, 6] },
   });
   hover(bars, 50, 90);
-  expect(tipRows(bars)).toEqual(['b · value: 3 (+2)']);
+  expect(tipRows(bars)).toEqual(['b', 'value: 3 (+2)']);
   const plain = host();
   lineChart(plain, { data: days(3, i => ({ v: values[i]! })), ...BOX });
   hover(plain, 50, 50);
@@ -9612,8 +9618,8 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['1_0001_4001_8002_20005001_0001_5002_0002_500ab', '1_005,23 / a: 1_240,03 / b: 2_340,22'],
   ],
   barChart: [
-    ['1000.252000.505001000150020002500ab', '1000.25 · b: 2,345.75'],
-    ['1000.252000.505001_0001_5002_0002_500ab', '1000.25 · b: 2_345,75'],
+    ['1000.252000.505001000150020002500ab', '1000.25 / a: 1,234.5 / b: 2,345.75'],
+    ['1000.252000.505001_0001_5002_0002_500ab', '1000.25 / a: 1_234,5 / b: 2_345,75'],
   ],
   scatterChart: [
     ['10001400180022001200140016001800200022002400', 'a: 2,000.5, 2,345.75'],
@@ -10828,7 +10834,7 @@ test('valueFormat leaves bar value labels to format, and writes upright error ba
   });
   expect(barTexts(el).map(l => l.text)).toEqual(['5 t']);
   const [, tip] = textsOf(el);
-  expect(tip).toBe('a · v: 5 u (2 u – 8 u)');
+  expect(tip).toBe('a / v: 5 u (2 u – 8 u)');
 });
 
 test('valueFormat writes the tooltips of a histogram, a box plot and a candlestick', () => {
@@ -10948,7 +10954,7 @@ test('valueFormat as options throws on dates and categories at build and at upda
     y: 'v',
     xAxis: { valueFormat: v => `#${v}` },
   });
-  expect(textsOf(el)[1]).toBe('a · v: 1');
+  expect(textsOf(el)[1]).toBe('a / v: 1');
   const line = host();
   const l = (lineChart as unknown as Loose)(line, { ...BOX, data: SHARES, x: 'n', y: 'v', xAxis: options });
   expect(() => l.update({ data: dated, x: 'date' })).toThrow(
@@ -11102,8 +11108,28 @@ test('each kind takes the tooltip modes of its text and throws on the others, at
       'tooltip: text does not apply, as the tooltip reads by x',
     );
   }
+  const bars = (tooltip: object) => () => barChart.spec({ data: rows, x: 't', y: 'v', tooltip } as never);
+  for (const taken of [
+    {},
+    { mode: 'x' },
+    { title: { prefix: 'N: ' }, value: String, snap: Number, after: () => [], missing: null },
+    { mode: 'nearest' },
+    { text: String },
+    { mode: 'nearest', text: String, reach: 5, missing: null },
+  ])
+    expect(bars(taken)).not.toThrow();
+  expect(bars({ mode: 'x', text: String })).toThrow(
+    'barChart: tooltip: text does not apply, as the tooltip reads by x',
+  );
+  for (const k of ['title', 'value', 'snap', 'after']) {
+    expect(bars({ mode: 'nearest', [k]: String })).toThrow(
+      `barChart: tooltip: ${k} does not apply, as the tooltip shows what is nearest`,
+    );
+    expect(bars({ text: String, [k]: String })).toThrow(
+      `barChart: tooltip: ${k} does not apply, as the tooltip shows what is nearest`,
+    );
+  }
   const nearest = [
-    [barChart, { x: 't', y: 'v' }],
     [barChart, { x: 't', y: 'v', horizontal: true }],
     [scatterChart, { x: 'v', y: 'v' }],
     [pieChart, { label: 't', value: 'v' }],
@@ -11777,8 +11803,8 @@ test('a labelled series reads its own values: running totals, a log axis and y2 
     hover(el, 70, 90);
     return tipRows(el);
   };
-  expect(second('q')).toEqual(['a · q: 30 mm']);
-  expect(second({ field: 'q', label: 'Rain' })).toEqual(['a · Rain: 30 mm']);
+  expect(second('q')).toEqual(['a', 'p: 2 h', 'q: 30 mm']);
+  expect(second({ field: 'q', label: 'Rain' })).toEqual(['a', 'p: 2 h', 'Rain: 30 mm']);
 });
 
 test('two fields labelled alike stay two series, each with its own running total', () => {
@@ -12051,7 +12077,7 @@ test('a slice gives its name, value and share as cells, and a heatmap cell its c
 
 const NEAREST_BUILDS: [string, Build<never>, object][] = [
   ['scatterChart', xy('scatterChart', 'scatter') as Build<never>, { data: ramp(3) }],
-  ['barChart', xy('barChart', 'bar') as Build<never>, { data: ramp(3) }],
+  ['barChart', xy('barChart', 'bar') as Build<never>, { data: ramp(3), tooltip: { mode: 'nearest' } }],
   ['pieChart', pieBuild as Build<never>, { data: visits(), value: 'visits' }],
   ['funnelChart', funnelBuild as Build<never>, { data: visits(), value: 'visits' }],
   ['radialBarChart', radialBarBuild as Build<never>, { data: visits(), value: 'visits' }],
@@ -15494,8 +15520,8 @@ test('an axis with no title still heads the tooltip and the table with its name'
   expect(tipWith(at => scatterChart(at, dots))).toBe('y: 10, 100');
   expect(tipWith(at => scatterChart(at, { ...dots, ...off }))).toBe('y: 10, 100');
   const columns = { ...A11Y_BOX, data: TWO, x: 'c' as const, y: 'v' as const };
-  expect(tipWith(at => barChart(at, columns))).toBe('b · v: 100');
-  expect(tipWith(at => barChart(at, { ...columns, ...off }))).toBe('b · v: 100');
+  expect(tipWith(at => barChart(at, columns))).toBe('a / v: 20');
+  expect(tipWith(at => barChart(at, { ...columns, ...off }))).toBe('a / v: 20');
 });
 
 test("update() moves an axis' title and its room from a label to false, to none and back", () => {
@@ -18534,7 +18560,9 @@ test("barChart color with series lays each row's colour with its value when cate
     if (horizontal) hover(el, 50, 35);
     else hover(el, 35, 50);
     expect(lastHit(onHover)).toMatchObject({ mark: { type: 'errorBars' } });
-    expect(tipColors(el)).toEqual(['rgb(255, 255, 0)']);
+    expect(tipColors(el)).toEqual(
+      horizontal ? ['rgb(255, 255, 0)'] : [undefined, 'rgb(255, 0, 0)', 'rgb(255, 255, 0)'],
+    );
   }
 });
 
@@ -18542,9 +18570,9 @@ test("the tooltip over a coloured bar of a series writes its swatch in the bar's
   const el = host();
   barChart(el, { ...BARE, data: INKED, x: 'c', y: 'v', series: 's', color: 'ink', colors: PALETTE });
   hover(el, 35, 50);
-  expect(tipColors(el)).toEqual(['rgb(0, 255, 0)']);
+  expect(tipColors(el)).toEqual([undefined, 'rgb(255, 0, 0)', 'rgb(0, 255, 0)']);
   hover(el, 65, 50);
-  expect(tipColors(el)).toEqual(['rgb(255, 0, 255)']);
+  expect(tipColors(el)).toEqual([undefined, 'rgb(255, 0, 255)', 'rgb(255, 255, 0)']);
   const rows = INKED.map(r => ({ ...r, low: 1, high: 3 }));
   const spec = (p: object) => () =>
     barChart.spec({
@@ -20459,6 +20487,8 @@ test.each([false, true])(
     expect(lastHit(onHover)).toMatchObject({ row: 0, mark: { type: 'errorBars' } });
     hover(el, horizontal ? 75 : 30, horizontal ? 30 : 25);
     expect(lastHit(onHover)).toBeNull();
+    // Upright, the pointer in the column lights its bar.
+    out(el);
     c.update(horizontal ? { height: 200 } : { width: 200 });
     stands(100, 200);
     c.update({
@@ -21469,14 +21499,18 @@ test('barChart hoverColor lights the bar under the pointer with series, a stack 
   expect(pixel(lying, 50, 75)).toEqual(LIT);
 });
 
-test("comboChart lights the bar whose column the pointer is in with its hoverColor; barChart's bars answer only within the reach", () => {
+test("comboChart and barChart light the bar whose column the pointer is in with its hoverColor; with mode 'nearest' barChart's bars answer only within the reach", () => {
   const combo = host();
   hoverCombo(combo, { ...HOVER, bars: 'w', lines: 'l' });
   hover(combo, 25, 2);
   expect(pixel(combo, 25, 50)).toEqual(LIT);
   expect(pixel(combo, 75, 50)).toEqual(solid(BLUE));
+  const column = host();
+  hoverBar(column, { ...HOVER, y: 'w' });
+  hover(column, 25, 2);
+  expect(pixel(column, 25, 50)).toEqual(LIT);
   const bars = host();
-  hoverBar(bars, { ...HOVER, y: 'w' });
+  hoverBar(bars, { ...HOVER, y: 'w', tooltip: { mode: 'nearest' } });
   hover(bars, 25, 2);
   expect(pixel(bars, 25, 50)).toEqual(solid(RED));
   hover(bars, 25, 10);
@@ -21755,7 +21789,7 @@ test("a lineChart above a barChart of the same days: the bars show the tip and t
   const a = linkedLineOf(link, FOUR);
   const b = linkedBarsOf(link, FOUR);
   hover(a.el, 36, 50);
-  expect(tipText(b.el)).toBe('2024-01-02 · v: 2');
+  expect(tipText(b.el)).toBe('2024-01-02 | v: 2');
   expect([pixel(b.el, 37, 90), pixel(b.el, 12, 90)[3]]).toEqual([LIT, 77]);
   out(a.el);
   expect([tipText(b.el), pixel(b.el, 37, 90)]).toEqual([null, solid(RED)]);
@@ -21884,10 +21918,10 @@ test('linked bars show nothing for a day they lack, find a day by its key in any
   hover(a.el, 36, 50);
   expect(tipText(lacking.el)).toBeNull();
   expect([0, 1, 2].map(i => pixel(lacking.el, 100 / 6 + (i * 100) / 3, 95))).not.toContainEqual(LIT);
-  expect([tipText(turned.el), pixel(turned.el, 62, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
-  expect([tipText(dated.el), pixel(dated.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  expect([tipText(turned.el), pixel(turned.el, 62, 95)]).toEqual(['2024-01-02 | v: 2', LIT]);
+  expect([tipText(dated.el), pixel(dated.el, 37, 95)]).toEqual(['2024-01-02 | v: 2', LIT]);
   hover(a.el, 70, 50);
-  expect([tipText(lacking.el), pixel(lacking.el, 50, 95)]).toEqual(['2024-01-03 · v: 3', LIT]);
+  expect([tipText(lacking.el), pixel(lacking.el, 50, 95)]).toEqual(['2024-01-03 | v: 3', LIT]);
 });
 
 test('a line of local days and bars of UTC days meet only where local midnight is UTC midnight', () => {
@@ -21899,7 +21933,7 @@ test('a line of local days and bars of UTC days meet only where local midnight i
   const b = linkedBarsOf(link, FOUR);
   hover(a.el, 36, 50);
   const same = new Date(2024, 0, 2).getTime() === day(2);
-  expect(tipText(b.el)).toBe(same ? '2024-01-02 · v: 2' : null);
+  expect(tipText(b.el)).toBe(same ? '2024-01-02 | v: 2' : null);
 });
 
 test("a move between two rows of a line sends the nearer row's key, with the tooltip on, off, or onHover alone", () => {
@@ -21911,7 +21945,7 @@ test("a move between two rows of a line sends the nearer row's key, with the too
     hover(a.el, 45, 50);
     hover(a.el, 55, 50);
     expect(got.map(m => (m as { key: number }).key)).toEqual([day(2), day(3)]);
-    expect(tipText(b.el)).toBe('2024-01-03 · v: 3');
+    expect(tipText(b.el)).toBe('2024-01-03 | v: 3');
   }
 });
 
@@ -21941,7 +21975,7 @@ test('linked bars whose data is replaced under a linked hover light the bar of t
   expect(pixel(b.el, 37, 95)).toEqual(LIT);
   b.chart.update({ data: FOUR.toReversed() });
   expect([tipText(b.el), pixel(b.el, 62, 95), pixel(b.el, 37, 95)[3]]).toEqual([
-    '2024-01-02 · v: 2',
+    '2024-01-02 | v: 2',
     LIT,
     77,
   ]);
@@ -21957,7 +21991,7 @@ test('sync({ by }) links an hourly line to daily bars: a key of each row by its 
   const b = linkedBarsOf(byDay, FOUR);
   // 13 rows over 3 days: row i at i * 100 / 12 px; row 7 is 18:00 on Jan 2.
   hover(a.el, (7 * 100) / 12, 50);
-  expect([tipText(b.el), pixel(b.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  expect([tipText(b.el), pixel(b.el, 37, 95)]).toEqual(['2024-01-02 | v: 2', LIT]);
   out(a.el);
   hover(b.el, 62, 95);
   expect(crossAt(a.el)).toBe(Math.round((8 * 100) / 12));
@@ -21967,7 +22001,7 @@ test('sync({ by }) links an hourly line to daily bars: a key of each row by its 
   hover(c.el, (7 * 100) / 12, 50);
   expect(tipText(d.el)).toBeNull();
   hover(c.el, (4 * 100) / 12, 50);
-  expect([tipText(d.el), pixel(d.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  expect([tipText(d.el), pixel(d.el, 37, 95)]).toEqual(['2024-01-02 | v: 2', LIT]);
   const daily = linkedLineOf(byDay, FOUR);
   out(b.el);
   // At 10:00 on Jan 2 the daily line sends that day's key and that x, nearest 12:00 of the hourly rows of the day.
@@ -22986,7 +23020,7 @@ test('acceptance: sync of one key links each pair of a time, a linear and a band
   const X_KINDS = {
     time: [lineChart, iso, '2024-01-02 | v: 2'],
     linear: [scatterChart, (n: number) => day(n), 'v: 1,704,153,600,000, 2'],
-    band: [barChart, iso, '2024-01-02 · v: 2'],
+    band: [barChart, iso, '2024-01-02 | v: 2'],
   } as const;
   const drawn = (chart: Loose, x: (n: number) => unknown, days: number[], more: object) => {
     const el = host();
@@ -23119,4 +23153,323 @@ test('acceptance: the specimens of 0.15 give sync and a focused list to each kin
       else expect(make, `${name} ${option}`).toThrow(refused);
     }
   }
+});
+
+const shownRows = (el: HTMLElement) => tipRowsOf(el).filter(r => r.style.display === 'contents');
+const boldOf = (el: HTMLElement) => shownRows(el).map(r => r.style.fontWeight === 'bold');
+const COLUMN = [
+  { c: 'a', p: 0, q: -2 },
+  { c: 'b', p: 3, q: null },
+];
+
+test('an upright barChart reads its whole column: a zero bar, a missing one, negative values, a lone series and maxBarWidth', () => {
+  const el = host();
+  barChart(el, {
+    ...BOX,
+    legend: false,
+    data: COLUMN,
+    x: 'c',
+    y: ['p', 'q'],
+    yAxis: { domain: [-4, 4] },
+    maxBarWidth: 10,
+  });
+  hover(el, 3, 3);
+  expect(tipRows(el)).toEqual(['a', 'p: 0', 'q: -2']);
+  hover(el, 97, 97);
+  expect(tipRows(el)).toEqual(['b', 'p: 3']);
+  // The padding either side of a column's capped bars reads that column.
+  hover(el, 49, 50);
+  expect(tipRows(el)).toEqual(['a', 'p: 0', 'q: -2']);
+  hover(el, 51, 50);
+  expect(tipRows(el)).toEqual(['b', 'p: 3']);
+  const lone = host();
+  barChart(lone, { ...BOX, data: [2, 3], yAxis: { domain: [0, 4] } });
+  hover(lone, 25, 5);
+  expect(tipRows(lone)).toEqual(['0', 'value: 2']);
+});
+
+test('an upright barChart writes the bar under the pointer in bold, with no row bold above the bars, and keeps its box the same size', () => {
+  const el = host();
+  barChart(el, {
+    ...BOX,
+    legend: false,
+    data: [{ c: 'a', p: 1, q: 2 }],
+    x: 'c',
+    y: ['p', 'q'],
+    stack: true,
+    yAxis: { domain: [0, 4] },
+  });
+  const width = () => tipBoxOf(el)!.getBoundingClientRect().width;
+  hover(el, 40, 90);
+  expect(boldOf(el)).toEqual([true, false]);
+  const first = width();
+  hover(el, 40, 60);
+  expect(boldOf(el)).toEqual([false, true]);
+  expect(width()).toBe(first);
+  hover(el, 60, 60);
+  expect([boldOf(el), width()]).toEqual([[false, true], first]);
+  hover(el, 40, 10);
+  expect([boldOf(el), width()]).toEqual([[false, false], first]);
+  expect(tipRows(el)).toEqual(['a', 'p: 1', 'q: 2']);
+  // Each row's bold twin is hidden, in the same cells, and read by no one.
+  const twins = [...tipBoxOf(el)!.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].filter(
+    e => e.tagName === 'DIV',
+  );
+  expect(twins.map(t => [t.style.visibility, t.style.fontWeight, t.style.gridRow])).toEqual([
+    ['hidden', 'bold', '2'],
+    ['hidden', 'bold', '2'],
+    ['hidden', 'bold', '3'],
+    ['hidden', 'bold', '3'],
+  ]);
+  const line = host();
+  lineChart(line, { ...BOX, data: [1, 2] });
+  hover(line, 50, 50);
+  expect(tipBoxOf(line)!.querySelectorAll('[style*="hidden"]')).toHaveLength(0);
+});
+
+test('one containment query per placement serves the bold row and the lit bar, with the tooltip and the focus both on', () => {
+  const el = host();
+  const c = barChart(el, {
+    ...BOX,
+    legend: false,
+    data: [{ c: 'a', p: 1, q: 2 }],
+    x: 'c',
+    y: ['p', 'q'],
+    stack: true,
+    yAxis: { domain: [0, 4] },
+    colors: [RED, BLUE],
+    hoverColor: GREEN,
+  });
+  const spy = vi.spyOn(internalsOf(c), 'hit');
+  hover(el, 50, 90);
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect([boldOf(el), pixel(el, 50, 90), pixel(el, 50, 60)[3]]).toEqual([[true, false], LIT, 77]);
+  hover(el, 50, 10);
+  expect(spy).toHaveBeenCalledTimes(2);
+});
+
+const SPARSE = [
+  { c: 'a', s: 'A', v: 1 },
+  { c: 'b', s: 'B', v: 2 },
+  { c: 'c', s: 'A', v: 3 },
+];
+
+test('an upright barChart of sparse series reads, steps and tables each column, a gap of the selected series on the bar that stands there', async () => {
+  const el = host();
+  barChart(el, {
+    ...A11Y_BOX,
+    legend: false,
+    table: true,
+    data: SPARSE,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    yAxis: { domain: [0, 4] },
+  });
+  hover(el, 150, 20);
+  expect(tipRows(el)).toEqual(['b', 'B: 2']);
+  out(el);
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['c', 'A', 'B'],
+    body: [
+      ['a', '1', ''],
+      ['b', '', '2'],
+      ['c', '3', ''],
+    ],
+  });
+  viewData(el).click();
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect([said(el), tipRows(el)]).toEqual([
+    ['a', 'A: 1'],
+    ['a', 'A: 1'],
+  ]);
+  await keys('{ArrowRight}');
+  expect([said(el), tipRows(el)]).toEqual([
+    ['b', 'B: 2'],
+    ['b', 'B: 2'],
+  ]);
+  const ring = [...groupOf(el).children].find(
+    e => (e as HTMLElement).style.borderRadius === '50%',
+  ) as HTMLElement;
+  expect(Math.round(parseFloat(ring.style.left))).toBeGreaterThan(100);
+  expect(Math.round(parseFloat(ring.style.left))).toBeLessThan(200);
+  // Still on A: the next column is A's own bar, and back again the gap is shown on B's.
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['c', 'A: 3']);
+  await keys('{ArrowLeft}');
+  expect(said(el)).toEqual(['b', 'B: 2']);
+  await keys('{ArrowLeft}');
+  expect(said(el)).toEqual(['a', 'A: 1']);
+  await keys('{End}');
+  expect(said(el)).toEqual(['c', 'A: 3']);
+});
+
+test(`the keys of an upright barChart read the box's rows and say no "passed over" on a page`, async () => {
+  const el = host();
+  const data = Array.from({ length: 40 }, (_, i) => ({ c: `c${i}`, p: (i % 7) + 1, q: (i % 3) + 1 }));
+  barChart(el, { ...A11Y_BOX, legend: false, data, x: 'c', y: ['p', 'q'] });
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect([said(el), tipRows(el)]).toEqual([
+    ['c0', 'p: 1', 'q: 1'],
+    ['c0', 'p: 1', 'q: 1'],
+  ]);
+  await keys('{PageUp}');
+  expect(said(el)).toEqual(['c4', 'p: 5', 'q: 2']);
+  expect(said(el).join(' ')).not.toContain('passed over');
+  await keys('{ArrowDown}');
+  expect(said(el)).toEqual(['q', 'c4', 'p: 5', 'q: 2']);
+});
+
+const ABCD = ['a', 'b', 'c', 'd'].map((c, i) => ({ c, v: i + 1 }));
+const columnBars = (more: object = {}) => {
+  const el = host();
+  const chart = barChart(el, {
+    ...BARE,
+    legend: false,
+    data: ABCD,
+    x: 'c',
+    y: 'v',
+    colors: [RED],
+    hoverColor: GREEN,
+    maxBarWidth: 10,
+    ...more,
+  } as never);
+  return { el, chart };
+};
+
+test('an upright barChart titles and sends the category on the right of a band boundary, synced or not', () => {
+  const link = sync();
+  const got = heard(link);
+  const a = columnBars({ sync: link });
+  const b = columnBars({ sync: link });
+  hover(a.el, 25, 50);
+  expect([tipRows(a.el), tipRows(b.el), got]).toEqual([['b', 'v: 2'], ['b', 'v: 2'], [{ key: 'b' }]]);
+  hover(a.el, 24, 50);
+  expect([tipRows(a.el), tipRows(b.el)]).toEqual([
+    ['a', 'v: 1'],
+    ['a', 'v: 1'],
+  ]);
+  const free = columnBars();
+  hover(free.el, 25, 50);
+  expect(tipRows(free.el)).toEqual(['b', 'v: 2']);
+});
+
+test('an upright barChart lights and pins the bar of the column under the pointer, its focus and keys reading the column with the tooltip off', async () => {
+  const { el } = columnBars();
+  tap(el, 30, 5);
+  expect(tipRows(el)).toEqual(['b', 'v: 2']);
+  out(el);
+  expect(tipRows(el)).toEqual(['b', 'v: 2']);
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  const off = columnBars({ tooltip: false, a11y: true });
+  hover(off.el, 30, 5);
+  expect([pixel(off.el, 37, 95), pixel(off.el, 12, 95)[3]]).toEqual([LIT, 77]);
+  expect(tipBoxOf(off.el)).toBeFalsy();
+  out(off.el);
+  groupOf(off.el).focus();
+  await keys('{Home}{ArrowRight}');
+  expect(said(off.el)).toEqual(['b', 'v: 2']);
+});
+
+test('an upright barChart switches between its column and the bar nearest by update(), the box, keys and table following', async () => {
+  const { el, chart } = columnBars({
+    table: true,
+    data: [
+      { c: 'a', p: 1, q: 2 },
+      { c: 'b', p: 3, q: 1 },
+    ],
+    y: ['p', 'q'],
+    colors: [RED, BLUE],
+  });
+  const read = async () => {
+    const box = [hover(el, 30, 5) && tipRows(el), hover(el, 37, 90) && tipRows(el)];
+    out(el);
+    groupOf(el).focus();
+    await keys('{Home}');
+    const keyed = said(el);
+    await keys('{Escape}');
+    viewData(el).click();
+    const table = dataOf(el);
+    viewData(el).click();
+    return { box, keyed, table };
+  };
+  const column = await read();
+  chart.update({ tooltip: { mode: 'nearest' } } as never);
+  expect(column).toMatchObject({
+    box: [
+      ['a', 'p: 1', 'q: 2'],
+      ['a', 'p: 1', 'q: 2'],
+    ],
+    keyed: ['a', 'p: 1', 'q: 2'],
+    table: {
+      head: ['c', 'p', 'q'],
+      body: [
+        ['a', '1', '2'],
+        ['b', '3', '1'],
+      ],
+    },
+  });
+  const nearest = await read();
+  expect(nearest).toEqual({ ...column, box: [[], ['a · q: 2']], keyed: ['a · p: 1'] });
+  chart.update({ tooltip: {} } as never);
+  expect(await read()).toEqual(column);
+});
+
+test('an upright barChart zoomed in reads the column under the pointer', async () => {
+  const { el } = columnBars({ zoom: true });
+  await zoomIn(el);
+  hover(el, 50, 5);
+  expect(tipRows(el)?.[0]).toMatch(/^[bc]$/);
+});
+
+test.each([
+  ['line to bars', 'line'],
+  ['bars to line', 'bars'],
+] as const)('a linked upright barChart in mode nearest beside a line: %s', (_, from) => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedBarsOf(link, FOUR, { tooltip: { mode: 'nearest' } });
+  if (from === 'line') {
+    hover(a.el, 36, 50);
+    expect([tipText(b.el), pixel(b.el, 37, 90)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  } else {
+    hover(b.el, 62, 90);
+    expect([crossAt(a.el), tipText(a.el)]).toEqual([67, '2024-01-03 | v: 3']);
+  }
+});
+
+test('a tooltip that reads by x writes in bold the bar the shared hit is, past a line across it, and none under a dot over it', () => {
+  const bolded = (el: HTMLElement) =>
+    Object.fromEntries(
+      shownRows(el).map(r => [r.firstElementChild!.textContent, r.style.fontWeight === 'bold']),
+    );
+  const el = host();
+  plot(el, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [
+      bar({ label: 'b', x1: [0.2], x2: [0.8], y: [0.8], color: RED }),
+      line({ label: 'l', x: [0, 1], y: [0.5, 0.5], color: BLUE, width: 4 }),
+      dots({ label: 'd', x: [0.5], y: [0.2], r: [6], color: GREEN }),
+    ],
+    use: [tooltip({ mode: 'x', title: String, value: String })],
+  });
+  hover(el, 40, 50);
+  expect(bolded(el)).toMatchObject({ b: true, l: false });
+  hover(el, 50, 80);
+  expect(bolded(el)).toMatchObject({ b: false, l: false });
+  hover(el, 30, 30);
+  expect(bolded(el)).toMatchObject({ b: true, l: false });
+});
+
+test('an upright barChart brushed reads the column under the pointer', () => {
+  const { el } = columnBars({ brush: true });
+  hover(el, 30, 5);
+  expect(tipRows(el)).toEqual(['b', 'v: 2']);
 });

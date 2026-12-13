@@ -4,8 +4,21 @@ import { sampled, xsOf, type Samples } from './describe.js';
 import { owns, pick, position, released, strayed } from './pointer.js';
 
 type Keyed = ReturnType<NonNullable<Internals['keyed']>>;
-/** Where the pointer is in mode 'x', the x to read in the marks' space and what each mark shows there. */
-export type Along = { px: number; py: number | undefined; key: Keyed; x: number; samples: Samples };
+
+/** An error bar's stroke, which the hit under the pointer passes by for the bar or dot it stands on. */
+export const isStem = (type: string) => type === 'errorBars';
+/**
+ * Where the pointer is in mode 'x', the x to read in the marks' space and what each mark shows there; `hit` is the
+ * mark the pointer is inside, made once a placement and none for the keys or a link.
+ */
+export type Along = {
+  px: number;
+  py: number | undefined;
+  key: Keyed;
+  x: number;
+  samples: Samples;
+  hit: () => (Hit & { mark: Mark }) | null;
+};
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
 type Snaps = { snap?: (x: number) => number };
@@ -24,8 +37,8 @@ type Shown<P> = {
 };
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
-  /** Readers given one `from`, which holds the snap, share a single call of it. */
-  | ({ mode: 'x'; from: Snaps } & Reaches & Shown<Along>)
+  /** Readers given one `from`, which holds the snap, share a single call of it; one whose `hits` says so reads `hit`. */
+  | ({ mode: 'x'; from: Snaps; hits?: (at: Along) => boolean } & Reaches & Shown<Along>)
   | ({ mode: 'nearest' } & Reaches & Shown<Near>)
   /** Anywhere over the plot, told its x in CSS pixels. */
   | ({ mode: 'plot' } & Shown<number>);
@@ -101,6 +114,11 @@ function pointing(chart: Internals): Pointing {
         last.set(reach, (hit = key ? key.hit : (pinned(reach) ?? pick(chart, px, py, reach))));
       return hit && { px, py, hit };
     };
+    let under: Near['hit'] | null | undefined;
+    const hit = () =>
+      under !== undefined
+        ? under
+        : (under = key || from === 'link' || py === undefined ? null : chart.hit(px, py, 0, isStem));
     const snapped = new Map<Snaps, number>();
     const read = new Map<number, Along>();
     // A reader whose snap keeps the pointer's own x is never too far, though xPx(xValue(px)) can miss px by an ulp.
@@ -127,7 +145,7 @@ function pointing(chart: Internals): Pointing {
       }
       const had = read.get(x);
       if (had) return had;
-      const made = { px, py, key, x, samples: sampled(chart, x) };
+      const made = { px, py, key, x, samples: sampled(chart, x), hit };
       read.set(x, made);
       return made;
     };
@@ -142,6 +160,7 @@ function pointing(chart: Internals): Pointing {
       const reach = r.reach?.();
       // A keyboard step shows its row wherever it is.
       const far = !key && reach !== undefined && p && p.x !== free && Math.abs(chart.xPx(p.x) - px) > reach;
+      if (p && !far && r.hits?.(p)) p.hit();
       return p && !far && (() => r.show(p, quiet, from));
     });
     shown = shows.some((show, i) => show && readers[i]!.pins !== false);

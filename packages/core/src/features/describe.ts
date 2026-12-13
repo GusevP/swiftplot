@@ -9,8 +9,11 @@ type Mode<M> = Extract<Grouped, { mode: M }>;
 /** A row as the live region reads it. */
 export const spoken = (r: { label: string; value: string }) => `${r.label}: ${r.value}`;
 
-/** A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour; a row added by `after` has none. */
-type Line = { label: string; value: string; color?: string };
+/**
+ * A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour; a row added by `after` has none.
+ * A bar's line holds its mark and its row, as chart.row() numbers it.
+ */
+type Line = { label: string; value: string; color?: string; mark?: Mark; row?: number };
 /** One value of what is hit in mode 'nearest', under its header. */
 export type Cell = { header: string; value: string };
 
@@ -106,7 +109,8 @@ const texted = (rows: ArrayLike<{ label?: unknown; value?: unknown } | undefined
 
 /**
  * A labelled mark's line for this sample: its reading, else `missing` (a dash by default), as the value; the value is
- * null where the row is left out. y is its reading in real units, undefined for a gap.
+ * null where the row is left out. y is its reading in real units, undefined for a gap. A bar's line gives `held`, its row
+ * as chart.row() numbers it, and takes that bar's own colour.
  */
 export function lineOf(
   chart: Internals,
@@ -116,6 +120,7 @@ export function lineOf(
   row?: number,
   paired?: (group: string) => number | undefined,
   near?: number | Sample,
+  held?: number,
 ) {
   const value = reading(chart, k, s);
   const label = k.label!;
@@ -132,9 +137,10 @@ export function lineOf(
           ? '–'
           : t.missing
         : t.value(value, on, label, k.group ?? label, row, paired, size, slack),
-    color: k.color,
+    color: (held !== undefined && chart.row(k, held)?.color) || k.color,
     y: value,
     axis: on,
+    ...(held !== undefined && { mark: k, row: held }),
   };
 }
 
@@ -162,20 +168,22 @@ export function atX(
   const title = t.title(...args);
   const rows: Line[] = [];
   const series: TooltipSeries[] = [];
-  const add = ({ label, value, color, y, axis }: ReturnType<typeof lineOf>) => {
+  const add = ({ label, value, color, y, axis, mark, row }: ReturnType<typeof lineOf>) => {
     series.push({ label, y: y ?? null, axis, visible: value !== null });
-    if (value !== null) rows.push({ label, value, color });
+    if (value !== null) rows.push({ label, value, color, ...(mark && { mark, row }) });
   };
   const paired = own && ((g: string) => (g === (own.mark.group ?? own.mark.label) ? own.row : undefined));
   for (const k of chart.marks()) {
     if (!samples.has(k) || k.label === undefined) continue;
     const s = samples.get(k);
     if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
-    if (k === own?.mark) add(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
+    const held =
+      k.rows?.holding && (k === own?.mark ? (k.rows.row?.(own.row) ?? own.row) : heldRow(chart, k, x));
+    if (k === own?.mark) add(lineOf(chart, t, k, sampleOf(k, own.row), own.row, undefined, undefined, held));
     else if (!k.atRows) {
       const i = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
       const near = i < 0 ? undefined : k.rows!.at(i);
-      add(lineOf(chart, t, k, s, undefined, undefined, near));
+      add(lineOf(chart, t, k, s, undefined, undefined, near, held));
     } else {
       const xs = xsOf(k);
       const i = upTo(xs, x) - 1;

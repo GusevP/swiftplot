@@ -1,3 +1,4 @@
+import { upTo } from '../marks/common.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import {
   atX,
@@ -56,7 +57,8 @@ export function accessible(t: Grouped): Feature {
     group.setAttribute('aria-describedby', help.id);
     canvas.setAttribute('aria-hidden', 'true');
 
-    let at: { k: Mark; row: number } | null = null;
+    // `on` is the series the keys are on where its column is shown on another's bar, as it has none there.
+    let at: { k: Mark; row: number; on?: Mark } | null = null;
     let [left, right, top, bottom] = [0, 0, 0, 0];
     let said = '';
     const rowed = t.mode === 'nearest';
@@ -137,6 +139,7 @@ export function accessible(t: Grouped): Feature {
       row: number,
       passed?: readonly [number, number] | null,
       named?: boolean,
+      on?: Mark,
     ) => {
       const k = list[s]!;
       const label = k.label;
@@ -148,11 +151,11 @@ export function accessible(t: Grouped): Feature {
           same.length > 1 && label ? `${label}, ${same.indexOf(k) + 1} of ${same.length}` : label,
         );
       }
-      if (t.mode === 'x' && passed && passed[0] >= 0) {
+      if (t.mode === 'x' && passed && passed[0] >= 0 && !columned(k)) {
         const format = (i: number) => written(t, lineOf(chart, t, k, sampleOf(k, i), -1));
         lines.push(`${label}, passed over: ${format(passed[0])} to ${format(passed[1])}`);
       }
-      at = { k, row };
+      at = { k, row, ...(on && on !== k && { on }) };
       tell(lines);
       chart.keyed = point;
       const kept = stepped;
@@ -163,10 +166,11 @@ export function accessible(t: Grouped): Feature {
     };
     // Stacked members are rebuilt when the shown ones change, so a point is found again by its mark's key.
     const found = (list = steppable()) => {
-      const was = at?.k;
-      const k =
+      const again = (was: Mark | undefined) =>
         was && (list.find(k => k === was) ?? list.find(k => was.key !== undefined && k.key === was.key));
-      return k && at!.row < count(k) ? { k, row: at!.row } : null;
+      const k = again(at?.k);
+      const on = again(at?.on);
+      return k && at!.row < count(k) ? { k, row: at!.row, ...(on && { on }) } : null;
     };
     const point: NonNullable<Internals['keyed']> = () => {
       const p = found();
@@ -199,6 +203,31 @@ export function accessible(t: Grouped): Feature {
       tell(lines);
     };
     const lying = () => rowed && !!t.lying?.();
+    /** Bars read by their intervals, whose keys step the columns of all of them. */
+    const columned = (k: Mark) => !rowed && !!k.rows?.holding;
+    /**
+     * Of the columns any bar of the list is drawn in, the first from x in dir at least px pixels away, else the last
+     * there; from none, the first or the last. Shown on the bar of `on` there, else on the first drawn there.
+     */
+    const column = (list: Mark[], on: Mark, dir: 1 | -1, px: number, x?: number) => {
+      const bars = list.filter(columned);
+      const cols = [...new Set(bars.flatMap(k => Array.from(xs(k)).filter((_, i) => drawn(k, i))))].sort(
+        (a, b) => (a - b) * dir,
+      );
+      let to: number | undefined;
+      for (const c of cols) {
+        if (x !== undefined && (c - x) * dir <= 0) continue;
+        to = c;
+        if (x === undefined || !(Math.abs(chart.xPx(c) - chart.xPx(x)) < px)) break;
+      }
+      if (to === undefined) return;
+      const rowOf = (k: Mark) => {
+        const i = upTo(xs(k), to!) - 1;
+        return xs(k)[i] === to && drawn(k, i) ? i : -1;
+      };
+      const k = rowOf(on) < 0 ? bars.find(k => rowOf(k) >= 0)! : on;
+      say(list, list.indexOf(k), rowOf(k), null, false, on);
+    };
     // The rows of the next series nearest `to` across the steps: along x, or along y where the rows run down.
     const across = (list: Mark[], s: number, dir: 1 | -1, to: number, down: boolean) => {
       for (let j = s + dir; j >= 0 && j < list.length; j += dir) {
@@ -232,7 +261,7 @@ export function accessible(t: Grouped): Feature {
       const m = bounds();
       const edge = chart.size().width - m.right;
       at = found(list);
-      const s = at ? list.indexOf(at.k) : 0;
+      const s = at ? list.indexOf(at.on ?? at.k) : 0;
       const k = list[s]!;
       const down = lying();
       const ahead =
@@ -241,18 +270,25 @@ export function accessible(t: Grouped): Feature {
       const [y0, y1] = chart.domain().y;
       const dir =
         down && y0 < y1 && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' ? (-ahead as -1 | 1) : ahead;
-      if (!at || e.key === 'Home' || e.key === 'End') {
+      const sideways = down
+        ? e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+        : e.key === 'ArrowUp' || e.key === 'ArrowDown';
+      if (columned(k) && !(at && sideways)) {
+        const page = e.key === 'PageUp' || e.key === 'PageDown';
+        const ends = !at || e.key === 'Home' || e.key === 'End';
+        const x = ends ? undefined : xs(at!.k)[at!.row];
+        const px = page ? (edge - m.left) / 10 : e.shiftKey ? 0 : 1;
+        column(list, k, ends ? (e.key === 'End' ? -1 : 1) : dir, px, x);
+      } else if (!at || e.key === 'Home' || e.key === 'End') {
         const back = e.key === 'End';
         const end = (j: number) => go(list[j]!, back ? count(list[j]!) : -1, back ? -1 : 1, 0);
         let j = s;
         let to = end(j);
         while (!at && !to && ++j < list.length) to = end(j);
         if (to) say(list, j, to.row, null, j !== s);
-      } else if (
-        down ? e.key === 'ArrowLeft' || e.key === 'ArrowRight' : e.key === 'ArrowUp' || e.key === 'ArrowDown'
-      ) {
+      } else if (sideways) {
         // A kept row the update stopped drawing has no pixel, so the series change starts from where it was last drawn.
-        const { px, py } = anchor(k, at.row);
+        const { px, py } = anchor(at.k, at.row);
         const from = down ? py : px;
         across(list, s, dir, Number.isNaN(from) ? (down ? ringY : ringX) : from, down);
       } else {

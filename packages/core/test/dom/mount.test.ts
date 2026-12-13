@@ -1873,3 +1873,19 @@ test.each([
     expect(seen).toEqual([]);
   },
 );
+
+test('an upright bar chart steps its columns with the keys and is hovered without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  barChart(el, { ...SIZE, data: fruit(), x: 'name', y: ['visits', 'visits'] });
+  const group = el.querySelector('[role=group]')!;
+  const step = () =>
+    group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  step();
+  expect(el.querySelector('[aria-live]')!.textContent).toMatch(/^apples.*3.*3/);
+  step();
+  expect(el.querySelector('[aria-live]')!.textContent).toMatch(/^pears.*1.*1/);
+  for (let x = 0; x < SIZE.width; x += 5)
+    el.firstElementChild!.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: 50 }));
+  expect(seen).toEqual([]);
+});

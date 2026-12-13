@@ -5,7 +5,7 @@ import { reachIn } from '../shared.js';
 import { heldRow } from './describe.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, type Along } from './pointing.js';
+import { follows, isStem, type Along } from './pointing.js';
 import { repaints } from './unprinted.js';
 
 export type HoverFocusOptions = {
@@ -30,8 +30,6 @@ export type HoverFocusOptions = {
 
 const FOCUS_PX = 30;
 
-const isStem = (type: string) => type === 'errorBars';
-
 type Bar = { mark: Mark; row: number };
 
 /** Of the bars whose interval holds the pointer's x, the one nearest the pointer across, then along: a dodged bar's own column, a stack's member nearest its end. */
@@ -49,14 +47,29 @@ function columnAt(chart: Internals, { px, py, samples }: Along & { py: number })
   return bar;
 }
 
-/** The group to light in mode 'x', or null for none, and the bar of it that takes a colour. */
-function groupAt(chart: Internals, along: Along, reach = FOCUS_PX): [group: string | null, bar?: Bar] {
+/**
+ * The group to light in mode 'x', or null for none, and the bar of it that takes a colour; over `columns`, a bar chart's,
+ * the one bar, which is lit alone as the bar nearest was.
+ */
+function groupAt(
+  chart: Internals,
+  along: Along,
+  reach: number,
+  columns: boolean,
+): [group: string | null, bar?: Bar] {
+  const { py, key, samples, hit: under } = along;
   const barOf = ({ mark, row }: { mark: Mark; row?: number }): Bar | undefined =>
-    row !== undefined && recolours(mark) ? { mark, row } : undefined;
-  const { px, py, key, samples } = along;
+    row !== undefined && (columns ? !!mark.rows?.holding : recolours(mark)) ? { mark, row } : undefined;
   if (key) return [key.mark.group ?? null, key.hit ? barOf(key.hit) : undefined];
-  if (py === undefined) return [null];
-  const under = () => chart.hit(px, py, 0, isStem);
+  if (py === undefined) {
+    // A link gives x alone: the first drawn series' bar of the column is lit.
+    if (!columns) return [null];
+    for (const k of samples.keys()) {
+      const row = heldRow(chart, k, along.x);
+      if (row >= 0 && chart.row(k, row)) return [k.group ?? null, barOf({ mark: k, row })];
+    }
+    return [null];
+  }
   const hit = chart.marks().some(recolours) ? under() : undefined;
   const bar = hit ? barOf(hit) : undefined;
   // A line within reach of the pointer is focused before the filled mark the pointer is in, and of
@@ -86,7 +99,7 @@ function groupAt(chart: Internals, along: Along, reach = FOCUS_PX): [group: stri
   const group = line ?? fill;
   if (group !== undefined) return [group, bar?.mark.group === group ? bar : undefined];
   const at = hit === undefined ? under() : hit;
-  if (at) return [at.mark.group ?? null, bar];
+  if (at) return [at.mark.group ?? null, barOf(at)];
   const column = columnAt(chart, { ...along, py });
   return column ? [column.mark.group ?? null, barOf(column)] : [null];
 }
@@ -106,6 +119,13 @@ export function lightBar(chart: Internals, at: Bar | undefined, focus: () => voi
  * no `tooltip()`; beside one, give it the same `mode` and `snap`.
  */
 export function hoverFocus(options: HoverFocusOptions = {}): Feature {
+  return focusing(options, false);
+}
+
+/** hoverFocus() over a bar chart's columns, which lights one bar: under the pointer, in its column, or at a link's x. */
+export const columnFocus = (options: HoverFocusOptions) => focusing(options, true);
+
+function focusing(options: HoverFocusOptions, columns: boolean): Feature {
   reachIn('hoverFocus', options.reach);
   return kinded('hoverFocus', chart => {
     const reach = () => reachOf(chart, options.reach);
@@ -135,7 +155,7 @@ export function hoverFocus(options: HoverFocusOptions = {}): Feature {
             reach,
             show(at, quiet) {
               if (quiet) return;
-              const [group, bar] = groupAt(chart, at, reach());
+              const [group, bar] = groupAt(chart, at, reach() ?? FOCUS_PX, columns);
               light(() => point(group, bar), bar);
             },
             hide,

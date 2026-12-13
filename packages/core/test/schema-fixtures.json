@@ -1514,6 +1514,18 @@
           "missing": ""
         }
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "mode": "x",
+          "title": {
+            "prefix": "N: "
+          }
+        }
+      }
     }
   ],
   "invalid": {
@@ -2133,11 +2145,12 @@
         }
       }
     },
-    "a tooltip title on bars": {
+    "a tooltip title on nearest bars": {
       "chart": "bar",
       "props": {
         "data": [1, 2],
         "tooltip": {
+          "mode": "nearest",
           "title": {
             "prefix": "N: "
           }
