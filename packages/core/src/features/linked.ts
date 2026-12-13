@@ -53,7 +53,7 @@ type Index = {
   axis: unknown;
   by: Link['by'];
   /** The place of each key, or its places where it has several. */
-  rows: Map<SyncKey, number | number[]>;
+  rows: Map<SyncKey, number | Set<number>>;
   /**
    * In mode 'nearest', each row at each x, as chart.row() numbers it, in the order of the marks; with a step, the first
    * of a heatmap's column, whose cells follow at that step.
@@ -270,8 +270,8 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         const had = found.get(key!);
         if (had === undefined) found.set(key!, x);
         else if (typeof had === 'number') {
-          if (had !== x) found.set(key!, [had, x]);
-        } else had.push(x);
+          if (had !== x) found.set(key!, new Set([had, x]));
+        } else had.add(x);
       };
       if (band) band.categories.forEach((c, i) => add(band.keys?.[i] ?? c, i));
       for (const k of marks) {
@@ -306,8 +306,9 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         const v = band ? band.keys?.[x] : chart.real('x', x);
         return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
       };
-      const log = typeof m.key === 'number' && logOf(axis as object);
-      // A row of no known source is keyed by its place's real value, where a key sent for that place lands.
+      // A row of no known source is keyed by its place's real value, where a key sent for that place lands; a key
+      // that is not itself an x, as a bucket's index, is no place.
+      const log = typeof m.key === 'number' && (!to.by || to.by(m.key) === m.key) && logOf(axis as object);
       const had =
         found.get(m.key) ??
         (log ? found.get(by(chart.real('x', log.to(m.key as number, log)))!) : undefined) ??

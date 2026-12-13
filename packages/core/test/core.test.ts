@@ -13536,8 +13536,7 @@ test('a row at x = 100 / 3 is one key on a linear x and on a log x, where a shor
   expect(got.filter(Boolean).map(m => (m as { key: number }).key)).toEqual([v, v]);
 });
 
-const logLinked = () => {
-  const link = sync();
+const logLinked = (link = sync()) => {
   const got = sentOn(link);
   const at = (x: Options['x'], xs: ArrayLike<number>) => {
     const el = host();
@@ -13565,6 +13564,27 @@ test('a log place made with to(), not col(), is one key with a linear row at 5, 
   expect(plain.shown()).toBe(true);
   leave(tens.el);
   expect(keys()).toEqual([5, 5]);
+});
+
+test('a key that is not itself an x, as a bucket index, finds no log place by its value, and one that is does', () => {
+  const plainAt = (at: ReturnType<typeof logLinked>['at']) => at({ domain: [0, 20], label: '' }, [10]);
+  const ten = () => log({ label: '', base: 10, domain: [1, 100] });
+  const decade = logLinked(sync({ by: x => Math.floor(Math.log10(x)) }));
+  const sender = plainAt(decade.at);
+  const a = ten();
+  const b = ten();
+  const two = decade.at(a, a.col([2]));
+  const twenty = decade.at(b, b.col([20]));
+  hover(sender.el, 50, 50);
+  expect([two.shown(), twenty.shown()]).toEqual([false, true]);
+  leave(sender.el);
+  expect(decade.keys()).toEqual([1]);
+  const whole = logLinked(sync({ by: Math.round }));
+  const plain = plainAt(whole.at);
+  const s = ten();
+  const tens = whole.at(s, [s.to(10, s)]);
+  hover(plain.el, 50, 50);
+  expect(tens.shown()).toBe(true);
 });
 
 test("a log column whose source given col() was refilled since keys its rows by their places, not the source's new values", () => {
