@@ -247,9 +247,10 @@ export const tipRow = (el: ParentNode, text: string) => tipRowsOf(el).find(r => 
 export const swatchOf = (row: Element | undefined) =>
   row?.querySelector<HTMLElement>(':scope > span, :scope > div > span') ?? undefined;
 
-export const tipOf = (el: HTMLElement) => {
+/** Whether the tooltip shows; a box fading out reads as hidden. */
+export const tipOf = (el: ParentNode) => {
   const tip = tipBoxOf(el)!;
-  return () => tip.style.display !== 'none';
+  return () => tip.style.display !== 'none' && tip.style.visibility !== 'hidden';
 };
 
 /** A fake whose update throws for every partial that sets label to 'B'. */

@@ -165,7 +165,9 @@ export async function zoomIn(page: Page, chart: Locator) {
   await page.keyboard.up('Control');
 }
 
-export const tooltipOf = (chart: Locator) => chart.locator('div[style*="z-index: 100"]');
+/** The tooltip's box; one fading out is left out. */
+export const tooltipOf = (chart: Locator) =>
+  chart.locator('div[style*="z-index: 100"]:not([style*="visibility: hidden"])');
 
 export async function hover(page: Page, chart: Locator) {
   const box = (await chart.boundingBox())!;

@@ -6,7 +6,7 @@ import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
 import { follows, listed, xTexts, type Along, type ByX } from './pointing.js';
-import { unprinted } from './unprinted.js';
+import { EASE, eases, nextFrame, unprinted, WAIT } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
 export type TooltipOptions =
@@ -195,8 +195,53 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       Object.assign(tip.style, { color: text, background: surface, borderColor: border });
     };
     restyle();
+    const { style } = tip;
+    // The dim's ease, out(t) = 1 - (1 - t)³, as a curve CSS takes.
+    const FADE = `opacity ${EASE}ms cubic-bezier(0.33, 1, 0.68, 1)`;
+    let frame: (() => void) | undefined;
+    let timer = 0;
+    const settle = () => {
+      frame?.();
+      chart.win.clearTimeout(timer);
+      frame = undefined;
+      timer = 0;
+    };
+    const fades = () => {
+      const motion = eases.get(chart);
+      return !!motion && !motion.matches;
+    };
+    const at = (opacity: string, transition = '', visibility = '') =>
+      Object.assign(style, { opacity, transition, visibility });
+    const gone = () => {
+      settle();
+      at('');
+      style.display = 'none';
+    };
+    // Hiding is marked by visibility at once; its delay keeps the box seen through the wait and the ease.
     const conceal = () => {
-      tip.style.display = 'none';
+      if (!fades() || style.display === 'none' || frame) return gone();
+      if (style.visibility === 'hidden') return;
+      at('0', `${FADE} ${WAIT}ms, visibility 0s ${WAIT + EASE}ms`, 'hidden');
+      timer = chart.win.setTimeout(gone, WAIT + EASE);
+    };
+    const appear = () => {
+      if (!fades()) {
+        settle();
+        at('');
+      } else if (style.display === 'none') {
+        at('0');
+        // Input is handled in the frame's own turn before its callbacks, so one frame would set 1 before 0 is drawn.
+        frame = nextFrame(chart.win, () => {
+          frame = nextFrame(chart.win, () => {
+            frame = undefined;
+            at('1', FADE);
+          });
+        });
+      } else if (style.visibility === 'hidden') {
+        settle();
+        at('1', FADE);
+      }
+      style.display = 'grid';
     };
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
@@ -250,7 +295,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
           return e;
         }),
       );
-      tip.style.display = 'grid';
+      appear();
       // place()'s rule in CSS, which needs no measuring of the box.
       const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
       const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
@@ -313,6 +358,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
         if (tipReach.get(chart) === reach) tipReach.delete(chart);
         if (by && xTexts.get(chart) === by) xTexts.delete(chart);
         following.destroy();
+        settle();
         tip.remove();
       },
     };

@@ -101,7 +101,7 @@ import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
-import { histogramChart, mount, scatterChart, type PlotOptions } from '../src/charts/index.js';
+import { histogramChart, lineChart, mount, scatterChart, type PlotOptions } from '../src/charts/index.js';
 import {
   host,
   uiHost,
@@ -9807,7 +9807,7 @@ const themed = (theme?: Options['theme']) => {
       line: pixel(el, 30, Math.round(chart.yPx(0.2))),
       axis: getComputedStyle(text('half')).color,
       legend: getComputedStyle(root.querySelector('span')!.parentElement!).color,
-      tip: [style.display, style.backgroundColor, style.borderTopColor],
+      tip: [tipOf(root)(), style.backgroundColor, style.borderTopColor],
     };
   };
   hover(el, 60, 60);
@@ -9939,13 +9939,13 @@ test('a theme colours the grid, the tick marks, the axis and legend text and the
     line: RED_PIXEL,
     axis: rgb(dark.text),
     legend: rgb(dark.text),
-    tip: ['grid', rgb(dark.surface), rgb(dark.border)],
+    tip: [true, rgb(dark.surface), rgb(dark.border)],
   });
   expect(themed().read()).toMatchObject({
     grid: [...channels(light.grid), 255],
     tick: [...channels(light.muted), 255],
     axis: rgb(light.text),
-    tip: ['grid', rgb(light.surface), rgb(light.border)],
+    tip: [true, rgb(light.surface), rgb(light.border)],
   });
 });
 
@@ -10177,7 +10177,7 @@ test('an update to another theme prepares the marks again and restyles the chart
     line: RED_PIXEL,
     axis: rgb(dark.text),
     legend: rgb(dark.text),
-    tip: ['grid', rgb(dark.surface), rgb(dark.border)],
+    tip: [true, rgb(dark.surface), rgb(dark.border)],
   });
   drawn.update({ theme: dark });
   expect(views.length).toBe(before + 1);
@@ -11044,8 +11044,7 @@ test('a drag hides the tooltip from the move that passes 4 px until a move after
     marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'named' })],
     use: [tooltip({ mode: 'x', title: String, value: String }), zoom()],
   });
-  const tip = tipBoxOf(el)!;
-  const showing = () => tip.style.display !== 'none';
+  const showing = tipOf(el);
   press(el, 'pointermove', 100, 50);
   expect(showing()).toBe(true);
   press(el, 'pointerdown', 100, 50);
@@ -11063,6 +11062,100 @@ test('a drag hides the tooltip from the move that passes 4 px until a move after
   await new Promise(r => setTimeout(r, 0));
   press(el, 'pointermove', 122, 50);
   expect(showing()).toBe(true);
+});
+
+const fading = (use: Feature[] = [animate({ duration: 600 })]) => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a' })],
+    use: [tooltip({ mode: 'x', title: String, value: String }), ...use],
+  });
+  const root = el.firstElementChild as HTMLElement;
+  const leave = () => root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  return { el, chart, tip: tipBoxOf(el)!, shown: tipOf(el), leave };
+};
+const opacityOf = (e: HTMLElement) => getComputedStyle(e).opacity;
+
+test('under animate() the tooltip fades in over the ease, and out after the wait, then is gone', async () => {
+  const { el, tip, shown, leave } = fading();
+  hover(el, 50, 50);
+  expect([shown(), tip.style.opacity]).toEqual([true, '0']);
+  await twoFrames();
+  expect(tip.style.opacity).toBe('1');
+  expect(tip.style.transition).toContain('150ms');
+  await expect.poll(() => opacityOf(tip)).toBe('1');
+  hover(el, 60, 50);
+  expect([tip.style.opacity, tip.style.visibility]).toEqual(['1', '']);
+  leave();
+  expect([shown(), tip.style.display, getComputedStyle(tip).visibility]).toEqual([false, 'grid', 'visible']);
+  await expect.poll(() => tip.style.display).toBe('none');
+  expect([shown(), tip.style.opacity, tip.style.visibility]).toEqual([false, '', '']);
+});
+
+test('a pointer back within the wait keeps the tooltip, and a leave before its first frame hides it at once', async () => {
+  const { el, tip, shown, leave } = fading();
+  hover(el, 50, 50);
+  leave();
+  expect([shown(), tip.style.display]).toEqual([false, 'none']);
+  hover(el, 50, 50);
+  await twoFrames();
+  await expect.poll(() => opacityOf(tip)).toBe('1');
+  leave();
+  leave();
+  hover(el, 55, 50);
+  expect(shown()).toBe(true);
+  await new Promise(r => setTimeout(r, 300));
+  expect([shown(), tip.style.display, opacityOf(tip)]).toEqual([true, 'grid', '1']);
+});
+
+test.each([
+  ['without animate', () => fading([])],
+  ['with a duration of 0', () => fading([animate({ duration: 0 })])],
+  [
+    'under reduced motion',
+    () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        q => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }) as never,
+      );
+      return fading();
+    },
+  ],
+  [
+    'in an easy chart with animate: false',
+    () => {
+      const el = host();
+      lineChart(el, {
+        data: [
+          { x: 0, y: 1 },
+          { x: 10, y: 2 },
+        ],
+        x: 'x',
+        y: 'y',
+        animate: false,
+      });
+      const root = el.firstElementChild as HTMLElement;
+      const leave = () => root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+      return { el, tip: tipBoxOf(el)!, shown: tipOf(el), leave };
+    },
+  ],
+] as const)('the tooltip shows and hides at once %s', (_, make) => {
+  const { el, tip, shown, leave } = make();
+  hover(el, 50, 50);
+  expect([shown(), tip.style.opacity, tip.style.transition]).toEqual([true, '', '']);
+  leave();
+  expect([shown(), tip.style.display]).toEqual([false, 'none']);
+});
+
+test('destroying a chart while its tooltip fades leaves no timer', async () => {
+  const { el, chart, leave } = fading();
+  hover(el, 50, 50);
+  await twoFrames();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  leave();
+  expect(vi.getTimerCount()).toBe(1);
+  chart.destroy();
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 test('wheel events within one frame repaint once', async () => {
@@ -23656,7 +23749,7 @@ test("a chart's text is in its element's family: tick labels, legend, tooltip, l
   });
   hover(el, 150, 100);
   const tip = tipBoxOf(el)!;
-  expect(tip.style.display).not.toBe('none');
+  expect(tipOf(el)()).toBe(true);
   const leaves = textLeaves(el);
   for (const text of ['pears', 'fruit', 'note', 'View data'])
     expect(leaves.map(e => e.textContent)).toContain(text);

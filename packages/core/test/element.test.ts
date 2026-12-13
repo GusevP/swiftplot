@@ -1175,7 +1175,8 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
     sendUnder(el, 'pointermove', 150, 140);
     const all = [...el.shadowRoot!.querySelectorAll('div')];
     const on = (found?: HTMLElement) => !!found && found.style.display !== 'none';
-    return [on(all.find(d => d.style.borderLeftStyle === 'dashed')), on(tipBoxOf(el.shadowRoot!))];
+    const tip = !!tipBoxOf(el.shadowRoot!) && tipOf(el.shadowRoot!)();
+    return [on(all.find(d => d.style.borderLeftStyle === 'dashed')), tip];
   };
   el.spec = line({ crosshair: false });
   expect(shown()).toEqual([false, true]);
