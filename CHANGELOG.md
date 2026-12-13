@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-13
+
 ### Behaviour that changes
 
 - A line of `lineChart` and `comboChart` answers the pointer without `hit`: `onHover`, `onClick`, the cursor and a nearest tooltip get its rows. `hit: false` gives 0.14's, a line that answers nothing. The bare `line()` is unchanged and answers only given `hit: nearestOnLine`. A move over a 1,000,000-point `lineChart` with `onHover` takes 0.12 ms, where 0.14.0 took 0.11 with `hit: true` and 0.07 without (800 × 400, mean of 600 moves).
