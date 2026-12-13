@@ -482,7 +482,8 @@ the fields with their kinds and says which prop to pass.
 | line, area, combo | `does not apply, as the tooltip reads by x` | `tooltip: { mode: 'nearest' }` or a `tooltip.text`, which show what is nearest | write the rows with `title`, `value` and `after` |
 | bar | `does not apply, as the tooltip reads by x` | a `tooltip.text` with `mode: 'x'` on upright bars, which read their column by x | leave out `mode` or give `mode: 'nearest'` to show the bar nearest in that `text`, or write the rows with `title`, `value` and `after` |
 | scatter, pie, funnel, radial bars, radar, heatmap, histogram, box plot, candlestick, sankey, treemap, sunburst | `does not apply, as the tooltip shows what is nearest` | `tooltip: { mode: 'x' }`, or a `tooltip.title`, `value`, `snap` or `after`, which read by x | write the text with `tooltip.text` |
-| bar | `does not apply, as the tooltip shows what is nearest` | a `tooltip.title`, `value`, `snap` or `after` beside `mode: 'nearest'` or a `text`, or on `horizontal` bars, which take `mode: 'x'` neither | write the text with `tooltip.text`, or on upright bars leave out `mode: 'nearest'` and `text` |
+| bar | `does not apply, as the tooltip shows what is nearest` | a `tooltip.title`, `value`, `snap` or `after` beside `mode: 'nearest'` or a `text` | write the text with `tooltip.text`, or leave out `mode: 'nearest'` and `text` |
+| bar | `does not apply to horizontal bars, which show what is nearest` | `tooltip: { mode: 'x' }`, or a `tooltip.title`, `value`, `snap` or `after`, with `horizontal` | write the text with `tooltip.text`, or leave out `horizontal` to read the whole column by x |
 | pie | `strokeWidth takes 0 or more` | a negative or infinite `strokeWidth`, or one that is not a number | pass 0 or more |
 | pie | `text takes true, false or 'outside'` | another string as `text` on `pieChart` | pass one of those |
 | box plot | `zoom does not apply to boxes` | `zoom` | leave `zoom` out |

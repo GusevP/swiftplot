@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- An upright `barChart` reads a bar over its whole column: anywhere in a category the tooltip shows the category and a row per series, the bar under the pointer in bold, and the keys, the table and `sync` go by category; `tooltip: { mode: 'nearest' }` gives 0.15's. Bars with `horizontal` keep 0.15's nearest tooltip, keys and table, and `tooltip: { mode: 'x' }`, `title`, `value`, `snap` or `after` there throw `does not apply to horizontal bars, which show what is nearest`.
+
 ### Added
 
 - `valueFormat` on `xAxis`, `yAxis` and `y2Axis` of the easy charts: a function, or number format options as `format` takes them, for the values in the tooltip, the live region, the table and an error bar's ends, where the ticks and bar value labels keep `format`. Left out, `format` writes them as before. The tooltip title of a line, area or combo chart reads `xAxis.valueFormat`, but still not `xAxis.format`. Options on dates or categories throw `valueFormat as options does not apply to`, at build and at `update()`.

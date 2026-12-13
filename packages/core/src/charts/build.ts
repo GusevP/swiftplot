@@ -141,7 +141,7 @@ export const hovers = (
 
 type Tip = XTooltipProps | NearestTooltipProps;
 const FUNCTIONS = ['value', 'text', 'snap'] as const;
-const BY_X = ['title', 'value', 'snap', 'after'] as const;
+export const BY_X = ['title', 'value', 'snap', 'after'] as const;
 
 /** An easy chart's `tooltip` checked against the one mode its text has: the options, or undefined for none. */
 const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | undefined => {

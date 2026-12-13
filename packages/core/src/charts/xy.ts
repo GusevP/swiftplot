@@ -26,6 +26,7 @@ import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
 import type { Axis, Col, DotShape, Mark, Prepared, View } from '../types.js';
 import {
+  BY_X,
   dates,
   defined,
   easyChart,
@@ -563,6 +564,16 @@ export function xy(
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
         `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
+      );
+    const byX =
+      lying && tip
+        ? tip.mode === 'x'
+          ? "mode 'x'"
+          : BY_X.find(k => (tip as Record<string, unknown>)[k] !== undefined)
+        : undefined;
+    if (byX)
+      throw new Error(
+        `${name}: tooltip: ${byX} does not apply to horizontal bars, which show what is nearest`,
       );
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';

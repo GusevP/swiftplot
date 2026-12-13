@@ -11130,7 +11130,6 @@ test('each kind takes the tooltip modes of its text and throws on the others, at
     );
   }
   const nearest = [
-    [barChart, { x: 't', y: 'v', horizontal: true }],
     [scatterChart, { x: 'v', y: 'v' }],
     [pieChart, { label: 't', value: 'v' }],
     [histogramChart, { x: 'v' }],
@@ -16814,6 +16813,104 @@ test("with horizontal, the tooltip gives the category and the bar's own value, d
   expect(tipRows(stacked)).toEqual(['a · q: 2']);
   hover(stacked, 10, 50);
   expect(tipRows(stacked)).toEqual(['a · p: 1']);
+});
+
+test('lying grouped and stacked bars keep the nearest tooltip, keys and table of 0.15', async () => {
+  const data = [
+    { c: 'a', s: 'p', v: 1 },
+    { c: 'a', s: 'q', v: 2 },
+    { c: 'b', s: 'p', v: 3 },
+  ];
+  for (const stack of [false, true]) {
+    const el = host();
+    barChart(el, {
+      ...LYING,
+      data,
+      x: 'c',
+      y: 'v',
+      series: 's',
+      stack,
+      table: true,
+      horizontal: true,
+      xAxis: { domain: [0, 4] },
+    });
+    hover(el, 30, 30);
+    expect(tipRows(el)).toEqual(['a · q: 2']);
+    viewData(el).click();
+    expect(dataOf(el)).toMatchObject({
+      head: ['c', 'p', 'q'],
+      body: [
+        ['a', '1', '2'],
+        ['b', '3', ''],
+      ],
+    });
+    groupOf(el).focus();
+    await keys('{Home}');
+    expect(said(el)).toEqual(['a · p: 1']);
+    await keys('{ArrowDown}');
+    expect(said(el)).toEqual(['b · p: 3']);
+  }
+});
+
+test('horizontal refuses mode x and its options at build and at update(), and update() of horizontal swaps the reading each way', async () => {
+  const data = [
+    { c: 'a', s: 'p', v: 1 },
+    { c: 'a', s: 'q', v: 2 },
+  ];
+  const props = {
+    ...LYING,
+    data,
+    x: 'c',
+    y: 'v',
+    series: 's',
+    table: true,
+    xAxis: { domain: [0, 4] },
+  } as const;
+  const spec = (tooltip: object) => () => barChart.spec({ ...props, horizontal: true, tooltip } as never);
+  const refused = (k: string) =>
+    `barChart: tooltip: ${k} does not apply to horizontal bars, which show what is nearest`;
+  expect(spec({ mode: 'x' })).toThrow(refused("mode 'x'"));
+  for (const k of ['title', 'value', 'snap', 'after']) expect(spec({ [k]: String })).toThrow(refused(k));
+  expect(spec({ title: { prefix: 'N: ' } })).toThrow(refused('title'));
+  // Read before the tooltip's own checks, so a mistyped option still names horizontal.
+  expect(spec({ title: 1 })).toThrow(refused('title'));
+  for (const taken of [
+    {},
+    { mode: 'nearest' },
+    { text: String, reach: 5, missing: null },
+    { title: undefined },
+  ])
+    expect(spec(taken)).not.toThrow();
+  expect(spec({ mode: 'y' })).toThrow("barChart: tooltip: mode takes 'x' or 'nearest'");
+
+  for (const upright of [{}, { mode: 'nearest' }]) {
+    const el = host();
+    const c = barChart(el, { ...props, tooltip: upright } as never);
+    const column = 'mode' in upright ? ['a · q: 2'] : ['a', 'p: 1', 'q: 2'];
+    const read = async (x = 70) => {
+      hover(el, x, 30);
+      const tip = tipRows(el);
+      groupOf(el).focus();
+      await keys('{Home}');
+      const keyed = said(el);
+      viewData(el).click();
+      const table = dataOf(el)!.body;
+      viewData(el).click();
+      return { tip, keyed, table };
+    };
+    const shown = await read();
+    expect(shown.tip).toEqual(column);
+    c.update({ horizontal: true });
+    expect(await read(30)).toEqual({ tip: ['a · p: 1'], keyed: ['a · p: 1'], table: [['a', '1', '2']] });
+    expect(() => c.update({ tooltip: { mode: 'x' } } as never)).toThrow(refused("mode 'x'"));
+    expect(() => c.update({ horizontal: true, tooltip: { title: String } } as never)).toThrow(
+      refused('title'),
+    );
+    hover(el, 30, 30);
+    expect(tipRows(el)).toEqual(['a · p: 1']);
+    c.update({ horizontal: false });
+    expect(await read()).toEqual(shown);
+  }
 });
 
 const ruled = (el: HTMLElement, hex: string) =>

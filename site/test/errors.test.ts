@@ -320,6 +320,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'barChart' ? { tooltip: { mode: 'x', text: String } } : { tooltip: { mode: 'nearest' } },
   'does not apply, as the tooltip shows what is nearest': c =>
     c === 'barChart' ? { tooltip: { mode: 'nearest', title: String } } : { tooltip: { mode: 'x' } },
+  'does not apply to horizontal bars, which show what is nearest': () => ({
+    horizontal: true,
+    tooltip: { mode: 'x' },
+  }),
   'sync does not apply, as there is no x axis': () => ({ sync: 'a' }),
   'sync takes a string, a link from sync() or { key, view }': () => ({ sync: { key: 1 } }),
   'by is an option of sync(), not of the sync prop': () => ({ sync: { key: 'a', by: (k: number) => k } }),
