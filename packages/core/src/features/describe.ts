@@ -137,7 +137,7 @@ export function lineOf(
           ? '–'
           : t.missing
         : t.value(value, on, label, k.group ?? label, row, paired, size, slack),
-    color: (held !== undefined && chart.row(k, held)?.color) || k.color,
+    color: (held !== undefined && (k.options as { colors?: readonly string[] }).colors?.[held]) || k.color,
     y: value,
     axis: on,
     ...(held !== undefined && { mark: k, row: held }),

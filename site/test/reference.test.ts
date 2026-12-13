@@ -55,6 +55,9 @@ describe('extract()', () => {
     expect(entry('lineChart', 'xAxis.label')!.lines[0]!.type).toBe('string | false');
     expect(entry('lineChart', 'xAxis.utc')!.default).toBe('true');
     expect(entry('lineChart', 'tooltip')!.lines[0]!.description).toMatch(/tooltip/);
+    expect(new Set(entry('barChart', 'tooltip')!.lines.map(l => l.type))).toEqual(
+      new Set(['boolean | XTooltipProps | NearestTooltipProps']),
+    );
     expect(entry('lineChart', 'width')!.default).toBeUndefined();
     expect(entry('lineChart', 'yAxis.domain')!.default).toBe("'nice'");
     expect(entry('lineChart', 'xAxis.domain')!.default).toBeUndefined();

@@ -225,11 +225,10 @@ export function accessible(t: Grouped): Feature {
       const there = rows.filter(r => r.c === to);
       const tall = ({ k, i }: (typeof there)[number]) => !!anchor(k, i).hit;
       // Of a mark's rows at one x, the later is the one the pointer reads there.
+      const last = (m: Mark | undefined, high: boolean) =>
+        there.findLast(r => r.k === m && (!high || tall(r)));
       const { k, i } =
-        there.findLast(r => r.k === on && tall(r)) ??
-        there.find(tall) ??
-        there.findLast(r => r.k === on) ??
-        there[0]!;
+        last(on, true) ?? last(there.find(tall)?.k, true) ?? last(on, false) ?? last(there[0]!.k, false)!;
       say(list, list.indexOf(k), i, null, false, on);
     };
     // The rows of the next series nearest `to` across the steps: along x, or along y where the rows run down.

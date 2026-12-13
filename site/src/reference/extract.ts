@@ -75,6 +75,17 @@ export function extract(source: string): Record<ChartName, Entry[]> {
     if (ts.isUnionTypeNode(node)) return [...new Set(node.types.flatMap(t => render(t, shape, params)))];
     if (node.kind === ts.SyntaxKind.NeverKeyword) return [];
     if (ts.isParenthesizedTypeNode(node)) return render(node.type, shape, params);
+    if (ts.isIntersectionTypeNode(node)) {
+      // `{ key?: never }` only forbids keys, so the reference leaves it out.
+      const kept = node.types.filter(
+        t =>
+          !ts.isTypeLiteralNode(t) ||
+          !t.members.every(
+            m => ts.isPropertySignature(m) && m.questionToken && m.type?.kind === ts.SyntaxKind.NeverKeyword,
+          ),
+      );
+      if (kept.length === 1) return render(kept[0]!, shape, params);
+    }
     if (ts.isArrayTypeNode(node)) return [`${wrap(render(node.elementType, shape, params))}[]`];
     if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword)
       return render(node.type, shape, params).map(t => `readonly ${t}`);

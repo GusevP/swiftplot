@@ -23387,6 +23387,49 @@ test('the keys of an upright barChart step onto a column of zeros, one series or
   expect([said(two), parseFloat(ringOf(two).style.left)]).toEqual([['q', 'c', 'p: 0', 'q: 3'], left]);
 });
 
+test("the tooltip over a coloured bar with no height, zero or clipped, takes that bar's colour on hover and keys", async () => {
+  for (const [y, domain] of [
+    [0, [0, 4]],
+    [0.2, [0.5, 4]],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      width: 300,
+      height: 100,
+      margin: ZERO,
+      x: { domain: [0, 3], label: '' },
+      y: { domain: [...domain], label: '' },
+      marks: [
+        bar({
+          label: 'b',
+          x1: [0, 1, 2],
+          x2: [1, 2, 3],
+          y: [1, y, 2],
+          color: BLUE,
+          colors: [BLUE, RED, BLUE],
+        }),
+      ],
+      use: [
+        tooltip({ mode: 'x', title: String, value: String }),
+        a11y({ mode: 'x', title: String, value: String }),
+      ],
+    });
+    hover(el, 150, 50);
+    const red = [undefined, 'rgb(255, 0, 0)'];
+    expect(tipColors(el)).toEqual(red);
+    // The keys step over a clipped bar, as over any bar not drawn.
+    if (y) continue;
+    groupOf(el).focus();
+    await keys('{Home}');
+    await keys('{ArrowRight}');
+    expect([said(el), tipColors(el)]).toEqual([['1.5', 'b: 0'], red]);
+  }
+  const el = host();
+  barChart(el, { ...BARE, data: [{ c: 'a', v: 0, ink: RED }], x: 'c', y: 'v', color: 'ink', colors: [BLUE] });
+  hover(el, 50, 50);
+  expect(tipColors(el)).toContain('rgb(255, 0, 0)');
+});
+
 test('the keys of bars that share a middle step onto the one drawn, wherever it is among them', async () => {
   const el = host();
   plot(el, {
@@ -23423,6 +23466,30 @@ test('the keys of bars that share a middle step onto the one drawn, wherever it 
   expect([said(both), hovered]).toEqual([
     ['0.5', 'b: 2'],
     ['0.5', 'b: 2'],
+  ]);
+  const two = host();
+  plot(two, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 2], label: '' },
+    marks: [
+      bar({ label: 'a', x1: [0], x2: [1], y: [0], color: BLUE }),
+      bar({ label: 'b', x1: [0, 0], x2: [1, 1], y: [1, 2], color: RED }),
+    ],
+    use: [
+      tooltip({ mode: 'x', title: String, value: String }),
+      a11y({ mode: 'x', title: String, value: String }),
+    ],
+  });
+  hover(two, 50, 90);
+  const over = tipRows(two);
+  groupOf(two).focus();
+  await keys('{Home}');
+  expect([said(two), over]).toEqual([
+    ['0.5', 'a: 0', 'b: 2'],
+    ['0.5', 'a: 0', 'b: 2'],
   ]);
 });
 
