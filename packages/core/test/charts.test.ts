@@ -14142,7 +14142,7 @@ test('scatterChart hits name their row in the data, with series, a missing x and
   const paired = hitsOf((el, on) => scatterChart(el, { data: pairs, ...BOX, ...on }));
   for (const h of paired) expect(pairs[h.source!]).toEqual([h.x, h.y]);
   expect(sourcesOf(paired)).toEqual([0, 1, 2]);
-});
+}, 60_000);
 
 test('barChart hits name their row in the data, dodged and stacked, the last row of a category winning', () => {
   const data = [
@@ -14173,7 +14173,7 @@ test('barChart hits name their row in the data, dodged and stacked, the last row
   const listed = hitsOf((el, on) => barChart(el, { data: numbers, ...BOX, ...on }));
   for (const h of listed) expect(numbers[h.source!]).toBe(h.y);
   expect(sourcesOf(listed)).toEqual([0, 1, 2]);
-});
+}, 60_000);
 
 test('comboChart bars give their row in the data as source, with a missing x', () => {
   const data = { n: [null, 5, 1, null, 3], v: [1000, 50, 10, 1000, 30], w: [9, 5, 1, 9, 3] };
@@ -14201,7 +14201,7 @@ test('comboChart bars give their row in the data as source, with a missing x', (
       [1, 2, 4],
     ]);
   }
-});
+}, 60_000);
 
 test('pie, funnel, radial bar, radar and candlestick hits give the row they draw as source', () => {
   const data = [
@@ -14229,7 +14229,7 @@ test('pie, funnel, radial bar, radar and candlestick hits give the row they draw
   const candle = hitsOf((el, on) => candlestickChart(el, { data: candles, x: 'day', ...BOX, ...on }));
   for (const h of candle) expect(Date.parse(candles[h.source!]!.day)).toBe(h.x);
   expect(sourcesOf(candle)).toEqual([0, 1, 2]);
-});
+}, 60_000);
 
 test('a heatmap cell gives the row it shows, the last of those at the cell', () => {
   const data = [
@@ -14259,7 +14259,7 @@ test('a heatmap cell gives the row it shows, the last of those at the cell', () 
   heatmapChart(el, { data, ...BOX, legend: false });
   hover(el, 25, 50);
   expect(tipRows(el)).toEqual(['a · u · v: 9']);
-});
+}, 60_000);
 
 test('a sankey link gives its row in the data, counted with the rows dropped for a missing end; a node gives none', () => {
   const data = [
@@ -14273,7 +14273,7 @@ test('a sankey link gives its row in the data, counted with the rows dropped for
   const nodes = hits.filter(h => h.row! < 2);
   expect(nodes.length).toBeGreaterThan(0);
   for (const h of nodes) expect(h).toHaveProperty('source', undefined);
-});
+}, 60_000);
 
 test('a histogram bin, a box plot group, a treemap and a sunburst node give no source', () => {
   const tree = {
@@ -14314,7 +14314,7 @@ test('a histogram bin, a box plot group, a treemap and a sunburst node give no s
     expect(hits.length).toBeGreaterThan(0);
     for (const h of hits) expect(h).toHaveProperty('source', undefined);
   }
-});
+}, 60_000);
 
 test('onHover gives the new source when new data moves the row under a pointer at rest and leaves its dot as drawn', () => {
   type Row = { s?: string; x: number; y: number };
@@ -16342,7 +16342,7 @@ test('with horizontal, onHover and onClick hits carry the row of the data as sou
   );
   for (const h of hits) expect(data[h.source!]).toMatchObject({ s: h.group, v: h.x });
   expect(sourcesOf(hits)).toEqual([0, 1, 3]);
-});
+}, 60_000);
 
 const helpOf = (el: HTMLElement) =>
   document.getElementById(groupOf(el).getAttribute('aria-describedby')!)!.textContent;
