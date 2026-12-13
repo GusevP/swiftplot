@@ -11147,6 +11147,16 @@ test.each([
   expect([shown(), tip.style.display]).toEqual([false, 'none']);
 });
 
+test("whenSettled of another chart in the window leaves the tooltip's fade-in to its own frames", async () => {
+  const { el, tip } = fading();
+  const other = plot(host(), { ...frame, marks: [line({ x: [0, 10], y: [0, 1], color: RED })] });
+  hover(el, 50, 50);
+  await whenSettled(other);
+  expect(tip.style.opacity).toBe('0');
+  await twoFrames();
+  expect(tip.style.opacity).toBe('1');
+});
+
 test('destroying a chart while its tooltip fades leaves no timer', async () => {
   const { el, chart, leave } = fading();
   hover(el, 50, 50);

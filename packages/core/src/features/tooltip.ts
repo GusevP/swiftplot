@@ -6,7 +6,7 @@ import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
 import { follows, listed, xTexts, type Along, type ByX } from './pointing.js';
-import { EASE, eases, nextFrame, unprinted, WAIT } from './unprinted.js';
+import { EASE, eases, unprinted, WAIT } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
 export type TooltipOptions =
@@ -198,12 +198,12 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     const { style } = tip;
     // The dim's ease, out(t) = 1 - (1 - t)³, as a curve CSS takes.
     const FADE = `opacity ${EASE}ms cubic-bezier(0.33, 1, 0.68, 1)`;
-    let frame: (() => void) | undefined;
+    let frame = 0;
     let timer = 0;
     const settle = () => {
-      frame?.();
+      chart.win.cancelAnimationFrame(frame);
       chart.win.clearTimeout(timer);
-      frame = undefined;
+      frame = 0;
       timer = 0;
     };
     const fades = () => {
@@ -231,9 +231,10 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       } else if (style.display === 'none') {
         at('0');
         // Input is handled in the frame's own turn before its callbacks, so one frame would set 1 before 0 is drawn.
-        frame = nextFrame(chart.win, () => {
-          frame = nextFrame(chart.win, () => {
-            frame = undefined;
+        // Not nextFrame(): whenSettled() of any chart in the window flushes its queue, which would skip the fade.
+        frame = chart.win.requestAnimationFrame(() => {
+          frame = chart.win.requestAnimationFrame(() => {
+            frame = 0;
             at('1', FADE);
           });
         });
