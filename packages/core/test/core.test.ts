@@ -128,6 +128,8 @@ import {
   tipRow,
   tipRowsOf,
   tipLines,
+  tipBoxOf,
+  tipBoxesOf,
   lineOfRow,
   reddish,
   bluish,
@@ -9780,7 +9782,7 @@ const themed = (theme?: Options['theme']) => {
   const read = () => {
     const [x, y] = [Math.round(chart.xPx(5)), Math.round(chart.yPx(0.5))];
     const text = (s: string) => [...root.querySelectorAll('div')].find(d => d.textContent === s)!;
-    const tip = [...root.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+    const tip = tipBoxOf(root)!;
     const style = getComputedStyle(tip);
     return {
       grid: pixel(el, x + 20, y),
@@ -10048,6 +10050,31 @@ test('a long label in the x tooltip wraps inside its cell and leaves its value w
   expect([tip.left >= root.left, tip.right <= root.right]).toEqual([true, true]);
   expect(row.children[1]!.scrollWidth).toBeLessThanOrEqual(row.children[1]!.clientWidth);
 });
+
+test.each([
+  ['a long label', 'a label far longer than this narrow chart is wide', '1,234.5'],
+  ['a short label', 'A', '1'.repeat(40)],
+])(
+  'the x tooltip with %s and a value wider than the box shows the whole value inside it',
+  (_, label, text) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      width: 200,
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label })],
+      use: [tooltip({ mode: 'x', title: () => 'at', value: () => text })],
+    });
+    const root = hover(el, 100, 50).getBoundingClientRect();
+    const row = tipRow(el, `${label}: ${text}`)!;
+    const [name, value] = [...row.children].map(c => c.getBoundingClientRect());
+    const tip = row.parentElement!.getBoundingClientRect();
+    expect([tip.left >= root.left, tip.right <= root.right]).toEqual([true, true]);
+    expect(value!.right).toBeLessThanOrEqual(tip.right - 9);
+    expect(name!.width).toBeGreaterThan(0);
+    expect(name!.right).toBeLessThanOrEqual(value!.left);
+    expect(row.children[1]!.scrollWidth).toBeLessThanOrEqual(row.children[1]!.clientWidth);
+  },
+);
 
 test.each([
   ['words', 'Treated '.repeat(24) + 'Control!'],
@@ -11000,7 +11027,7 @@ test('a drag hides the tooltip from the move that passes 4 px until a move after
     marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'named' })],
     use: [tooltip({ mode: 'x', title: String, value: String }), zoom()],
   });
-  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  const tip = tipBoxOf(el)!;
   const showing = () => tip.style.display !== 'none';
   press(el, 'pointermove', 100, 50);
   expect(showing()).toBe(true);
@@ -23492,7 +23519,7 @@ test("a chart's text is in its element's family: tick labels, legend, tooltip, l
     ],
   });
   hover(el, 150, 100);
-  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  const tip = tipBoxOf(el)!;
   expect(tip.style.display).not.toBe('none');
   const leaves = textLeaves(el);
   for (const text of ['pears', 'fruit', 'note', 'View data'])
@@ -26868,7 +26895,7 @@ test.each([false, true])('what hover() installs is not installed again beside it
   const installed = (...use: Feature[]) => {
     const el = host();
     plot(el, { ...frame, marks: twoLines(), use: last ? use.toReversed() : use });
-    const boxes = [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
+    const boxes = tipBoxesOf(el);
     return [boxes.length, crossesOf(el).length];
   };
   expect(installed(hoverOf(X_TIP))).toEqual([1, 1]);

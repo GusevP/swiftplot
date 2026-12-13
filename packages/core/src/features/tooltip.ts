@@ -119,9 +119,10 @@ export function tooltip(t: TooltipOptions): Feature {
 export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
   return kinded('tooltip', chart => {
     const { doc } = chart;
+    // The value column stops 3em short of the box, room for the gap, a swatch and a letter, so an unbroken value breaks.
     const tip = chart.layer(
       'div',
-      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100',
+      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto minmax(auto,calc(100% - 3em));column-gap:1em;align-items:baseline;z-index:100',
     );
     unprinted.add(tip);
     const restyle = () => {

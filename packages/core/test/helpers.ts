@@ -227,9 +227,11 @@ export function fake<P>() {
   return { mount, calls };
 }
 
+/** Every tooltip box in the chart, to count them. */
+export const tipBoxesOf = (el: ParentNode) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
 /** The tooltip's box, if the chart has one. */
-export const tipBoxOf = (el: ParentNode) =>
-  [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100');
+export const tipBoxOf = (el: ParentNode) => tipBoxesOf(el)[0];
 /** The tooltip's rows, in order; empty when it has none. */
 export const tipRowsOf = (el: ParentNode) => [...(tipBoxOf(el)?.children ?? [])] as HTMLElement[];
 /** A tooltip row as one line: "label: value" from its two cells, else its text. */

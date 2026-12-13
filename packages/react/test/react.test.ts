@@ -87,6 +87,7 @@ import {
   runOf,
   texts,
   themeIn,
+  tipBoxesOf,
   tipLines,
   tipOf,
   twoFrames,
@@ -2635,7 +2636,7 @@ const plotLined = {
 const plotParts = (el: HTMLElement) => {
   const divs = [...el.querySelectorAll('div')];
   return [
-    divs.filter(d => d.style.zIndex === '100').length,
+    tipBoxesOf(el).length,
     divs.filter(d => d.style.borderLeftStyle === 'dashed').length,
     el.querySelectorAll('[role=group]').length,
     red(pixel(el, 50, 50)),

@@ -123,6 +123,7 @@ import {
   snapshot,
   tipOf,
   tipBoxOf,
+  tipBoxesOf,
   tipLines,
   tipRowsOf,
   twoFrames,
@@ -9717,7 +9718,6 @@ const rooted = (name: string, value: string) => {
     document.documentElement.style.removeProperty(name);
   });
 };
-const tipBox = (el: HTMLElement) => [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
 
 test.each(LOCALE_KINDS)(
   '%s takes --swiftplot-text, -surface and -border from an ancestor into its theme and its export',
@@ -9801,7 +9801,7 @@ test("the tooltip's box takes --swiftplot-text, -surface and -border", () => {
   const el = under(BOXED);
   lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });
   hover(el, 150, 100);
-  const s = getComputedStyle(tipBox(el));
+  const s = getComputedStyle(tipBoxOf(el)!);
   expect([s.color, s.backgroundColor, s.borderTopColor]).toEqual([
     'rgb(16, 32, 48)',
     'rgb(254, 220, 186)',
@@ -11950,7 +11950,7 @@ test.each(DOORS)(
     for (const own of [tooltip, hoverOf]) {
       const el = host();
       mount(el, { ...explicit(), tooltip: tipFrom('p'), use: [own(tipFrom('u'))] });
-      expect([...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100')).toHaveLength(1);
+      expect(tipBoxesOf(el)).toHaveLength(1);
       expect(crossesOf(el)).toHaveLength(1);
       hover(el, 100, 50);
       expect(tipRows(el)).toEqual([`u${5 * DAY}`, 'a: u0.5']);
@@ -11978,7 +11978,7 @@ test.each([
   const installed = ({ use, ...options }: Options, own: Feature) => {
     const el = host();
     plot(el, { ...options, use: [...list(use!, own)] });
-    const boxes = [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
+    const boxes = tipBoxesOf(el);
     hover(el, 50, 50);
     return { el, count: [boxes.length, crossesOf(el).length] };
   };
@@ -12031,8 +12031,7 @@ const framed = (o: Partial<PlotOptions> & Pick<PlotOptions, 'marks'>): PlotOptio
 });
 const lineA = (color = RED) => line({ label: 'a', x: ROW_XS, y: [2, 2, 2], color, width: 4 });
 const dotsOf = (label: string, x: number, color: string) => dots({ label, x: [x], y: [2], r: [6], color });
-const tipBoxes = (el: HTMLElement) =>
-  [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
+const tipBoxes = (el: HTMLElement) => tipBoxesOf(el).length;
 
 test.each([
   [
@@ -13813,11 +13812,15 @@ test.each(
     click(el, 100, 50);
     const entry = entriesOf(el)[1]!;
     entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
-    const [calls, place] = [focus.mock.calls.length, tipBox(el).style.transform];
+    const [calls, place] = [focus.mock.calls.length, tipBoxOf(el)!.style.transform];
     expect(focus.mock.lastCall?.[0]).toBe('b');
     m.update({ tooltip: tip('q') });
     expect(tipRows(el)).toEqual(mode === 'x' ? [`q${5 * DAY}`, 'a: q0.5', 'b: q0.25'] : ['qa']);
-    expect([tipOf(el)(), tipBox(el).style.transform, focus.mock.calls.length]).toEqual([true, place, calls]);
+    expect([tipOf(el)(), tipBoxOf(el)!.style.transform, focus.mock.calls.length]).toEqual([
+      true,
+      place,
+      calls,
+    ]);
   },
 );
 

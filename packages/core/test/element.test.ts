@@ -18,7 +18,7 @@ import { gradient, toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
-import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
+import { at, decode, entriesOf, middleOf, other, tipBoxOf, tipOf, wheel } from './helpers.js';
 import { ALL_SPECIMENS, CHARTS, answered, answers, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
@@ -1174,10 +1174,7 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
     sendUnder(el, 'pointermove', 150, 140);
     const all = [...el.shadowRoot!.querySelectorAll('div')];
     const on = (found?: HTMLElement) => !!found && found.style.display !== 'none';
-    return [
-      on(all.find(d => d.style.borderLeftStyle === 'dashed')),
-      on(all.find(d => d.style.zIndex === '100')),
-    ];
+    return [on(all.find(d => d.style.borderLeftStyle === 'dashed')), on(tipBoxOf(el.shadowRoot!))];
   };
   el.spec = line({ crosshair: false });
   expect(shown()).toEqual([false, true]);

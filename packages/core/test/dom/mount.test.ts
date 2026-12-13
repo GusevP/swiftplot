@@ -57,7 +57,7 @@ import {
 import { timeTitle } from '../../src/charts/defaults.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { contextMock, errors } from './errors.js';
-import { swatchOf, tipLines, tipRowsOf } from '../helpers.js';
+import { swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
@@ -521,7 +521,7 @@ test.each([
     const el = host();
     const m = mount(el, { ...SIZE, marks: RED_LINE });
     expect(el.querySelector('[role=group]')).not.toBeNull();
-    expect([...el.querySelectorAll('div')].some(d => d.style.zIndex === '100')).toBe(true);
+    expect(tipBoxOf(el)).toBeDefined();
     m.update({ marks: [line({ label: 'a', x: [0, 1], y: [1, 0], color: 'red' })] });
     m.update({ defaults: false });
     expect(el.querySelector('[role=group]')).toBeNull();
@@ -537,7 +537,7 @@ test.each([
 test('mount() given tooltip is made, given a new tip, one of the other mode and none, and destroyed without a canvas', () => {
   const seen = errors();
   const el = host();
-  const tips = () => [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
+  const tips = () => tipBoxesOf(el).length;
   const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
   const c = mount(el, {
     ...SIZE,
@@ -567,7 +567,7 @@ test('a tooltip row is made with its hidden, empty swatch of its colour without 
     pointer: { x: 5, y: 0.5 },
     use: [tooltip({ mode: 'nearest', text: label => label })],
   });
-  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  const tip = tipBoxOf(el)!;
   const swatch = tip.firstElementChild!.firstElementChild as HTMLElement;
   expect([
     tip.textContent,
