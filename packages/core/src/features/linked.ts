@@ -112,21 +112,33 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     let wanted: SyncMessage | null = null;
     let hearing = false;
     let index: Index | undefined;
-    let given: { marks: readonly Mark[]; at?: Map<number, number> } | undefined;
-    // On a log x a row's key is the value the app gave log().col(), as 10 ** Math.log10(5) is not 5.
-    const keyAt = (x: number, axis: object | undefined) => {
-      if (!axis || kindOf(axis) !== 'log') return chart.real('x', x);
+    let given: { marks: readonly Mark[]; axis: object; at?: Map<number, number> } | undefined;
+    const logOf = (axis: object | undefined) =>
+      axis && kindOf(axis) === 'log' ? (axis as { to: (v: number, axis: object) => number }) : undefined;
+    // On a log x a row's key is the value the app gave log().col(), as 10 ** Math.log10(5) is not 5; one whose source
+    // was since overwritten, or a place made with to(), has none, and a sent one is the shortest number landing there.
+    const keyAt = (x: number, axis: object | undefined, sent = false) => {
+      const log = logOf(axis);
+      if (!log) return chart.real('x', x);
       const marks = chart.marks();
-      if (given?.marks !== marks) {
-        given = { marks };
+      if (given?.marks !== marks || given.axis !== axis) {
+        given = { marks, axis: log };
         for (const k of marks)
           for (const c of k.channels.x) {
             const o = originals.get(c);
             for (let i = 0; o && i < c.length; i++)
-              if (Number.isFinite(c[i])) (given.at ??= new Map()).set(c[i]!, o[i]!);
+              if (Number.isFinite(c[i]) && log.to(o[i]!, log) === c[i])
+                (given.at ??= new Map()).set(c[i]!, o[i]!);
           }
       }
-      return given.at?.get(x) ?? chart.real('x', x);
+      const known = given.at?.get(x);
+      if (known !== undefined) return known;
+      const v = chart.real('x', x);
+      for (let p = 1; sent && p < 17; p++) {
+        const r = +v.toPrecision(p);
+        if (log.to(r, log) === x) return r;
+      }
+      return v;
     };
     const member: SyncMember = message => {
       heard = message;
@@ -259,7 +271,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         if (had === undefined) found.set(key!, x);
         else if (typeof had === 'number') {
           if (had !== x) found.set(key!, [had, x]);
-        } else if (!had.includes(x)) had.push(x);
+        } else had.push(x);
       };
       if (band) band.categories.forEach((c, i) => add(band.keys?.[i] ?? c, i));
       for (const k of marks) {
@@ -286,12 +298,20 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
       return (index = { marks, axis, by: to.by, rows: found, at, onY, ...(band && { band }) });
     };
     // The x of the row of the key heard, in the marks' space; of several, the one nearest the x sent, else the first.
-    const matched = (m: SyncMessage & { key: SyncKey }, { rows: found, band }: Index): number | undefined => {
+    const matched = (
+      m: SyncMessage & { key: SyncKey },
+      { rows: found, band, axis }: Index,
+    ): number | undefined => {
       const off = (x: number) => {
         const v = band ? band.keys?.[x] : chart.real('x', x);
         return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
       };
-      const had = found.get(m.key) ?? [];
+      const log = typeof m.key === 'number' && logOf(axis as object);
+      // A row of no known source is keyed by its place's real value, where a key sent for that place lands.
+      const had =
+        found.get(m.key) ??
+        (log ? found.get(by(chart.real('x', log.to(m.key as number, log)))!) : undefined) ??
+        [];
       let best: number | undefined;
       for (const x of typeof had === 'number' ? [had] : had)
         if (best === undefined || (m.x !== undefined && off(x) < off(best))) best = x;
@@ -350,7 +370,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         wanted = usable(key) ? { key: key! } : null;
         return;
       }
-      const key = row || near !== undefined ? by(keyAt(at, axis)) : undefined;
+      const key = row || near !== undefined ? by(keyAt(at, axis, true)) : undefined;
       wanted = { x: chart.real('x', x), ...(usable(key) && { key: key! }) };
     };
     const hide = () => {

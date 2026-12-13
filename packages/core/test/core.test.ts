@@ -13536,6 +13536,71 @@ test('a row at x = 100 / 3 is one key on a linear x and on a log x, where a shor
   expect(got.filter(Boolean).map(m => (m as { key: number }).key)).toEqual([v, v]);
 });
 
+const logLinked = () => {
+  const link = sync();
+  const got = sentOn(link);
+  const at = (x: Options['x'], xs: ArrayLike<number>) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x,
+      marks: [dots({ x: xs, y: [0.5], r: [4], color: RED })],
+      use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'here' })],
+    });
+    return { el, shown: () => tipOf(el)() };
+  };
+  const keys = () => got.filter(Boolean).map(m => (m as { key: number }).key);
+  return { at, keys };
+};
+
+test('a log place made with to(), not col(), is one key with a linear row at 5, sent either way', () => {
+  const { at, keys } = logLinked();
+  const ten = log({ label: '', base: 10, domain: [1, 100] });
+  const plain = at(frame.x, [5]);
+  const tens = at(ten, [ten.to(5, ten)]);
+  hover(plain.el, 50, 50);
+  expect(tens.shown()).toBe(true);
+  leave(plain.el);
+  hover(tens.el, (100 * Math.log10(5)) / 2, 50);
+  expect(plain.shown()).toBe(true);
+  leave(tens.el);
+  expect(keys()).toEqual([5, 5]);
+});
+
+test("a log column whose source given col() was refilled since keys its rows by their places, not the source's new values", () => {
+  const { at, keys } = logLinked();
+  const ten = log({ label: '', base: 10, domain: [1, 100] });
+  const scratch = new Float64Array([5]);
+  const plain = at(frame.x, [5]);
+  const tens = at(ten, ten.col(scratch));
+  scratch[0] = 7;
+  ten.col(scratch);
+  hover(plain.el, 50, 50);
+  expect(tens.shown()).toBe(true);
+  leave(plain.el);
+  hover(tens.el, (100 * Math.log10(5)) / 2, 50);
+  expect(plain.shown()).toBe(true);
+  leave(tens.el);
+  expect(keys()).toEqual([5, 5]);
+});
+
+test('of many rows of one key, repeated places among them, the one nearest the x sent is shown', () => {
+  const link = sync({ by: () => 0 });
+  const el = host();
+  const text = vi.fn((_l: string, x: number) => `${x / DAY}`);
+  const xs = [2, 2, 3, 3, 4, 3, 2, 4].map(d => d * DAY);
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [dots({ x: xs, y: xs.map(() => 0.5), r: xs.map(() => 4), color: RED })],
+  });
+  const sender = host();
+  plot(sender, daysLine(linked(link, { snap: toDay })));
+  for (const d of [3, 2, 4]) {
+    hover(sender, d * 10, 50);
+    expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, d * DAY]);
+  }
+});
+
 test.each([
   ['its own options', true],
   ['options of its own', false],
