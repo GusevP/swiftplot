@@ -13566,7 +13566,7 @@ test('a log place made with to(), not col(), is one key with a linear row at 5, 
   expect(keys()).toEqual([5, 5]);
 });
 
-test('a key that is not itself an x, as a bucket index, finds no log place by its value, and one that is does', () => {
+test('a key made by by() finds no log place by its value, and a by is never given its own key', () => {
   const plainAt = (at: ReturnType<typeof logLinked>['at']) => at({ domain: [0, 20], label: '' }, [10]);
   const ten = () => log({ label: '', base: 10, domain: [1, 100] });
   const decade = logLinked(sync({ by: x => Math.floor(Math.log10(x)) }));
@@ -13579,12 +13579,27 @@ test('a key that is not itself an x, as a bucket index, finds no log place by it
   expect([two.shown(), twenty.shown()]).toEqual([false, true]);
   leave(sender.el);
   expect(decade.keys()).toEqual([1]);
-  const whole = logLinked(sync({ by: Math.round }));
-  const plain = plainAt(whole.at);
-  const s = ten();
-  const tens = whole.at(s, [s.to(10, s)]);
-  hover(plain.el, 50, 50);
-  expect(tens.shown()).toBe(true);
+  const floor = logLinked(sync({ by: Math.floor }));
+  const eight = floor.at({ domain: [0, 20], label: '' }, [8]);
+  const c = ten();
+  const seven = floor.at(c, c.col([7.5]));
+  hover(eight.el, 40, 50);
+  expect(seven.shown()).toBe(false);
+  leave(eight.el);
+  expect(floor.keys()).toEqual([8]);
+  const raw = logLinked(
+    sync({
+      by: x => {
+        if (x >= 1000) throw new Error('given its own key');
+        return x * 1000;
+      },
+    }),
+  );
+  const from = raw.at(frame.x, [5]);
+  const into = raw.at(frame.x, [5]);
+  hover(from.el, 50, 50);
+  expect(into.shown()).toBe(true);
+  expect(raw.keys()).toEqual([5000]);
 });
 
 test("a log column whose source given col() was refilled since keys its rows by their places, not the source's new values", () => {

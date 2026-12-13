@@ -307,11 +307,11 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         return typeof v === 'number' ? Math.abs(v - m.x!) : Infinity;
       };
       // A row of no known source is keyed by its place's real value, where a key sent for that place lands; a key
-      // that is not itself an x, as a bucket's index, is no place.
-      const log = typeof m.key === 'number' && (!to.by || to.by(m.key) === m.key) && logOf(axis as object);
+      // made by by() need not be an x, so it is no place.
+      const log = typeof m.key === 'number' && !to.by && logOf(axis as object);
       const had =
         found.get(m.key) ??
-        (log ? found.get(by(chart.real('x', log.to(m.key as number, log)))!) : undefined) ??
+        (log ? found.get(chart.real('x', log.to(m.key as number, log))) : undefined) ??
         [];
       let best: number | undefined;
       for (const x of typeof had === 'number' ? [had] : had)
