@@ -27628,6 +27628,24 @@ test("mode 'x' gives a band axis' title its column's index and category in the b
   expect(dataOf(el)!.body.map(r => r[0])).toEqual(['0 A', '1 B', '2 C', '3 D']);
 });
 
+test("mode 'x' calls the title with x alone on a band axis of no categories, in the box and the table", async () => {
+  const given: unknown[][] = [];
+  const t = { mode: 'x', title: (...args: unknown[]) => (given.push(args), 'x'), value: String } as const;
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: band({ label: '', categories: [] }),
+    marks: [line({ x: [0], y: [0.5], color: BLUE, label: 'l' })],
+    use: [tooltip(t), table(t)],
+  });
+  hover(el, 50, 50);
+  viewData(el).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)!.body.length).toBe(1);
+  expect(given.length).toBeGreaterThanOrEqual(2);
+  expect(given.every(a => a.length === 1 && a[0] === 0)).toBe(true);
+});
+
 test("mode 'x' calls the title with x alone on a continuous axis, through tooltip() and mount()", () => {
   const given: unknown[][] = [];
   const title = (...args: unknown[]) => (given.push(args), 'x');

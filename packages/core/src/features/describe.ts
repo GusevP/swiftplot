@@ -64,7 +64,8 @@ export const categoryAt = (categories: readonly string[], x: number): [index: nu
 /** What mode 'x''s title is called with at x: on a band axis its column's index and category, else x in real units. */
 export const titleArgs = (chart: Internals, x: number): [x: number, category?: string] => {
   const a = xAxisOf(chart);
-  return a && 'categories' in a ? categoryAt((a as BandAxis).categories, x) : [chart.real('x', x)];
+  const c = a && 'categories' in a ? (a as BandAxis).categories : undefined;
+  return c?.length ? categoryAt(c, x) : [chart.real('x', x)];
 };
 
 /** Row i of a mark read by intervals at x, on this chart: its category's width there is the chart's. */
