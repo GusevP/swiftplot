@@ -96,7 +96,7 @@ import { most, solve } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
-import { atX, nearest } from '../src/features/describe.js';
+import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
@@ -27582,9 +27582,79 @@ test("tooltip({ mode: 'x' }) and hoverFocus() read no bar at a band category no 
   const at = (px: number) => (hover(el, px, 80), tipLines(el));
   expect(at(50)).toEqual(['x=1.00']);
   expect(pixel(el, 85, 80)).toEqual(BLUE_PIXEL);
-  expect(at(65)).toEqual(['x=1.45']);
-  expect(at(68)).toEqual(['x=1.54', 'a: 0.7']);
+  expect(at(65)).toEqual(['x=1.00']);
+  expect(at(68)).toEqual(['x=2.00', 'a: 0.7']);
   expect(pixel(el, 85, 80)).toEqual(GREEN_PIXEL);
+});
+
+test('categoryAt() gives the index of the category x is in, kept to the categories, and that category', () => {
+  const c = ['A', 'B', 'C', 'D'];
+  expect([-5, -0.5, 0.49, 1.4, 1.5, 3.4, 9].map(x => categoryAt(c, x))).toEqual([
+    [0, 'A'],
+    [0, 'A'],
+    [0, 'A'],
+    [1, 'B'],
+    [2, 'C'],
+    [3, 'D'],
+    [3, 'D'],
+  ]);
+  expect(Object.is(categoryAt(c, -0.5)[0], 0)).toBe(true);
+});
+
+test("mode 'x' gives a band axis' title its column's index and category in the box, the live region and the table, and a line reads between columns", async () => {
+  const el = host();
+  const t = {
+    mode: 'x',
+    title: (x: number, c?: string) => `${x} ${c}`,
+    value: (y: number) => y.toFixed(2),
+  } as const;
+  plot(el, {
+    ...frame,
+    x: band({ label: '', categories: ['A', 'B', 'C', 'D'] }),
+    marks: [line({ x: [0, 1, 2, 3], y: [0.2, 0.4, 0.8, 0.6], color: BLUE, label: 'l' })],
+    use: [tooltip(t), a11y(t), table(t)],
+  });
+  // 25 px a category, A's centred at 12.5.
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
+  expect(at(47.5)).toEqual(['1 B', 'l: 0.56']);
+  expect(at(50)).toEqual(['2 C', 'l: 0.60']);
+  expect(at(1)[0]).toBe('0 A');
+  expect(at(99)[0]).toBe('3 D');
+  groupOf(el).focus();
+  await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+  expect(said(el)).toEqual(['1 B', 'l: 0.40']);
+  viewData(el).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)!.body.map(r => r[0])).toEqual(['0 A', '1 B', '2 C', '3 D']);
+});
+
+test("mode 'x' calls the title with x alone on a continuous axis, through tooltip() and mount()", () => {
+  const given: unknown[][] = [];
+  const title = (...args: unknown[]) => (given.push(args), 'x');
+  const marks = [line({ x: [0, 10], y: [0.2, 0.4], color: BLUE, label: 'l' })];
+  const el = host();
+  plot(el, { ...frame, marks, use: [tooltip({ mode: 'x', title, value: String })] });
+  hover(el, 50, 50);
+  const other = host();
+  mount(other, { ...frame, marks, tooltip: { mode: 'x', title, value: String } });
+  hover(other, 50, 50);
+  expect(given.length).toBeGreaterThanOrEqual(2);
+  expect(given.every(a => a.length === 1 && a[0] === 5)).toBe(true);
+});
+
+test("mount()'s tooltip in mode 'x' gives a band axis' title its category, and the next title after update()", () => {
+  const el = host();
+  const options = {
+    ...frame,
+    x: band({ label: '', categories: ['A', 'B', 'C', 'D'] }),
+    marks: [line({ x: [0, 1, 2, 3], y: [0.2, 0.4, 0.8, 0.6], color: BLUE, label: 'l' })],
+  };
+  const chart = mount(el, { ...options, tooltip: { mode: 'x', title: (_x, c) => c!, value: String } });
+  hover(el, 47.5, 50);
+  expect(tipLines(el)[0]).toBe('B');
+  chart.update({ ...options, tooltip: { mode: 'x', title: (x, c) => `${c} at ${x}`, value: String } });
+  hover(el, 50, 50);
+  expect(tipLines(el)[0]).toBe('C at 2');
 });
 
 test("tooltip({ mode: 'x' }) reads stacked bars by the categories of every mark on the chart: none at an x only a line has", () => {

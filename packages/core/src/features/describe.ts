@@ -1,4 +1,5 @@
 import { upTo } from '../marks/common.js';
+import type { BandAxis } from '../scales/band.js';
 import { spacing } from '../transforms.js';
 import type { Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped, TooltipText } from './tooltip.js';
@@ -53,6 +54,18 @@ export function pitchOf(chart: Internals) {
   }
   return had[1];
 }
+
+/** On an axis of categories, the index of the category x is in, kept to them, and that category. */
+export const categoryAt = (categories: readonly string[], x: number): [index: number, category: string] => {
+  const i = Math.min(Math.max(Math.round(x), 0), categories.length - 1);
+  return [i, categories[i]!];
+};
+
+/** What mode 'x''s title is called with at x: on a band axis its column's index and category, else x in real units. */
+export const titleArgs = (chart: Internals, x: number): [x: number, category?: string] => {
+  const a = xAxisOf(chart);
+  return a && 'categories' in a ? categoryAt((a as BandAxis).categories, x) : [chart.real('x', x)];
+};
 
 /** Row i of a mark read by intervals at x, on this chart: its category's width there is the chart's. */
 export const holding = (chart: Internals, k: Mark, x: number) => k.rows?.holding?.(x, pitchOf(chart)) ?? -1;
@@ -124,7 +137,7 @@ export function atX(
   own?: { mark: Mark; row: number },
 ): { title: string; rows: Line[] } {
   // First: a title may note the x that the values after it read.
-  const title = t.title(chart.real('x', x));
+  const title = t.title(...titleArgs(chart, x));
   const rows: Line[] = [];
   const paired = own && ((g: string) => (g === (own.mark.group ?? own.mark.label) ? own.row : undefined));
   for (const k of chart.marks()) {

@@ -1,5 +1,6 @@
 import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
+import { categoryAt } from '../features/describe.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
 import { dateText, styleOf } from '../text.js';
@@ -190,8 +191,7 @@ export const namesOf = (
       ? timeTitle(columns, zone, true, locale, 'midnight')
       : String;
 
-export const bandTitle = (categories: readonly string[], x: number) =>
-  categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;
+export const bandTitle = (categories: readonly string[], x: number) => categoryAt(categories, x)[1];
 
 export type ThemeProp = 'auto' | 'light' | 'dark' | Theme | undefined;
 

@@ -492,6 +492,19 @@ test('mount() given a11y and table props writes the live region and the table', 
   expect(seen).toEqual([]);
 });
 
+test("mount()'s live region and table give a band axis' title its column's index and category", () => {
+  const el = host();
+  const tip = { mode: 'x', title: (x: number, c?: string) => `${x} ${c}`, value: String } as const;
+  const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
+  mount(el, { ...SIZE, x: band({ label: '', categories: ['A', 'B'] }), marks, a11y: tip, table: { tip } });
+  el.querySelector('[role=group]')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+  );
+  expect(el.querySelector('[aria-live]')!.textContent).toBe('0 Aa: 2');
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  expect([...el.querySelectorAll('tbody tr')].map(r => r.children[0]!.textContent)).toEqual(['0 A', '1 B']);
+});
+
 test.each([
   ['no canvas', () => {}],
   [

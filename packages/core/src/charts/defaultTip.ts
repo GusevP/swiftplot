@@ -195,7 +195,7 @@ export function defaultTip(
   if (marks.some(lined) && (kept || marks.every(m => lined(m) || m.backdrop || m.type === 'errorBars'))) {
     return {
       mode: 'x',
-      title: x,
+      title: v => x(v),
       value: (v, axis, _label, _group, _row, _paired, size, slack) =>
         (axis === 'y2' ? y2 : y)(v, size, slack),
       snap: v => rowNear(v) ?? v,

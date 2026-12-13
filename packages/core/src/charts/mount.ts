@@ -99,7 +99,7 @@ const current = (read: () => Grouped | undefined): Grouped => {
     read()!.mode === 'x'
       ? {
           mode: 'x',
-          title: x => tip<'x'>().title(x),
+          title: (...given) => tip<'x'>().title(...given),
           value: (...given) => tip<'x'>().value(...given),
           snap: x => tip<'x'>().snap?.(x) ?? x,
         }

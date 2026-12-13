@@ -15,8 +15,11 @@ export type TooltipOptions =
     | {
         /** Shows each labelled line, area and bar that is not hidden, at the pointer's x. */
         mode: 'x';
-        /** The first line of the tooltip, for the x at the pointer. */
-        title: (x: number) => string;
+        /**
+         * The first line of the tooltip, for the x at the pointer. On a band axis x is the index of the category the
+         * pointer is in, and the category comes second.
+         */
+        title: (x: number, category?: string) => string;
         /** A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label. */
         value: (y: number, axis: 'y' | 'y2', label: string) => string;
         /** The x to read the title and the marks at, such as the nearest row's, from the one at the pointer, both in the marks' space. */
@@ -98,7 +101,7 @@ export const grouping = (t: TooltipOptions): Grouped => {
     ...(t.mode === 'x'
       ? {
           mode: 'x',
-          title: x => t.title(x),
+          title: (...given) => t.title(...given),
           value: (y, axis, label) => t.value(y, axis, label),
           ...(t.snap && { snap: (x: number) => t.snap!(x) }),
         }

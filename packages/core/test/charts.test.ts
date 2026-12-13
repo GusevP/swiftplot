@@ -2026,6 +2026,26 @@ test('lineChart x kinds: text is a band axis with a clamped nearest-category tit
   expect(index).not.toHaveProperty('scale');
 });
 
+test('lineChart over categories reads its values between columns as before its title took the column, on a log y too', () => {
+  const data = ['a', 'b', 'c'].map((name, i) => ({ name, v: 10 ** i, w: i + 1 }));
+  const px = (x: number) => ((x + 0.5) * 100) / 3;
+  const read = (yAxis?: { scale: 'log' }) => {
+    const el = host();
+    lineChart(el, { data, ...BOX, ...(yAxis && { yAxis }) });
+    return [1, 1.4, 1.6].map(x => (hover(el, px(x), 50), tipRows(el)));
+  };
+  expect(read()).toEqual([
+    ['b', 'v: 10', 'w: 2'],
+    ['b', 'v: 46', 'w: 2.4'],
+    ['c', 'v: 64', 'w: 2.6'],
+  ]);
+  expect(read({ scale: 'log' })).toEqual([
+    ['b', 'v: 10', 'w: 2'],
+    ['b', 'v: 25.12', 'w: 2.35'],
+    ['c', 'v: 39.81', 'w: 2.55'],
+  ]);
+});
+
 test('lineChart: the tooltip follows new categories and a new y format without a recreate', () => {
   const el = host();
   const rows = (names: string[]) => names.map(name => ({ name, v: 0.5 }));

@@ -108,6 +108,7 @@ barChart(el, { data: rows, x: 'site', y: 'response', hoverColor: '#d97706' });
   your own columns.
 - `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x.
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
+  On a band axis `title(x, category)` gets the index of the category the pointer is in, and the category.
 
 Each row is written in the theme's `text` colour after a small swatch of its series' colour, so a pale series stays
 readable on the tooltip's box; the title line of the x mode has none. The swatch is outlined in the theme's `border`,

@@ -1,5 +1,5 @@
 import type { Feature, Mark } from '../types.js';
-import { lineOf, nearest, readable, reading, sampleOf, xsOf } from './describe.js';
+import { lineOf, nearest, readable, reading, sampleOf, titleArgs, xsOf } from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -145,7 +145,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
             return j < 0 ? undefined : at[r * marks.length + j];
           };
           body.push([
-            t.title(chart.real('x', xs[r]!)),
+            t.title(...titleArgs(chart, xs[r]!)),
             ...marks.map((k, j) => {
               const i = at[r * marks.length + j]!;
               return i < 0 ? '' : lineOf(chart, t, k, sampleOf(k, i), i, paired).value;
