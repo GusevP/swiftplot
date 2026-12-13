@@ -4415,8 +4415,48 @@ test.each([false, true])(
     expect(said(el)).toEqual(['q', 'a: – (1 – 3)']);
     expect(ringOf(el)).toEqual([75, 80]);
     expect(stem()).toBe(true);
+    c.update({ hidden: [] });
+    expect(ringOf(el)).toEqual([70, 80]);
+    expect(stem()).toBe(true);
+    c.update({ width: 200 });
+    expect(ringOf(el)).toEqual([145, 80]);
+    expect(stem()).toBe(true);
   },
 );
+
+test('error bar ends on a dodged barChart: the keys stop on a category with ends and no value where its own error bar is in the view, not where its middle is', async () => {
+  const el = host();
+  const c = barChart(el, {
+    data: [
+      { c: 'p', s: 'a', v: 5, lo: 4, hi: 6 },
+      { c: 'p', s: 'b', v: 6, lo: 5, hi: 7 },
+      { c: 'q', s: 'a', v: null, lo: 1, hi: 3 },
+      { c: 'q', s: 'b', v: null, lo: 2, hi: 4 },
+    ],
+    x: 'c',
+    y: 'v',
+    series: 's',
+    errorBars: { ...ENDS, width: 2 },
+    maxBarWidth: 10,
+    legend: false,
+    ...BOX,
+    ...TEN,
+    view: { x: [-0.5, 1] },
+  });
+  groupOf(el).focus();
+  await keys('{Home}', '{ArrowRight}');
+  expect(said(el)).toEqual(['q', 'a: – (1 – 3)', 'b: – (2 – 4)']);
+  expect(ringOf(el)).toEqual([95, 80]);
+  await keys('{ArrowDown}');
+  expect(said(el).slice(0, 2)).toEqual(['b', 'p']);
+  c.update({ view: { x: [1.02, 1.5] } });
+  await keys('{Home}');
+  expect(said(el)).toEqual(['q', 'a: – (1 – 3)', 'b: – (2 – 4)']);
+  expect(ringOf(el)).toEqual([expect.closeTo(0.833, 2), 70]);
+  await keys('{ArrowUp}');
+  expect(said(el)).toEqual(['q', 'a: – (1 – 3)', 'b: – (2 – 4)']);
+  expect(ringOf(el)[1]).toBe(70);
+});
 
 test('error bar ends: a series named low keeps its value and its own ends apart in the nearest table', async () => {
   const el = host();
