@@ -499,7 +499,10 @@ export type LineProps<D> = {
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
-    /** An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. */
+    /**
+     * An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without.
+     * The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.
+     */
     errorBars?: ErrorBars<SeriesField<D>>;
   };
 export type AreaProps<D> = {

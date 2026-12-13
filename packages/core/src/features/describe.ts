@@ -9,13 +9,29 @@ type Mode<M> = Extract<Grouped, { mode: M }>;
 /** A row as the live region reads it. */
 export const spoken = (r: { label: string; value: string }) => `${r.label}: ${r.value}`;
 
+/** The library's words for an error bar: round its ends after a value, and the table's headers of its two ends. */
+export const INTERVAL = { open: ' (', to: ' – ', close: ')', low: 'low', high: 'high' };
+/**
+ * A row's error bar, both ends finite in the data: the ends as written, and where the axis can draw both, the middle
+ * of the ends in the marks' space, which a row with no value of its own stands at.
+ */
+export type Interval = { ends: readonly [low: string, high: string]; at?: number };
+/** An interval's ends as they follow a value. */
+export const bracketed = ({ ends: [low, high] }: Interval) =>
+  `${INTERVAL.open}${low}${INTERVAL.to}${high}${INTERVAL.close}`;
+/** A sample with no value as undefined, not NaN, so it is written as a gap. */
+export const kept = <T>(v: T) => (typeof v === 'number' && !Number.isFinite(v) ? undefined : v);
+
 /**
  * A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour; a row added by `after` has none.
  * A bar's line holds its mark and its row, as chart.row() numbers it.
  */
 type Line = { label: string; value: string; color?: string; mark?: Mark; row?: number };
-/** One value of what is hit in mode 'nearest', under its header. */
-export type Cell = { header: string; value: string };
+/**
+ * One value of what is hit in mode 'nearest', under its header. `own` is the series', as its value is: where a key
+ * merges series into one row, each series has a column of it.
+ */
+export type Cell = { header: string; value: string; own?: boolean };
 
 /** What a sample reads as in real units: a band's thickness, else its value. */
 export function reading(chart: Internals, k: Mark, s: number | Sample | undefined) {
@@ -84,6 +100,13 @@ export function inOrder(k: Mark, row: number) {
     for (let i = r.x.length; i--;) of[r.row(i)] = i;
   }
   return of[row] ?? -1;
+}
+/** Of a mark that reads at x, its row there in x order: the one whose interval holds x, else the last at x; -1 for none. */
+export function rowAt(chart: Internals, k: Mark, x: number) {
+  if (k.rows?.holding) return holding(chart, k, x);
+  const xs = xsOf(k);
+  const i = upTo(xs, x) - 1;
+  return xs[i] === x ? i : -1;
 }
 /** The row of a mark read by intervals that holds x with a value there, as chart.row() numbers it, or -1. */
 export function heldRow(chart: Internals, k: Mark, x: number) {
@@ -154,7 +177,8 @@ export const written = (t: Mode<'x'>, l: ReturnType<typeof lineOf>) =>
  * `own` reads that row's own value, so two rows at one x read apart, and the other marks are paired with it. A mark read `atRows` gives its last row at x,
  * and no line where it has none or that row has no value; nor does a bar, read by its intervals, where none holds x.
  * A line whose value is null, or a gap where `missing` is null, is left out; `after`'s rows follow. `series` is what
- * `after` is given: each mark read, its row shown or not.
+ * `after` is given: each mark read, its row shown or not. A row of x with an error bar has its ends after its value,
+ * and one with none has a line where its bar is drawn.
  */
 export function atX(
   chart: Internals,
@@ -168,27 +192,30 @@ export function atX(
   const title = t.title(...args);
   const rows: Line[] = [];
   const series: TooltipSeries[] = [];
-  const add = ({ label, value, color, y, axis, mark, row }: ReturnType<typeof lineOf>) => {
+  const add = (l: ReturnType<typeof lineOf>, span?: Interval) => {
+    const { label, color, y, axis, mark, row } = l;
+    const ended = span && (y === undefined ? span.at !== undefined : l.value !== null);
+    const value = !ended ? l.value : l.value ? l.value + bracketed(span) : bracketed(span).trimStart();
     series.push({ label, y: y ?? null, axis, visible: value !== null });
     if (value !== null) rows.push({ label, value, color, ...(mark && { mark, row }) });
   };
   const paired = own && ((g: string) => (g === (own.mark.group ?? own.mark.label) ? own.row : undefined));
   for (const k of chart.marks()) {
     if (!samples.has(k) || k.label === undefined) continue;
-    const s = samples.get(k);
-    if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
-    const held =
-      k.rows?.holding && (k === own?.mark ? (k.rows.row?.(own.row) ?? own.row) : heldRow(chart, k, x));
-    if (k === own?.mark) add(lineOf(chart, t, k, sampleOf(k, own.row), own.row, undefined, undefined, held));
-    else if (!k.atRows) {
-      const i = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
-      const near = i < 0 ? undefined : k.rows!.at(i);
-      add(lineOf(chart, t, k, s, undefined, undefined, near, held));
-    } else {
-      const xs = xsOf(k);
-      const i = upTo(xs, x) - 1;
-      const v = xs[i] === x ? sampleOf(k, i) : undefined;
-      if (typeof v === 'number' ? Number.isFinite(v) : v) add(lineOf(chart, t, k, v, i, paired));
+    const mine = k === own?.mark;
+    const i = mine ? own.row : k.atRows || k.rows?.holding || t.spans ? rowAt(chart, k, x) : -1;
+    const span = i < 0 ? undefined : t.spans?.(k, i);
+    // A row with an error bar reads its own value, not the one a joined line draws across its gap.
+    const s = mine || k.atRows || span ? (i < 0 ? undefined : kept(sampleOf(k, i))) : samples.get(k);
+    const alone = span?.at !== undefined;
+    if (s === undefined && !mine && !alone && (k.atRows || k.rows?.holding)) continue;
+    const held = k.rows?.holding && (i < 0 ? -1 : (k.rows.row?.(i) ?? i));
+    if (mine) add(lineOf(chart, t, k, s, own.row, undefined, undefined, held), span);
+    else if (k.atRows) add(lineOf(chart, t, k, s, i, paired), span);
+    else {
+      const j = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
+      const near = j < 0 ? undefined : k.rows!.at(j);
+      add(lineOf(chart, t, k, s, undefined, undefined, near, held), span);
     }
   }
   const added = t.after?.(args[0], series);

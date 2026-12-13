@@ -34,8 +34,9 @@ A polite live region reads what the tooltip shows at the point: the title, such 
 with its label and value, written as the tooltip writes them, so `locale` and a `format` reach it too. In the
 nearest mode it reads the text of the shape. When a step passes over rows closer than a pixel, a last line gives the
 least and the greatest of their values, `api, passed over: 120 to 164`, so a spike the line shows is heard. Moving to
-another series starts with its name. On a scatter or a bar chart with `errorBars`, a value is followed by the ends
-of its bar, in the format of the axis the bar runs along: `Mean: some, 7 (5 – 8)`.
+another series starts with its name. With `errorBars`, a value is followed by the ends of its bar, in the format of
+the axis the bar runs along: `Mean: some, 7 (5 – 8)`. On a line chart the keys also stop on a row with both ends and no
+value, read as `mean: – (5 – 8)`.
 
 Dates are read as the tooltip's title writes them: daily rows, those sent as timestamps too, as dates with no time
 of day, `xAxis.unit` deciding instead where it is given, and in the zone of `xAxis.timeZone` where there is one. With `compare`, a row adds the earlier row's date and the change in percent.
@@ -47,8 +48,8 @@ label. `table: true` adds a View data button, hidden until Tab reaches it, that 
 over the plot: a column for x and one per series, a row per x of the window shown, 100 rows a page. A chart drawn a
 shape per row heads its columns with the names its tooltip gives, such as a slice's name, value and share, and gives a
 row per shape, except where series share a place: a bar chart's category, a radar's spoke or a scatter's x is one row,
-each series in its own column. A scatter whose error bars lie along x has a row per point, series after series. The
-cell of a value with an error bar holds its ends too, `7 (5 – 8)`, as the tooltip writes them.
+each series in its own column. A scatter whose error bars lie along x has a row per point, series after series. A
+series with error bars has a low and a high column beside its value, which its cell holds alone.
 Escape closes it. The button and the table are left out of an exported picture.
 
 ## In plot()

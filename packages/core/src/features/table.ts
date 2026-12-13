@@ -1,5 +1,16 @@
 import type { Feature, Mark } from '../types.js';
-import { lineOf, nearest, readable, reading, sampleOf, titleArgs, written, xsOf } from './describe.js';
+import {
+  INTERVAL,
+  kept,
+  lineOf,
+  nearest,
+  readable,
+  reading,
+  sampleOf,
+  titleArgs,
+  written,
+  xsOf,
+} from './describe.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -53,9 +64,16 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
     button.textContent = label;
     button.setAttribute('aria-expanded', 'false');
 
-    // Mode 'x': each row's x, and per mark the index of its reading there or -1. Mode 'nearest': pairs of mark and
-    // row, and the pairs each table row shows.
-    let rows: { marks: Mark[]; xs: number[]; at: number[]; n: number; groups?: number[][] } | null = null;
+    // Mode 'x': each row's x, per mark the index of its reading there or -1, and whether it has error bars. Mode
+    // 'nearest': pairs of mark and row, and the pairs each table row shows.
+    let rows: {
+      marks: Mark[];
+      xs: number[];
+      at: number[];
+      n: number;
+      groups?: number[][];
+      spanned?: boolean[];
+    } | null = null;
     const series = (k: Mark) => k.group ?? k.label ?? '';
     let page = 0;
     let focused = false;
@@ -100,13 +118,19 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       const [a, b] = chart.view().x;
       const [lo, hi] = a < b ? [a, b] : [b, a];
       const cols = marks.map(xsOf);
+      const { spans } = t;
+      const spanned = marks.map((k, j) => {
+        for (let i = 0; spans && i < cols[j]!.length; i++) if (spans(k, i)) return true;
+        return false;
+      });
       const runs = cols.map((c, j) => {
+        const k = marks[j]!;
         const run: number[] = [];
         for (let i = 0; i < c.length; i++)
           if (
             c[i]! >= lo &&
             c[i]! <= hi &&
-            Number.isFinite(reading(chart, marks[j]!, sampleOf(marks[j]!, i)))
+            (Number.isFinite(reading(chart, k, sampleOf(k, i))) || spans?.(k, i)?.at !== undefined)
           )
             run.push(i);
         return run.sort((i, j) => c[i]! - c[j]! || i - j);
@@ -132,11 +156,11 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
         }
         pos = ends;
       }
-      return { marks, xs, at, n: xs.length };
+      return { marks, xs, at, n: xs.length, spanned };
     };
 
     const lines = (from: number, to: number): [string[], string[][]] => {
-      const { marks, xs, at } = rows!;
+      const { marks, xs, at, spanned } = rows!;
       const body: string[][] = [];
       if (t.mode === 'x') {
         for (let r = from; r < to; r++) {
@@ -146,16 +170,23 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
           };
           body.push([
             t.title(...titleArgs(chart, xs[r]!)),
-            ...marks.map((k, j) => {
+            ...marks.flatMap((k, j) => {
               const i = at[r * marks.length + j]!;
-              return i < 0 ? '' : written(t, lineOf(chart, t, k, sampleOf(k, i), i, paired));
+              const value = i < 0 ? '' : written(t, lineOf(chart, t, k, kept(sampleOf(k, i)), i, paired));
+              if (!spanned![j]) return [value];
+              const ends = i < 0 ? undefined : t.spans!(k, i)?.ends;
+              return [value, ends?.[0] ?? '', ends?.[1] ?? ''];
             }),
           ]);
         }
-        return [[t.xLabel?.() ?? '', ...marks.map(k => k.label!)], body];
+        const heads = marks.flatMap((k, j) =>
+          spanned![j] ? [k.label!, INTERVAL.low, INTERVAL.high] : [k.label!],
+        );
+        return [[t.xLabel?.() ?? '', ...heads], body];
       }
-      // Columns by header, a header met twice in one row taking a second column and a series' own value (its last
-      // cell under its label) one per series where a key merges series into one row; each mark's first row sets them first.
+      // Columns by header, a header met twice in one row taking a second column and a series' own cells (its last
+      // cell under its label, and those marked own) one per series where a key merges series into one row; each mark's
+      // first row sets them first.
       const keys: string[] = [];
       const heads: string[] = [];
       const place = (r: number, line: string[] = []) => {
@@ -163,12 +194,12 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
         const seen = new Map<string, number>();
         const placed = chart.row(k, at[2 * r + 1]!);
         const cells = placed ? nearest(chart, t, { ...placed, mark: k }).cells() : [];
-        const own = cells.findLastIndex(c => c.header === k.label);
+        const own = cells.findLastIndex(c => c.header === k.label && !c.own);
         const keyed = !!placed && t.key?.(placed.x, placed.row) !== undefined;
         for (const [i, c] of cells.entries()) {
           const n = seen.get(c.header) ?? 0;
           seen.set(c.header, n + 1);
-          const key = `${n}\0${c.header}${i === own && keyed ? `\0${series(k)}` : ''}`;
+          const key = `${n}\0${c.header}${(i === own || c.own) && keyed ? `\0${series(k)}` : ''}`;
           let col = keys.indexOf(key);
           if (col < 0) {
             col = keys.push(key) - 1;

@@ -3629,8 +3629,9 @@ test("a bar coloured by color keeps its row's colour in the tooltip over its cap
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'errorBars' } });
   hover(el, 25, 60);
   expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, y: 4, mark: { type: 'errorBars' } });
-  // A column with no bar has no row; the bar nearest still names the error bar's row.
-  expect(tipRows(el)).toEqual(['a']);
+  // A column with no bar has the row of its ends, in its row's colour; the bar nearest still names the error bar's row.
+  expect(tipRows(el)).toEqual(['a', 'v: – (2 – 6)']);
+  expect(tipColors(el)).toEqual([undefined, 'rgb(255, 0, 0)']);
 });
 
 test('on a log y, an error bar with no value answers at the middle of its ends as written', () => {
@@ -3689,7 +3690,7 @@ test('an error bar with no value between ends near the largest double answers at
   expect(lastHit(onHover)!.y / 1.3e308).toBeCloseTo(1, 9);
 });
 
-test("a lineChart's error bar gives onHover its row and leaves the x-mode tooltip and the focus as they were", () => {
+test("a lineChart's error bar gives onHover its row, snaps the x-mode tooltip to the row with its ends and leaves the focus", () => {
   const onHover = vi.fn();
   const data = [0, 1, 2].flatMap(t => [
     { t, s: 'a', v: 2, low: 1, high: 5.5 },
@@ -3715,7 +3716,8 @@ test("a lineChart's error bar gives onHover its row and leaves the x-mode toolti
   };
   const plain = shown();
   expect(lastHit(onHover)).toBeNull();
-  expect(shown(SPREAD)).toEqual(plain);
+  expect(plain.tip).toEqual(['1.04', 'a: 2', 'b: 9.5']);
+  expect(shown(SPREAD)).toEqual({ ...plain, tip: ['1', 'a: 2 (1 – 5.5)', 'b: 9.5'] });
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2, y: 2, mark: { type: 'errorBars' } });
 });
 
@@ -3924,30 +3926,30 @@ test('error bar ends: the live region and the table cell of two series read them
   const scatter = scatterChart as unknown as Loose;
   const upright = await readOut(scatter, { x: 'x', y: 'm', errorBars: ENDS });
   expect(upright.table).toMatchObject({
-    head: ['x', 'a', 'b'],
+    head: ['x', 'a', 'low', 'high', 'b', 'low', 'high'],
     body: [
-      ['1', '5 (4 – 6)', '5 (3 – 7)'],
-      ['2', '2 (1 – 3)', ''],
+      ['1', '5', '4', '6', '5', '3', '7'],
+      ['2', '2', '1', '3', '', '', ''],
     ],
   });
   expect(upright.said).toEqual(['a: 1, 5 (4 – 6)']);
   const lying = await readOut(scatter, { x: 'm', y: 'c', errorBars: ENDS });
   expect(lying.table).toMatchObject({
-    head: ['m', 'a', 'b'],
+    head: ['m', 'low', 'high', 'a', 'b'],
     body: [
-      ['5 (4 – 6)', 'p', ''],
-      ['2 (1 – 3)', 'q', ''],
-      ['5 (3 – 7)', '', 'p'],
+      ['5', '4', '6', 'p', ''],
+      ['2', '1', '3', 'q', ''],
+      ['5', '3', '7', '', 'p'],
     ],
   });
   expect(lying.said).toEqual(['a: 5 (4 – 6), p']);
   for (const horizontal of [false, true]) {
     const bars = await readOut(barChart as unknown as Loose, { x: 'c', y: 'm', horizontal, errorBars: ENDS });
     expect(bars.table).toMatchObject({
-      head: ['c', 'a', 'b'],
+      head: ['c', 'a', 'low', 'high', 'b', 'low', 'high'],
       body: [
-        ['p', '5 (4 – 6)', '5 (3 – 7)'],
-        ['q', '2 (1 – 3)', ''],
+        ['p', '5', '4', '6', '5', '3', '7'],
+        ['q', '2', '1', '3', '', '', ''],
       ],
     });
     expect(bars.said).toEqual(horizontal ? ['p · a: 5 (4 – 6)'] : ['p', 'a: 5 (4 – 6)', 'b: 5 (3 – 7)']);
@@ -3984,12 +3986,12 @@ test('error bar ends: update() with new ends and the same values rewrites the ho
   const el = host();
   const c = scatterChart(el, { ...props, xAxis: { domain: [0, 10] } });
   viewData(el).click();
-  expect(dataOf(el)!.body).toEqual([['5', '5 (4 – 6)', '2 (1 – 3)']]);
+  expect(dataOf(el)!.body).toEqual([['5', '5', '4', '6', '2', '1', '3']]);
   groupOf(el).focus();
   await keys('{Home}');
   expect(said(el)).toEqual(['a: 5, 5 (4 – 6)']);
   c.update({ data: moved });
-  expect(dataOf(el)!.body).toEqual([['5', '5 (3 – 7)', '2 (0.5 – 3.5)']]);
+  expect(dataOf(el)!.body).toEqual([['5', '5', '3', '7', '2', '0.5', '3.5']]);
   expect(said(el)).toEqual(['a: 5, 5 (3 – 7)']);
 });
 
@@ -4008,7 +4010,7 @@ test('error bar ends: a low end of 0 on a log y is written as 0 over the marker,
   hover(el, 50, 30);
   expect(tipRows(el)).toEqual(['m: 5, 5 (0 – 9)']);
   viewData(el).click();
-  expect(dataOf(el)!.body).toEqual([['5', '5 (0 – 9)']]);
+  expect(dataOf(el)!.body).toEqual([['5', '5', '0', '9']]);
   groupOf(el).focus();
   await keys('{Home}');
   expect(said(el)).toEqual(['m: 5, 5 (0 – 9)']);
@@ -4030,20 +4032,20 @@ test('error bar ends: two series at one x on a lying scatter are table rows of t
   const c = scatterChart(el, { ...props, errorBars: { ...ENDS, axis: 'x' } });
   viewData(el).click();
   const lying = {
-    head: ['m', 'a', 'b'],
+    head: ['m', 'low', 'high', 'a', 'b'],
     body: [
-      ['5 (4 – 6)', '1', ''],
-      ['2 (1 – 3)', '2', ''],
-      ['5 (3 – 7)', '', '1'],
+      ['5', '4', '6', '1', ''],
+      ['2', '1', '3', '2', ''],
+      ['5', '3', '7', '', '1'],
     ],
   };
   expect(dataOf(el)).toMatchObject(lying);
   c.update({ errorBars: ENDS });
   const upright = {
-    head: ['m', 'a', 'b'],
+    head: ['m', 'a', 'low', 'high', 'b', 'low', 'high'],
     body: [
-      ['2', '2 (1 – 3)', ''],
-      ['5', '1 (4 – 6)', '1 (3 – 7)'],
+      ['2', '2', '1', '3', '', '', ''],
+      ['5', '1', '4', '6', '1', '3', '7'],
     ],
   };
   expect(dataOf(el)).toMatchObject(upright);
@@ -4108,7 +4110,7 @@ test('error bar ends: a row without its value or an end, or a lying row without 
   hover(el, 20, 50);
   expect(tipRows(el) ?? []).toEqual([]);
   viewData(el).click();
-  const shown = dataOf(el)!.body.map(r => r[1]);
+  const shown = dataOf(el)!.body.map(r => r.at(-1));
   expect(shown).toHaveLength(2);
   expect(shown).toEqual(expect.arrayContaining(['p', 'r']));
 });
@@ -4166,7 +4168,7 @@ test("acceptance: ctsim's forest plot is one scatterChart, its rows on the centr
   expect(tipRows(el)).toEqual(['study: 8 (7 – 9), C']);
 });
 
-test('a dashed line and a shaped scatter with errorBars keep their legend swatch; the table and keys read the rows they did', async () => {
+test('a dashed line and a shaped scatter with errorBars keep their legend swatch; the table and keys read the rows they did, with the ends', async () => {
   const swatch = (chart: typeof lineChart | typeof scatterChart, props: object) => {
     const el = host();
     const data = ['a', 'b'].flatMap(s => spans.map(r => ({ ...r, s })));
@@ -4190,7 +4192,250 @@ test('a dashed line and a shaped scatter with errorBars keep their legend swatch
     await keys('{ArrowRight}');
     return [table, first, said(el)];
   };
-  expect(await read(SPREAD)).toEqual(await read());
+  const [table, first, next] = (await read()) as [ReturnType<typeof dataOf>, string[], string[]];
+  expect(await read(SPREAD)).toEqual([
+    {
+      ...table,
+      head: [...table!.head, 'low', 'high'],
+      body: table!.body.map((r, i) => [...r, String(spans[i]!.low), String(spans[i]!.high)]),
+    },
+    [first[0], `${first[1]} (4 – 6)`],
+    [next[0], `${next[1]} (5 – 8)`],
+  ]);
+  expect(first).toEqual(['none', 'mean: 5']);
+});
+
+const LINE_SPANS = [
+  { t: 0, v: 2, lo: 1, hi: 3 },
+  { t: 1, v: 4, lo: 3, hi: 5 },
+  { t: 2, v: null, lo: 5, hi: 8 },
+  { t: 3, v: 6, lo: null, hi: 7 },
+  { t: 4, v: 5, lo: 4, hi: 6 },
+];
+const lineSpans = (props: object = {}) => {
+  const el = host();
+  const chart = lineChart(el, {
+    data: LINE_SPANS,
+    x: 't',
+    y: 'v',
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    ...TEN,
+    xAxis: { domain: [0, 4] },
+    ...props,
+  });
+  return { el, chart };
+};
+const ringOf = (el: HTMLElement) => {
+  const ring = groupOf(el).querySelector<HTMLElement>('div[style*="border-radius"]')!;
+  return [parseFloat(ring.style.left), parseFloat(ring.style.top)];
+};
+
+test('error bar ends on a lineChart: it snaps to its rows and writes the ends there, one end writes none, and snap reads between rows', () => {
+  const { el } = lineSpans();
+  hover(el, 28, 50);
+  expect(tipRows(el)).toEqual(['1', 'v: 4 (3 – 5)']);
+  hover(el, 25, 50);
+  expect(tipRows(el)).toEqual(['1', 'v: 4 (3 – 5)']);
+  hover(el, 74, 50);
+  expect(tipRows(el)).toEqual(['3', 'v: 6']);
+  hover(el, 52, 50);
+  expect(tipRows(el)).toEqual(['2', 'v: – (5 – 8)']);
+
+  const free = lineSpans({ tooltip: { snap: (x: number) => x } }).el;
+  hover(free, 12.5, 50);
+  expect(tipRows(free)).toEqual(['0.5', 'v: 3']);
+  hover(free, 25, 50);
+  expect(tipRows(free)).toEqual(['1', 'v: 4 (3 – 5)']);
+});
+
+test('error bar ends on a lineChart: a row with both ends and no value reads them in the box, the live region and the table, and the keys stop on it at their middle', async () => {
+  const { el } = lineSpans();
+  hover(el, 50, 50);
+  expect(tipRows(el)).toEqual(['2', 'v: – (5 – 8)']);
+  hover(el, 200, 200);
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['t', 'v', 'low', 'high'],
+    body: [
+      ['0', '2', '1', '3'],
+      ['1', '4', '3', '5'],
+      ['2', '–', '5', '8'],
+      ['3', '6', '', ''],
+      ['4', '5', '4', '6'],
+    ],
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['0', 'v: 2 (1 – 3)']);
+  await keys('{ArrowRight}');
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['2', 'v: – (5 – 8)']);
+  expect(ringOf(el)).toEqual([50, 35]);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['3', 'v: 6']);
+});
+
+test('error bar ends on a lineChart: missing null writes the ends alone, and after() sees the row shown with no y', () => {
+  const after = vi.fn(() => []);
+  const { el } = lineSpans({ tooltip: { missing: null, after } });
+  hover(el, 50, 50);
+  expect(tipRows(el)).toEqual(['2', 'v: (5 – 8)']);
+  expect(after).toHaveBeenLastCalledWith(2, [{ label: 'v', y: null, axis: 'y', visible: true }]);
+  hover(el, 25, 50);
+  expect(after).toHaveBeenLastCalledWith(1, [{ label: 'v', y: 4, axis: 'y', visible: true }]);
+});
+
+test('error bar ends on a joined lineChart: an interior row with ends and no value reads its own, under the pointer, the keys and after()', async () => {
+  const after = vi.fn(() => []);
+  const { el } = lineSpans({ join: true, tooltip: { after } });
+  hover(el, 50, 50);
+  expect(tipRows(el)).toEqual(['2', 'v: – (5 – 8)']);
+  expect(after).toHaveBeenLastCalledWith(2, [{ label: 'v', y: null, axis: 'y', visible: true }]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  await keys('{ArrowRight}');
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['2', 'v: – (5 – 8)']);
+
+  // With no ends there, the joined line reads across its gap as before.
+  const plain = lineSpans({ join: true, data: LINE_SPANS.map(r => (r.t === 2 ? { ...r, lo: null } : r)) }).el;
+  hover(plain, 50, 50);
+  expect(tipRows(plain)).toEqual(['2', 'v: 5']);
+});
+
+test('error bar ends on a log y: an end the axis cannot draw is still written after a value, and a row with no value and that end is a gap the keys and table pass', async () => {
+  const { el } = lineSpans({
+    data: [
+      { t: 0, v: 5, lo: 0, hi: 9 },
+      { t: 1, v: null, lo: 0, hi: 9 },
+      { t: 2, v: null, lo: 2, hi: 8 },
+      { t: 3, v: 4, lo: 2, hi: 8 },
+    ],
+    xAxis: { domain: [0, 3] },
+    yAxis: { scale: 'log', domain: [1, 10] },
+  });
+  hover(el, 0, 50);
+  expect(tipRows(el)).toEqual(['0', 'v: 5 (0 – 9)']);
+  hover(el, 100 / 3, 50);
+  expect(tipRows(el)).toEqual(['1', 'v: –']);
+  hover(el, 200 / 3, 50);
+  expect(tipRows(el)).toEqual(['2', 'v: – (2 – 8)']);
+  hover(el, 200, 200);
+  viewData(el).click();
+  expect(dataOf(el)!.body).toEqual([
+    ['0', '5', '0', '9'],
+    ['2', '–', '2', '8'],
+    ['3', '4', '2', '8'],
+  ]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['2', 'v: – (2 – 8)']);
+  const [left, top] = ringOf(el);
+  expect(left).toBeCloseTo(200 / 3, 3);
+  expect(top).toBeCloseTo(100 - 100 * Math.log10(5), 3);
+});
+
+test('error bar ends on an upright barChart: a category with ends and no value has its line, a key stop and a table row', async () => {
+  const el = host();
+  barChart(el, {
+    data: [
+      { c: 'p', v: 5, lo: 4, hi: 6 },
+      { c: 'q', v: null, lo: 1, hi: 3 },
+    ],
+    x: 'c',
+    y: 'v',
+    errorBars: ENDS,
+    table: true,
+    ...BOX,
+    ...TEN,
+  });
+  hover(el, 75, 50);
+  expect(tipRows(el)).toEqual(['q', 'v: – (1 – 3)']);
+  hover(el, 200, 200);
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['c', 'v', 'low', 'high'],
+    body: [
+      ['p', '5', '4', '6'],
+      ['q', '–', '1', '3'],
+    ],
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['q', 'v: – (1 – 3)']);
+  expect(ringOf(el)).toEqual([75, 80]);
+});
+
+test('error bar ends: a series named low keeps its value and its own ends apart in the nearest table', async () => {
+  const el = host();
+  scatterChart(el, {
+    data: [
+      { x: 1, s: 'low', m: 5, lo: 4, hi: 6 },
+      { x: 1, s: 'b', m: 2, lo: 1, hi: 3 },
+    ],
+    x: 'x',
+    y: 'm',
+    series: 's',
+    errorBars: ENDS,
+    table: true,
+    legend: false,
+    ...BOX,
+    ...TEN,
+  });
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['x', 'low', 'low', 'high', 'b', 'low', 'high'],
+    body: [['1', '5', '4', '6', '2', '1', '3']],
+  });
+});
+
+test('error bar ends: update() taking errorBars away and back rewrites the open table and the focused row', async () => {
+  const { el, chart } = lineSpans();
+  viewData(el).click();
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['0', 'v: 2 (1 – 3)']);
+  chart.update({ errorBars: undefined });
+  expect(dataOf(el)!.head).toEqual(['t', 'v']);
+  expect(said(el)).toEqual(['0', 'v: 2']);
+  chart.update({ errorBars: ENDS });
+  expect(dataOf(el)!.head).toEqual(['t', 'v', 'low', 'high']);
+  expect(said(el)).toEqual(['0', 'v: 2 (1 – 3)']);
+});
+
+test('mount() passes a text with error bars on to its tooltip and its table', () => {
+  const el = host();
+  const tip = {
+    mode: 'x',
+    title: String,
+    value: String,
+    snap: Math.round,
+    spans: (k: Mark, i: number) => (i === 1 ? { ends: ['3', '5'] } : undefined),
+  } as never;
+  mount(el, {
+    marks: [line({ x: [0, 1, 2], y: [2, 4, 6], label: 'v', color: RED })],
+    x: { domain: [0, 2], label: '' },
+    y: { domain: [0, 10], label: '' },
+    animate: false,
+    ...SIZE,
+    tooltip: tip,
+    table: { tip },
+  });
+  hover(el, 52, 50);
+  expect(tipRows(el)).toEqual(['1', 'v: 4 (3 – 5)']);
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({
+    head: ['', 'v', 'low', 'high'],
+    body: [
+      ['0', '2', '', ''],
+      ['1', '4', '3', '5'],
+      ['2', '6', '', ''],
+    ],
+  });
 });
 
 test('types: errorBars check field names, and alpha and ring are for scatter', () => {

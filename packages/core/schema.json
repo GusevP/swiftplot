@@ -1849,7 +1849,7 @@
               "type": "string"
             },
             "errorBars": {
-              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without.",
+              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
               "type": "object",
               "properties": {
                 "low": {
@@ -2251,7 +2251,7 @@
               "type": "string"
             },
             "errorBars": {
-              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without.",
+              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
               "type": "object",
               "properties": {
                 "low": {

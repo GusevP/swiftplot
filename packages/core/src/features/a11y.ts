@@ -81,8 +81,13 @@ export function accessible(t: Grouped): Feature {
       ];
       return m;
     };
+    // A row with an error bar and no value of its own stands at the middle of its ends, where its bar is drawn.
+    const alone = (k: Mark, i: number) =>
+      t.mode === 'x' && !Number.isFinite(valueOf(k, i)) ? t.spans?.(k, i)?.at : undefined;
     const anchor = (k: Mark, i: number) => {
       const hit = chart.row(k, rowed ? i : (k.rows?.row?.(i) ?? i));
+      const mid = alone(k, i);
+      if (mid !== undefined) return { hit, px: chart.xPx(xs(k)[i]!), py: chart.yPx(mid, chart.yAxis(k)) };
       // A bar with no hit is not drawn unless it is a zero, which stands at its value as a continuous mark at its sample.
       if (hit || rowed || (k.rows?.row && valueOf(k, i) !== 0))
         return { hit, px: hit?.px ?? NaN, py: hit?.py ?? NaN };
@@ -93,7 +98,13 @@ export function accessible(t: Grouped): Feature {
     const drawn = (k: Mark, i: number) => {
       if (rowed) return chart.row(k, i) !== null;
       const { px, py } = anchor(k, i);
-      return px >= left && px <= right && py >= top && py <= bottom && Number.isFinite(valueOf(k, i));
+      return (
+        px >= left &&
+        px <= right &&
+        py >= top &&
+        py <= bottom &&
+        (Number.isFinite(valueOf(k, i)) || alone(k, i) !== undefined)
+      );
     };
     /**
      * The first drawn row from `from` in `dir` at least `px` pixels away (rows in mode 'nearest'), else the last drawn one
