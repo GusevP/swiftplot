@@ -175,8 +175,8 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
       label: String(r?.label),
       value: String(r?.value),
     }));
-  const lines = rows ? [...(title === undefined ? [] : [title]), ...rows.map(spoken)] : [said as string];
-  const text = rows ? lines.join('\n') : (said as string);
+  const lines = rows ? [...(title === undefined ? [] : [title]), ...rows.map(spoken)] : [String(said)];
+  const text = lines.join('\n');
   return {
     text,
     title,

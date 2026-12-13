@@ -21203,6 +21203,7 @@ test('a nearest text may be a string or a title and rows: the box, the live regi
   expect(said(el)).toEqual(lines);
   viewData(el).click();
   expect(dataOf(el)).toMatchObject({ head: [''], body: [['<b>A</b> **2**'], [lines.join('\n')]] });
+  expect(getComputedStyle(el.querySelectorAll('tbody td')[1]!).whiteSpace).toBe('pre-line');
 
   const cells = (label: string, x: number) => [{ header: label, value: String(x) }];
   const own = host();
@@ -21244,13 +21245,36 @@ test('a nearest text with no title puts the swatch on its first row, and odd par
     [{ title: '', rows: [] }, ['']],
     [{ rows: [] }, []],
     [{ rows: 'a' }, ['[object Object]']],
-    [undefined, ['']],
+    [undefined, ['undefined']],
+    [null, ['null']],
+    [Symbol('x'), ['Symbol(x)']],
     [3, ['3']],
   ] as const) {
     said = given;
     hover(el, 50, 50);
     hover(el, 51, 50);
     expect(tipLines(el)).toEqual(shown);
+  }
+});
+
+test('a nearest text that is neither a string nor a title and rows reaches the live region and the table as its String()', async () => {
+  for (const [given, shown] of [
+    [Symbol('x'), 'Symbol(x)'],
+    [null, 'null'],
+    [undefined, 'undefined'],
+  ] as const) {
+    const text = () => given as unknown as string;
+    const el = host();
+    plot(el, {
+      ...frame,
+      marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'A' })],
+      use: [a11y({ mode: 'nearest', text }), table({ mode: 'nearest', text })],
+    });
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el)).toEqual([shown]);
+    viewData(el).click();
+    expect(dataOf(el)).toMatchObject({ head: [''], body: [[shown]] });
   }
 });
 

@@ -200,7 +200,7 @@ export function tabled(t: Grouped, label = 'View data'): Feature {
       const cell = (row: HTMLTableRowElement, tag: 'th' | 'td', text: string) => {
         const e = row.appendChild(doc.createElement(tag));
         e.textContent = text;
-        e.style.cssText = 'padding:2px 8px;text-align:left;border-bottom:1px solid';
+        e.style.cssText = `padding:2px 8px;text-align:left;border-bottom:1px solid${tag === 'td' ? ';white-space:pre-line' : ''}`;
       };
       const head = made.createTHead().insertRow();
       for (const h of headers) cell(head, 'th', h);
