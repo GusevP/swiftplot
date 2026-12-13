@@ -4,7 +4,7 @@ import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
-import { base, inside, stackKey, widthOf } from './common.js';
+import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
 import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
@@ -277,6 +277,90 @@ function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY
   return box;
 }
 
+/**
+ * `paced`: each row reads at least the chart's category about its x as well, the `pitch` holding() is given, or `paced`
+ * where that is none.
+ */
+type Spans = { x: Col; lo: Col; hi: Col; y: Col; row?: (i: number) => number; paced?: number };
+
+/**
+ * Bars read by x, made at the first read: row i, at x[i], reads every x from lo[i] to hi[i], and no other. x ascends;
+ * where intervals overlap, x reads the one holding it with the greatest lo, of equal ones the later row.
+ */
+export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX'>> {
+  let s: Spans | undefined;
+  let made: { pitch: number | false; hi: Col; by: number[]; from: Col; top: Col } | undefined;
+  const get = () => (s ??= spans());
+  const reading = (given = 0) => {
+    const { x, lo: own, hi: end, row, paced } = get();
+    const pitch = paced !== undefined && (given || paced);
+    if (made?.pitch === pitch) return made;
+    const lo = pitch ? Float64Array.from(x, (v, i) => Math.min(own[i]!, v - pitch / 2)) : own;
+    const hi = pitch ? Float64Array.from(x, (v, i) => Math.max(end[i]!, v + pitch / 2)) : end;
+    const of = (i: number) => row?.(i) ?? i;
+    const by = Array.from(x, (_, i) => i).sort((i, j) => lo[i]! - lo[j]! || of(i) - of(j));
+    let most = -Infinity;
+    return (made = {
+      pitch,
+      hi,
+      by,
+      from: Float64Array.from(by, i => lo[i]!),
+      top: Float64Array.from(by, i => (most = Math.max(most, hi[i]!))),
+    });
+  };
+  const at = (i: number) => {
+    const v = get().y[i]!;
+    return Number.isFinite(v) ? v : undefined;
+  };
+  const holding = (v: number, pitch?: number) => {
+    const { hi, by, from, top } = reading(pitch);
+    for (let j = upTo(from, v) - 1; j >= 0 && top[j]! >= v; j--) if (hi[by[j]!]! >= v) return by[j]!;
+    return -1;
+  };
+  return {
+    rows: {
+      get x() {
+        return get().x;
+      },
+      at,
+      row: i => get().row?.(i) ?? i,
+      holding,
+    },
+    sampleAtX: v => {
+      const i = holding(v);
+      return i < 0 ? undefined : at(i);
+    },
+  };
+}
+
+/**
+ * An upright bar's interval along x: a laid bar's own width about its category, paced to the chart's category; else its
+ * two ends. A row with an end missing reads no value.
+ */
+const spansOf = (o: BarOptions, { x1, x2, y1, y2 }: Bounds, value?: Col): Spans => {
+  const { at, width = 0.8 } = (o as Laid).slot ?? {};
+  const y = value ?? (y1 ? Float64Array.from(y2, (v, i) => (Number.isFinite(y1[i]) ? v : NaN)) : y2);
+  const n = x2.length;
+  const [lo, hi, mid] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = at ? [at[i]! - width / 2, at[i]! + width / 2] : [x1 ? x1[i]! : 0, x2[i]!];
+    [lo[i], hi[i]] = a < b ? [a, b] : [b, a];
+    mid[i] = at ? at[i]! : middle(a, b);
+  }
+  const order = Array.from(x2, (_, i) => i)
+    .filter(i => Number.isFinite(mid[i]!))
+    .sort((i, j) => mid[i]! - mid[j]! || i - j);
+  const of = (c: Col) => Float64Array.from(order, i => c[i]!);
+  return {
+    x: of(mid),
+    lo: of(lo),
+    hi: of(hi),
+    y: of(y),
+    row: i => order[i]!,
+    ...(at && { paced: 0 }),
+  };
+};
+
 function rects(box: Float64Array, from: number, count: number) {
   const path = new Path();
   for (let j = from * 4; j < (from + count) * 4; j += 4) {
@@ -464,12 +548,18 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const x = px * dpr;
         const y = py * dpr;
         if (x < left || x > left + width || y < top || y > top + height) return null;
+        // The bar the pointer is inside reports max, as on 0.14, so a dot within reach still beats it in chart.hit.
+        let best = max;
+        let at = -1;
         for (let i = n - 1; i >= 0; i--) {
           const j = i * 4;
-          if (x >= box[j]! && y >= box[j + 1]! && x < box[j + 2]! && y < box[j + 3]!)
-            return report(i, max, fitted(view));
+          const [l, t, r, b] = [box[j]!, box[j + 1]!, box[j + 2]!, box[j + 3]!];
+          if (x >= l && y >= t && x < r && y < b) return report(i, max, fitted(view));
+          if (!(best > 0)) continue;
+          const d = toBox(x, y, l, t, r, b) / dpr;
+          if (d < best && inside(view, l, t, r, b)) [best, at] = [d, i];
         }
-        return null;
+        return at < 0 ? null : report(at, best, fitted(view));
       },
       row(i) {
         const box = boxed();
@@ -480,6 +570,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   };
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
+    ...(!flat && byX(() => spansOf(o, own, value))),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;

@@ -4,9 +4,11 @@ import { userEvent } from 'vitest/browser';
 import {
   barChart,
   boxPlotChart,
+  comboChart,
   fallback,
   funnelChart,
   lineChart,
+  mount,
   pieChart,
   sankeyChart,
   scatterChart,
@@ -353,6 +355,42 @@ test('focused in a JSON spec draws what the chart function draws with it, one wi
   expect(drawn(el)).toBe(reference(pieChart as never, { data: [1, 2], animate: false }));
 });
 
+test('focused as a list or { ids, pin } in a spec lights those series on the same canvas, a spec without it lets go, and an onHover that sets the spec again pins an arm', () => {
+  const el = element();
+  el.setAttribute('spec', JSON.stringify(line({ focused: ['a'] })));
+  const canvas = canvasOf(el);
+  expect(drawn(el)).toBe(reference(lineChart, line({ focused: 'a' }).props));
+  el.spec = line({ focused: { ids: [], pin: true } });
+  expect(drawn(el)).toBe(reference(lineChart, line({ focused: [] }).props));
+  expect(drawn(el)).not.toBe(reference(lineChart, base));
+  el.spec = line();
+  expect(canvasOf(el)).toBe(canvas);
+  expect(drawn(el)).toBe(reference(lineChart, base));
+
+  const three = {
+    ...base,
+    data: rows.map(r => ({ ...r, c: r.a + r.b })),
+    y: ['a', 'b', 'c'],
+    crosshair: false,
+    legend: false,
+  };
+  let layout: Layout | undefined;
+  let pin = true;
+  const onLayout = (l: Layout) => (layout = l);
+  const onHover = (h: unknown) =>
+    h && (el.spec = arm(pin ? { ids: ['a', 'b'], pin: true } : { ids: ['a', 'b'] }));
+  const arm = (focused?: unknown): Spec => ({
+    chart: 'line',
+    props: { ...three, focused, onLayout, onHover },
+  });
+  el.spec = arm();
+  sendUnder(el, 'pointermove', layout!.xPx!(1), layout!.yPx!(3));
+  expect(drawn(el)).toBe(reference(lineChart, { ...three, focused: { ids: ['a', 'b'], pin: true } }));
+  pin = false;
+  el.spec = arm({ ids: ['a', 'b'] });
+  expect(drawn(el)).toBe(reference(lineChart, { ...three, focused: 'a' }));
+});
+
 test('bad JSON, a spec that is not { chart, props } and props the chart throws on keep the last good chart and fire swift-plot-error', () => {
   const el = element();
   const errors = errorsOf(el);
@@ -578,6 +616,47 @@ test('swiftplot/element/all registers the sixteen kinds, and each draws its sche
     expect(errors, spec.chart).toEqual([]);
     expect(canvasOf(el), spec.chart).not.toBeNull();
   }
+});
+
+test('swiftplot/element/all takes sync on the kinds with an x axis and fires swift-plot-error for it on the rest', async () => {
+  await import('../src/element/all.js');
+  const axisless = ['pie', 'funnel', 'radialBar', 'radar', 'sankey', 'treemap', 'sunburst'];
+  const kinds = [...new Set(fixtures.valid.map(f => f.chart))];
+  for (const chart of kinds) {
+    const { props } = fixtures.valid.find(f => f.chart === chart)!;
+    const el = element();
+    const errors = errorsOf(el);
+    el.setAttribute('spec', JSON.stringify({ chart, props: { ...props, sync: 'fixtures' } }));
+    expect(errors, chart).toEqual(
+      axisless.includes(chart) ? [`${chart}Chart: sync does not apply, as there is no x axis`] : [],
+    );
+  }
+});
+
+const crossOn = (el: HTMLElement) => {
+  const cross = [...el.shadowRoot!.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed');
+  return !!cross && cross.style.display !== 'none';
+};
+const leave = (el: HTMLElement) =>
+  inner(el).firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+
+test('two <swift-plot> elements with sync in their JSON specs share the crosshair with no app state; the same key as an object keeps it, and a spec without sync leaves', () => {
+  define({ line: lineChart });
+  const [a, b] = [element(), element()];
+  for (const el of [a, b]) el.setAttribute('spec', JSON.stringify(line({ sync: 'elements' })));
+  sendUnder(a, 'pointermove', 200, 140);
+  expect([crossOn(a), crossOn(b)]).toEqual([true, true]);
+  b.spec = line({ sync: { key: 'elements', view: false } });
+  expect(crossOn(b)).toBe(true);
+  leave(a);
+  expect(crossOn(b)).toBe(false);
+  sendUnder(b, 'pointermove', 200, 140);
+  expect(crossOn(a)).toBe(true);
+  leave(b);
+  b.spec = line();
+  sendUnder(a, 'pointermove', 200, 140);
+  expect(crossOn(b)).toBe(false);
+  leave(a);
 });
 
 const once = (f: () => void) => {
@@ -1249,6 +1328,88 @@ const scatterAt = () => {
   el.spec = dotted();
   return [el, ...dot!] as const;
 };
+
+test('a line in the element reports the row under the pointer, and none while its spec says hit: false', () => {
+  define({ line: lineChart });
+  const el = element(false);
+  document.body.prepend(el);
+  const onHover = vi.fn();
+  let at: [number, number] | undefined;
+  const given = (props: object): Spec => ({
+    chart: 'line',
+    props: { ...dotted().props, onHover, ...props },
+  });
+  el.spec = given({ onLayout: (l: Layout) => (at = [l.xPx!(1), l.yPx!(3)]) });
+  for (const props of [{}, { hit: false }, {}, { hit: true }]) {
+    el.spec = given(props);
+    sendUnder(el, 'pointermove', ...at!);
+    expect(onHover.mock.lastCall![0].hit?.row, JSON.stringify(props)).toBe(
+      'hit' in props && !props.hit ? undefined : 1,
+    );
+  }
+});
+
+test('lines in the element report their row to onHover, onClick and a nearest tooltip with no hit in the spec', () => {
+  define({ line: lineChart, combo: comboChart, plot: mount });
+  const data = [{ x: Number.NaN, a: 2 }, ...rows];
+  const base = { data, x: 'x', animate: false, legend: false };
+  const cases = [
+    ['line', { ...base, y: 'a' }, (p: object) => lineChart.spec({ data, ...p })],
+    ['combo', { ...base, lines: 'a' }, (p: object) => comboChart.spec({ data, x: 'x', lines: 'a', ...p })],
+  ] as const;
+  for (const [chart, props, spec] of cases)
+    for (const own of [{}, { hit: false }]) {
+      const { onHover, onClick, onLayout } = spies();
+      const el = element(false);
+      document.body.prepend(el);
+      const point = () => {
+        const l = onLayout.mock.lastCall![0] as Layout;
+        return [l.xPx!(1), l.yPx!(3)] as const;
+      };
+      el.spec = { chart, props: { ...props, ...own, tooltip: false, onHover, onClick, onLayout } };
+      for (const type of ['pointermove', 'click']) sendUnder(el, type, ...point());
+      const hit = 'hit' in own ? null : { row: 1, source: 2, x: 1, y: 3 };
+      const told = [onHover.mock.lastCall![0].hit, onClick.mock.lastCall![0]];
+      if (hit) expect(told, chart).toMatchObject([hit, hit]);
+      else expect(told, chart).toEqual([null, null]);
+
+      const text = (_: string, x: number, y: number) => `${x} ${y}`;
+      el.spec = {
+        chart: 'plot',
+        props: {
+          ...spec({ ...props, ...own, tooltip: false }),
+          onLayout,
+          tooltip: { mode: 'nearest', text },
+        },
+      };
+      const shown = tipOf(inner(el));
+      sendUnder(el, 'pointermove', ...point());
+      expect(shown(), chart).toBe(!!hit);
+      if (hit) expect(inner(el).textContent, chart).toContain('1 3');
+    }
+});
+
+test('the element takes reach in its spec, onHover following it, and a wrong one fires swift-plot-error and keeps the last', () => {
+  const [el, x, y] = scatterAt();
+  const errors = errorsOf(el);
+  const onHover = vi.fn();
+  const row = (props: object, below: number) => {
+    el.spec = dotted({ onHover, ...props });
+    sendUnder(el, 'pointermove', x, y + below);
+    return onHover.mock.lastCall?.[0]?.hit?.row;
+  };
+  expect(row({}, 30)).toBeUndefined();
+  expect(row({ reach: 40 }, 31)).toBe(1);
+  expect(row({ reach: Infinity }, 32)).toBe(1);
+  expect(row({ reach: 10 }, 15)).toBeUndefined();
+  const kept = el.spec;
+  el.spec = dotted({ onHover, reach: -1 });
+  expect(errors).toHaveLength(1);
+  expect(el.spec).toBe(kept);
+  el.setAttribute('spec', JSON.stringify(dotted({ reach: 'far' })));
+  expect(errors).toHaveLength(2);
+  expect(row({}, 15)).toBe(1);
+});
 
 test('onClick given and taken away sets the cursor under a resting pointer at once, each time', () => {
   const [el, x, y] = scatterAt();

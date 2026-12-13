@@ -5,7 +5,7 @@ import { palette, paletteDark } from '../paint.js';
 import { dateText, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import { calendar, hourly, type Calendar } from '../zone.js';
-import type { Col, Span } from '../types.js';
+import type { Col } from '../types.js';
 import type { Context } from './controller.js';
 import type { Kind } from './source.js';
 import type { Base, PerSeries, XAxisProps } from './types.js';
@@ -192,24 +192,6 @@ export const namesOf = (
 
 export const bandTitle = (categories: readonly string[], x: number) =>
   categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;
-
-/** 0.6 of the smallest gap between distinct x, or of fallback where there is none. */
-export function spacing(x: Col, fallback: number): { width: number; lone?: Span } {
-  const at = Float64Array.from(x).sort();
-  let gap = Infinity;
-  for (let i = 1; i < at.length; i++) {
-    const d = at[i]! - at[i - 1]!;
-    if (d > 0 && d < gap) gap = d;
-  }
-  return gap < Infinity
-    ? { width: gap * 0.6 }
-    : {
-        width: fallback * 0.6,
-        // A candle or bar alone would otherwise fill the axis, whose extent is its width.
-        ...(at.length &&
-          Number.isFinite(at[0]) && { lone: [at[0]! - fallback / 2, at[0]! + fallback / 2] as Span }),
-      };
-}
 
 export type ThemeProp = 'auto' | 'light' | 'dark' | Theme | undefined;
 

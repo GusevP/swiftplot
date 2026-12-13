@@ -296,7 +296,7 @@ scatterChart(el, {
 
 `shape: 'tick'` draws an upright tick at each point instead, `r` CSS pixels up and down, and `tickWidth` gives its
 width, 1 px when left out. A given width reaches half itself past the plot's edge, where a tick without one is cut in
-half. A tick answers the pointer within 20 px of its centre line, whatever its width. `plot()` takes it as
+half. A tick answers the pointer within `reach` of its drawn stroke, 20 px by default, 0 inside it. `plot()` takes it as
 `ticks({ width })`. Wide tick in [A forest plot](/examples/forest-plot) sets `tickWidth: 4`.
 
 `color` on `barChart` gives each bar a colour of its own in place of its series': the name of a field of CSS colours,
@@ -532,6 +532,10 @@ take the marks and axes of `plot()` with the same imports.
 - `fill: gradient(0.18, 0)` or `stroke: gradient(...)` on `line()`
 - `ticked(axis, { step: 5 })` for ticks on multiples of a value, and `{ integer: true }` and `{ maxTicks: 5 }`
 - `y2: { align: sharedZero }`
+- `use: [linked(key)]` for the `sync` prop, and `use: [focusing(ids, { pin })]` for a `focused` list; `plot()`'s own
+  `focused` takes one id
+- `reach` as an option of `tooltip()`, `hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })`, where
+  the charts from data, `mount()` and `<Plot>` take one `reach` prop for all four
 
 The spelling an option had before, such as `curve: 'smooth'` on `line()` or `onHover` in the options of `plot()`,
 throws naming the import.

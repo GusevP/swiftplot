@@ -25,6 +25,7 @@ import {
   dots,
   errorBars,
   fiveNumbers,
+  focusing,
   follow,
   fromLinks,
   fromTree,
@@ -35,6 +36,7 @@ import {
   legend,
   light,
   line,
+  linked,
   log,
   monotoneX,
   nearestOnLine,
@@ -54,6 +56,7 @@ import {
   sharedZero,
   stack,
   sunburst,
+  sync,
   table,
   ticked,
   ticks,
@@ -78,6 +81,7 @@ import type {
   Hover,
   Internals,
   Layout,
+  Link,
   Mark,
   Options,
   Smooth,
@@ -87,6 +91,7 @@ import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View
 import { captures } from '../src/chart.js';
 import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
+import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
@@ -1376,8 +1381,7 @@ test('a destroyed chart does not repaint when destroy() loses its WebGL context'
 });
 
 /** A WebGL dots mark whose layer is made by `wrap` from the usual one, and whose GPU prepare rejects a lost context. */
-function wrapped(wrap: (layer: GlLayer) => GlLayer): Mark {
-  const base = pile(30_000);
+function wrapped(wrap: (layer: GlLayer) => GlLayer, base = pile(30_000)): Mark {
   const gl = base.gl!;
   return {
     ...base,
@@ -1501,6 +1505,58 @@ test('WebGL dots with a missing first y still draw the later points', () => {
   [x[1], y[1]] = [5, 0.5];
   plot(el, { ...frame, marks: [dots({ x, y, r: new Float64Array(n).fill(3), color: RED })] });
   expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+  expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
+});
+
+test.each([
+  ['on the canvas', 3],
+  ['on WebGL', 30_000],
+])(
+  'dots %s with a NaN radius draw the others, and with every radius NaN draw none and leave the clip',
+  (_, n) => {
+    const layer = n > 3 ? 1 : 0;
+    const el = host();
+    const [x, y, r] = [
+      new Float64Array(n).fill(2),
+      new Float64Array(n).fill(0.5),
+      new Float64Array(n).fill(NaN),
+    ];
+    [x[0], r[0]] = [5, 3];
+    plot(el, { ...frame, marks: [dots({ x, y, r, color: RED })] });
+    expect(el.querySelectorAll('canvas')[layer]!.style.display).toBe('');
+    expect(pixel(el, 50, 50, layer)).toEqual([255, 0, 0, 255]);
+    expect(pixel(el, 20, 50, layer)).not.toEqual([255, 0, 0, 255]);
+
+    const none = host();
+    const marks = [dots({ x, y, r: new Float64Array(n).fill(NaN), color: RED }), flat(0.25)];
+    const hidden = (domain: Span) => ({ domain, label: '', hidden: true });
+    plot(none, { width: 100, height: 100, compact: true, x: hidden([0, 10]), y: hidden([0, 1]), marks });
+    expect(pixel(none, 50, 50, layer)).not.toEqual([255, 0, 0, 255]);
+    expect(pixel(none, 20, 50, layer)).not.toEqual([255, 0, 0, 255]);
+    expect(pixel(none, 50, 75)).toEqual([255, 0, 0, 255]);
+  },
+);
+
+test('WebGL dots give the GPU no size for a radius that is NaN, infinite or negative', () => {
+  const n = 30_000;
+  const r = new Float64Array(n).fill(3);
+  r.set([NaN, Infinity, -1, 0]);
+  const sizes: number[][] = [];
+  const mark = wrapped(
+    layer => {
+      const send = layer.gl.bufferData.bind(layer.gl) as (...a: unknown[]) => void;
+      vi.spyOn(layer.gl, 'bufferData').mockImplementation((...a: unknown[]) => {
+        const data = a[1] as Float32Array;
+        sizes.push([2, 5, 8, 11, 14].map(i => data[i]!));
+        send(...a);
+      });
+      return layer;
+    },
+    dots({ x: new Float64Array(n).fill(5), y: new Float64Array(n).fill(0.5), r, color: RED }),
+  );
+  const el = host();
+  plot(el, { ...frame, marks: [mark] });
+  expect(sizes).toEqual([[0, 0, 0, 0, 3]]);
   expect(pixel(el, 50, 50, 1)).toEqual([255, 0, 0, 255]);
 });
 
@@ -1904,7 +1960,7 @@ test('a bar covers its bounds in either order and nothing else', () => {
   expect(pixel(el, 50, 35)[3]).toBe(0);
 });
 
-test('the nearest tooltip finds a bar under the pointer, and a dot on the bar wins over it', () => {
+test('the nearest tooltip finds a bar under the pointer or within 20 px of it, and a dot on the bar wins over it', () => {
   const el = host();
   plot(el, {
     ...frame,
@@ -1916,7 +1972,7 @@ test('the nearest tooltip finds a bar under the pointer, and a dot on the bar wi
   });
   expect(hover(el, 30, 75).innerText).toContain('bar');
   expect(hover(el, 52, 57).innerText).toContain('dot');
-  expect(hover(el, 90, 75).innerText).not.toContain('bar');
+  expect(hover(el, 90, 75).innerText).toContain('bar');
 });
 
 test("a 'data' domain keeps the exact extent and ticks inside it", () => {
@@ -2655,15 +2711,17 @@ test('update with an equal axis keeps the geometry and a changed one redraws', (
 
 test('a bar too narrow for a pixel is drawn the same in either order, and one of no width is not', () => {
   const el = host();
+  const onHover = vi.fn<(h: Hover | null) => void>();
   plot(el, {
     ...frame,
     marks: [bar({ x1: [3.11, 7.12, 5], x2: [3.12, 7.11, 5], y1: [0, 0, 0], y2: [1, 1, 1], color: RED })],
-    use: [tooltip({ mode: 'nearest', text: () => 'bar' })],
+    use: [onHoverOf(onHover)],
   });
   expect(pixel(el, 31, 55)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 71, 55)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 50, 55)[3]).toBe(0);
-  expect(hover(el, 50, 55).innerText).not.toContain('bar');
+  hover(el, 50, 55);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, distance: 18 });
 });
 
 test('the part of a bar outside the plot area is not offered by the nearest tooltip', () => {
@@ -7707,6 +7765,48 @@ test('a radar draws rings and spokes once, a shape per series, and answers at it
   ).not.toThrow();
 });
 
+test('at reach 0 a radar answers on a drawn corner dot, the nearer of two overlapping, and not on spokes thinned out of the drawing', () => {
+  let chart!: Internals;
+  const spy: Options['use'] = [c => ((chart = c), { destroy() {} })];
+  const axes = ['A', 'B', 'C', 'D'];
+  const marks = radar({
+    axes,
+    max: 28,
+    series: [
+      { values: [27, 1, 1, 1], color: BLUE, label: 'low' },
+      { values: [28, 1, 1, 1], color: RED, label: 'top' },
+    ],
+  });
+  const [, low, top] = marks;
+  plot(host(), { ...pie, marks, use: spy });
+  const [a, b] = [chart.row(low!, 0)!, chart.row(top!, 0)!];
+  expect(a.py - b.py).toBeCloseTo(1);
+  expect(chart.hit(a.px, a.py + 0.5, 0)).toMatchObject({ mark: { label: 'low' }, row: 0, distance: 0.5 });
+  expect(chart.hit(b.px, b.py - 0.5, 0)).toMatchObject({ mark: { label: 'top' }, row: 0, distance: 0.5 });
+  expect(chart.hit(a.px, a.py + 2.5, 0)).toBeNull();
+
+  const many = 1000;
+  const values = Float64Array.from({ length: many }, (_, i) => (i % 2 ? 0 : 1));
+  const thick = radar({
+    axes: Array.from({ length: many }, () => ''),
+    max: 1,
+    series: [{ values, color: RED }],
+  });
+  plot(host(), { ...pie, marks: thick, use: spy });
+  const dense = thick[1];
+  const rim = chart.row(dense!, 0)!;
+  expect(chart.hit(rim.px, rim.py + 1, 0)).toMatchObject({ row: 0, distance: 1 });
+  expect(chart.hit(51, 50, 0)).toBeNull();
+  expect(chart.hit(51, 50, 2)).toMatchObject({ distance: 1 });
+
+  plot(host(), {
+    ...pie,
+    marks: radar({ axes, max: 1, series: [{ values: [0, 0, 0, 0], color: RED }] }),
+    use: spy,
+  });
+  expect(chart.hit(51, 50, 0)).toMatchObject({ distance: 1 });
+});
+
 test('a radar keeps its grid while a series is dimmed, and moves every series when the rim changes', () => {
   const el = host();
   let chart!: Internals;
@@ -12688,6 +12788,1146 @@ test('a chart passed a pointer whose y is outside its y range still shows the cr
   expect([0.25, 0.75].map(y => pixel(b, 50, internals.yPx(y))[3])).toEqual([255, 255]);
 });
 
+const DAY = 86_400_000;
+const SHARED = Symbol.for('swiftplot.sync.1');
+const links = () => (globalThis as { [SHARED]?: Map<string, Link> })[SHARED];
+const DAY_TIP: TooltipOptions = {
+  mode: 'x',
+  title: x => `day ${Math.round(x / DAY)}`,
+  value: y => y.toFixed(2),
+};
+const daysOf = (link: string | Link, ...use: Feature[]): Partial<Options> & Pick<Options, 'marks'> => ({
+  ...frame,
+  x: time({ label: '', domain: [0, 10 * DAY] }),
+  marks: [line({ x: [0, 10 * DAY], y: [0.25, 0.25], color: RED, width: 4, label: 'aa' })],
+  use: [linked(link), tooltip(DAY_TIP), crosshair(), ...use],
+});
+const linkedDays = (link: string | Link, ...use: Feature[]) => {
+  const el = host();
+  return { el, chart: plot(el, daysOf(link, ...use)) };
+};
+const shownAt = (el: HTMLElement) => (crossOf(el).style.display === 'none' ? null : crossOf(el).style.left);
+const dayOn = (el: HTMLElement) =>
+  /day \d+/.exec((el.firstElementChild as HTMLElement).innerText)?.[0] ?? null;
+
+test('two time charts linked by a string show either pointer at its x on the other, clear it on a leave, and let the string go with the last chart', () => {
+  const key = 'linked: two time charts';
+  const a = linkedDays(key);
+  const b = linkedDays(key);
+  hover(a.el, 30, 50);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual(['30px', '30px']);
+  expect(dayOn(b.el)).toBe('day 3');
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, null]);
+  expect(dayOn(b.el)).toBeNull();
+  hover(b.el, 70, 50);
+  expect([shownAt(a.el), dayOn(a.el)]).toEqual(['70px', 'day 7']);
+  a.chart.destroy();
+  expect(links()?.has(key)).toBe(true);
+  b.chart.destroy();
+  expect(links()?.has(key)).toBe(false);
+});
+
+test('a move onto the other linked chart before the leave of the first leaves no ghost, as the late clear is dropped', () => {
+  const link = sync();
+  const [a, b] = [linkedDays(link), linkedDays(link)];
+  hover(a.el, 30, 50);
+  hover(b.el, 70, 50);
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual(['70px', '70px']);
+  leave(b.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, null]);
+});
+
+test('of three linked charts the others follow the one under the pointer, a receiver destroyed clears nothing, and the sender destroyed mid-hover clears the rest', () => {
+  const link = sync();
+  const [a, b, c] = [linkedDays(link), linkedDays(link), linkedDays(link)];
+  hover(a.el, 30, 50);
+  expect([shownAt(b.el), shownAt(c.el)]).toEqual(['30px', '30px']);
+  b.chart.destroy();
+  expect(shownAt(c.el)).toBe('30px');
+  a.chart.destroy();
+  expect(shownAt(c.el)).toBeNull();
+});
+
+test('a link tells every other member, drops a clear from any but the last sender, skips a member that left while told, and a leave of the last sender clears', () => {
+  const link = sync();
+  const [a, b, c] = [vi.fn(), vi.fn(), vi.fn()];
+  const leaveA = link.join(a);
+  const leaveB = link.join(b);
+  const leaveC = link.join(c);
+  link.send(a, { x: 1 });
+  link.send(b, { x: 2 });
+  link.send(a, null);
+  expect([a.mock.calls, b.mock.calls, c.mock.calls]).toEqual([
+    [[{ x: 2 }]],
+    [[{ x: 1 }]],
+    [[{ x: 1 }], [{ x: 2 }]],
+  ]);
+  a.mockImplementation(() => leaveC());
+  link.send(b, { x: 3 });
+  expect(c.mock.calls).toHaveLength(2);
+  leaveA();
+  leaveA();
+  expect(b.mock.calls).toHaveLength(1);
+  const d = vi.fn();
+  link.join(d);
+  leaveB();
+  expect(d.mock.calls).toEqual([[null]]);
+});
+
+test('a send reaches each member there when it starts and still there once, so a member that leaves and joins again from its call, or one remade with a new function, is told once', () => {
+  const link = sync();
+  const a = vi.fn();
+  link.join(a);
+  const b = vi.fn();
+  let leaveB = link.join(b);
+  b.mockImplementation(() => {
+    leaveB();
+    leaveB = link.join(b);
+  });
+  let made = 0;
+  let leaveC = () => {};
+  const fresh = () => () => {
+    made++;
+    leaveC();
+    leaveC = link.join(fresh());
+  };
+  leaveC = link.join(fresh());
+  const d = vi.fn();
+  link.join(d);
+  link.send(a, { x: 1 });
+  expect([b.mock.calls.length, made, d.mock.calls.length]).toEqual([1, 1, 1]);
+  link.send(a, { x: 2 });
+  expect([b.mock.calls.length, made, d.mock.calls.length]).toEqual([2, 2, 2]);
+});
+
+test("a chart whose onHover destroys it and mounts it again on the same link is told the sender's hover once", () => {
+  const link = sync();
+  const s = linkedDays(link);
+  let mounts = 0;
+  const el = host();
+  const remount = (): ReturnType<typeof plot> => {
+    mounts++;
+    return plot(
+      el,
+      daysOf(
+        link,
+        onHoverOf(h => {
+          if (h && mounts < 50) {
+            r.destroy();
+            r = remount();
+          }
+        }),
+      ),
+    );
+  };
+  let r = remount();
+  hover(s.el, 30, 50);
+  expect(mounts).toBe(2);
+});
+
+test('a keyboard step sent from a chart shrunk past drawing, to zero or below its margins, is cleared on the others and sent again once it is drawn', async () => {
+  const link = sync();
+  const a = linkedDays(link, a11y(DAY_TIP));
+  const b = linkedDays(link);
+  groupOf(a.el).focus();
+  await keys('{ArrowRight}');
+  expect(shownAt(b.el)).toBe('0px');
+  const wide = { top: 0, bottom: 0, left: 50, right: 50 };
+  for (const size of [{ width: 0 }, { width: 0, height: 0 }, { height: 0 }, { margin: wide }]) {
+    a.chart.update(size);
+    expect(shownAt(b.el)).toBeNull();
+    a.chart.update({ width: frame.width, height: frame.height, margin: frame.margin });
+    expect(shownAt(b.el)).toBe('0px');
+  }
+});
+
+test('a member that makes the sender leave while it is told leaves the rest with the clear, not the message', () => {
+  const link = sync();
+  const [b, c] = [vi.fn(), vi.fn()];
+  const a = vi.fn();
+  const leaveA = link.join(a);
+  link.join(b);
+  link.join(c);
+  b.mockImplementationOnce(() => leaveA());
+  link.send(a, { x: 1 });
+  expect(c.mock.calls).toEqual([[null]]);
+});
+
+test("linked() pins nothing by itself: a click on an empty plot beside a nearest tooltip lets the next hover show its tip, and the sender's onHover hears each move once", () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const el = host();
+  plot(el, {
+    ...daysOf(link),
+    marks: [dots({ x: [4 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link), tooltip({ mode: 'nearest', text: label => `${label} here` }), onHoverOf(onHover)],
+  });
+  const b = linkedDays(link);
+  click(el, 80, 90);
+  expect(shownAt(b.el)).toBe('80px');
+  hover(el, 40, 50);
+  expect((el.firstElementChild as HTMLElement).innerText).toContain('A here');
+  expect(shownAt(b.el)).toBe('40px');
+  expect(onHover.mock.calls.map(([h]) => h && [h.px, h.synced])).toEqual([
+    [80, undefined],
+    [40, undefined],
+  ]);
+});
+
+test('onHover on a linked receiver reports the linked hover once per change with synced and a py of NaN, and its clear once; onPointerChange hears neither', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const onPointer = vi.fn();
+  const a = linkedDays(link);
+  const b = linkedDays(link, onHoverOf(onHover), onPointerChangeOf(onPointer));
+  hover(a.el, 30, 50);
+  hover(a.el, 30, 50);
+  b.chart.update({ dim: 0.5 });
+  hover(a.el, 40, 50);
+  leave(a.el);
+  leave(a.el);
+  expect(onHover.mock.calls.map(([h]) => h)).toEqual([
+    { px: 30, py: NaN, hit: null, synced: true },
+    { px: 40, py: NaN, hit: null, synced: true },
+    null,
+  ]);
+  expect(onPointer).not.toHaveBeenCalled();
+  hover(b.el, 50, 50);
+  expect(onHover.mock.lastCall![0]).toStrictEqual({ px: 50, py: 50, hit: null });
+  expect(onPointer).toHaveBeenCalledTimes(1);
+});
+
+test("a keyboard step is sent, the receiver's live region says nothing of it, and a receiver under a resting pointer sends nothing back", async () => {
+  const link = sync();
+  const a = linkedDays(link, a11y(DAY_TIP));
+  const b = linkedDays(link, a11y(DAY_TIP));
+  hover(b.el, 70, 50);
+  expect(shownAt(a.el)).toBe('70px');
+  groupOf(a.el).focus();
+  await keys('{ArrowRight}');
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual(['0px', '70px']);
+  leave(b.el);
+  expect(shownAt(b.el)).toBe('0px');
+  expect(said(b.el)).toEqual([]);
+  expect(said(a.el)).toEqual(['day 0', 'aa: 0.25']);
+});
+
+test("a receiver shows its app's pointer over the link's, keeps a pinned tip, and hides a linked hover while it is dragged", async () => {
+  const link = sync();
+  const a = linkedDays(link, zoom());
+  const b = linkedDays(link, zoom());
+  b.chart.update({ pointer: { x: 2 * DAY } });
+  hover(a.el, 30, 50);
+  expect(shownAt(a.el)).toBe('30px');
+  expect(shownAt(b.el)).toBe('20px');
+  b.chart.update({ pointer: null });
+  expect(shownAt(b.el)).toBe('30px');
+  tap(b.el, 60, 50);
+  expect(shownAt(a.el)).toBe('60px');
+  hover(a.el, 40, 50);
+  expect(shownAt(b.el)).toBe('60px');
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, '60px']);
+  click(b.el, 90, 5);
+  press(b.el, 'pointerdown', 50, 50);
+  press(b.el, 'pointermove', 80, 50);
+  b.el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect(shownAt(b.el)).toBeNull();
+  hover(a.el, 20, 50);
+  expect(shownAt(b.el)).toBeNull();
+});
+
+test("in mode 'nearest' a sender sends the key of the point within reach and a clear past it, and a receiver shows nothing outside its window", () => {
+  const link = sync();
+  const el = host();
+  plot(el, {
+    ...daysOf(link),
+    marks: [dots({ x: [0], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link, { mode: 'nearest' })],
+  });
+  const b = linkedDays(link);
+  const c = linkedDays(link);
+  c.chart.update({ view: { x: [5 * DAY, 10 * DAY] } });
+  hover(el, 5, 52);
+  expect([shownAt(b.el), shownAt(c.el)]).toEqual(['0px', null]);
+  hover(el, 50, 52);
+  expect(shownAt(b.el)).toBeNull();
+});
+
+test("a sender's own pan publishes a clear", () => {
+  const link = sync();
+  const a = linkedDays(link, zoom());
+  const b = linkedDays(link);
+  hover(a.el, 30, 50);
+  expect(shownAt(b.el)).toBe('30px');
+  press(a.el, 'pointerdown', 30, 50);
+  press(a.el, 'pointermove', 60, 50);
+  expect(shownAt(b.el)).toBeNull();
+});
+
+test('a tap on a sender whose only reader is linked(), or beside a nearest tooltip that misses, clears the others as the finger lifts', () => {
+  const link = sync();
+  const el = host();
+  plot(el, { ...daysOf(link), use: [linked(link)] });
+  const near = host();
+  plot(near, {
+    ...daysOf(link),
+    marks: [dots({ x: [4 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link), tooltip({ mode: 'nearest', text: label => label })],
+  });
+  const b = linkedDays(link);
+  tap(el, 30, 50);
+  expect(shownAt(b.el)).toBeNull();
+  tap(near, 80, 90);
+  expect(shownAt(b.el)).toBeNull();
+  hover(el, 30, 50);
+  expect(shownAt(b.el)).toBe('30px');
+});
+
+test("a receiver whose only pointer reader is linked() in mode 'nearest' tells its onHover a linked hover once, and its clear once", () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  plot(host(), { ...daysOf(link), use: [linked(link, { mode: 'nearest' }), onHoverOf(onHover)] });
+  hover(a.el, 30, 50);
+  hover(a.el, 30, 50);
+  leave(a.el);
+  leave(a.el);
+  expect(onHover.mock.calls.map(([h]) => h)).toEqual([{ px: 30, py: NaN, hit: null, synced: true }, null]);
+});
+
+test('a second linked() on one chart throws and leaves the link the first joined', () => {
+  const key = 'linked: twice';
+  expect(() => plot(host(), { ...daysOf(key), use: [linked(key), linked(sync())] })).toThrow(
+    new Error('linked: one per chart'),
+  );
+  expect(links()?.has(key)).toBe(false);
+});
+
+test('a member that throws leaves the others told and its error thrown after, and a sender destroyed beside an onHover that throws on the clear still clears the third chart', () => {
+  const link = sync();
+  const [a, b, c] = [
+    vi.fn(),
+    vi.fn(() => {
+      throw new Error('b');
+    }),
+    vi.fn(),
+  ];
+  [a, b, c].forEach(m => link.join(m));
+  expect(() => link.send(a, { x: 1 })).toThrow('b');
+  expect(c.mock.calls).toEqual([[{ x: 1 }]]);
+  const other = sync();
+  const s = linkedDays(other);
+  linkedDays(
+    other,
+    onHoverOf(h => {
+      if (!h) throw new Error('cleared');
+    }),
+  );
+  const third = linkedDays(other);
+  hover(s.el, 30, 50);
+  expect(shownAt(third.el)).toBe('30px');
+  expect(() => s.chart.destroy()).toThrow('cleared');
+  expect(shownAt(third.el)).toBeNull();
+});
+
+test('a local hover on a receiver followed by a linked one at the same x is one report', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  const b = linkedDays(link, onHoverOf(onHover));
+  hover(b.el, 50, 50);
+  hover(a.el, 50, 60);
+  leave(b.el);
+  hover(a.el, 60, 60);
+  leave(a.el);
+  expect(onHover.mock.calls.map(([h]) => h)).toEqual([
+    { px: 50, py: 50, hit: null },
+    { px: 60, py: NaN, hit: null, synced: true },
+    null,
+  ]);
+});
+
+test('a local hover on a dot of a receiver followed by a linked one at the same x is one report, the clear after it one more, and new marks under it another', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  const el = host();
+  const options = {
+    ...daysOf(link),
+    marks: [dots({ x: [5 * DAY], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [linked(link), onHoverOf(onHover)],
+  };
+  const b = plot(el, options);
+  hover(el, 50, 50);
+  hover(a.el, 50, 60);
+  leave(el);
+  leave(a.el);
+  leave(a.el);
+  hover(el, 50, 50);
+  hover(a.el, 50, 60);
+  leave(el);
+  b.update({ ...options, marks: [dots({ x: [5 * DAY], y: [0.25], r: [3], color: RED, label: 'B' })] });
+  expect(onHover.mock.calls.map(([h]) => h?.hit?.mark.label ?? h?.synced ?? h)).toEqual([
+    'A',
+    null,
+    'A',
+    true,
+  ]);
+});
+
+test('a linked hover after a local hit on a receiver repeats that hit until what it says changes: the series hidden, the dot moved, the marks removed or replaced, the pointer gone', () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const a = linkedDays(link);
+  const el = host();
+  const dotA = () => dots({ x: [5 * DAY], y: [0.5], r: [3], color: RED, label: 'A' });
+  const options = { ...daysOf(link), marks: [dotA()], use: [linked(link), onHoverOf(onHover)] };
+  const taller = { ...options, y: { domain: [0, 1.1], label: '' } } satisfies Partial<Options>;
+  const b = plot(el, options);
+  const handOff = () => {
+    leave(a.el);
+    hover(el, 50, 50);
+    hover(a.el, 50, 60);
+    leave(el);
+  };
+  handOff();
+  b.update({ ...options, marks: [dotA()] });
+  b.update({ ...options, hidden: ['A'] });
+  b.update({ ...options, hidden: [] });
+  handOff();
+  b.update(taller);
+  handOff();
+  b.update({ ...taller, marks: [] });
+  b.update(taller);
+  handOff();
+  b.update({ ...taller, marks: [dots({ x: [5 * DAY], y: [0.25], r: [3], color: RED, label: 'B' })] });
+  leave(a.el);
+  expect(
+    onHover.mock.calls.map(([h]) => h && [h.hit?.mark.label ?? h.synced, Math.round(h.hit?.py ?? h.py)]),
+  ).toEqual([
+    ['A', 50],
+    [true, NaN],
+    null,
+    ['A', 50],
+    [true, NaN],
+    null,
+    ['A', 55],
+    [true, NaN],
+    null,
+    ['A', 55],
+    [true, NaN],
+    null,
+  ]);
+});
+
+test("a receiver's onHover runs once the sender's own readers are shown", () => {
+  const link = sync();
+  const seen: (string | null)[] = [];
+  const a = linkedDays(link);
+  linkedDays(
+    link,
+    onHoverOf(h => seen.push(h && dayOn(a.el))),
+  );
+  hover(a.el, 30, 50);
+  expect(seen).toEqual(['day 3']);
+});
+
+test("a tap pin that another chart's hover cleared on the rest is sent again on the pinned chart's next change", () => {
+  const link = sync();
+  const a = linkedDays(link);
+  const b = linkedDays(link);
+  tap(b.el, 60, 50);
+  hover(a.el, 40, 50);
+  leave(a.el);
+  expect([shownAt(a.el), shownAt(b.el)]).toEqual([null, '60px']);
+  b.chart.update({ pointer: null });
+  expect(shownAt(a.el)).toBe('60px');
+});
+
+test('linked(link, { view: true }) shares a zoom between log x axes of other bases in values, not with a linear x, and not without view', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  const link = sync();
+  const zoomed = (x: Options['x'], cols: number[], view = true) => {
+    const el = host();
+    const onViewChange = vi.fn();
+    plot(el, {
+      ...frame,
+      x,
+      y: { domain: [0, 1], label: '' },
+      marks: [line({ x: cols, y: [0.5, 0.5], color: RED, label: 'a' })],
+      onViewChange,
+      use: [zoom(), linked(link, { view })],
+    });
+    return { el, x: () => onViewChange.mock.lastCall?.[0].x as number[] | undefined };
+  };
+  const ten = log({ label: '', base: 10, domain: [1, 1e4] });
+  const two = log({ label: '', base: 2, domain: [1, 1e4] });
+  const a = zoomed(ten, ten.col([1, 1e4]));
+  const b = zoomed(two, two.col([1, 1e4]));
+  const off = zoomed(ten, ten.col([1, 1e4]), false);
+  const plain = zoomed({ domain: [1, 1e4], label: '' }, [1, 1e4]);
+  wheel(a.el, 50, 50, -300, { ctrlKey: true });
+  await nextFrame();
+  const [lo, hi] = a.x() as [number, number];
+  expect(hi / lo).toBeLessThan(1e4);
+  expect(b.x()!.map((v, i) => v / [lo, hi][i]!)).toEqual([expect.closeTo(1, 9), expect.closeTo(1, 9)]);
+  expect([off.x(), plain.x()]).toEqual([undefined, undefined]);
+  expect(warn.mock.calls).toEqual([['swiftplot: linked() shows no window of a log x axis on a linear one']]);
+});
+
+test('linked(link, { view: true }) shares a zoom between a reversed x and an upright one both ways, linear or band, and between log bases above and below 1', async () => {
+  const zoomed = (link: Link, x: Options['x'], cols: number[]) => {
+    const el = host();
+    const onViewChange = vi.fn();
+    plot(el, {
+      ...frame,
+      x,
+      y: { domain: [0, 1], label: '' },
+      marks: [line({ x: cols, y: [0.5, 0.5], color: RED, label: 'a' })],
+      onViewChange,
+      use: [zoom(), linked(link, { view: true })],
+    });
+    return {
+      el,
+      x: () => (onViewChange.mock.lastCall?.[0].x as number[] | undefined)?.toSorted((p, q) => p - q),
+    };
+  };
+  const same = (a: number[], b: number[]) =>
+    expect(a.map((v, i) => v / b[i]!)).toEqual([expect.closeTo(1, 9), expect.closeTo(1, 9)]);
+  const [linear, logs, bands] = [sync(), sync(), sync()];
+  const up = zoomed(linear, { domain: [1, 1e4], label: '' }, [1, 1e4]);
+  const down = zoomed(linear, { domain: [1e4, 1], label: '' }, [1, 1e4]);
+  const [ten, half] = [10, 0.5].map(base => log({ label: '', base, domain: [1, 1e4] }));
+  const high = zoomed(logs, ten!, ten!.col([1, 1e4]));
+  const low = zoomed(logs, half!, half!.col([1, 1e4]));
+  const categories = 'abcdefghij'.split('');
+  const [upright, reversed] = [false, true].map(reverse =>
+    zoomed(
+      bands,
+      band({ label: '', categories, reverse }),
+      categories.map((_, i) => i),
+    ),
+  );
+  for (const [from, to] of [
+    [up, down],
+    [down, up],
+    [high, low],
+    [low, high],
+    [reversed!, upright!],
+    [upright!, reversed!],
+  ] as const) {
+    wheel(from.el, 30, 50, -300, { ctrlKey: true });
+    await nextFrame();
+    const [lo, hi] = from.x()!;
+    expect(hi! / lo!).toBeLessThan(1e4);
+    same(to.x()!, from.x()!);
+  }
+});
+
+test('linked() takes a string or a link and throws for anything else', () => {
+  for (const bad of [undefined, null, 1, {}, { join() {} }, sync])
+    expect(() => linked(bad as never)).toThrow(new TypeError('linked: takes a string or a link from sync()'));
+  expect(() => [linked(''), linked(sync())]).not.toThrow();
+  const bare = { join: () => () => {}, send() {} };
+  expect(() => linked(bare as never, { view: true })).toThrow(
+    new TypeError('linked: takes a string or a link from sync()'),
+  );
+  expect(() => linked(bare as never)).not.toThrow();
+});
+
+/** What a link carries, as one more member hears it. */
+const sentOn = (link: Link) => {
+  const got: unknown[] = [];
+  link.join(m => void got.push(m));
+  return got;
+};
+const DAYS = Array.from({ length: 11 }, (_, i) => i * DAY);
+const daysLine = (...use: Feature[]): Options => ({
+  ...frame,
+  x: time({ label: '', domain: [0, 10 * DAY] }),
+  marks: [line({ x: DAYS, y: DAYS.map(() => 0.5), color: RED })],
+  use,
+});
+const toDay = (x: number) => Math.round(x / DAY) * DAY;
+/** Three bars on a band, the first lit by a nearest hover in green. */
+const bandBars = (link: Link, categories: string[], keys?: number[]) => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: band({ label: '', categories, ...(keys && { keys }) }),
+    marks: [
+      bar({
+        x1: [-0.4, 0.6, 1.6],
+        x2: [0.4, 1.4, 2.4],
+        y1: [0, 0, 0],
+        y2: [1, 1, 1],
+        color: RED,
+        hoverColor: GREEN,
+        label: 'v',
+      }),
+    ],
+    use: [
+      linked(link, { mode: 'nearest' }),
+      tooltip({ mode: 'nearest', text: (_l, x) => `at ${x}` }),
+      hoverFocus({ mode: 'nearest' }),
+    ],
+  });
+  return el;
+};
+const litAt = (el: HTMLElement) =>
+  [17, 50, 83].findIndex(x => pixel(el, x, 90)[1] === 255 && pixel(el, x, 90)[0] === 0);
+
+test('linked() alone in plot() sends the key of a row where its snap or a hit gives one, and the x alone without', () => {
+  const link = sync();
+  const got = sentOn(link);
+  const [plain, snapped, near] = [host(), host(), host()];
+  plot(plain, daysLine(linked(link)));
+  plot(snapped, daysLine(linked(link, { snap: toDay })));
+  plot(near, {
+    ...daysLine(linked(link, { mode: 'nearest' })),
+    marks: [dots({ x: DAYS, y: DAYS.map(() => 0.5), r: DAYS.map(() => 4), color: RED })],
+  });
+  for (const el of [plain, snapped, near]) {
+    hover(el, 32, 50);
+    leave(el);
+  }
+  expect(got).toEqual([
+    { x: expect.closeTo(3.2 * DAY) },
+    null,
+    { x: expect.closeTo(3.2 * DAY), key: 3 * DAY },
+    null,
+    { x: 3 * DAY, key: 3 * DAY },
+    null,
+  ]);
+});
+
+test('a band receiver in mode nearest shows the row of the key as a hover would, by its keys or by its text in any order, and nothing for a key it lacks or an x alone', () => {
+  const link = sync();
+  const keyed = bandBars(link, ['c', 'b', 'a'], [5 * DAY, 3 * DAY, 1 * DAY]);
+  const named = bandBars(link, ['z', 'b', 'x']);
+  const sender = host();
+  plot(sender, daysLine(linked(link, { snap: toDay })));
+  const bars = (el: HTMLElement) => [17, 50, 83].map(x => pixel(el, x, 90));
+  hover(sender, 32, 50);
+  const linkedShows = [tipOf(keyed)(), litAt(keyed), bars(keyed)];
+  expect(tipOf(named)()).toBe(false);
+  leave(sender);
+  hover(keyed, 50, 90);
+  expect(linkedShows).toEqual([true, 1, bars(keyed)]);
+  leave(keyed);
+  hover(sender, 32, 50);
+  hover(sender, 18, 50);
+  expect([tipOf(keyed)(), litAt(keyed)]).toEqual([false, -1]);
+  leave(sender);
+  const loose = host();
+  plot(loose, daysLine(linked(link)));
+  hover(loose, 50, 50);
+  expect([tipOf(keyed)(), litAt(keyed)]).toEqual([false, -1]);
+  leave(loose);
+  const other = bandBars(link, ['b', 'x', 'z']);
+  hover(other, 17, 90);
+  expect([tipOf(named)(), litAt(named)]).toEqual([true, 1]);
+  expect(tipOf(keyed)()).toBe(false);
+});
+
+test('a scatter receiver in mode nearest shows the dot of the key, the first of two at it', () => {
+  const link = sync();
+  const el = host();
+  const text = vi.fn((_l: string, x: number, y: number) => `${x / DAY}, ${y}`);
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [dots({ x: [2 * DAY, 3 * DAY, 3 * DAY], y: [0.2, 0.4, 0.8], r: [4, 4, 4], color: RED })],
+  });
+  const sender = host();
+  plot(sender, daysLine(linked(link, { snap: toDay })));
+  hover(sender, 32, 50);
+  expect([tipOf(el)(), text.mock.lastCall?.slice(1, 3)]).toEqual([true, [3 * DAY, 0.4]]);
+  hover(sender, 52, 50);
+  expect(tipOf(el)()).toBe(false);
+});
+
+test('a candlestick receiver in mode nearest shows the candle of the key', () => {
+  const link = sync();
+  const el = host();
+  const text = vi.fn((_l: string, x: number) => `${x / DAY}`);
+  const at = [0.3, 0.6];
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [candlestick({ x: [2 * DAY, 3 * DAY], open: at, high: at, low: at, close: at, color: RED })],
+  });
+  const sender = host();
+  plot(sender, daysLine(linked(link, { snap: toDay })));
+  hover(sender, 32, 50);
+  expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, 3 * DAY]);
+  hover(sender, 42, 50);
+  expect(tipOf(el)()).toBe(false);
+});
+
+test("a sender in mode 'nearest' sends its hit's own key, not its snap's", () => {
+  const link = sync();
+  const got = sentOn(link);
+  const el = host();
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest', snap: toDay })),
+    marks: [dots({ x: [3.4 * DAY], y: [0.5], r: [4], color: RED })],
+  });
+  hover(el, 34, 50);
+  expect(got).toEqual([{ x: 3.4 * DAY, key: 3.4 * DAY }]);
+});
+
+test('a row at x = 5 is one key on a linear x and on a log x of base 10 or 2, sent either way, where 10 ** Math.log10(5) is not 5', () => {
+  const link = sync();
+  const got = sentOn(link);
+  const at = (x: Options['x'], xs: number[]) => {
+    const el = host();
+    const text = vi.fn(() => 'here');
+    plot(el, {
+      ...frame,
+      x,
+      marks: [dots({ x: xs, y: xs.map(() => 0.5), r: xs.map(() => 4), color: RED })],
+      use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })],
+    });
+    return { el, shown: () => tipOf(el)() };
+  };
+  const ten = log({ label: '', base: 10, domain: [1, 100] });
+  const two = log({ label: '', base: 2, domain: [1, 100] });
+  const plain = at(frame.x, [5]);
+  const tens = at(ten, ten.col([0, 5]));
+  const twos = at(two, two.col([5]));
+  hover(plain.el, 50, 50);
+  expect([tens.shown(), twos.shown()]).toEqual([true, true]);
+  leave(plain.el);
+  hover(tens.el, (100 * Math.log10(5)) / 2, 50);
+  expect([plain.shown(), twos.shown()]).toEqual([true, true]);
+  leave(tens.el);
+  hover(twos.el, (100 * Math.log2(5)) / Math.log2(100), 50);
+  expect([plain.shown(), tens.shown()]).toEqual([true, true]);
+  leave(twos.el);
+  expect(got.filter(Boolean).map(m => (m as { key: number }).key)).toEqual([5, 5, 5]);
+});
+
+test('a row at x = 100 / 3 is one key on a linear x and on a log x, where a shorter number has the same logarithm', () => {
+  const link = sync();
+  const got = sentOn(link);
+  const v = 100 / 3;
+  const at = (x: Options['x'], xs: ArrayLike<number>) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x,
+      marks: [dots({ x: xs, y: [0.5], r: [4], color: RED })],
+      use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'here' })],
+    });
+    return { el, shown: () => tipOf(el)() };
+  };
+  const ten = log({ label: '', base: 10, domain: [1, 100] });
+  const plain = at({ label: '', domain: [0, 100] }, [v]);
+  const tens = at(ten, ten.col(new Float64Array([v])));
+  hover(plain.el, v, 50);
+  expect(tens.shown()).toBe(true);
+  leave(plain.el);
+  hover(tens.el, (100 * Math.log10(v)) / 2, 50);
+  expect(plain.shown()).toBe(true);
+  leave(tens.el);
+  expect(got.filter(Boolean).map(m => (m as { key: number }).key)).toEqual([v, v]);
+});
+
+const logLinked = (link = sync()) => {
+  const got = sentOn(link);
+  const at = (x: Options['x'], xs: ArrayLike<number>) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x,
+      marks: [dots({ x: xs, y: [0.5], r: [4], color: RED })],
+      use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'here' })],
+    });
+    return { el, shown: () => tipOf(el)() };
+  };
+  const keys = () => got.filter(Boolean).map(m => (m as { key: number }).key);
+  return { at, keys };
+};
+
+test.each([
+  ['no by', undefined, 5, [5, 5]],
+  ['by x => x', (x: number) => x, 5, [5, 5]],
+  ['by Math.floor', Math.floor, 8, [8, 8]],
+])(
+  'a log place made with to(), not col(), is one key with a linear row, sent either way, %s',
+  (_, by, v, sent) => {
+    const { at, keys } = logLinked(sync(by && { by }));
+    const ten = log({ label: '', base: 10, domain: [1, 100] });
+    const plain = at({ domain: [0, 10], label: '' }, [v]);
+    const tens = at(ten, [ten.to(v, ten)]);
+    hover(plain.el, v * 10, 50);
+    expect(tens.shown()).toBe(true);
+    leave(plain.el);
+    hover(tens.el, (100 * Math.log10(v)) / 2, 50);
+    expect(plain.shown()).toBe(true);
+    leave(tens.el);
+    expect(keys()).toEqual(sent);
+  },
+);
+
+test.each([
+  ['100 / 3', 100 / 3, 33.33333333333334],
+  ['435', 435, 435],
+])(
+  'with no by, a linear row at %s finds a log place made with to() or col() by its place, and a negative one finds none',
+  (_, v, shortest) => {
+    const { at, keys } = logLinked();
+    const ten = () => log({ label: '', base: 10, domain: [1, 1000] });
+    const [a, b] = [ten(), ten()];
+    const made = at(a, [a.to(v, a)]);
+    const given = at(b, b.col([v]));
+    const plain = at({ domain: [-1000, 1000], label: '' }, [v]);
+    const negative = at({ domain: [-1000, 1000], label: '' }, [-v]);
+    const px = (100 * Math.log10(v)) / 3;
+    hover(plain.el, 50 + v / 20, 50);
+    expect([made.shown(), given.shown()]).toEqual([true, true]);
+    leave(plain.el);
+    hover(negative.el, 50 - v / 20, 50);
+    expect([made.shown(), given.shown()]).toEqual([false, false]);
+    leave(negative.el);
+    hover(given.el, px, 50);
+    expect([plain.shown(), made.shown()]).toEqual([true, true]);
+    leave(given.el);
+    // A place made with to() sends the shortest number landing there, which a linear row at 100 / 3 is not.
+    hover(made.el, px, 50);
+    expect([plain.shown(), given.shown()]).toEqual([v === shortest, true]);
+    leave(made.el);
+    expect(keys()).toEqual([v, -v, v, shortest]);
+  },
+);
+
+test('with no by, a log receiver indexes its rows without searching a number for each', () => {
+  const link = sync();
+  const ten = log({ label: '', base: 10, domain: [1, 1000] });
+  const xs = Float64Array.from({ length: 1000 }, (_, i) => ten.to(1 + i / 3, ten));
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: ten,
+    marks: [dots({ x: xs, y: xs.map(() => 0.5), r: xs.map(() => 4), color: RED })],
+    use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'here' })],
+  });
+  const sender = logLinked(link).at({ domain: [0, 1000], label: '' }, [1 + 1 / 3]);
+  const to = vi.spyOn(ten, 'to');
+  hover(sender.el, (1 + 1 / 3) / 10, 50);
+  expect(tipOf(el)()).toBe(true);
+  expect(to.mock.calls.length).toBeLessThan(10);
+});
+
+test('a key made by by() finds no log place by its value, and a by is never given its own key', () => {
+  const plainAt = (at: ReturnType<typeof logLinked>['at']) => at({ domain: [0, 20], label: '' }, [10]);
+  const ten = () => log({ label: '', base: 10, domain: [1, 100] });
+  const decade = logLinked(sync({ by: x => Math.floor(Math.log10(x)) }));
+  const sender = plainAt(decade.at);
+  const a = ten();
+  const b = ten();
+  const two = decade.at(a, a.col([2]));
+  const twenty = decade.at(b, b.col([20]));
+  hover(sender.el, 50, 50);
+  expect([two.shown(), twenty.shown()]).toEqual([false, true]);
+  leave(sender.el);
+  expect(decade.keys()).toEqual([1]);
+  const floor = logLinked(sync({ by: Math.floor }));
+  const eight = floor.at({ domain: [0, 20], label: '' }, [8]);
+  const c = ten();
+  const seven = floor.at(c, c.col([7.5]));
+  hover(eight.el, 40, 50);
+  expect(seven.shown()).toBe(false);
+  leave(eight.el);
+  expect(floor.keys()).toEqual([8]);
+  const raw = logLinked(
+    sync({
+      by: x => {
+        if (x >= 1000) throw new Error('given its own key');
+        return x * 1000;
+      },
+    }),
+  );
+  const from = raw.at(frame.x, [5]);
+  const into = raw.at(frame.x, [5]);
+  hover(from.el, 50, 50);
+  expect(into.shown()).toBe(true);
+  expect(raw.keys()).toEqual([5000]);
+});
+
+test("a log column whose source given col() was refilled since keys its rows by their places, not the source's new values", () => {
+  const { at, keys } = logLinked();
+  const ten = log({ label: '', base: 10, domain: [1, 100] });
+  const scratch = new Float64Array([5]);
+  const plain = at(frame.x, [5]);
+  const tens = at(ten, ten.col(scratch));
+  scratch[0] = 7;
+  ten.col(scratch);
+  hover(plain.el, 50, 50);
+  expect(tens.shown()).toBe(true);
+  leave(plain.el);
+  hover(tens.el, (100 * Math.log10(5)) / 2, 50);
+  expect(plain.shown()).toBe(true);
+  leave(tens.el);
+  expect(keys()).toEqual([5, 5]);
+});
+
+test('of many rows of one key, repeated places among them, the one nearest the x sent is shown', () => {
+  const link = sync({ by: () => 0 });
+  const el = host();
+  const text = vi.fn((_l: string, x: number) => `${x / DAY}`);
+  const xs = [2, 2, 3, 3, 4, 3, 2, 4].map(d => d * DAY);
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [dots({ x: xs, y: xs.map(() => 0.5), r: xs.map(() => 4), color: RED })],
+  });
+  const sender = host();
+  plot(sender, daysLine(linked(link, { snap: toDay })));
+  for (const d of [3, 2, 4]) {
+    hover(sender, d * 10, 50);
+    expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, d * DAY]);
+  }
+});
+
+test.each([
+  ['its own options', true],
+  ['options of its own', false],
+])(
+  "core linked() in mode 'nearest' beside a nearest tooltip given %s sends the row the tooltip's reach finds",
+  (_, shared) => {
+    for (const [reach, near, far] of [
+      [5, 3, 10],
+      [40, 30, 45],
+    ]) {
+      const link = sync();
+      const got = sentOn(link);
+      const el = host();
+      const tip = { mode: 'nearest' as const, text: () => 'here', reach };
+      plot(el, {
+        ...frame,
+        marks: [dots({ x: [5], y: [0.5], r: [2], color: RED })],
+        use: [tooltip(tip), linked(link, shared ? tip : { mode: 'nearest' })],
+      });
+      hover(el, 50 + far!, 50);
+      expect(got).toEqual([]);
+      hover(el, 50 + near!, 50);
+      expect(got).toEqual([{ x: 5, key: 5 }]);
+    }
+  },
+);
+
+test('a scatter receiver in mode nearest shows the drawn dot of the key when the first at it is outside the view', () => {
+  const link = sync();
+  const el = host();
+  const text = vi.fn((_l: string, x: number, y: number) => `${x / DAY}, ${y}`);
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [dots({ x: [2 * DAY, 2 * DAY], y: [5, 0.25], r: [4, 4], color: RED })],
+  });
+  const sender = host();
+  plot(sender, daysLine(linked(link, { snap: toDay })));
+  hover(sender, 22, 50);
+  expect([tipOf(el)(), text.mock.lastCall?.slice(1, 3)]).toEqual([true, [2 * DAY, 0.25]]);
+});
+
+test('a key heard with no x shows the first row of that key, in the order of the data', () => {
+  const link = sync({ by: () => 0 });
+  const el = host();
+  const text = vi.fn((_l: string, x: number) => `${x / DAY}`);
+  plot(el, {
+    ...daysLine(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })),
+    marks: [dots({ x: [3 * DAY, 1 * DAY, 2 * DAY], y: [0.5, 0.5, 0.5], r: [4, 4, 4], color: RED })],
+  });
+  const sender = bandBars(link, ['a', 'b', 'c'], [DAY, 2 * DAY, 3 * DAY]);
+  hover(sender, 17, 90);
+  expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, 3 * DAY]);
+});
+
+const dodgedPair = (...use: Feature[]) => {
+  const el = host();
+  const one = (color: string, label: string) => bar({ x: [2], y: [0.5], dodge: 'd', color, label });
+  plot(el, { ...frame, marks: [one(RED, 'a'), one(BLUE, 'b')], use });
+  return el;
+};
+
+test("a dodged bar on a continuous x sends its category as the key in mode 'nearest', hovered or stepped by the keys, and a twin or a line shows it", async () => {
+  const link = sync();
+  const got = sentOn(link);
+  const sender = dodgedPair(linked(link, { mode: 'nearest' }), a11y(nearText));
+  const title = vi.fn((x: number) => `${x}`);
+  const twin = dodgedPair(linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text: () => 'bar' }));
+  const lined = host();
+  plot(lined, {
+    ...frame,
+    marks: [line({ x: [1, 2, 3], y: [0.5, 0.5, 0.5], color: RED })],
+    use: [linked(link), tooltip({ mode: 'x', title, value: y => `${y}` })],
+  });
+  for (const x of [18, 22]) {
+    hover(sender, x, 80);
+    expect([got.at(-1), tipOf(twin)(), tipOf(lined)(), title.mock.lastCall?.[0]]).toEqual([
+      { x: 2, key: 2 },
+      true,
+      true,
+      2,
+    ]);
+    leave(sender);
+  }
+  groupOf(sender).focus();
+  await keys('{ArrowRight}');
+  expect([got.at(-1), tipOf(twin)()]).toEqual([{ x: 2, key: 2 }, true]);
+  await keys('{ArrowDown}');
+  expect([said(sender)[0], got.at(-1), tipOf(lined)()]).toEqual(['b', { x: 2, key: 2 }, true]);
+});
+
+test('dodged bars stepped by the keys send their category where it repeats in a mark or sits closer than their width', async () => {
+  const link = sync();
+  const got = sentOn(link);
+  const el = host();
+  const one = (color: string, label: string) =>
+    bar({ x: [1, 1.5, 1.5], y: [0.5, 0.5, 0.5], dodge: 'd', color, label });
+  plot(el, {
+    ...frame,
+    marks: [one(RED, 'a'), one(BLUE, 'b')],
+    use: [linked(link, { mode: 'nearest' }), a11y(nearText)],
+  });
+  groupOf(el).focus();
+  await keys('{ArrowRight}', '{ArrowRight}', '{ArrowRight}');
+  expect(got).toEqual([
+    { x: 1, key: 1 },
+    { x: 1.5, key: 1.5 },
+  ]);
+});
+
+test("bars out of x order resolve every row by its own x: a hover, a keyboard step in mode 'nearest', a receiver's overlapping bars and its mode 'x' tooltip", async () => {
+  const link = sync();
+  const got = sentOn(link);
+  const outOfOrder = (...use: Feature[]) => {
+    const el = host();
+    const marks = [bar({ x1: [1.6, 0.6], x2: [2.4, 1.4], y1: [0, 0], y2: [0.5, 0.5], color: RED })];
+    plot(el, { ...frame, marks, use });
+    return el;
+  };
+  const hovered = outOfOrder(
+    linked(link, { mode: 'nearest' }),
+    tooltip({ mode: 'nearest', text: () => 'bar' }),
+  );
+  const stepped = outOfOrder(linked(link), a11y(nearText));
+  // The interval of the row centred at 2.5 holds 2 too, and starts later.
+  const overlapping = (...use: Feature[]) => {
+    const el = host();
+    const marks = [bar({ x1: [1.5, 1], x2: [3.5, 3], y1: [0, 0], y2: [0.3, 0.8], color: RED, label: 'a' })];
+    plot(el, { ...frame, marks, use: [linked(link, { mode: 'nearest' }), ...use] });
+    return el;
+  };
+  const text = vi.fn((_l: string, x: number) => `${x}`);
+  const near = overlapping(tooltip({ mode: 'nearest', text }));
+  const title = vi.fn((x: number) => `${x}`);
+  const value = vi.fn((y: number) => `${y}`);
+  const along = overlapping(tooltip({ mode: 'x', title, value }));
+  const shown = () => [
+    tipOf(near)(),
+    text.mock.lastCall?.[1],
+    tipOf(along)(),
+    title.mock.lastCall?.[0],
+    value.mock.lastCall?.[0],
+  ];
+  hover(hovered, 20, 80);
+  expect([got.at(-1), ...shown()]).toEqual([{ x: 2, key: 2 }, true, 2, true, 2, 0.8]);
+  leave(hovered);
+  text.mockClear();
+  title.mockClear();
+  value.mockClear();
+  groupOf(stepped).focus();
+  await keys('{ArrowRight}');
+  expect([said(stepped), got.at(-1), ...shown()]).toEqual([
+    [' 2 0.5 row 0'],
+    { x: 2, key: 2 },
+    true,
+    2,
+    true,
+    2,
+    0.8,
+  ]);
+  await keys('{ArrowRight}');
+  expect([said(stepped), got.at(-1), tipOf(near)(), tipOf(along)()]).toEqual([
+    [' 1 0.5 row 1'],
+    { x: 1, key: 1 },
+    false,
+    false,
+  ]);
+});
+
+test('a key heard with no x shows the first continuous bar of that key in the order of the data, not of x', () => {
+  const link = sync({ by: () => 0 });
+  const el = host();
+  const text = vi.fn((_l: string, x: number) => `${x}`);
+  plot(el, {
+    ...frame,
+    marks: [bar({ x1: [2.6, 0.6], x2: [3.4, 1.4], y1: [0, 0], y2: [0.5, 0.5], color: RED })],
+    use: [linked(link, { mode: 'nearest' }), tooltip({ mode: 'nearest', text })],
+  });
+  const sender = bandBars(link, ['a', 'b', 'c'], [1, 2, 3]);
+  hover(sender, 17, 90);
+  expect([tipOf(el)(), text.mock.lastCall?.[1]]).toEqual([true, 3]);
+});
+
+test('linked() throws for a by, which goes on sync()', () => {
+  expect(() => linked('a', { by: (k: number) => k } as never)).toThrow(
+    new Error('linked: by is an option of sync(), not of linked()'),
+  );
+  expect(() => linked(sync({ by: k => k }))).not.toThrow();
+});
+
+test('a string finds a link another copy of swiftplot put on the page under the shared key', () => {
+  const key = 'linked: another copy';
+  const theirs = sync();
+  const heard = vi.fn();
+  const shared = ((globalThis as { [SHARED]?: Map<string, Link> })[SHARED] ??= new Map());
+  shared.set(key, theirs);
+  onTestFinished(() => void shared.delete(key));
+  theirs.join(heard);
+  const a = linkedDays(key);
+  hover(a.el, 30, 50);
+  expect(heard.mock.lastCall).toEqual([{ x: expect.closeTo(3 * DAY) }]);
+  leave(a.el);
+  expect(heard.mock.lastCall).toEqual([null]);
+  theirs.send(heard, { x: 6 * DAY });
+  expect(shownAt(a.el)).toBe('60px');
+});
+
+test('a chart in another window shares its pointer through a link object', async () => {
+  const link = sync();
+  const a = linkedDays(link);
+  const { el } = await framed();
+  const other = plot(el, daysOf(link));
+  hover(a.el, 30, 50);
+  expect(shownAt(el)).toBe('30px');
+  leave(a.el);
+  expect(shownAt(el)).toBeNull();
+  other.destroy();
+  hover(a.el, 30, 50);
+  expect(shownAt(a.el)).toBe('30px');
+});
+
+test('charts made, destroyed and made again with the same linked() features, as StrictMode does, join one new link by the string', () => {
+  const key = 'linked: StrictMode';
+  const [ea, eb] = [host(), host()];
+  const [oa, ob] = [daysOf(key), daysOf(key)];
+  plot(ea, oa).destroy();
+  plot(eb, ob).destroy();
+  expect(links()?.has(key)).toBe(false);
+  const [a, b] = [plot(ea, oa), plot(eb, ob)];
+  hover(ea, 30, 50);
+  expect(shownAt(eb)).toBe('30px');
+  a.destroy();
+  expect(shownAt(eb)).toBeNull();
+  b.destroy();
+  expect(links()?.has(key)).toBe(false);
+});
+
 test("the app's pointer moved after the mouse went onto a legend entry leaves the entry's highlight", () => {
   const el = host();
   let internals!: Internals;
@@ -14835,6 +16075,38 @@ test("a custom mark's sample on a linear axis shows its own value", () => {
     50,
   );
   expect(value).toHaveBeenLastCalledWith(2, 'y', 'c');
+});
+
+test("a custom mark's band with no rows, or before its first row, reads in mode x", () => {
+  const at = (i: number) => {
+    if (i < 0) throw new Error(`row ${i}`);
+    return { y1: 1, y2: 2, band: true };
+  };
+  for (const rows of [undefined, { x: [8, 9], at }]) {
+    const mark: Mark = {
+      type: 'custom',
+      color: RED,
+      label: 'c',
+      options: {},
+      points: 0,
+      channels: { x: [], y: [] },
+      places: [],
+      prepare: () => ({ paint() {} }),
+      sampleAtX: () => ({ y1: 10, y2: 12, band: true }),
+      rows,
+    };
+    const value = vi.fn<(...a: unknown[]) => string>(() => '');
+    hover(
+      windowed({
+        y: { domain: [0, 20], label: '' },
+        marks: [mark],
+        use: [tooltip({ mode: 'x', title: String, value })],
+      }).el,
+      50,
+      50,
+    );
+    expect(value).toHaveBeenLastCalledWith(2, 'y', 'c');
+  }
 });
 
 test('a pointer given at creation shows its tooltip on a chart of fixed size, before any update', () => {
@@ -18273,7 +19545,7 @@ test('a tick answers the pointer within reach of its stem, and the row lookup fr
   const mark = lastMark(chart);
   expect(chart.hit(100, 150, 5)).toMatchObject({ x: 5, y: 0.25, distance: 0, row: 1 });
   expect(chart.hit(100, 172, 20)).toMatchObject({ row: 1, distance: 19 });
-  expect(chart.hit(119, 150, 20)).toMatchObject({ row: 1, distance: 19 });
+  expect(chart.hit(119, 150, 20)).toMatchObject({ row: 1, distance: 18.5 });
   expect([chart.hit(121, 150, 20), chart.hit(100, 174, 20), chart.hit(199, 100, 20)]).toEqual([
     null,
     null,
@@ -18299,8 +19571,637 @@ test('a tick answers where its stroke shows inside the plot, though its centre i
   expect(chart.hit(120, 25, 20)).toMatchObject({ x: 5, y: 1.01, distance: 0, row: 0 });
   expect(chart.hit(121, 25, 0)).toBeNull();
   expect(chart.row(chart.marks()[0]!, 0)).toBeNull();
-  expect(chart.hit(21, 120, 20)).toMatchObject({ x: -0.05, distance: 2 });
+  expect(chart.hit(21, 120, 20)).toMatchObject({ x: -0.05, distance: 0 });
   expect(chart.hit(21, 170, 20)).toBeNull();
+});
+
+test.each([
+  ['canvas', 1, (...v: number[]) => v],
+  ['canvas', 2, (...v: number[]) => v],
+  ['WebGL', 1, padded],
+])(
+  'a bar answers from outside its box by the distance to its nearest edge, upright and lying, on the %s at dpr %d',
+  (_, dpr, col) => {
+    const was = window.devicePixelRatio;
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    try {
+      const { chart } = internalsOf({
+        marks: [
+          bar({ x1: col(4), x2: col(6), y1: col(0), y2: col(0.5), color: RED }),
+          bar({ x1: col(1), x2: col(3), y1: col(0.8), y2: col(0.9), horizontal: true, color: BLUE }),
+        ],
+      });
+      const at = (px: number, py: number, max = 20) => {
+        const h = chart.hit(px, py, max);
+        return h && [h.mark.color, h.row, h.distance];
+      };
+      // Upright: 80 to 120 across, 100 to 200 down. Lying: 20 to 60 across, 20 to 40 down.
+      expect([at(130, 150), at(100, 81), at(123, 96), at(120, 150)]).toEqual([
+        [RED, 0, 10],
+        [RED, 0, 19],
+        [RED, 0, 5],
+        [RED, 0, 0],
+      ]);
+      expect(at(100, 150)).toEqual([RED, 0, 20]);
+      expect([at(141, 150), at(140, 150), at(100, 79), at(121, 150, 0)]).toEqual([null, null, null, null]);
+      expect(at(119, 150, 0)).toEqual([RED, 0, 0]);
+      expect([at(70, 30), at(40, 55)]).toEqual([
+        [BLUE, 0, 10],
+        [BLUE, 0, 15],
+      ]);
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+    }
+  },
+);
+
+test('a 2 px bin answers from 10 px away, and the bin under the pointer beats a neighbour 1 px away', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = internalsOf({
+    marks: [bar({ x1: [4.9, 5, 5.1], x2: [5, 5.1, 5.2], y1: [0, 0, 0], y2: [0.5, 0.5, 0.5], color: RED })],
+    use: [onHoverOf(onHover)],
+  });
+  expect(chart.hit(101, 150, 20)).toMatchObject({ row: 1, distance: 20 });
+  hover(el, 101, 150);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 1, distance: 0 });
+  hover(el, 114, 150);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 2, distance: 10 });
+  hover(el, 125, 150);
+  expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+});
+
+test('a bar answers on its own edge, not where it has no height or lies outside the plot, and at a reach of 0 only inside', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = internalsOf({
+    // Across: 40 to 80, 80 to 120, 120 to 160 with no height, and 210 to 240 past the plot's right edge at 200.
+    marks: [
+      bar({
+        x1: [2, 4, 6, 10.5],
+        x2: [4, 6, 8, 12],
+        y1: [0, 0, 0.5, 0],
+        y2: [0.5, 0.5, 0.5, 0.5],
+        color: RED,
+      }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  const hit = (px: number, py: number) => (hover(el, px, py), onHover.mock.lastCall![0]?.hit ?? null);
+  expect(hit(80, 150)).toMatchObject({ row: 1, distance: 0 });
+  expect(hit(140, 100)).toBeNull();
+  expect(hit(195, 150)).toBeNull();
+  expect(chart.hit(121, 150, 0)).toBeNull();
+  expect(chart.hit(119, 150, 0)).toMatchObject({ row: 1, distance: 0 });
+});
+
+test('the bar the pointer is inside beats a dodged neighbour 2 px away, at a reach of 20 and of Infinity', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, internals } = windowed({
+    ...CATEGORY,
+    marks: [
+      bar({ x: [0], y: [0.5], color: RED, dodge: 'd', maxWidth: 20, label: 'a' }),
+      bar({ x: [0], y: [0.5], color: BLUE, dodge: 'd', maxWidth: 20, label: 'b' }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  expect(internals.hit(48, 75, 20)).toMatchObject({ mark: { label: 'b' }, distance: 2 });
+  hover(el, 48, 75);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { label: 'a' }, distance: 0 });
+  expect(pick(internals, 48, 75, Infinity)).toMatchObject({ mark: { label: 'a' }, distance: 0 });
+});
+
+test('at a reach of Infinity the bar the pointer is inside beats a dot 200 px away and loses to one 10 px away', () => {
+  const at = (y: number, x: number) =>
+    pick(
+      internalsOf({
+        marks: [
+          bar({ x1: [0], x2: [2], y1: [0], y2: [0.5], color: RED }),
+          dots({ x: [x], y: [y], r: [3], color: BLUE }),
+        ],
+      }).chart,
+      20,
+      150,
+      Infinity,
+    );
+  expect(at(1, 10)).toMatchObject({ mark: { type: 'bar' }, distance: 0 });
+  expect(at(0.3, 1)).toMatchObject({ mark: { type: 'dots' }, distance: 10 });
+});
+
+test("two members of one stack: inside the lower and 2 px from the upper one's edge, the lower answers", () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el, chart } = internalsOf({
+    // The lower member spans 200 to 140 down, the upper 140 to 80.
+    marks: [
+      bar({ x: [5], y: [0.3], stack: 's', color: RED, label: 'lower' }),
+      bar({ x: [5], y: [0.3], stack: 's', color: BLUE, label: 'upper' }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  expect(chart.hit(100, 142, 20)).toMatchObject({ mark: { label: 'upper' }, distance: 2 });
+  hover(el, 100, 142);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { label: 'lower' }, distance: 0 });
+  expect(pick(chart, 100, 142, Infinity)).toMatchObject({ mark: { label: 'lower' }, distance: 0 });
+});
+
+test('at a reach of Infinity outside every shape the nearer of a line and a bar edge answers', () => {
+  const { chart } = internalsOf({
+    // The bar spans 0 to 20 across and 100 to 200 down; the line runs at 125.
+    marks: [
+      bar({ x1: [0], x2: [1], y1: [0], y2: [0.5], color: RED }),
+      line({ x: [0, 10], y: [0.375, 0.375], color: BLUE, hit: nearestOnLine }),
+    ],
+  });
+  expect(pick(chart, 120, 150, Infinity)).toMatchObject({ mark: { type: 'line' } });
+  expect(pick(chart, 10, 60, Infinity)).toMatchObject({ mark: { type: 'bar' }, distance: 40 });
+  expect(pick(chart, 120, 150)).toBeNull();
+});
+
+test('inside a bar a line answers at 19 and 20 px from its drawn edge and the bar at 21, at a reach of 20 and of Infinity', () => {
+  const { chart } = internalsOf({
+    // The bar spans 0 to 200 across and 100 to 200 down; the line's stroke 149 to 151.
+    marks: [
+      bar({ x1: [0], x2: [10], y1: [0], y2: [0.5], color: RED }),
+      line({ x: [0, 10], y: [0.25, 0.25], width: 2, color: BLUE, hit: nearestOnLine }),
+    ],
+  });
+  for (const reach of [20, Infinity]) {
+    const at = (py: number) => pick(chart, 100, py, reach);
+    expect(at(170)).toMatchObject({ mark: { type: 'line' }, distance: 19 });
+    expect(at(171)).toMatchObject({ mark: { type: 'line' }, distance: 20 });
+    expect(at(172)).toMatchObject({ mark: { type: 'bar' }, distance: 0 });
+  }
+});
+
+test('at a reach of Infinity outside every shape a line beats a farther radar corner, which answers at its own distance', () => {
+  const { chart } = internalsOf({
+    // A corner of the radar is at (178, 100); the line runs at 150.
+    marks: [
+      ...radar({ axes: ['a', 'b', 'c', 'd'], max: 1, series: [{ values: [1, 1, 1, 1], color: RED }] }),
+      line({ x: [0, 10], y: [0.25, 0.25], width: 0, color: BLUE, hit: nearestOnLine }),
+    ],
+  });
+  expect(pick(chart, 194, 125, Infinity)).toMatchObject({ mark: { type: 'line' }, distance: 25 });
+  expect(chart.hit(194, 125, Infinity)).toMatchObject({ mark: { type: 'radar' } });
+  // 25 px from both: the tie goes to the corner, found first.
+  expect(pick(chart, 178, 125, Infinity)).toMatchObject({ mark: { type: 'radar' }, distance: 25 });
+  expect(pick(chart, 178, 75, Infinity)).toMatchObject({ mark: { type: 'radar' }, distance: 25 });
+  expect(pick(chart, 178, 125)).toBeNull();
+});
+
+test('a tick of negative size answers as one of that size, and a fractional width from its drawn edge', () => {
+  const was = window.devicePixelRatio;
+  Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+  try {
+    for (const size of [10, -10]) {
+      const { chart } = internalsOf({ marks: [ticks({ x: [5], y: [0.5], size, color: RED })] });
+      // The stroke is centred on (100, 100) and reaches 10 px up and down.
+      const at = (px: number, py: number) => chart.hit(px, py, 5)?.distance ?? null;
+      expect([at(100, 100), at(100, 109), at(100, 113), at(100, 116)]).toEqual([0, 0, 3, null]);
+    }
+    const at = (width: number) =>
+      internalsOf({ marks: [ticks({ x: [5], y: [0.5], size: 10, width, color: RED })] }).chart.hit(
+        101,
+        100,
+        5,
+      )?.distance;
+    expect([at(0.5), at(0), at(2)]).toEqual([0.75, 0.5, 0]);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test('a 60 px tick answers across its width and up to 20 px past its end, from its edge', () => {
+  const { chart } = internalsOf({ marks: [ticks({ x: [5], y: [0.5], size: 10, width: 60, color: RED })] });
+  // The stroke is 70 to 130 across and 90 to 110 down.
+  const at = (px: number, py: number, max = 20) => chart.hit(px, py, max)?.distance ?? null;
+  expect([at(100, 100), at(129, 100), at(130, 100), at(149, 100), at(133, 114)]).toEqual([0, 0, 0, 19, 5]);
+  expect([at(151, 100), at(100, 131), at(129, 100, 0)]).toEqual([null, null, null]);
+});
+
+test('a dot answers 19 px from its centre and not 21, at a radius of 3 or of 15, as on 0.14', () => {
+  for (const r of [3, 15]) {
+    const { chart } = internalsOf({ marks: [dots({ x: [5], y: [0.5], r: [r], color: RED })] });
+    expect(chart.hit(119, 100, 20)).toMatchObject({ distance: 19 });
+    expect(chart.hit(121, 100, 20)).toBeNull();
+  }
+});
+
+test('an error-bar stem alone answers at 4 px and not at 6, at a reach of 20 and of Infinity', () => {
+  const { chart } = internalsOf({ marks: [errorBars({ x: [5], y1: [0.25], y2: [0.75], color: RED })] });
+  for (const reach of [20, Infinity]) {
+    expect(pick(chart, 104, 100, reach)).toMatchObject({ distance: 3.5 });
+    expect(pick(chart, 106, 100, reach)).toBeNull();
+  }
+});
+
+test('inside a box a line within 20 px answers first, and the box past it reports 20 as on 0.14', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const { el } = internalsOf({
+    // The box spans 60 to 140 across and 60 to 140 down; the line runs at 110.
+    marks: [
+      line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, hit: nearestOnLine }),
+      box({ x: [5], min: [0.1], q1: [0.3], median: [0.5], q3: [0.7], max: [0.9], width: 4, color: RED }),
+    ],
+    use: [onHoverOf(onHover)],
+  });
+  hover(el, 100, 113);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { type: 'line' } });
+  hover(el, 100, 135);
+  expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ mark: { type: 'box' }, distance: 20 });
+});
+
+test.each([false, true])(
+  'inside a bar a line or dot within 20 px answers first and the bar past them, in the tooltip, onHover and onClick (bar on top: %s)',
+  onTop => {
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onClick = vi.fn();
+    const el = host();
+    const shapes = [
+      line({ x: [0, 10], y: [0.5, 0.5], color: BLUE, label: 'line', hit: nearestOnLine }),
+      dots({ x: [5], y: [0], r: [3], color: BLUE, label: 'dot' }),
+    ];
+    const box = bar({ x1: [2], x2: [8], y1: [0], y2: [0.8], color: RED, label: 'bar' });
+    plot(el, {
+      ...frame,
+      marks: onTop ? [...shapes, box] : [box, ...shapes],
+      use: [tooltip({ mode: 'nearest', text: label => label }), onHoverOf(onHover), onClickOf(onClick)],
+    });
+    // The line runs at 50 down, the dot sits at 100 and the bar spans 20 to 100.
+    const points = [
+      [50, 53],
+      [50, 75],
+      [50, 90],
+    ] as const;
+    const hovered = points.map(([px, py]) => {
+      const tip = hover(el, px, py).innerText;
+      return [['line', 'dot', 'bar'].find(l => tip.includes(l)), onHover.mock.lastCall![0]?.hit?.mark.label];
+    });
+    // A click pins the tooltip, so the clicks come after the hovers.
+    const clicked = points.map(([px, py]) => (click(el, px, py), onClick.mock.lastCall![0]?.mark.label));
+    expect(hovered).toEqual([
+      ['line', 'line'],
+      ['bar', 'bar'],
+      ['dot', 'dot'],
+    ]);
+    expect(clicked).toEqual(['line', 'bar', 'dot']);
+  },
+);
+
+test.each([false, true])(
+  'inside both a box and a candlestick a line 3 px away answers in the tooltip, onHover and onClick (a bar elsewhere: %s)',
+  withBar => {
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onClick = vi.fn();
+    const el = host();
+    plot(el, {
+      ...frame,
+      width: 200,
+      height: 200,
+      // The box and the candle span 60 to 140 across and 60 to 140 down; the line runs at 110, the bar far left.
+      marks: [
+        ...(withBar ? [bar({ x1: [0], x2: [0.5], y1: [0], y2: [0.1], color: RED, label: 'bar' })] : []),
+        line({ x: [0, 10], y: [0.45, 0.45], color: BLUE, label: 'line', hit: nearestOnLine }),
+        box({
+          x: [5],
+          min: [0.1],
+          q1: [0.3],
+          median: [0.5],
+          q3: [0.7],
+          max: [0.9],
+          width: 4,
+          color: RED,
+          label: 'box',
+        }),
+        candlestick({
+          x: [5],
+          open: [0.3],
+          high: [0.9],
+          low: [0.1],
+          close: [0.7],
+          width: 4,
+          color: RED,
+          label: 'candle',
+        }),
+      ],
+      use: [tooltip({ mode: 'nearest', text: label => label }), onHoverOf(onHover), onClickOf(onClick)],
+    });
+    const tip = hover(el, 100, 113).innerText;
+    expect(['line', 'box', 'candle'].filter(l => tip.includes(l))).toEqual(['line']);
+    expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('line');
+    click(el, 100, 113);
+    expect(onClick.mock.lastCall![0]?.mark.label).toBe('line');
+    hover(el, 100, 135);
+    expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('candle');
+  },
+);
+
+test.each([
+  [40, 10],
+  [10, 40],
+])(
+  'onHover at a reach of %s and onClick at %s on one chart each pick at their own, and the cursor follows the click',
+  (hoverReach, clickReach) => {
+    const onHover = vi.fn<(h: Hover | null) => void>();
+    const onClick = vi.fn();
+    const { el } = internalsOf({
+      marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+      use: [onHoverOf(onHover, { reach: hoverReach }), onClickOf(onClick, { reach: clickReach })],
+    });
+    // The dot is at (100, 100), the pointer 30 px under it.
+    const root = hover(el, 100, 130);
+    expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe(hoverReach > 30 ? 'dot' : undefined);
+    expect(root.style.cursor).toBe(clickReach > 30 ? 'pointer' : '');
+    click(el, 100, 130);
+    expect(onClick.mock.lastCall![0]?.mark.label).toBe(clickReach > 30 ? 'dot' : undefined);
+  },
+);
+
+test('onHover and onClick at one reach pick once per move', () => {
+  const { el, chart } = internalsOf({
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    use: [onHoverOf(() => {}), onClickOf(() => {}, { reach: 20 })],
+  });
+  const alone = internalsOf({
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    use: [onHoverOf(() => {})],
+  });
+  const calls = [chart, alone.chart].map((c, i) => {
+    const hit = vi.spyOn(c, 'hit');
+    hover([el, alone.el][i]!, 100, 130);
+    return hit.mock.calls.length;
+  });
+  expect(calls[0]).toBe(calls[1]);
+});
+
+test('reach: 0 answers a dot, bar or tick the pointer is on and nothing 1 px off, in the tooltip, onHover and onClick', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const onClick = vi.fn();
+  const { el } = internalsOf({
+    marks: [
+      dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' }),
+      bar({ x1: [7], x2: [8], y1: [0], y2: [0.5], color: RED, label: 'bar' }),
+      ticks({ x: [3], y: [0.5], size: 3, width: 3, color: RED, label: 'tick' }),
+    ],
+    use: [
+      tooltip({ mode: 'nearest', text: label => label, reach: 0 }),
+      onHoverOf(onHover, { reach: 0 }),
+      onClickOf(onClick, { reach: 0 }),
+    ],
+  });
+  const shown = tipOf(el);
+  // The dot is at (100, 100) with a radius of 3; the bar spans 140 to 160 across and 100 to 200 down, its far edges
+  // outside it as task 2's edge tests pin; the tick's stroke spans 58.5 to 61.5 across and 97 to 103 down.
+  const points = [
+    [60, 100],
+    [61.5, 103],
+    [62, 100],
+    [100, 102],
+    [100, 104],
+    [150, 150],
+    [140, 150],
+    [160, 150],
+    [161, 150],
+    [150, 99],
+  ] as const;
+  const seen = points.map(([px, py]) => {
+    hover(el, px, py);
+    return [shown() ? tipText(el).join() : null, onHover.mock.lastCall![0]?.hit?.mark.label];
+  });
+  expect(seen).toEqual([
+    ['tick', 'tick'],
+    ['tick', 'tick'],
+    [null, undefined],
+    ['dot', 'dot'],
+    [null, undefined],
+    ['bar', 'bar'],
+    ['bar', 'bar'],
+    [null, undefined],
+    [null, undefined],
+    [null, undefined],
+  ]);
+  const clicked = points.map(([px, py]) => (click(el, px, py), onClick.mock.lastCall![0]?.mark.label));
+  expect(clicked).toEqual([
+    'tick',
+    'tick',
+    undefined,
+    'dot',
+    undefined,
+    'bar',
+    'bar',
+    undefined,
+    undefined,
+    undefined,
+  ]);
+});
+
+test('reach: Infinity answers anywhere in the plot and nothing outside it, where a finite reach goes 20 px', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const onClick = vi.fn();
+  const made = (reach: number) =>
+    internalsOf({
+      margin: { top: 20, right: 20, bottom: 20, left: 20 },
+      marks: [dots({ x: [0.5], y: [0.95], r: [3], color: RED, label: 'dot' })],
+      use: [
+        tooltip({ mode: 'nearest', text: label => label, reach }),
+        hoverFocus({ mode: 'nearest', reach }),
+        onHoverOf(onHover, { reach }),
+        onClickOf(onClick, { reach }),
+      ],
+    });
+  const { el, chart } = made(Infinity);
+  const lit = vi.spyOn(chart, 'focus');
+  const shown = tipOf(el);
+  // The dot is at (28, 28), near the plot's top left corner; the plot runs from 20 to 180 both ways.
+  const tipAt = (px: number, py: number) => (hover(el, px, py), shown());
+  expect([
+    tipAt(180, 180),
+    tipAt(100, 179),
+    tipAt(20, 28),
+    tipAt(19, 28),
+    tipAt(10, 28),
+    tipAt(190, 190),
+  ]).toEqual([true, true, true, false, false, false]);
+  expect([onHover.mock.lastCall![0], lit.mock.lastCall![0]]).toEqual([null, null]);
+  const finite = made(40);
+  const near = tipOf(finite.el);
+  hover(finite.el, 10, 28);
+  expect(near()).toBe(true);
+  hover(finite.el, 5, 28);
+  expect(near()).toBe(false);
+  hover(el, 180, 180);
+  expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('dot');
+  click(el, 180, 180);
+  expect(onClick.mock.lastCall![0]?.mark.label).toBe('dot');
+  const clicks = onClick.mock.calls.length;
+  click(el, 10, 28);
+  expect(onClick.mock.calls.length).toBe(clicks);
+});
+
+test.each([40, 41, 42, 50, Infinity])(
+  'the tooltip and onClick pick the same point at a reach of %s',
+  reach => {
+    const onClick = vi.fn();
+    const { el } = internalsOf({
+      marks: [
+        dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'near' }),
+        dots({ x: [6], y: [0.5], r: [3], color: BLUE, label: 'far' }),
+      ],
+      use: [tooltip({ mode: 'nearest', text: label => label, reach }), onClickOf(onClick, { reach })],
+    });
+    // The dots are at (100, 100) and (120, 100): 40.8 and 41.8 px from the pointer.
+    const tip = tipOf(el);
+    hover(el, 108, 140);
+    const shown = tip() ? tipText(el).join() : undefined;
+    click(el, 108, 140);
+    expect(shown).toBe(reach > 40.8 ? 'near' : undefined);
+    expect(onClick.mock.lastCall![0]?.mark.label).toBe(shown);
+  },
+);
+
+test("in mode 'x' a tooltip given reach shows nothing where the row it snaps to is farther, and reads at any distance without one", () => {
+  const xs = [0, 1, 2, 8, 9, 10];
+  const snap = (x: number) => xs.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+  const shown = (reach?: number, focus?: boolean) => {
+    const t = {
+      mode: 'x',
+      title: (x: number) => `x ${x}`,
+      value: (y: number) => `${y}`,
+      snap,
+      reach,
+    } as const;
+    const { el, chart } = internalsOf({
+      marks: [line({ x: xs, y: xs.map(() => 0.5), color: RED, label: 'a' })],
+      use: [tooltip(t), ...(focus ? [hoverFocus(t)] : [])],
+    });
+    const lit = vi.spyOn(chart, 'focus');
+    const tip = tipOf(el);
+    // 20 px a unit: at 100 the nearest row, 2, is 60 px away; at 50 it is 10 px away.
+    return [100, 50].map(px => {
+      hover(el, px, 100);
+      return [tip(), ...(focus ? [lit.mock.lastCall?.[0] ?? null] : [])];
+    });
+  };
+  expect(shown()).toEqual([[true], [true]]);
+  expect(shown(20)).toEqual([[false], [true]]);
+  expect(shown(60)).toEqual([[true], [true]]);
+  expect(shown(0)).toEqual([[false], [false]]);
+  expect(shown(20, true)).toEqual([
+    [false, null],
+    [true, 'a'],
+  ]);
+});
+
+test("hoverFocus's line pick in mode 'x' keeps 30 px up and down, and follows a given reach", () => {
+  const picked = (reach?: number) => {
+    const { el, chart } = internalsOf({
+      marks: [
+        line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a', group: 'a' }),
+        line({ x: [0, 10], y: [0.1, 0.1], color: BLUE, label: 'b', group: 'b' }),
+      ],
+      use: [hoverFocus({ reach })],
+    });
+    const lit = vi.spyOn(chart, 'focus');
+    // Line a runs at 100 down, b at 180.
+    hover(el, 100, 125);
+    return lit.mock.lastCall?.[0];
+  };
+  expect([picked(), picked(26), picked(20), picked(Infinity)]).toEqual(['a', 'a', null, 'a']);
+});
+
+test("hoverFocus in mode 'x' at reach 0 lights a line the pointer is on and nothing 1 px off it", () => {
+  const lit = (py: number) => {
+    const { el, chart } = internalsOf({
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a', group: 'a' })],
+      use: [hoverFocus({ mode: 'x', reach: 0 })],
+    });
+    const focus = vi.spyOn(chart, 'focus');
+    hover(el, 100, py);
+    return focus.mock.lastCall?.[0];
+  };
+  expect([lit(100), lit(101), lit(99)]).toEqual(['a', null, null]);
+});
+
+test("in mode 'x' at reach 0 an unsnapped reader shows where xPx(xValue(px)) misses px by an ulp, and a snap that moves x hides", () => {
+  const seen = (px: number, snap?: (x: number) => number) => {
+    const t = {
+      mode: 'x',
+      title: (x: number) => `x ${x}`,
+      value: (y: number) => `${y}`,
+      snap,
+      reach: 0,
+    } as const;
+    const { el, chart } = internalsOf({
+      width: 70,
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a', group: 'a' })],
+      use: [tooltip(t), hoverFocus(t)],
+    });
+    const lit = vi.spyOn(chart, 'focus');
+    const tip = tipOf(el);
+    hover(el, px, 100);
+    return [tip(), lit.mock.lastCall?.[0] ?? null];
+  };
+  // 7 px a unit: 29 / 7 * 7 is 29.000000000000004.
+  expect((29 / 7) * 7).not.toBe(29);
+  for (const px of [0, 29, 29.3, 70]) {
+    expect(seen(px)).toEqual([true, 'a']);
+    expect(seen(px, x => x)).toEqual([true, 'a']);
+  }
+  expect(seen(29, Math.round)).toEqual([false, null]);
+  expect(seen(28, Math.round)).toEqual([true, 'a']);
+});
+
+test('at reach 0 a tick answers the pointer on its stroke, while chart.hit at 0 and hoverFocus under it keep the bar beneath, as on 0.14', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const tick = ticks({ x: [5], y: [0.5], size: 3, width: 3, color: BLUE, label: 'tick', group: 'tick' });
+  const box = bar({
+    x1: [4],
+    x2: [6],
+    y1: [0],
+    y2: [0.8],
+    color: RED,
+    hoverColor: GREEN,
+    label: 'bar',
+    group: 'bar',
+  });
+  const { el, chart } = internalsOf({
+    marks: [box, tick],
+    use: [hoverFocus(), onHoverOf(onHover, { reach: 0 })],
+  });
+  const lit = vi.spyOn(chart, 'focus');
+  // The tick's stroke spans 98.5 to 101.5 across and 97 to 103 down, inside the bar.
+  hover(el, 100, 100);
+  expect(onHover.mock.lastCall![0]?.hit?.mark.label).toBe('tick');
+  expect(chart.hit(100, 100, 0)?.mark.label).toBe('bar');
+  expect(lit.mock.lastCall).toEqual(['bar', { mark: box, row: 0 }]);
+});
+
+test("hoverFocus in mode 'nearest' lights what its reach finds", () => {
+  const lit = (reach?: number) => {
+    const { el, chart } = internalsOf({
+      marks: [dots({ x: [5, 9], y: [0.5, 0.1], r: [3, 3], color: RED, label: 'a', group: 'a' })],
+      use: [hoverFocus({ mode: 'nearest', reach })],
+    });
+    const focus = vi.spyOn(chart, 'focus');
+    hover(el, 100, 130);
+    return focus.mock.lastCall?.[1]?.row ?? null;
+  };
+  expect([lit(), lit(40), lit(Infinity)]).toEqual([null, 0, 0]);
+});
+
+test('a reach below 0, NaN or not a number throws from tooltip(), hoverFocus(), onHover() and onClick(); 0, Infinity and null are taken', () => {
+  const makers: Record<string, (reach: unknown) => Feature> = {
+    tooltip: reach => tooltip({ mode: 'nearest', text: label => label, reach } as TooltipOptions),
+    hoverFocus: reach => hoverFocus({ reach } as { reach: number }),
+    onHover: reach => onHoverOf(() => {}, { reach } as { reach: number }),
+    onClick: reach => onClickOf(() => {}, { reach } as { reach: number }),
+  };
+  for (const [name, make] of Object.entries(makers)) {
+    for (const bad of [-1, -Infinity, Number.NaN, '5', true, {}])
+      expect(() => make(bad), `${name} ${JSON.stringify(bad)}`).toThrow(`${name}: reach takes 0 or more`);
+    for (const good of [0, 0.5, Infinity, null, undefined]) expect(() => make(good)).not.toThrow();
+  }
+  expect(() => hoverOf({ mode: 'nearest', text: label => label, reach: -1 })).toThrow(
+    'reach takes 0 or more',
+  );
 });
 
 test('error bars answer within 4 px of a stem or cap and not at 6, at a reach of 0 only on the stroke, upright and level', () => {
@@ -22768,6 +24669,98 @@ test('a long sparse smooth line answers on its curve between any two points and 
   }
 });
 
+test.each(
+  [1, 2].flatMap(dpr =>
+    (['linear', 'step'] as const).flatMap(
+      (curve): [number, 'linear' | 'step', [number, number], number][] => [
+        [dpr, curve, [0, 10], 121],
+        [dpr, curve, [10, 0], 79],
+      ],
+    ),
+  ),
+)(
+  'at dpr %i a %s line on x %o with three segments in one column answers the first from the edge of its reach',
+  (dpr, curve, domain, px) => {
+    vi.stubGlobal('devicePixelRatio', dpr);
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const { chart } = internalsOf({
+      x: { domain, label: '' },
+      marks: [
+        line({
+          x: [5, 5, 5, 5, 5, 5, 5, 5],
+          y: [0.8, 0.7, NaN, 0.3, 0.2, NaN, 0.1, 0.05],
+          curve,
+          width: 2,
+          color: RED,
+          hit: nearestOnLine,
+        }),
+      ],
+    });
+    expect(chart.hit(px, 50, 20)).toMatchObject({ x: 5, distance: 20 });
+    expect(chart.hit(px, 50, 20)!.y).toBeGreaterThan(0.6);
+    expect(chart.hit(px, 50, 19)).toBeNull();
+  },
+);
+
+test('between two points drawn at one place, a curve answers along its loop and one that goes nowhere does not', () => {
+  const at = new Float64Array([100, 100]);
+  const c = {
+    n: 2,
+    col: new Int32Array(at),
+    start: new Int32Array([0, 1, 2]),
+    lo: at,
+    hi: at,
+    first: at,
+    last: at,
+    at,
+    runs: [[0, 2, 2, false]] as [number, number, number, boolean][],
+  };
+  const view = { dpr: 1, ox: 0, kx: 20, oy: 200, ky: 200, left: 0, top: 0, width: 200, height: 200 } as View;
+  const src = { x: [5, 5], y: [0.5, 0.5] };
+  const reaching = (out: number): Smooth => ({
+    trace(path, xs, ys, n) {
+      for (let k = 1; k < n; k++) {
+        const [x0, y0, x1, y1] = [xs[k - 1]!, ys[k - 1]!, xs[k]!, ys[k]!];
+        path.bezierCurveTo(x0 - out, y0 - out, x1 + out, y1 - out, x1, y1);
+      }
+    },
+    sample: (_, y, a) => y[a]!,
+  });
+  const hitOf = (curve: Smooth) =>
+    nearestOnLine(
+      view,
+      c,
+      at,
+      pen => (pen.moveTo(at[0]!, at[0]!, 0), curve.trace(pen, at, at, 2)),
+      false,
+      1.5,
+      src.x,
+      src.y,
+      undefined,
+      src,
+    ).hit!;
+  expect(hitOf(reaching(80))(100, 40, 5)).toMatchObject({ row: 0, x: 5, y: 0.5, distance: 0 });
+  expect(hitOf(reaching(0))(100, 100, 20)).toBeNull();
+});
+
+test('line() gives a curve no two points of one pixel column: a run that has them is drawn straight', () => {
+  const trace = vi.fn<Smooth['trace']>();
+  const curve: Smooth = { trace, sample: (_, y, a) => y[a]! };
+  const drawn = (x: number[]) => (
+    trace.mockClear(),
+    internalsOf({ marks: [line({ x, y: x.map(() => 0.5), curve, color: RED, hit: nearestOnLine })] })
+  );
+  for (const x of [
+    [2.5, 5, 5, 10],
+    [2.5, 4.999, 5.001, 10],
+  ]) {
+    expect(drawn(x).chart.hit(100, 100, 5)).toMatchObject({ distance: 0 });
+    expect(trace).not.toHaveBeenCalled();
+  }
+  drawn([2.5, 5, 5.1, 10]);
+  expect(trace.mock.lastCall![3]).toBe(4);
+});
+
 test('a lone point between gaps draws nothing and answers nothing', () => {
   const { chart } = internalsOf({
     marks: [line({ x: [0, 1, 5, 9, 10], y: [0.5, NaN, 0.5, NaN, 0.5], color: RED, hit: nearestOnLine })],
@@ -23540,8 +25533,10 @@ test.each([
       use: [onHoverOf(onHover), onLayoutOf(onLayout)],
     });
     expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
-    hover(el, 29, 75);
+    hover(el, 10, 75);
     expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+    hover(el, 29, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, distance: 1, mark: { label: 'a' } });
     hover(el, 31, 75);
     expect(onHover.mock.lastCall![0]?.hit).toMatchObject({
       row: 0,
@@ -23553,6 +25548,8 @@ test.each([
     hover(el, 69, 75);
     expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, mark: { label: 'b' } });
     hover(el, 71, 75);
+    expect(onHover.mock.lastCall![0]?.hit).toMatchObject({ row: 0, distance: 1, mark: { label: 'b' } });
+    hover(el, 90, 75);
     expect(onHover.mock.lastCall![0]?.hit).toBeNull();
     chart.update({ pointer: null, selected: [{ id: 'a', rows: [0] }] });
     expect([pixel(el, 30, 75, nth), pixel(el, 40, 75, nth)]).toEqual([INK, RED_PIXEL]);
@@ -25178,8 +27175,723 @@ test("in mode 'x' a bar takes its hoverColor under the pointer, but not while a 
   expect(pixel(el, 25, 60)).toEqual(BLUE_PIXEL);
 });
 
+test("tooltip({ mode: 'x' }) over bar() lists a row per bar series at the category that holds x, padding included, and none at a missing one", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 3.5], label: '' },
+    marks: [
+      bar({ x: [0, 1, 2, 3], y: [0.1, 0.2, 0.3, 0.4], dodge: 'd', color: RED, label: 'a' }),
+      bar({ x: [0, 2, 3], y: [0.5, 0.6, NaN], dodge: 'd', color: BLUE, label: 'b' }),
+    ],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  // 25 px a category: x = px / 25 - 0.5, and each category's bars take 0.8 of it.
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(23.75)).toEqual(['x=0.45', 'a: 0.1', 'b: 0.5']);
+  expect(at(26.25)).toEqual(['x=0.55', 'a: 0.2']);
+  expect(at(37.5)).toEqual(['x=1.00', 'a: 0.2']);
+  expect(at(62.5)).toEqual(['x=2.00', 'a: 0.3', 'b: 0.6']);
+  expect(at(87.5)).toEqual(['x=3.00', 'a: 0.4']);
+});
+
+/** What a mark read by intervals shows at x on a chart whose category is `pitch` wide. */
+const readAt = (k: Mark, pitch?: number) => (v: number) => {
+  const i = k.rows!.holding!(v, pitch);
+  return i < 0 ? undefined : k.rows!.at(i);
+};
+
+test('bar() reads by x the row whose interval holds it: a bin from end to end, the later of two at a shared end, a laid bar its category', () => {
+  const bins = bar({ x1: [2, 0, 2], x2: [3, 1, 1], y: [0.6, 0.2, 0.4], color: RED, label: 'n' });
+  const read = (v: number) => bins.sampleAtX!(v);
+  expect([-0.01, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.01, NaN].map(read)).toEqual([
+    undefined,
+    0.2,
+    0.2,
+    0.4,
+    0.4,
+    0.6,
+    0.6,
+    0.6,
+    undefined,
+    undefined,
+  ]);
+  expect(Array.from(bins.rows!.x)).toEqual([0.5, 1.5, 2.5]);
+  expect([0, 1, 2].map(i => bins.rows!.row!(i))).toEqual([1, 2, 0]);
+  expect(bins.rows!.holding!(2.5)).toBe(2);
+  const laid = bar({ x: [2, 0], y: [0.3, NaN], dodge: 'd', color: RED, label: 'a' });
+  // With no chart to give its category, a laid bar reads its own width: it guesses none from its rows.
+  expect([0, 1.59, 1.6, 2.4, 2.41].map(v => laid.sampleAtX!(v))).toEqual([
+    undefined,
+    undefined,
+    0.3,
+    0.3,
+    undefined,
+  ]);
+  for (const pitch of [NaN, -1, 0]) expect([1.59, 1.6].map(readAt(laid, pitch))).toEqual([undefined, 0.3]);
+  expect([-1.01, -0.5, 0.5, 1, 1.5, 2.5, 3, 3.01].map(readAt(laid, 2))).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    undefined,
+  ]);
+  expect(Array.from(laid.rows!.x)).toEqual([0, 2]);
+  expect(laid.rows!.holding!(0)).toBe(0);
+  const stacked = bar({ x: [0], y: [0.2], stack: 's', color: RED });
+  expect(stacked.sampleAtX!(0)).toBe(0.2);
+  expect(bar({ x1: [NaN, 0], x2: [1, 1], y: [1, 2], color: RED }).rows!.x).toEqual(Float64Array.of(0.5));
+  expect(bar({ x1: [], x2: [], y: [], color: RED }).sampleAtX!(0)).toBeUndefined();
+  for (const lying of [
+    bar({ x: [0.5], y: [0], dodge: 'd', horizontal: true, color: RED }),
+    bar({ x: [1], y1: [0], y2: [1], color: RED }),
+  ])
+    for (const key of ['sampleAtX', 'rows']) expect(lying).not.toHaveProperty(key);
+});
+
+test('bar() reads by x where intervals nest or overlap, from the centres ascending, a laid bar over its width where that is wider than its category, and bounds near the largest double', () => {
+  const nested = bar({ x1: [0, 2], x2: [10, 3], y: [1, 2], color: RED });
+  expect([0, 1.9, 2, 2.5, 3, 3.1, 5, 10, 10.1].map(v => nested.sampleAtX!(v))).toEqual([
+    1,
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    undefined,
+  ]);
+  expect(Array.from(nested.rows!.x)).toEqual([2.5, 5]);
+  expect([0, 1].map(i => nested.rows!.row!(i))).toEqual([1, 0]);
+  expect(nested.rows!.holding!(5)).toBe(1);
+  const fromZero = bar({ x: [3, 2, 1], y: [0.3, 0.2, 0.1], color: RED });
+  expect([-0.1, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map(v => fromZero.sampleAtX!(v))).toEqual([
+    undefined,
+    0.1,
+    0.1,
+    0.1,
+    0.2,
+    0.2,
+    0.3,
+    0.3,
+    undefined,
+  ]);
+  expect(Array.from(fromZero.rows!.x)).toEqual([0.5, 1, 1.5]);
+  const day = 86_400_000;
+  const daily = bar({ x: [0, day], y: [1, 2], stack: 's', width: day * 0.8, color: RED });
+  expect([0.39, 0.4, 0.41].map(v => daily.sampleAtX!(v * day))).toEqual([1, 1, undefined]);
+  expect([-0.51, -0.5, 0, 0.45, 0.5, 1.5, 1.51].map(v => readAt(daily, day)(v * day))).toEqual([
+    undefined,
+    1,
+    1,
+    1,
+    2,
+    2,
+    undefined,
+  ]);
+  const wide = bar({ x: [0, 3], y: [1, 2], dodge: 'd', width: 2, color: RED });
+  expect([-1.51, -1.5, 0.9, 1.5, 2, 4.5, 4.51].map(readAt(wide, 3))).toEqual([
+    undefined,
+    1,
+    1,
+    2,
+    2,
+    2,
+    undefined,
+  ]);
+  const close = bar({ x: [0, 0.5, 1], y: [1, 2, 3], stack: 's', width: 0.4, color: RED });
+  expect([-0.26, -0.25, 0.1, 0.2, 0.25, 0.3, 1.25, 1.26].map(readAt(close, 0.5))).toEqual([
+    undefined,
+    1,
+    1,
+    1,
+    2,
+    2,
+    3,
+    undefined,
+  ]);
+  const crowded = bar({ x: [0, 0.5], y: [1, 2], dodge: 'd', color: RED });
+  expect([-0.4, 0.05, 0.1, 0.9, 0.91].map(readAt(crowded, 0.5))).toEqual([1, 1, 2, 2, undefined]);
+  const lone = bar({ x: [NaN, Infinity, 4], y: [1, 2, 3], dodge: 'd', color: RED });
+  expect([3.49, 3.5, 4.5, 4.51].map(readAt(lone, 1))).toEqual([undefined, 3, 3, undefined]);
+  expect(Array.from(lone.rows!.x)).toEqual([4]);
+  const far = bar({ x: [1.7e308, 1e308], y: [1, 2], dodge: 'd', color: RED });
+  expect([1.79e308, 1.3e308, 0.66e308, 0.64e308].map(readAt(far, 0.7e308))).toEqual([1, 2, 2, undefined]);
+  const huge = bar({ x1: [1e308, -Infinity], x2: [1.1e308, 0], y: [1, 2], color: RED });
+  expect(huge.sampleAtX!(1.05e308)).toBe(1);
+  expect(Array.from(huge.rows!.x)).toEqual([1e308 / 2 + 1.1e308 / 2]);
+});
+
+test('bar() reads by x no value where either end of a floating bar is missing, a zero kept, and a laid bar by the category it is given', () => {
+  const floating = bar({
+    x1: [0, 2, 4, 6],
+    x2: [1, 3, 5, 7],
+    y1: [NaN, 0, 0, -1],
+    y2: [5, NaN, 0, 0],
+    color: RED,
+  });
+  expect([0.5, 2.5, 4.5, 6.5].map(v => floating.sampleAtX!(v))).toEqual([undefined, undefined, 0, 0]);
+  expect(Array.from(floating.rows!.x)).toEqual([0.5, 2.5, 4.5, 6.5]);
+  const a = bar({ x: [0, 1, 2], y: [0.1, 0.2, 0.3], dodge: 'd', color: RED });
+  const b = bar({ x: [2, 0], y: [0.6, 0.5], dodge: 'd', color: BLUE });
+  expect(b.sampleAtX!(1)).toBeUndefined();
+  const [, together] = a.arrange!.lay([a, b]);
+  expect([-0.5, 0.49, 0.51, 1, 1.49, 1.5, 2.5, 2.51].map(readAt(together!, 1))).toEqual([
+    0.5,
+    0.5,
+    undefined,
+    undefined,
+    undefined,
+    0.6,
+    0.6,
+    undefined,
+  ]);
+  const low = bar({ x: [0, 1], y: [NaN, 0], stack: 's', color: RED });
+  const high = bar({ x: [0, 1], y: [2, 3], stack: 's', color: BLUE });
+  const [under, over] = low.arrange!.lay([low, high]);
+  expect([0, 1].map(v => under!.sampleAtX!(v))).toEqual([undefined, 0]);
+  expect([0, 1].map(v => over!.sampleAtX!(v))).toEqual([2, 3]);
+});
+
+test("tooltip({ mode: 'x' }) and hoverFocus() read no bar at a band category no bar has", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: band({ label: '', categories: ['A', 'B', 'C'] }),
+    marks: [bar({ x: [0, 2], y: [0.5, 0.7], dodge: 'd', color: BLUE, hoverColor: GREEN, label: 'a' })],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) }), hoverFocus()],
+  });
+  // 100/3 px a category, B's centred at 50; C's bar takes 70 to 96.7 of C's 66.7 to 100.
+  const at = (px: number) => (hover(el, px, 80), tipRowsOf(el).map(r => r.textContent));
+  expect(at(50)).toEqual(['x=1.00']);
+  expect(pixel(el, 85, 80)).toEqual(BLUE_PIXEL);
+  expect(at(65)).toEqual(['x=1.45']);
+  expect(at(68)).toEqual(['x=1.54', 'a: 0.7']);
+  expect(pixel(el, 85, 80)).toEqual(GREEN_PIXEL);
+});
+
+test("tooltip({ mode: 'x' }) reads stacked bars by the categories of every mark on the chart: none at an x only a line has", () => {
+  const el = host();
+  const bars = [
+    bar({ x: [0, 2], y: [0.1, 0.2], stack: 's', color: RED, label: 'a' }),
+    bar({ x: [0, 2], y: [0.3, 0.3], stack: 's', color: BLUE, label: 'b' }),
+  ];
+  const chart = plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 2.5], label: '' },
+    marks: bars,
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  // Alone, the bars' categories are 2 wide.
+  expect([at(49), at(51)]).toEqual([
+    ['x=0.97', 'a: 0.1', 'b: 0.3'],
+    ['x=1.03', 'a: 0.2', 'b: 0.3'],
+  ]);
+  chart.update({ marks: [line({ x: [0, 1, 2], y: [0.5, 0.6, 0.7], color: GREEN, label: 'l' }), ...bars] });
+  expect([at(49), at(51)]).toEqual([
+    ['x=0.97', 'l: 0.6'],
+    ['x=1.03', 'l: 0.6'],
+  ]);
+  expect(at(63)).toEqual(['x=1.39', 'l: 0.6']);
+  expect(at(70)).toEqual(['x=1.60', 'l: 0.7', 'a: 0.2', 'b: 0.3']);
+  expect(at(30)).toEqual(['x=0.40', 'l: 0.5', 'a: 0.1', 'b: 0.3']);
+});
+
+test("tooltip({ mode: 'x' }) reads dodged bars by the categories of a heatmap's places too, whatever its point count", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 2.5], label: '' },
+    marks: [
+      heatmap({ values: [1, 2, 3], columns: 1, x: [0.5, 1.5] }),
+      bar({ x: [0, 2], y: [0.5, 0.7], dodge: 'd', color: BLUE, label: 'a' }),
+    ],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(50)).toEqual(['x=1.00']);
+  expect(at(30)).toEqual(['x=0.40', 'a: 0.5']);
+  expect(at(70)).toEqual(['x=1.60', 'a: 0.7']);
+});
+
+test.each([[[1, 2, 3]], [[1, 2, 3, 4, 5, 6]]])(
+  "tooltip({ mode: 'x' }) reads dodged bars by every column centre of a heatmap of %j",
+  values => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x: { domain: [-0.5, 2.5], label: '' },
+      marks: [
+        heatmap({ values, columns: 3 }),
+        bar({ x: [0, 2], y: [0.5, 0.7], dodge: 'd', color: BLUE, label: 'a' }),
+      ],
+      use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+    });
+    const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+    expect(at(50)).toEqual(['x=1.00']);
+    expect(at(33)).toEqual(['x=0.49', 'a: 0.5']);
+    expect(at(35)).toEqual(['x=0.55']);
+    expect(at(65)).toEqual(['x=1.45']);
+    expect(at(67)).toEqual(['x=1.51', 'a: 0.7']);
+  },
+);
+
+test('a heatmap stands at each column centre that holds a cell, however many columns it is given', () => {
+  expect(Array.from(heatmap({ values: [1, 2, 3], columns: 3, x: [3, 0] }).places![0]!)).toEqual([
+    2.5, 1.5, 0.5,
+  ]);
+  expect(Array.from(heatmap({ values: [1, 2], columns: 1e9 }).places![0]!)).toEqual([0, 1]);
+  expect(heatmap({ values: [], columns: 3 }).places![0]!.length).toBe(0);
+});
+
+test.each([
+  ['comboChart', 1, () => comboChart.spec({ data: { d: [0], a: [0.5] }, x: 'd', bars: ['a'] })],
+  [
+    'comboChart on a time x',
+    86_400_000,
+    () => comboChart.spec({ data: { d: [new Date(0)], a: [0.5] }, x: 'd', bars: ['a'] }),
+  ],
+] as const)(
+  'a lone bar of %s reads the whole axis alone, and its own width while another mark gives the chart a category',
+  (_, unit, make) => {
+    const spec = make();
+    const el = host();
+    const tip = tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) });
+    const x = { ...spec.x, domain: [-unit / 2, unit / 2] as [number, number], label: '' };
+    const chart = plot(el, { ...spec, ...frame, x, y: spec.y, use: [tip] });
+    const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+    expect(at(95)).toEqual(['t', 'a: 0.5']);
+    const other = line({ x: [0, unit / 4], y: [0.5, 0.6], color: GREEN });
+    chart.update({ marks: [...spec.marks, other] });
+    expect([at(95), at(79), at(81)]).toEqual([['t'], ['t', 'a: 0.5'], ['t']]);
+    chart.update({ marks: spec.marks });
+    expect(at(95)).toEqual(['t', 'a: 0.5']);
+  },
+);
+
+test("comboChart's numeric bars composed with another mark read by x their group's width or the chart's category, after they are laid", () => {
+  const spec = comboChart.spec({
+    data: { d: [0, 2], a: [0.5, 0.7], b: [0.1, 0.2] },
+    x: 'd',
+    bars: ['a', 'b'],
+  });
+  const el = host();
+  const tip = tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) });
+  const chart = plot(el, { ...spec, ...frame, x: { domain: [-0.5, 2.5], label: '' }, y: spec.y, use: [tip] });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  // Alone, the bars' categories are 2 wide.
+  expect([at(49), at(51)]).toEqual([
+    ['x=0.97', 'a: 0.5', 'b: 0.1'],
+    ['x=1.03', 'a: 0.7', 'b: 0.2'],
+  ]);
+  chart.update({ marks: [...spec.marks, line({ x: [0, 1, 2], y: [0.5, 0.6, 0.7], color: GREEN })] });
+  expect(at(50)).toEqual(['x=1.00']);
+  // The group is 1.2 wide: wider than the chart's category of 1.
+  expect(at(36)).toEqual(['x=0.58', 'a: 0.5', 'b: 0.1']);
+  expect(at(37)).toEqual(['x=0.61']);
+  expect(at(63)).toEqual(['x=1.39']);
+  expect(at(64)).toEqual(['x=1.42', 'a: 0.7', 'b: 0.2']);
+});
+
+test("tooltip({ mode: 'x' }) over daily bars on a time x with a day missing reads no bar on that day beside a daily line", () => {
+  const day = 86_400_000;
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: time({ label: '', domain: [-day / 2, (day * 7) / 2] }),
+    marks: [
+      line({ x: [0, day, 2 * day, 3 * day], y: [0.5, 0.6, 0.7, 0.8], color: GREEN, label: 'l' }),
+      bar({ x: [0, 2 * day], y: [0.1, 0.2], stack: 's', width: day * 0.8, color: RED, label: 'a' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) })],
+  });
+  // 25 px a day, day 1 centred at 37.5.
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(37.5)).toEqual(['t', 'l: 0.6']);
+  expect(at(49)).toEqual(['t', 'l: 0.6']);
+  expect(at(51)).toEqual(['t', 'l: 0.7', 'a: 0.2']);
+  expect(at(24)).toEqual(['t', 'l: 0.5', 'a: 0.1']);
+});
+
+test("tooltip({ mode: 'x' }) over bars stacked on a time x lists them across their whole day, padding included", () => {
+  const day = 86_400_000;
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-day / 2, (day * 3) / 2], label: '' },
+    marks: [
+      bar({ x: [0, day], y: [0.1, 0.2], stack: 's', width: day * 0.8, color: RED, label: 'a' }),
+      bar({ x: [0, day], y: [0.3, 0.4], stack: 's', width: day * 0.8, color: BLUE, label: 'b' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) })],
+  });
+  // 50 px a day: the bars take 40 of it about its centre.
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(10)).toEqual(['t', 'a: 0.1', 'b: 0.3']);
+  expect(at(48)).toEqual(['t', 'a: 0.1', 'b: 0.3']);
+  expect(at(52)).toEqual(['t', 'a: 0.2', 'b: 0.4']);
+  expect(at(90)).toEqual(['t', 'a: 0.2', 'b: 0.4']);
+});
+
+test("hoverFocus() in mode 'x' lights a bar by the column of the pointer's own x, not the x its snap reads", () => {
+  const { el } = windowed({
+    grid: false,
+    marks: [bar({ x1: [0.5], x2: [1.5], y: [0.5], color: BLUE, hoverColor: GREEN, label: 'a' })],
+    dim: 0.3,
+    use: [hoverFocus({ snap: () => 1 })],
+  });
+  hover(el, 35, 10);
+  expect(pixel(el, 10, 80)).toEqual(BLUE_PIXEL);
+  hover(el, 10, 10);
+  expect(pixel(el, 10, 80)).toEqual(GREEN_PIXEL);
+});
+
+test("tooltip({ mode: 'x' }) over bins reads nothing outside the first and last", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-1, 4], label: '' },
+    marks: [bar({ x1: [0, 1, 2], x2: [1, 2, 3], y: [0.2, 0.4, 0.6], color: RED, label: 'n' })],
+    use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
+  });
+  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  expect(at(19)).toEqual(['x=-0.05']);
+  expect(at(21)).toEqual(['x=0.05', 'n: 0.2']);
+  expect(at(79)).toEqual(['x=2.95', 'n: 0.6']);
+  expect(at(81)).toEqual(['x=3.05']);
+});
+
+test("hoverFocus() in mode 'x' lights the bar whose column the pointer is in with its hoverColor: a dodge's own, a stack's nearest end", () => {
+  const { el } = windowed({
+    grid: false,
+    x: { domain: [-0.5, 1.5], label: '' },
+    marks: [
+      bar({ x: [0, 1], y: [0.1, 0.9], dodge: 'd', color: RED, hoverColor: GREEN, label: 'a' }),
+      bar({ x: [0, 1], y: [0.9, 0.1], dodge: 'd', color: BLUE, hoverColor: GREEN, label: 'b' }),
+    ],
+    dim: 0.3,
+    use: [hoverFocus()],
+  });
+  // 50 px a category: a is drawn over 5 to 25 px of the first, b over 25 to 45.
+  hover(el, 15, 20);
+  expect([pixel(el, 15, 95), pixel(el, 35, 50)[3]]).toEqual([GREEN_PIXEL, 77]);
+  hover(el, 35, 5);
+  expect([pixel(el, 35, 50), pixel(el, 15, 95)[3]]).toEqual([GREEN_PIXEL, 77]);
+  hover(el, 3, 50);
+  expect(pixel(el, 15, 95)).toEqual(GREEN_PIXEL);
+  const stacked = windowed({
+    grid: false,
+    x: { domain: [-0.5, 1.5], label: '' },
+    marks: [
+      bar({ x: [0], y: [0.2], stack: 's', color: RED, hoverColor: GREEN, label: 'a' }),
+      bar({ x: [0], y: [0.3], stack: 's', color: BLUE, hoverColor: GREEN, label: 'b' }),
+    ],
+    dim: 0.3,
+    use: [hoverFocus()],
+  }).el;
+  hover(stacked, 25, 10);
+  expect([pixel(stacked, 25, 60), pixel(stacked, 25, 90)[3]]).toEqual([GREEN_PIXEL, 77]);
+  hover(stacked, 75, 10);
+  expect([pixel(stacked, 25, 60), pixel(stacked, 25, 90)]).toEqual([BLUE_PIXEL, RED_PIXEL]);
+});
+
+test("table() and a11y() in mode 'x' read bar() by its categories, a missing row empty", async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { domain: [-0.5, 2.5], label: '' },
+    marks: [
+      bar({ x: [0, 1, 2], y: [0.1, 0.2, 0.3], dodge: 'd', color: RED, label: 'a' }),
+      bar({ x: [2, 0], y: [0.6, 0.5], dodge: 'd', color: BLUE, label: 'b' }),
+    ],
+    use: [table(xText), a11y(xText)],
+  });
+  viewData(el).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(dataOf(el)!.body).toEqual([
+    ['x=0', '0.10', '0.50'],
+    ['x=1', '0.20', ''],
+    ['x=2', '0.30', '0.60'],
+  ]);
+  groupOf(el).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(said(el)).toEqual(['x=0', 'a: 0.10', 'b: 0.50']);
+  await userEvent.keyboard('{ArrowRight}');
+  expect(said(el)).toEqual(['x=1', 'a: 0.20']);
+});
+
+test("fit: 'window' fits y to bars, laid or not, as before bars were read by x", () => {
+  const at = [0, 2, 4, 6, 8];
+  const y = (marks: Mark[]) => windowed({ y: fitY, view: { x: [2.5, 6.5] }, marks }).internals.view().y;
+  expect([
+    y([bar({ x1: at, x2: at.map(v => v + 1), y: [9, 1, 2, 3, 7], color: RED })]),
+    y([
+      bar({ x: at, y: [9, 1, 2, 3, 7], dodge: 'd', color: RED }),
+      bar({ x: at, y: [1, 1, 5, -1, 1], dodge: 'd', color: BLUE }),
+    ]),
+    y([
+      bar({ x: at, y: [9, 1, 2, 3, 7], stack: 's', color: RED }),
+      bar({ x: at, y: [1, 1, 5, -1, 1], stack: 's', color: BLUE }),
+    ]),
+  ]).toEqual([
+    [0, 3],
+    [-1, 5],
+    [-1, 7],
+  ]);
+});
+
 test('bar() takes a string as hoverColor or none, and throws for anything else', () => {
   const made = (hoverColor: unknown) => () => bar({ x: [0], y: [1], color: RED, hoverColor } as never);
   for (const c of [1, true, null, {}, [RED]]) expect(made(c)).toThrow(/^bar: hoverColor takes a colour$/);
   for (const c of [undefined, GREEN, 'var(--accent)']) expect(made(c)).not.toThrow();
+});
+
+const FOUR = () => [series('A', 0.25), series('B', 0.45, BLUE), series('C', 0.65, GREEN), series('D', 0.85)];
+/** The alpha of the four series of FOUR(), off the grid lines. */
+const fourAlphas = (el: HTMLElement, internals: Internals) =>
+  [0.25, 0.45, 0.65, 0.85].map(y => pixel(el, internals.xPx(1.5), internals.yPx(y))[3]);
+const fourLit = (lit: Feature, options: Partial<Options> = {}, use: Feature[] = []) => {
+  const el = host();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: FOUR(),
+    ...options,
+    use: [...use, lit, grab(c => (internals = c))],
+  });
+  return { el, chart, internals, alphas: () => fourAlphas(el, internals) };
+};
+
+test('focusing() lights two series of four, keeps their ids, and dims all for a list that names no shown series, where an unknown focused string dims none', () => {
+  const lit = focusing(['A', 'C']);
+  const { chart, internals, alphas } = fourLit(lit);
+  expect(alphas()).toEqual([255, 77, 255, 77]);
+  expect(internals.marks().map(k => [k.group, k.label])).toEqual(['A', 'B', 'C', 'D'].map(id => [id, id]));
+  chart.update({ hidden: ['A'] });
+  expect([internals.hidden(), alphas()]).toEqual([['A'], [0, 77, 255, 77]]);
+  chart.update({ hidden: ['A', 'C'] });
+  expect(alphas()).toEqual([0, 77, 0, 77]);
+  chart.update({ hidden: [] });
+  expect(alphas()).toEqual([255, 77, 255, 77]);
+  for (const ids of [['x'], []]) {
+    lit.set(ids);
+    expect(alphas(), String(ids)).toEqual([77, 77, 77, 77]);
+  }
+  lit.set(null);
+  expect(alphas()).toEqual([255, 255, 255, 255]);
+  chart.update({ focused: 'x' });
+  expect(alphas()).toEqual([255, 255, 255, 255]);
+  chart.update({ focused: 'B' });
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+  lit.set(['D']);
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  chart.update({ dim: 1 });
+  expect(alphas()).toEqual([255, 255, 255, 255]);
+});
+
+test('an unpinned set yields to the pointer and the legend and comes back when they leave; a pinned one stays over both', () => {
+  const lit = focusing(['A']);
+  const { el, internals, alphas } = fourLit(lit, { width: 300, height: 200 }, [hoverFocus(), legend()]);
+  const entry = (name: string) => [...el.querySelectorAll('span')].find(s => s.textContent === name)!;
+  const point = (name: string) =>
+    entry(name).dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+  expect(alphas()).toEqual([255, 77, 77, 77]);
+  hover(el, internals.xPx(1.5), internals.yPx(0.65));
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+  lit.set(['B']);
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+  leave(el);
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+  point('D');
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  leave(el);
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+
+  lit.set(['A', 'B'], { pin: true });
+  hover(el, internals.xPx(1.5), internals.yPx(0.65));
+  expect(alphas()).toEqual([255, 255, 77, 77]);
+  leave(el);
+  point('D');
+  expect(alphas()).toEqual([255, 255, 77, 77]);
+  lit.set(['A', 'B']);
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  leave(el);
+  lit.set([], { pin: true });
+  hover(el, internals.xPx(1.5), internals.yPx(0.65));
+  expect(alphas()).toEqual([77, 77, 77, 77]);
+  lit.set(null);
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+});
+
+test("with focusing() the legend's leave gives the focus back to the app's pointer it covered", () => {
+  const { el, alphas } = fourLit(focusing(), { width: 300, height: 200, pointer: { x: 1.5, y: 0.45 } }, [
+    hoverFocus(),
+    legend(),
+  ]);
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+  const entry = [...el.querySelectorAll('span')].find(s => s.textContent === 'D')!;
+  entry.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+  expect(alphas()).toEqual([77, 77, 77, 255]);
+  document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+  expect(alphas()).toEqual([77, 255, 77, 77]);
+});
+
+test('the pinned sets of two focusing() in one use are lit together, over the unpinned ones', () => {
+  const [a, c, d] = [focusing(['A'], { pin: true }), focusing(['C'], { pin: true }), focusing(['D'])];
+  const { alphas } = fourLit(a, {}, [c, d]);
+  expect(alphas()).toEqual([255, 77, 255, 77]);
+  a.set(null);
+  expect(alphas()).toEqual([77, 77, 255, 77]);
+  c.set(['C']);
+  expect(alphas()).toEqual([77, 77, 255, 255]);
+});
+
+test.each([
+  ['the canvas', 1, 0],
+  ['WebGL', 15_000, 1],
+])(
+  'on %s a set lights its dots, a pinned [] dims all, and selected rows stay strong beside either',
+  (_, n, nth) => {
+    const el = host();
+    const lit = focusing(['A'], { pin: true });
+    const chart = plot(el, { ...frame, dim: 0.3, marks: seriesAB('label', n), use: [lit] });
+    const [a, b] = [() => pixel(el, 20, 45, nth), () => pixel(el, 80, 45, nth)[3]];
+    expect(a()).toEqual(RED_PIXEL);
+    expect(b()).toBeCloseTo(77, -0.5);
+    chart.update({ selected: [{ id: 'B', rows: [0] }] });
+    expect(b()).toBe(255);
+    lit.set([], { pin: true });
+    expect(a()[3]).toBeCloseTo(77, -0.5);
+    expect(b()).toBe(255);
+    chart.update({ selected: null });
+    expect(b()).toBeCloseTo(77, -0.5);
+  },
+);
+
+test('a row the pointer focuses under a pinned set changes nothing, and is drawn once the set is unpinned', () => {
+  const el = host();
+  const lit = focusing(['only'], { pin: true });
+  plot(el, {
+    ...frame,
+    dim: 0.3,
+    marks: [bar({ x1: [0, 4, 8], x2: [2, 6, 10], y: [1, 1, 1], color: RED, label: 'only' })],
+    use: [hoverFocus({ mode: 'nearest' }), lit],
+  });
+  const alphas = () => [15, 45, 85].map(x => pixel(el, x, 75)[3]);
+  hover(el, 45, 75);
+  expect(alphas()).toEqual([255, 255, 255]);
+  lit.set(['only']);
+  expect(alphas()).toEqual([77, 255, 77]);
+});
+
+test.each([
+  ['nearest', 0.3],
+  ['x', 1],
+] as const)(
+  'in mode %s at dim %s a pinned set keeps the bar under the pointer out of its hoverColor, and letting go gives it back',
+  (mode, dim) => {
+    const el = host();
+    const lit = focusing(['only'], { pin: true });
+    plot(el, {
+      ...frame,
+      dim,
+      marks: [
+        bar({ x1: [0, 4, 8], x2: [2, 6, 10], y: [1, 1, 1], color: RED, hoverColor: GREEN, label: 'only' }),
+      ],
+      use: [hoverFocus({ mode }), lit],
+    });
+    const at = () => pixel(el, 45, 75);
+    hover(el, 45, 75);
+    expect(at()).toEqual(RED_PIXEL);
+    lit.set(['only']);
+    expect(at()).toEqual(GREEN_PIXEL);
+    lit.set(['only'], { pin: true });
+    expect(at()).toEqual(RED_PIXEL);
+    hover(el, 46, 75);
+    expect(at()).toEqual(RED_PIXEL);
+    lit.set(null);
+    expect(at()).toEqual(GREEN_PIXEL);
+  },
+);
+
+test('a row object given to focus() again with another row lights that row, through focusing() too', () => {
+  for (const through of [false, true]) {
+    const el = host();
+    let internals!: Internals;
+    plot(el, {
+      ...frame,
+      dim: 0.3,
+      marks: [bar({ x1: [0, 4, 8], x2: [2, 6, 10], y: [1, 1, 1], color: RED, label: 'only' })],
+      use: [...(through ? [focusing()] : []), grab(c => (internals = c))],
+    });
+    const focus: Internals['focus'] = (group, row) =>
+      through ? internals.focusBy!.pointer(group, row) : internals.focus(group, row);
+    const alphas = () => [15, 45, 85].map(x => pixel(el, x, 75)[3]);
+    const target = { mark: internals.marks()[0]!, row: 0 };
+    focus(null, target);
+    expect(alphas(), String(through)).toEqual([255, 77, 77]);
+    target.row = 1;
+    focus(null, target);
+    expect(alphas(), String(through)).toEqual([77, 255, 77]);
+  }
+});
+
+test.each([
+  ['the canvas', 1, 0],
+  ['WebGL', 15_000, 1],
+])(
+  'on %s a pinned set keeps the ids hidden uses, holds over a hover of another series, and is what whenSettled and toBlob give',
+  async (_, n, nth) => {
+    const el = host();
+    let internals!: Internals;
+    const lit = focusing(['A'], { pin: true });
+    const chart = plot(el, {
+      ...frame,
+      dim: 0.3,
+      marks: seriesAB('label', n),
+      use: [hoverFocus({ mode: 'nearest' }), lit, grab(c => (internals = c))],
+    });
+    const [a, b] = [() => pixel(el, 20, 45, nth), () => pixel(el, 80, 45, nth)[3]];
+    expect(internals.marks().map(k => [k.group, k.label])).toEqual([
+      ['A', 'A'],
+      ['B', 'B'],
+    ]);
+    hover(el, 80, 45);
+    expect([a(), b()]).toEqual([RED_PIXEL, expect.closeTo(77, -0.5)]);
+    lit.set(['A']);
+    expect([a()[3], b()]).toEqual([expect.closeTo(77, -0.5), 255]);
+    lit.set(['A'], { pin: true });
+    chart.update({ hidden: ['B'] });
+    expect([internals.hidden(), a(), b()]).toEqual([['B'], RED_PIXEL, 0]);
+    chart.update({ hidden: [] });
+    expect([a(), b()]).toEqual([RED_PIXEL, expect.closeTo(77, -0.5)]);
+    await whenSettled(chart);
+    const png = await decode(await toBlob(chart, { scale: 1 }));
+    expect(png.at(20, 45)).toEqual(RED_PIXEL);
+    const [r, g, blue] = png.at(80, 45);
+    expect([r! > 150, g! > 150, blue]).toEqual([true, true, 255]);
+  },
+);
+
+test('the dim eases into a set and back, a second set is lit at once, and toBlob and whenSettled take the set', async () => {
+  const lit = focusing();
+  const { chart, alpha } = eased({ marks: [series('A', 0.25), series('B', 0.55, BLUE)] }, [lit]);
+  lit.set(['A']);
+  const into = settling(chart);
+  vi.advanceTimersByTime(60);
+  expect([alpha(0.25), partway(alpha(0.55))]).toEqual([255, true]);
+  await vi.advanceTimersByTimeAsync(120);
+  expect([into.settled, alpha(0.55)]).toEqual([true, 77]);
+  lit.set(['B']);
+  expect([alpha(0.25), alpha(0.55)]).toEqual([77, 255]);
+  vi.useRealTimers();
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(50, 45)).toEqual(BLUE_PIXEL);
+  expect(png.at(50, 75)).not.toEqual(RED_PIXEL);
 });

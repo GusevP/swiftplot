@@ -10,6 +10,7 @@ import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
 import type { TimeOptions } from '../scales/time.js';
 import type { Theme } from '../theme.js';
+import type { Link } from '../sync.js';
 import type { Axis, Col, DotShape, Options } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
@@ -239,13 +240,16 @@ export type Base = {
   onHiddenChange?: Options['onHiddenChange'];
   /**
    * The series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend
-   * focus none: one they focus wins until they leave it; null for none. Not on charts of a single mark (pie, funnel,
-   * radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick), which throw.
+   * focus none: one they focus wins until they leave it; null for none. A list lights several: one that names no
+   * series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over
+   * what the pointer and the legend focus, and the same ids without `pin` let go. Another shape throws, as `focused`
+   * does on charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot,
+   * candlestick).
    */
-  focused?: string | null;
+  focused?: string | readonly string[] | { ids: readonly string[]; pin?: boolean } | null;
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
   selected?: Options['selected'];
-  /** Called for a click on the plot with what is within 20 px of it or a dot it is inside, or null, and the values there. */
+  /** Called for a click on the plot with what is within `reach` of it (20 px by default) or a dot it is inside, or null, and the values there. */
   onClick?: ClickReport;
   /** A pointer to show as if the user's were there, such as another chart's. */
   pointer?: Options['pointer'];
@@ -253,12 +257,38 @@ export type Base = {
   onPointerChange?: PointerReport;
   /** Called with the chart's geometry after the first paint and whenever it changes, for drawing your own nodes over the chart. */
   onLayout?: LayoutReport;
-  /** Called as the user's pointer moves over the plot, in CSS pixels with what is within 20 px of it or a dot it is inside, and with null as it leaves. */
+  /** Called as the user's pointer moves over the plot, in CSS pixels with what is within `reach` of it (20 px by default) or a dot it is inside, and with null as it leaves. */
   onHover?: HoverReport;
+  /**
+   * How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`;
+   * `Infinity` for anywhere in the plot and nothing outside it, where any other reach goes no further than 20. A dot is
+   * measured to its centre, a bar and a tick to their drawn edge, 0 inside, a line to its stroke; an error bar answers
+   * within 4 px of its strokes at any reach. A tooltip that reads by x shows nothing where the x it reads is farther
+   * than this from the pointer's, and the focus lights a line within this above or below the pointer. Left out: 20 px,
+   * a tooltip by x reads at any distance, and the focus takes a line within 30 px. Anything but a number from 0 up
+   * throws.
+   */
+  reach?: number;
+  /**
+   * Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here,
+   * they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with
+   * no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the
+   * pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts
+   * given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own
+   * pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush
+   * or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the
+   * last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view`
+   * does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order;
+   * another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey,
+   * treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.
+   */
+  sync?: string | Link | { key: string | Link; view?: boolean };
 };
 
 /** The props of a chart of a single mark, which takes no `focused`. */
 type Unfocused = Omit<Base, 'focused'>;
+/** The props of a chart of a single mark with no x axis, which takes no `sync` either. */
+type Unlinked = Omit<Unfocused, 'sync'>;
 /** The props of a chart that draws one colour, or none, which take `colors` as a list only and no `focused`. */
 type Uncoloured = Omit<Unfocused, 'colors'>;
 
@@ -384,7 +414,7 @@ type Compare = {
   compare?: { days: number; label?: string };
 };
 type LineHit = {
-  /** Lets the pointer pick a line's rows: `onHover`, `onClick` and the cursor get the row of the line within 20 px of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment, wherever no other mark answers; the tooltip still reads at the pointer's x. @default false */
+  /** The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x, or at the row it sends under `sync`. `false` leaves the lines answering nothing. @default true */
   hit?: boolean;
 };
 export type ErrorBars<F> = {
@@ -486,7 +516,7 @@ export type ScatterProps<D> = {
   Overlays & {
     /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`. */
     y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
-    /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within 20 px of it but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
+    /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
     shape?: 'dot' | 'tick' | DotShape;
     /** The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half. @default 1 */
     tickWidth?: number;
@@ -504,7 +534,7 @@ export type ScatterProps<D> = {
     yAxis?: false | (ScaledYAxisProps & Reversed);
   };
 
-export type PartRowProps<R> = Unfocused & {
+export type PartRowProps<R> = Unlinked & {
   /** Row objects, one part each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
   /** The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out. */
@@ -512,7 +542,7 @@ export type PartRowProps<R> = Unfocused & {
   /** The field of numbers the parts stand for, by name or accessor; the only number field when left out. */
   value?: YField<R>;
 };
-export type PartColumnProps<C> = Unfocused & {
+export type PartColumnProps<C> = Unlinked & {
   /** An object of columns, arrays or typed arrays of one length, a part per index; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column that names each part; the first text column when left out. */
@@ -521,17 +551,17 @@ export type PartColumnProps<C> = Unfocused & {
   value?: NumberColumn<C>;
 };
 type PositionalPart = { label?: never; value?: never };
-export type PartNumberProps = Unfocused &
+export type PartNumberProps = Unlinked &
   PositionalPart & {
     /** Numbers, one unnamed part each; missing, null or empty draws an empty frame. */
     data?: ArrayLike<number | null | undefined> | null;
   };
-export type PartPairProps = Unfocused &
+export type PartPairProps = Unlinked &
   PositionalPart & {
     /** `[label, value]` pairs, one part each; a row of any other length throws. */
     data?: readonly (readonly unknown[])[] | null;
   };
-type LoosePartProps = Unfocused & { data?: null; label?: string; value?: string };
+type LoosePartProps = Unlinked & { data?: null; label?: string; value?: string };
 
 export type PartProps<D> = { data?: D | null } & (0 extends 1 & D
   ? LoosePartProps
@@ -578,7 +608,7 @@ export type RadialBarProps<D> = PartProps<D> & {
   inner?: number;
 };
 
-export type RadarRowProps<R> = Base & {
+export type RadarRowProps<R> = Omit<Base, 'sync'> & {
   /** Row objects, one spoke each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
   /** The field that names each spoke, by name or as an accessor `(row, index) => value`; the first text field when left out. */
@@ -586,7 +616,7 @@ export type RadarRowProps<R> = Base & {
   /** The field or fields of numbers drawn, one shape each, by name or accessor, or as `{ field, label }` to name the shape; every number field left when left out. */
   y?: OneOrMore<Labelled<YField<R>>>;
 };
-export type RadarColumnProps<C> = Base & {
+export type RadarColumnProps<C> = Omit<Base, 'sync'> & {
   /** An object of columns, arrays or typed arrays of one length, a spoke per index; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column that names each spoke; the first text column when left out. */
@@ -595,17 +625,17 @@ export type RadarColumnProps<C> = Base & {
   y?: OneOrMore<Labelled<NumberColumn<C>>>;
 };
 type PositionalRadar = { x?: never; y?: never };
-export type RadarNumberProps = Base &
+export type RadarNumberProps = Omit<Base, 'sync'> &
   PositionalRadar & {
     /** Numbers, one unnamed spoke each, drawn as the shape `value`; missing, null or empty draws an empty frame. */
     data?: ArrayLike<number | null | undefined> | null;
   };
-export type RadarPairProps = Base &
+export type RadarPairProps = Omit<Base, 'sync'> &
   PositionalRadar & {
     /** `[name, value]` pairs, one spoke each, drawn as the shape `y`; a row of any other length throws. */
     data?: readonly (readonly unknown[])[] | null;
   };
-type LooseRadarProps = Base & { data?: null; x?: string; y?: OneOrMore<Labelled<string>> };
+type LooseRadarProps = Omit<Base, 'sync'> & { data?: null; x?: string; y?: OneOrMore<Labelled<string>> };
 
 export type RadarProps<D> = { data?: D | null } & (0 extends 1 & D
   ? LooseRadarProps
@@ -905,7 +935,7 @@ export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D
         ? ComboColumnProps<D>
         : LooseComboProps);
 
-type SankeyBase = Unfocused & {
+type SankeyBase = Unlinked & {
   /** The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
   colors?: PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
@@ -967,7 +997,7 @@ export type SankeyProps<D> = { data?: D | null } & (0 extends 1 & D
         ? SankeyColumnProps<D>
         : LooseSankeyProps);
 
-type TreeProps = Unfocused & {
+type TreeProps = Unlinked & {
   /** A root `{ name, value, children }`, or a list of roots, where only a node without children counts by its value; missing, null or empty draws an empty frame. */
   data?: Nested | readonly Nested[] | null;
   /** A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */

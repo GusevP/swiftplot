@@ -190,7 +190,8 @@ const Overlay = defineComponent({
 
 export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
   chart: Mount<P>,
-  declared: () => T & Record<Exclude<keyof T, keyof Declared<P>>, never>,
+  // sync is declared on the kinds whose props leave it out too, so the core's refusal reaches @error, not the host.
+  declared: () => T & Record<Exclude<keyof T, keyof Declared<P> | 'sync'>, never>,
 ): Component {
   return defineComponent({
     inheritAttrs: false,

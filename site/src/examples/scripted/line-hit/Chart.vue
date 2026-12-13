@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { LineChart } from '@swiftplot/vue';
+import { computed, ref } from 'vue';
+import { HistogramChart, LineChart } from '@swiftplot/vue';
 import type { Hover } from 'swiftplot';
 
 const months = [
@@ -18,6 +18,10 @@ const months = [
   { month: 22, treated: 0.67, control: 0.38, treatedAtRisk: 43, controlAtRisk: 24 },
   { month: 24, treated: 0.66, control: 0.36, treatedAtRisk: 37, controlAtRisk: 19 },
 ];
+let seed = 7;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const loads = Array.from({ length: 400 }, () => Math.round(180 + 900 * random() ** 2));
+const reaches = [0, 20, Infinity];
 
 function describe(hit: Hover['hit'] | undefined) {
   const row = hit?.source === undefined ? undefined : months[hit.source];
@@ -28,10 +32,22 @@ function describe(hit: Hover['hit'] | undefined) {
   return `${hit?.mark.label}, month ${row.month}: ${Math.round(survival * 100)}% event-free, ${atRisk} at risk`;
 }
 
-const text = ref(describe(null));
+function bin(hit: Hover['hit'] | undefined) {
+  return hit ? `${hit.y} loads in the bin at ${Math.round(hit.x)} ms` : 'Point at a bin.';
+}
+
+const step = ref(1);
+const reach = computed(() => reaches[step.value]);
+const lineText = ref(describe(null));
+const binText = ref(bin(null));
 </script>
 
 <template>
+  <label style="display: flex; gap: 8px; align-items: center">
+    Reach
+    <input v-model.number="step" type="range" min="0" max="2" step="1" />
+    <span>{{ reach === Infinity ? 'Infinity' : `${reach} px` }}</span>
+  </label>
   <LineChart
     :data="months"
     x="month"
@@ -40,12 +56,22 @@ const text = ref(describe(null));
       { field: 'control', label: 'Control' },
     ]"
     curve="step"
-    :hit="true"
     :tooltip="false"
+    :reach="reach"
     :x-axis="{ label: 'Months' }"
     :y-axis="{ domain: [0, 1], label: 'Event-free' }"
-    :height="320"
-    @hover="hover => (text = describe(hover?.hit))"
+    :height="220"
+    @hover="hover => (lineText = describe(hover?.hit))"
   />
-  <p>{{ text }}</p>
+  <p>{{ lineText }}</p>
+  <HistogramChart
+    :data="loads"
+    :bins="120"
+    :tooltip="false"
+    :reach="reach"
+    :x-axis="{ label: 'Load time (ms)' }"
+    :height="180"
+    @hover="(hover: Hover | null) => (binText = bin(hover?.hit))"
+  />
+  <p>{{ binText }}</p>
 </template>

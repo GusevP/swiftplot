@@ -7,6 +7,8 @@ export type BandAxis = Axis & {
   categories: readonly string[];
   /** Runs the categories the other way: on y, the first at the top. */
   reverse?: boolean;
+  /** The value behind each category, in their order, which `linked()` matches: the category's text where left out. */
+  keys?: ArrayLike<number | string>;
 };
 
 function resolve({ categories, domain, reverse }: BandAxis, _extent: unknown, room?: Room): Resolved {
@@ -40,6 +42,11 @@ export const band = (o: {
   categories: readonly string[];
   /** Runs the categories the other way: on y, the first at the top. */
   reverse?: boolean;
+  /**
+   * The value behind each category, in their order, such as the ms of its day: `linked()` sends it and matches it with
+   * the rows of the other charts. A category with none is matched by its text.
+   */
+  keys?: ArrayLike<number | string>;
 }): BandAxis => ({
   domain: 'data',
   ...o,

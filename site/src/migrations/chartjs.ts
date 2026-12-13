@@ -209,7 +209,7 @@ export const chartjs: Migration = {
         {
           theirs: "interaction: { mode: 'nearest' }",
           ours: ['hit'],
-          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, where `intersect: false` reaches any distance; the tooltip still lists every series at the pointer's x.",
+          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the pointer's x.",
         },
         {
           theirs: 'plugins.tooltip',

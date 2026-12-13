@@ -40,7 +40,7 @@ import type { AllowedComponentProps, VNode, VNodeProps } from 'vue';
 import { bind, type Context, type Mount } from './bind.js';
 import { bool, choice, flag, plotProps } from './props.js';
 
-export { place } from 'swiftplot';
+export { place, sync } from 'swiftplot';
 export type {
   ScaledY2AxisProps,
   ScaledYAxisProps,
@@ -108,6 +108,8 @@ const oneMark = {
   hidden: null,
   selected: null,
   pointer: null,
+  reach: null,
+  sync: null,
 };
 const base = { ...oneMark, focused: null };
 const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, view: null };

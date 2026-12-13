@@ -20,14 +20,22 @@ export function mount(el) {
   host.style.cssText = 'flex: 1; min-height: 0';
 
   const chart = lineChart(host, { data: days, x: 'date', dashes, dashFrom: today });
-  /** @param {string | null} focused */
-  const focus = focused => chart.update({ focused });
+  /** @type {string[]} */
+  let pinned = [];
+  /** @param {string | null} hovered */
+  const focus = hovered => chart.update({ focused: pinned.length ? { ids: pinned, pin: true } : hovered });
   for (const name of names) {
     const button = row.appendChild(document.createElement('button'));
     button.type = 'button';
     button.textContent = name;
+    button.setAttribute('aria-pressed', 'false');
     button.onpointerenter = button.onfocus = () => focus(name);
     button.onpointerleave = button.onblur = () => focus(null);
+    button.onclick = () => {
+      pinned = pinned.includes(name) ? pinned.filter(n => n !== name) : [...pinned, name];
+      button.setAttribute('aria-pressed', String(pinned.includes(name)));
+      focus(name);
+    };
   }
   return {
     destroy() {

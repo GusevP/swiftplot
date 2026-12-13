@@ -140,7 +140,9 @@ test('llms-full.txt has the props of 0.10 in the props tables and a recipe each 
   const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   for (const heading of ["### A survival curve's tooltip", '### Compare with the previous period'])
     expect(full).toContain(`\n${heading}\n`);
-  expect(full.split("\n### A survival curve's tooltip\n")[1]!.split('```')[1]).toContain('hit: true');
+  const survival = full.split("\n### A survival curve's tooltip\n")[1]!.split('```')[1];
+  expect(survival).toContain("curve: 'step'");
+  expect(survival).not.toContain('hit: true');
   expect(full.split('\n### Compare with the previous period\n')[1]!.split('```')[1]).toContain(
     'compare: { days',
   );

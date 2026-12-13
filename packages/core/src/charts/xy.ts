@@ -2,7 +2,7 @@ import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
-import { bar } from '../marks/bar.js';
+import { bar, byX } from '../marks/bar.js';
 import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
@@ -19,7 +19,7 @@ import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
 import { sharedZero } from '../scales/sharedZero.js';
-import { bands, cumulate, stack } from '../transforms.js';
+import { bands, cumulate, spacing, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
@@ -52,7 +52,6 @@ import {
   numberOptions,
   numbersIn,
   perSeries,
-  spacing,
   timeTitle,
   topDown,
 } from './defaults.js';
@@ -115,6 +114,8 @@ type Text = {
   xLabel: string;
   title: (x: number) => string;
   snap: (x: number) => number;
+  /** The x of the row nearest x, undefined with none: the key linked() sends. */
+  rowKey: (x: number) => number | undefined;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
@@ -479,16 +480,29 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
     return [decorOn(o, stacked)];
   });
 
-/** Bars that answer an x with the value of their nearest row; the columns are theirs with x ascending. */
-function sampled(m: Mark, { x, y }: { x: Col; y: Col }, row: (i: number) => number): Mark {
+/**
+ * Bars that answer an x with the value of the row whose group, as wide as `room` gives, or the chart's category about it
+ * holds it; the columns are theirs with x ascending.
+ */
+function sampled(
+  m: Mark,
+  { x, y }: { x: Col; y: Col },
+  room: ReturnType<typeof spacing> | undefined,
+  row?: (i: number) => number,
+): Mark {
   const { arrange } = m;
+  const width = room?.width ?? 1;
   return {
     ...m,
-    rows: { x, at: i => y[i], row },
-    sampleAtX: v => {
-      const at = y[nearest(x, v)];
-      return Number.isFinite(at) ? at : undefined;
-    },
+    ...byX(() => ({
+      x,
+      lo: Float64Array.from(x, v => v - width / 2),
+      hi: Float64Array.from(x, v => v + width / 2),
+      y,
+      ...(row && { row }),
+      // A bar alone has the whole axis as its category while no other mark gives the chart one.
+      paced: room?.lone ? room.gap : 0,
+    })),
     ...(arrange && {
       arrange: {
         ...arrange,
@@ -507,7 +521,7 @@ export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
-  return (p, { source: s, theme, palette, memo, zoneMoves, local }) => {
+  return (p, { source: s, theme, palette, memo, zoneMoves, local, synced }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
     const keyed = zoneKey(zone, zoneMoves);
     const scatter = kind === 'scatter';
@@ -669,6 +683,7 @@ export function xy(
     const { label } = named;
     const categories = bars?.categories ?? ax.categories ?? [];
     const banded = !lying && (!!bars || ax.kind === 'text');
+    const keys = bars && ax.kind !== 'text' && { keys: bars.slots };
     if (banded && p.follow !== undefined) throw new Error(`${name}: follow does not apply to a text x`);
     if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     else if (banded || ax.kind === 'time')
@@ -676,7 +691,7 @@ export function xy(
     const x: Axis = lying
       ? linear(xa, ay.label, ay.titled)
       : banded
-        ? band({ ...named, categories })
+        ? band({ ...named, categories, ...keys })
         : ax.kind === 'time'
           ? dates(xa, ax.label, zone)
           : linear(xa, ax.label);
@@ -710,7 +725,7 @@ export function xy(
     const down =
       lying || (scatter && s.length) ? topDown(name, lying || !!ay.categories, ya.reverse) : undefined;
     const y: typeof numeric = lying
-      ? band({ ...named, categories, reverse: down })
+      ? band({ ...named, categories, reverse: down, ...keys })
       : ay.categories
         ? band({ ...titleFrom(ya.label, ay.label, ay.titled), categories: ay.categories, reverse: down })
         : numeric;
@@ -813,7 +828,7 @@ export function xy(
         Array.isArray(d) && d.every(n => typeof n === 'number') ? [true, String(d)] : [false, d],
       ),
       dashFrom,
-      lined && p.hit,
+      lined && p.hit !== false,
       lined && p.lineWidth,
       capping && p.maxBarWidth,
       hoverColor,
@@ -906,12 +921,13 @@ export function xy(
               },
             }),
           });
-          if (!combo)
-            return tint && ys.length > 1
-              ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } }
-              : drawn;
+          if (!combo) {
+            const swatched =
+              tint && ys.length > 1 ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } } : drawn;
+            return lying ? swatched : sampled(swatched, r, room);
+          }
           const kept = (i: number) => (bars ? i : (r.order?.[i] ?? i));
-          return sampled(drawn, r, i => assigned.rows?.[kept(i)] ?? kept(i));
+          return sampled(drawn, r, room, i => assigned.rows?.[kept(i)] ?? kept(i));
         }
         const drawn = lined
           ? asChart(name, () => {
@@ -923,7 +939,7 @@ export function xy(
                   fill,
                   dash:
                     dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
-                  hit: p.hit ? nearestOnLine : undefined,
+                  hit: p.hit === false ? undefined : nearestOnLine,
                   alpha: fade(i),
                   width: p.lineWidth,
                   ...(p.lineWidth === 0 && { stroke: 'transparent' }),
@@ -1004,15 +1020,16 @@ export function xy(
             timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale, p.xAxis?.unit),
           )
         : number;
+    const union = (rows: readonly Placed[]) => {
+      const xs = [...new Set(rows.map(r => r.x))];
+      return xs.length === 1 ? xs[0]! : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
+    };
     const snapped =
       kind !== 'bar' && (combo || cumulative || cmp)
-        ? memo('snapped', [ys, !!cmp], () => {
-            const xs = [...new Set((cmp ? ys.slice(0, 1) : ys).map(r => r.x))];
-            return xs.length === 1
-              ? xs[0]!
-              : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
-          })
+        ? memo('snapped', [ys, !!cmp], () => union(cmp ? ys.slice(0, 1) : ys))
         : undefined;
+    // Made on the first send of linked(), not at build.
+    let rowXs: Col | undefined;
     const slots = new Map<string, string[]>();
     if (lying && !down)
       ids.forEach((id, i) => {
@@ -1025,7 +1042,11 @@ export function xy(
       xLabel: label,
       x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
       title: banded || lying ? v => bandTitle(categories, v) : titled,
-      snap: v => (snapped ? (snapped[nearest(snapped, v)] ?? v) : v),
+      snap: v => (snapped || synced?.() ? (text.rowKey(v) ?? v) : v),
+      rowKey: v => {
+        const xs = snapped ?? (rowXs ??= union(ys));
+        return xs[nearest(xs, v)];
+      },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
         const format = formatOn(axis);
@@ -1186,6 +1207,7 @@ export function xy(
       ...(!lying && !s.length && { openX: true }),
       features,
       text: said,
+      rowKey: v => ref.current!.rowKey(v),
       rowOf: (m, row) => {
         const i = ys.findIndex(r => m.key === `series:${r.name}`);
         if (i < 0) {

@@ -23,6 +23,9 @@ import ownJs from './hover-own-tooltip/chart.js?raw';
 import linkedReact from './linked-crosshairs/Chart.tsx?raw';
 import linkedVue from './linked-crosshairs/Chart.vue?raw';
 import linkedJs from './linked-crosshairs/chart.js?raw';
+import lineBarsReact from './linked-line-bars/Chart.tsx?raw';
+import lineBarsVue from './linked-line-bars/Chart.vue?raw';
+import lineBarsJs from './linked-line-bars/chart.js?raw';
 import hiddenReact from './series-hidden/Chart.tsx?raw';
 import hiddenVue from './series-hidden/Chart.vue?raw';
 import hiddenJs from './series-hidden/chart.js?raw';
@@ -45,6 +48,7 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'click-pin': { js: pinJs, react: pinReact, vue: pinVue },
   'bar-drill-down': { js: drillJs, react: drillReact, vue: drillVue },
   'linked-crosshairs': { js: linkedJs, react: linkedReact, vue: linkedVue },
+  'linked-line-bars': { js: lineBarsJs, react: lineBarsReact, vue: lineBarsVue },
   'series-hidden': { js: hiddenJs, react: hiddenReact, vue: hiddenVue },
   'overlay-tooltip': { js: overlayJs, react: overlayReact, vue: overlayVue },
   'hover-own-tooltip': { js: ownJs, react: ownReact, vue: ownVue },

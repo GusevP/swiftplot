@@ -1,7 +1,7 @@
 import { NEAREST_PX } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
 import { sampled, xsOf, type Samples } from './describe.js';
-import { owns, position, released, strayed } from './pointer.js';
+import { owns, pick, position, released, strayed } from './pointer.js';
 
 type Keyed = ReturnType<NonNullable<Internals['keyed']>>;
 /** Where the pointer is in mode 'x', the x to read in the marks' space and what each mark shows there. */
@@ -9,21 +9,31 @@ export type Along = { px: number; py: number | undefined; key: Keyed; x: number;
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
 type Snaps = { snap?: (x: number) => number };
+/** How far the reader reaches, in CSS pixels, read at each move; undefined for its own default. */
+type Reaches = { reach?: () => number | undefined };
+/** What a reader is shown: the point the keys chose, the user's own pointer or a pin, the app's `pointer`, or a link's. */
+export type Source = 'keys' | 'own' | 'pointer' | 'link';
 type Shown<P> = {
   /** Quiet while the pointer is on another feature's layer, such as a legend, whose focus must be left alone. */
-  show(at: P, quiet: boolean): void;
+  show(at: P, quiet: boolean, from: Source): void;
   hide(quiet: boolean): void;
+  /** False for a reader that draws nothing, such as linked(): what it alone is shown is not pinned by a click or a tap. */
+  pins?: false;
+  /** Called once every reader has been shown or hidden. */
+  done?(): void;
 };
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
   /** Readers given one `from`, which holds the snap, share a single call of it. */
-  | ({ mode: 'x'; from: Snaps } & Shown<Along>)
-  | ({ mode: 'nearest' } & Shown<Near>)
+  | ({ mode: 'x'; from: Snaps } & Reaches & Shown<Along>)
+  | ({ mode: 'nearest' } & Reaches & Shown<Near>)
   /** Anywhere over the plot, told its x in CSS pixels. */
   | ({ mode: 'plot' } & Shown<number>);
 type Pointing = { readers: Reader[]; update: () => void; letGo: () => void; destroy: () => void };
 
 const charts = new WeakMap<Internals, Pointing>();
+/** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
+export let reading: Internals | undefined;
 
 function pointing(chart: Internals): Pointing {
   const { root, doc } = chart;
@@ -37,30 +47,40 @@ function pointing(chart: Internals): Pointing {
   let fromApp = false;
   // On another feature's layer, such as a legend, whose focus a pin let go must leave alone.
   let aside = false;
-  // The hit last shown: a pin refreshed under a legend's focus would hit the focused series first.
-  let last: Near['hit'] | null = null;
+  // The hits last shown, by reach: a pin refreshed under a legend's focus would hit the focused series first.
+  let last = new Map<number, Near['hit'] | null>();
   const hide = (quiet = false) => {
     shown = false;
+    if (chart.linked) chart.linked.shown = null;
     for (const r of readers) r.hide(quiet);
+    for (const r of readers) r.done?.();
   };
   const place = (quiet = false) => {
-    const pinned = quiet && last && chart.marks().includes(last.mark) ? last : null;
-    last = null;
-    const key = chart.keyed?.() ?? null;
+    const was = last;
+    last = new Map();
+    const pinned = (reach: number) => {
+      const h = quiet && was.get(reach);
+      return h && chart.marks().includes(h.mark) ? h : null;
+    };
+    let key = chart.keyed?.() ?? null;
     let px: number;
     let py: number | undefined;
+    let from: Source = 'keys';
     if (key) {
       if (held) [held, at] = [false, null];
       fromApp = true;
       ({ px, py } = key);
     } else if (at) {
       fromApp = false;
+      from = 'own';
       const [x, y, left, top] = at;
       const box = held ? root.getBoundingClientRect() : { left, top };
       ({ px, py } = position(chart, x + box.left - left, y + box.top - top));
     } else {
-      const p = inside ? null : chart.pointer();
-      if (!p) {
+      const app = inside ? null : chart.pointer();
+      const heard = app || inside ? null : (chart.linked?.at() ?? null);
+      from = app ? 'pointer' : 'link';
+      if (!app && heard === null) {
         if (fromApp) {
           fromApp = false;
           hide(quiet);
@@ -68,17 +88,23 @@ function pointing(chart: Internals): Pointing {
         return;
       }
       fromApp = true;
-      ({ x: px, y: py } = p);
+      if (app) ({ x: px, y: py } = app);
+      else if (typeof heard === 'number') px = heard;
+      // A row the link matched is shown wherever it is, as one the keys chose.
+      else ({ px, py } = key = heard!);
     }
     if (chart.drag.active || chart.drag.child) return hide(quiet);
-    let hit: Near['hit'] | null | undefined;
-    const near = (): Near | null => {
+    const near = (reach = NEAREST_PX): Near | null => {
       if (py === undefined) return null;
-      if (hit === undefined) hit = last = key ? key.hit : (pinned ?? chart.hit(px, py, NEAREST_PX));
+      let hit = last.get(reach);
+      if (hit === undefined)
+        last.set(reach, (hit = key ? key.hit : (pinned(reach) ?? pick(chart, px, py, reach))));
       return hit && { px, py, hit };
     };
     const snapped = new Map<Snaps, number>();
     const read = new Map<number, Along>();
+    // A reader whose snap keeps the pointer's own x is never too far, though xPx(xValue(px)) can miss px by an ulp.
+    let free: number | undefined;
     const inPlot = () => {
       const m = chart.margin();
       const { width, height } = chart.size();
@@ -89,8 +115,15 @@ function pointing(chart: Internals): Pointing {
       if (!inPlot()) return null;
       let x = key ? xsOf(key.mark)[key.row]! : snapped.get(from);
       if (x === undefined) {
-        x = chart.xValue(px);
-        snapped.set(from, (x = from.snap?.(x) ?? x));
+        free = chart.xValue(px);
+        const was = reading;
+        reading = chart;
+        try {
+          x = from.snap?.(free) ?? free;
+        } finally {
+          reading = was;
+        }
+        snapped.set(from, x);
       }
       const had = read.get(x);
       if (had) return had;
@@ -101,15 +134,20 @@ function pointing(chart: Internals): Pointing {
     // Every reader's pick is made before any is shown, as a focus changes which of overlapping marks is hit.
     const shows = readers.map(r => {
       if (r.mode === 'nearest') {
-        const p = near();
-        return p && (() => r.show(p, quiet));
+        const p = near(r.reach?.());
+        return p && (() => r.show(p, quiet, from));
       }
-      if (r.mode === 'plot') return inPlot() && (() => r.show(px, quiet));
+      if (r.mode === 'plot') return inPlot() && (() => r.show(px, quiet, from));
       const p = along(r.from);
-      return p && (() => r.show(p, quiet));
+      const reach = r.reach?.();
+      // A keyboard step shows its row wherever it is.
+      const far = !key && reach !== undefined && p && p.x !== free && Math.abs(chart.xPx(p.x) - px) > reach;
+      return p && !far && (() => r.show(p, quiet, from));
     });
-    shown = shows.some(show => show);
+    shown = shows.some((show, i) => show && readers[i]!.pins !== false);
+    if (chart.linked) chart.linked.shown = from === 'link' ? px : null;
     readers.forEach((r, i) => (shows[i] ? shows[i]!() : r.hide(quiet)));
+    for (const r of readers) r.done?.();
   };
   const move = (e: PointerEvent) => {
     inside = true;
@@ -152,7 +190,7 @@ function pointing(chart: Internals): Pointing {
     if (e.pointerType !== 'touch') return out();
     held = !!at && shown;
     if (held) return;
-    at = null;
+    if (at) leave();
     place();
   };
   // Capturing, so a control that stops the tap still dismisses, and a tap on the chart sets its own state after.

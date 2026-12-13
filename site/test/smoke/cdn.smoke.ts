@@ -48,6 +48,66 @@ test('the small file gives plot and line to a module on a page with no bundler',
   expect(errors).toEqual([]);
 });
 
+for (const [how, module, draw] of [
+  [
+    "linked('smoke') in plot()",
+    '../index.js',
+    `(s, el) => s.plot(el, {
+  x: s.time({ label: '' }),
+  marks: [s.line({ x: [0, 864e6], y: [1, 2], color: '#e15759', width: 3 })],
+  use: [s.linked('smoke'), s.crosshair()],
+})`,
+  ],
+  [
+    "sync: 'a' on a lineChart",
+    '../charts/index.js',
+    `(s, el) => s.lineChart(el, {
+  data: [{ d: '2026-01-01', v: 1 }, { d: '2026-01-06', v: 3 }, { d: '2026-01-11', v: 2 }],
+  x: 'd',
+  y: 'v',
+  animate: false,
+  sync: 'a',
+})`,
+  ],
+] as const)
+  test(`the global file and the module build on one page share a pointer through one string: ${how}`, async ({
+    page,
+  }) => {
+    const errors = await open(
+      page,
+      `<div id="a" style="width: 600px; height: 200px"></div>
+<div id="b" style="width: 600px; height: 200px"></div>
+<script src="swiftplot.charts.global.js"></script>
+<script>(${draw})(swiftplot, document.getElementById('a'));</script>
+<script type="module">
+  import * as s from '${module}';
+  (${draw})(s, document.getElementById('b'));
+</script>`,
+    );
+    const [a, b] = [page.locator('#a'), page.locator('#b')];
+    await expectChartDrawn(page, a);
+    await expectChartDrawn(page, b);
+    const cross = (chart: typeof a) =>
+      chart.evaluate(el =>
+        [...el.firstElementChild!.children].some(
+          e =>
+            (e as HTMLElement).style.borderLeftStyle === 'dashed' &&
+            (e as HTMLElement).style.display !== 'none',
+        ),
+      );
+    const box = (await a.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect.poll(() => cross(b)).toBe(true);
+    expect(
+      await page.evaluate(
+        () => (globalThis as Record<symbol, Map<string, unknown>>)[Symbol.for('swiftplot.sync.1')]!.size,
+      ),
+    ).toBe(1);
+    await page.mouse.move(0, box.y + box.height + 250);
+    await expect.poll(() => cross(b)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
 test.describe(() => {
   test.use({ deviceScaleFactor: 1 });
 

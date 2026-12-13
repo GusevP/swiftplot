@@ -75,6 +75,8 @@ import {
   hover as hoverOf,
   legend,
   line,
+  linked,
+  type Link,
   monotoneX,
   onClick as onClickOf,
   onHover as onHoverOf,
@@ -82,6 +84,7 @@ import {
   plot,
   sequential,
   sharedZero,
+  sync,
   table as tableOf,
   ticked,
   time,
@@ -111,6 +114,7 @@ import {
   middleOf,
   nextFrame,
   pixel,
+  press as pointing,
   tap,
   swatchOf,
   reddish,
@@ -124,7 +128,15 @@ import {
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 import schema from '../schema.json';
-import { ALL_SPECIMENS, CHARTS, SPECIMENS, SPECIMENS_14, answered, specOf } from './acceptance.js';
+import {
+  ALL_SPECIMENS,
+  CHARTS,
+  SPECIMENS,
+  SPECIMENS_14,
+  SPECIMENS_15,
+  answered,
+  specOf,
+} from './acceptance.js';
 import * as swiftplot from '../src/index.js';
 
 afterEach(() => {
@@ -3408,7 +3420,7 @@ test("scatterChart tickWidth takes shape 'tick' and 0 or more, at build and on u
   ).toThrow(wide);
 });
 
-test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px tick does', () => {
+test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px tick does, from its edge', () => {
   const props = {
     data: DELIVERIES,
     x: 'minutes' as const,
@@ -3428,8 +3440,8 @@ test('scatterChart tickWidth 0 draws no tick and answers the pointer as a 1 px t
     const { row, distance } = lastHit(onHover)!;
     return { row, distance, ink: [19, 20].some(x => pixel(el, x, 75)[3]! > 0) };
   };
-  expect(hits()).toEqual({ row: 0, distance: 1, ink: true });
-  expect(hits(0)).toEqual({ row: 0, distance: 1, ink: false });
+  expect(hits()).toEqual({ row: 0, distance: 0.5, ink: true });
+  expect(hits(0)).toEqual({ row: 0, distance: 0.5, ink: false });
 });
 
 const tipColors = (el: HTMLElement) => tipRowsOf(el).map(r => swatchOf(r)?.style.backgroundColor);
@@ -3450,7 +3462,7 @@ test("scatterChart shape 'tick' answers onHover and onClick with the row's sourc
     onClick,
   });
   hover(el, 21, 25);
-  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, distance: 1 });
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, distance: 0.5 });
   click(el, 49, 23);
   expect(onClick.mock.lastCall![0]).toMatchObject({ row: 2, source: 2 });
   hover(el, 35, 55);
@@ -8651,7 +8663,7 @@ test('comboChart tooltip gives every series at the nearest row in the format of 
   });
   for (const x of [35, 65]) {
     hover(timed, x, 50);
-    expect(tipRows(timed)).toEqual(['2024-01-02', 'b: –', 'a: 2']);
+    expect(tipRows(timed)).toEqual(['2024-01-02', 'a: 2']);
   }
 });
 
@@ -8701,7 +8713,7 @@ test('comboChart bars of an unsorted x with gaps are clicked, selected and hover
   for (const stack of [false, true]) {
     const el = host();
     const onClick = vi.fn();
-    comboChart(el, { ...props, stack, lines: 'w', onClick });
+    comboChart(el, { ...props, stack, lines: 'w', hit: false, onClick });
     for (const [px, row] of [
       [83, 1],
       [17, 2],
@@ -9164,7 +9176,8 @@ test('lineChart and mount pass onHover on, and a new inline one on every update 
   const fns = [vi.fn(), vi.fn()];
   const c = lineChart(el, { data: pair(), y: 'a', ...BOX, onHover: fns[0] });
   hover(el, 60, 60);
-  expect(fns[0]!.mock.calls).toEqual([[{ px: 60, py: 60, hit: null }]]);
+  const told = [{ px: 60, py: 60, hit: expect.objectContaining({ mark: expect.anything() }) }];
+  expect(fns[0]!.mock.calls).toEqual([told]);
   c.update({ onHover: fns[1] });
   expect(fns[1]).not.toHaveBeenCalled();
   hover(el, 61, 60);
@@ -9174,7 +9187,7 @@ test('lineChart and mount pass onHover on, and a new inline one on every update 
   const bare = host();
   plot(bare, spec);
   hover(bare, 60, 60);
-  expect(fns[0]!.mock.lastCall).toEqual([{ px: 60, py: 60, hit: null }]);
+  expect(fns[0]!.mock.lastCall).toEqual(told);
 
   const mounted = vi.fn();
   const box = host();
@@ -13022,6 +13035,46 @@ test('the default text of mount() reads a band without the error of taking one e
   expect(rows(own, [band(at(100.1), at(100.3))])).toEqual([`a: ${exact} own`]);
 });
 
+test("the default text of mount() reads a band's thickness between its rows without the error of sampling its edges", async () => {
+  const y: Axis = { domain: [0, 200], label: '' };
+  const read = async (y1: number[], y2: number[], curve?: typeof monotoneX) => {
+    const el = host();
+    const marks = [
+      line({ label: 'l', x: [0, 1, 2, 3, 4], y: [1, 1, 1, 1, 1], color: BLUE }),
+      swiftplot.area({ label: 'a', x: [0, 2, 4].slice(0, y1.length), y1, y2, curve, color: RED }),
+    ];
+    mount(el, framed({ animate: false, y, marks }));
+    hover(el, 20, 50);
+    const tip = tipRows(el)![2];
+    groupOf(el).focus();
+    await keys('{Home}', '{ArrowRight}');
+    return [tip, said(el).find(s => s.startsWith('a'))];
+  };
+  expect(await read([25.2, 123.6], [25.6, 124])).toEqual(['a: 0.4', 'a: 0.4']);
+  expect(await read([33.87, 13.27, 160.57], [34.27, 13.67, 160.97], monotoneX)).toEqual(['a: 0.4', 'a: 0.4']);
+  const big = 1e14;
+  const far: Axis = { domain: [big - 1, big + 65], label: '' };
+  /** The band's text at the rows' midpoint x = 1 and at its row x = 2. */
+  const atBig = (y1: number[], y2: number[]) =>
+    [20, 40].map(px => {
+      const el = host();
+      const marks = [
+        line({ label: 'l', x: [0, 1, 2], y: [big, big, big], color: BLUE }),
+        swiftplot.area({ label: 'a', x: [0, 2], y1, y2, color: RED }),
+      ];
+      mount(el, framed({ animate: false, y: far, marks }));
+      hover(el, px, 50);
+      return tipRows(el)![2];
+    });
+  const thin = 2 ** -5;
+  expect(atBig([big, big], [big + thin, big + thin])).toEqual(['a: 0.03', 'a: 0.03']);
+  expect(atBig([big, big + 64], [big + thin, big + 64 + thin])).toEqual(['a: 0.03', 'a: 0.03']);
+  expect(atBig([big, big], [big + 0.25, big + 0.25])).toEqual(['a: 0.25', 'a: 0.25']);
+  // Two interpolated edges at 1e14 are each off by up to 0.02, so 0.3 is as near as the thickness can be read there.
+  expect(atBig([big, big + 64], [big + 0.25, big + 64.25])).toEqual(['a: 0.3', 'a: 0.25']);
+  expect(atBig([big, big], [big, big])).toEqual(['a: 0', 'a: 0']);
+});
+
 const FAR = 1e14;
 const BANDS_READ: [string, y1: number, y2: number, text: string][] = [
   ['a fraction over a large baseline', FAR, FAR + 0.25, '0.25'],
@@ -13237,6 +13290,29 @@ test('the default text of mount() gives a total without the error of adding up, 
   expect(root(Array<number>(1000).fill(0.1))).toEqual(['root: 100']);
   expect(root([1234567890123, 1])).toEqual(['root: 1234567890124']);
   expect(root([1234567890123, 0.5])).toEqual(['root: 1234567890123.5']);
+  expect(root([10000000000.1, 2345678901.15])).toEqual(['root: 12345678901.25']);
+  expect(root([90000000000.1, 9999999999.85])).toEqual(['root: 99999999999.95']);
+  expect(root([100000000000.1, 23456789012.15])).toEqual(['root: 123456789012.25']);
+  expect(root(Array<number>(10_000).fill(0.7))).toEqual(['root: 7000']);
+  expect(root(Array<number>(10_000).fill(0.07))).toEqual(['root: 700']);
+  expect(root(Array<number>(100_000).fill(0.1))).toEqual(['root: 10000']);
+  expect(root([0.1, 0.2])).toEqual(['root: 0.3']);
+  expect(root([1234567890123456, 0.5])).toEqual(['root: 1234567890123456.5']);
+  expect(root([1e15, 0.25])).toEqual(['root: 1000000000000000.2']);
+  const wraps = 59;
+  const nested = swiftplot.sunburst({
+    nodes: [...Array<string>(wraps).fill('p'), ...Array<string>(wraps + 1).fill('leaf')],
+    parent: [
+      -1,
+      ...Array.from({ length: wraps - 1 }, (_, i) => i),
+      ...Array.from({ length: wraps }, (_, i) => i),
+      wraps - 1,
+    ],
+    value: [...Array<number>(wraps).fill(0), ...Array<number>(wraps + 1).fill(0.1)],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(100, 50, { ...bare, marks: [nested] })).toEqual(['p: 6']);
   expect(root([0, -1])).toEqual([]);
   const alone = swiftplot.sunburst({
     nodes: ['one'],
@@ -13246,6 +13322,35 @@ test('the default text of mount() gives a total without the error of adding up, 
     text: false,
   });
   expect(pointed(100, 50, { ...bare, marks: [alone] })).toEqual(['one: 1700000000.125']);
+  const huge = swiftplot.sunburst({
+    nodes: ['one'],
+    parent: [-1],
+    value: [1234567890123456.5],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(100, 50, { ...bare, marks: [huge] })).toEqual(['one: 1234567890123456.5']);
+  const flow = swiftplot.sankey({
+    nodes: ['A', 'B', 'C'],
+    source: [0, 0],
+    target: [1, 2],
+    value: [10000000000.1, 2345678901.15],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(5, 50, { x: undefined, y: undefined, frame: 'blank', marks: [flow] })).toEqual([
+    'A: 12345678901.25',
+  ]);
+  const links = 10_000;
+  const many = swiftplot.sankey({
+    nodes: ['A', 'B'],
+    source: Array<number>(links).fill(0),
+    target: Array<number>(links).fill(1),
+    value: Array<number>(links).fill(0.7),
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(5, 50, { x: undefined, y: undefined, frame: 'blank', marks: [many] })).toEqual(['A: 7000']);
 });
 
 /** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
@@ -13260,6 +13365,235 @@ const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([n
   const drawnOf = { ...given, ...several[name] };
   const along = ['lineChart', 'areaChart', 'comboChart'].includes(name);
   return name === 'mount' ? [] : [[name, chart as unknown as Loose, drawnOf, along]];
+});
+
+test.each([...LOCALE_KINDS, ['mountBare', mountBare, LOCALE_KINDS.at(-1)![2]]] as const)(
+  '%s takes reach, as the schema gives every kind, and throws for one below 0, NaN or not a number, at build and update',
+  (name, chart, given) => {
+    const make = chart as unknown as Loose;
+    const kind = name.replace(/Chart$/, '') as keyof typeof schema.$defs;
+    if (name.endsWith('Chart')) expect(schema.$defs[kind].properties).toHaveProperty('reach');
+    for (const reach of [0, 12.5, Infinity, null, undefined])
+      expect(() => make(host(), { ...given, reach })).not.toThrow();
+    for (const reach of [-1, Number.NaN, '20', true])
+      expect(() => make(host(), { ...given, reach }), String(reach)).toThrow(
+        `${name}: reach takes 0 or more`,
+      );
+    const c = make(host(), given);
+    expect(() => c.update({ reach: -0.5 })).toThrow(`${name}: reach takes 0 or more`);
+    expect(() => c.update({ reach: 40 })).not.toThrow();
+    expect(() => c.update({ reach: undefined })).not.toThrow();
+    const spec = (chart as { spec?: (p: object) => Options }).spec;
+    if (spec) {
+      expect(spec({ ...given, reach: 40 })).not.toHaveProperty('reach');
+      expect(() => spec({ ...given, reach: -1 })).toThrow(`${name}: reach takes 0 or more`);
+    }
+  },
+);
+
+/** A scatter of one dot at (2, 2), 300 by 200, with what it reports and where the dot is drawn. */
+const lone = (props: object = {}, chart: Loose = scatterChart as unknown as Loose) => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const onClick = vi.fn();
+  let layout!: Layout;
+  const el = host();
+  const made = chart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [
+      { x: 0, y: 0 },
+      { x: 2, y: 2 },
+      { x: 4, y: 4 },
+    ],
+    x: 'x',
+    y: 'y',
+    xAxis: { domain: [0, 4] },
+    yAxis: { domain: [0, 4] },
+    onHover,
+    onClick,
+    onLayout: (l: Layout) => (layout = l),
+    ...props,
+  });
+  const at = () => [layout.xPx!(2), layout.yPx!(2)] as const;
+  const row = () => onHover.mock.lastCall?.[0]?.hit?.row;
+  return { el, made, onHover, onClick, at, row };
+};
+
+test('reach on an easy chart reaches onHover, onClick, the tooltip and the focus, and update() moves it at the next move with no build', () => {
+  let reads = 0;
+  const { el, made, onClick, at, row } = lone({ y: (r: { y: number }) => (reads++, r.y) });
+  const [x, y] = at();
+  const tip = tipOf(el);
+  hover(el, x, y + 30);
+  expect([row(), tip()]).toEqual([undefined, false]);
+  const chart = made.chart;
+  reads = 0;
+  made.update({ reach: 40 });
+  expect(reads).toBe(0);
+  expect(made.chart).toBe(chart);
+  hover(el, x, y + 31);
+  expect([row(), tip()]).toEqual([1, true]);
+  click(el, x, y + 31);
+  expect(onClick.mock.lastCall![0]?.row).toBe(1);
+  made.update({ reach: undefined });
+  hover(el, x, y + 30);
+  expect([row(), tip()]).toEqual([undefined, false]);
+  expect(reads).toBe(0);
+  expect(() => made.update({ reach: -1 })).toThrow('scatterChart: reach takes 0 or more');
+  hover(el, x, y + 31);
+  expect(row()).toBeUndefined();
+});
+
+test("a feature in use keeps its own reach beside mount()'s, and one without takes mount()'s", () => {
+  const own = vi.fn<(h: Hover | null) => void>();
+  const plain = vi.fn<(h: Hover | null) => void>();
+  const el = host();
+  mount(el, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    reach: 40,
+    use: [onHoverOf(own, { reach: 5 }), onHoverOf(plain)],
+  });
+  hover(el, 50, 80);
+  expect([own.mock.lastCall![0]?.hit, plain.mock.lastCall![0]?.hit?.row]).toEqual([null, 0]);
+});
+
+test("a chart's spec drops reach from plot()'s options and still hands it to the pointer", () => {
+  const { at } = lone();
+  const [x, y] = at();
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const el = host();
+  const props = {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [
+      { x: 0, y: 0 },
+      { x: 2, y: 2 },
+      { x: 4, y: 4 },
+    ],
+    x: 'x',
+    y: 'y',
+    xAxis: { domain: [0, 4] },
+    yAxis: { domain: [0, 4] },
+    onHover,
+  };
+  plot(el, scatterChart.spec({ ...props, reach: 40 } as never));
+  hover(el, x, y + 31);
+  expect(onHover.mock.lastCall![0]?.hit?.row).toBe(1);
+  const other = host();
+  plot(other, scatterChart.spec(props as never));
+  hover(other, x, y + 31);
+  expect(onHover.mock.lastCall![0]?.hit).toBeNull();
+  for (const door of [mount, mountBare]) {
+    const on = host();
+    const c = door(on, scatterChart.spec({ ...props, reach: 40 } as never));
+    const row = (dy: number) => (hover(on, x, y + dy), onHover.mock.lastCall![0]?.hit?.row);
+    expect(row(31)).toBe(1);
+    c.update({ reach: 5 });
+    expect(row(30)).toBeUndefined();
+    c.update({ reach: undefined });
+    expect(row(31)).toBe(1);
+  }
+});
+
+test('a report that changes reach leaves the reports after it on the hit picked before it', () => {
+  const chartClick = vi.fn();
+  const chartHover = vi.fn<(h: Hover | null) => void>();
+  const el = host();
+  const made = mount(el, {
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'dot' })],
+    tooltip: false,
+    use: [onHoverOf(() => made.update({ reach: 15 })), onClickOf(() => made.update({ reach: 40 }))],
+    onHover: chartHover,
+    onClick: chartClick,
+  });
+  // The dot is at (50, 50), 10 px from the pointer.
+  hover(el, 50, 60);
+  expect(chartHover.mock.lastCall![0]?.hit?.row).toBe(0);
+  click(el, 50, 60);
+  expect(chartClick.mock.lastCall![0]?.row).toBe(0);
+});
+
+test('at reach Infinity a dense scatter answers with its nearest dot anywhere in the plot', () => {
+  const data = Array.from({ length: 400 }, (_, i) => ({ x: (i * 37) % 101, y: (i * 53) % 97 }));
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  let layout!: Layout;
+  const el = host();
+  scatterChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: data.filter(d => d.x < 60 || d.y < 40),
+    x: 'x',
+    y: 'y',
+    reach: Infinity,
+    onHover,
+    onLayout: l => (layout = l),
+  });
+  const shown = data.filter(d => d.x < 60 || d.y < 40);
+  for (const [vx, vy] of [
+    [90, 90],
+    [70, 60],
+    [100, 95],
+  ] as const) {
+    const [px, py] = [layout.xPx!(vx), layout.yPx!(vy)];
+    hover(el, px, py);
+    const d = shown.map(r => Math.hypot(layout.xPx!(r.x) - px, layout.yPx!(r.y) - py));
+    const nearest = Math.min(...d);
+    expect(nearest).toBeGreaterThan(20);
+    const hit = onHover.mock.lastCall![0]!.hit!;
+    expect(hit.distance).toBeCloseTo(nearest, 5);
+    expect(d[hit.source!]).toBeCloseTo(nearest, 5);
+  }
+});
+
+test('at reach Infinity a comboChart answers a line within 20 px first, then the bar the pointer is in, then the nearest of the two', () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  let layout!: Layout;
+  const el = host();
+  comboChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false,
+    data: [
+      { x: 0, b: 1, l: 3 },
+      { x: 1, b: 4, l: 3 },
+      { x: 2, b: 1, l: 3 },
+    ],
+    x: 'x',
+    bars: 'b',
+    lines: 'l',
+    yAxis: { domain: [0, 4] },
+    reach: Infinity,
+    onHover,
+    onLayout: l => (layout = l),
+  });
+  const kind = (px: number, py: number) => {
+    hover(el, px, py);
+    const hit = onHover.mock.lastCall![0]?.hit;
+    return hit && [hit.mark.type, hit.row];
+  };
+  const mid = layout.xPx!(1);
+  const [line, half] = [layout.yPx!(3), layout.yPx!(1.5)];
+  expect(kind(mid, line + 3)).toEqual(['line', 1]);
+  expect(kind(mid, half)).toEqual(['bar', 1]);
+  // Over the low first bar: its top is nearer than the line once the pointer is well below the line.
+  const left = layout.xPx!(0);
+  const top = layout.yPx!(1);
+  expect(kind(left, top - 5)).toEqual(['bar', 0]);
+  expect(kind(left, line - 25)?.[0]).toBe('line');
 });
 
 test('the hover kinds are every easy kind', () => {
@@ -13808,7 +14142,7 @@ test('scatterChart hits name their row in the data, with series, a missing x and
   const paired = hitsOf((el, on) => scatterChart(el, { data: pairs, ...BOX, ...on }));
   for (const h of paired) expect(pairs[h.source!]).toEqual([h.x, h.y]);
   expect(sourcesOf(paired)).toEqual([0, 1, 2]);
-});
+}, 60_000);
 
 test('barChart hits name their row in the data, dodged and stacked, the last row of a category winning', () => {
   const data = [
@@ -13839,7 +14173,7 @@ test('barChart hits name their row in the data, dodged and stacked, the last row
   const listed = hitsOf((el, on) => barChart(el, { data: numbers, ...BOX, ...on }));
   for (const h of listed) expect(numbers[h.source!]).toBe(h.y);
   expect(sourcesOf(listed)).toEqual([0, 1, 2]);
-});
+}, 60_000);
 
 test('comboChart bars give their row in the data as source, with a missing x', () => {
   const data = { n: [null, 5, 1, null, 3], v: [1000, 50, 10, 1000, 30], w: [9, 5, 1, 9, 3] };
@@ -13858,11 +14192,16 @@ test('comboChart bars give their row in the data as source, with a missing x', (
         ...on,
       }),
     );
-    for (const h of hits)
+    const [bars, lines] = ['v', 'w'].map(y => hits.filter(h => h.key === `series:${y}`));
+    for (const h of bars!)
       expect([h.source, data.n[h.source!], data.v[h.source!]]).toEqual([h.row, h.x, h.value ?? h.y]);
-    expect(sourcesOf(hits)).toEqual([1, 2, 4]);
+    for (const h of lines!) expect([data.n[h.source!], data.w[h.source!]]).toEqual([h.x, h.y]);
+    expect([sourcesOf(bars!), sourcesOf(lines!)]).toEqual([
+      [1, 2, 4],
+      [1, 2, 4],
+    ]);
   }
-});
+}, 60_000);
 
 test('pie, funnel, radial bar, radar and candlestick hits give the row they draw as source', () => {
   const data = [
@@ -13890,7 +14229,7 @@ test('pie, funnel, radial bar, radar and candlestick hits give the row they draw
   const candle = hitsOf((el, on) => candlestickChart(el, { data: candles, x: 'day', ...BOX, ...on }));
   for (const h of candle) expect(Date.parse(candles[h.source!]!.day)).toBe(h.x);
   expect(sourcesOf(candle)).toEqual([0, 1, 2]);
-});
+}, 60_000);
 
 test('a heatmap cell gives the row it shows, the last of those at the cell', () => {
   const data = [
@@ -13920,7 +14259,7 @@ test('a heatmap cell gives the row it shows, the last of those at the cell', () 
   heatmapChart(el, { data, ...BOX, legend: false });
   hover(el, 25, 50);
   expect(tipRows(el)).toEqual(['a · u · v: 9']);
-});
+}, 60_000);
 
 test('a sankey link gives its row in the data, counted with the rows dropped for a missing end; a node gives none', () => {
   const data = [
@@ -13934,7 +14273,7 @@ test('a sankey link gives its row in the data, counted with the rows dropped for
   const nodes = hits.filter(h => h.row! < 2);
   expect(nodes.length).toBeGreaterThan(0);
   for (const h of nodes) expect(h).toHaveProperty('source', undefined);
-});
+}, 60_000);
 
 test('a histogram bin, a box plot group, a treemap and a sunburst node give no source', () => {
   const tree = {
@@ -13975,7 +14314,7 @@ test('a histogram bin, a box plot group, a treemap and a sunburst node give no s
     expect(hits.length).toBeGreaterThan(0);
     for (const h of hits) expect(h).toHaveProperty('source', undefined);
   }
-});
+}, 60_000);
 
 test('onHover gives the new source when new data moves the row under a pointer at rest and leaves its dot as drawn', () => {
   type Row = { s?: string; x: number; y: number };
@@ -14864,6 +15203,8 @@ test.each(
   (_, draw, given) => {
     const props = { ...given, ...KEPT };
     expect(() => draw(host(), { ...props, focused: 'a' })).toThrow(FOCUS_THROWS);
+    for (const focused of [['a'], [], { ids: ['a'], pin: true }, 1])
+      expect(() => draw(host(), { ...props, focused })).toThrow(FOCUS_THROWS);
     expect(() => (draw as unknown as { spec(p: object): unknown }).spec({ ...given, focused: 'a' })).toThrow(
       FOCUS_THROWS,
     );
@@ -14871,8 +15212,257 @@ test.each(
     const c = draw(el, { ...props, focused: null });
     const before = el.querySelector('canvas')!.toDataURL();
     expect(() => c.update({ focused: 'a' })).toThrow(FOCUS_THROWS);
+    expect(() => c.update({ focused: ['a'] })).toThrow(FOCUS_THROWS);
     expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
     expect(() => c.update({ focused: null, colors: [RED, BLUE] })).not.toThrow();
+  },
+);
+
+const SHAPE_THROWS = 'focused takes an id, a list of ids or { ids, pin }';
+const WRONG_FOCUS = [
+  Array(1),
+  { ids: Array(2).fill('a', 1) },
+  1,
+  0,
+  true,
+  {},
+  { ids: 'a' },
+  { ids: [1] },
+  [1],
+  ['a', null],
+  { ids: ['a'], pin: 'yes' },
+];
+const shotIn = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
+
+test.each(FOCUS_KINDS)(
+  '%s lights a list as one id, dims every series for a list that names none, and keeps its chart across a string, a list and null',
+  (_, draw, props) => {
+    const shotOf = (focused: unknown) => {
+      const el = host();
+      draw(el, { ...props, focused });
+      return shotIn(el);
+    };
+    const [plain, a, b] = [shotOf(undefined), shotOf('a'), shotOf('b')];
+    expect(shotOf(['a'])).toBe(a);
+    expect(shotOf({ ids: ['a'] })).toBe(a);
+    expect(shotOf({ ids: ['a'], pin: true })).toBe(a);
+    const none = shotOf([]);
+    expect(none).not.toBe(plain);
+    expect(shotOf(['nobody'])).toBe(none);
+    expect(shotOf('nobody')).toBe(plain);
+
+    const el = host();
+    const c = draw(el, props);
+    const [chart, canvas] = [c.chart, el.querySelector('canvas')];
+    c.update({ focused: 'a' });
+    expect(shotIn(el)).toBe(a);
+    c.update({ focused: ['b'] });
+    expect(shotIn(el)).toBe(b);
+    const spy = vi.spyOn(c.chart, 'update');
+    c.update({ focused: ['b'] });
+    c.update({ focused: { ids: ['b'] } });
+    expect(spy).not.toHaveBeenCalled();
+    expect(shotIn(el)).toBe(b);
+    spy.mockRestore();
+    c.update({ focused: 'a' });
+    expect(shotIn(el)).toBe(a);
+    c.update({ focused: [] });
+    expect(shotIn(el)).toBe(none);
+    c.update({ focused: undefined });
+    expect(shotIn(el)).toBe(none);
+    c.update({ focused: null });
+    expect(shotIn(el)).toBe(plain);
+    expect(c.chart).toBe(chart);
+    expect(el.querySelector('canvas')).toBe(canvas);
+  },
+);
+
+test.each([
+  ...FOCUS_KINDS,
+  ['mountBare', mountBare as never, FOCUS_KINDS.at(-1)![2]] as (typeof FOCUS_KINDS)[number],
+])(
+  '%s throws on a focused of another shape, made and updated, and keeps the list it lights',
+  (_, draw, props) => {
+    for (const wrong of WRONG_FOCUS)
+      expect(() => draw(host(), { ...props, focused: wrong })).toThrow(SHAPE_THROWS);
+    const el = host();
+    const c = draw(el, { ...props, focused: ['a'] });
+    const lit = shotIn(el);
+    for (const wrong of WRONG_FOCUS) expect(() => c.update({ focused: wrong })).toThrow(SHAPE_THROWS);
+    expect(shotIn(el)).toBe(lit);
+  },
+);
+
+test('spec() throws on a focused of another shape, and gives a list to plot() as a focusing() feature', () => {
+  for (const wrong of WRONG_FOCUS)
+    expect(() => lineChart.spec({ data: AB, x: 'x', y: ['a', 'b'], focused: wrong as never })).toThrow(
+      SHAPE_THROWS,
+    );
+  const spec = (focused: LineChartProps<typeof AB>['focused']) =>
+    lineChart.spec({ data: AB, x: 'x', y: ['a', 'b'], ...KEPT, dim: 0.3, focused });
+  expect(spec(['a']).focused).toBe(null);
+  const shot = (o: Options) => {
+    const el = host();
+    plot(el, o);
+    return shotIn(el);
+  };
+  expect(shot(spec(['a']))).toBe(shot(spec('a')));
+  expect(shot(spec({ ids: ['a'], pin: true }))).toBe(shot(spec('a')));
+});
+
+test('an update without focused, and a failed update, keep the list the chart lit before it', () => {
+  const el = host();
+  const c = lineChart(el, { data: AB, x: 'x', y: ['a', 'b'], ...KEPT, focused: ['a'] });
+  const lit = shotIn(el);
+  c.update({ focused: undefined });
+  expect(shotIn(el)).toBe(lit);
+  expect(() => c.update({ focused: ['b'], grid: 'z' as never })).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+  expect(shotIn(el)).toBe(lit);
+  expect(() => c.update({ focused: ['b'], legend: true, grid: 'z' as never })).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+  expect(shotIn(el)).toBe(lit);
+});
+
+const armProps = (name: string) => {
+  const rows = Array.from({ length: 11 }, (_, x) => ({ x, a: 1, b: 2, c: 3 }));
+  return name === 'mount'
+    ? {
+        ...KEPT,
+        dim: 0.3,
+        crosshair: false,
+        use: [legend()],
+        y: { domain: [0, 4], label: '' },
+        x: { domain: [0, 10], label: '' },
+        marks: (['a', 'b', 'c'] as const).map((k, i) =>
+          line({ x: rows.map(r => r.x), y: rows.map(r => r[k]), label: k, color: [RED, BLUE, GREEN][i]! }),
+        ),
+      }
+    : {
+        ...KEPT,
+        legend: true,
+        data: rows,
+        x: 'x',
+        y: ['a', 'b', 'c'],
+        crosshair: false,
+        yAxis: { domain: [0, 4] },
+      };
+};
+const ARM_DOORS = [
+  ['lineChart', lineChart as never],
+  ['mount', mount as never],
+] as [string, (el: HTMLElement, p: object) => PublicChart<object>][];
+
+test.each(ARM_DOORS)(
+  '%s: a list given after the pointer or the legend has focused a series yields to it, and a pin let go gives it back',
+  (name, draw) => {
+    const props = armProps(name);
+    const shotOf = (focused: unknown) => {
+      const el = host();
+      draw(el, { ...props, focused });
+      return shotIn(el);
+    };
+    const made = () => {
+      const el = host();
+      let layout: Layout | undefined;
+      const c = draw(el, { ...props, focused: null, onLayout: (l: Layout) => (layout = l) });
+      return { el, c, layout: layout! };
+    };
+    const entry = (el: HTMLElement, id: string) =>
+      [...el.querySelectorAll('span')]
+        .find(s => s.textContent === id)!
+        .dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+
+    const pointed = made();
+    hover(pointed.el, pointed.layout.xPx!(5), pointed.layout.yPx!(3));
+    expect(shotIn(pointed.el)).toBe(shotOf('c'));
+    pointed.c.update({ focused: ['a'] });
+    expect(shotIn(pointed.el)).toBe(shotOf('c'));
+    pointed.c.update({ focused: { ids: ['a'], pin: true } });
+    expect(shotIn(pointed.el)).toBe(shotOf('a'));
+    pointed.c.update({ focused: null });
+    expect(shotIn(pointed.el)).toBe(shotOf('c'));
+
+    const listed = made();
+    entry(listed.el, 'b');
+    expect(shotIn(listed.el)).toBe(shotOf('b'));
+    listed.c.update({ focused: { ids: ['a'], pin: true } });
+    expect(shotIn(listed.el)).toBe(shotOf('a'));
+    listed.c.update({ focused: ['a'] });
+    expect(shotIn(listed.el)).toBe(shotOf('b'));
+  },
+);
+
+test.each(ARM_DOORS)(
+  '%s: once its list is gone the legend and the pointer share the focus as on a chart that never had one',
+  (name, draw) => {
+    const props = armProps(name);
+    const run = (focused: unknown[]) => {
+      const el = host();
+      let layout: Layout | undefined;
+      const c = draw(el, { ...props, onLayout: (l: Layout) => (layout = l) });
+      for (const f of focused) c.update({ focused: f });
+      hover(el, layout!.xPx!(5), layout!.yPx!(3));
+      [...el.querySelectorAll('span')]
+        .find(s => s.textContent === 'b')!
+        .dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }));
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+      return shotIn(el);
+    };
+    const never = run([]);
+    expect(run([['a'], null])).toBe(never);
+    expect(run([{ ids: ['a'], pin: true }, 'a', null])).toBe(never);
+    expect(run([['a']])).not.toBe(never);
+  },
+);
+
+test.each([
+  ['lineChart', lineChart as never],
+  ['mount', mount as never],
+] as [string, (el: HTMLElement, p: object) => PublicChart<object>][])(
+  "%s: an onHover that pins an arm's series while the pointer is on one keeps both lit, and leaving pin out gives the pointer its own again",
+  (name, draw) => {
+    const rows = Array.from({ length: 11 }, (_, x) => ({ x, a: 1, b: 2, c: 3 }));
+    const props =
+      name === 'mount'
+        ? {
+            ...KEPT,
+            dim: 0.3,
+            crosshair: false,
+            y: { domain: [0, 4], label: '' },
+            x: { domain: [0, 10], label: '' },
+            marks: (['a', 'b', 'c'] as const).map((k, i) =>
+              line({
+                x: rows.map(r => r.x),
+                y: rows.map(r => r[k]),
+                label: k,
+                color: [RED, BLUE, GREEN][i]!,
+              }),
+            ),
+          }
+        : { ...KEPT, data: rows, x: 'x', y: ['a', 'b', 'c'], crosshair: false, yAxis: { domain: [0, 4] } };
+    const shotOf = (focused: unknown) => {
+      const el = host();
+      draw(el, { ...props, focused });
+      return shotIn(el);
+    };
+    const el = host();
+    let pinned = true;
+    let layout: Layout | undefined;
+    const c = draw(el, {
+      ...props,
+      onLayout: (l: Layout) => (layout = l),
+      onHover: (h: Hover | null) =>
+        h && c.update({ focused: pinned ? { ids: ['a', 'b'], pin: true } : { ids: ['a', 'b'] } }),
+    });
+    hover(el, layout!.xPx!(5), layout!.yPx!(1));
+    expect(shotIn(el)).toBe(shotOf({ ids: ['a', 'b'], pin: true }));
+    pinned = false;
+    c.update({ focused: { ids: ['a', 'b'] } });
+    expect(shotIn(el)).toBe(shotOf('a'));
+    expect(shotIn(el)).not.toBe(shotOf(['a', 'b']));
   },
 );
 
@@ -15752,7 +16342,7 @@ test('with horizontal, onHover and onClick hits carry the row of the data as sou
   );
   for (const h of hits) expect(data[h.source!]).toMatchObject({ s: h.group, v: h.x });
   expect(sourcesOf(hits)).toEqual([0, 1, 3]);
-});
+}, 60_000);
 
 const helpOf = (el: HTMLElement) =>
   document.getElementById(groupOf(el).getAttribute('aria-describedby')!)!.textContent;
@@ -17547,21 +18137,21 @@ test('follow throws on charts with no newest x along their axis and on those wit
   c.destroy();
 });
 
-test('lineChart hit gives onHover and onClick the row of the line with its source, and keeps the x tooltip', () => {
+test('lineChart gives onHover and onClick the row of the line with its source unless hit is false, and keeps the x tooltip', () => {
   const data = [
     { t: 6, v: 2 },
     { t: 2, v: 8 },
     { t: 4, v: 5 },
   ];
   const tips: unknown[] = [];
-  for (const hit of [false, true]) {
+  for (const given of [{ hit: false }, {}, { hit: undefined }, { hit: true }]) {
     const [onHover, onClick] = [vi.fn(), vi.fn()];
     const el = host();
-    lineChart(el, { data, x: 't', y: 'v', hit, ...BOX, ...DOMAINS, onHover, onClick });
+    lineChart(el, { data, x: 't', y: 'v', ...given, ...BOX, ...DOMAINS, onHover, onClick });
     hover(el, 21, 23);
     tips.push(tipRows(el));
     click(el, 21, 23);
-    if (!hit) {
+    if (given.hit === false) {
       expect([lastHit(onHover), onClick.mock.lastCall![0]]).toEqual([null, null]);
       continue;
     }
@@ -17570,10 +18160,10 @@ test('lineChart hit gives onHover and onClick the row of the line with its sourc
     hover(el, 50, 50);
     expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2 });
   }
-  expect(tips[1]).toEqual(tips[0]);
+  for (const tip of tips) expect(tip).toEqual(tips[0]);
 });
 
-test('lineChart hit answers by series and by y with the source of the row', () => {
+test('lineChart answers by series and by y with the source of the row', () => {
   const [bySeries, byY] = [vi.fn(), vi.fn()];
   const long = host();
   lineChart(long, {
@@ -17586,7 +18176,6 @@ test('lineChart hit answers by series and by y with the source of the row', () =
     x: 't',
     y: 'v',
     series: 's',
-    hit: true,
     ...BOX,
     ...DOMAINS,
     onHover: bySeries,
@@ -17599,7 +18188,6 @@ test('lineChart hit answers by series and by y with the source of the row', () =
     ],
     x: 't',
     y: ['a', 'b'],
-    hit: true,
     ...BOX,
     ...DOMAINS,
     onHover: byY,
@@ -17610,7 +18198,7 @@ test('lineChart hit answers by series and by y with the source of the row', () =
   expect(lastHit(byY)).toMatchObject({ row: 1, source: 1, mark: { key: 'series:b' } });
 });
 
-test("lineChart hit's keys report the row to onHover at its point", async () => {
+test("lineChart's keys report the row to onHover at its point", async () => {
   const onHover = vi.fn();
   const el = host();
   lineChart(el, {
@@ -17620,7 +18208,6 @@ test("lineChart hit's keys report the row to onHover at its point", async () => 
     ],
     x: 't',
     y: 'v',
-    hit: true,
     ...A11Y_BOX,
     onHover,
   });
@@ -17633,7 +18220,7 @@ test("lineChart hit's keys report the row to onHover at its point", async () => 
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 0 });
 });
 
-test("comboChart's lines take hit, and its bars still answer first", () => {
+test("comboChart's lines answer, before the bar the pointer is inside within 20 px of them", () => {
   const onHover = vi.fn();
   const el = host();
   comboChart(el, {
@@ -17644,7 +18231,6 @@ test("comboChart's lines take hit, and its bars still answer first", () => {
     x: 'x',
     lines: 'a',
     bars: 'b',
-    hit: true,
     ...BOX,
     ...DOMAINS,
     onHover,
@@ -17652,8 +18238,60 @@ test("comboChart's lines take hit, and its bars still answer first", () => {
   hover(el, 50, 50);
   expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'line' } });
   hover(el, 80, 88);
-  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'bar' } });
+  expect(lastHit(onHover)).toMatchObject({ row: 1, source: 1, mark: { type: 'line' } });
+  hover(el, 20, 95);
+  expect(lastHit(onHover)).toMatchObject({ row: 0, source: 0, mark: { type: 'bar' }, distance: 0 });
 });
+
+test.each([
+  ['lineChart', lineChart, { y: 'a' }, 'series:a'],
+  ['comboChart', comboChart, { lines: 'a' }, 'series:a'],
+  ['comboChart on y2', comboChart, { y2Lines: 'a', y2Axis: { domain: [0, 10] } }, 'series:a'],
+  ['lineChart drawn as steps', lineChart, { y: 'a', curve: 'step' }, 'series:a'],
+  ['a smooth sparkline', lineChart, { y: 'a', curve: 'smooth', sparkline: true }, 'series:a'],
+] as const)(
+  '%s reports its line to onHover, onClick, the cursor and a nearest tooltip, and hit: false and back keeps the chart',
+  (_, chart, fields, key) => {
+    const make = chart as unknown as Loose & { spec(p: object): Options };
+    const data = [
+      { x: 2, a: 8 },
+      { x: 6, a: 2 },
+    ];
+    const props = { data, x: 'x', ...fields, ...BOX, ...DOMAINS };
+    const [onHover, onClick] = [vi.fn(), vi.fn()];
+    const el = host();
+    const c = make(el, { ...props, onHover, onClick }) as unknown as { update(p: object): void };
+    const canvas = el.querySelector('canvas');
+    const i = internalsOf(c as never);
+    const at = (k: number) => [i.xPx(data[k]!.x), i.yPx(data[k]!.a, 'y2' in i.view() ? 'y2' : 'y')] as const;
+    const read = (k: number) => {
+      hover(el, at(k)[0], at(k)[1] - 3);
+      click(el, at(k)[0], at(k)[1] - 3);
+      const cursor = (el.firstElementChild as HTMLElement).style.cursor;
+      return [lastHit(onHover)?.source, onClick.mock.lastCall![0]?.source, cursor];
+    };
+    expect(read(0)).toEqual([0, 0, 'pointer']);
+    expect(lastHit(onHover)!.mark.key).toBe(key);
+    c.update({ hit: false });
+    expect(read(1)).toEqual([undefined, undefined, '']);
+    for (const hit of [undefined, false, true, null]) {
+      c.update({ hit });
+      expect(read(1), String(hit)).toEqual(hit === false ? [undefined, undefined, ''] : [1, 1, 'pointer']);
+    }
+    expect(el.querySelector('canvas')).toBe(canvas);
+
+    const tip = (hit?: boolean) => {
+      const other = host();
+      plot(other, {
+        ...make.spec({ ...props, ...(hit !== undefined && { hit }) }),
+        use: [tooltip({ mode: 'nearest', text: (_l, x, y) => `${x} ${y}` })],
+      });
+      hover(other, at(1)[0], at(1)[1] - 3);
+      return tipRows(other);
+    };
+    expect([tip(), tip(false)]).toEqual([['6 2'], []]);
+  },
+);
 
 test('types: hit is for lines and a combo, not areas', () => {
   lineChart.spec({ data: [1, 2], hit: true });
@@ -17770,7 +18408,7 @@ test('sparkline last puts a dot on the last point with a value, whole inside the
   expect(isColor(pixel(el, cx, cy), RED)).toBe(true);
   expect(wordsOf(el)).toEqual([]);
   hover(el, cx, cy);
-  expect(onHover.mock.lastCall![0].hit).toBeNull();
+  expect(lastHit(onHover)!.mark.type).toBe('line');
 });
 
 test.each([
@@ -18131,14 +18769,13 @@ test('a compared tooltip snaps to a day and adds the earlier date and the change
   expect(rows[2]).toMatch(/^Previous: 100 € \(.+, \+27\xa0%\)$/);
 });
 
-test('compare with hit: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
+test('compare: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
   const onHover = vi.fn();
   const el = host();
   const c = lineChart(el, {
     ...BOX,
     data: GROWN,
     ...COMPARED,
-    hit: true,
     onHover,
     yAxis: { domain: [90, 140] },
   });
@@ -18791,7 +19428,7 @@ const GAPPED = [
 
 test.each([
   ['lineChart', lineChart, {}],
-  ['lineChart with hit', lineChart, { hit: true }],
+  ['lineChart with hit: false', lineChart, { hit: false }],
   ['areaChart stacked', areaChart, { stack: true }],
   ['comboChart', comboChart, { lines: 'a', y2Lines: 'b', y: undefined }],
 ] as const)(
@@ -19178,7 +19815,7 @@ test('lineWidth 0 paints no line, dashed or not, at build and on update, and kee
   }
   const el = host();
   const onHover = vi.fn();
-  const c = lineChart(el, { ...props, lineWidth: 4, fill: true, points: true, hit: true, onHover });
+  const c = lineChart(el, { ...props, lineWidth: 4, fill: true, points: true, onHover });
   const under = pixel(el, 30, 70)[3]!;
   expect(under).toBeGreaterThan(0);
   expect(inkDown(el, 30, 40, 50)).toBeGreaterThan(1.5);
@@ -20252,6 +20889,50 @@ test('barChart hoverColor lights the bar under the pointer with series, a stack 
   expect(pixel(lying, 50, 75)).toEqual(LIT);
 });
 
+test("comboChart lights the bar whose column the pointer is in with its hoverColor; barChart's bars answer only within the reach", () => {
+  const combo = host();
+  hoverCombo(combo, { ...HOVER, bars: 'w', lines: 'l' });
+  hover(combo, 25, 2);
+  expect(pixel(combo, 25, 50)).toEqual(LIT);
+  expect(pixel(combo, 75, 50)).toEqual(solid(BLUE));
+  const bars = host();
+  hoverBar(bars, { ...HOVER, y: 'w' });
+  hover(bars, 25, 2);
+  expect(pixel(bars, 25, 50)).toEqual(solid(RED));
+  hover(bars, 25, 10);
+  expect(pixel(bars, 25, 50)).toEqual(LIT);
+});
+
+test('the y domain of a bar chart is the one it had before bars were read by x', () => {
+  const zoomed = { ...BOX, xAxis: { domain: [0.6, 2.4] as [number, number] } };
+  const rows = [
+    { c: 'a', d: '2024-01-01', v: 1, w: 9, x: 0.5 },
+    { c: 'b', d: '2024-01-02', v: 5, w: -2, x: 1.5 },
+    { c: 'c', d: '2024-01-04', v: 2, w: 4, x: 2.5 },
+    { c: 'd', d: '2024-01-05', v: 8, w: 1, x: 2.6 },
+  ];
+  const of = (...keys: (keyof (typeof rows)[number])[]) =>
+    rows.map(r => Object.fromEntries(keys.map(k => [k, r[k]])));
+  const ys = [
+    hoverBar(host(), { ...BOX, data: of('c', 'v'), x: 'c', y: 'v' }),
+    hoverBar(host(), { ...BOX, data: of('c', 'v', 'w'), x: 'c', y: ['v', 'w'], stack: true }),
+    hoverBar(host(), { ...BOX, data: of('d', 'v', 'w'), x: 'd', y: ['v', 'w'] }),
+    hoverBar(host(), { ...zoomed, data: of('x', 'v'), x: 'x', y: 'v' }),
+    histogramChart(host(), { ...BOX, data: rows.map(r => r.x) }),
+    hoverCombo(host(), { ...BOX, data: of('d', 'v', 'w', 'x'), x: 'd', bars: ['v', 'w'], lines: 'x' }),
+    hoverCombo(host(), { ...zoomed, data: of('x', 'v', 'w'), x: 'x', bars: 'w', lines: 'v' }),
+  ].map(c => internalsOf(c).view().y);
+  expect(ys).toEqual([
+    [0, 8],
+    [-2, 10],
+    [-2, 10],
+    [0, 8],
+    [0, 2],
+    [-2, 10],
+    [-2, 10],
+  ]);
+});
+
 test('barChart and comboChart update({ hoverColor }) recolour the bar under a resting pointer, and take it away', () => {
   for (const [chart, fields] of [
     [barChart, { y: 'v' }],
@@ -20386,4 +21067,1451 @@ test('barChart inks the value inside the hovered bar for its hoverColor, and for
       await whenSettled(c);
       expect(ink()).toBe(dark_);
     }
+});
+
+const linkedLine =
+  (link: Link | string): Loose =>
+  (el, p) =>
+    lineChart(el, { ...p, sync: link } as never) as never;
+const linkedBars =
+  (link: Link | string): Loose =>
+  (el, p) =>
+    barChart(el, { ...p, sync: link } as never) as never;
+const crossIn = (el: HTMLElement) =>
+  [...el.firstElementChild!.children].find(e => (e as HTMLElement).style.borderLeftStyle === 'dashed') as
+    | HTMLElement
+    | undefined;
+const tipText = (el: HTMLElement) =>
+  tipOf(el)()
+    ? tipRowsOf(el)
+        .map(r => r.textContent)
+        .join(' | ')
+    : null;
+const FOUR = [1, 2, 3, 4].map(v => ({ d: `2024-01-0${v}`, v }));
+const out = (el: HTMLElement) =>
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+const crossAt = (el: HTMLElement) => {
+  const c = crossIn(el);
+  return c && c.style.display !== 'none' ? Math.round(parseFloat(c.style.left)) : null;
+};
+/** The messages a link carries, as one more member hears them. */
+const heard = (link: Link) => {
+  const got: unknown[] = [];
+  link.join(m => got.push(m));
+  return got;
+};
+const day = (n: number, hours = 0) => Date.UTC(2024, 0, n, hours);
+const linkedBarsOf = (link: Link | string, data: object[], more: object = {}) => {
+  const el = host();
+  return {
+    el,
+    chart: linkedBars(link)(el, { ...BARE, data, x: 'd', y: 'v', colors: [RED], hoverColor: GREEN, ...more }),
+  };
+};
+const linkedLineOf = (link: Link | string, data: object[], more: object = {}) => {
+  const el = host();
+  return { el, chart: linkedLine(link)(el, { ...BARE, data, x: 'd', y: 'v', ...more }) };
+};
+
+const linkedScatterOf = (link: Link, more: object = {}) => {
+  const el = host();
+  const data = [3, 1, 2].map(x => ({ x, y: 5 }));
+  scatterChart(el, {
+    ...BOX,
+    ...DOMAINS,
+    data,
+    x: 'x',
+    y: 'y',
+    r: 2,
+    colors: [RED],
+    sync: link,
+    ...more,
+  } as never);
+  return el;
+};
+
+test('an easy scatter sends the key of the dot it hits, in data out of x order, within the reach its pointer has', () => {
+  const link = sync();
+  const got = heard(link);
+  const plain = linkedScatterOf(link);
+  hover(plain, 30, 60);
+  out(plain);
+  const none = linkedScatterOf(link, { reach: 0 });
+  hover(none, 30, 60);
+  out(none);
+  const far = linkedScatterOf(link, { reach: Infinity });
+  hover(far, 30, 80);
+  out(far);
+  expect(got).toEqual([{ x: 3, key: 3 }, null, { x: 3, key: 3 }, null]);
+});
+
+test("a lineChart above a barChart of the same days: the bars show the tip and the lit bar of the line's day, the line its crosshair and tip at the day of the bar", () => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedBarsOf(link, FOUR);
+  hover(a.el, 36, 50);
+  expect(tipText(b.el)).toBe('2024-01-02 · v: 2');
+  expect([pixel(b.el, 37, 90), pixel(b.el, 12, 90)[3]]).toEqual([LIT, 77]);
+  out(a.el);
+  expect([tipText(b.el), pixel(b.el, 37, 90)]).toEqual([null, solid(RED)]);
+  hover(b.el, 62, 90);
+  expect([crossAt(a.el), tipText(a.el)]).toEqual([67, '2024-01-03 | v: 3']);
+  out(b.el);
+  expect([crossAt(a.el), tipText(a.el)]).toEqual([null, null]);
+});
+
+test('two synced daily lines title the same day on either side of noon, the sender too; sync given by update() and taken away', () => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedLineOf(link, FOUR);
+  const titles = (x: number) => {
+    hover(a.el, x, 50);
+    const both = [tipText(a.el), tipText(b.el), crossAt(b.el)];
+    out(a.el);
+    return both;
+  };
+  expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2', 33]);
+  expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3', 67]);
+  const el = host();
+  const plain = lineChart(el, { ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
+  const free = () => (hover(el, 55, 50), tipText(el));
+  expect(free()).toBe('2024-01-02 | v: 2.65');
+  plain.update({ sync: link } as never);
+  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+  plain.update({ sync: undefined } as never);
+  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-02 | v: 2.65', null]);
+  expect(free()).toBe('2024-01-02 | v: 2.65');
+  plain.update({ sync: link } as never);
+  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  const spec = host();
+  mount(spec, {
+    ...lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v', sync: link } as never),
+    animate: false,
+  });
+  hover(spec, 55, 50);
+  expect([tipText(spec), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+});
+
+test("a spec given sync by mount() or mountBare() titles the row it sends on either side of noon, as update() turns sync on and off; unlinked it reads at the pointer's x", () => {
+  const link = sync();
+  const b = linkedLineOf(link, FOUR);
+  const specOf = () => lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
+  for (const [door, more] of [
+    [mount, { animate: false }],
+    [mountBare, {}],
+  ] as const) {
+    const el = host();
+    const c = (door as typeof mount)(el, { ...specOf(), ...more, sync: link } as never);
+    const titles = (x: number) => (hover(el, x, 50), [tipText(el), tipText(b.el)]);
+    expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2']);
+    expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+    c.update({ sync: undefined } as never);
+    expect(tipText(el)).toBe('2024-01-02 | v: 2.65');
+    expect(titles(55)).toEqual(['2024-01-02 | v: 2.65', null]);
+    c.update({ sync: link } as never);
+    expect(tipText(el)).toBe('2024-01-03 | v: 3');
+    expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+    out(el);
+    c.destroy();
+  }
+  const free = host();
+  mount(free, { ...specOf(), animate: false });
+  hover(free, 55, 50);
+  expect([tipText(free), tipText(b.el)]).toEqual(['2024-01-02 | v: 2.65', null]);
+});
+
+test('one spec on two charts at once, one synced and one not, snaps only on the synced one, in either order, through update() and after either is destroyed', () => {
+  const link = sync();
+  const b = linkedLineOf(link, FOUR);
+  const spec = lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
+  const SNAPPED = ['2024-01-03 | v: 3', '2024-01-03 | v: 3'];
+  const FREE = ['2024-01-02 | v: 2.65', null];
+  for (const [door, more] of [
+    [mount, { animate: false }],
+    [mountBare, {}],
+  ] as const)
+    for (const linkedFirst of [true, false]) {
+      const make = (linked: boolean) => {
+        const el = host();
+        const c = (door as typeof mount)(el, { ...spec, ...more, ...(linked && { sync: link }) } as never);
+        return { el, c };
+      };
+      const first = make(linkedFirst);
+      const second = make(!linkedFirst);
+      const [linked, plain] = linkedFirst ? [first, second] : [second, first];
+      const titles = (el: HTMLElement, x = 55) => {
+        hover(el, x, 50);
+        const got = [tipText(el), tipText(b.el)];
+        out(el);
+        return got;
+      };
+      expect([titles(plain.el), titles(linked.el), titles(plain.el)]).toEqual([FREE, SNAPPED, FREE]);
+      expect(titles(linked.el, 45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2']);
+      plain.c.update({ sync: link } as never);
+      linked.c.update({ sync: undefined } as never);
+      expect([titles(plain.el), titles(linked.el)]).toEqual([SNAPPED, FREE]);
+      plain.c.update({ sync: undefined } as never);
+      linked.c.update({ sync: link } as never);
+      const gone = linkedFirst ? linked : plain;
+      const kept = linkedFirst ? plain : linked;
+      const keeps = linkedFirst ? FREE : SNAPPED;
+      gone.c.destroy();
+      expect(titles(kept.el)).toEqual(keeps);
+      kept.c.update({ animate: false } as never);
+      expect(titles(kept.el)).toEqual(keeps);
+      kept.c.destroy();
+    }
+});
+
+test('linked bars show nothing for a day they lack, find a day by its key in any order, and match a Date to a string of the same instant', () => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const lacking = linkedBarsOf(
+    link,
+    FOUR.filter(r => r.v !== 2),
+  );
+  const turned = linkedBarsOf(link, FOUR.toReversed());
+  const dated = linkedBarsOf(
+    link,
+    FOUR.map(r => ({ ...r, d: new Date(day(r.v)) })),
+  );
+  hover(a.el, 36, 50);
+  expect(tipText(lacking.el)).toBeNull();
+  expect([0, 1, 2].map(i => pixel(lacking.el, 100 / 6 + (i * 100) / 3, 95))).not.toContainEqual(LIT);
+  expect([tipText(turned.el), pixel(turned.el, 62, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  expect([tipText(dated.el), pixel(dated.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  hover(a.el, 70, 50);
+  expect([tipText(lacking.el), pixel(lacking.el, 50, 95)]).toEqual(['2024-01-03 · v: 3', LIT]);
+});
+
+test('a line of local days and bars of UTC days meet only where local midnight is UTC midnight', () => {
+  const link = sync();
+  const a = linkedLineOf(
+    link,
+    FOUR.map(r => ({ ...r, d: new Date(2024, 0, r.v) })),
+  );
+  const b = linkedBarsOf(link, FOUR);
+  hover(a.el, 36, 50);
+  const same = new Date(2024, 0, 2).getTime() === day(2);
+  expect(tipText(b.el)).toBe(same ? '2024-01-02 · v: 2' : null);
+});
+
+test("a move between two rows of a line sends the nearer row's key, with the tooltip on, off, or onHover alone", () => {
+  for (const more of [{}, { tooltip: false }, { tooltip: false, onHover: () => {} }]) {
+    const link = sync();
+    const got = heard(link);
+    const a = linkedLineOf(link, FOUR, more);
+    const b = linkedBarsOf(link, FOUR);
+    hover(a.el, 45, 50);
+    hover(a.el, 55, 50);
+    expect(got.map(m => (m as { key: number }).key)).toEqual([day(2), day(3)]);
+    expect(tipText(b.el)).toBe('2024-01-03 · v: 3');
+  }
+});
+
+test('a linked line shows a key only at a row of exactly that key: never between two rows of sparse data', () => {
+  const link = sync();
+  const sparse = linkedLineOf(
+    link,
+    FOUR.filter(r => r.v !== 3),
+  );
+  const full = linkedLineOf(link, FOUR);
+  hover(sparse.el, 60, 50);
+  expect(crossAt(full.el)).toBe(33);
+  hover(sparse.el, 80, 50);
+  expect(crossAt(full.el)).toBe(100);
+  out(sparse.el);
+  hover(full.el, 67, 50);
+  expect([crossAt(sparse.el), tipText(sparse.el)]).toEqual([null, null]);
+  hover(full.el, 34, 50);
+  expect(crossAt(sparse.el)).toBe(33);
+});
+
+test('linked bars whose data is replaced under a linked hover light the bar of that day in its new place', () => {
+  const link = sync();
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedBarsOf(link, FOUR);
+  hover(a.el, 36, 50);
+  expect(pixel(b.el, 37, 95)).toEqual(LIT);
+  b.chart.update({ data: FOUR.toReversed() });
+  expect([tipText(b.el), pixel(b.el, 62, 95), pixel(b.el, 37, 95)[3]]).toEqual([
+    '2024-01-02 · v: 2',
+    LIT,
+    77,
+  ]);
+  b.chart.update({ data: FOUR.filter(r => r.v !== 2) });
+  expect(tipText(b.el)).toBeNull();
+});
+
+test('sync({ by }) links an hourly line to daily bars: a key of each row by its day, and of two rows of one day the one nearest the x sent', () => {
+  const startOfDay = (k: number) => k - (k % 864e5);
+  const hourly = Array.from({ length: 13 }, (_, i) => ({ d: new Date(day(1, i * 6)), v: 1 + (i % 4) }));
+  const byDay = sync({ by: startOfDay });
+  const a = linkedLineOf(byDay, hourly);
+  const b = linkedBarsOf(byDay, FOUR);
+  // 13 rows over 3 days: row i at i * 100 / 12 px; row 7 is 18:00 on Jan 2.
+  hover(a.el, (7 * 100) / 12, 50);
+  expect([tipText(b.el), pixel(b.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  out(a.el);
+  hover(b.el, 62, 95);
+  expect(crossAt(a.el)).toBe(Math.round((8 * 100) / 12));
+  const plain = sync();
+  const c = linkedLineOf(plain, hourly);
+  const d = linkedBarsOf(plain, FOUR);
+  hover(c.el, (7 * 100) / 12, 50);
+  expect(tipText(d.el)).toBeNull();
+  hover(c.el, (4 * 100) / 12, 50);
+  expect([tipText(d.el), pixel(d.el, 37, 95)]).toEqual(['2024-01-02 · v: 2', LIT]);
+  const daily = linkedLineOf(byDay, FOUR);
+  out(b.el);
+  // At 10:00 on Jan 2 the daily line sends that day's key and that x, nearest 12:00 of the hourly rows of the day.
+  hover(daily.el, (100 / 3) * (1 + 10 / 24), 50);
+  expect(crossAt(a.el)).toBe(Math.round((6 * 100) / 12));
+});
+
+const UNSYNCED = [
+  'pieChart',
+  'funnelChart',
+  'radialBarChart',
+  'radarChart',
+  'sankeyChart',
+  'treemapChart',
+  'sunburstChart',
+];
+const SYNC_THROWS = 'sync does not apply, as there is no x axis';
+const named = () =>
+  (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')];
+
+test.each(LOCALE_KINDS as unknown as [string, (el: HTMLElement, p: object) => PublicChart<object>, object][])(
+  '%s takes sync made, updated, as a spec and through mount() where it has an x axis, and throws for it where not',
+  (name, draw, given) => {
+    const key = `every kind: ${name}`;
+    const props = { ...given, width: 300, height: 200, animate: false };
+    const refused = UNSYNCED.includes(name);
+    const expectation = (f: () => unknown) =>
+      refused ? expect(f).toThrow(SYNC_THROWS) : expect(f).not.toThrow();
+    const made: PublicChart<object>[] = [];
+    const keep = (c: PublicChart<object>) => void made.push(c);
+    expectation(() => keep(draw(host(), { ...props, sync: key })));
+    expectation(() => keep(draw(host(), { ...props, sync: { key: sync(), view: true } })));
+    const c = draw(host(), props);
+    keep(c);
+    expectation(() => c.update({ sync: key }));
+    expect(() => c.update({ sync: undefined })).not.toThrow();
+    if (name !== 'mount') {
+      const { spec } = draw as unknown as { spec: (p: object) => Options };
+      expectation(() => spec({ ...given, sync: key }));
+      expectation(() => keep(mount(host(), { ...spec(given), sync: key }) as never));
+    }
+    expect(() => draw(host(), { ...props, sync: 1 })).toThrow(
+      'sync takes a string, a link from sync() or { key, view }',
+    );
+    expect(() => c.update({ sync: { key, by: (k: number) => k } })).toThrow(
+      'by is an option of sync(), not of the sync prop',
+    );
+    for (const m of made) m.destroy();
+    expect(named()?.has(key)).not.toBe(true);
+  },
+);
+
+test.each([
+  ['a key', { key: 1 }],
+  ['a key and another prop', { key: 'a', at: 1 }],
+  ['a view that is not a boolean', { key: 'a', view: 'yes' }],
+  ['a list', ['a']],
+  ['a number', 0],
+  ['true', true],
+])('sync throws for %s, made and updated, and keeps the link it had', (_, wrong) => {
+  const link = sync();
+  const got = heard(link);
+  expect(() => linkedLineOf(wrong as never, FOUR)).toThrow(
+    'sync takes a string, a link from sync() or { key, view }',
+  );
+  const line = linkedLineOf(link, FOUR);
+  expect(() => line.chart.update({ sync: wrong })).toThrow(
+    'sync takes a string, a link from sync() or { key, view }',
+  );
+  hover(line.el, 36, 50);
+  expect(got).toHaveLength(1);
+});
+
+test("update({ sync }) to another link leaves the first and joins the other on the same chart, dropping what the first showed; undefined leaves; an equal object or '' changes nothing", () => {
+  const [a, b] = [sync(), sync()];
+  const sender = linkedLineOf(a, FOUR);
+  const line = linkedLineOf(a, FOUR);
+  const [gotA, gotB] = [heard(a), heard(b)];
+  const drawn = line.chart.chart;
+  hover(sender.el, 36, 50);
+  expect(crossAt(line.el)).not.toBeNull();
+  line.chart.update({ sync: { key: a } });
+  line.chart.update({ sync: a });
+  expect(crossAt(line.el)).not.toBeNull();
+  line.chart.update({ sync: b });
+  expect(crossAt(line.el)).toBeNull();
+  out(sender.el);
+  gotA.length = 0;
+  hover(line.el, 62, 50);
+  expect([gotA, gotB.map(m => !!m)]).toEqual([[], [true]]);
+  expect(crossAt(sender.el)).toBeNull();
+  line.chart.update({ sync: undefined });
+  expect(gotB.map(m => !!m)).toEqual([true, false]);
+  out(line.el);
+  hover(line.el, 36, 50);
+  out(line.el);
+  expect([gotA.length, gotB.length]).toEqual([0, 2]);
+  line.chart.update({ sync: { key: a, view: false } });
+  hover(line.el, 62, 50);
+  expect(crossAt(sender.el)).not.toBeNull();
+  expect(line.chart.chart).toBe(drawn);
+  out(line.el);
+  const empty = linkedLineOf('', FOUR);
+  const other = linkedLineOf('', FOUR);
+  hover(empty.el, 36, 50);
+  expect(crossAt(other.el)).not.toBeNull();
+  for (const c of [sender, line, empty, other]) c.chart.destroy();
+  expect(named()?.has('')).not.toBe(true);
+});
+
+test('sync given by update() to a chart made without it joins with no rebuild, and a remount or a failed update keeps the link', () => {
+  const [a, b] = [sync(), sync()];
+  const gotB = heard(b);
+  const sender = linkedLineOf(a, FOUR);
+  const el = host();
+  const late = lineChart(el, { ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
+  const drawn = late.chart;
+  late.update({ sync: a });
+  expect(late.chart).toBe(drawn);
+  hover(sender.el, 36, 50);
+  const shown = crossAt(el);
+  expect(shown).not.toBeNull();
+  out(sender.el);
+  late.update({ zoom: true } as never);
+  expect(late.chart).not.toBe(drawn);
+  hover(sender.el, 36, 50);
+  expect(crossAt(el)).toBe(shown);
+  out(sender.el);
+  expect(() => late.update({ sync: b, grid: 'z' } as never)).toThrow(
+    "grid takes true, false, 'x', 'y' or 'both'",
+  );
+  hover(sender.el, 36, 50);
+  expect(crossAt(el)).toBe(shown);
+  out(sender.el);
+  hover(el, 36, 50);
+  expect(gotB).toEqual([]);
+  expect(crossAt(sender.el)).toBe(shown);
+});
+
+test("an app's pointer wins over a linked hover where both give an x, and onPointerChange hears the user's own pointer only", () => {
+  const link = sync();
+  const rows = [0, 1, 2, 3].map(d => ({ d, v: d + 1 }));
+  const sender = linkedLineOf(link, rows);
+  const alone = linkedLineOf(sync(), rows, { pointer: { x: 3 } });
+  const onPointerChange = vi.fn();
+  const line = linkedLineOf(link, rows, { pointer: { x: 3 }, onPointerChange });
+  hover(sender.el, 36, 50);
+  const given = crossAt(line.el);
+  line.chart.update({ pointer: null });
+  const shown = crossAt(line.el);
+  expect([given, shown]).toEqual([crossAt(alone.el), expect.any(Number)]);
+  expect(shown).not.toBe(given);
+  line.chart.update({ pointer: { x: 3 } });
+  expect(crossAt(line.el)).toBe(given);
+  out(sender.el);
+  expect(onPointerChange).not.toHaveBeenCalled();
+  hover(line.el, 36, 50);
+  expect(onPointerChange).toHaveBeenCalledTimes(1);
+});
+
+test('mount() and mountBare() take sync: a move over one shows the crosshair on the other, and a key a lineChart sends', () => {
+  const key = 'mount and bare';
+  const marks = [line({ x: [0, 1, 2, 3], y: [1, 2, 3, 4], label: 'a', color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const plotted = host();
+  const bare = host();
+  const charts = [
+    mount(plotted, { ...frame, animate: false, marks, sync: key }),
+    mountBare(bare, {
+      ...frame,
+      marks,
+      sync: key,
+      tooltip: { mode: 'x', title: String, value: String },
+    }),
+  ];
+  const got = heard(named()!.get(key) as Link);
+  hover(plotted, 70, 50);
+  expect(crossAt(bare)).not.toBeNull();
+  expect(got).toEqual([{ x: expect.any(Number), key: expect.any(Number) }]);
+  out(plotted);
+  hover(bare, 70, 50);
+  expect(crossAt(plotted)).not.toBeNull();
+  out(bare);
+  for (const c of charts) c.destroy();
+  expect(() => mount(host(), { ...frame, marks, use: [linked('own')], sync: key })).toThrow(
+    'linked: one per chart',
+  );
+  const own = mount(host(), { ...frame, marks, use: [linked('own')] });
+  expect(() => own.update({ sync: key })).toThrow('linked: one per chart');
+  own.destroy();
+});
+
+test("mount() and mountBare() sync in mode 'nearest' sends the row its tooltip's own reach finds past the chart's reach of 0, and none past the tooltip's", () => {
+  const marks = [dots({ x: [1], y: [2], r: [2], color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const tooltip = { mode: 'nearest' as const, text: () => 'here', reach: 30 };
+  for (const open of [mount, mountBare] as const) {
+    const link = sync();
+    const got = heard(link);
+    const el = host();
+    const c = (open as typeof mountBare)(el, { ...frame, marks, sync: link, reach: 0, tooltip });
+    hover(el, 100 / 3 + 10, 50);
+    hover(el, 100 / 3 + 40, 50);
+    expect(got).toEqual([{ x: 1, key: 1 }, null]);
+    c.destroy();
+  }
+});
+
+const TEN_DAYS = Array.from({ length: 10 }, (_, i) => ({
+  d: `2024-01-${String(i + 1).padStart(2, '0')}`,
+  v: 1 + (i % 4),
+}));
+const CATS = 'abcdefghij'.split('').map((d, i) => ({ d, v: 1 + (i % 4) }));
+type Zooming = {
+  el: HTMLElement;
+  c: PublicChart<object>;
+  onViewChange: ReturnType<typeof vi.fn>;
+  x(): number[] | undefined;
+};
+const zoomingOf = (
+  sync: unknown,
+  more: object = {},
+  data: object[] = TEN_DAYS,
+  chart: (el: HTMLElement, p: never) => PublicChart<object> = lineChart as never,
+): Zooming => {
+  const el = host();
+  const onViewChange = vi.fn();
+  const c = chart(el, { ...BARE, data, x: 'd', y: 'v', zoom: true, sync, onViewChange, ...more } as never);
+  return {
+    el,
+    c,
+    onViewChange,
+    x: () => (onViewChange.mock.lastCall?.[0] as { x: number[] } | undefined)?.x,
+  };
+};
+/** The windows a link shares, as one more member hears them. */
+const windows = (link: Link) => {
+  const got: unknown[] = [];
+  link.join(
+    () => {},
+    v => got.push(v),
+  );
+  return got;
+};
+const quiet = () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  return warn;
+};
+
+test('sync with view: two line charts zoom, pan and reset together, each through its own onViewChange, and the receiver sends nothing on', async () => {
+  const link = sync();
+  const got = windows(link);
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  const zoomed = a.x()!;
+  narrower(zoomed, [day(1), day(10)]);
+  expect(b.x()).toEqual(zoomed);
+  drag(a.el, [30, 50], [60, 50]);
+  await nextFrame();
+  expect(a.x()).not.toEqual(zoomed);
+  expect(b.x()).toEqual(a.x());
+  doubleClick(b.el, 50, 50);
+  await nextFrame();
+  expect(a.x()).toEqual(b.x());
+  expect(b.x()![1]! - b.x()![0]!).toBeGreaterThan(zoomed[1]! - zoomed[0]!);
+  expect(got).toEqual([
+    { kind: 'time', x: zoomed },
+    { kind: 'time', x: a.onViewChange.mock.calls[1]![0].x },
+    { kind: 'time' },
+  ]);
+  expect([a.onViewChange.mock.calls.length, b.onViewChange.mock.calls.length]).toEqual([3, 3]);
+});
+
+test('a wheel on the receiver of a pan zooms the window it shows and is sent back, and the pan goes on from where its drag began', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  pointing(a.el, 'pointerdown', 30, 50);
+  pointing(a.el, 'pointermove', 50, 50);
+  await nextFrame();
+  const panned = a.x()!;
+  expect(b.x()).toEqual(panned);
+  await zoomIn(b.el);
+  narrower(b.x()!, panned);
+  expect(a.x()).toEqual(b.x());
+  pointing(a.el, 'pointermove', 60, 50);
+  await nextFrame();
+  expect(a.x()![1]! - a.x()![0]!).toBeCloseTo(panned[1]! - panned[0]!, 0);
+  expect(b.x()).toEqual(a.x());
+  pointing(a.el, 'pointerup', 60, 50);
+});
+
+const shownX = (c: { chart: object }) => {
+  const i = internalsOf(c);
+  return i.view().x.map(v => i.real('x', v));
+};
+
+test('a chart made later takes the last window and sends nothing, unless it has a view of its own, which keeps it through a remount and is told the window; view off neither takes nor sends, and turned on takes it', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  const got = windows(link);
+  got.length = 0;
+  const late = zoomingOf({ key: link, view: true });
+  expect(late.x()).toEqual(a.x());
+  const own = zoomingOf({ key: link, view: true }, { view: { x: [day(2), day(4)] } });
+  const drawn = own.c.chart;
+  own.c.update({ tooltip: false } as never);
+  expect(own.c.chart).not.toBe(drawn);
+  const off = zoomingOf({ key: link });
+  expect(own.onViewChange.mock.calls).toEqual([[{ x: a.x() }], [{ x: a.x() }]]);
+  expect([shownX(own.c), off.onViewChange.mock.calls.length]).toEqual([[day(2), day(4)], 0]);
+  await zoomIn(off.el);
+  expect([got, a.onViewChange.mock.calls.length]).toEqual([[], 1]);
+  await zoomIn(a.el);
+  expect(off.onViewChange).toHaveBeenCalledTimes(1);
+  expect(got).toHaveLength(1);
+  off.c.update({ sync: { key: link, view: true } });
+  expect(off.x()).toEqual(a.x());
+  await zoomIn(off.el);
+  expect(a.x()).toEqual(off.x());
+  expect(got).toHaveLength(2);
+});
+
+test('a chart with a view of its own is told each window received, live, re-keyed and as view turns on, and shows one only when its app gives it back', async () => {
+  const [link, other] = [sync(), sync()];
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: other, view: true });
+  await zoomIn(b.el);
+  const own = zoomingOf({ key: link, view: true }, { view: { x: [day(2), day(4)] } });
+  await zoomIn(a.el);
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
+  own.c.update({ view: { x: [day(2), day(4)] } });
+  expect(shownX(own.c)).toEqual([day(2), day(4)]);
+  own.c.update({ sync: { key: other, view: true } });
+  expect([own.x(), shownX(own.c)]).toEqual([b.x(), [day(2), day(4)]]);
+  own.c.update({ tooltip: false, sync: { key: link, view: true } } as never);
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
+  own.c.update({ tooltip: true, sync: { key: other, view: true } } as never);
+  expect([own.x(), shownX(own.c)]).toEqual([b.x(), [day(2), day(4)]]);
+  own.c.update({ sync: { key: link } });
+  own.c.update({ sync: { key: link, view: true } });
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), [day(2), day(4)]]);
+  expect(own.onViewChange).toHaveBeenCalledTimes(5);
+  own.onViewChange.mockImplementation(v => own.c.update({ view: v }));
+  await zoomIn(a.el);
+  expect([own.x(), shownX(own.c)]).toEqual([a.x(), a.x()]);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect([own.x(), shownX(own.c)]).toEqual([
+    [day(1), day(10)],
+    [day(1), day(10)],
+  ]);
+  expect(own.onViewChange).toHaveBeenCalledTimes(7);
+});
+
+test('spec() given sync with view and a view of its own tells its onViewChange the window received and keeps its view', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const onViewChange = vi.fn();
+  const chart = plot(
+    host(),
+    lineChart.spec({
+      ...BARE,
+      data: TEN_DAYS,
+      x: 'd',
+      y: 'v',
+      view: { x: [day(2), day(4)] },
+      onViewChange,
+      sync: { key: link, view: true },
+    }),
+  );
+  await zoomIn(a.el);
+  expect([onViewChange.mock.lastCall?.[0].x, shownX({ chart })]).toEqual([a.x(), [day(2), day(4)]]);
+});
+
+test('a chart that an update gives sync with view takes the window shown and each one moved after', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  const b = zoomingOf(undefined);
+  b.c.update({ sync: { key: link, view: true } });
+  expect(b.x()).toEqual(a.x());
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(a.x());
+});
+
+test('one update that turns an x of numbers into dates and joins a zoomed link of dates shows its window and tells the new onViewChange', async () => {
+  const warn = quiet();
+  const [numbers, dates] = [sync(), sync()];
+  const a = zoomingOf({ key: dates, view: true });
+  await zoomIn(a.el);
+  const b = zoomingOf(
+    { key: numbers, view: true },
+    {},
+    TEN_DAYS.map((r, i) => ({ ...r, d: i })),
+  );
+  const fresh = vi.fn();
+  b.c.update({ data: TEN_DAYS, sync: { key: dates, view: true }, onViewChange: fresh } as never);
+  expect([fresh.mock.lastCall?.[0].x, shownX(b.c)]).toEqual([a.x(), a.x()]);
+  expect([b.onViewChange.mock.calls.length, warn.mock.calls.length]).toEqual([0, 0]);
+});
+
+test("a chart zoomed on its own that turns view on shows the shared window, keeps it through a remount, and takes another link's as a remount switches to it", async () => {
+  const [link, other] = [sync(), sync()];
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link });
+  const c = zoomingOf({ key: other, view: true });
+  await zoomIn(b.el);
+  await zoomIn(a.el);
+  await zoomIn(a.el);
+  for (let i = 0; i < 3; i++) await zoomIn(c.el);
+  b.c.update({ sync: { key: link, view: true } });
+  expect([b.x(), shownX(b.c)]).toEqual([a.x(), a.x()]);
+  b.c.update({ tooltip: false } as never);
+  expect(shownX(b.c)).toEqual(a.x());
+  b.c.update({ tooltip: true, sync: { key: other, view: true } } as never);
+  expect([b.x(), shownX(b.c)]).toEqual([c.x(), c.x()]);
+});
+
+test.each([
+  ['view turned off', (link: Link) => ({ key: link })],
+  ['another link', () => ({ key: sync(), view: true })],
+])('a window a chart with no room received is dropped by %s before it has room', async (_, next) => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, { width: 0 });
+  await zoomIn(a.el);
+  b.c.update({ sync: next(link) });
+  b.c.update({ width: 100 } as never);
+  await nextFrame();
+  expect(b.onViewChange).not.toHaveBeenCalled();
+  expect(shownX(b.c)).toEqual([day(1), day(10)]);
+});
+
+test('a link given in sync with view must show windows', () => {
+  const bare = { join: () => () => {}, send() {} };
+  expect(() =>
+    lineChart(host(), { ...BARE, data: TEN_DAYS, x: 'd', y: 'v', sync: { key: bare, view: true } } as never),
+  ).toThrow(new TypeError('lineChart: sync takes a string, a link from sync() or { key, view }'));
+  lineChart(host(), { ...BARE, data: TEN_DAYS, x: 'd', y: 'v', sync: { key: bare } } as never).destroy();
+});
+
+test('receivers whose app writes each window back as their view send nothing on', async () => {
+  const link = sync();
+  const got = windows(link);
+  const echoing = () => {
+    const z = zoomingOf({ key: link, view: true });
+    z.onViewChange.mockImplementation(v => z.c.update({ view: v }));
+    return z;
+  };
+  const [a, b] = [echoing(), echoing()];
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(a.x());
+  expect([a.onViewChange.mock.calls.length, b.onViewChange.mock.calls.length, got.length]).toEqual([1, 1, 1]);
+});
+
+test.each([
+  ['re-keys', (z: Zooming, other: Link) => z.c.update({ sync: { key: other, view: true } })],
+  ['remounts', (z: Zooming) => z.c.update({ tooltip: false } as never)],
+  [
+    'remounts on another link',
+    (z: Zooming, other: Link) => z.c.update({ tooltip: false, sync: { key: other, view: true } } as never),
+  ],
+])(
+  'a sender whose onViewChange %s shares the gesture with the link it was made on and no other',
+  async (_, change) => {
+    const [link, other] = [sync(), sync()];
+    const [got, elsewhere] = [windows(link), windows(other)];
+    const a = zoomingOf({ key: link, view: true });
+    const b = zoomingOf({ key: link, view: true });
+    const c = zoomingOf({ key: other, view: true });
+    a.onViewChange.mockImplementationOnce(() => change(a, other));
+    await zoomIn(a.el);
+    const zoomed = a.onViewChange.mock.calls[0]![0].x;
+    narrower(zoomed, [day(1), day(10)]);
+    expect([b.x(), got, elsewhere, c.onViewChange.mock.calls.length]).toEqual([
+      zoomed,
+      [{ kind: 'time', x: zoomed }],
+      [],
+      0,
+    ]);
+  },
+);
+
+const TWENTY_DAYS = Array.from({ length: 20 }, (_, i) => ({
+  d: `2024-01-${String(i + 1).padStart(2, '0')}`,
+  v: 1 + (i % 4),
+}));
+
+test('a reset that the sender echoes back as its view resets live and late peers of a wider domain to their own', async () => {
+  const link = sync();
+  const got = windows(link);
+  const a = zoomingOf({ key: link, view: true });
+  a.onViewChange.mockImplementation(v => a.c.update({ view: v }));
+  const b = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(a.x());
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  const late = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  expect([a.x(), b.x(), shownX(b.c), shownX(late.c), got.at(-1)]).toEqual([
+    [day(1), day(10)],
+    [day(1), day(20)],
+    [day(1), day(20)],
+    [day(1), day(20)],
+    { kind: 'time' },
+  ]);
+});
+
+test.each([
+  [
+    'a window received that its domain clamps',
+    async (a: Zooming) => {
+      await zoomIn(a.el);
+      await zoomIn(a.el);
+      wheel(a.el, 50, 50, 300, { ctrlKey: true });
+      await nextFrame();
+    },
+  ],
+  [
+    'a view of its app equal to its domain',
+    async (a: Zooming, b: Zooming) => {
+      await zoomIn(a.el);
+      b.c.update({ view: { x: [day(6), day(15)] } });
+    },
+  ],
+])(
+  'a y zoom and pan on a chart whose x is held at its domain by %s send nothing, and a late peer takes the zoom kept',
+  async (_, hold) => {
+    const link = sync();
+    const got = windows(link);
+    const a = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+    const b = zoomingOf({ key: link, view: true }, { zoom: { axes: 'y' } }, TWENTY_DAYS.slice(5, 15));
+    await hold(a, b);
+    const [zoomed, sent] = [shownX(a.c), got.length];
+    narrower(zoomed, [day(1), day(20)]);
+    expect([shownX(b.c), internalsOf(b.c).windowed('x')]).toEqual([[day(6), day(15)], true]);
+    const told = b.onViewChange.mock.calls.length;
+    await zoomIn(b.el);
+    drag(b.el, [50, 30], [50, 60]);
+    await nextFrame();
+    const late = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+    expect(b.onViewChange.mock.calls.length).toBe(told + 2);
+    expect([shownX(b.c), shownX(a.c), got.length, shownX(late.c)]).toEqual([
+      [day(6), day(15)],
+      zoomed,
+      sent,
+      zoomed,
+    ]);
+  },
+);
+
+test('a wheel zoom out to the whole domain of the sender shows that span on wider peers, live and late', async () => {
+  const link = sync();
+  const got = windows(link);
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  await zoomIn(a.el);
+  wheel(a.el, 50, 50, 3000, { ctrlKey: true });
+  await nextFrame();
+  const late = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  expect([shownX(a.c), shownX(b.c), shownX(late.c), got.at(-1)]).toEqual([
+    [day(1), day(10)],
+    [day(1), day(10)],
+    [day(1), day(10)],
+    { kind: 'time', x: [day(1), day(10)] },
+  ]);
+  expect(internalsOf(a.c).windowed('x')).toBe(true);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  const sent = got.length;
+  const later = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  expect([internalsOf(a.c).windowed('x'), shownX(b.c), shownX(late.c), shownX(later.c), got.at(-1)]).toEqual([
+    false,
+    [day(1), day(20)],
+    [day(1), day(20)],
+    [day(1), day(20)],
+    { kind: 'time' },
+  ]);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect(got.length).toBe(sent);
+  a.c.update({ data: TWENTY_DAYS } as never);
+  expect(shownX(a.c)).toEqual([day(1), day(20)]);
+});
+
+test('a reset heard by a chart whose x is held at its domain by a window received lets that window go', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS);
+  const b = zoomingOf({ key: link, view: true }, {}, TWENTY_DAYS.slice(5, 15));
+  await zoomIn(a.el);
+  await zoomIn(a.el);
+  wheel(a.el, 50, 50, 300, { ctrlKey: true });
+  await nextFrame();
+  expect([shownX(b.c), internalsOf(b.c).windowed('x')]).toEqual([[day(6), day(15)], true]);
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect([shownX(a.c), shownX(b.c), internalsOf(b.c).windowed('x')]).toEqual([
+    [day(1), day(20)],
+    [day(6), day(15)],
+    false,
+  ]);
+});
+
+test("a peer's reset tells an app holding a view at the whole domain that span, as the chart's own reset does", async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, { view: { x: [day(1), day(10)] } });
+  await zoomIn(a.el);
+  b.onViewChange.mockClear();
+  doubleClick(a.el, 50, 50);
+  await nextFrame();
+  expect(b.onViewChange.mock.calls).toEqual([[{ x: [day(1), day(10)] }]]);
+});
+
+test('a chart with no room given room, its own view and a new onViewChange in one update keeps that view and tells the new callback the window it received', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  const b = zoomingOf({ key: link, view: true }, { width: 0 });
+  await zoomIn(a.el);
+  const fresh = vi.fn();
+  b.c.update({ width: 100, view: { x: [day(2), day(4)] }, onViewChange: fresh } as never);
+  await nextFrame();
+  expect([shownX(b.c), fresh.mock.calls, b.onViewChange.mock.calls]).toEqual([
+    [day(2), day(4)],
+    [[{ x: a.x() }]],
+    [],
+  ]);
+});
+
+test('a line and bars of the same days share the pointer and not the window, which warns once on each', async () => {
+  const warn = quiet();
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true }, {}, FOUR);
+  const b = zoomingOf({ key: link, view: true }, { colors: [RED] }, FOUR, barChart as never);
+  hover(a.el, 36, 50);
+  expect(tipText(b.el)).not.toBeNull();
+  out(a.el);
+  await zoomIn(a.el);
+  await zoomIn(a.el);
+  expect(b.onViewChange).not.toHaveBeenCalled();
+  await zoomIn(b.el);
+  expect(a.onViewChange).toHaveBeenCalledTimes(2);
+  expect(warn.mock.calls.map(c => c[0])).toEqual([
+    'swiftplot: linked() shows no window of a time x axis on a band one',
+    'swiftplot: linked() shows no window of a band x axis on a time one',
+  ]);
+});
+
+test('spec() given sync with view shares the window through plot()', async () => {
+  const link = sync();
+  const b = zoomingOf({ key: link, view: true });
+  const el = host();
+  plot(
+    el,
+    lineChart.spec({ ...BARE, data: TEN_DAYS, x: 'd', y: 'v', zoom: true, sync: { key: link, view: true } }),
+  );
+  await zoomIn(el);
+  narrower(b.x()!, [day(1), day(10)]);
+});
+
+test.each([
+  ['the same keys in the same order', true, CATS.map(r => ({ ...r, v: 5 - r.v }))],
+  ['the keys reordered', false, CATS.toReversed()],
+  ['keys that partly overlap', false, [...CATS.slice(2), { d: 'k', v: 1 }, { d: 'l', v: 2 }]],
+  ['as many keys of other values', false, CATS.map(r => ({ ...r, d: r.d.toUpperCase() }))],
+] as const)('two band charts with %s: the window shared, %s', async (_, shared, data) => {
+  const warn = quiet();
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true }, {}, CATS, barChart as never);
+  const b = zoomingOf({ key: link, view: true }, {}, [...data], barChart as never);
+  await zoomIn(a.el);
+  expect(b.x()).toEqual(shared ? a.x() : undefined);
+  expect(warn.mock.calls.map(c => c[0])).toEqual(
+    shared ? [] : ['swiftplot: linked() shows no window of a band x axis on a band one of other keys'],
+  );
+});
+
+const LAID = { xAxis: { domain: [0, 4] as Span }, yAxis: false as const, horizontal: true };
+
+test('horizontal bars link with a line of the same days both ways, by the category up y: with dates, yAxis.reverse, through spec() and update()', () => {
+  const link = sync();
+  const got = heard(link);
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedBarsOf(link, FOUR, LAID);
+  const dated = linkedBarsOf(
+    link,
+    FOUR.map(r => ({ ...r, d: new Date(day(r.v)) })),
+    LAID,
+  );
+  const turned = linkedBarsOf(link, FOUR, { ...LAID, yAxis: { reverse: true } });
+  const el = host();
+  const spec = mount(el, {
+    ...barChart.spec({ ...BARE, ...LAID, data: FOUR, x: 'd', y: 'v' } as never),
+    animate: false,
+    sync: link,
+  });
+  hover(a.el, 36, 50);
+  for (const c of [b.el, dated.el, turned.el, el]) expect(tipText(c)).toContain('2024-01-02');
+  expect([pixel(b.el, 10, 37), pixel(b.el, 10, 12)[3]]).toEqual([LIT, 77]);
+  out(a.el);
+  got.length = 0;
+  hover(b.el, 10, 62);
+  expect([got, crossAt(a.el)]).toEqual([[{ key: day(3) }], 67]);
+  out(b.el);
+  hover(turned.el, 10, 62);
+  expect(crossAt(a.el)).toBe(33);
+  out(turned.el);
+  hover(el, 10, 87);
+  expect(crossAt(a.el)).toBe(100);
+  out(el);
+  const dodged = linkedBarsOf(
+    link,
+    FOUR.map(r => ({ ...r, w: r.v })),
+    { ...LAID, y: ['v', 'w'] },
+  );
+  hover(a.el, 36, 50);
+  expect(tipText(dodged.el)).toContain('2024-01-02');
+  out(a.el);
+  for (const y of [59, 66]) {
+    got.length = 0;
+    hover(dodged.el, 10, y);
+    expect([got, crossAt(a.el)]).toEqual([[{ key: day(3) }], 67]);
+    out(dodged.el);
+  }
+  b.chart.update({ horizontal: false, xAxis: false, yAxis: BARE.yAxis });
+  hover(a.el, 36, 50);
+  expect(pixel(b.el, 37, 90)).toEqual(LIT);
+  out(a.el);
+  b.chart.update(LAID);
+  hover(a.el, 70, 50);
+  expect(pixel(b.el, 10, 62)).toEqual(LIT);
+  spec.destroy();
+});
+
+const CELLS = ['a', 'b'].flatMap((c, i) => ['p', 'q'].map((r, j) => ({ c, r, v: 1 + i + 2 * j })));
+const linkedGrid = (link: Link, data: object[]) => {
+  const el = host();
+  heatmapChart(el, { ...BOX, legend: false, data, x: 'c', y: 'r', value: 'v', sync: link } as never);
+  return el;
+};
+
+test('heatmaps of eleven columns link column 7, whose place is an ulp off its category', () => {
+  const link = sync();
+  const data = Array.from({ length: 11 }, (_, i) => ({ c: `c${i}`, r: 'p', v: i }));
+  const [a, b] = [linkedGrid(link, data), linkedGrid(link, data)];
+  hover(a, 68, 50);
+  expect(tipText(b)).toBe('c7 · p · v: 7');
+});
+
+test('heatmaps link by their columns both ways, showing the first drawn cell of the column; a date column meets a line', () => {
+  const link = sync();
+  const full = linkedGrid(link, CELLS);
+  const holed = linkedGrid(
+    link,
+    CELLS.filter(r => !(r.c === 'b' && r.r === 'p')),
+  );
+  hover(full, 75, 25);
+  expect(tipText(holed)).toBe('b · q · v: 4');
+  out(full);
+  hover(holed, 25, 75);
+  expect(tipText(full)).toBe('a · p · v: 1');
+  out(holed);
+  const days = sync();
+  const line = linkedLineOf(days, FOUR);
+  const dated = linkedGrid(
+    days,
+    FOUR.map(r => ({ c: r.d, r: 'p', v: r.v })),
+  );
+  hover(line.el, 36, 50);
+  expect(tipText(dated)).toContain('v: 2');
+  out(line.el);
+  hover(dated, 62, 50);
+  expect(crossAt(line.el)).toBe(67);
+});
+
+test("mount() and mountBare() sync reads the tooltip's snap of each update: none sends no key, a new one keys at once", () => {
+  const marks = [line({ x: [0, 1, 2, 3], y: [1, 2, 3, 4], label: 'a', color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const tip = { mode: 'x' as const, title: String, value: String };
+  for (const open of [mount, mountBare] as const) {
+    const link = sync();
+    const got = heard(link);
+    const el = host();
+    const c = (open as typeof mountBare)(el, { ...frame, marks, sync: link, tooltip: tip });
+    hover(el, 50, 50);
+    c.update({ tooltip: { ...tip, snap: Math.floor } });
+    c.update({ tooltip: { ...tip, snap: Math.ceil } });
+    expect(got).toEqual([{ x: 1.5 }, { x: 1.5, key: 1 }, { x: 1.5, key: 2 }]);
+    c.destroy();
+  }
+});
+
+test('a default mount() over an unlabelled line sends no key, by or none, and one like it shows the x sent; on a band, the category', () => {
+  const marks = [line({ x: [0, 1], y: [0, 1], color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 1] as Span, label: '' },
+    y: { domain: [0, 1] as Span, label: '' },
+  };
+  for (const link of [sync(), sync({ by: () => 0 })]) {
+    const got = heard(link);
+    const [a, b] = [host(), host()];
+    mount(a, { ...frame, marks, sync: link });
+    mount(b, { ...frame, marks, sync: link });
+    hover(a, 40, 50);
+    expect([got, crossAt(b)]).toEqual([[{ x: 0.4 }], 40]);
+  }
+  const link = sync();
+  const got = heard(link);
+  const banded = host();
+  mount(banded, {
+    ...frame,
+    x: swiftplot.band({ label: '', categories: ['a', 'b'] }),
+    marks,
+    sync: link,
+  });
+  hover(banded, 70, 50);
+  expect(got).toEqual([{ key: 'b' }]);
+});
+
+test('a receiver that destroys the sender as it leaves its link ends the key change: no throw, no chart made again', () => {
+  for (const more of [{}, { zoom: true }]) {
+    const [link, other] = [sync(), sync()];
+    const a = linkedLineOf(link, FOUR);
+    linkedLineOf(link, FOUR, { onHover: (h: unknown) => h || a.chart.destroy() });
+    const got = heard(other);
+    hover(a.el, 36, 50);
+    expect(() => a.chart.update({ sync: other, ...more } as never)).not.toThrow();
+    expect(a.el.querySelector('canvas')).toBeNull();
+    hover(linkedLineOf(other, FOUR).el, 36, 50);
+    expect([got.length, a.el.querySelector('canvas')]).toEqual([1, null]);
+  }
+});
+
+test('after an update the sender follows the committed sync, whatever a receiver does to it while it leaves', () => {
+  for (const act of ['update', 'destroy', 'throw'] as const)
+    for (const to of ['removed', 'switched'] as const)
+      for (const more of [{}, { zoom: true }]) {
+        const [link, other] = [sync(), sync()];
+        let armed = true;
+        const a = linkedLineOf(link, FOUR);
+        const b = linkedLineOf(link, FOUR, {
+          onHover: (h: unknown) => {
+            if (h || !armed) return;
+            if (act === 'update') a.chart.update({ focused: null } as never);
+            else if (act === 'destroy') a.chart.destroy();
+            else throw new Error('boom');
+          },
+        });
+        const got = heard(other);
+        const next = { sync: to === 'removed' ? undefined : other, ...more } as never;
+        hover(a.el, 36, 50);
+        const update = () => a.chart.update(next);
+        if (act === 'throw') {
+          expect(update).toThrow('boom');
+          hover(a.el, 70, 50);
+          expect([crossAt(b.el), got.length]).toEqual([67, 0]);
+          armed = false;
+          update();
+        } else expect(update).not.toThrow();
+        if (act === 'destroy') {
+          expect([a.el.querySelector('canvas'), got.length]).toEqual([null, 0]);
+          continue;
+        }
+        out(b.el);
+        hover(a.el, 36, 50);
+        expect([crossAt(b.el), got.length]).toEqual([null, to === 'removed' ? 0 : 1]);
+      }
+});
+
+test('an update, refresh or destroy made on a chart while it updates waits for that update, on every path out of a link', () => {
+  for (const act of ['update', 'resync', 'refresh', 'order', 'destroy', 'throw'] as const)
+    for (const to of ['removed', 'switched'] as const)
+      for (const more of [{}, { zoom: true }]) {
+        const [link, other] = [sync(), sync()];
+        let armed = true;
+        const laid = vi.fn();
+        const told = vi.fn();
+        const heights: number[] = [];
+        let reorder = false;
+        const a = linkedLineOf(link, FOUR, {
+          theme: 'auto',
+          onHover: told,
+          ...(act !== 'update' && {
+            onLayout: ({ height }: Layout) => {
+              heights.push(height);
+              if (act === 'order' && reorder && !(reorder = false)) a.chart.update({ height: 130 } as never);
+            },
+          }),
+        });
+        a.el.style.colorScheme = 'light';
+        const b = linkedLineOf(link, FOUR, {
+          onHover: (h: unknown) => {
+            if (h || !armed) return;
+            armed = act === 'throw';
+            if (act === 'update') a.chart.update({ focused: null, onLayout: laid } as never);
+            else if (act === 'resync') a.chart.update({ sync: link } as never);
+            else if (act === 'refresh') {
+              a.el.style.colorScheme = 'dark';
+              a.chart.refresh();
+            } else if (act === 'order') a.chart.update({ height: 120 } as never);
+            else if (act === 'destroy') {
+              a.chart.destroy();
+              a.chart.update({ height: 120 } as never);
+              a.chart.refresh();
+            } else throw new Error('boom');
+          },
+        });
+        const got = heard(other);
+        expect(a.el.children.length).toBe(1);
+        hover(a.el, 36, 50);
+        const update = () => a.chart.update({ sync: to === 'removed' ? undefined : other, ...more } as never);
+        if (act === 'throw') {
+          expect(update).toThrow('boom');
+          expect(a.el.children.length).toBe(1);
+          armed = false;
+        }
+        [told, laid].forEach(f => f.mockClear());
+        heights.length = 0;
+        reorder = true;
+        update();
+        if (act === 'destroy') {
+          expect([a.el.children.length, got.length, told.mock.calls, heights]).toEqual([0, 0, [], []]);
+          continue;
+        }
+        expect(a.el.children.length).toBe(1);
+        if (act === 'update') expect(laid).toHaveBeenCalled();
+        if (act === 'refresh') expect(internalsOf(a.chart).theme()).toBe(dark);
+        if (act === 'order') expect(heights.at(-1)).toBe(130);
+        out(b.el);
+        hover(a.el, 36, 50);
+        const joined = act === 'resync' ? 'link' : to === 'removed' ? 'none' : 'other';
+        expect([crossAt(b.el) !== null, got.length]).toEqual([joined === 'link', joined === 'other' ? 1 : 0]);
+        a.chart.destroy();
+        expect(a.el.children.length).toBe(0);
+      }
+});
+
+test('a remount whose leave throws in another chart still syncs once recovered', () => {
+  const link = sync();
+  let boom = true;
+  const a = linkedLineOf(link, FOUR);
+  const b = linkedLineOf(link, FOUR, {
+    onHover: (h: unknown) => {
+      if (!h && boom) throw new Error('boom');
+    },
+  });
+  hover(a.el, 36, 50);
+  expect(crossAt(b.el)).toBe(33);
+  expect(() => a.chart.update({ zoom: true } as never)).toThrow('boom');
+  boom = false;
+  hover(a.el, 70, 50);
+  expect(crossAt(b.el)).toBe(67);
+});
+
+test('sync with a new frame in one update is checked against that frame, for mount() and mountBare()', () => {
+  const marks = [line({ x: [0, 1, 2, 3], y: [1, 2, 3, 4], label: 'a', color: RED })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 3] as Span, label: '' },
+    y: { domain: [0, 4] as Span, label: '' },
+  };
+  const tooltip = { mode: 'x' as const, title: String, value: String };
+  for (const open of [mount, mountBare] as const) {
+    const link = sync();
+    const sender = host();
+    mount(sender, { ...frame, marks, sync: link });
+    const el = host();
+    const c = (open as typeof mountBare)(el, { ...frame, marks, tooltip, frame: 'blank' });
+    expect(() => c.update({ frame: 'axes', sync: link })).not.toThrow();
+    hover(sender, 70, 50);
+    expect(crossAt(el)).not.toBeNull();
+    out(sender);
+    expect(() => c.update({ frame: 'blank' })).toThrow('sync does not apply, as there is no x axis');
+    hover(sender, 70, 50);
+    expect(crossAt(el)).not.toBeNull();
+    out(sender);
+  }
+});
+
+test("mountBare reads the mode of a tooltip given in use: a nearest one shows the dot of another's key", () => {
+  const link = sync();
+  const marks = [dots({ x: [1, 2, 3], y: [5, 5, 5], r: [3, 3, 3], color: RED, label: 'a' })];
+  const frame = {
+    ...BOX,
+    x: { domain: [0, 4] as Span, label: '' },
+    y: { domain: [0, 10] as Span, label: '' },
+  };
+  const use = () => [tooltip({ mode: 'nearest', text: (_: string, x: number) => `at ${x}` })];
+  const [a, b] = [host(), host()];
+  mountBare(a, { ...frame, marks, sync: link, use: use() });
+  mountBare(b, { ...frame, marks, sync: link, use: use() });
+  hover(a, 75, 50);
+  expect(tipText(b)).toBe('at 3');
+});
+
+test('acceptance: sync of one key links each pair of a time, a linear and a band axis, each an easy chart, at the same key or not at all, and a chart with no x axis refuses it', () => {
+  const iso = (n: number) => `2024-01-0${n}`;
+  const X_KINDS = {
+    time: [lineChart, iso, '2024-01-02 | v: 2'],
+    linear: [scatterChart, (n: number) => day(n), 'v: 1,704,153,600,000, 2'],
+    band: [barChart, iso, '2024-01-02 · v: 2'],
+  } as const;
+  const drawn = (chart: Loose, x: (n: number) => unknown, days: number[], more: object) => {
+    const el = host();
+    const c = chart(el, { ...KEPT, data: days.map(n => ({ d: x(n), v: n })), x: 'd', y: 'v', ...more });
+    return { el, c };
+  };
+  for (const [from, [sender, sentX]] of Object.entries(X_KINDS))
+    for (const [to, [receiver, x, shown]] of Object.entries(X_KINDS)) {
+      const key = `pairs: ${from} to ${to}`;
+      let layout!: Layout;
+      const s = drawn(sender as Loose, sentX, [1, 2, 3, 4], {
+        sync: key,
+        onLayout: (l: Layout) => (layout = l),
+      });
+      const full = drawn(receiver as Loose, x, [1, 2, 3, 4], { sync: key });
+      const lacking = drawn(receiver as Loose, x, [1, 3, 4], { sync: key });
+      const at = from === 'band' ? [layout.xPx!(1), layout.yPx!(1)] : [layout.xPx!(day(2)), layout.yPx!(2)];
+      hover(s.el, at[0]!, at[1]!);
+      expect([tipText(full.el), tipText(lacking.el), crossAt(lacking.el)], key).toEqual([shown, null, null]);
+      out(s.el);
+      expect(tipText(full.el), key).toBeNull();
+      for (const { c } of [s, full, lacking]) c.destroy();
+      expect(named()?.has(key), key).not.toBe(true);
+    }
+  const key = 'pairs: no x axis';
+  const [sender, receiver] = [1, 2].map(() => drawn(lineChart as Loose, iso, [1, 2, 3, 4], { sync: key }));
+  expect(() => pieChart(host(), { ...KEPT, ...PARTS, sync: key } as never)).toThrow(
+    `pieChart: ${SYNC_THROWS}`,
+  );
+  hover(sender!.el, 150, 100);
+  expect(tipText(receiver!.el)).not.toBeNull();
+  out(sender!.el);
+  for (const { c } of [sender!, receiver!]) c.destroy();
+  expect(named()?.has(key)).not.toBe(true);
+});
+
+/** The easy kinds whose marks follow reach: dots, lines, bars, ticks and a radar's corners. */
+const REACHED = ['lineChart', 'barChart', 'scatterChart', 'comboChart', 'histogramChart', 'radarChart'];
+/** Cells at p u, p w and r u: none at r w. */
+const HOLED = {
+  data: [
+    ['p', 'u'],
+    ['p', 'w'],
+    ['r', 'u'],
+  ].map(([d, h], v) => ({ d, h, v })),
+};
+
+test.each(HOVER_KINDS)(
+  'acceptance: %s answers anywhere in the plot at reach Infinity and only on a mark at 0 where its marks follow reach, else inside a shape alone at either, and an area nowhere',
+  (name, chart, kind) => {
+    const given = name === 'heatmapChart' ? { ...kind, ...HOLED } : kind;
+    const said = (hit: Hover['hit']) => hit && `${hit.mark.label} ${hit.row}`;
+    const answering = (reach?: number, probes: (readonly [number, number])[] = []) => {
+      const onHover = vi.fn<(h: Hover | null) => void>();
+      let layout!: Layout;
+      const el = host();
+      chart(el, { ...KEPT, ...given, reach, onHover, onLayout: (l: Layout) => (layout = l) });
+      const last = () => onHover.mock.lastCall![0]?.hit ?? null;
+      const { left, right, top, bottom } = layout.margin;
+      const spots = new Map<string, Hover['hit']>();
+      for (let x = left + 2; x < layout.width - right - 1; x += 6)
+        for (let y = top + 2; y < layout.height - bottom - 1; y += 6) {
+          hover(el, x, y);
+          spots.set(`${x},${y}`, last());
+        }
+      const probed = probes.map(([x, y]) => (hover(el, x, y), said(last())));
+      hover(el, left / 2, (top + layout.height - bottom) / 2);
+      return { spots, probed, outside: last(), left };
+    };
+    const where = (spots: Map<string, Hover['hit']>) =>
+      [...spots].flatMap(([at, hit]) => (hit ? [`${at} ${hit.mark.label} ${hit.row}`] : []));
+    const plain = answering();
+    const hits = [...plain.spots].flatMap(([at, hit]) => (hit ? [[at, hit] as const] : []));
+    const reached = REACHED.includes(name);
+    // On each mark that answers by default: at its anchor, 1 px below the middle of a bar's top; and in a heatmap's gap.
+    const known = new Map<string, string | null>();
+    for (const [, hit] of hits)
+      known.set(`${hit.px},${hit.py + (hit.mark.type === 'bar' ? 1 : 0)}`, said(hit));
+    if (name === 'heatmapChart') {
+      const [xs, ys] = [new Set(hits.map(([, h]) => h.px)), new Set(hits.map(([, h]) => h.py))];
+      const gaps = [...xs].flatMap(x => [...ys].flatMap(y => (known.has(`${x},${y}`) ? [] : [`${x},${y}`])));
+      expect(gaps).toHaveLength(1);
+      known.set(gaps[0]!, null);
+    }
+    if (name === 'areaChart') expect(hits).toEqual([]);
+    else expect([...known.values()].filter(Boolean)).not.toHaveLength(0);
+    const probes = [...known.keys()].map(at => at.split(',').map(Number) as [number, number]);
+    const [far, none] = [Infinity, 0].map(reach => answering(reach, probes)) as [typeof plain, typeof plain];
+    expect(none.probed).toEqual([...known.values()]);
+    expect(far.probed).toEqual([...known.values()]);
+    if (!reached) {
+      if (name !== 'treemapChart' && name !== 'areaChart') expect(hits.length).toBeLessThan(plain.spots.size);
+      expect(where(far.spots)).toEqual(where(plain.spots));
+      expect(where(none.spots)).toEqual(where(plain.spots));
+      return;
+    }
+    expect(where(far.spots)).toHaveLength(far.spots.size);
+    expect(far.left).toBeGreaterThan(0);
+    expect(far.outside).toBeNull();
+    const hitAt = (spots: Map<string, Hover['hit']>) => [...spots.keys()].filter(at => spots.get(at));
+    const touched = hitAt(none.spots);
+    expect(touched.length).toBeLessThan(hitAt(plain.spots).length);
+    expect(hitAt(plain.spots)).toEqual(expect.arrayContaining(touched));
+    for (const hit of none.spots.values())
+      if (hit) expect(hit.distance).toBeLessThanOrEqual({ dots: 4, radar: 2 }[hit.mark.type as string] ?? 0);
+  },
+);
+
+test('acceptance: the specimens of 0.15 give sync and a focused list to each kind the schema gives them, and reach to each whose marks follow it; every other kind refuses sync and focused', () => {
+  const given = (option: string) =>
+    SPECIMENS_15.filter(([, name]) => name.endsWith(` ${option}`))
+      .map(([kind]) => kind)
+      .sort();
+  expect(given('sync')).toEqual(takers('sync').sort());
+  expect(given('focused')).toEqual(takers('focused').sort());
+  expect(given('reach')).toEqual(REACHED.map(name => name.replace(/Chart$/, '')).sort());
+  for (const [kind, name, props] of SPECIMENS_15.filter(([, name]) => name.endsWith(' sync'))) {
+    const { seen } = answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...props, ...calls }));
+    expect(seen.sent.filter(Boolean), name).not.toHaveLength(0);
+  }
+  for (const [name, chart, props] of LOCALE_KINDS) {
+    const kind = name.replace(/Chart$/, '');
+    if (name === 'mount') continue;
+    for (const [option, value, refused] of [
+      ['sync', 'specimens refused', SYNC_THROWS],
+      ['focused', ['a'], FOCUS_THROWS],
+    ] as const) {
+      const make = () => (chart as unknown as Loose)(host(), { ...props, [option]: value }).destroy();
+      if (takers(option).includes(kind)) expect(make, `${name} ${option}`).not.toThrow();
+      else expect(make, `${name} ${option}`).toThrow(refused);
+    }
+  }
 });

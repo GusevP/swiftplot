@@ -6,10 +6,13 @@ import {
   boxPlotChart,
   candlestickChart,
   comboChart,
+  heatmapChart,
   histogramChart,
   lineChart,
+  radarChart,
   scatterChart,
 } from '../src/charts/index.js';
+import { named } from '../src/sync.js';
 import { host } from './helpers.js';
 
 /** Rows for the line specimens: a dips below zero, so y2Axis.align 'zero' moves the right axis. */
@@ -31,7 +34,8 @@ export const SPECIMENS = [
   ['line', "curve: 'smooth'", { ...lines, curve: 'smooth' }, lines],
   ['line', 'dash', { ...lines, dash: [6, 6] }, lines],
   ['line', 'dashFrom', { ...lines, dash: [6, 6], dashFrom: 4 }, { ...lines, dash: [6, 6] }],
-  ['line', 'hit: true', { ...lines, hit: true }, lines],
+  ['line', 'hit: true', { ...lines, hit: true }, { ...lines, hit: false }],
+  ['line', 'hit: false', { ...lines, hit: false }, lines],
   ['line', 'fill: true', { ...lines, fill: true }, lines],
   [
     'line',
@@ -120,7 +124,81 @@ export const SPECIMENS_14: readonly Specimen[] = [
     }),
   ),
 ];
-export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14];
+/** The key of every sync specimen, which answers() hears. */
+export const SPECIMEN_SYNC = 'specimens';
+const BASES = {
+  line: lines,
+  area: lines,
+  bar: { ...shown, data: bars, x: 'c', y: ['a', 'b'] },
+  scatter: {
+    ...shown,
+    data: rows.flatMap(r => [
+      { x: r.x, y: r.a, s: 'a' },
+      { x: r.x, y: r.b, s: 'b' },
+    ]),
+    x: 'x',
+    y: 'y',
+    series: 's',
+  },
+  combo: { ...shown, data: rows, x: 'x', lines: 'a', bars: 'b' },
+  histogram: { ...shown, data: [1, 2, 2, 3, 3, 3, 4, 4, 5] },
+  boxPlot: {
+    ...shown,
+    data: ['p', 'q', 'r'].flatMap(g => [1, 2, 3, 4, 5].map(v => ({ g, v }))),
+    x: 'g',
+    y: 'v',
+  },
+  candlestick: {
+    ...shown,
+    data: [0, 1, 2].map(t => ({ t, o: 1, h: 3, l: 0, c: 2 })),
+    x: 't',
+    open: 'o',
+    high: 'h',
+    low: 'l',
+    close: 'c',
+  },
+  heatmap: {
+    ...shown,
+    data: ['p', 'q', 'r'].flatMap((d, i) => ['u', 'w'].map((h, j) => ({ d, h, v: i + j }))),
+    x: 'd',
+    y: 'h',
+    value: 'v',
+    // answers() points off the plot last, as on every other kind, so the link is clear for the specimens after it.
+    margin: { left: 40 },
+  },
+  radar: {
+    ...shown,
+    data: ['p', 'q', 'r'].map((f, i) => ({ f, a: [10, 4, 6][i], b: [5, 8, 5][i] })),
+    x: 'f',
+    y: ['a', 'b'],
+  },
+} as const;
+/** A reach each kind whose marks follow one shows at the places answers() points to. */
+const REACHES = [
+  ['line', 0],
+  ['bar', 40],
+  ['scatter', 0],
+  ['combo', 0],
+  ['histogram', 40, { data: [0, 1, 1, 2, 5, 7] }],
+  ['radar', 0],
+] as const;
+/** sync and a focused list on each kind the schema gives them, and reach on each whose marks follow it, beside the same chart without. */
+export const SPECIMENS_15: readonly Specimen[] = [
+  ...Object.entries(BASES).flatMap(([kind, p]): Specimen[] =>
+    kind === 'radar' ? [] : [[kind as keyof typeof CHARTS, `${kind} sync`, { ...p, sync: SPECIMEN_SYNC }, p]],
+  ),
+  ...(['line', 'area', 'bar', 'scatter', 'combo', 'radar'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} focused`,
+    { ...BASES[kind], focused: ['a'] },
+    BASES[kind],
+  ]),
+  ...REACHES.map(([kind, reach, more]): Specimen => {
+    const p = { ...BASES[kind], ...more };
+    return [kind, `${kind} reach`, { ...p, reach }, p];
+  }),
+];
+export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14, ...SPECIMENS_15];
 
 /** The chart function of each specimen's kind. */
 export const CHARTS = {
@@ -132,6 +210,8 @@ export const CHARTS = {
   histogram: histogramChart,
   boxPlot: boxPlotChart,
   candlestick: candlestickChart,
+  heatmap: heatmapChart,
+  radar: radarChart,
 } as const;
 
 /** A specimen's options for plot() and mount(), whose own crosshair a spec without one does not turn off. */
@@ -151,12 +231,57 @@ export const crosshairs = (root: ParentNode) =>
     d => d.style.borderLeftStyle === 'dashed' && d.style.display !== 'none',
   ).length;
 
+const half = () => Array.from({ length: 11 }, (_, x) => ({ x, a: 0.5 }));
+
+/** Props each framework component draws with, by component name. */
+export const REACH_KINDS: Record<string, object> = {
+  LineChart: { data: half() },
+  AreaChart: { data: half() },
+  BarChart: { data: half() },
+  ScatterChart: { data: half() },
+  ComboChart: { data: half(), x: 'x', bars: 'a' },
+  PieChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  FunnelChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  RadialBarChart: { data: [{ n: 'a', v: 1 }], label: 'n', value: 'v' },
+  RadarChart: { data: ['a', 'b', 'c'].map((f, i) => ({ f, y: i + 1 })), x: 'f', y: 'y' },
+  HeatmapChart: { data: [{ d: 'a', h: 'b', v: 1 }], x: 'd', y: 'h', value: 'v' },
+  HistogramChart: { data: [1, 2, 3] },
+  BoxPlotChart: { data: [1, 2, 3] },
+  CandlestickChart: {
+    data: [{ t: 1, o: 1, h: 2, l: 0, c: 1 }],
+    x: 't',
+    open: 'o',
+    high: 'h',
+    low: 'l',
+    close: 'c',
+  },
+  SankeyChart: { data: [{ source: 'a', target: 'b', value: 1 }] },
+  TreemapChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
+  SunburstChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
+};
+
+/** The components REACH_KINDS names that have no x axis, so refuse sync. */
+export const AXISLESS = [
+  'PieChart',
+  'FunnelChart',
+  'RadialBarChart',
+  'RadarChart',
+  'SankeyChart',
+  'TreemapChart',
+  'SunburstChart',
+];
+
 export const spies = () => ({ onHover: vi.fn(), onClick: vi.fn(), onLayout: vi.fn() });
 export type Calls = ReturnType<typeof spies>;
 
-/** What a chart in el draws, at rest and under the pointer, then what its callbacks are given by a move, a press and a click at two places. */
+/**
+ * What a chart in el draws, at rest and under the pointer, then what its callbacks are given by a move, a press and a
+ * click at two places, and what it sends to the charts synced with it on SPECIMEN_SYNC.
+ */
 export function answers(el: HTMLElement, calls: Calls) {
   const drawn = picture(el);
+  const sent: unknown[] = [];
+  const leave = named(SPECIMEN_SYNC).join(m => sent.push(m));
   const lit: (ReturnType<typeof picture> & { crosshairs: number })[] = [];
   const root = el.firstElementChild!;
   const box = root.getBoundingClientRect();
@@ -177,9 +302,11 @@ export function answers(el: HTMLElement, calls: Calls) {
     for (const type of ['pointerdown', 'pointerup']) root.dispatchEvent(new PointerEvent(type, where));
     root.dispatchEvent(new MouseEvent('click', where));
   }
+  leave();
   return {
     ...drawn,
     lit,
+    sent,
     layout: plain(calls.onLayout.mock.calls.at(-1)),
     hover: plain(calls.onHover.mock.calls),
     click: plain(calls.onClick.mock.calls),

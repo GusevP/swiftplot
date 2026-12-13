@@ -1,15 +1,20 @@
 import { plot } from '../chart.js';
 import { equal } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
+import { reaching } from '../features/pointer.js';
+import { focusing, track } from '../features/focusing.js';
+import { linked, relayed, type LinkedOptions } from '../features/linked.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
 import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
+import { reachIn } from '../shared.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { zoneOfAxis } from '../scales/time.js';
 import { systemZone } from '../zone.js';
+import { isLink, type Link } from '../sync.js';
 
 export type ControllerProps = Omit<Base, 'tooltip' | 'a11y' | 'table'> &
   Pick<Axes, 'view' | 'onViewChange'> & { data?: unknown };
@@ -24,7 +29,11 @@ export type Context = {
   zoneMoves?: number;
   /** Told when the build reads a value in the system's zone off the x axis, as a date on an axis of numbers. */
   local?: () => void;
+  /** Whether `sync` is given now: a tooltip along x then reads the row it sends. */
+  synced?: () => boolean;
 };
+/** Whether each chart an easy chart holds is given `sync` now, which a spec mount() was given reads for its own chart. */
+export const syncedOn = new WeakMap<Internals, () => boolean>();
 type Passed =
   | 'view'
   | 'hidden'
@@ -36,7 +45,9 @@ type Passed =
   | 'onClick'
   | 'onPointerChange'
   | 'onLayout'
-  | 'onHover';
+  | 'onHover'
+  | 'reach'
+  | 'sync';
 export type Built = {
   options: Omit<Options, 'use' | Passed>;
   /** Compared by value across updates: a change recreates the chart. */
@@ -46,6 +57,8 @@ export type Built = {
   texts?: unknown;
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
+  /** The x of the row nearest x, in the marks' space, undefined with none: what `linked()` is given as `snap`. */
+  rowKey?: (x: number) => number | undefined;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
@@ -73,9 +86,45 @@ export type EasyChart<P> = {
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
-/** Checked at every build and update, as `focused` alone rebuilds nothing. */
-export const refuse = (p: Pick<Base, 'focused'>, b: Built) => {
-  if (b.unfocused && p.focused != null) throw new Error(b.unfocused);
+type Lit = { ids: string[]; pin: boolean };
+/** `focused` as the core takes it, a string or null, and the set focusing() lights for a list or `{ ids, pin }`. */
+export const focusOf = (name: string, f: unknown): { core?: string | null; set?: Lit } => {
+  if (f == null || typeof f === 'string') return { core: f as string | null | undefined };
+  const listed = Array.isArray(f);
+  const { ids, pin } = (listed ? { ids: f } : f) as { ids?: unknown; pin?: unknown };
+  const list = Array.isArray(ids) ? [...ids] : undefined;
+  if (!list || list.some(id => typeof id !== 'string') || (pin !== undefined && typeof pin !== 'boolean'))
+    throw new TypeError(`${name}: focused takes an id, a list of ids or { ids, pin }`);
+  return { core: null, set: { ids: list, pin: !!pin } };
+};
+/** `sync` as linked() takes it: the link or the string that names one, and whether the window is shared. */
+export const syncOf = (name: string, s: unknown): { key: string | Link; view: boolean } | undefined => {
+  if (s == null) return undefined;
+  if (typeof s === 'string' || isLink(s)) return { key: s, view: false };
+  const { key, view, ...rest } = s as { key?: unknown; view?: unknown };
+  if ('by' in rest) throw new Error(`${name}: by is an option of sync(), not of the sync prop`);
+  if (
+    typeof s !== 'object' ||
+    Array.isArray(s) ||
+    Object.keys(rest).length ||
+    !(typeof key === 'string' || isLink(key)) ||
+    (view !== undefined && typeof view !== 'boolean') ||
+    (view && isLink(key) && typeof key.show !== 'function')
+  )
+    throw new TypeError(`${name}: sync takes a string, a link from sync() or { key, view }`);
+  return { key, view: !!view };
+};
+const AXISLESS = ['polar', 'blank'];
+/**
+ * Checked at every build and update, as `focused`, `reach` and `sync` alone rebuild nothing; without a build, only
+ * what the props take, ahead of the build that is checked once made.
+ */
+export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach' | 'sync'>, b?: Built) => {
+  if (b?.unfocused && p.focused != null) throw new Error(b.unfocused);
+  focusOf(name, p.focused);
+  reachIn(name, p.reach);
+  if (syncOf(name, p.sync) && b && AXISLESS.includes(b.options.frame!))
+    throw new Error(`${name}: sync does not apply, as there is no x axis`);
 };
 export const PASSED = new Set<string>([
   ...STATE,
@@ -85,6 +134,8 @@ export const PASSED = new Set<string>([
   'onViewChange',
   'onLayout',
   'onHover',
+  'reach',
+  'sync',
 ]);
 
 /** As the core keeps a mark: by key, type and options. */
@@ -105,6 +156,7 @@ export function create<P extends ControllerProps>(
   el: HTMLElement,
   initial: P,
   build: Build<P>,
+  name = 'chart',
 ): EasyChart<P> {
   let props = initial;
   let read: Read | undefined;
@@ -138,7 +190,7 @@ export function create<P extends ControllerProps>(
   let local = false;
   const context = (c: Pick<Context, 'source' | 'theme' | 'palette'>): Context => {
     local = false;
-    return { ...c, memo, zoneMoves, local: () => (local = true) };
+    return { ...c, memo, zoneMoves, local: () => (local = true), synced: () => syncing };
   };
   const zoneOf = (b: Built) => (local || zoneOfAxis(b.options.x) === false ? systemZone() : undefined);
   const moved = () => {
@@ -153,6 +205,72 @@ export function create<P extends ControllerProps>(
   const hovering = hovers(() => props.onHover && onHover);
   const clicking = clicks(() => props.onClick && onClick);
   const pointing = pointers(() => props.onPointerChange);
+  const reached = reaching(() => props.reach ?? undefined);
+  // Installed on a chart only while a list is given, as focusing() changes how the legend and the pointer share the
+  // focus; track() keeps what they focus meanwhile for it to start from.
+  const lit = focusing();
+  let given: Lit | undefined;
+  let on: Internals | undefined;
+  let lighting: ReturnType<Feature> | undefined;
+  const lights: Feature = c => {
+    on = c;
+    track(c);
+    lighting = given && lit(c);
+    return { destroy: () => void (lighting?.destroy(), (lighting = on = undefined)) };
+  };
+  /** The set to light for these props: a `focused` left out keeps the last, as the core keeps its string. */
+  const setOf = (p: P) => (p.focused === undefined ? given : focusOf(name, p.focused).set);
+  const lightUp = (set: Lit | undefined) => {
+    given = set;
+    lit.set(set?.ids ?? null, { pin: set?.pin });
+    if (set && on && !lighting) lighting = lit(on);
+    else if (!set && lighting) {
+      lighting.destroy();
+      lighting = undefined;
+    }
+  };
+  // One linked() a chart, installed the first time `sync` is given: its link is swapped as `sync` changes.
+  const relay = relayed();
+  const modeOf = (b: Built) => b.text?.mode ?? 'x';
+  /** The build the next linked() is made from, and whether `sync` is given. */
+  let wired: Built | undefined;
+  let syncing = false;
+  let linkOn: Internals | undefined;
+  let linking: ReturnType<Feature> | undefined;
+  const install = () => {
+    if (linking || !linkOn || !syncing) return;
+    // The relay decides whether the window is shared, as `sync` changes without a new linked().
+    linking = linked(relay.link, {
+      mode: modeOf(wired!),
+      snap: x => wired?.rowKey?.(x),
+      view: true,
+      held: () => (props.view === undefined ? undefined : tellView),
+    } as LinkedOptions)(linkOn);
+  };
+  const links: Feature = c => {
+    linkOn = c;
+    syncedOn.set(c, () => syncing);
+    install();
+    return {
+      update: () => linking?.update?.(),
+      letGo: () => linking?.letGo?.(),
+      destroy() {
+        syncedOn.delete(c);
+        const was = linking;
+        linking = linkOn = undefined;
+        was?.destroy();
+      },
+    };
+  };
+  const linkUp = (p: P, b: Built, shown = false) => {
+    const synced = syncOf(name, p.sync);
+    wired = b;
+    syncing = !!synced;
+    relay.to(synced?.key, synced?.view);
+    // The first linked() comes in under a resting pointer: its tooltip snaps now, before the link could hear it.
+    if (shown && syncing && !linking) internals!.sync();
+    install();
+  };
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
   let click: ReturnType<typeof clicking>;
@@ -163,6 +281,7 @@ export function create<P extends ControllerProps>(
     hover = hovering(c);
     click = clicking(c);
     pointing(c);
+    reached(c);
     return (laid = laying(c));
   };
   let windowed: { x?: Span; y?: Span; y2?: Span } = {};
@@ -175,13 +294,32 @@ export function create<P extends ControllerProps>(
       else delete windowed[k];
     }
   };
+  const tellView = (v: { x: Span; y?: Span; y2?: Span }) => {
+    if (!dying) props.onViewChange?.(v);
+  };
   const onViewChange = (v: { x: Span; y?: Span; y2?: Span }) => {
     remember(v);
-    props.onViewChange?.(v);
+    tellView(v);
   };
 
-  // The app may update the chart from onLayout or onHover, which must not run inside an update still being applied.
+  // An update or refresh the app makes while one is being applied, from a callback or another chart leaving a link,
+  // waits for it to end and then runs in call order on the props committed; a destroy drops what it left and the rest.
   let applying = false;
+  const later: (() => void)[] = [];
+  let dying = false;
+  const serial = (run: () => void) => {
+    if (destroyed || dying) return;
+    if (applying || later.length) later.push(run);
+    else run();
+  };
+  const drain = () => {
+    try {
+      while (later.length) later.shift()!();
+    } catch (e) {
+      later.length = 0;
+      throw e;
+    }
+  };
   let pending: { layout?: Layout; hover?: Hover | null } = {};
   let hovered = false;
   let shown: Hover | null = null;
@@ -209,7 +347,7 @@ export function create<P extends ControllerProps>(
     if (applying) pending.hover = hover;
     else tell(hover);
   };
-  // The hover is read after onLayout, as an update made from it reports a newer one itself.
+  // The hover waits for the work queued until here, as an update made from onLayout reports a newer one itself.
   const flush = () => {
     const { layout } = pending;
     delete pending.layout;
@@ -217,8 +355,10 @@ export function create<P extends ControllerProps>(
       if (layout) props.onLayout?.(layout);
     } finally {
       const { hover } = pending;
-      delete pending.hover;
-      if (hover !== undefined && !destroyed) tell(hover);
+      if (!later.length) {
+        delete pending.hover;
+        if (hover !== undefined && !destroyed) tell(hover);
+      }
     }
   };
 
@@ -228,7 +368,8 @@ export function create<P extends ControllerProps>(
       onViewChange,
       onHiddenChange: p.onHiddenChange,
     };
-    for (const k of STATE) if (p[k] !== undefined) w[k] = p[k];
+    for (const k of STATE)
+      if (p[k] !== undefined) w[k] = k === 'focused' ? focusOf(name, p.focused).core : p[k];
     return w;
   };
 
@@ -256,9 +397,11 @@ export function create<P extends ControllerProps>(
   try {
     built = build(props, context({ source: (read = readSource(props)).source, theme, palette }));
     zone = zoneOf(built);
-    refuse(props, built);
+    refuse(name, props, built);
     sent = wanted(props, built);
-    chart = plot(el, { ...(sent as Options), use: [...built.use(), keep] });
+    lightUp(setOf(props));
+    linkUp(props, built);
+    chart = plot(el, { ...(sent as Options), use: [...built.use(), keep, lights, links] });
   } catch (e) {
     themed.dispose();
     throw e;
@@ -272,6 +415,8 @@ export function create<P extends ControllerProps>(
   /** undo runs only when change() throws, as a throw from the callbacks flushed after it leaves the update applied. */
   function apply(next: P, r?: Read, undo?: () => void) {
     guarded(() => {
+      // A window the link replays as `sync` changes is shown on the axes and told to the callbacks committed.
+      relay.hold();
       try {
         change(next, r);
       } catch (e) {
@@ -281,6 +426,8 @@ export function create<P extends ControllerProps>(
         built.adopt?.();
         undo?.();
         throw e;
+      } finally {
+        relay.release();
       }
     });
   }
@@ -291,13 +438,19 @@ export function create<P extends ControllerProps>(
       run();
     } finally {
       applying = false;
-      flush();
+      try {
+        if (!dying) flush();
+      } finally {
+        if (dying) easy.destroy();
+        else drain();
+      }
     }
   }
 
   /** With r, the options are built again from it; without, only passed props changed. */
   function change(next: P, r?: Read) {
-    refuse(next, built);
+    refuse(name, next, r ? undefined : built);
+    const was = given;
     // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit,
     // onHover going forgets its last hover, and onClick coming or going sets the cursor.
     const asked = !props.onLayout && !!next.onLayout;
@@ -312,7 +465,9 @@ export function create<P extends ControllerProps>(
       if (next.theme !== props.theme) ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme));
       try {
         b = build(next, context({ source: r.source, theme: th, palette: pa }));
-        if (!equal(b.features, built.features)) uses = b.use();
+        refuse(name, next, b);
+        // linked() reads its mode once, when it is installed.
+        if (!equal(b.features, built.features) || (linking && modeOf(b) !== modeOf(built))) uses = b.use();
       } catch (e) {
         if (t !== themed) t.dispose();
         throw e;
@@ -343,7 +498,13 @@ export function create<P extends ControllerProps>(
       pending = hovered ? { hover: null } : {};
       held = hidden;
       try {
-        chart = plot(el, { ...sent, ...carried(props, windowed), use: [...built.use(), keep] } as Options);
+        lightUp(was);
+        linkUp(props, built);
+        chart = plot(el, {
+          ...sent,
+          ...carried(props, windowed),
+          use: [...built.use(), keep, lights, links],
+        } as Options);
         live = true;
       } catch {}
       throw e;
@@ -379,7 +540,9 @@ export function create<P extends ControllerProps>(
     if (uses) {
       try {
         drop();
-        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep] } as Options);
+        lightUp(setOf(next));
+        linkUp(next, b);
+        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep, lights, links] } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -408,6 +571,8 @@ export function create<P extends ControllerProps>(
     const reread = !equal(b.texts, built.texts);
     try {
       b.adopt?.();
+      lightUp(setOf(next));
+      linkUp(next, b, true);
       if (Object.keys(partial).length) chart.update(partial);
       if (reread) internals!.sync();
     } catch (e) {
@@ -425,7 +590,7 @@ export function create<P extends ControllerProps>(
       pending.hover = shown;
   }
 
-  return {
+  const easy: EasyChart<P> = {
     get chart() {
       return chart;
     },
@@ -433,24 +598,29 @@ export function create<P extends ControllerProps>(
       return (overlay ??= chart.overlay);
     },
     update(partial) {
-      if (destroyed) return;
-      const next = { ...props, ...partial };
-      const changed =
-        moved() ||
-        Object.keys(partial).some(k => !PASSED.has(k) && props[k as keyof P] !== next[k as keyof P]);
-      const r = readSource(next);
-      apply(next, changed || r !== read ? r : undefined);
-      // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
-      if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
+      serial(() => {
+        const next = { ...props, ...partial };
+        const changed =
+          moved() ||
+          Object.keys(partial).some(k => !PASSED.has(k) && props[k as keyof P] !== next[k as keyof P]);
+        const r = readSource(next);
+        apply(next, changed || r !== read ? r : undefined);
+        // As on plot(), an empty update measures the host again, where no ResizeObserver sees it change.
+        if (!Object.keys(partial).length && live) guarded(() => chart.update({}));
+      });
     },
     refresh() {
-      if (!destroyed) themed.refresh();
+      serial(() => themed.refresh());
     },
     destroy() {
       if (destroyed) return;
+      later.length = 0;
+      if (applying) return void (dying = true);
       destroyed = true;
       themed.dispose();
       if (live) chart.destroy();
+      live = false;
     },
   };
+  return easy;
 }

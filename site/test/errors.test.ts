@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { area, bar, dots, line, plot, sankey, sharedZero, ticked, time } from 'swiftplot';
+import { area, bar, dots, line, linked, plot, sankey, sharedZero, ticked, time } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -207,6 +207,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   '<name> does not apply, as data is a tree': () => ({ value: 'v' }),
   '<name> does not apply, as there are no axes': () => ({ zoom: true }),
   'focused does not apply, as its ids are the parts of one mark': () => ({ focused: 'a' }),
+  'focused takes an id, a list of ids or { ids, pin }': () => ({ focused: { ids: 'a' } }),
   'zoom does not apply to a grid of cells': () => ({ zoom: true }),
   'zoom does not apply to boxes': () => ({ zoom: true }),
   'follow does not apply to': () => ({ follow: true }),
@@ -308,6 +309,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'is not a time zone': () => ({ xAxis: { timeZone: 'Mars/Base' } }),
   "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
   'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),
+  'reach takes 0 or more': () => ({ reach: -1 }),
+  'sync does not apply, as there is no x axis': () => ({ sync: 'a' }),
+  'sync takes a string, a link from sync() or { key, view }': () => ({ sync: { key: 1 } }),
+  'by is an option of sync(), not of the sync prop': () => ({ sync: { key: 'a', by: (k: number) => k } }),
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
@@ -365,6 +370,15 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       onPointerChange() {},
     } as never),
+  'linked: takes a string or a link from sync()': () => linked(1 as never),
+  'linked: by is an option of sync(), not of linked()': () => linked('a', { by: (k: number) => k } as never),
+  'linked: one per chart': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      use: [linked('a'), linked('b')],
+    }),
   'plot: step is ticked(axis, { step })': () =>
     plot(document.createElement('div'), {
       width: 100,

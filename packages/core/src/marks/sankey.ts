@@ -1,7 +1,7 @@
 import { annotate } from '../labels.js';
 import { glLayer, program, rgba, stop, webgl } from '../gl.js';
 import type { Col, GlLayer, Label, Mark, Prepared, View } from '../types.js';
-import { worth, type Built } from './common.js';
+import { addTo, worth, type Built } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -86,12 +86,14 @@ export function totalsOf(
   { nodes, source, target, value }: Pick<SankeyOptions, 'nodes' | 'source' | 'target' | 'value'>,
   scale = 1,
 ) {
-  const [out, into] = [new Float64Array(nodes.length), new Float64Array(nodes.length)];
+  const n = nodes.length;
+  const [out, into] = [new Float64Array(n), new Float64Array(n)];
+  const [outLost, intoLost] = [new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < source.length; i++) {
-    out[source[i]!]! += worth(value[i]!) * scale;
-    into[target[i]!]! += worth(value[i]!) * scale;
+    addTo(out, outLost, source[i]!, worth(value[i]!) * scale);
+    addTo(into, intoLost, target[i]!, worth(value[i]!) * scale);
   }
-  return out.map((v, i) => Math.max(v, into[i]!));
+  return out.map((v, i) => Math.max(v + outLost[i]!, into[i]! + intoLost[i]!));
 }
 
 const nameIn = (nodes: string[]) => (i: number) => nodes[i] ?? `#${i}`;

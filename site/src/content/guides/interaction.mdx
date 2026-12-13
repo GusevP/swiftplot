@@ -52,6 +52,22 @@ they focus wins until they leave it, and the prop shows again; `null` focuses no
 line, area, bar, scatter, combo or radar chart, and throw on the charts of a single mark, such as a pie, whose ids are
 its parts. [Dashed forecasts](/examples/line-dashed) sets it from buttons of its own.
 
+`focused` takes a list too, to light several series at once: `focused: ['API', 'Web']`. A list that names no series,
+`[]` among them, dims every series, while a string with an unknown id dims nothing, so a list filtered per chart shows
+the same picture whether or not it still names a series there. `null` lets go. In React, `useState([])` therefore
+starts with every series dimmed: start from `null`. `{ ids, pin: true }` keeps the set lit while the pointer or the
+legend focuses another series; without `pin`, a set steps aside for them as one id does. What is lit, first to last:
+
+| Lit                                          | While                                   |
+| -------------------------------------------- | --------------------------------------- |
+| Every pinned set, together                   | one is given                            |
+| The series the pointer or the legend focuses | it lasts; of the two, the last to focus |
+| The set without `pin`                        | it is given                             |
+| The id given as a string                     | it is given                             |
+
+On `plot()` the list is a feature, `focusing(ids, { pin })` in `use`, with `set(ids, { pin })` to change it; the
+pinned sets of several `focusing()` add up. A string stays the core's `focused` option.
+
 ## Series names
 
 A chart from data names each series by its field. To show another name, give the field as `{ field, label }` in `y`
@@ -87,7 +103,7 @@ barChart(el, { data: rows, x: 'site', y: 'response', hoverColor: '#d97706' });
 
 `tooltip()` comes in two modes:
 
-- `{ mode: 'nearest', text }` shows what is nearest the pointer, within 20 px, or a dot the pointer is inside.
+- `{ mode: 'nearest', text }` shows what is nearest the pointer, within `reach` (20 px by default), or a dot the pointer is inside.
   `text(label, x, y, row)` gets the label of the mark hit, its x and y, and its row, so you can read more values from
   your own columns.
 - `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x.
@@ -208,7 +224,7 @@ Drag across the chart to zoom into what you mark out, and double-click to see it
 
 ## Clicks and the pointer
 
-`onClick(hit, at)` gets what is within 20 px of a click on the plot or a dot it is inside, or `null`, and the axis
+`onClick(hit, at)` gets what is within `reach` (20 px by default) of a click on the plot or a dot it is inside, or `null`, and the axis
 values at the click. A click that ends a drag is not one. `selected: [{ id: 'API', rows: [3] }]` picks rows out: they stay at full strength
 and, while nothing is focused, the other rows are drawn at `dim`. Bars and dots outline the rows picked. A line or an
 area is one shape, so picking any of its rows draws the whole of it at full strength.
@@ -219,30 +235,82 @@ index in `data` (for columns, into the columns) of the one row that was hit, to 
 where what was hit stands for no single row, such as a histogram bin or a stack's total, and `plot()` and `mount()`
 leave it out. [Click to pin](/examples/click-pin) names each cafe by `source` and picks it out by `row`.
 
-A line answers the pointer only when asked: `hit: true` on `lineChart` and on `comboChart`'s lines, or
-`line({ hit: nearestOnLine })` with `nearestOnLine` imported from `swiftplot`, gives `onHover`, `onClick` and the cursor the row of the line within 20 px, wherever no other mark
-answers. On a step line that is the row whose level the step holds there, on another line the nearer end of the
-segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still reads at the pointer's x. In
-[Rows from a step line under the pointer](/examples/line-hit) a Kaplan–Meier step gives its month, its share and the
-number at risk.
+The lines of `lineChart` and `comboChart` answer the pointer: `onHover`, `onClick`, the cursor and a nearest tooltip
+get the row of the line within `reach`. `hit: false` turns that off, and in `plot()` a `line()` answers only given
+`hit: nearestOnLine`, imported from `swiftplot`. On a step line the row is the one whose level the step holds there, on
+another line the nearer end of the segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still
+reads at the pointer's x, or at the row it sends under `sync`. In [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its
+share and the number at risk.
+
+Where marks overlap, a dot or a line within 20 px of the pointer, or `reach` if smaller, answers first; then the bar or
+other filled shape the pointer is inside; then the nearest edge within `reach`. So on a combo chart a line drawn over a
+bar answers near the line, and the bar away from it.
 
 Error bars answer within 4 px of their stem or caps, ahead of the bar or dot they stand on, and a scatter's
-`shape: 'tick'` within 20 px, as a dot does; both give the row they stand for, so in
+`shape: 'tick'` within `reach` of its drawn width; both give the row they stand for, so in
 [A forest plot](/examples/forest-plot) a study's interval and its marker reach `onHover` with the same row.
+
+How far the pointer reaches is `reach`, in CSS pixels, 20 by default: a prop of every chart from data, `mount()` and
+the components, handed to the tooltip, the focus, `onHover` and `onClick`, and an option of `tooltip()`,
+`hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })`, whose own value wins. A dot and a radar's corner
+are measured to their centre, a bar and a tick to their drawn edge, 0 inside, and a line to its stroke; an error bar keeps its 4 px at any
+reach. `reach: 0` answers only on contact, and `Infinity` anywhere in the plot and nothing outside it, where any
+other reach goes no further than 20 px. A tooltip that reads by x shows nothing where the x it reads is farther than `reach` from the pointer's.
+Dots, lines, bars, ticks and a radar's corners follow `reach`; the filled shapes of the charts of one mark (pie,
+funnel, radial bars, sankey, treemap, sunburst, heatmap, box plot and candlestick) answer inside themselves, whatever
+the reach. An area answers nothing itself: `areaChart`'s tooltip reads by x.
+A bar answers from up to 20 px outside its box by default, where 0.14 answered only inside it: `reach: 0` gives that
+back, and also takes the 20 px from dots and lines. [How far the pointer reaches](/examples/line-hit) has a slider for it.
+
+A tooltip that reads by x, `tooltip({ mode: 'x' })`, lists a row for each bar series too: the bar whose category, or
+histogram bin, holds the pointer's x, and none where no bar does, never a neighbour's. `hoverFocus()` in that mode
+lights that bar over its whole column, in its `hoverColor`, unless a line within 30 px, or `reach`, is lit first. That
+is `plot()`, `mount()` and `comboChart`; `barChart` reads in the nearest mode, by `reach`.
 
 `pointer: { x, y }` makes `hover()` and each of its three parts show what they do as if the user's pointer were there, and
 `onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
-`onHover(cb)` and `onLayout(cb)` are; the charts from data, `mount()` and the components take all four as props. Two
-charts can follow each other that way:
+`onHover(cb)` and `onLayout(cb)` are; the charts from data, `mount()` and the components take all four as props. A
+chart shows the `pointer` it is given only while the user's own is off it. To link charts, `sync` below needs no
+state of your own; `pointer` is for an app that moves the pointer itself.
 
-```ts
-const charts = [a, b].map((el, i) =>
-  plot(el, {
-    ...options,
-    use: [hover(tip), onPointerChange(p => charts[1 - i]!.update({ pointer: p }))],
-  }),
-);
+## Linked charts
+
+Charts given the same `sync` key share the pointer: what the pointer, a tap or the keys show on one, the others show at
+the same row, their tooltip, crosshair and the dim included, and `onHover` reports it there with `synced: true`. The
+chart pointed at reads its own tooltip at that row too, the row nearest the pointer, where without `sync` a line's
+tooltip reads at the pointer's x.
+
+```js
+lineChart(top, { data: days, x: 'date', y: 'visits', sync: 'traffic' });
+barChart(below, { data: days, x: 'date', y: 'signups', sync: 'traffic' });
 ```
+
+A row is matched by its key: its x as the app gives it, the ms of a date or a number, and on bars of categories the value
+behind the category, a date's ms where the categories are dates, else its text. So a line on a time axis above bars of
+the same days meets day by day, the categories in any order and the dates given as text on one chart and `Date`s on the
+other. A chart with no row of that key shows nothing there, never the nearest row. Only between two continuous x axes,
+when no row is known, is the pointer's x shown as it is. Bars lying down and heatmaps link by their category. A date in
+local time and the same date in UTC are different instants and do not meet, unless the page's zone is UTC.
+
+A string names a link shared by the page, two copies of swiftplot included. `sync()`, imported from `swiftplot`, makes
+a link object, for a set of charts kept apart from other strings, or to give `by`, which makes the keys that should
+meet equal: `sync({ by: startOfDay })` links an hourly line to daily bars, where without it only midnight matches.
+`by` goes only on `sync()`; `{ key, by }` throws.
+
+`{ key, view: true }` shares the window on x too: a zoom, a pan, a brush or a reset on one shows the same span on the
+others, which report it to their `onViewChange`, and a chart that joins later takes the last span. Only x axes of one
+kind share it: dates with dates, numbers with numbers, log with log, and categories of the same values in the same
+order. Another pair, such as a line on a time axis and bars of categories, keeps its own window and warns once in the
+console; the pointer still links them. A chart given a `view` of its own is told each span through `onViewChange` and
+keeps its view until the app passes it back, as `v-model:view` does.
+
+Not linked: a pinned tooltip, which chart has the keyboard's focus ring, what the live region reads out, a pan or pinch
+in progress, and the series lit, which an app links with `onHover` and `focused`. A chart sends nothing on from what
+it received, and the last chart to send clears the others as it leaves or is destroyed. Charts with no x axis (pie,
+funnel, radial bars, radar, sankey, treemap, sunburst) throw on `sync`. On `plot()` the link is a feature,
+`linked(link, { mode, snap, view })` in `use`, given a string or a `sync()`: give it the mode of the tooltip beside it,
+and in mode `'x'` a `snap` that finds the nearest row, or only the pointer's x is sent. See
+[Linked crosshairs](/examples/linked-crosshairs) and [A line above bars of the same days](/examples/linked-line-bars).
 
 ## Drawing over the chart
 
@@ -255,9 +323,11 @@ corner.
   axes' own values. It is called after the first paint and whenever the geometry changes, and not while the chart has no
   room. Each layout is a new frozen object and keeps converting by its own geometry.
 - `onHover(hover)` gets `{ px, py, hit }` as the pointer moves over the plot, and again when a zoom, new data or a resize
-  changes what is under it at rest. `hit` is the one `onClick` gets, with the `px` and `py` it is anchored at, such as a
-  dot's centre; it is `null` with nothing within 20 px and no dot the pointer is inside, and a line or an area answers
-  no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
+  changes what is under it at rest. `hit` is the one `onClick` gets at the same `reach`, with the `px` and `py` it is
+  anchored at, such as a dot's centre; it is `null` with nothing within `reach` (20 px by default) and no dot the pointer
+  is inside. A line answers by default on `lineChart` and `comboChart` (`hit: false` turns it off) and on `line()` given
+  `hit: nearestOnLine`, and within 20 px it answers ahead of a bar or another filled shape the pointer is inside; an
+  area answers no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
 
 On `plot()` both are features in `use`, read once, and the first `onLayout` runs inside `plot()`, before you
 have the chart. Make your nodes first and put them in `chart.overlay` once it is there:

@@ -2,8 +2,9 @@ import { upTo } from './common.js';
 import type { LineHit, Pen } from './line.js';
 
 /**
- * Lets a line answer the pointer within reach of the line as drawn, after every other kind of mark: a step with the row
- * whose level it holds there, else with the nearer end of the segment. Given to `line()` as `hit`.
+ * Lets a line answer the pointer within reach of the line as drawn, within 20 px ahead of a shape the pointer is inside
+ * and past that where it is the nearest mark: a step with the row whose level it holds there, else with the nearer end
+ * of the segment. Given to `line()` as `hit`.
  */
 export const nearestOnLine: LineHit = (
   { dpr, ox, kx, oy, ky, left, top, width: wide, height },
@@ -31,8 +32,8 @@ export const nearestOnLine: LineHit = (
   const shown = (px: number, py: number) =>
     px >= left && px <= left + wide && py >= top && py <= top + height;
   const s = Math.sign(kx);
-  const key = cx.subarray(0, c.n).map(v => s * v);
-  const ends = c.runs.map(r => r[1]);
+  let key: Float64Array | Int32Array | undefined;
+  let ends: number[] | undefined;
   return {
     hit(px, py, max) {
       const [X, Y] = [px * dpr, py * dpr];
@@ -42,9 +43,12 @@ export const nearestOnLine: LineHit = (
       let x0: number, y0: number, k0: number;
       // The line as the painter draws it, weighed piece by piece: a cubic as 16 straight parts. Where the pointer is
       // nearest, a step answers with the row whose level starts there and other curves with the nearer end.
-      const to = (x1: number, y1: number, a = 0, b = 0, c = 0, d = 0, n = 1) => {
+      const to = (x1: number, y1: number, a = x0, b = y0, c = x1, d = y1, n = 1) => {
         let [ax, ay] = [x0, y0];
-        for (let s = 1; s <= n && (x0 !== x1 || y0 !== y1); s++) {
+        // Nothing is drawn of a piece that stays where it starts; one with equal ends may loop between them, though
+        // line() asks for none: it curves only a run whose points are each in a pixel column of their own.
+        const still = x0 === x1 && y0 === y1 && a === x0 && b === y0 && c === x1 && d === y1;
+        for (let s = 1; s <= n && !still; s++) {
           const [t, u] = [s / n, 1 - s / n];
           const [dx, dy] = [
             u * u * u * x0 + 3 * u * t * (u * a + t * c) + t * t * t * x1 - ax,
@@ -82,8 +86,10 @@ export const nearestOnLine: LineHit = (
         lineTo: (x, y, k) => ((col = k), to(x, y)),
         bezierCurveTo: (a, b, c, d, x, y) => (col++, to(x, y, a, b, c, d, 16)),
       };
-      // The columns within reach and two more each side: a cubic's ends lean on their neighbours.
-      const l = upTo(key, s * X - best) - 2;
+      key ??= cx.subarray(0, c.n).map(v => s * v);
+      ends ??= c.runs.map(r => r[1]);
+      // The columns within reach, those on its edge too, and two more each side: a cubic's ends lean on their neighbours.
+      const l = upTo(key, s * X - best - 1e-6) - 2;
       const r = upTo(key, s * X + best) + 2;
       for (let i = upTo(ends, l), run; (run = c.runs[i++]) && run[0] < r;) trace(pen, run, run[3], l, r);
       if (!end) return null;

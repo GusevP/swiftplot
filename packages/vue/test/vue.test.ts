@@ -6,7 +6,9 @@ import {
   dots,
   legend,
   light,
+  hoverFocus,
   line,
+  sync as coreSync,
   ticked,
   toBlob,
   whenSettled,
@@ -20,6 +22,7 @@ import {
   createApp,
   createSSRApp,
   defineComponent,
+  Fragment,
   h,
   inject,
   nextTick,
@@ -34,11 +37,21 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { mount as mountChart, mountBare } from 'swiftplot/charts';
+import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
-import { ALL_SPECIMENS, CHARTS, answered, answers, specOf, spies } from '../../core/test/acceptance.js';
+import {
+  ALL_SPECIMENS,
+  AXISLESS,
+  CHARTS,
+  REACH_KINDS,
+  answered,
+  answers,
+  specOf,
+  spies,
+} from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
 import { BarePlot } from '../src/bare.js';
+import * as components from '../src/index.js';
 import { bind, type Declared } from '../src/bind.js';
 import {
   AreaChart,
@@ -51,6 +64,7 @@ import {
   LineChart,
   PieChart,
   Plot,
+  RadarChart,
   SankeyChart,
   ScatterChart,
   place,
@@ -411,6 +425,84 @@ test('focused reaches the chart as a LineChart prop and a Plot option, and null 
   expect(shot(plot('a'))).not.toBe(shot(plot()));
 });
 
+test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and an onHover that pins an arm keeps it lit until pin is left out', async () => {
+  const data = Array.from({ length: 11 }, (_, x) => ({ x, a: 1, b: 2, c: 3 }));
+  const props = {
+    data,
+    y: ['a', 'b', 'c'],
+    width: 300,
+    height: 200,
+    animate: false,
+    crosshair: false,
+    legend: false,
+    yAxis: { domain: [0, 4] },
+  };
+  const shot = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
+  const lineShot = (focused?: unknown) => shot(mount(LineChart, () => ({ ...props, focused })).el);
+  expect(lineShot(['a'])).toBe(lineShot('a'));
+  expect(lineShot({ ids: ['a', 'b'] })).not.toBe(lineShot());
+  const marks = [
+    line({ x: [0, 1], y: [0, 1], color: '#ff0000', width: 4, label: 'a' }),
+    line({ x: [0, 1], y: [1, 0], color: '#0000ff', width: 4, label: 'b' }),
+  ];
+  for (const [, Door] of DOORS) {
+    const plot = (focused?: unknown) =>
+      shot(mount(Door, () => ({ width: 100, height: 100, dim: 0.3, marks, focused })).el);
+    expect(plot(['a'])).toBe(plot('a'));
+    expect(plot({ ids: ['a'], pin: true })).not.toBe(plot());
+  }
+
+  let layout: Layout | undefined;
+  const arm = ref<string[]>();
+  const pin = ref(true);
+  const r = mount(LineChart, () => ({
+    ...props,
+    onLayout: (l: Layout) => (layout = l),
+    onHover: (hovered: Hover | null) => hovered && (arm.value = ['a', 'b']),
+    focused: arm.value && (pin.value ? { ids: arm.value, pin: true } : { ids: arm.value }),
+  }));
+  await point(r.el, layout!.xPx!(5), layout!.yPx!(1));
+  await nextTick();
+  expect(shot(r.el)).toBe(lineShot({ ids: ['a', 'b'], pin: true }));
+  pin.value = false;
+  await nextTick();
+  expect(shot(r.el)).toBe(lineShot('a'));
+
+  const bare = {
+    width: 300,
+    height: 200,
+    dim: 0.3,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 4], label: '' },
+    marks: (['a', 'b', 'c'] as const).map((k, i) =>
+      line({
+        x: data.map(r => r.x),
+        y: data.map(r => r[k]),
+        label: k,
+        color: ['#ff0000', '#0000ff', '#00ff00'][i]!,
+      }),
+    ),
+  };
+  const bareShot = (focused?: unknown) => shot(mount(BarePlot, () => ({ ...bare, focused })).el);
+  const use = [hoverFocus()];
+  const bareArm = ref<string[]>();
+  pin.value = true;
+  const b = mount(BarePlot, () => ({
+    ...bare,
+    use,
+    onLayout: (l: Layout) => (layout = l),
+    onHover: (hovered: Hover | null) => hovered && (bareArm.value = ['a', 'b']),
+    focused: bareArm.value && (pin.value ? { ids: bareArm.value, pin: true } : { ids: bareArm.value }),
+  }));
+  await point(b.el, layout!.xPx!(5), layout!.yPx!(1));
+  await nextTick();
+  expect(shot(b.el)).toBe(bareShot({ ids: ['a', 'b'], pin: true }));
+  expect(shot(b.el)).not.toBe(bareShot('a'));
+  pin.value = false;
+  await nextTick();
+  expect(shot(b.el)).toBe(bareShot('a'));
+});
+
 test('CSS variables set on an ancestor reach a LineChart, and a Plot takes them into its theme and its export', async () => {
   const inside = varied();
   const r = mount(
@@ -562,6 +654,186 @@ const DOORS = [
   ['Plot', Plot, mountChart],
   ['BarePlot', BarePlot, mountBare],
 ] as const;
+
+const nameOf = (component: string) => component[0]!.toLowerCase() + component.slice(1);
+
+test.each(Object.entries(REACH_KINDS))(
+  '%s takes reach, changed and removed, and sends a wrong one to @error',
+  async (name, props) => {
+    const C = (components as unknown as Record<string, Component>)[name]!;
+    const onError = vi.fn();
+    const reach = ref<unknown>(40);
+    mount(C, () => ({ width: 100, height: 100, animate: false, ...props, onError, reach: reach.value }));
+    for (const next of [Infinity, -1, undefined]) {
+      reach.value = next;
+      await settle();
+    }
+    expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+      `${nameOf(name)}: reach takes 0 or more`,
+    ]);
+  },
+);
+
+const named = () =>
+  (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')];
+
+test.each(Object.entries(REACH_KINDS))(
+  '%s takes sync as a prop, changed to an equal object and removed, where it has an x axis, and sends it to @error where not',
+  async (name, props) => {
+    const C = (components as unknown as Record<string, Component>)[name]!;
+    const onError = vi.fn();
+    const key = `vue kinds: ${name}`;
+    const sync = ref<unknown>(key);
+    const refused = AXISLESS.includes(name);
+    mount(C, () => ({ width: 100, height: 100, animate: false, ...props, onError, sync: sync.value }));
+    expect(named()?.has(key) ?? false).toBe(!refused);
+    sync.value = { key };
+    await settle();
+    expect(named()?.has(key) ?? false).toBe(!refused);
+    sync.value = undefined;
+    await settle();
+    expect(named()?.has(key) ?? false).toBe(false);
+    expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(
+      refused ? Array(2).fill(`${nameOf(name)}: sync does not apply, as there is no x axis`) : [],
+    );
+  },
+);
+
+const dashed = (el: Element) => {
+  const cross = [...el.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed');
+  return !!cross && cross.style.display !== 'none';
+};
+const days = [1, 2, 3, 4].map(v => ({ d: `2024-01-0${v}`, v }));
+
+test("a LineChart above a BarChart with one sync: the bars show the tip of the line's day and the line its crosshair at a bar, with no app state", async () => {
+  const sync = ref<string | { key: string }>('vue pair');
+  const shown = { data: days, x: 'd', y: 'v', width: 200, height: 100, animate: false };
+  const r = render(() =>
+    h(Fragment, null, [
+      h(LineChart as Component, { ...shown, sync: sync.value }),
+      h(BarChart as Component, { ...shown, sync: sync.value }),
+    ]),
+  );
+  mounted.push(r.unmount);
+  const [lineHost, barHost] = [...r.container.children] as HTMLElement[];
+  await point(lineHost!, 100, 50);
+  expect(tipOf(barHost!)()).toBe(true);
+  sync.value = { key: 'vue pair' };
+  await settle();
+  expect(tipOf(barHost!)()).toBe(true);
+  await leave(lineHost!);
+  expect(tipOf(barHost!)()).toBe(false);
+  await point(barHost!, 100, 50);
+  expect(dashed(lineHost!)).toBe(true);
+  await leave(barHost!);
+  expect(dashed(lineHost!)).toBe(false);
+});
+
+test.each(DOORS)('a %s takes sync, changed and removed', async (_, Plot) => {
+  const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], label: 'a', color: '#ff0000' })];
+  const tooltip = { mode: 'x', title: String, value: String };
+  const sync = ref<string | undefined>('vue doors');
+  const sender = mount(Plot, () => ({ ...plotted, marks, tooltip, sync: 'vue doors' }));
+  const r = mount(Plot, () => ({ ...plotted, marks, tooltip, sync: sync.value }));
+  await point(sender.el, 100, 50);
+  expect(dashed(r.el)).toBe(true);
+  await leave(sender.el);
+  sync.value = undefined;
+  await settle();
+  await point(sender.el, 100, 50);
+  expect(dashed(r.el)).toBe(false);
+  await leave(sender.el);
+});
+
+test('v-model:view on a receiver of sync with view follows the window another LineChart zooms to', async () => {
+  const key = coreSync();
+  const view = ref<{ x: number[] }>();
+  const sent = vi.fn();
+  const shown = {
+    data: rows(() => 0.5),
+    zoom: true,
+    width: 100,
+    height: 100,
+    ...look,
+    sync: { key, view: true },
+  };
+  const sender = mount(LineChart, () => ({ ...shown, 'onUpdate:view': sent }));
+  mount(LineChart, () => ({
+    ...shown,
+    view: view.value,
+    'onUpdate:view': (v: { x: number[] }) => (view.value = v),
+  }));
+  wheel(sender.el, 50, 50, -300, { ctrlKey: true });
+  await settle();
+  const x = view.value!.x;
+  expect(x[1]! - x[0]!).toBeLessThan(10);
+  expect(x).toEqual(sent.mock.lastCall?.[0].x);
+  expect(sent).toHaveBeenCalledTimes(1);
+});
+
+test('a LineChart with a view of its own shows the window another zooms to through v-model:view, and not without it', async () => {
+  const key = coreSync();
+  const shown = {
+    data: rows(() => 0.5),
+    zoom: true,
+    width: 100,
+    height: 100,
+    ...look,
+    sync: { key, view: true },
+  };
+  const sender = mount(LineChart, () => shown);
+  const view = ref({ x: [2, 4] });
+  const layouts: Layout[] = [];
+  const kept = vi.fn();
+  mount(LineChart, () => ({
+    ...shown,
+    view: view.value,
+    'onUpdate:view': (v: { x: number[] }) => (view.value = v),
+    onLayout: (l: Layout) => (layouts[0] = l),
+  }));
+  mount(LineChart, () => ({
+    ...shown,
+    view: { x: [2, 4] },
+    'onUpdate:view': kept,
+    onLayout: (l: Layout) => (layouts[1] = l),
+  }));
+  wheel(sender.el, 50, 50, -300, { ctrlKey: true });
+  await settle();
+  const { x } = view.value;
+  expect(x[1]! - x[0]!).toBeLessThan(10);
+  expect(kept.mock.lastCall?.[0].x).toEqual(x);
+  const ends = (l: Layout, [lo, hi]: number[]) => [l.xPx!(lo!), l.xPx!(hi!)].map(Math.round);
+  expect([ends(layouts[0]!, x), ends(layouts[1]!, [2, 4])]).toEqual([
+    [0, 100],
+    [0, 100],
+  ]);
+});
+
+test('Vue re-exports sync', () => {
+  expect(components.sync).toBe(coreSync);
+});
+
+test.each(DOORS)('a %s hands reach to onHover, changed and removed', async (_, Plot) => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const reach = ref<number | undefined>(40);
+  const r = mount(Plot, () => ({
+    ...plotted,
+    width: 100,
+    marks: dot(),
+    animate: false,
+    onHover,
+    reach: reach.value,
+  }));
+  // The dot is at (50, 50).
+  const row = async (y: number) => (await point(r.el, 50, y), onHover.mock.lastCall?.[0]?.hit?.row);
+  expect(await row(81)).toBe(0);
+  reach.value = 10;
+  await nextTick();
+  expect(await row(80)).toBeUndefined();
+  reach.value = undefined;
+  await nextTick();
+  expect([await row(65), await row(79)]).toEqual([0, undefined]);
+});
 
 test.each(DOORS)('a %s takes a11y() in use', (_, Plot) => {
   const p = mount(Plot, () => ({
@@ -2243,7 +2515,7 @@ test('a slot renders inside the overlay of a Plot, reaches injections, and follo
   expect(r.el.querySelector('b')).toBe(marker);
 });
 
-test('a hovered dot shows the slot tooltip at its anchor until the pointer leaves; a line hovers with no hit', async () => {
+test('a hovered dot shows the slot tooltip at its anchor until the pointer leaves; a line with hit false hovers with none', async () => {
   const data = rows(() => 0.5);
   const inPlot = slotted(
     Plot,
@@ -2266,16 +2538,16 @@ test('a hovered dot shows the slot tooltip at its anchor until the pointer leave
   }
   const line = slotted(
     LineChart,
-    () => ({ data, ...size, ...look }),
+    () => ({ data, ...size, ...look, hit: false }),
     () => ({ default: marked }),
   );
   await point(line.el, 103, 52);
   expect(line.el.querySelector('u')!.textContent).toBe('[103,52,false]');
 });
 
-test('a LineChart and a ComboChart given hit give the slot the row of their line under the pointer', async () => {
+test('a LineChart and a ComboChart give the slot the row of their line under the pointer, unless hit is false', async () => {
   const data = rows(() => 0.5);
-  const hit = ref(false);
+  const hit = ref<boolean | undefined>(false);
   const charts = [
     slotted(
       LineChart,
@@ -2293,11 +2565,50 @@ test('a LineChart and a ComboChart given hit give the slot the row of their line
     await point(el, 103, 52);
     expect(el.querySelector('u')!.textContent).toBe('[103,52,false]');
   }
-  hit.value = true;
+  hit.value = undefined;
   await nextTick();
   for (const { el } of charts) {
     await point(el, 104, 52);
     expect(el.querySelector('u')!.textContent).toBe('[104,52,true]');
+  }
+  const bare = slotted(
+    LineChart,
+    () => ({ data, ...size, ...look }),
+    () => ({ default: marked }),
+  );
+  await nextTick();
+  await point(bare.el, 103, 52);
+  expect(bare.el.querySelector('u')!.textContent).toBe('[103,52,true]');
+});
+
+test('a LineChart and a ComboChart report the row of their line to @hover, @click and a nearest tooltip, with no hit given', async () => {
+  const data = [{ x: Number.NaN, a: 0.5 }, ...rows(x => x / 10)];
+  const yAxis = { domain: [0, 1] as [number, number] };
+  const props = { data, ...size, ...look, yAxis };
+  const combined = { ...props, x: 'x', lines: 'a' } as const;
+  const text = (_: string, x: number, y: number) => `${x} ${y}`;
+  for (const own of [{}, { hit: false }]) {
+    const { onHover, onClick } = spies();
+    const told = { ...own, onHover, onClick };
+    for (const [chart, given, spec] of [
+      [LineChart, props, lineChart.spec({ ...props, ...own, tooltip: false })],
+      [ComboChart, combined, comboChart.spec({ ...combined, ...own, tooltip: false })],
+    ] as const) {
+      const { el } = mount(chart, () => ({ ...given, ...told }));
+      for (const spy of [onHover, onClick]) spy.mockClear();
+      await point(el, 138, 32);
+      click(el, 138, 32);
+      const reported = [onHover.mock.lastCall![0].hit, onClick.mock.lastCall![0]];
+      const hit = { row: 7, source: 8, x: 7, y: 0.7 };
+      if ('hit' in own) expect(reported).toEqual([null, null]);
+      else expect(reported).toMatchObject([hit, hit]);
+
+      const bare = mount(Plot, () => ({ ...spec, tooltip: { mode: 'nearest', text } }));
+      const shown = tipOf(bare.el);
+      await point(bare.el, 138, 32);
+      expect(shown()).toBe(!('hit' in own));
+      if (shown()) expect(bare.el.textContent).toContain('7 0.7');
+    }
   }
 });
 
@@ -3285,6 +3596,8 @@ const SPECIMEN_COMPONENTS = {
   histogram: HistogramChart,
   boxPlot: BoxPlotChart,
   candlestick: CandlestickChart,
+  heatmap: HeatmapChart,
+  radar: RadarChart,
 } as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>

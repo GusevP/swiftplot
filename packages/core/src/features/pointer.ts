@@ -1,5 +1,5 @@
-import { clamp } from '../shared.js';
-import type { Internals, Span } from '../types.js';
+import { clamp, NEAREST_PX } from '../shared.js';
+import type { Feature, Hit, Internals, Mark, Span } from '../types.js';
 
 export const SLOP_PX = 4;
 
@@ -11,6 +11,64 @@ export const settle = (chart: Internals) =>
     chart.drag.active = false;
     chart.sync();
   }, 0);
+
+/**
+ * The reach of an easy chart's `reach` prop, read at each move, for its pointer features given none of their own; one
+ * that gives none falls back to the reach given before it, as a controller's prop left out does to its spec's.
+ */
+const reaches = new WeakMap<Internals, () => number | undefined>();
+export const reaching =
+  (reach: () => number | undefined): Feature =>
+  chart => {
+    const before = reaches.get(chart);
+    reaches.set(chart, () => reach() ?? before?.());
+    return { destroy() {} };
+  };
+/** A feature's reach: its own, else the chart's, else undefined, where each feature has its own default. */
+export const reachOf = (chart: Internals, own: number | undefined) => own ?? reaches.get(chart)?.();
+
+/**
+ * What answers the pointer at (px, py) within reach: a dot, line, tick or error bar within min(reach, 20) px, then the
+ * shape the pointer is inside, then the nearest bar's edge or anything else within reach.
+ */
+export function pick(
+  chart: Internals,
+  px: number,
+  py: number,
+  reach = NEAREST_PX,
+): (Hit & { mark: Mark }) | null {
+  if (reach > NEAREST_PX) {
+    const m = chart.margin();
+    const { width, height } = chart.size();
+    // Outside the plot Infinity reaches nothing, and any other reach no further than by default.
+    if (px < m.left || px > width - m.right || py < m.top || py > height - m.bottom) {
+      if (reach === Infinity) return null;
+      reach = NEAREST_PX;
+    }
+  }
+  // Asked just above 0, a tick or anything else measured to its edge answers at reach 0 where the pointer is on it,
+  // while chart.hit at max 0 keeps 0.14's answer for the features that ask what is under the pointer.
+  const r = Math.min(reach, NEAREST_PX) || Number.MIN_VALUE;
+  const point = (h: (Hit & { mark: Mark }) | null) =>
+    h && h.mark.type !== 'bar' && (h.distance < r || h.mark.type === 'line') ? h : null;
+  // A filled shape the pointer is inside reports r, as a line on the boundary can; chart.hit gives a line only where
+  // nothing else answers.
+  const near = chart.hit(px, py, r, t => t === 'bar');
+  const shape = point(near) ? null : near;
+  const first = point(near) ?? (shape && chart.hit(px, py, r, t => t !== 'line'));
+  if (first) return first;
+  const bars = chart.marks().some(k => k.type === 'bar');
+  const under = bars ? chart.hit(px, py, 0) : null;
+  if (under?.mark.type === 'bar') return under;
+  if (shape || !(bars || reach > r)) return shape;
+  const other = chart.hit(px, py, reach, t => t === 'line');
+  if (!(reach > r)) return other;
+  if (!other) return chart.hit(px, py, reach);
+  // Nothing is under the pointer, so only a line strictly nearer beats other: asked just below its distance, as a mark
+  // may answer at max itself (radar does) and chart.hit prefers it to any line.
+  const line = chart.hit(px, py, other.distance * (1 - Number.EPSILON));
+  return line?.mark.type === 'line' && line.distance < other.distance ? line : other;
+}
 
 /** Where a point of the page is on the chart in CSS pixels, and whether it is inside the plot rectangle. */
 export function position(chart: Internals, clientX: number, clientY: number) {

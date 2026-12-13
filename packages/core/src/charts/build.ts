@@ -3,24 +3,31 @@ import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { animate } from '../features/animate.js';
 import { crosshair } from '../features/crosshair.js';
+import { focusing } from '../features/focusing.js';
 import { follow } from '../features/follow.js';
 import { hoverFocus } from '../features/hoverFocus.js';
 import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
+import { linked, type LinkedOptions } from '../features/linked.js';
 import { onClick, onHover, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
+import { reading } from '../features/pointing.js';
+import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
 import { grouped, type Grouped } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { dark, light, type Theme } from '../theme.js';
-import type { Axis, Feature, Internals, Mark, Options } from '../types.js';
+import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js';
 import { zoneFrom } from '../zone.js';
 import {
   create,
+  focusOf,
   PASSED,
   refuse,
+  syncedOn,
+  syncOf,
   type Build,
   type Context,
   type ControllerProps,
@@ -334,20 +341,24 @@ const themeFor = (t: Base['theme']): Theme | undefined =>
   t === 'light' ? light : t === 'dark' ? dark : t === 'auto' ? undefined : t;
 
 /** The options plot() would get, without an element: a theme of 'auto' builds with the light theme and leaves it out. */
-function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
+function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P): Options {
   const theme = themeFor(p.theme);
+  let synced: ReturnType<typeof syncOf>;
   const context: Context = {
     source: source(p.data as Data | null | undefined) as Source<never>,
     theme: theme ?? light,
     memo: (_name, _deps, make) => make(),
+    synced: () => !!synced || !!(reading && syncedOn.get(reading)?.()),
   };
   const b = build(p, context);
-  refuse(p, b);
+  refuse(name, p, b);
   const {
     onLayout: _,
     onHover: _h,
     onClick: _c,
     onPointerChange: _p,
+    reach,
+    sync: _s,
     ...passed
   } = Object.fromEntries(
     [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
@@ -358,6 +369,21 @@ function specOf<P extends ControllerProps>(build: Build<P>, p: P): Options {
   if (p.onHover) use.push(onHover(p.onHover));
   if (p.onClick) use.push(onClick(p.onClick));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
+  if (reach != null) use.push(reaching(() => reach as number));
+  const { core, set } = focusOf(name, p.focused);
+  if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
+  if (set) use.push(focusing(set.ids, { pin: set.pin }));
+  synced = syncOf(name, p.sync);
+  if (synced)
+    use.push(
+      linked(synced.key, {
+        mode: b.text?.mode ?? 'x',
+        snap: b.rowKey,
+        view: synced.view,
+        held: () =>
+          p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),
+      } as LinkedOptions),
+    );
   return defined({ ...b.options, theme: given, ...passed, use }) as Options;
 }
 
@@ -393,10 +419,10 @@ export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Sh
   const build = withEmpty(withAxes(`${kind}Chart`, drawn as never, kind === 'line' || kind === 'area'));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
-      create(el, props as never, build as Build<never>) as unknown as ChartOf<K, D>,
+      create(el, props as never, build as Build<never>, `${kind}Chart`) as unknown as ChartOf<K, D>,
     {
       spec: <D extends Input | undefined = undefined>(props: Kinds<D>[K]) =>
-        specOf(build as Build<never>, props as never),
+        specOf(`${kind}Chart`, build as Build<never>, props as never),
     },
   );
 }

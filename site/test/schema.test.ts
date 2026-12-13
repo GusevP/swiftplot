@@ -145,6 +145,17 @@ describe('the fixtures', () => {
   test.each([
     ['crosshair', ['line', 'area', 'combo'], { crosshair: false }],
     ['hoverColor', ['bar', 'combo'], { hoverColor: 'red' }],
+    ['reach', Object.keys(kinds), { reach: 40 }],
+    [
+      'sync',
+      ['line', 'area', 'bar', 'scatter', 'heatmap', 'histogram', 'boxPlot', 'candlestick', 'combo'],
+      { sync: 'a' },
+    ],
+    [
+      'sync as { key, view }',
+      ['line', 'area', 'bar', 'scatter', 'heatmap', 'histogram', 'boxPlot', 'candlestick', 'combo'],
+      { sync: { key: 'a', view: true } },
+    ],
     ...(['integer', 'maxTicks'] as const).flatMap(option => {
       const axis = { [option]: option === 'integer' ? true : 5 };
       return [

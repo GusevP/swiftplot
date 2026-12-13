@@ -1,4 +1,4 @@
-import type { Col } from './types.js';
+import type { Col, Span } from './types.js';
 
 /**
  * Counts values per bin, as the bounds of one bar per bin. A bin holds its lower edge and the last bin
@@ -139,4 +139,23 @@ export function fiveNumbers(groups: Col[]) {
     max[g] = v.at(-1) ?? NaN;
   });
   return { min, q1, median, q3, max };
+}
+
+/** 0.6 of the smallest gap between distinct x, or of fallback where there is none, and that gap. */
+export function spacing(x: Col, fallback: number): { width: number; gap: number; lone?: Span } {
+  const at = Float64Array.from(x).sort();
+  let gap = Infinity;
+  for (let i = 1; i < at.length; i++) {
+    const d = at[i]! - at[i - 1]!;
+    if (d > 0 && d < gap) gap = d;
+  }
+  return gap < Infinity
+    ? { width: gap * 0.6, gap }
+    : {
+        width: fallback * 0.6,
+        gap: fallback,
+        // A candle or bar alone would otherwise fill the axis, whose extent is its width.
+        ...(at.length &&
+          Number.isFinite(at[0]) && { lone: [at[0]! - fallback / 2, at[0]! + fallback / 2] as Span }),
+      };
 }

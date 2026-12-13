@@ -128,8 +128,8 @@ export const recharts: Migration = {
         { theirs: 'isAnimationActive', ours: ['animate'] },
         {
           theirs: 'syncId',
-          ours: ['pointer', 'onPointerChange'],
-          note: "Pass the value one chart's `onPointerChange` reports, `null` when the pointer leaves, on to the other's `pointer`.",
+          ours: ['sync'],
+          note: 'The same string on each chart links their pointers, and `{ key, view: true }` their zoom too. Rows meet by their x value, not by index, as `syncMethod="value"` does.',
         },
         {
           theirs: '<Brush>',

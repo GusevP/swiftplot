@@ -249,7 +249,16 @@ export type Mark = {
    * The mark's rows in the space sampleAtX answers in: their x, ascending, and what row i shows, read as a sample is.
    * `row` is the index Internals.row() and hits know row i by, when it is not i.
    */
-  rows?: { x: Col; at(i: number): number | Sample | undefined; row?(i: number): number };
+  rows?: {
+    x: Col;
+    at(i: number): number | Sample | undefined;
+    row?(i: number): number;
+    /**
+     * Of rows that each read an interval of x, such as bars, the row i whose interval holds x, else -1: nothing reads there.
+     * `pitch` is the width of a category on the chart, which a stacked or dodged bar reads at least, about its x.
+     */
+    holding?(x: number, pitch?: number): number;
+  };
   /**
    * The tooltip and the live region read the mark at its rows' own x only, where sampleAtX would interpolate between
    * them: at an x with no row, or a row with no value, they write no line for it.
@@ -479,12 +488,17 @@ export type Laid = {
 export type LayoutAxis = { readonly domain: Readonly<Span>; readonly ticks: readonly Readonly<Tick>[] };
 
 /**
- * The user's pointer, and the nearest thing within 20 px of it or a dot it is inside, or null. px and py are
- * the pointer in CSS pixels relative to the chart; the hit is the one onClick gets, in real values, and its own
- * px and py are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values,
- * not pixels.
+ * The user's pointer, and the nearest thing within `reach` of it (20 px by default) or a dot it is inside, or null.
+ * px and py are the pointer in CSS pixels relative to the chart; the hit is the one onClick gets, in real values, and
+ * its own px and py are where it is anchored, such as a dot's centre. onClick's second argument differs: it is values,
+ * not pixels. `synced` is set for the pointer of another chart that `linked()` brought, whose py is NaN as it gives no y.
  */
-export type Hover = { px: number; py: number; hit: (Hit & { mark: Mark; px: number; py: number }) | null };
+export type Hover = {
+  px: number;
+  py: number;
+  hit: (Hit & { mark: Mark; px: number; py: number }) | null;
+  synced?: true;
+};
 
 export type Options = {
   /** The width in CSS pixels; when omitted the chart follows its container. */
@@ -713,24 +727,50 @@ export type Internals = {
   drag: { brush: boolean; pan: 'plain' | 'shift' | false; active: boolean; readonly child: boolean };
   /** Runs every feature's update() and then reports the hover to the app, for a change under a resting pointer that the chart cannot see, such as the end of a drag. */
   sync(): void;
-  /** `without` leaves out the marks of that type while the hit is chosen. */
-  hit(px: number, py: number, max: number, without?: string): (Hit & { mark: Mark }) | null;
+  /** `without` leaves out the marks of the types it is true for while the hit is chosen. */
+  hit(
+    px: number,
+    py: number,
+    max: number,
+    without?: (type: string) => boolean,
+  ): (Hit & { mark: Mark }) | null;
   /** Row i of a shown mark by index, so rows that share a pixel are each reached; null when it is not drawn. */
   row(mark: Mark, i: number): Placed | null;
   /**
    * The point the keys chose, set by the feature that steps through rows: until the user's pointer next moves it wins
    * over both pointers in the tooltip, the dimming and onHover. Asked each time, it gives null while its row is not drawn.
+   * `row` counts the mark's rows in x order, as xsOf() and sampleOf() read them; the hit's row is chart.row()'s.
    */
   keyed?:
     | (() => { mark: Mark; row: number; px: number; py: number; hit: (Hit & { mark: Mark }) | null } | null)
     | null;
-  /** The app's `pointer`, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
-  pointer(): { x: number; y?: number } | null;
+  /** In CSS pixels, the app's `pointer` or the one given, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
+  pointer(p?: Options['pointer']): { x: number; y?: number } | null;
+  /**
+   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or in mode 'nearest' the row it
+   * matched, or null when there is none or it is outside the plot, shown one rung under `pointer`; `shown` is that x
+   * while it is what the pointer shows, for onHover.
+   */
+  linked?: {
+    at(): number | NonNullable<ReturnType<NonNullable<Internals['keyed']>>> | null;
+    shown: number | null;
+  };
   /**
    * Dims everything outside the group. When the chart holds no second group to dim, a row focuses
-   * that one row of its mark instead and dims the mark's other rows.
+   * that one row of its mark instead and dims the mark's other rows. `set` lights the marks its test is true for, while
+   * no group or row is focused and in place of `focused`, even none; a call without it lets go of the last.
    */
-  focus(group: string | null, row?: { mark: Mark; row: number }): void;
+  focus(
+    group: string | null,
+    row?: { mark: Mark; row: number },
+    set?: readonly [true, (k: Mark) => boolean],
+  ): void;
+  /**
+   * Set by the first focusing() installed, or by its track() on a chart of mount() or the easy charts, and kept after:
+   * what the legend and the pointer focus through, in place of focus(), each focus replacing the last while no
+   * focusing() is installed; and whether a pinned set holds the focus, so the pointer picks no bar for its `hoverColor`.
+   */
+  focusBy?: { legend: Internals['focus']; pointer: Internals['focus']; pinned(): boolean };
 };
 
 /**

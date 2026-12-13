@@ -18,13 +18,15 @@ export function mount(el) {
     data: days,
     x: 'date',
     y: 'visits',
-    onPointerChange: p => errors.update({ pointer: p && { x: p.x } }),
+    zoom: true,
+    sync: { key: 'traffic', view: true },
   });
   const errors = lineChart(below, {
     data: days,
     x: 'date',
     y: 'errors',
-    onPointerChange: p => visits.update({ pointer: p && { x: p.x } }),
+    zoom: true,
+    sync: { key: 'traffic', view: true },
   });
   return {
     destroy() {

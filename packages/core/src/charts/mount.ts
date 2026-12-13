@@ -13,8 +13,8 @@ import { create, PASSED, type Built, type Context, type EasyChart } from './cont
 import type { Base } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
-export type BarePlotOptions = Omit<Options, 'theme'> &
-  Pick<Base, 'theme'> & {
+export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
+  Pick<Base, 'theme' | 'reach' | 'focused' | 'sync'> & {
     /**
      * A tooltip at the pointer, the focus of what it names and, in mode `'x'`, the crosshair, as `use: [hover(tip)]`
      * gives, reading this text. A new tip of the same mode is read from then on and keeps the chart. A `tooltip()`,
@@ -38,9 +38,9 @@ export type BarePlotOptions = Omit<Options, 'theme'> &
      */
     onLayout?: LayoutReport;
     /**
-     * Called for a click on the plot, but not for one that ends a drag: with what is within 20 px of it or a dot it is
-     * inside, or null, and the values at the click, y2 among them when there is a second axis. While it is set, the
-     * cursor is a pointer over a hit.
+     * Called for a click on the plot, but not for one that ends a drag: with what is within `reach` of it (20 px by
+     * default) or a dot it is inside, or null, and the values at the click, y2 among them when there is a second axis.
+     * While it is set, the cursor is a pointer over a hit.
      */
     onClick?: ClickReport;
     /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */
@@ -95,18 +95,20 @@ type Mode<M> = Extract<Grouped, { mode: M }>;
 /** Text of the mode the tip has now, whose formatters call the tip read when they run. */
 const current = (read: () => Grouped | undefined): Grouped => {
   const tip = <M>() => read() as Mode<M>;
-  return read()!.mode === 'x'
-    ? {
-        mode: 'x',
-        title: x => tip<'x'>().title(x),
-        value: (...given) => tip<'x'>().value(...given),
-        snap: x => tip<'x'>().snap?.(x) ?? x,
-      }
-    : {
-        mode: 'nearest',
-        text: (...given) => tip<'nearest'>().text(...given),
-        lying: () => !!tip<'nearest'>().lying?.(),
-      };
+  const text: Grouped =
+    read()!.mode === 'x'
+      ? {
+          mode: 'x',
+          title: x => tip<'x'>().title(x),
+          value: (...given) => tip<'x'>().value(...given),
+          snap: x => tip<'x'>().snap?.(x) ?? x,
+        }
+      : {
+          mode: 'nearest',
+          text: (...given) => tip<'nearest'>().text(...given),
+          lying: () => !!tip<'nearest'>().lying?.(),
+        };
+  return Object.defineProperty(text, 'reach', { get: () => read()?.reach, enumerable: true });
 };
 
 /** What a door adds to the options it passes on: the texts read and the features reading them. */
@@ -114,6 +116,10 @@ type Added = {
   options?: Partial<Options>;
   tip?: Grouped;
   said?: Grouped;
+  /** The text whose mode `sync` reads, whether or not a tooltip shows it. */
+  text?: Grouped;
+  /** The x of the row nearest an x, undefined with none: the key `sync` sends in mode 'x'. */
+  rowKey?: (x: number) => number | undefined;
   features: unknown;
   /** The mode a tooltip with no text of the app's own has over these marks, whether or not it shows one. */
   mode?: Grouped['mode'];
@@ -124,6 +130,7 @@ type Added = {
 
 /** plot() behind the easy charts' controller: an update sends the core only the options that changed. */
 function open(
+  name: string,
   el: HTMLElement,
   options: PlotOptions,
   /** Told the build the chart holds. It keeps nothing itself: a failed update goes back by holding that build again. */
@@ -131,72 +138,89 @@ function open(
 ): EasyChart<PlotOptions> {
   const use = options.use ?? [];
   let held: (Added & { shown?: Grouped }) | undefined;
-  return create<PlotOptions>(el, options, (props, context) => {
-    const {
-      use: _,
-      tooltip: tipped,
-      a11y: _a,
-      table: given,
-      defaults: _d,
-      animate: _n,
-      crosshair: _c,
-      dim: _m,
-      ...rest
-    } = props;
-    for (const k of PASSED) delete rest[k as keyof typeof rest];
-    const listed = given && ('tip' in given ? given : { tip: given });
-    const added = { ...add(props, context, held), shown: listed && grouping(listed.tip) };
-    const hold = () => {
-      held = added;
-    };
-    return {
-      options: { ...(rest as Built['options']), ...added.options, theme: context.theme },
-      features: [
-        added.tip?.mode,
-        added.said?.mode,
-        listed ? [listed.tip.mode, listed.label, listed.x] : false,
-        added.features,
-      ],
-      texts: [tipped, listed && listed.tip],
-      adopt: hold,
-      use: () => {
-        hold();
-        return [
-          ...(added.first?.() ?? []),
-          ...use,
-          ...added.install(added.tip && current(() => held?.tip), added.said && current(() => held?.said)),
-          ...(listed ? [table(current(() => held?.shown) as TooltipOptions, listed)] : []),
-        ];
-      },
-    };
-  });
+  return create<PlotOptions>(
+    el,
+    options,
+    (props, context) => {
+      const {
+        use: _,
+        tooltip: tipped,
+        a11y: _a,
+        table: given,
+        defaults: _d,
+        animate: _n,
+        crosshair: _c,
+        dim: _m,
+        ...rest
+      } = props;
+      for (const k of PASSED) delete rest[k as keyof typeof rest];
+      const listed = given && ('tip' in given ? given : { tip: given });
+      const added = { ...add(props, context, held), shown: listed && grouping(listed.tip) };
+      const hold = () => {
+        held = added;
+      };
+      return {
+        options: { ...(rest as Built['options']), ...added.options, theme: context.theme },
+        text: added.text,
+        rowKey: added.rowKey,
+        features: [
+          added.tip?.mode,
+          added.said?.mode,
+          listed ? [listed.tip.mode, listed.label, listed.x] : false,
+          added.features,
+        ],
+        texts: [tipped, listed && listed.tip],
+        adopt: hold,
+        use: () => {
+          hold();
+          return [
+            ...(added.first?.() ?? []),
+            ...use,
+            ...added.install(added.tip && current(() => held?.tip), added.said && current(() => held?.said)),
+            ...(listed ? [table(current(() => held?.shown) as TooltipOptions, listed)] : []),
+          ];
+        },
+      };
+    },
+    name,
+  );
 }
 
+const listedIn = (use: Options['use']) => use?.map(tipOf).find(t => t);
+const snapOf = (t: Grouped | undefined) => (t?.mode === 'x' ? t.snap : undefined);
+
 /** `mount()` with no defaults: only what is given is on. */
-export const mountBare: Mount<BarePlotOptions> = (el, options) =>
-  open(el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => ({
-    ...('dim' in props && { options: { dim: props.dim as number | undefined } }),
-    ...(tipped && { tip: grouping(tipped) }),
-    ...(spoken && { said: grouping(spoken) }),
-    features: false,
-    install: (tip, said) => [
-      ...(tip ? [preset(...hovers({ focus: true, tooltip: true, crosshair: true }, tip))] : []),
-      ...(said ? [accessible(said)] : []),
-    ],
-  }));
+export const mountBare: Mount<BarePlotOptions> = (el, options) => {
+  const listed = listedIn(options.use);
+  return open('mountBare', el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => {
+    const tip = tipped && grouping(tipped);
+    const text = listed ? grouping(listed) : tip;
+    return {
+      ...('dim' in props && { options: { dim: props.dim as number | undefined } }),
+      ...(tip && { tip }),
+      ...(text && { text, rowKey: snapOf(text) }),
+      ...(spoken && { said: grouping(spoken) }),
+      features: false,
+      install: (tip, said) => [
+        ...(tip ? [preset(...hovers({ focus: true, tooltip: true, crosshair: true }, tip))] : []),
+        ...(said ? [accessible(said)] : []),
+      ],
+    };
+  });
+};
 
 const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object' && v ? v : undefined);
 
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
 export const mount: Mount<PlotOptions> = (el, options) => {
-  const listed = options.use?.map(tipOf).find(t => t);
+  const listed = listedIn(options.use);
   const animated = options.use?.some(u => kindsOf(u).includes('animate'));
   let chart: Internals | undefined;
   const reached: Feature = c => {
     chart = c;
     return { destroy() {} };
   };
-  return open(el, options, (props, context, held) => {
+  return open('mount', el, options, (props, context, held) => {
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
     const given = listed ?? textIn(props.tooltip);
@@ -220,6 +244,8 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       ...((on || props.dim !== undefined) && { options: { dim: dimOf(props) } }),
       ...((f.focus || f.tooltip || f.crosshair) && { tip }),
       ...(f.a11y && { said }),
+      text: tip,
+      rowKey: given ? snapOf(tip) : own.rowKey,
       features: f,
       mode: own.mode,
       first: () => (f.animate && !animated ? [animate(f.animate)] : []),

@@ -123,6 +123,10 @@ export const toShown = (
   return Math.hypot(r - c, Math.max(0, a - q, q - b));
 };
 
+/** How far (x, y) is from the box l, t, r, b, 0 inside it. */
+export const toBox = (x: number, y: number, l: number, t: number, r: number, b: number) =>
+  Math.hypot(Math.max(0, l - x, x - r), Math.max(0, t - y, y - b));
+
 // Halved before adding, so two ends near the largest double do not overflow to Infinity.
 export const middle = (a: number, b: number) => a / 2 + b / 2;
 
@@ -147,7 +151,8 @@ export type Curve = 'linear' | 'step' | Smooth;
 export type Smooth = {
   /**
    * A curve on from the path's current point through n points, forwards or backwards: one `bezierCurveTo` per
-   * pair of neighbouring points, which is how `nearestOnLine` tells the points apart.
+   * pair of neighbouring points, which is how `nearestOnLine` tells the points apart. That looks two pixel columns
+   * of points past its reach on each side, so a piece that runs further from its own two points answers only near them.
    */
   trace(
     path: Pick<Path2D, 'bezierCurveTo'>,
@@ -168,6 +173,14 @@ export function widthOf(name: string, width = 1) {
 export const TURN = 2 * Math.PI;
 
 export const worth = (v: number) => (v > 0 && Number.isFinite(v) ? v : 0);
+
+/** Adds v to sums[i], and to lost[i] what the addition rounds off, so sums[i] + lost[i] is the sum as if exact (Neumaier). */
+export function addTo(sums: Float64Array, lost: Float64Array, i: number, v: number) {
+  const s = sums[i]!;
+  const t = s + v;
+  if (Number.isFinite(t)) lost[i]! += Math.abs(s) >= Math.abs(v) ? s - t + v : v - t + s;
+  sums[i] = t;
+}
 
 /** The centre of a rectangle and half its shorter side: the circle a pie, radial bars and a sunburst fill. */
 export const circleIn = (left: number, top: number, width: number, height: number) => ({

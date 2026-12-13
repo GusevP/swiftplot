@@ -9,12 +9,15 @@ import {
   brand,
   dashed,
   dots,
+  focusing,
   gradient,
   crosshair,
   hoverFocus,
   legend,
   light,
   line,
+  linked,
+  sync,
   monotoneX,
   nearestOnLine,
   onClick as onClickOf,
@@ -29,6 +32,7 @@ import {
   toBlob,
   tooltip,
   whenSettled,
+  type Link,
 } from '../../src/index.js';
 import {
   areaChart,
@@ -232,17 +236,22 @@ test('a dashed line and one dashed from an x are made and updated without a canv
   expect(seen).toEqual([]);
 });
 
-test('a line with nearestOnLine is made, updated and pointed at without a canvas or layout', () => {
+test('a line with nearestOnLine, and a lineChart, are made, updated and pointed at without a canvas or layout', () => {
   const seen = errors();
   const el = host();
   const onHover = vi.fn();
   const marks = (n: number) => [line({ x: [0, 1, n], y: [0, 1, n], color: 'red', hit: nearestOnLine })];
   const c = plot(el, { ...SIZE, marks: marks(2), use: [onHoverOf(onHover)] });
   c.update({ marks: marks(3) });
-  el.firstElementChild!.dispatchEvent(
-    new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
-  );
+  const easyEl = host();
+  const easy = lineChart(easyEl, { ...SIZE, data: ramp(5), x: 'x', y: 'a', onHover });
+  easy.update({ data: ramp(6) });
+  for (const root of [el, easyEl])
+    root.firstElementChild!.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
+    );
   c.destroy();
+  easy.destroy();
   expect(seen).toEqual([]);
 });
 
@@ -1037,6 +1046,183 @@ test('a chart with hoverFocus and crosshair mounts, takes the pointer, a pin, Es
   expect(errored).toEqual([]);
 });
 
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    },
+  ],
+] as const)(
+  'with %s two charts linked by a string mount, take a pointer, clear it while shrunk to nothing and send it again, leave and let the string go',
+  (_, given) => {
+    given();
+    const seen = errors();
+    const key = 'linked: no canvas';
+    const els = [host(), host()];
+    const charts = els.map(el =>
+      plot(el, {
+        ...SIZE,
+        x: time({ label: '' }),
+        marks: RED_LINE,
+        use: [
+          linked(key),
+          tooltip({ mode: 'x', title: String, value: String }),
+          crosshair(),
+          onHoverOf(() => {}),
+        ],
+      }),
+    );
+    const heard = vi.fn();
+    const leave = (globalThis as Record<symbol, Map<string, Link>>)
+      [Symbol.for('swiftplot.sync.1')]!.get(key)!
+      .join(heard);
+    const root = els[0]!.firstElementChild!;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    expect(heard.mock.lastCall?.[0]).toEqual({ x: expect.any(Number) });
+    charts[0]!.update({ width: 0, height: 0 });
+    expect(heard.mock.lastCall?.[0]).toBeNull();
+    charts[0]!.update(SIZE);
+    expect(heard.mock.lastCall?.[0]).toEqual({ x: expect.any(Number) });
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    leave();
+    for (const c of charts) c.destroy();
+    expect(
+      (globalThis as Record<symbol, Map<string, unknown> | undefined>)[Symbol.for('swiftplot.sync.1')]?.has(
+        key,
+      ),
+    ).toBe(false);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    },
+  ],
+] as const)(
+  'with %s easy charts given sync mount, take a pointer and a zoom, change key, leave and let the string go',
+  (_, given) => {
+    given();
+    const seen = errors();
+    const [a, b] = ['sync: dom a', 'sync: dom b'];
+    const data = [0, 1, 2].map(x => ({ x, y: x }));
+    const els = [host(), host()];
+    const charts = [
+      lineChart(els[0]!, { ...SIZE, data, x: 'x', y: 'y', zoom: true, sync: { key: a, view: true } }),
+      barChart(els[1]!, { ...SIZE, data, x: 'x', y: 'y', sync: { key: a, view: true } }),
+    ];
+    const root = els[0]!.firstElementChild!;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    root.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -300, clientX: 150, clientY: 100 }));
+    root.dispatchEvent(new MouseEvent('dblclick', { clientX: 150, clientY: 100 }));
+    charts[1]!.update({ sync: b });
+    charts[0]!.update({ sync: undefined });
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    for (const c of charts) c.destroy();
+    const links = (globalThis as Record<symbol, Map<string, unknown> | undefined>)[
+      Symbol.for('swiftplot.sync.1')
+    ];
+    expect([links?.has(a), links?.has(b)]).toEqual([false, false]);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    },
+  ],
+] as const)(
+  'with %s an easy chart an update gives sync with view takes the window shown, and one with no room nothing',
+  (_, given) => {
+    given();
+    const seen = errors();
+    const link = sync();
+    const peer = () => {};
+    link.join(peer);
+    link.show(peer, { kind: 'linear', x: [0.5, 1.5] });
+    const data = [0, 1, 2].map(x => ({ x, y: x }));
+    const [sized, none] = [SIZE, { width: 0, height: 0 }].map(size => {
+      const onViewChange = vi.fn();
+      const c = lineChart(host(), { ...size, data, x: 'x', y: 'y', onViewChange });
+      c.update({ sync: { key: link, view: true } });
+      return { c, onViewChange };
+    });
+    expect(sized!.onViewChange.mock.lastCall?.[0].x).toEqual([0.5, 1.5]);
+    expect(none!.onViewChange).not.toHaveBeenCalled();
+    for (const { c } of [sized!, none!]) c.destroy();
+    expect(seen).toEqual([]);
+  },
+);
+
+test('a chart with focusing() beside hoverFocus and the legend mounts, takes a set, the pointer and a pin, and draws nothing', () => {
+  const errored = errors();
+  const el = host();
+  const lit = focusing(['a'], { pin: true });
+  const chart = plot(el, {
+    ...SIZE,
+    dim: 0.3,
+    x: { domain: [0, 1], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [
+      line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a' }),
+      line({ x: [0, 1], y: [1, 0], color: 'blue', label: 'b' }),
+    ],
+    pointer: { x: 0.5, y: 0.5 },
+    use: [hoverFocus(), legend(), lit],
+  });
+  const root = el.firstElementChild!;
+  for (const type of ['pointermove', 'pointerdown', 'pointerleave'])
+    root.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+  for (const [ids, pin] of [
+    [[], true],
+    [['b'], false],
+    [null, false],
+  ] as const)
+    lit.set(ids, { pin });
+  chart.update({ pointer: null, hidden: ['a'] });
+  chart.destroy();
+  expect(errored).toEqual([]);
+});
+
+test('an easy chart and mount() take focused as a list, { ids, pin } and null beside the pointer, and draw nothing', () => {
+  const errored = errors();
+  const charts = [
+    lineChart(host(), { ...SIZE, data: ramp(5), x: 'x', y: ['a', 'b'], focused: ['a'] }),
+    mount(host(), {
+      ...SIZE,
+      dim: 0.3,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [
+        line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a' }),
+        line({ x: [0, 1], y: [1, 0], color: 'blue', label: 'b' }),
+      ],
+      focused: { ids: ['a'], pin: true },
+    }),
+  ];
+  for (const c of charts) {
+    for (const focused of [{ ids: [], pin: true }, 'b', ['b'], null]) c.update({ focused });
+    c.update({ pointer: { x: 0.5, y: 0.5 }, focused: ['a'] });
+    c.destroy();
+  }
+  expect(errored).toEqual([]);
+});
+
 test('a local-time chart with a locale writes its ticks and titles in the zone it is made in, after one made in another zone', () => {
   const was = process.env.TZ;
   const t = Date.UTC(2026, 0, 2, 0, 0);
@@ -1563,3 +1749,55 @@ test('acceptance: a chart using each moved piece, and each specimen on an easy c
   }
   expect(seen).toEqual([]);
 });
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, the kinds and both doors take reach, are updated to another and pointed at',
+  (name, given) => {
+    given();
+    const seen = errors();
+    // The proxy mock cannot stand in for the paint of an arc, so with it the kinds with axes stand for the rest.
+    const kinds = [
+      ...KINDS.filter((_, i) => name === 'no canvas' || i < 5),
+      ...DOORS.map(([door, open]) => [door, open, { marks: RED_LINE }] as const),
+    ] as const;
+    for (const [kind, chart, props] of kinds) {
+      const el = host();
+      const onHover = vi.fn();
+      const onClick = vi.fn();
+      const c = (chart as Loose)(el, { ...SIZE, ...props, reach: Infinity, onHover, onClick });
+      c.update({ reach: 0 });
+      expect(() => c.update({ reach: -1 }), kind).toThrow(`${kind}: reach takes 0 or more`);
+      c.update({ reach: Infinity });
+      for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click'])
+        el.firstElementChild!.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }),
+        );
+      c.destroy();
+    }
+    const el = host();
+    const c = plot(el, {
+      ...SIZE,
+      marks: [line({ x: [0, 1], y: [0, 1], color: 'red', hit: nearestOnLine })],
+      use: [
+        tooltip({ mode: 'nearest', text: String, reach: Infinity }),
+        hoverFocus({ mode: 'nearest', reach: Infinity }),
+        onHoverOf(() => {}, { reach: Infinity }),
+        onClickOf(() => {}, { reach: 0 }),
+      ],
+    });
+    el.firstElementChild!.dispatchEvent(
+      new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }),
+    );
+    c.destroy();
+    expect(seen).toEqual([]);
+  },
+);

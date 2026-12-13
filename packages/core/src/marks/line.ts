@@ -33,8 +33,8 @@ export type LineOptions = Common & {
    */
   dash?: Dash;
   /**
-   * Answers the pointer within reach of the line as drawn, after every other kind of mark: `nearestOnLine` from
-   * 'swiftplot'. Throws when `true`.
+   * Answers the pointer within reach of the line as drawn, within 20 px ahead of a shape the pointer is inside:
+   * `nearestOnLine` from 'swiftplot'. Throws when `true`.
    */
   hit?: LineHit | false;
 };

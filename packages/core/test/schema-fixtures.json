@@ -988,6 +988,23 @@
       }
     },
     {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": ["a", "b"]
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "focused": {
+          "ids": [],
+          "pin": true
+        }
+      }
+    },
+    {
       "chart": "scatter",
       "props": {
         "data": [[0, 1]],
@@ -1408,6 +1425,45 @@
         "curve": "smooth",
         "join": true
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "reach": 40
+      }
+    },
+    {
+      "chart": "treemap",
+      "props": {
+        "data": {
+          "name": "all",
+          "children": [
+            {
+              "name": "a",
+              "value": 1
+            }
+          ]
+        },
+        "reach": 0
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "sync": "a"
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "sync": {
+          "key": "a",
+          "view": true
+        }
+      }
     }
   ],
   "invalid": {
@@ -1677,6 +1733,32 @@
         "focused": 1
       }
     },
+    "focused as a list of numbers": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": [1]
+      }
+    },
+    "focused without ids": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": {
+          "pin": true
+        }
+      }
+    },
+    "focused with a pin that is not a boolean": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "focused": {
+          "ids": ["a"],
+          "pin": "yes"
+        }
+      }
+    },
     "dashes on an area": {
       "chart": "area",
       "props": {
@@ -1941,6 +2023,37 @@
         "xAxis": {
           "ticks": 1
         }
+      }
+    },
+    "reach as text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "reach": "20"
+      }
+    },
+    "sync with by": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "sync": {
+          "key": "a",
+          "by": "day"
+        }
+      }
+    },
+    "sync on a pie": {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "sync": "a"
+      }
+    },
+    "sync as a number": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "sync": 1
       }
     }
   }

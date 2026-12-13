@@ -1,4 +1,5 @@
 import { upTo } from '../marks/common.js';
+import { spacing } from '../transforms.js';
 import type { Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped } from './tooltip.js';
 
@@ -25,10 +26,62 @@ export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
 /** What row i of a mark shows, read as a sample is. */
 export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
 
+/** The chart's x axis as it was given, while it has a layout. */
+export const xAxisOf = (chart: Internals) => {
+  const laid = chart.laid();
+  return laid ? laid.axes.find(a => a[0] === 'x')?.[1] : undefined;
+};
+
+const pitches = new WeakMap<Internals, [marks: readonly Mark[], pitch: number]>();
+/**
+ * The width of a category on the chart's x: 1 on a band axis, else the smallest gap between the places of all its
+ * marks, hidden ones too, or 0 where there is none.
+ */
+export function pitchOf(chart: Internals) {
+  const x = xAxisOf(chart);
+  if (x && 'categories' in x) return 1;
+  const marks = chart.listed();
+  let had = pitches.get(chart);
+  if (had?.[0] !== marks) {
+    const at = marks.flatMap(k =>
+      (k.places ?? k.channels.x.filter(c => c.length === k.points)).flatMap(c => Array.from(c)),
+    );
+    pitches.set(chart, (had = [marks, spacing(at, 0).gap]));
+  }
+  return had[1];
+}
+
+/** Row i of a mark read by intervals at x, on this chart: its category's width there is the chart's. */
+export const holding = (chart: Internals, k: Mark, x: number) => k.rows?.holding?.(x, pitchOf(chart)) ?? -1;
+const orders = new WeakMap<Mark, number[]>();
+/** Of a row as chart.row() numbers it, its index among its mark's rows in x order, as xsOf and sampleOf read them, or -1. */
+export function inOrder(k: Mark, row: number) {
+  const r = k.rows;
+  if (!r?.row) return row;
+  let of = orders.get(k);
+  if (!of) {
+    orders.set(k, (of = []));
+    for (let i = r.x.length; i--;) of[r.row(i)] = i;
+  }
+  return of[row] ?? -1;
+}
+/** The row of a mark read by intervals that holds x with a value there, as chart.row() numbers it, or -1. */
+export function heldRow(chart: Internals, k: Mark, x: number) {
+  const i = holding(chart, k, x);
+  return i < 0 || k.rows!.at(i) === undefined ? -1 : (k.rows!.row?.(i) ?? i);
+}
+
 export type Samples = ReadonlyMap<Mark, number | Sample | undefined>;
 /** What each shown mark that reads at an x shows at this one, in the marks' space. */
 export const sampled = (chart: Internals, x: number): Samples =>
-  new Map(chart.marks().flatMap(k => (k.sampleAtX ? [[k, k.sampleAtX(x)] as const] : [])));
+  new Map(
+    chart.marks().flatMap(k => {
+      if (!k.sampleAtX) return [];
+      if (!k.rows?.holding) return [[k, k.sampleAtX(x)] as const];
+      const i = holding(chart, k, x);
+      return [[k, i < 0 ? undefined : k.rows.at(i)] as const];
+    }),
+  );
 
 /** A labelled mark's line for this sample: its reading, else a dash, as the value. */
 export function lineOf(
@@ -38,17 +91,18 @@ export function lineOf(
   s: number | Sample | undefined,
   row?: number,
   paired?: (group: string) => number | undefined,
+  near?: number | Sample,
 ): Line {
   const value = reading(chart, k, s);
   const label = k.label!;
   const on = chart.yAxis(k);
-  const size =
-    typeof s === 'object' && s.band
-      ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2)))
-      : undefined;
+  const band = typeof s === 'object' && s.band;
+  const size = band ? Math.max(Math.abs(chart.real(on, s.y1)), Math.abs(chart.real(on, s.y2))) : undefined;
+  // An edge that is not the row's before it was interpolated, off by up to the error of a row's own edge again.
+  const slack = band && typeof near === 'object' ? 1 + +(s.y1 !== near.y1) + +(s.y2 !== near.y2) : 1;
   return {
     label,
-    value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size),
+    value: value === undefined ? '–' : t.value(value, on, label, k.group ?? label, row, paired, size, slack),
     color: k.color,
   };
 }
@@ -57,7 +111,7 @@ export function lineOf(
  * The text at x, in the marks' space as the tooltip shows it there: a title, then a line for each
  * shown mark with a label that reads its value at x, from `samples`. The mark of
  * `own` reads that row's own value, so two rows at one x read apart, and the other marks are paired with it. A mark read `atRows` gives its last row at x,
- * and no line where it has none or that row has no value.
+ * and no line where it has none or that row has no value; nor does a bar, read by its intervals, where none holds x.
  */
 export function atX(
   chart: Internals,
@@ -73,9 +127,13 @@ export function atX(
   for (const k of chart.marks()) {
     if (!samples.has(k) || k.label === undefined) continue;
     const s = samples.get(k);
+    if (s === undefined && k.rows?.holding && k !== own?.mark) continue;
     if (k === own?.mark) rows.push(lineOf(chart, t, k, sampleOf(k, own.row), own.row));
-    else if (!k.atRows) rows.push(lineOf(chart, t, k, s));
-    else {
+    else if (!k.atRows) {
+      const i = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
+      const near = i < 0 ? undefined : k.rows!.at(i);
+      rows.push(lineOf(chart, t, k, s, undefined, undefined, near));
+    } else {
       const xs = xsOf(k);
       const i = upTo(xs, x) - 1;
       const v = xs[i] === x ? sampleOf(k, i) : undefined;
