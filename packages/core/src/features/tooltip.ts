@@ -81,7 +81,8 @@ export type Grouped =
       lying?: () => boolean;
     });
 
-type Row = { text: string; color?: string };
+/** A line of the box: a title or a text across both columns, else a label and its value in a column each. */
+type Row = { label?: string; value?: string; text?: string; color?: string; bold?: boolean; title?: string };
 
 /** The app's formatters, called with the arguments they declare and no more. */
 export const grouping = (t: TooltipOptions): Grouped => {
@@ -120,7 +121,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     const { doc } = chart;
     const tip = chart.layer(
       'div',
-      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;z-index:100',
+      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100',
     );
     unprinted.add(tip);
     const restyle = () => {
@@ -137,21 +138,35 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       tip.replaceChildren(
         ...rows.map(r => {
           const e = doc.createElement('div');
+          const paired = r.label !== undefined;
+          const first = paired ? e.appendChild(doc.createElement('div')) : e;
           if (r.color) {
             // A flex row, as the line may break after an inline swatch and leave it alone above the text.
-            e.style.cssText = 'display:flex;align-items:baseline';
-            const swatch = e.appendChild(doc.createElement('span'));
+            first.style.cssText = 'display:flex;align-items:baseline';
+            const swatch = first.appendChild(doc.createElement('span'));
             swatch.setAttribute('aria-hidden', 'true');
             swatch.style.cssText =
               'flex:none;width:0.6em;height:0.6em;margin-right:0.4em;border-radius:1px;outline:1px solid;outline-offset:-1px;forced-color-adjust:none';
             swatch.style.backgroundColor = chart.color(r.color);
             swatch.style.outlineColor = border;
           }
-          e.append(r.text);
+          if (paired) {
+            e.style.display = 'contents';
+            first.append(String(r.label));
+            const value = e.appendChild(doc.createElement('div'));
+            // break-word, unlike the box's anywhere, keeps a number whole while a long label wraps.
+            value.style.cssText =
+              'text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word';
+            value.append(String(r.value ?? ''));
+          } else {
+            e.style.gridColumn = '1 / -1';
+            e.append(String(r.title ?? r.text ?? ''));
+          }
+          if (r.bold || r.title !== undefined) e.style.fontWeight = 'bold';
           return e;
         }),
       );
-      tip.style.display = '';
+      tip.style.display = 'grid';
       // place()'s rule in CSS, which needs no measuring of the box.
       const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
       const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
@@ -177,10 +192,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             reach: () => reachOf(chart, t.reach),
             show({ px, x, key, samples }) {
               const { title, rows } = atX(chart, t, x, samples, key ?? undefined);
-              show(px, chart.margin().top, [
-                { text: title },
-                ...rows.map(l => ({ text: `${l.label}: ${l.value}`, color: l.color })),
-              ]);
+              show(px, chart.margin().top, [{ title }, ...rows]);
             },
             hide: conceal,
           },

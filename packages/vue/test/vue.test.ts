@@ -87,6 +87,7 @@ import {
   runOf,
   texts,
   themeIn,
+  tipLines,
   tipOf,
   twoFrames,
   varied,
@@ -891,10 +892,6 @@ test.each(DOORS)(
 test.each(DOORS)(
   'a %s given new data and a new inline tooltip writes the new text on the same chart',
   async (_, Plot) => {
-    const tipRows = (el: HTMLElement) =>
-      [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
-        c => c.textContent,
-      );
     const p = ref('p');
     const last = ref(4);
     const r = mount(Plot, () => {
@@ -916,13 +913,13 @@ test.each(DOORS)(
     });
     const canvas = r.el.querySelector('canvas');
     hover(r.el, 99, 50);
-    expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
+    expect(tipLines(r.el)).toEqual(['p1', 'a: p4']);
     [p.value, last.value] = ['q', 5];
     await nextTick();
     expect(r.el.querySelector('canvas')).toBe(canvas);
-    expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
+    expect(tipLines(r.el)).toEqual(['q1', 'a: q5']);
     hover(r.el, 50, 50);
-    expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
+    expect(tipLines(r.el)).toEqual(['q0.5', 'a: q3']);
   },
 );
 

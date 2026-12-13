@@ -57,6 +57,7 @@ import {
 import { timeTitle } from '../../src/charts/defaults.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { contextMock, errors } from './errors.js';
+import { swatchOf, tipLines, tipRowsOf } from '../helpers.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
@@ -574,6 +575,32 @@ test('a tooltip row is made with its hidden, empty swatch of its colour without 
     swatch.textContent,
     swatch.style.backgroundColor,
   ]).toEqual(['a', 'true', '', 'red']);
+  expect(seen).toEqual([]);
+});
+
+test('an x tooltip is made with its bold title and a label and a value cell per row without layout or a canvas', () => {
+  const seen = errors();
+  const el = host();
+  plot(el, {
+    ...SIZE,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: 'red', label: 'a' })],
+    pointer: { x: 5, y: 0.5 },
+    use: [tooltip({ mode: 'x', title: x => `at ${x}`, value: String })],
+  });
+  const [title, row] = tipRowsOf(el);
+  const [label, value] = row!.children as unknown as HTMLElement[];
+  expect([
+    title!.textContent,
+    title!.style.fontWeight,
+    row!.style.display,
+    label!.textContent,
+    swatchOf(row)!.style.backgroundColor,
+    value!.textContent,
+    value!.style.textAlign,
+  ]).toEqual(['at 5', 'bold', 'contents', 'a', 'red', '0.5', 'right']);
+  expect(tipLines(el)).toEqual(['at 5', 'a: 0.5']);
   expect(seen).toEqual([]);
 });
 

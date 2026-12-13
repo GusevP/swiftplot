@@ -16,7 +16,7 @@ import {
 } from '../src/index.js';
 import type { Feature, Hover, Internals, Options } from '../src/index.js';
 import { lineChart } from '../src/charts/index.js';
-import { host, other, tipOf } from './helpers.js';
+import { host, other, tipLines, tipOf, tipRowsOf } from './helpers.js';
 
 type View = Window & typeof globalThis;
 
@@ -213,7 +213,7 @@ test("a tooltip and a legend in another window create their elements through tha
   });
   const root = el.firstElementChild!;
   fire(view, root, el, 'pointermove', 50, 70);
-  expect(root.textContent).toContain('A: 0.5');
+  expect(tipLines(el)).toContain('A: 0.5');
   expect(adopted(made, doc)).toBe(0);
   const tags = own.mock.results.map(r => (r.value as Element).tagName);
   expect(tags).toEqual(expect.arrayContaining(['SPAN', 'DIV']));
@@ -332,8 +332,6 @@ test("an easy chart in another window follows a marker on that window's root, no
   chart.destroy();
 });
 
-const tipLines = (el: ParentNode) =>
-  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(c => c.textContent);
 const keyText = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => y.toFixed(2) } as const;
 const keyed = (view: View, el: HTMLElement, onHover: (hover: Hover | null) => void) => {
   plot(el, {
@@ -355,6 +353,12 @@ test('in another window a key press moves the tooltip, the ring and onHover to i
   fire(view, root, el, 'pointermove', 70, 50);
   press('ArrowRight');
   expect(tipLines(el)).toEqual(['x=2', 'A: 0.25']);
+  const [title, row] = tipRowsOf(el);
+  expect([title, ...row!.children].every(e => e instanceof view.HTMLDivElement)).toBe(true);
+  expect([
+    view.getComputedStyle(title!).fontWeight,
+    view.getComputedStyle(row!.children[1]!).textAlign,
+  ]).toEqual(['700', 'right']);
   expect([ring.style.display, ring.style.left, ring.style.top]).toEqual(['', '20px', '75px']);
   expect(onHover).toHaveBeenLastCalledWith({ px: 20, py: 75, hit: null });
   fire(view, root, el, 'pointermove', 60, 50);
@@ -370,6 +374,11 @@ test('inside a shadow root a key press moves the tooltip, the ring and onHover t
   press('ArrowRight');
   press('ArrowRight');
   expect(tipLines(shadow)).toEqual(['x=4', 'A: 0.25']);
+  const [title, row] = tipRowsOf(shadow);
+  expect([getComputedStyle(title!).fontWeight, getComputedStyle(row!.children[1]!).textAlign]).toEqual([
+    '700',
+    'right',
+  ]);
   expect([ring.style.display, ring.style.left, ring.style.top]).toEqual(['', '40px', '75px']);
   expect(onHover).toHaveBeenLastCalledWith({ px: 40, py: 75, hit: null });
   fire(window, root, el, 'pointermove', 70, 50);

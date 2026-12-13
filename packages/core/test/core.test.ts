@@ -127,6 +127,8 @@ import {
   swatchOf,
   tipRow,
   tipRowsOf,
+  tipLines,
+  lineOfRow,
   reddish,
   bluish,
   runOf,
@@ -1236,7 +1238,7 @@ test('the x tooltip calls the methods of a class instance on it', () => {
   });
   const root = hover(el, 70, 50);
   expect(root.innerText).toContain('x=5u');
-  expect(root.innerText).toContain('S: 0.8u');
+  expect(tipLines(el)).toContain('S: 0.8u');
 });
 
 test('the x tooltip lists the sample of each line at the pointer', () => {
@@ -1248,7 +1250,7 @@ test('the x tooltip lists the sample of each line at the pointer', () => {
   });
   const root = hover(el, 70, 50);
   expect(root.innerText).toContain('x=7');
-  expect(root.innerText).toContain('S: 0.8');
+  expect(tipLines(el)).toContain('S: 0.8');
   root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
   expect(root.innerText).not.toContain('x=7');
 });
@@ -3363,11 +3365,11 @@ test('the x tooltip shows a dash for a line or an area at a gap', () => {
     ],
     use: [tooltip({ mode: 'x', title: () => 'at', value: String })],
   });
-  const root = hover(el, 45, 50);
-  for (const label of ['L', 'A', 'B']) expect(root.innerText).toContain(`${label}: –`);
+  hover(el, 45, 50);
+  for (const label of ['L', 'A', 'B']) expect(tipLines(el)).toContain(`${label}: –`);
   hover(el, 20, 50);
-  expect(root.innerText).toContain('L: 0.5');
-  expect(root.innerText).toContain('B: 0.2');
+  expect(tipLines(el)).toContain('L: 0.5');
+  expect(tipLines(el)).toContain('B: 0.2');
 });
 
 test('a joined line or area is drawn straight across a gap, whatever its curve, and not past its ends', () => {
@@ -3923,10 +3925,8 @@ test('the x tooltip gives each stacked area its own value and focuses the one un
     ],
     use: [hoverFocus(), tooltip({ mode: 'x', title: () => 'at', value: y => y.toFixed(1) })],
   });
-  const root = hover(el, 50, 45);
-  expect(root.innerText).toContain('Bottom: 0.3');
-  expect(root.innerText).toContain('Top: 0.4');
-  expect(root.innerText.match(/: /g)).toHaveLength(2);
+  hover(el, 50, 45);
+  expect(tipLines(el).slice(1)).toEqual(['Bottom: 0.3', 'Top: 0.4']);
   expect(pixel(el, 50, 45)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 50, 85)[3]).toBeLessThan(100);
 
@@ -3988,7 +3988,7 @@ test('area focus follows what is drawn: below zero, never where it is flat or ha
     ],
     use: use(),
   });
-  expect(hover(el, 50, 65).innerText).toContain('below: -0.6');
+  expect((hover(el, 50, 65), tipLines(el))).toContain('below: -0.6');
   expect(pixel(el, 50, 35)[3]).toBeLessThan(100);
 
   const flat = host();
@@ -4012,7 +4012,7 @@ test('area focus follows what is drawn: below zero, never where it is flat or ha
     ],
     use: use(),
   });
-  expect(hover(ended, 80, 35).innerText).toContain('short: –');
+  expect((hover(ended, 80, 35), tipLines(ended))).toContain('short: –');
   expect(pixel(ended, 50, 65)).toEqual([255, 0, 0, 255]);
 });
 
@@ -6185,13 +6185,13 @@ test('the x tooltip samples each line at its own x, and gives a dash where a lin
     ],
     use: [tooltip({ mode: 'x', title: () => 'at', value: y => y.toFixed(1) })],
   });
-  const root = hover(el, 40, 50);
-  expect(root.innerText).toContain('A: 0.4');
-  expect(root.innerText).toContain('B: 0.6');
+  hover(el, 40, 50);
+  expect(tipLines(el)).toContain('A: 0.4');
+  expect(tipLines(el)).toContain('B: 0.6');
   for (const px of [10, 80]) {
     hover(el, px, 50);
-    expect(root.innerText).toContain(`A: ${(px / 100).toFixed(1)}`);
-    expect(root.innerText).toContain('B: –');
+    expect(tipLines(el)).toContain(`A: ${(px / 100).toFixed(1)}`);
+    expect(tipLines(el)).toContain('B: –');
   }
 });
 
@@ -6210,7 +6210,7 @@ test('two points at the same place give one tooltip, the one drawn on top', () =
     hover(el, 50, 50);
     expect(el.querySelectorAll('canvas')).toHaveLength(1);
     expect(tipOf(el)()).toBe(true);
-    expect(tipRowsOf(el).map(r => r.textContent)).toEqual([above!.label]);
+    expect(tipLines(el)).toEqual([above!.label]);
     expect(swatchOf(tipRow(el, above!.label!))!.style.backgroundColor).toBe(
       above!.color === RED ? 'rgb(255, 0, 0)' : 'rgb(0, 0, 255)',
     );
@@ -9920,13 +9920,13 @@ test('a theme colours the grid, the tick marks, the axis and legend text and the
     line: RED_PIXEL,
     axis: rgb(dark.text),
     legend: rgb(dark.text),
-    tip: ['block', rgb(dark.surface), rgb(dark.border)],
+    tip: ['grid', rgb(dark.surface), rgb(dark.border)],
   });
   expect(themed().read()).toMatchObject({
     grid: [...channels(light.grid), 255],
     tick: [...channels(light.muted), 255],
     axis: rgb(light.text),
-    tip: ['block', rgb(light.surface), rgb(light.border)],
+    tip: ['grid', rgb(light.surface), rgb(light.border)],
   });
 });
 
@@ -9967,12 +9967,86 @@ test("the x tooltip's title has no swatch and each line has its series' colour, 
   });
   hover(el, 50, 50);
   const rows = tipRowsOf(el);
-  expect(rows.map(r => [r.textContent, swatchOf(r)?.style.backgroundColor])).toEqual([
+  expect(rows.map(r => [lineOfRow(r), swatchOf(r)?.style.backgroundColor])).toEqual([
     ['at', undefined],
     ['A: 0.5', 'rgb(255, 0, 0)'],
     ['B: 0.5', 'rgb(0, 0, 255)'],
   ]);
   expect(rows.map(r => getComputedStyle(r).color)).toEqual(Array(3).fill(rgb(light.text)));
+});
+
+test("the x tooltip's title is bold across both columns, and each row is a label cell and a right-aligned value cell in tabular figures", () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    width: 200,
+    marks: [
+      line({ x: [0, 10], y: [0, 1], color: RED, label: 'A' }),
+      line({ x: [0, 10], y: [1, 0], color: BLUE, label: 'Longer B' }),
+    ],
+    use: [tooltip({ mode: 'x', title: () => 'title', value: y => (y < 0.4 ? '0.25' : '100.75') })],
+  });
+  hover(el, 150, 50);
+  const [title, ...rows] = tipRowsOf(el);
+  const box = title!.parentElement!.getBoundingClientRect();
+  const span = title!.getBoundingClientRect();
+  expect([getComputedStyle(title!).fontWeight, span.left - box.left, box.right - span.right]).toEqual([
+    '700',
+    // The box's border and padding.
+    9,
+    9,
+  ]);
+  expect(rows.map(r => [...r.children].map(c => c.textContent))).toEqual([
+    ['A', '100.75'],
+    ['Longer B', '0.25'],
+  ]);
+  const value = getComputedStyle(rows[0]!.children[1]!);
+  expect([
+    value.textAlign,
+    value.fontVariantNumeric,
+    getComputedStyle(rows[0]!.children[0]!).fontWeight,
+  ]).toEqual(['right', 'tabular-nums', '400']);
+  const [a, b] = rows.map(r => [...r.children].map(c => c.getBoundingClientRect()));
+  expect([a![0]!.left, a![1]!.right]).toEqual([b![0]!.left, b![1]!.right]);
+  expect(a![1]!.left).toBeGreaterThan(b![0]!.right);
+});
+
+test.each([
+  ['an empty label', '', '0.5', [': 0.5'], ['', '0.5']],
+  ['an empty value', 'A', '', ['A: '], ['A', '']],
+  ['no labelled mark', undefined, '0.5', [], undefined],
+])('the x tooltip with %s draws its title and the cells it has', (_, label, value, lines, cells) => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label })],
+    use: [tooltip({ mode: 'x', title: () => 'at', value: () => value })],
+  });
+  hover(el, 50, 50);
+  expect(tipLines(el)).toEqual(['at', ...lines]);
+  const row = tipRowsOf(el)[1];
+  expect(row && [...row.children].map(c => c.textContent)).toEqual(cells);
+  if (row) expect(swatchOf(row)!.style.backgroundColor).toBe('rgb(255, 0, 0)');
+});
+
+test('a long label in the x tooltip wraps inside its cell and leaves its value whole on one line', () => {
+  const el = host();
+  const label = 'a label far longer than this narrow chart is wide';
+  plot(el, {
+    ...frame,
+    width: 200,
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label })],
+    use: [tooltip({ mode: 'x', title: () => 'at', value: () => '1,234.5' })],
+  });
+  const root = hover(el, 100, 50).getBoundingClientRect();
+  const row = tipRow(el, `${label}: 1,234.5`)!;
+  const [name, value] = [...row.children].map(c => c.getBoundingClientRect());
+  const tip = row.parentElement!.getBoundingClientRect();
+  expect(name!.height).toBeGreaterThan(value!.height * 1.5);
+  expect(value!.right).toBeLessThanOrEqual(tip.right);
+  expect(name!.right).toBeLessThanOrEqual(value!.left);
+  expect([tip.left >= root.left, tip.right <= root.right]).toEqual([true, true]);
+  expect(row.children[1]!.scrollWidth).toBeLessThanOrEqual(row.children[1]!.clientWidth);
 });
 
 test.each([
@@ -10059,7 +10133,7 @@ test('an update to another theme prepares the marks again and restyles the chart
     line: RED_PIXEL,
     axis: rgb(dark.text),
     legend: rgb(dark.text),
-    tip: ['block', rgb(dark.surface), rgb(dark.border)],
+    tip: ['grid', rgb(dark.surface), rgb(dark.border)],
   });
   drawn.update({ theme: dark });
   expect(views.length).toBe(before + 1);
@@ -12142,8 +12216,8 @@ test('a series hidden from the start is not drawn, sampled, hit or labelled, and
   expect(pixel(el, 50, internals.yPx(0.75))[3]).toBe(0);
   expect(el.textContent).not.toContain('note');
   expect(internals.hit(50, internals.yPx(0.75), 20)).toBeNull();
-  expect(hover(el, 50, 50).textContent).toContain('A: 0.25');
-  expect(el.textContent).not.toContain('B:');
+  hover(el, 50, 50);
+  expect(tipLines(el)).toEqual(['title', 'A: 0.25']);
   expect(el.querySelector('canvas')!.ariaLabel).toBe('A, B');
 });
 
@@ -14609,8 +14683,8 @@ test('the x tooltip and onClick report a layer its own value, and the legend sti
     marks: [layer('A', [1, 1, 1]), layer('B', [2, 2, 2])],
     use: [tooltip({ mode: 'x', title: () => 'at', value: String }), legend()],
   });
-  const root = hover(el, 50, 80);
-  expect(root.innerText).toContain('B: 2');
+  hover(el, 50, 80);
+  expect(tipLines(el)).toContain('B: 2');
   internals.hide(['A']);
   expect([...el.querySelectorAll('[role=button]')].map(s => s.textContent)).toEqual(['A', 'B']);
 
@@ -19110,9 +19184,6 @@ const internalsOf = (options: Partial<Options> & Pick<Options, 'marks'>) => {
   });
   return { el, chart, made };
 };
-const tipText = (el: HTMLElement) =>
-  [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(c => c.textContent);
-
 test('describe gives the title and a row per labelled line at x, which joined are the tooltip, and none for a hidden one', () => {
   const t = { mode: 'x', title: (x: number) => `x=${x}`, value: (y: number) => `${y}: a, b` } as const;
   const lines = [
@@ -19130,7 +19201,7 @@ test('describe gives the title and a row per labelled line at x, which joined ar
     ],
   });
   const { title, rows } = atX(chart, t, 5);
-  expect(tipText(el)).toEqual([title, ...rows.map(r => `${r.label}: ${r.value}`)]);
+  expect(tipLines(el)).toEqual([title, ...rows.map(r => `${r.label}: ${r.value}`)]);
   made.update({ hidden: ['b'] });
   expect(atX(chart, t, 5).rows.map(r => r.label)).toEqual(['a']);
 });
@@ -19152,7 +19223,7 @@ test.each<[string, Partial<Options> & Pick<Options, 'marks'>, [number, number]]>
   const { el, chart } = internalsOf({ ...options, use: [tooltip(t)] });
   hover(el, px, py);
   const said = nearest(chart, t, chart.hit(px, py, 20)!);
-  expect(tipText(el)).toEqual([said.text]);
+  expect(tipLines(el)).toEqual([said.text]);
   expect(said.cells()).toEqual([{ header: '', value: said.text }]);
 });
 
@@ -19354,7 +19425,7 @@ test.each([
       const shown = tipOf(el);
       hover(el, 130, 100);
       expect(shown()).toBe(true);
-      expect(tipText(el)).toEqual(['big']);
+      expect(tipLines(el)).toEqual(['big']);
       expect(onHover).toHaveBeenLastCalledWith(
         expect.objectContaining({ hit: expect.objectContaining({ row: 0, distance: 30, px: 100, py: 100 }) }),
       );
@@ -19511,7 +19582,7 @@ test('under a window a dot centred just outside the plot answers on its painted 
   expect(chart.hit(20, 100, 20)).toMatchObject({ row: 0, distance: 30 });
   expect(chart.hit(25, 100, 20)).toBeNull();
   hover(el, 20, 100);
-  expect(tipText(el)).toEqual(['big']);
+  expect(tipLines(el)).toEqual(['big']);
   const cap = internalsOf({ view, marks: [bubble(1, 5.98, 3, 'cap')] }).chart;
   expect(cap.hit(1, 100, 20)).toMatchObject({ row: 0, distance: expect.closeTo(2) });
   expect(cap.hit(3, 100, 20)).toBeNull();
@@ -19964,7 +20035,7 @@ test('reach: 0 answers a dot, bar or tick the pointer is on and nothing 1 px off
   ] as const;
   const seen = points.map(([px, py]) => {
     hover(el, px, py);
-    return [shown() ? tipText(el).join() : null, onHover.mock.lastCall![0]?.hit?.mark.label];
+    return [shown() ? tipLines(el).join() : null, onHover.mock.lastCall![0]?.hit?.mark.label];
   });
   expect(seen).toEqual([
     ['tick', 'tick'],
@@ -20050,7 +20121,7 @@ test.each([40, 41, 42, 50, Infinity])(
     // The dots are at (100, 100) and (120, 100): 40.8 and 41.8 px from the pointer.
     const tip = tipOf(el);
     hover(el, 108, 140);
-    const shown = tip() ? tipText(el).join() : undefined;
+    const shown = tip() ? tipLines(el).join() : undefined;
     click(el, 108, 140);
     expect(shown).toBe(reach > 40.8 ? 'near' : undefined);
     expect(onClick.mock.lastCall![0]?.mark.label).toBe(shown);
@@ -20636,12 +20707,12 @@ const keyedChart = (options: Partial<Options> = {}) => {
 test('a key press puts the ring, the tooltip, the crosshair and the dimming on its point, over a resting mouse', async () => {
   const { el, strength } = keyedChart();
   hover(el, 70, 50);
-  expect(tipText(el)[0]).toBe('x=7');
+  expect(tipLines(el)[0]).toBe('x=7');
   expect(ringAt(el)).toBeNull();
   await keys('{ArrowRight}');
   expect(ringAt(el)).toEqual([20, 75]);
-  expect(tipText(el)).toEqual(['x=2', 'aa: 0.25', 'bb: 0.75']);
-  expect(tipText(el)).toEqual(said(el));
+  expect(tipLines(el)).toEqual(['x=2', 'aa: 0.25', 'bb: 0.75']);
+  expect(tipLines(el)).toEqual(said(el));
   expect(crossOf(el).style.left).toBe('20px');
   expect(strength()[0]).toBe(255);
   expect(strength()[1]).toBeLessThan(100);
@@ -20654,14 +20725,14 @@ test('a key press puts the ring, the tooltip, the crosshair and the dimming on i
 test("the keyboard point wins over the app's pointer, which shows again after Escape", async () => {
   const { el, chart } = keyedChart();
   chart.update({ pointer: { x: 9 } });
-  expect(tipText(el)[0]).toBe('x=9');
+  expect(tipLines(el)[0]).toBe('x=9');
   await keys('{ArrowRight}', '{ArrowRight}');
-  expect(tipText(el)).toEqual(['x=4', 'aa: 0.25', 'bb: 0.75']);
+  expect(tipLines(el)).toEqual(['x=4', 'aa: 0.25', 'bb: 0.75']);
   chart.update({ pointer: { x: 8 } });
-  expect(tipText(el)[0]).toBe('x=4');
+  expect(tipLines(el)[0]).toBe('x=4');
   expect(crossOf(el).style.left).toBe('40px');
   await keys('{Escape}');
-  expect(tipText(el)[0]).toBe('x=8');
+  expect(tipLines(el)[0]).toBe('x=8');
   expect(ringAt(el)).toBeNull();
 });
 
@@ -20671,18 +20742,18 @@ test('a pointer that moves takes the point over, one at rest does not, and a lat
   await keys('{ArrowRight}');
   expect(last()).toEqual({ px: 20, py: 75, hit: null });
   hover(el, 70, 50);
-  expect(tipText(el)[0]).toBe('x=2');
+  expect(tipLines(el)[0]).toBe('x=2');
   expect(ringAt(el)).toEqual([20, 75]);
   hover(el, 71, 50);
-  expect(tipText(el)[0]).toBe('x=7.1');
+  expect(tipLines(el)[0]).toBe('x=7.1');
   expect(ringAt(el)).toBeNull();
   expect(last()).toEqual({ px: 71, py: 50, hit: null });
   await keys('{ArrowRight}');
-  expect(tipText(el)[0]).toBe('x=4');
+  expect(tipLines(el)[0]).toBe('x=4');
   expect(ringAt(el)).toEqual([40, 75]);
   expect(last()).toEqual({ px: 40, py: 75, hit: null });
   el.firstElementChild!.dispatchEvent(new PointerEvent('pointerdown', at(el, 71, 50)));
-  expect(tipText(el)[0]).toBe('x=7.1');
+  expect(tipLines(el)[0]).toBe('x=7.1');
   expect(ringAt(el)).toBeNull();
 });
 
@@ -20754,7 +20825,7 @@ test("new data at the keyboard point reads the row's new value in the live regio
     marks: [line({ key: 'a', x: [2, 4], y: [0.5, 0.5], color: RED, label: 'aa', group: 'aa' }), b!],
   });
   expect(said(el)).toEqual(['x=2', 'aa: 0.50', 'bb: 0.75']);
-  expect(said(el)).toEqual(tipText(el));
+  expect(said(el)).toEqual(tipLines(el));
 });
 
 test('a zoom or new data keeps the keyboard point where its row is still drawn and drops it where not', async () => {
@@ -20779,7 +20850,7 @@ test('a zoom or new data keeps the keyboard point where its row is still drawn a
     marks: [line({ key: 'a', x: [2, 4], y: [0.5, 0.5], color: RED, label: 'aa', group: 'aa' }), b!],
   });
   expect(last()).toEqual({ px: 20, py: 50, hit: null });
-  expect(tipText(el)).toEqual(['x=2', 'aa: 0.50', 'bb: 0.75']);
+  expect(tipLines(el)).toEqual(['x=2', 'aa: 0.50', 'bb: 0.75']);
   chart.update({ marks: [line({ key: 'a', x: [2], y: [0.5], color: RED, label: 'aa' }), b!] });
   expect(last()).toEqual({ px: 20, py: 50, hit: null });
   chart.update({ marks: [line({ key: 'a', x: [5], y: [0.5], color: RED, label: 'aa' }), b!] });
@@ -20794,9 +20865,9 @@ test('a key press lets a pinned tooltip go', async () => {
   hover(el, 70, 50);
   el.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
-  expect(tipText(el)[0]).toBe('x=7');
+  expect(tipLines(el)[0]).toBe('x=7');
   await keys('{ArrowRight}');
-  expect(tipText(el)[0]).toBe('x=2');
+  expect(tipLines(el)[0]).toBe('x=2');
   await keys('{Escape}');
   expect(tipOf(el)()).toBe(false);
 });
@@ -20829,7 +20900,7 @@ test.each<(typeof ROW_MARKS)[number]>([
       const placed = chart.row(mark, i)!;
       expect(said(el)).toEqual([nearest(chart, nearText, { ...placed, mark }).text]);
       expect(said(el)[0]).toMatch(new RegExp(` row ${i}$`));
-      expect(tipText(el)).toEqual(said(el));
+      expect(tipLines(el)).toEqual(said(el));
       const hover = onHover.mock.lastCall![0]!;
       expect([hover.px, hover.py]).toEqual([placed.px, placed.py]);
       expect(hover.hit).toMatchObject({ row: i, x: placed.x, y: placed.y, mark: { color: mark.color } });
@@ -24894,7 +24965,7 @@ test('a hit line answers onHover and the nearest tooltip on plot(), and its rows
   });
   hover(el, 98, 42);
   expect(onHover.mock.lastCall![0]!.hit).toMatchObject({ row: 1, x: 5, y: 0.8, px: 100, py: 40 });
-  expect(tipText(el)).toEqual(['L 5 0.8']);
+  expect(tipLines(el)).toEqual(['L 5 0.8']);
   groupOf(el).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
   expect(onHover.mock.lastCall![0]).toMatchObject({ px: 100, py: 40, hit: { row: 1 } });
@@ -26788,7 +26859,7 @@ test('hover() with a snap between samples keeps the line at the pointer and read
     use: [hoverOf({ ...X_TIP, snap } as TooltipOptions)],
   });
   hover(el, 63, 50);
-  expect(tipText(el)).toEqual(['x=5', 'r: 0.50']);
+  expect(tipLines(el)).toEqual(['x=5', 'r: 0.50']);
   expect(linesAt(el)).toEqual(['63px']);
 });
 
@@ -27187,7 +27258,7 @@ test("tooltip({ mode: 'x' }) over bar() lists a row per bar series at the catego
     use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
   });
   // 25 px a category: x = px / 25 - 0.5, and each category's bars take 0.8 of it.
-  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
   expect(at(23.75)).toEqual(['x=0.45', 'a: 0.1', 'b: 0.5']);
   expect(at(26.25)).toEqual(['x=0.55', 'a: 0.2']);
   expect(at(37.5)).toEqual(['x=1.00', 'a: 0.2']);
@@ -27366,7 +27437,7 @@ test("tooltip({ mode: 'x' }) and hoverFocus() read no bar at a band category no 
     use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) }), hoverFocus()],
   });
   // 100/3 px a category, B's centred at 50; C's bar takes 70 to 96.7 of C's 66.7 to 100.
-  const at = (px: number) => (hover(el, px, 80), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 80), tipLines(el));
   expect(at(50)).toEqual(['x=1.00']);
   expect(pixel(el, 85, 80)).toEqual(BLUE_PIXEL);
   expect(at(65)).toEqual(['x=1.45']);
@@ -27386,7 +27457,7 @@ test("tooltip({ mode: 'x' }) reads stacked bars by the categories of every mark 
     marks: bars,
     use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
   });
-  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
   // Alone, the bars' categories are 2 wide.
   expect([at(49), at(51)]).toEqual([
     ['x=0.97', 'a: 0.1', 'b: 0.3'],
@@ -27413,7 +27484,7 @@ test("tooltip({ mode: 'x' }) reads dodged bars by the categories of a heatmap's 
     ],
     use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
   });
-  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
   expect(at(50)).toEqual(['x=1.00']);
   expect(at(30)).toEqual(['x=0.40', 'a: 0.5']);
   expect(at(70)).toEqual(['x=1.60', 'a: 0.7']);
@@ -27432,7 +27503,7 @@ test.each([[[1, 2, 3]], [[1, 2, 3, 4, 5, 6]]])(
       ],
       use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
     });
-    const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+    const at = (px: number) => (hover(el, px, 50), tipLines(el));
     expect(at(50)).toEqual(['x=1.00']);
     expect(at(33)).toEqual(['x=0.49', 'a: 0.5']);
     expect(at(35)).toEqual(['x=0.55']);
@@ -27464,7 +27535,7 @@ test.each([
     const tip = tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) });
     const x = { ...spec.x, domain: [-unit / 2, unit / 2] as [number, number], label: '' };
     const chart = plot(el, { ...spec, ...frame, x, y: spec.y, use: [tip] });
-    const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+    const at = (px: number) => (hover(el, px, 50), tipLines(el));
     expect(at(95)).toEqual(['t', 'a: 0.5']);
     const other = line({ x: [0, unit / 4], y: [0.5, 0.6], color: GREEN });
     chart.update({ marks: [...spec.marks, other] });
@@ -27483,7 +27554,7 @@ test("comboChart's numeric bars composed with another mark read by x their group
   const el = host();
   const tip = tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) });
   const chart = plot(el, { ...spec, ...frame, x: { domain: [-0.5, 2.5], label: '' }, y: spec.y, use: [tip] });
-  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
   // Alone, the bars' categories are 2 wide.
   expect([at(49), at(51)]).toEqual([
     ['x=0.97', 'a: 0.5', 'b: 0.1'],
@@ -27511,7 +27582,7 @@ test("tooltip({ mode: 'x' }) over daily bars on a time x with a day missing read
     use: [tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) })],
   });
   // 25 px a day, day 1 centred at 37.5.
-  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
   expect(at(37.5)).toEqual(['t', 'l: 0.6']);
   expect(at(49)).toEqual(['t', 'l: 0.6']);
   expect(at(51)).toEqual(['t', 'l: 0.7', 'a: 0.2']);
@@ -27531,7 +27602,7 @@ test("tooltip({ mode: 'x' }) over bars stacked on a time x lists them across the
     use: [tooltip({ mode: 'x', title: () => 't', value: y => y.toFixed(1) })],
   });
   // 50 px a day: the bars take 40 of it about its centre.
-  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
   expect(at(10)).toEqual(['t', 'a: 0.1', 'b: 0.3']);
   expect(at(48)).toEqual(['t', 'a: 0.1', 'b: 0.3']);
   expect(at(52)).toEqual(['t', 'a: 0.2', 'b: 0.4']);
@@ -27559,7 +27630,7 @@ test("tooltip({ mode: 'x' }) over bins reads nothing outside the first and last"
     marks: [bar({ x1: [0, 1, 2], x2: [1, 2, 3], y: [0.2, 0.4, 0.6], color: RED, label: 'n' })],
     use: [tooltip({ mode: 'x', title: x => `x=${x.toFixed(2)}`, value: y => y.toFixed(1) })],
   });
-  const at = (px: number) => (hover(el, px, 50), tipRowsOf(el).map(r => r.textContent));
+  const at = (px: number) => (hover(el, px, 50), tipLines(el));
   expect(at(19)).toEqual(['x=-0.05']);
   expect(at(21)).toEqual(['x=0.05', 'n: 0.2']);
   expect(at(79)).toEqual(['x=2.95', 'n: 0.6']);

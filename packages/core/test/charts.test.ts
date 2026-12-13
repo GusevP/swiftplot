@@ -122,6 +122,8 @@ import {
   runOf,
   snapshot,
   tipOf,
+  tipBoxOf,
+  tipLines,
   tipRowsOf,
   twoFrames,
   wheel,
@@ -1862,10 +1864,7 @@ const SIZE = { width: 100, height: 100, margin: ZERO };
 const BOX = { ...SIZE, animate: false };
 const days = <T extends object>(n: number, f: (i: number) => T) =>
   Array.from({ length: n }, (_, i) => ({ date: `2024-01-${String(i + 1).padStart(2, '0')}`, ...f(i) }));
-const tipRows = (el: HTMLElement) => {
-  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100');
-  return tip ? [...tip.children].map(c => c.textContent) : undefined;
-};
+const tipRows = (el: HTMLElement) => (tipBoxOf(el) ? tipLines(el) : undefined);
 const drawn = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
 /** Whether some pixel of the canvas is this colour, at least half covered. */
 const shows = (el: HTMLElement, color: string) => {
@@ -1914,6 +1913,28 @@ test('lineChart guesses the fields and draws two lines with a legend and an x to
   expect(spec.x).toMatchObject({ label: 'date', utc: true });
   hover(el, 50, 50);
   expect(tipRows(el)).toEqual(['2024-01-03', 'api: 0.5', 'web: 0.25']);
+});
+
+test("lineChart's box writes each row's label and value in two cells; the live region and the table read the same values", async () => {
+  const el = host();
+  lineChart(el, {
+    data: days(5, () => ({ api: 0.5, web: 0.25 })),
+    ...BOX,
+    table: true,
+    yAxis: { domain: [0, 1] },
+  });
+  hover(el, 50, 50);
+  expect(tipRowsOf(el).map(r => [...r.children].map(c => c.textContent))).toEqual([
+    [],
+    ['api', '0.5'],
+    ['web', '0.25'],
+  ]);
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(said(el)).toEqual(['2024-01-01', 'api: 0.5', 'web: 0.25']);
+  expect(tipLines(el)).toEqual(said(el));
+  viewData(el).click();
+  expect(dataOf(el)!.body[0]).toEqual(['2024-01-01', '0.5', '0.25']);
 });
 
 test('lineChart.spec gives the options plot() draws the same, with keys and labels and no auto theme', () => {
@@ -21081,12 +21102,7 @@ const crossIn = (el: HTMLElement) =>
   [...el.firstElementChild!.children].find(e => (e as HTMLElement).style.borderLeftStyle === 'dashed') as
     | HTMLElement
     | undefined;
-const tipText = (el: HTMLElement) =>
-  tipOf(el)()
-    ? tipRowsOf(el)
-        .map(r => r.textContent)
-        .join(' | ')
-    : null;
+const tipText = (el: HTMLElement) => (tipOf(el)() ? tipLines(el).join(' | ') : null);
 const FOUR = [1, 2, 3, 4].map(v => ({ d: `2024-01-0${v}`, v }));
 const out = (el: HTMLElement) =>
   el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
