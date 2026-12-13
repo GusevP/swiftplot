@@ -1,9 +1,12 @@
 import { upTo } from '../marks/common.js';
 import { spacing } from '../transforms.js';
 import type { Hit, Internals, Mark, Sample } from '../types.js';
-import type { Grouped } from './tooltip.js';
+import type { Grouped, TooltipText } from './tooltip.js';
 
 type Mode<M> = Extract<Grouped, { mode: M }>;
+
+/** A row as the live region reads it. */
+export const spoken = (r: { label: string; value: string }) => `${r.label}: ${r.value}`;
 
 /** A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour. */
 type Line = { label: string; value: string; color: string };
@@ -143,7 +146,10 @@ export function atX(
   return { title, rows };
 }
 
-/** What is hit, in mode 'nearest': the tooltip's text, its colour, and its values as cells; text an app wrote is one cell. */
+/**
+ * What is hit, in mode 'nearest': the tooltip's text, with its title and rows where it has them and as the lines the live
+ * region reads, its colour, and its values as cells; text an app wrote is one cell.
+ */
 export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark: Mark }) {
   // A mark made of named parts, such as slices, is spoken for by the part that was hit.
   const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
@@ -156,9 +162,26 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
     hit.row,
     hit.mark.group ?? label,
   ] as const;
-  const text = t.text(...args, on, hit);
+  const said: unknown = t.text(...args, on, hit);
+  // Not checked: an app's text runs on a pointer move, where no caller could catch a throw.
+  const shaped =
+    typeof said === 'object' && said !== null && Array.isArray((said as TooltipText).rows)
+      ? (said as TooltipText)
+      : undefined;
+  const title = shaped?.title === undefined ? undefined : String(shaped.title);
+  const rows =
+    shaped &&
+    Array.from(shaped.rows, (r: { label?: unknown; value?: unknown } | undefined) => ({
+      label: String(r?.label),
+      value: String(r?.value),
+    }));
+  const lines = rows ? [...(title === undefined ? [] : [title]), ...rows.map(spoken)] : [said as string];
+  const text = rows ? lines.join('\n') : (said as string);
   return {
     text,
+    title,
+    rows,
+    lines,
     color: hit.color ?? color,
     cells: () => t.cells?.(...args) ?? [{ header: '', value: text }],
   };

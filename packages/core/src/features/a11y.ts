@@ -1,5 +1,15 @@
 import type { Feature, Internals, Mark } from '../types.js';
-import { atX, inOrder, lineOf, nearest, reading, readable, sampleOf, xsOf as xs } from './describe.js';
+import {
+  atX,
+  inOrder,
+  lineOf,
+  nearest,
+  reading,
+  readable,
+  sampleOf,
+  spoken,
+  xsOf as xs,
+} from './describe.js';
 import { kinded } from './kinds.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
 import { unprinted } from './unprinted.js';
@@ -107,10 +117,10 @@ export function accessible(t: Grouped): Feature {
     const heard = (k: Mark, row: number) => {
       if (t.mode === 'nearest') {
         const placed = chart.row(k, row);
-        return placed ? [nearest(chart, t, { ...placed, mark: k }).text] : [];
+        return placed ? nearest(chart, t, { ...placed, mark: k }).lines : [];
       }
       const { title, rows } = atX(chart, t, xs(k)[row]!, undefined, { mark: k, row });
-      return [title, ...rows.map(l => `${l.label}: ${l.value}`)];
+      return [title, ...rows.map(spoken)];
     };
     const tell = (lines: string[]) =>
       live.replaceChildren(

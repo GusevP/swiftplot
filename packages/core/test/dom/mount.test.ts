@@ -534,6 +534,36 @@ test.each([
   },
 );
 
+test("mount()'s tooltip and table props take a nearest text of a title and rows, and an update to a string", () => {
+  const seen = errors();
+  const el = host();
+  const rows = {
+    mode: 'nearest',
+    text: (label: string, x: number) => ({ title: label, rows: [{ label: 'x', value: `<b>${x}</b>` }] }),
+  } as const;
+  const c = mount(el, {
+    ...SIZE,
+    defaults: false,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: 'red', label: 'a' })],
+    pointer: { x: 5, y: 0.5 },
+    tooltip: rows,
+    table: { tip: rows },
+  });
+  expect(tipLines(el)).toEqual(['a', 'x: <b>5</b>']);
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const cells = () => [...el.querySelectorAll('tbody td')].map(c => c.textContent);
+  expect(cells()).toEqual(['a\nx: <b>5</b>']);
+  const text = { mode: 'nearest', text: (label: string) => `**${label}**` } as const;
+  c.update({ tooltip: text, table: { tip: text }, pointer: { x: 5, y: 0.5 } });
+  expect(tipLines(el)).toEqual(['**a**']);
+  expect(tipBoxesOf(el)).toHaveLength(1);
+  expect(cells()).toEqual(['**a**']);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('mount() given tooltip is made, given a new tip, one of the other mode and none, and destroyed without a canvas', () => {
   const seen = errors();
   const el = host();

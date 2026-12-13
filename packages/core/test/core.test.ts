@@ -21163,6 +21163,97 @@ test("table() with an app's own text in mode nearest shows that text in one cell
   expect(dataOf(el)).toMatchObject({ head: [''], body: [[' 2 0.5 row 0'], [' 8 0.25 row 1']] });
 });
 
+test('a nearest text may be a string or a title and rows: the box, the live region and the table read the same lines', async () => {
+  const text = (label: string, x: number, y: number, row?: number) =>
+    row === 0
+      ? `<b>${label}</b> **${x}**`
+      : {
+          title: `<b>${label}</b>`,
+          rows: [
+            { label: '**y**', value: String(y) },
+            { label: '', value: 'row 1' },
+          ],
+        };
+  const lines = ['<b>A</b>', '**y**: 0.25', ': row 1'];
+  const marks = [dots({ x: [2, 8], y: [0.5, 0.25], r: [3, 3], color: RED, label: 'A' })];
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks,
+    use: [
+      hoverOf({ mode: 'nearest', text }),
+      a11y({ mode: 'nearest', text }),
+      table({ mode: 'nearest', text }),
+    ],
+  });
+  hover(el, 20, 50);
+  expect(tipLines(el)).toEqual(['<b>A</b> **2**']);
+  hover(el, 80, 75);
+  expect(tipLines(el)).toEqual(lines);
+  const [title, first, second] = tipRowsOf(el);
+  expect(title!.style.fontWeight).toBe('bold');
+  expect(swatchOf(title)!.style.backgroundColor).toBe('rgb(255, 0, 0)');
+  expect([swatchOf(first), swatchOf(second)]).toEqual([undefined, undefined]);
+  expect(first!.children[1]!.textContent).toBe('0.25');
+  expect(tipBoxOf(el)!.querySelector('b')).toBeNull();
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(['<b>A</b> **2**']);
+  await keys('{ArrowRight}');
+  expect(said(el)).toEqual(lines);
+  viewData(el).click();
+  expect(dataOf(el)).toMatchObject({ head: [''], body: [['<b>A</b> **2**'], [lines.join('\n')]] });
+
+  const cells = (label: string, x: number) => [{ header: label, value: String(x) }];
+  const own = host();
+  plot(own, { ...frame, marks, use: [tabled({ mode: 'nearest', text, cells })] });
+  viewData(own).click();
+  expect(dataOf(own)).toMatchObject({ head: ['A'], body: [['2'], ['8']] });
+});
+
+test('a nearest text with no title puts the swatch on its first row, and odd parts are written as text', () => {
+  const node = document.createElement('i');
+  let said: unknown = {
+    rows: [
+      { label: 'a', value: '1' },
+      { label: 'b', value: '2' },
+    ],
+  };
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'A' })],
+    use: [tooltip({ mode: 'nearest', text: () => said as string })],
+  });
+  hover(el, 50, 50);
+  expect(tipLines(el)).toEqual(['a: 1', 'b: 2']);
+  expect(swatchOf(tipRowsOf(el)[0])).toBeDefined();
+  expect(swatchOf(tipRowsOf(el)[1])).toBeUndefined();
+  // eslint-disable-next-line no-sparse-arrays
+  said = { title: 7, rows: [null, { label: node, value: 5 }, , { label: 0 }] };
+  hover(el, 52, 50);
+  expect(tipLines(el)).toEqual([
+    '7',
+    'undefined: undefined',
+    '[object HTMLElement]: 5',
+    'undefined: undefined',
+    '0: undefined',
+  ]);
+  expect(node.isConnected).toBe(false);
+  for (const [given, shown] of [
+    [{ title: '', rows: [] }, ['']],
+    [{ rows: [] }, []],
+    [{ rows: 'a' }, ['[object Object]']],
+    [undefined, ['']],
+    [3, ['3']],
+  ] as const) {
+    said = given;
+    hover(el, 50, 50);
+    hover(el, 51, 50);
+    expect(tipLines(el)).toEqual(shown);
+  }
+});
+
 test('table() in mode nearest with no key gives an unlabelled and a blank-labelled series one blank column, and a key two', () => {
   const marks = () => [
     dots({ x: [2], y: [0.5], r: [3], color: RED }),

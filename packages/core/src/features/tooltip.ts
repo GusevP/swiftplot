@@ -26,8 +26,12 @@ export type TooltipOptions =
     | {
         /** Shows what is nearest the pointer, within `reach` (20 CSS pixels by default), or a dot the pointer is inside. */
         mode: 'nearest';
-        /** The tooltip's text, from the label of the mark or part hit, its x and y, and its row. */
-        text: (label: string, x: number, y: number, row?: number) => string;
+        /**
+         * The tooltip's text, from the label of the mark or part hit, its x and y, and its row: a string, or a title and
+         * rows that the box draws as a bold title over a label and a value a row. The live region reads the title, then
+         * "label: value" a row, and the table's one column holds those lines. Each part is written as text.
+         */
+        text: (label: string, x: number, y: number, row?: number) => string | TooltipText;
       }
   ) & {
     /**
@@ -39,6 +43,9 @@ export type TooltipOptions =
      */
     reach?: number;
   };
+
+/** A tooltip text of a title and rows, each a label and its value. */
+export type TooltipText = { title?: string; rows: { label: string; value: string }[] };
 
 type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 /** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
@@ -72,7 +79,7 @@ export type Grouped =
         group: string,
         axis?: 'y' | 'y2',
         hit?: Hit & { mark: Mark },
-      ) => string;
+      ) => string | TooltipText;
       /** The values the text holds, each under its header, from the same arguments. */
       cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
       /** In a table, rows of different labels with the same key share a line; without it, or where it answers undefined, each row has its own. */
@@ -182,8 +189,17 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             mode: 'nearest',
             reach: () => reachOf(chart, t.reach),
             show({ hit }) {
-              const { text, color } = nearest(chart, t, hit);
-              show(chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark)), [{ text, color }]);
+              const { text, title, rows, color } = nearest(chart, t, hit);
+              show(
+                chart.xPx(hit.x),
+                chart.yPx(hit.y, chart.yAxis(hit.mark)),
+                rows
+                  ? [
+                      ...(title === undefined ? [] : [{ title, color }]),
+                      ...rows.map((r, i) => (i || title !== undefined ? r : { ...r, color })),
+                    ]
+                  : [{ text, color }],
+              );
             },
             hide: conceal,
           }
