@@ -1,5 +1,19 @@
 // @vitest-environment jsdom
-import { area, bar, dots, line, linked, plot, sankey, sharedZero, ticked, time, tooltip } from 'swiftplot';
+import {
+  area,
+  bar,
+  dots,
+  line,
+  linked,
+  onClick,
+  onHover,
+  plot,
+  sankey,
+  sharedZero,
+  ticked,
+  time,
+  tooltip,
+} from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -365,6 +379,8 @@ const marks: Record<string, () => unknown> = {
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onLayout() {} } as never),
   'plot: onHover is a feature: use: [onHover(cb)]': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onHover() {} } as never),
+  "onHover: mode takes 'x' or 'nearest'": () => onHover(() => {}, { mode: 'y' as never }),
+  "onClick: mode takes 'x' or 'nearest'": () => onClick(() => {}, { mode: 'y' as never }),
   'plot: onClick is a feature: use: [onClick(cb)]': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onClick() {} } as never),
   'line: dash takes dashed()': () => line({ x: [0], y: [0], color: 'red', dash: [4, 4] as never }),

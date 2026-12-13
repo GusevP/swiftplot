@@ -9800,7 +9800,14 @@ test('lineChart and mount pass onHover on, and a new inline one on every update 
   const fns = [vi.fn(), vi.fn()];
   const c = lineChart(el, { data: pair(), y: 'a', ...BOX, onHover: fns[0] });
   hover(el, 60, 60);
-  const told = [{ px: 60, py: 60, hit: expect.objectContaining({ mark: expect.anything() }) }];
+  const told = [
+    {
+      px: 60,
+      py: 60,
+      hit: expect.objectContaining({ mark: expect.anything() }),
+      rows: [{ label: 'a', y: expect.any(Number), axis: 'y', visible: true }],
+    },
+  ];
   expect(fns[0]!.mock.calls).toEqual([told]);
   c.update({ onHover: fns[1] });
   expect(fns[1]).not.toHaveBeenCalled();
@@ -21886,8 +21893,9 @@ test('each option of 0.12 reaches every kind that takes it, and is absent withou
   }
 });
 
+// The rows follow each door's own tooltip: mount()'s snaps to a row, and an onHover() with no mode has none.
 const unsourced = (v: unknown) =>
-  JSON.parse(JSON.stringify(v, (k, x: unknown) => (k === 'source' ? undefined : x)));
+  JSON.parse(JSON.stringify(v, (k, x: unknown) => (k === 'source' || k === 'rows' ? undefined : x)));
 
 test('acceptance: easy charts given each specimen draw and answer as mount() given their spec and callbacks, and plot() given it and the features, each unlike the chart without the option', () => {
   for (const [kind, name, props, without] of ALL_SPECIMENS) {
@@ -24345,4 +24353,69 @@ test('an upright barChart brushed reads the column under the pointer once the br
   expect([tipRows(el), pixel(el, 37, 95)]).toEqual([['b', 'v: 2'], LIT]);
   hover(el, 60, 5);
   expect(tipRows(el)).toEqual(['c', 'v: 3']);
+});
+
+test('the easy charts, mount(), mountBare() and a spec report rows to onHover and onClick where their tooltip reads by x, also with tooltip: false; a nearest chart reports none', () => {
+  const data = [
+    { x: 0, a: 0, b: 1 },
+    { x: 10, a: 1, b: 0 },
+  ];
+  const look = { width: 200, height: 100, animate: false, legend: false } as const;
+  const spied = () => ({
+    onHover: vi.fn<NonNullable<PlotOptions['onHover']>>(),
+    onClick: vi.fn<NonNullable<PlotOptions['onClick']>>(),
+  });
+  const reported = (draw: (el: HTMLElement, own: ReturnType<typeof spied>) => void) => {
+    const el = host();
+    const own = spied();
+    draw(el, own);
+    hover(el, 100, 50);
+    click(el, 100, 50);
+    return [own.onHover.mock.lastCall![0]!.rows, own.onClick.mock.lastCall![1].rows];
+  };
+  const summed = (rows: TooltipSeries[] | null | undefined) => {
+    expect(rows?.map(r => [r.label, r.axis, r.visible])).toEqual([
+      ['a', 'y', true],
+      ['b', 'y', true],
+    ]);
+    expect(rows![0]!.y! + rows![1]!.y!).toBeCloseTo(1);
+  };
+  for (const tooltip of [undefined, false] as const) {
+    const lines = reported((el, own) =>
+      lineChart(el, { ...look, data, x: 'x', y: ['a', 'b'], tooltip, ...own }),
+    );
+    for (const rows of lines) summed(rows);
+    const spec = reported((el, own) =>
+      plot(el, lineChart.spec({ ...look, data, x: 'x', y: ['a', 'b'], tooltip, ...own })),
+    );
+    for (const rows of spec) summed(rows);
+    const marks = [
+      line({ x: [0, 10], y: [0, 1], color: 'red', label: 'a' }),
+      line({ x: [0, 10], y: [1, 0], color: 'blue', label: 'b' }),
+    ];
+    const plotted = reported((el, own) =>
+      mount(el, { ...look, marks, tooltip: tooltip ?? undefined, ...own }),
+    );
+    for (const rows of plotted) summed(rows);
+    const bars = reported((el, own) =>
+      barChart(el, { ...look, data: [{ c: 'p', a: 2, b: 3 }], x: 'c', y: ['a', 'b'], tooltip, ...own }),
+    );
+    expect(bars).toEqual(
+      [
+        [
+          { label: 'a', y: 2, axis: 'y', visible: true },
+          { label: 'b', y: 3, axis: 'y', visible: true },
+        ],
+      ].flatMap(r => [r, r]),
+    );
+    const dots = reported((el, own) => scatterChart(el, { ...look, data, x: 'x', y: 'a', tooltip, ...own }));
+    expect(dots).toEqual([undefined, undefined]);
+  }
+  const marks = [line({ x: [0, 10], y: [0, 1], color: 'red', label: 'a' })];
+  const tip = { mode: 'x', title: String, value: String, snap: Math.round } as const;
+  const [bare] = reported((el, own) => mountBare(el, { ...look, marks, tooltip: tip, ...own }));
+  expect(bare).toEqual([{ label: 'a', y: expect.any(Number), axis: 'y', visible: true }]);
+  const y = bare![0]!.y!;
+  expect(Math.round(y * 10) / 10).toBe(y);
+  expect(reported((el, own) => mountBare(el, { ...look, marks, ...own }))).toEqual([undefined, undefined]);
 });

@@ -9,6 +9,7 @@ import {
   type Mark,
   type Options,
   type TooltipOptions,
+  type TooltipSeries,
 } from 'swiftplot';
 import type {
   BarePlotOptions,
@@ -433,7 +434,13 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
     ((pointer: { x: number; y: number; y2?: number } | null) => void) | undefined
   >();
   expectTypeOf<Parameters<NonNullable<PlotProps['onClick']>>>().toEqualTypeOf<
-    [hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }]
+    [
+      hit: (Hit & { mark: Mark }) | null,
+      at: { x: number; y: number; y2?: number; rows?: TooltipSeries[] | null },
+    ]
+  >();
+  expectTypeOf<NonNullable<Parameters<NonNullable<PlotProps['onHover']>>[0]>['rows']>().toEqualTypeOf<
+    TooltipSeries[] | null | undefined
   >();
   expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | false | undefined>();
   expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | false | undefined>();

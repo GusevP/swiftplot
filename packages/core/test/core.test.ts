@@ -28387,3 +28387,138 @@ test('the dim eases into a set and back, a second set is lit at once, and toBlob
   expect(png.at(50, 45)).toEqual(BLUE_PIXEL);
   expect(png.at(50, 75)).not.toEqual(RED_PIXEL);
 });
+
+const ROWS_TIP: TooltipOptions = {
+  mode: 'x',
+  title: x => `x=${x}`,
+  value: y => y.toFixed(2),
+  snap: Math.round,
+};
+const rowsPlot = (...use: Feature[]) => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    margin: { top: 0, right: 0, bottom: 0, left: 10 },
+    width: 110,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [
+      line({ x: [0, 4, 5, 10], y: [0.2, 0.6, NaN, 0.6], color: RED, label: 'L' }),
+      line({ x: [0, 10], y: [0, 1], color: BLUE, label: 'M' }),
+    ],
+    use,
+  });
+  return { el, chart };
+};
+const row = (label: string, y: number | null, visible = true) => ({ label, y, axis: 'y', visible });
+
+test("onHover and onClick with mode 'x' get the rows read at the pointer's own x without a tooltip, at its snap with one, a gap as y null; a margin hovers null and left out there are none", () => {
+  const [hovered, clicked, plain] = [vi.fn(), vi.fn(), vi.fn()];
+  const bare = rowsPlot(
+    onHoverOf(hovered, { mode: 'x' }),
+    onClickOf(clicked, { mode: 'x' }),
+    onHoverOf(plain),
+  );
+  hover(bare.el, 43, 50);
+  expect(hovered.mock.lastCall![0].rows).toEqual([
+    row('L', expect.closeTo(0.53)),
+    row('M', expect.closeTo(0.33)),
+  ]);
+  expect(plain.mock.lastCall![0]).not.toHaveProperty('rows');
+  hover(bare.el, 60, 50);
+  expect(hovered.mock.lastCall![0].rows).toEqual([row('L', null), row('M', 0.5)]);
+  click(bare.el, 60, 50);
+  expect(clicked.mock.lastCall![1]).toEqual({ x: 5, y: 0.5, rows: [row('L', null), row('M', 0.5)] });
+  hover(bare.el, 5, 50);
+  expect(hovered.mock.lastCall![0]).toBeNull();
+  const snapped = vi.fn();
+  const tipped = rowsPlot(tooltip({ ...ROWS_TIP, missing: null }), onHoverOf(snapped, { mode: 'x' }));
+  hover(tipped.el, 57, 50);
+  expect(tipLines(tipped.el)).toEqual(['x=5', 'M: 0.50']);
+  expect(snapped.mock.lastCall![0].rows).toEqual([row('L', null, false), row('M', 0.5)]);
+  expect(() => onHoverOf(() => {}, { mode: 'y' as never })).toThrow("onHover: mode takes 'x' or 'nearest'");
+  expect(() => onClickOf(() => {}, { mode: 1 as never })).toThrow("onClick: mode takes 'x' or 'nearest'");
+  expect(() => onHoverOf(() => {}, { mode: 'nearest' })).not.toThrow();
+});
+
+test("onHover with mode 'x' reports again when its rows change under a resting pointer, by content, and follows the pointer while the box is pinned", () => {
+  const onHover = vi.fn();
+  const { el, chart } = rowsPlot(tooltip(ROWS_TIP), onHoverOf(onHover, { mode: 'x' }));
+  hover(el, 40, 50);
+  expect(onHover.mock.lastCall![0].rows).toEqual([
+    row('L', expect.closeTo(0.5)),
+    row('M', expect.closeTo(0.3)),
+  ]);
+  const calls = onHover.mock.calls.length;
+  chart.update({ hidden: ['L'] });
+  expect(onHover.mock.calls.length).toBe(calls + 1);
+  expect(onHover.mock.lastCall![0]).toEqual({
+    px: 40,
+    py: 50,
+    hit: null,
+    rows: [row('M', expect.closeTo(0.3))],
+  });
+  chart.update({ dim: 0.5 });
+  chart.update({ hidden: ['L'] });
+  expect(onHover.mock.calls.length).toBe(calls + 1);
+  chart.update({ hidden: [] });
+  click(el, 40, 50);
+  hover(el, 30, 50);
+  expect(tipLines(el)[0]).toBe('x=3');
+  expect(onHover.mock.lastCall![0].rows).toEqual([
+    row('L', expect.closeTo(0.4)),
+    row('M', expect.closeTo(0.2)),
+  ]);
+});
+
+test("a linked receiver's onHover with mode 'x' carries the rows of the row its box shows", () => {
+  const link = sync();
+  const onHover = vi.fn();
+  const sloped = (...use: Feature[]) => {
+    const el = host();
+    plot(el, {
+      ...daysOf(link, ...use),
+      marks: [line({ x: [0, 10 * DAY], y: [0, 1], color: RED, label: 'aa' })],
+    });
+    return el;
+  };
+  const a = sloped();
+  const b = sloped(onHoverOf(onHover, { mode: 'x' }));
+  hover(a, 30, 50);
+  expect(dayOn(b)).toBe('day 3');
+  expect(onHover.mock.lastCall![0]).toEqual({
+    px: 30,
+    py: NaN,
+    hit: null,
+    synced: true,
+    rows: [row('aa', 0.3)],
+  });
+  leave(a);
+  expect(onHover.mock.lastCall![0]).toBeNull();
+});
+
+test("onHover with mode 'x' beside a tooltip in mode 'x' reads the bars' samples and values no more than the tooltip alone, once per distinct x", () => {
+  const reads = (...use: Feature[]) => {
+    const value = vi.fn((y: number) => `${y}`);
+    const bars = bar({
+      x1: [0.6, 1.6, 2.6],
+      x2: [1.4, 2.4, 3.4],
+      y1: [0, 0, 0],
+      y2: [3, 1, 2],
+      color: RED,
+      label: 'B',
+    });
+    const at = vi.spyOn(bars.rows!, 'at');
+    const el = host();
+    const x: Axis = { domain: [0.5, 3.5], label: '' };
+    const tip = tooltip({ ...ROWS_TIP, value });
+    plot(el, { ...frame, x, y: { domain: [0, 4], label: '' }, marks: [bars], use: [tip, ...use] });
+    for (const px of [20, 22, 50]) hover(el, px, 50);
+    return [at.mock.calls.length, value.mock.calls.length];
+  };
+  const onHover = vi.fn();
+  const alone = reads();
+  expect(alone[0]).toBeGreaterThan(0);
+  expect(reads(onHoverOf(onHover, { mode: 'x' }))).toEqual(alone);
+  expect(onHover.mock.calls.map(([h]) => h.rows)).toEqual([[row('B', 3)], [row('B', 3)], [row('B', 1)]]);
+});

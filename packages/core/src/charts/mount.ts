@@ -40,7 +40,8 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
     /**
      * Called for a click on the plot, but not for one that ends a drag: with what is within `reach` of it (20 px by
      * default) or a dot it is inside, or null, and the values at the click, y2 among them when there is a second axis.
-     * While it is set, the cursor is a pointer over a hit.
+     * While it is set, the cursor is a pointer over a hit. Where the tooltip reads by x the values have `rows`, as
+     * `onClick(cb, { mode: 'x' })` gives them.
      */
     onClick?: ClickReport;
     /** Called as the user's pointer moves over the plot, and with null once as it leaves or a drag starts; never for update(). */
@@ -48,7 +49,8 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
     /**
      * Called as the user's pointer, or the point a11y()'s keys chose, moves over the plot, and when what is under it
      * at rest changes, such as after a zoom or new data; with null once as it leaves the plot or a drag starts; also
-     * when it is set where there was none. Nothing is called twice for the same pointer and hit.
+     * when it is set where there was none. Nothing is called twice for the same pointer, hit and rows. Where the tooltip
+     * reads by x the hover has `rows`, as `onHover(cb, { mode: 'x' })` gives them.
      */
     onHover?: HoverReport;
   };

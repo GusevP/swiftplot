@@ -3,15 +3,20 @@ import { copied, keep, sameData } from '../equal.js';
 import { NEAREST_PX, reachIn, same } from '../shared.js';
 import type { Feature, Hit, Hover, Internals, Mark } from '../types.js';
 import { owns, pick, position, reachOf, released, strayed } from './pointer.js';
+import { seriesAt, type ByX } from './pointing.js';
+import type { TooltipSeries } from './tooltip.js';
 
 type Values = { x: number; y: number; y2?: number };
+type Clicked = { x: number; y: number; y2?: number; rows?: TooltipSeries[] | null };
+/** Whether a report reads rows by x, and from which text: true for the chart's tooltip's, else none. */
+type Rows = () => ByX | boolean | undefined;
 type Picked = (Hit & { mark: Mark }) | null;
 type Slot<F> = () => F | undefined;
 type Under = { px: number; py: number; hit: Picked };
 /** A report's own reach, read at each move: undefined for the chart's, else 20 px. */
 type Reach = () => number | undefined;
 export type HoverReport = (hover: Hover | null) => void;
-export type ClickReport = (hit: Picked, at: Values) => void;
+export type ClickReport = (hit: Picked, at: Clicked) => void;
 export type PointerReport = (pointer: Values | null) => void;
 // Not the event itself, which loses its target after its dispatch inside a shadow tree, and not the target, which
 // the app may take out of the overlay from under the pointer.
@@ -21,7 +26,7 @@ type Pointing = {
   /** What is under the pointer for each report that wants it, at its reach then, picked before any feature moves focus. */
   under: Map<{ reach: Reach }, Under | undefined>;
   hovers: { to: Slot<HoverReport>; reach: Reach; report(): void }[];
-  clicks: { to: Slot<ClickReport>; reach: Reach }[];
+  clicks: { to: Slot<ClickReport>; reach: Reach; rows: Rows }[];
   pointers: Slot<PointerReport>[];
   aim: () => void;
 };
@@ -120,7 +125,11 @@ const pointing = (chart: Internals): Pointing => {
       const under = picks(pointOf(e), clicks);
       for (const k of clicks) {
         const c = under.get(k);
-        if (c && !gone()) k.to()?.(c.hit && shaped(chart, c.hit), valuesAt(chart, c.px, c.py));
+        if (!c || gone()) continue;
+        const by = k.rows();
+        const at: Clicked = valuesAt(chart, c.px, c.py);
+        if (by) at.rows = seriesAt(chart, by === true ? undefined : by, c.px, c.py, null, 'own');
+        k.to()?.(c.hit && shaped(chart, c.hit), at);
       }
     },
     true,
@@ -143,10 +152,11 @@ const pointing = (chart: Internals): Pointing => {
 
 /** Reports each new hover to what `to` gives, while it gives one; again() forgets the last and reports what is under the pointer now. */
 export const hovers =
-  (to: Slot<HoverReport>, reach: Reach = () => undefined) =>
+  (to: Slot<HoverReport>, reach: Reach = () => undefined, rows: Rows = () => undefined) =>
   (chart: Internals) => {
     const p = pointing(chart);
     let key: readonly unknown[] = [];
+    let read: readonly unknown[] = [];
     let mark: Mark | undefined;
     let row: number | undefined;
     let data: ReturnType<typeof keep> | undefined;
@@ -154,7 +164,7 @@ export const hovers =
     const unchanged = (k: Mark) =>
       k === mark || (sameData(copied(k.options, row), data?.data) && sameData(k.options, mark?.options));
     const forget = () => {
-      key = [];
+      key = read = [];
       mark = data = undefined;
     };
     const said = ({ px, py, hit }: Under, synced: boolean): Hover => ({
@@ -207,26 +217,49 @@ export const hovers =
         if (seen) mark = seen;
         if (seen || !mark) return;
       }
-      const own = chart.keyed?.() ?? p.under.get(hovered);
+      const keyed = chart.keyed?.();
+      const own = keyed ?? p.under.get(hovered);
       const heard = own ? null : (chart.linked?.shown ?? null);
       const u = own ?? (heard === null ? undefined : { px: heard, py: NaN, hit: null });
       const next = u && chart.laid() ? said(u, !own) : null;
+      const by = next && rows();
+      if (next && by) {
+        const matched = own ? null : chart.linked?.at();
+        next.rows = seriesAt(
+          chart,
+          by === true ? undefined : by,
+          next.px,
+          own ? next.py : undefined,
+          keyed ?? (typeof matched === 'object' ? matched : null),
+          keyed ? 'keys' : own ? 'own' : 'link',
+        );
+      }
+      // By content, so an app that redraws from the report is not told again.
+      const seen =
+        next?.rows === undefined
+          ? []
+          : next.rows
+            ? next.rows.flatMap(r => [r.label, r.y, r.axis, r.visible])
+            : [null];
+      const still = same(read, seen);
       if (!own && next && key[0] === next.px) {
         // A linked hover gives no y and no hit: at the x last reported it is the same place while a pointer left there
         // would report the same.
-        if (!mark) return;
         const py = key[1] as number;
         if (
-          repeats(
-            said(
-              { px: next.px, py, hit: pick(chart, next.px, py, reachOf(chart, reach()) ?? NEAREST_PX) },
-              false,
-            ),
-            marks,
-          )
+          still &&
+          (!mark ||
+            repeats(
+              said(
+                { px: next.px, py, hit: pick(chart, next.px, py, reachOf(chart, reach()) ?? NEAREST_PX) },
+                false,
+              ),
+              marks,
+            ))
         )
           return;
-      } else if (repeats(next, marks)) return;
+      } else if (repeats(next, marks) && still) return;
+      read = seen;
       const h = next?.hit;
       const k = (mark = h?.mark);
       row = h?.row;
@@ -249,10 +282,10 @@ export const hovers =
 
 /** Calls what `to` gives for each click; while it gives one, the cursor is a pointer over a hit, and again() sets it as it now stands. */
 export const clicks =
-  (to: Slot<ClickReport>, reach: Reach = () => undefined) =>
+  (to: Slot<ClickReport>, reach: Reach = () => undefined, rows: Rows = () => undefined) =>
   (chart: Internals) => {
     const p = pointing(chart);
-    p.clicks.push({ to, reach });
+    p.clicks.push({ to, reach, rows });
     return { destroy() {}, again: p.aim };
   };
 
@@ -272,30 +305,50 @@ export type ReachOptions = {
   reach?: number;
 };
 
+export type HoverOptions = ReachOptions & {
+  /**
+   * `'x'` adds `rows` to the hover, and to the values beside a click's hit: each labelled mark not hidden that a
+   * tooltip in mode `'x'` reads at the x it would read, with the chart's tooltip where it has one in mode `'x'` (its
+   * `snap`, and `value` and `missing` deciding `visible`), else at the pointer's own x; null outside the plot.
+   * Anything but `'x'` or `'nearest'` throws.
+   * @default 'nearest'
+   */
+  mode?: 'x' | 'nearest';
+};
+
+const byX = (name: string, mode: unknown): Rows => {
+  if (mode !== undefined && mode !== 'x' && mode !== 'nearest')
+    throw new TypeError(`${name}: mode takes 'x' or 'nearest'`);
+  const x = mode === 'x';
+  return () => x;
+};
+
 /**
  * Calls `cb` as the user's pointer, the point a11y()'s keys chose, or another chart's that linked() brings, moves
  * over the plot, and when what is under it at rest changes, such as after a zoom or new data; with null once as it
  * leaves the plot or a drag starts. A mark that answers no pointer, such as a `line()` without `hit`, gives a null
- * hit. Nothing is called twice for the same pointer and hit; it is called after onLayout and onPointerChange.
+ * hit. Nothing is called twice for the same pointer, hit and rows; it is called after onLayout and onPointerChange.
  */
-export const onHover = (cb: HoverReport, options: ReachOptions = {}): Feature => {
+export const onHover = (cb: HoverReport, options: HoverOptions = {}): Feature => {
   const reach = reachIn('onHover', options.reach);
   return hovers(
     () => cb,
     () => reach,
+    byX('onHover', options.mode),
   );
 };
 
 /**
  * Calls `cb` for a click on the plot, but not for one that ends a drag: with what is within `reach` of it or a dot it is
  * inside, or null, and the values at the click, y2 among them when there is a second axis. A hit's y is on its mark's
- * own axis. The cursor is a pointer over a hit.
+ * own axis, and with `mode: 'x'` the rows there. The cursor is a pointer over a hit.
  */
-export const onClick = (cb: ClickReport, options: ReachOptions = {}): Feature => {
+export const onClick = (cb: ClickReport, options: HoverOptions = {}): Feature => {
   const reach = reachIn('onClick', options.reach);
   return clicks(
     () => cb,
     () => reach,
+    byX('onClick', options.mode),
   );
 };
 

@@ -3677,3 +3677,22 @@ test('a Plot rendered with defaults: false drops them, and takes them again with
   await nextTick();
   expect(plotParts(r.el)).toEqual([1, 1, 1, true]);
 });
+
+test("a LineChart's onHover and onClick get the rows its tooltip reads by x", async () => {
+  const [onHover, onClick] = [vi.fn<(h: Hover | null) => void>(), vi.fn()];
+  const r = mount(LineChart, () => ({
+    ...look,
+    data: rows(x => x / 10),
+    x: 'x',
+    y: 'a',
+    width: 100,
+    height: 100,
+    onHover,
+    onClick,
+  }));
+  await point(r.el, 60, 50);
+  const read = [{ label: 'a', y: expect.closeTo(0.6), axis: 'y', visible: true }];
+  expect(onHover.mock.lastCall![0]!.rows).toEqual(read);
+  click(r.el, 60, 50);
+  expect(onClick.mock.lastCall![1].rows).toEqual(read);
+});

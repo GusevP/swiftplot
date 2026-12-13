@@ -18,6 +18,7 @@ import { gradient, toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
+import type { TooltipSeries } from '../src/features/tooltip.js';
 import { at, decode, entriesOf, middleOf, other, tipBoxOf, tipOf, wheel } from './helpers.js';
 import { ALL_SPECIMENS, CHARTS, answered, answers, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
@@ -1499,4 +1500,23 @@ test('callbacks given in an update that fails and is rolled back are not called,
   expect(cursorOf(el)).toBe('pointer');
   sendUnder(el, 'click', x, y);
   expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1 });
+});
+
+test('the element hands onHover and onClick the rows its tooltip reads by x, also with tooltip: false', () => {
+  define({ line: lineChart });
+  for (const tooltip of [true, false]) {
+    const el = element(false);
+    document.body.prepend(el);
+    const [onHover, onClick] = [vi.fn(), vi.fn()];
+    el.spec = line({ tooltip, onHover, onClick });
+    sendUnder(el, 'pointermove', 200, 140);
+    sendUnder(el, 'click', 200, 140);
+    const read = onHover.mock.lastCall![0].rows;
+    expect(read.map((r: TooltipSeries) => [r.label, r.axis, r.visible])).toEqual([
+      ['a', 'y', true],
+      ['b', 'y', true],
+    ]);
+    expect(onClick.mock.lastCall![1].rows).toEqual(read);
+    el.remove();
+  }
 });

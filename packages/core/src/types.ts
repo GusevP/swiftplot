@@ -1,5 +1,6 @@
 import type { Font } from './text.js';
 import type { Theme } from './theme.js';
+import type { TooltipSeries } from './features/tooltip.js';
 
 export type Col = ArrayLike<number>;
 
@@ -500,6 +501,8 @@ export type Hover = {
   py: number;
   hit: (Hit & { mark: Mark; px: number; py: number }) | null;
   synced?: true;
+  /** With `mode: 'x'`, or where an easy chart's tooltip reads by x, each mark read at the x that tooltip reads; null outside the plot. */
+  rows?: TooltipSeries[] | null;
 };
 
 export type Options = {

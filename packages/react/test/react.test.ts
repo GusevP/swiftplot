@@ -2670,3 +2670,33 @@ test('a Plot rerendered with defaults: false drops them, and takes them again wi
   r.rerender(h(Plot, { ...plotLined, animate: false }));
   expect(plotParts(r.el)).toEqual([1, 1, 1, true]);
 });
+
+test("a LineChart's onHover and onClick get the rows its tooltip reads by x, and an app setting state from them renders once a move", () => {
+  let renders = 0;
+  const onClick = vi.fn();
+  function App() {
+    const [rowsAt, setRows] = useState<Hover['rows']>();
+    renders++;
+    return h(LineChart<Row[]>, {
+      ...look,
+      data: rows(x => x / 10),
+      x: 'x',
+      y: 'a',
+      width: 100,
+      height: 100,
+      id: String(rowsAt?.[0]?.y),
+      onHover: v => setRows(v?.rows),
+      onClick,
+    });
+  }
+  const r = mount(h(App));
+  const settled = renders;
+  point(r.el, 30, 50);
+  expect(renders - settled).toBe(1);
+  point(r.el, 60, 50);
+  expect(renders - settled).toBe(2);
+  act(() => click(r.el, 60, 50));
+  expect(onClick.mock.lastCall![1].rows).toEqual([
+    { label: 'a', y: expect.closeTo(0.6), axis: 'y', visible: true },
+  ]);
+});

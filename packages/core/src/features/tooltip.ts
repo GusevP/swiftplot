@@ -5,7 +5,7 @@ import { atX, nearest, type Cell, type Interval, type Words } from './describe.j
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, type Along } from './pointing.js';
+import { follows, listed, xTexts, type Along, type ByX } from './pointing.js';
 import { unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
@@ -258,6 +258,8 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     };
     const reach = () => from.reach;
     if (t.mode === 'nearest') tipReach.set(chart, reach);
+    const by: ByX | undefined = t.mode === 'x' ? { text: t, from } : undefined;
+    if (by) xTexts.set(chart, by);
     const following = follows(
       chart,
       t.mode === 'nearest'
@@ -285,8 +287,10 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             reach: () => reachOf(chart, t.reach),
             // The bar under the pointer, whose row is bold, is picked before any reader moves the focus.
             hits: bolds,
-            show({ px, x, key, samples, hit }) {
-              const { title, rows } = atX(chart, t, x, samples, key ?? undefined);
+            show(at) {
+              const { px, x, key, samples, hit } = at;
+              const { title, rows, series } = atX(chart, t, x, samples, key ?? undefined);
+              listed.set(at, series);
               const h = bolds({ samples }) ? hit() : null;
               const on = h?.mark.rows?.holding ? h : undefined;
               show(px, chart.margin().top, [
@@ -307,6 +311,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       },
       destroy() {
         if (tipReach.get(chart) === reach) tipReach.delete(chart);
+        if (by && xTexts.get(chart) === by) xTexts.delete(chart);
         following.destroy();
         tip.remove();
       },

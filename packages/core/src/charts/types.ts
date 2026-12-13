@@ -320,7 +320,7 @@ export type Base = {
   focused?: string | readonly string[] | { ids: readonly string[]; pin?: boolean } | null;
   /** Rows the app has picked out: bars and dots outline them, while a line or an area redraws its series. */
   selected?: Options['selected'];
-  /** Called for a click on the plot with what is within `reach` of it (20 px by default) or a dot it is inside, or null, and the values there. */
+  /** Called for a click on the plot with what is within `reach` of it (20 px by default) or a dot it is inside, or null, and the values there, with `rows` where the tooltip reads by x. */
   onClick?: ClickReport;
   /** A pointer to show as if the user's were there, such as another chart's. */
   pointer?: Options['pointer'];
@@ -328,7 +328,7 @@ export type Base = {
   onPointerChange?: PointerReport;
   /** Called with the chart's geometry after the first paint and whenever it changes, for drawing your own nodes over the chart. */
   onLayout?: LayoutReport;
-  /** Called as the user's pointer moves over the plot, in CSS pixels with what is within `reach` of it (20 px by default) or a dot it is inside, and with null as it leaves. */
+  /** Called as the user's pointer moves over the plot, in CSS pixels with what is within `reach` of it (20 px by default) or a dot it is inside, and with null as it leaves. Where the tooltip reads by x, also with `tooltip: false`, the hover has `rows`: each series it reads there, as `onHover(cb, { mode: 'x' })` gives them. */
   onHover?: HoverReport;
   /**
    * How far from the pointer, in CSS pixels, a mark answers the tooltip, the focus, `onHover` and `onClick`;
