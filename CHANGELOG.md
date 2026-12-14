@@ -38,7 +38,7 @@
 ### Fixed
 
 - The default text of `mount()` and `<Plot>` writes every digit of a value from 1e15 on an axis object, in mode `'x'` too, where it dropped the last ones.
-- The default tooltip's total of a tree or a sankey node from 1e13 to 1e15 reads as the exact sum of the values it adds up, to 21 significant digits, so it keeps its cents: leaves of 12345678901234 and 0.25 add up to a total ending in .25, where the cents were cut. Below 1e13 and from 1e15 it is as before. The tooltip, View data and `text: 'value'` of `sankeyChart`, `treemapChart` and `sunburstChart` write such a total from the same exact sum, in their two decimals: 123456789012345.67 and 0.01 make .68, where the sum in binary wrote .69.
+- The default tooltip's total of a tree or a sankey node from 1e13 to 1e15 reads as the exact sum of the values it adds up, to 21 significant digits, so it keeps its cents: leaves of 12345678901234 and 0.25 add up to a total ending in .25, where the cents were cut. Below 1e13 and from 1e15 it is as before. The tooltip, View data and `text: 'value'` of `sankeyChart`, `treemapChart` and `sunburstChart` write such a total from the same exact sum, in their two decimals: 123456789012345.67 and 0.01 make .68, where the sum in binary wrote .69; below 1e13 their total is the binary sum in 15 digits, so 0.01 and 0.075 make 0.09, where they made 0.08.
 - A chart linked by `sync` in mode `'x'` shows the row the sender's `snap` chose, where it ran its own `snap` again on that row's x and could show the next row.
 
 ### Docs

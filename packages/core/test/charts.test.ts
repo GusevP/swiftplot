@@ -4508,6 +4508,7 @@ test("mount() and tooltip() take no chart's error bar ends from an app's options
     spans: () => ({ ends: ['3', '5'] }),
     interval: () => WORDS,
   } as never;
+  const truthy = { ...(tip as object), spans: true } as never;
   mount(el, {
     marks: [line({ x: [0, 1, 2], y: [2, 4, 6], label: 'v', color: RED })],
     x: { domain: [0, 2], label: '' },
@@ -4531,6 +4532,20 @@ test("mount() and tooltip() take no chart's error bar ends from an app's options
   });
   hover(core, 52, 50);
   expect(tipRows(core)).toEqual(['1', 'v: 4']);
+  const loose = host();
+  mount(loose, {
+    marks: [line({ x: [0, 1, 2], y: [2, 4, 6], label: 'v', color: RED })],
+    x: { domain: [0, 2], label: '' },
+    y: { domain: [0, 10], label: '' },
+    animate: false,
+    ...SIZE,
+    tooltip: truthy,
+    table: { tip: truthy },
+  });
+  hover(loose, 52, 50);
+  expect(tipRows(loose)).toEqual(['1', 'v: 4']);
+  viewData(loose).click();
+  expect(dataOf(loose)!.head).toEqual(['', 'v']);
 });
 
 test("tooltip interval on a lineChart: to alone reads the same in the box and the live region, and low and high head the table's columns", async () => {
@@ -8969,6 +8984,18 @@ test('a total from 1e13 to 1e15 keeps its cents in the tooltip of a parent and a
   sankeyChart(flow, { ...BOX, data, text: false });
   hover(flow, 97, 50);
   expect(tipRows(flow)).toEqual(['Out: 123,456,789,012,345.68']);
+  // Below 1e13 the total is the double in 15 digits: 0.01 and 0.075 make 0.085, where the binary sum is 0.08499999999999999.
+  const tie = host();
+  sankeyChart(tie, {
+    ...BOX,
+    data: [
+      { from: 'a', to: 'Out', n: 0.01 },
+      { from: 'b', to: 'Out', n: 0.075 },
+    ],
+    text: false,
+  });
+  hover(tie, 97, 50);
+  expect(tipRows(tie)).toEqual(['Out: 0.09']);
   const written = (rows: object[]) =>
     (linksOf(sankeyChart.spec({ data: rows, text: 'value' })).rest as { text?: string[] }).text!;
   expect(written(data)).toEqual(['123,456,789,012,345.67', '123,456,789,012,345.68', '0.01']);
@@ -12831,6 +12858,21 @@ test('the keys reach a line where no bar listed before it is drawn, from the fir
     await keys(key);
     expect(said(el).at(-1)).toBe(`l: ${row + 5}`);
   }
+  // On a bar a new window no longer draws, the next key starts over on the line.
+  const moved = host();
+  const c = comboChart(moved, {
+    ...A11Y_BOX,
+    data: { n: [1, 2, 3, 11, 12], a: [1, 2, 3, null, null], l: [5, 6, 7, 8, 9] },
+    x: 'n',
+    bars: 'a',
+    lines: 'l',
+  });
+  groupOf(moved).focus();
+  await keys('{Home}');
+  expect(said(moved)).toEqual(['1', 'a: 1', 'l: 5']);
+  c.update({ xAxis: { domain: [10, 13] } });
+  await keys('{ArrowRight}');
+  expect(said(moved)).toEqual(['l', '11', 'l: 8']);
 });
 
 test('a stacked combo bar drawn wholly outside the y domain is not stepped to', async () => {
@@ -24172,6 +24214,28 @@ test("the tooltip's box is as wide as its widest row, so no name breaks inside a
   });
   hover(line, 50, 100);
   oneLine(line);
+  const near = host();
+  plot(near, {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: 'red', label: 'A' })],
+    use: [
+      tooltip({
+        mode: 'nearest',
+        text: () => ({
+          title: 'A',
+          rows: [
+            { label: 'Height', value: '180.25 cm' },
+            { label: 'Weight', value: '72 kg' },
+          ],
+        }),
+      }),
+    ],
+  });
+  hover(near, 150, 100);
+  oneLine(near);
 });
 
 test('one containment query per placement serves the bold row and the lit bar, with the tooltip and the focus both on', () => {

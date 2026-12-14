@@ -272,8 +272,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               swatched(first, r.color);
               first.append(String(r.label));
               const value = doc.createElement('div');
-              // break-word, unlike the box's anywhere, keeps a number whole while a long label wraps; a length, as a
-              // percentage would not cap its column, keeps an unbroken value 3em short of the box's content (less padding and border).
+              // break-word keeps a number whole; a length, not a percentage, caps its column 3em short of the box's content.
               value.style.cssText = `text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:calc(${width - 18}px - 3em)`;
               value.append(String(r.value ?? ''));
               return [at(first, '1'), at(value, '2')];
