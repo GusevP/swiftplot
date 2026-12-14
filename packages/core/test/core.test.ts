@@ -12688,6 +12688,15 @@ test("fit: 'window' panned from bars or an area to an empty gap keeps their fit,
 
 const dataY = { domain: 'data', label: '', fit: 'window' } satisfies Axis;
 
+test("fit: 'window' adds nothing of a mark with no row in the window, its baseline neither, and keeps the baseline of one before it", () => {
+  const near = bar({ x1: [5, 6], x2: [6, 7], y: [50, 60], color: RED });
+  const far = bar({ x1: [20], x2: [21], y: [500], color: RED });
+  const rising = line({ x: [5, 6, 7], y: [100, 110, 120], color: RED });
+  const fitted = (marks: Mark[]) => windowed({ y: dataY, view: { x: [5, 7] }, marks }).internals.view().y;
+  expect(fitted([rising, far])).toEqual([100, 120]);
+  expect(fitted([near, far])).toEqual([0, 60]);
+});
+
 test('a smooth line samples and fits as it is drawn, and a step line has no value past its end', () => {
   const curved = line({ x: [0, 1, 2], y: [0, 10, 0], curve: monotoneX, color: RED });
   expect(curved.sampleAtX!(0.5)).toBe(6.25);
