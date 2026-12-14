@@ -30446,14 +30446,18 @@ const barInk = (el: HTMLElement, y: number, is: (p: number[]) => boolean) => {
   return { mid, top: runOf(el, Math.floor(mid), loupeNth(el), is, true)[0] as number };
 };
 
-test('loupe() puts its dot on the middle of the dodged bar read as the loupe paints it, capped or not, by the pointer, the keys, the nearest point or a link', async () => {
-  for (const maxWidth of [undefined, 4])
+test('loupe() puts its dot on the middle of the dodged bar read as the loupe paints it, capped, set apart by a gap or neither, by the pointer, the keys, the nearest point or a link', async () => {
+  for (const [maxWidth, gap] of [
+    [undefined, 0],
+    [4, 0],
+    [undefined, 6],
+  ])
     for (const from of ['pointer', 'keys', 'nearest', 'link'] as const) {
       const el = host();
       let chart!: Internals;
       const link = sync();
       const pair = [0.8, 0.4].map((y, i) =>
-        bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, label: 'AB'[i], maxWidth }),
+        bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, label: 'AB'[i], maxWidth, gap }),
       );
       const mode = from === 'nearest' ? 'nearest' : 'x';
       plot(el, {
@@ -30480,7 +30484,7 @@ test('loupe() puts its dot on the middle of the dodged bar read as the loupe pai
       const said = shownText(badge);
       if (from === 'pointer' || from === 'keys') expect(rule!.style.left).toBe('40px');
       const at = { left: parseFloat(dot!.style.left), top: parseFloat(dot!.style.top) };
-      const where = `${from}, maxWidth ${String(maxWidth)}`;
+      const where = `${from}, maxWidth ${String(maxWidth)}, gap ${gap}`;
       if (from === 'link') {
         // A link names no bar of the two, so neither part shows.
         expect([said, dot!.style.display], where).toEqual([null, 'none']);
@@ -30499,46 +30503,69 @@ test('loupe() puts its dot on the middle of the dodged bar read as the loupe pai
 
 test('loupe() puts its dot on the ink it paints for the row read, across at its painted middle and along at its value, at every density', async () => {
   const was = devicePixelRatio;
-  type Check = 'top' | 'end' | 'middle' | 'across';
-  const cases: [string, Mark[], [number, number], Check, [number, number]?][] = [
-    [
-      'a gap off a capped bar',
-      [bar({ x1: [4.6], x2: [5.4], y: [0.6], maxWidth: 12, gap: 10, color: RED })],
-      [0, 0],
-      'top',
-      [46.5, 70],
-    ],
-    [
-      'a capped dodge with a gap',
-      [0.8, 0.4].map((y, i) =>
-        bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, maxWidth: 4, gap: 1 }),
+  // 'top' and 'end': the value end of an upright and a lying bar; 'across': x alone; a number: x where the bar runs so
+  // many CSS px from its first column, cut by the box's right edge.
+  type Case = {
+    name: string;
+    marks: Mark[];
+    read: [number, number];
+    check: 'top' | 'end' | 'middle' | 'across' | number;
+    at?: [number, number];
+    mode?: 'x';
+  };
+  const bins = (label?: string) => bar({ x1: [4, 5], x2: [5, 6], y: [0.5, 0.7], gap: 4, color: RED, label });
+  const cases: Case[] = [
+    {
+      name: 'a gap off a capped bar',
+      marks: [bar({ x1: [4.6], x2: [5.4], y: [0.6], maxWidth: 12, gap: 10, color: RED })],
+      read: [0, 0],
+      check: 'top',
+      at: [46.5, 70],
+    },
+    {
+      name: 'a capped dodge with a gap',
+      marks: [0.8, 0.4].map((y, i) =>
+        bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, maxWidth: 8, gap: 4 }),
       ),
-      [1, 0],
-      'top',
-    ],
-    [
-      'a stack with a gap',
-      [0.3, 0.4].map((y, i) => bar({ x: [5], y: [y], stack: 's', color: [RED, BLUE][i]!, gap: 3 })),
-      [1, 0],
-      'top',
-    ],
-    ['histogram bins', [bar({ x1: [4, 5], x2: [5, 6], y: [0.5, 0.7], gap: 1, color: RED })], [0, 1], 'top'],
-    ['a lying bar with a gap', [bar({ x: [6], y1: [0.4], y2: [0.6], gap: 10, color: RED })], [0, 0], 'end'],
-    [
-      'a candle',
-      [candlestick({ x: [5], open: [0.4], close: [0.6], low: [0.1], high: [0.9], color: RED })],
-      [0, 0],
-      'top',
-    ],
-    [
-      'a box',
-      [box({ x: [5], min: [0.1], q1: [0.3], median: [0.5], q3: [0.7], max: [0.9], color: RED })],
-      [0, 0],
-      'across',
-    ],
-    [
-      "a heatmap's corner cell",
-      [
+      read: [1, 0],
+      check: 'top',
+    },
+    {
+      name: 'a stack with a gap',
+      marks: [0.3, 0.4].map((y, i) => bar({ x: [5], y: [y], stack: 's', color: [RED, BLUE][i]!, gap: 3 })),
+      read: [1, 0],
+      check: 'top',
+    },
+    { name: 'histogram bins', marks: [bins()], read: [0, 1], check: 'top' },
+    {
+      name: 'a histogram bin cut by the box, along x',
+      marks: [bins('A')],
+      read: [0, 1],
+      check: 76,
+      at: [52, 70],
+      mode: 'x',
+    },
+    {
+      name: 'a lying bar with a gap',
+      marks: [bar({ x: [6], y1: [0.4], y2: [0.6], gap: 10, color: RED })],
+      read: [0, 0],
+      check: 'end',
+    },
+    {
+      name: 'a candle',
+      marks: [candlestick({ x: [5], open: [0.4], close: [0.6], low: [0.1], high: [0.9], color: RED })],
+      read: [0, 0],
+      check: 'top',
+    },
+    {
+      name: 'a box',
+      marks: [box({ x: [5], min: [0.1], q1: [0.3], median: [0.5], q3: [0.7], max: [0.9], color: RED })],
+      read: [0, 0],
+      check: 'across',
+    },
+    {
+      name: "a heatmap's corner cell",
+      marks: [
         heatmap({
           values: Array.from({ length: 100 }, (_, i) => (i + Math.floor(i / 10)) % 2),
           columns: 10,
@@ -30547,24 +30574,35 @@ test('loupe() puts its dot on the ink it paints for the row read, across at its 
           color: sequential({ stops: [RED, BLUE] }),
         }),
       ],
-      [0, 0],
-      'middle',
-      [5, 95],
-    ],
+      read: [0, 0],
+      check: 'middle',
+      at: [5, 95],
+    },
   ];
   try {
     for (const dpr of [1, 2, 3])
-      for (const [name, marks, [k, i], check, pointer] of cases) {
+      for (const {
+        name,
+        marks,
+        read: [k, i],
+        check,
+        at,
+        mode = 'nearest',
+      } of cases) {
         Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
         const el = host();
         let chart!: Internals;
         plot(el, {
           ...frame,
           marks,
-          use: [loupe({ size: [80, 100], mode: 'nearest', parts: ['dot'] }), grab(c => (chart = c))],
+          use: [
+            loupe({ size: [80, 100], mode, parts: ['dot'] }),
+            tooltip(mode === 'x' ? { ...X_TIP, snap: x => x } : { mode, text: () => 'hit' }),
+            grab(c => (chart = c)),
+          ],
         });
         const row = chart.row(chart.marks()[k]!, i)!;
-        hover(el, ...(pointer ?? [row.px, row.py]));
+        hover(el, ...(at ?? [row.px, row.py]));
         await nextFrame();
         const { dot } = loupeBits(el);
         const where = `${name} at dpr ${dpr}`;
@@ -30587,8 +30625,8 @@ test('loupe() puts its dot on the ink it paints for the row read, across at its 
           near(left, r, 'x');
           near(top, (t + b) / 2, 'y');
         } else {
-          near(left, (l + r) / 2, 'x');
-          if (check === 'top') near(top, t, 'y');
+          near(left, typeof check === 'number' ? l + check / 2 : (l + r) / 2, 'x');
+          if (check === 'top' || typeof check === 'number') near(top, t, 'y');
           if (check === 'middle') near(top, (t + b) / 2, 'y');
         }
         el.remove();
