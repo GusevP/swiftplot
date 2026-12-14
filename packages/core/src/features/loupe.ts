@@ -77,19 +77,22 @@ const LINES = new Set(['line', 'area']);
 /**
  * Where a focused line or unstacked area puts y: centred on its value read, else on its extent over the window; the half
  * range the larger of what holds that extent inside the marks' overhang and what keeps y's pixels per unit at or under
- * x's magnification `mx` times the chart's. As shares of the focus axis' window [t, s]; none where it does not apply.
+ * `zoom` times the chart's. With no focus, the same over every line and unstacked area on the first one's axis. As
+ * shares of that axis' window [t, s]; none where it does not apply.
  */
 function yFit(
   chart: Internals,
   marks: readonly Mark[],
-  lit: Mark,
+  lit: Mark | null,
   at: Along,
   [a, b]: readonly [number, number],
-  mx: number,
+  zoom: number,
   h: number,
 ): [number, number] | undefined {
-  if (!LINES.has(lit.type) || chart.origin(lit).arrange) return undefined;
-  const axis = chart.yAxis(lit);
+  const fits = (k: Mark) => LINES.has(k.type) && !chart.origin(k).arrange;
+  const by = lit ?? marks.find(fits);
+  if (!by || !fits(by)) return undefined;
+  const axis = chart.yAxis(by);
   const span = chart.view()[axis];
   if (!span) return undefined;
   const d = span[1] - span[0];
@@ -99,19 +102,22 @@ function yFit(
   let hi = -Infinity;
   let pad = 0;
   for (const k of marks)
-    if (withFocus(chart, lit, k) && chart.yAxis(k) === axis) {
+    if ((lit ? withFocus(chart, lit, k) : fits(k)) && chart.yAxis(k) === axis) {
       pad = Math.max(pad, k.overhang ?? 0);
       extentIn(k, k.channels.x, k.channels.y, a, b, v => {
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       });
     }
-  const read = at.samples.get(lit);
+  const read = lit ? at.samples.get(lit) : undefined;
   const v = typeof read === 'number' ? read : read?.y2;
   const c = finite(v) ? v : (lo + hi) / 2;
   if (!finite(c)) return undefined;
   const need = lo <= hi ? Math.max(hi - c, c - lo, 0) : 0;
-  const half = Math.max(h > 2 * pad ? (need * h) / (h - 2 * pad) : need, (Math.abs(d) * h) / (2 * mx * room));
+  const half = Math.max(
+    h > 2 * pad ? (need * h) / (h - 2 * pad) : need,
+    (Math.abs(d) * h) / (2 * zoom * room),
+  );
   return half > 0 && finite(half) ? [(c - span[0]) / d, half / Math.abs(d)] : undefined;
 }
 
@@ -182,8 +188,7 @@ export function loupeOf(
       };
       const marks = chart.marks();
       const lit = focusAt(chart, at!);
-      const [t, s] = (lit &&
-        yFit(chart, marks, lit, at!, [Math.min(a, b), Math.max(a, b)], w / (2 * half), h)) ?? [0.5, 0.5];
+      const [t, s] = yFit(chart, marks, lit, at!, [Math.min(a, b), Math.max(a, b)], zoom, h) ?? [0.5, 0.5];
       const across = ([lo, hi]: readonly [number, number]): View => {
         const d = hi - lo;
         const ky = H / (2 * s * d);

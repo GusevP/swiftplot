@@ -28770,19 +28770,19 @@ const asideCounted = (k: Mark) => {
 };
 const rising = () => line({ x: [0, 10], y: [0, 1], color: RED, width: 2 });
 
-test('loupe() draws the marks again at 8 times the x scale round the x read, at the y window of the chart', async () => {
+test('loupe() draws the marks again at 8 times the x scale round the x read, y fitted to them where none has a group', async () => {
   const el = host();
   plot(el, { ...frame, marks: [rising()], use: [loupe({ size: [80, 100] })] });
   hover(el, 50, 50);
   await nextFrame();
   const nth = loupeNth(el);
-  // x 4.5 to 5.5 over 80 px, y 0.45 to 0.55: the stroke climbs 10 px across the box.
+  // x 4.5 to 5.5 over 80 px, y 0.4375 to 0.5625: the stroke climbs 80 px across the box.
   expect([
-    reddish(pixel(el, 1, 55, nth)),
+    reddish(pixel(el, 1, 89, nth)),
     reddish(pixel(el, 40, 50, nth)),
-    reddish(pixel(el, 78, 45, nth)),
+    reddish(pixel(el, 78, 11, nth)),
   ]).toEqual([true, true, true]);
-  expect([reddish(pixel(el, 1, 45, nth)), reddish(pixel(el, 78, 55, nth))]).toEqual([false, false]);
+  expect([reddish(pixel(el, 1, 50, nth)), reddish(pixel(el, 78, 50, nth))]).toEqual([false, false]);
 });
 
 const logX = log({ label: '', domain: [1, 1e10] });
@@ -29314,16 +29314,34 @@ test('loupe() shows two lines that cross inside its window, the faint one too', 
   nearRow(inkAt(el, 10, blueInk), 20, 2);
 });
 
-test('loupe() magnifies a flat line no more than x: a line 0.05 above it is 40 px higher', async () => {
+// At 1000 px wide the window is the whole plot, 100 px, so x is magnified 10 times; y still no more than zoom.
+test.each([80, 1000])(
+  'loupe() %i px wide magnifies a flat line no more than zoom: a line 0.05 above it is 40 px higher',
+  async width => {
+    const el = host();
+    const marks = [
+      line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'B' }),
+      line({ x: [0, 10], y: [0.55, 0.55], color: BLUE, width: 2, label: 'A' }),
+    ];
+    plot(el, { ...frame, marks, use: [loupe({ size: [width, 100] })] });
+    hover(el, 50, 52);
+    await nextFrame();
+    nearRow(inkAt(el, 40), 50, 1);
+    nearRow(inkAt(el, 40, blueInk), 10);
+  },
+);
+
+test('loupe() with an empty pinned set fits y to all the lines, the extent on the middle row', async () => {
   const el = host();
   const marks = [
-    line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'B' }),
-    line({ x: [0, 10], y: [0.55, 0.55], color: BLUE, width: 2, label: 'A' }),
+    line({ x: [0, 10], y: [0.45, 0.45], color: RED, width: 2, label: 'A' }),
+    line({ x: [0, 10], y: [0.55, 0.55], color: BLUE, width: 2, label: 'B' }),
   ];
-  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] })] });
-  hover(el, 50, 52);
+  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] }), focusing([], { pin: true })] });
+  hover(el, 50, 50);
   await nextFrame();
-  nearRow(inkAt(el, 40), 50, 1);
+  // y 0.4375 to 0.5625, as zoom allows.
+  nearRow(inkAt(el, 40, redInk), 90);
   nearRow(inkAt(el, 40, blueInk), 10);
 });
 
@@ -29415,11 +29433,11 @@ test('loupe() draws the segment of a sparse line with no row in its window', asy
   nearRow(inkAt(el, 2), 72.8, 2);
 });
 
-test("loupe() at a gap in the only line has no focus: it keeps the chart's y and draws the line up to the gap", async () => {
+test('loupe() at a gap in the only line has no focus: it centres y on the extent in its window and draws the line up to the gap', async () => {
   const el = host();
   const gapped = line({
     x: [0, 4, 4.9, 5.1, 6, 10],
-    y: [0.4, 0.44, 0.49, NaN, 0.6, 1],
+    y: [0.16, 0.16, 0.25, NaN, 0.6, 1],
     color: RED,
     width: 2,
     label: 'G',
@@ -29427,8 +29445,9 @@ test("loupe() at a gap in the only line has no focus: it keeps the chart's y and
   plot(el, { ...frame, marks: [gapped], use: [loupe({ size: [80, 100] })] });
   hover(el, 50, 50);
   await nextFrame();
-  // x 4.5 to 5.5 at the chart's y, 0 to 1: the line, faint with no focus, is at 0.475 at x 4.625 and ends at 4.9.
-  nearRow(inkAt(el, 10, redInk), 52.5, 1.5);
+  // The extent over x 4.5 to 5.5 is 0.21 to 0.25, so y is 0.1675 to 0.2925: the line, faint, is at 0.2225 at x 4.625.
+  nearRow(inkAt(el, 10, redInk), 56, 1.5);
+  nearRow(inkAt(el, 32, redInk), 34, 2);
   expect(inkAt(el, 60, redInk)).toBeUndefined();
 });
 
