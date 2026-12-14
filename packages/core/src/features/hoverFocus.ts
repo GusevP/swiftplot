@@ -30,6 +30,9 @@ export type HoverFocusOptions = {
 
 const FOCUS_PX = 30;
 
+/** Each chart's hoverFocus in mode 'x': its reach, read at each move, and whether it lights a bar chart's columns. */
+export const focusers = new WeakMap<Internals, { reach: () => number; columns: boolean }>();
+
 type Bar = { mark: Mark; row: number };
 
 /** Of the bars whose interval holds the pointer's x, the one nearest the pointer across, then along: a dodged bar's own column, a stack's member nearest its end. */
@@ -51,7 +54,7 @@ function columnAt(chart: Internals, { px, py, samples }: Along & { py: number })
  * The group to light in mode 'x', or null for none, and the bar of it that takes a colour; over `columns`, a bar chart's,
  * the one bar, which is lit alone as the bar nearest was.
  */
-function groupAt(
+export function groupAt(
   chart: Internals,
   along: Along,
   reach: number,
@@ -134,34 +137,40 @@ function focusing(options: HoverFocusOptions, columns: boolean): Feature {
     const light = (focus: () => void, at?: Bar) =>
       lightBar(chart, chart.focusBy?.pinned() ? undefined : at, focus);
     const hide = (quiet: boolean) => light(() => !quiet && point(null));
-    return follows(
-      chart,
-      options.mode === 'nearest'
-        ? {
-            mode: 'nearest',
-            reach,
-            show({ px, py, hit }, quiet) {
-              if (quiet) return;
-              // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
-              const { mark, row } = (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, isStem)) || hit;
-              const at = row === undefined ? undefined : { mark, row };
-              light(() => point(mark.group ?? null, at), at);
-            },
-            hide,
-          }
-        : {
-            mode: 'x',
-            from: options,
-            reach,
-            // Without the box's pick, the bar under the pointer is still picked before any reader moves the focus.
-            hits: () => columns || chart.marks().some(recolours),
-            show(at, quiet) {
-              if (quiet) return;
-              const [group, bar] = groupAt(chart, at, reach() ?? FOCUS_PX, columns);
-              light(() => point(group, bar), bar);
-            },
-            hide,
-          },
-    );
+    if (options.mode === 'nearest')
+      return follows(chart, {
+        mode: 'nearest',
+        reach,
+        show({ px, py, hit }, quiet) {
+          if (quiet) return;
+          // An error bar ignores a focused row, so the bar or dot under its stem is focused in its place.
+          const { mark, row } = (hit.mark.type === 'errorBars' && chart.hit(px, py, 0, isStem)) || hit;
+          const at = row === undefined ? undefined : { mark, row };
+          light(() => point(mark.group ?? null, at), at);
+        },
+        hide,
+      });
+    const lit = { reach: () => reach() ?? FOCUS_PX, columns };
+    focusers.set(chart, lit);
+    const following = follows(chart, {
+      mode: 'x',
+      from: options,
+      reach,
+      // Without the box's pick, the bar under the pointer is still picked before any reader moves the focus.
+      hits: () => columns || chart.marks().some(recolours),
+      show(at, quiet) {
+        if (quiet) return;
+        const [group, bar] = groupAt(chart, at, lit.reach(), columns);
+        light(() => point(group, bar), bar);
+      },
+      hide,
+    });
+    return {
+      ...following,
+      destroy() {
+        if (focusers.get(chart) === lit) focusers.delete(chart);
+        following.destroy();
+      },
+    };
   });
 }

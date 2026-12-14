@@ -15,6 +15,7 @@ import { onLayout } from '../features/onLayout.js';
 import { reading, xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
+import { DIM } from '../features/unprinted.js';
 import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
@@ -74,7 +75,7 @@ export const defined = <T extends object>(o: T) =>
 export const on = <T extends object>(v: boolean | T | undefined): T | false =>
   v === true ? ({} as T) : v || false;
 
-export const dimOf = (p: Pick<Base, 'dim'>) => (p.dim === false ? 1 : (p.dim ?? 0.3));
+export const dimOf = (p: Pick<Base, 'dim'>) => (p.dim === false ? 1 : (p.dim ?? DIM));
 
 export const sizeOf = (p: Omit<Base, 'tooltip'>) =>
   defined({

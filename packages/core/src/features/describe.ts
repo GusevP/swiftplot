@@ -184,7 +184,7 @@ export const written = (t: Mode<'x'>, l: ReturnType<typeof lineOf>) =>
  * and no line where it has none or that row has no value; nor does a bar, read by its intervals, where none holds x.
  * A line whose value is null, or a gap where `missing` is null, is left out; `after`'s rows follow. `series` is what
  * `after` is given: each mark read, its row shown or not. A row of x with an error bar has its ends after its value,
- * and one with none has a line where its bar is drawn.
+ * and one with none has a line where its bar is drawn. With `marked` every line holds its mark, not only a bar's.
  */
 export function atX(
   chart: Internals,
@@ -192,6 +192,7 @@ export function atX(
   x: number,
   samples: Samples = sampled(chart, x),
   own?: { mark: Mark; row: number },
+  marked = false,
 ): { title: string; rows: Line[]; series: TooltipSeries[] } {
   // First: a title may note the x that the values after it read.
   const args = titleArgs(chart, x);
@@ -199,8 +200,9 @@ export function atX(
   const rows: Line[] = [];
   const series: TooltipSeries[] = [];
   const words = t.interval?.();
-  const add = (l: ReturnType<typeof lineOf>, span?: Interval) => {
-    const { label, color, y, axis, mark, row } = l;
+  const add = (k: Mark, l: ReturnType<typeof lineOf>, span?: Interval) => {
+    const { label, color, y, axis, row } = l;
+    const mark = l.mark ?? (marked ? k : undefined);
     const ended = span && (y === undefined ? span.at !== undefined : l.value !== null);
     const value = ended ? withEnds(l.value ?? '', span, words) : l.value;
     series.push({ label, y: y ?? null, axis, visible: value !== null });
@@ -217,12 +219,12 @@ export function atX(
     const alone = span?.at !== undefined;
     if (s === undefined && !mine && !alone && (k.atRows || k.rows?.holding)) continue;
     const held = k.rows?.holding && (i < 0 ? -1 : (k.rows.row?.(i) ?? i));
-    if (mine) add(lineOf(chart, t, k, s, own.row, undefined, undefined, held), span);
-    else if (k.atRows) add(lineOf(chart, t, k, s, i, paired), span);
+    if (mine) add(k, lineOf(chart, t, k, s, own.row, undefined, undefined, held), span);
+    else if (k.atRows) add(k, lineOf(chart, t, k, s, i, paired), span);
     else {
       const j = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
       const near = j < 0 ? undefined : k.rows!.at(j);
-      add(lineOf(chart, t, k, s, undefined, undefined, near, held), span);
+      add(k, lineOf(chart, t, k, s, undefined, undefined, near, held), span);
     }
   }
   // A copy, so what the app does to it reaches no report of the rows.

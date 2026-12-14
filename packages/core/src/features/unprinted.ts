@@ -14,6 +14,8 @@ export const settles = new WeakMap<object, () => Promise<void> | undefined>();
 // The dim of a focus eases over this many ms; when focus is lost it waits first, so crossing a gap does not flicker.
 export const EASE = 150;
 export const WAIT = 50;
+/** The share of its opacity an unfocused series is drawn at: the easy charts' dim, and always the loupe's. */
+export const DIM = 0.3;
 
 /** Per chart that animate() eases, its reduced-motion query; what fades as the dim does reads it. */
 export const eases = new WeakMap<object, MediaQueryList>();

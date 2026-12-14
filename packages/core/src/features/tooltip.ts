@@ -1,11 +1,11 @@
 import { before, GAP } from '../place.js';
 import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
-import { atX, nearest, type Cell, type Interval, type Words } from './describe.js';
+import { nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, xTexts, type Along, type ByX } from './pointing.js';
+import { follows, loupes, readAt, xTexts, type Along, type ByX } from './pointing.js';
 import { EASE, eases, unprinted, WAIT } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
@@ -331,15 +331,22 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             // The bar under the pointer, whose row is bold, is picked before any reader moves the focus.
             hits: bolds,
             show(at) {
-              const { px, x, key, samples, hit } = at;
-              const { title, rows, series } = atX(chart, t, x, samples, key ?? undefined);
+              const { title, rows, series } = readAt(chart, t, at);
               at.series = series;
-              const h = bolds(at) ? hit() : null;
+              const focus = loupes.get(chart)?.(at);
+              const h = bolds(at) ? at.hit() : null;
               const on = h?.mark.rows?.holding ? h : undefined;
-              show(px, chart.margin().top, [
+              show(at.px, chart.margin().top, [
                 { title },
+                // A bar's row is bold for the bar the pointer is in, a series' for the loupe's focus.
                 ...rows.map(({ mark, row, ...r }) =>
-                  mark ? { ...r, twin: true, bold: mark === on?.mark && row === on.row } : r,
+                  mark
+                    ? {
+                        ...r,
+                        twin: true,
+                        bold: row === undefined ? mark === focus : mark === on?.mark && row === on.row,
+                      }
+                    : r,
                 ),
               ]);
             },

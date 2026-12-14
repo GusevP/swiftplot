@@ -1,10 +1,14 @@
 import { context } from '../blank.js';
 import { extend } from '../color.js';
 import { place } from '../place.js';
-import type { Feature, View } from '../types.js';
+import type { Feature, Internals, Mark, View } from '../types.js';
+import { pinnedTest } from './focusing.js';
+import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
-import { follows, type Along } from './pointing.js';
-import { nextFrame, unprinted } from './unprinted.js';
+import { reachOf } from './pointer.js';
+import { follows, loupes, xTexts, type Along, type ByX } from './pointing.js';
+import type { Grouped } from './tooltip.js';
+import { DIM, nextFrame, unprinted } from './unprinted.js';
 
 export type LoupeOptions = {
   /** How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more. @default 8 */
@@ -17,11 +21,69 @@ export type LoupeOptions = {
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
+/** How much nearer the pointer another line must be before the focus leaves the one it holds. */
+const NEARER_PX = 6;
+const held = new WeakMap<Internals, Mark>();
+
+/**
+ * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else the
+ * line nearest the pointer up and down, held until another is NEARER_PX nearer; else the filled mark or bar column the
+ * pointer is in; with no pointer y, the last chosen, else the first. Only shown marks with a group and a value there,
+ * within any pinned set, are chosen; null for none.
+ */
+export function focusAt(chart: Internals, at: Along): Mark | null {
+  if (at.focus !== undefined) return at.focus;
+  const pinned = pinnedTest(chart);
+  const samples = new Map(
+    [...at.samples].filter(([k, s]) => s !== undefined && k.group !== undefined && (!pinned || pinned(k))),
+  );
+  const marks = [...samples.keys()];
+  const gap = (k: Mark) => {
+    const s = samples.get(k);
+    return typeof s === 'number' && at.py !== undefined
+      ? Math.abs(chart.yPx(s, chart.yAxis(k)) - at.py)
+      : Infinity;
+  };
+  const nearest = (ks: Mark[]) => ks.reduce((a, k) => (gap(k) < gap(a) ? k : a));
+  const named = ([group, bar]: ReturnType<typeof groupAt>) => {
+    if (bar && samples.has(bar.mark)) return bar.mark;
+    const of = marks.filter(k => k.group === group);
+    return of.length ? nearest(of) : undefined;
+  };
+  const was = held.get(chart);
+  const pick = () => {
+    if (at.key && samples.has(at.key.mark)) return at.key.mark;
+    const lit = focusers.get(chart);
+    const chosen = lit && named(groupAt(chart, at, lit.reach(), lit.columns));
+    if (chosen) return chosen;
+    if (at.py === undefined) return was && samples.has(was) ? was : marks[0];
+    const lines = marks.filter(k => typeof samples.get(k) === 'number');
+    if (lines.length) {
+      const best = nearest(lines);
+      return was && lines.includes(was) && gap(was) - gap(best) < NEARER_PX ? was : best;
+    }
+    // No line here: only the filled marks and bars, which groupAt finds with no reach.
+    return named(groupAt(chart, { ...at, samples }, 0, false));
+  };
+  const focus = pick() ?? null;
+  if (focus) held.set(chart, focus);
+  return (at.focus = focus);
+}
+
 /**
  * A box beside the pointer that draws the chart's own marks again, `zoom` times wider, round the x the pointer reads.
  * It needs a chart with frame 'axes'; wrong options throw when it is called.
  */
-export function loupe({ zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions = {}): Feature {
+export function loupe(options: LoupeOptions = {}): Feature {
+  return loupeOf(options);
+}
+
+/** loupe() reading the chart's own text: its snap is `from`'s, as a tooltip of the same text, and its reach `t`'s. */
+export function loupeOf(
+  { zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions,
+  t?: Grouped,
+  from: HoverFocusOptions | undefined = t,
+): Feature {
   if (!finite(zoom) || zoom < 1) throw new TypeError('loupe: zoom takes a number of 1 or more');
   if (!Array.isArray(size) || size.length - 2 || ![size[0], size[1]].every(v => finite(v) && v > 0))
     throw new TypeError('loupe: size takes two positive numbers');
@@ -29,6 +91,11 @@ export function loupe({ zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions 
   const [w, h] = size;
   return kinded('loupe', chart => {
     if (chart.frame() !== 'axes') throw new Error("loupe: needs frame 'axes'");
+    const own: ByX | undefined = t?.mode === 'x' ? { text: t, from: from! } : undefined;
+    const by = () => own ?? xTexts.get(chart);
+    const free = {};
+    const focus = (p: Along) => focusAt(chart, p);
+    loupes.set(chart, focus);
     let box: HTMLDivElement | undefined;
     let canvas: HTMLCanvasElement | undefined;
     let at: Along | undefined;
@@ -73,10 +140,19 @@ export function loupe({ zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions 
         return { ...base, ky, oy: H + lo * ky };
       };
       const views = { y: across(y), y2: y2 ? across(y2) : undefined };
-      for (const k of chart.marks()) {
+      const marks = chart.marks();
+      const lit = focusAt(chart, at!);
+      // A stack or a dodge is one focus.
+      const key = lit && chart.origin(lit).arrange?.key;
+      const strong = (k: Mark) =>
+        !!k.backdrop ||
+        (!!lit && k.group === lit.group) ||
+        (key !== undefined && chart.origin(k).arrange?.key === key) ||
+        !marks.some(m => m.group !== undefined);
+      for (const k of [...marks.filter(k => k.backdrop), ...marks.filter(k => !k.backdrop)]) {
         ctx.save();
         try {
-          k.prepare(views[chart.yAxis(k)] ?? views.y).paint(1);
+          k.prepare(views[chart.yAxis(k)] ?? views.y).paint(strong(k) ? 1 : DIM);
         } finally {
           ctx.restore();
         }
@@ -89,10 +165,15 @@ export function loupe({ zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions 
     };
     const following = follows(chart, {
       mode: 'x',
-      from: {},
+      // Read at each place, so a tooltip installed after the loupe still shares its snap.
+      get from() {
+        return by()?.from ?? free;
+      },
+      reach: () => reachOf(chart, by()?.text.reach),
       show(p) {
         if (chart.frame() !== 'axes' || !chart.laid()) return hide();
         at = p;
+        focus(p);
         if (!box) {
           box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99');
           unprinted.add(box);
@@ -121,6 +202,7 @@ export function loupe({ zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions 
         following.update();
       },
       destroy() {
+        if (loupes.get(chart) === focus) loupes.delete(chart);
         following.destroy();
         stop();
         box?.remove();

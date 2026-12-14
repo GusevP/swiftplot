@@ -21,6 +21,10 @@ export type Along = {
   hit: () => (Hit & { mark: Mark }) | null;
   /** The series the box listed here, which onHover's rows take at the same x and keyed row. */
   series?: TooltipSeries[];
+  /** The series a loupe follows here, null for none, once it is chosen. */
+  focus?: Mark | null;
+  /** The text read here, made by the first of the tooltip and the loupe to ask, with the text it was read by. */
+  read?: readonly [text: XText, reading: ReturnType<typeof atX>];
 };
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
@@ -63,6 +67,15 @@ export const xText = (t: Grouped | undefined): ByX | undefined =>
   t?.mode === 'x' ? { text: t, from: t } : undefined;
 /** Each chart's tooltip text in mode 'x', which onHover's rows read where it is given none. */
 export const xTexts = new WeakMap<Internals, ByX>();
+/** Per chart with a loupe, the series it follows at a place, which the tooltip writes in bold. */
+export const loupes = new WeakMap<Internals, (at: Along) => Mark | null>();
+
+/** The text at a place, read once for all who ask by the same text; with a loupe, every line holds its mark. */
+export const readAt = (chart: Internals, text: XText, at: Along) => {
+  if (at.read?.[0] !== text)
+    at.read = [text, atX(chart, text, at.x, at.samples, at.key ?? undefined, loupes.has(chart))];
+  return at.read[1];
+};
 
 const charts = new WeakMap<Internals, Pointing>();
 /** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */

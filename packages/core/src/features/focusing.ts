@@ -68,6 +68,12 @@ function tiersOf(chart: Internals): Tiers {
   return tiers;
 }
 
+/** Whether a mark is in the pinned sets of the chart's focusing(), while any is pinned; none while none is. */
+export const pinnedTest = (chart: Internals) => {
+  const t = charts.get(chart);
+  return t?.pinned ? t.lit?.[1][1] : undefined;
+};
+
 /**
  * Routes the legend's and the pointer's focus through the chart's tiers, so a focusing() installed later starts from
  * what they focus. Until one is, and after the last goes, each focus replaces the last as without it.

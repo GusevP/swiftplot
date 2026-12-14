@@ -100,6 +100,9 @@ import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
+import { loupeOf as loupeWith } from '../src/features/loupe.js';
+import { loupes } from '../src/features/pointing.js';
+import { grouped as groupedTip, grouping } from '../src/features/tooltip.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
 import {
@@ -29027,4 +29030,273 @@ test('a chart with no size shows no loupe, and shows one once it has a size', as
   chart.update({ width: 100, height: 100 });
   await nextFrame();
   expect([seen.aside, loupeOf(el)!.style.display]).toEqual([1, '']);
+});
+
+/** Per frame of the loupe, each mark it painted, by label, and the strength it painted it at. */
+const loupePaints = () => {
+  const seen: [string, number][] = [];
+  const traced = (k: Mark, name = k.label!) =>
+    ({
+      ...k,
+      prepare: (v: View, p?: Mark) => {
+        const r = k.prepare(v, p);
+        if (!v.aside) return r;
+        return {
+          ...r,
+          paint: ((a: number, ...more: never[]) => (
+            seen.push([name, a]),
+            r.paint(a, ...more)
+          )) as Prepared['paint'],
+        };
+      },
+    }) as Mark;
+  return { seen, traced };
+};
+/** The labels of the tooltip's bold rows, the title not among them. */
+const boldRows = (el: ParentNode) =>
+  tipRowsOf(el)
+    .filter(r => r.style.display === 'contents' && r.style.fontWeight === 'bold')
+    .map(r => r.children[0]!.textContent);
+/** Three level lines, A at the top, B in the middle and C at the bottom: 20, 50 and 80 CSS px down. */
+const levels = (traced: (k: Mark) => Mark, labels = ['A', 'B', 'C']) =>
+  [0.8, 0.5, 0.2].map((y, i) =>
+    traced(line({ x: [0, 10], y: [y, y], color: [RED, BLUE, '#00aa00'][i]!, width: 2, label: labels[i] })),
+  );
+const countedTip = () => {
+  const calls = { snap: 0, title: 0, value: 0 };
+  const t: TooltipOptions = {
+    mode: 'x',
+    snap: x => (calls.snap++, Math.round(x)),
+    title: x => (calls.title++, String(x)),
+    value: (y, _, label) => (calls.value++, label === 'C' ? null : y.toFixed(1)),
+    reach: 3,
+  };
+  return { calls, t };
+};
+
+test.each([
+  ['loupe() before tooltip()', (t: TooltipOptions) => [loupe(), tooltip(t)]],
+  ['tooltip() before loupe()', (t: TooltipOptions) => [tooltip(t), loupe()]],
+])(
+  '%s: one bold row and one strong line on the first move, each formatter called once a place',
+  async (_, use) => {
+    const el = host();
+    const { seen, traced } = loupePaints();
+    const { calls, t } = countedTip();
+    plot(el, { ...frame, marks: levels(traced), use: use(t) });
+    hover(el, 52, 47);
+    expect(boldRows(el)).toEqual(['B']);
+    await nextFrame();
+    expect(seen).toEqual([
+      ['A', 0.3],
+      ['B', 1],
+      ['C', 0.3],
+    ]);
+    // C's value is null: its row is left out, and it is called once a place as the others.
+    expect(calls).toEqual({ snap: 1, title: 1, value: 3 });
+    hover(el, 61, 76);
+    // C has no row to make bold, and is the loupe's focus.
+    expect(boldRows(el)).toEqual([]);
+    expect(calls).toEqual({ snap: 2, title: 2, value: 6 });
+    seen.length = 0;
+    await nextFrame();
+    expect(seen).toEqual([
+      ['A', 0.3],
+      ['B', 0.3],
+      ['C', 1],
+    ]);
+    // Past the reach of the x read, neither shows.
+    hover(el, 65, 50);
+    expect([tipBoxOf(el)!.style.display, loupeOf(el)!.style.display]).toEqual(['none', 'none']);
+  },
+);
+
+test("the loupe's internal entry reads the snap the tooltip of its text reads, once a place", () => {
+  const el = host();
+  const { calls, t } = countedTip();
+  const tip = grouping(t);
+  const box = { ...tip, reach: 3 };
+  plot(el, {
+    ...frame,
+    marks: levels(k => k),
+    use: [hoverFocus(tip), groupedTip(box, tip), loupeWith({}, box, tip)],
+  });
+  hover(el, 52, 47);
+  expect([calls.snap, calls.title, boldRows(el)]).toEqual([1, 1, ['B']]);
+});
+
+test('with hoverFocus the loupe follows the group it lights, and the line nearest where it lights none', () => {
+  const el = host();
+  let lit: string | null = null;
+  const watch = grab(c => {
+    const focus = c.focus.bind(c);
+    c.focus = (group, ...rest) => ((lit = group), focus(group, ...rest));
+  });
+  plot(el, {
+    ...frame,
+    marks: levels(k => k),
+    use: [watch, hoverFocus({ reach: 10 }), tooltip(X_TIP), loupe()],
+  });
+  const seenWhere: string[] = [];
+  for (let py = 2; py < 100; py += 4) {
+    hover(el, 50, py);
+    const [bold] = boldRows(el);
+    if (lit !== null) expect([py, bold]).toEqual([py, lit]);
+    else seenWhere.push(bold!);
+  }
+  // Out of the reach of 10, the loupe still follows a line.
+  expect(seenWhere.length).toBeGreaterThan(0);
+  expect(seenWhere.every(b => ['A', 'B', 'C'].includes(b))).toBe(true);
+});
+
+test('without hoverFocus the focus is held until another line is 6 px nearer: 2 px past the middle keeps it, 4 px leaves it', () => {
+  const el = host();
+  const marks = [0.7, 0.3].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'AB'[i] }));
+  plot(el, { ...frame, marks, use: [loupe(), tooltip(X_TIP)] });
+  const at = (py: number) => (hover(el, 50, py), boldRows(el)[0]);
+  // The lines are 30 and 70 px down; the middle is 50.
+  expect([at(30), at(52), at(54), at(48), at(46), at(30)]).toEqual(['A', 'A', 'B', 'B', 'A', 'A']);
+});
+
+test('a held series hidden from the legend is let go, and a pinned set is all the focus may be', () => {
+  const el = host();
+  const marks = [0.7, 0.3, 0.1].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'ABC'[i] }));
+  const pin = focusing(['C'], { pin: true });
+  const chart = plot(el, { ...frame, marks, use: [loupe(), tooltip(X_TIP)] });
+  hover(el, 50, 30);
+  hover(el, 50, 52);
+  expect(boldRows(el)).toEqual(['A']);
+  chart.update({ hidden: ['A'] });
+  hover(el, 50, 52);
+  expect(boldRows(el)).toEqual(['B']);
+  const pinned = host();
+  plot(pinned, { ...frame, marks, use: [loupe(), tooltip(X_TIP), pin] });
+  hover(pinned, 50, 30);
+  expect(boldRows(pinned)).toEqual(['C']);
+});
+
+test('a pinned set that names no series leaves no focus: no bold row and every line faint', async () => {
+  const el = host();
+  const { seen, traced } = loupePaints();
+  const bare = traced(line({ x: [0, 10], y: [0.4, 0.4], color: BLUE }), 'bare');
+  plot(el, {
+    ...frame,
+    marks: [...levels(traced), bare],
+    use: [loupe(), tooltip(X_TIP), focusing([], { pin: true })],
+  });
+  hover(el, 50, 50);
+  expect(boldRows(el)).toEqual([]);
+  await nextFrame();
+  expect(seen).toEqual([
+    ['A', 0.3],
+    ['B', 0.3],
+    ['C', 0.3],
+    ['bare', 0.3],
+  ]);
+});
+
+test('of two series with one label, only the one followed is bold', () => {
+  const el = host();
+  const marks = [0.7, 0.3].map(y =>
+    line({ x: [0, 10], y: [y, y], color: RED, label: 'A', group: String(y) }),
+  );
+  plot(el, { ...frame, marks, use: [loupe(), tooltip(X_TIP)] });
+  hover(el, 50, 68);
+  const rows = tipRowsOf(el).slice(1);
+  expect(rows.map(r => r.style.fontWeight)).toEqual(['', 'bold']);
+});
+
+test('an unlabelled line is faint and never the focus, and where no mark has a group all are strong', async () => {
+  const el = host();
+  const { seen, traced } = loupePaints();
+  const bare = traced(line({ x: [0, 10], y: [0.3, 0.3], color: BLUE }), 'bare');
+  plot(el, {
+    ...frame,
+    marks: [traced(line({ x: [0, 10], y: [0.7, 0.7], color: RED, label: 'A' })), bare],
+    use: [loupe()],
+  });
+  hover(el, 50, 70);
+  await nextFrame();
+  expect(seen).toEqual([
+    ['A', 1],
+    ['bare', 0.3],
+  ]);
+  const other = host();
+  const { seen: all, traced: t2 } = loupePaints();
+  plot(other, {
+    ...frame,
+    marks: [0.7, 0.3].map((y, i) => t2(line({ x: [0, 10], y: [y, y], color: RED }), String(i))),
+    use: [loupe(), tooltip(X_TIP)],
+  });
+  hover(other, 50, 70);
+  await nextFrame();
+  expect(all).toEqual([
+    ['0', 1],
+    ['1', 1],
+  ]);
+});
+
+test('the loupe paints a backdrop first and at full strength, and a stack as one focus', async () => {
+  const el = host();
+  const { seen, traced } = loupePaints();
+  const band = traced(zone({ y1: 0, y2: 0.1, color: BLUE }), 'zone');
+  plot(el, { ...frame, marks: [...levels(traced), band], use: [loupe()] });
+  hover(el, 50, 20);
+  await nextFrame();
+  expect(seen).toEqual([
+    ['zone', 1],
+    ['A', 1],
+    ['B', 0.3],
+    ['C', 0.3],
+  ]);
+  const stacked = host();
+  const areas = ['A', 'B'].map((label, i) =>
+    area({ x: [0, 10], y: [0.4, 0.4], stack: 's', color: [RED, BLUE][i]!, label }),
+  );
+  const line_ = line({ x: [0, 10], y: [0.95, 0.95], color: '#00aa00', label: 'L', width: 2 });
+  plot(stacked, {
+    ...frame,
+    marks: [...areas, line_],
+    use: [hoverFocus({ reach: 0 }), loupe({ size: [80, 100] }), tooltip(X_TIP)],
+  });
+  // Inside B, the upper of the stack, far from L: hoverFocus lights B.
+  hover(stacked, 50, 30);
+  expect(boldRows(stacked)).toEqual(['B']);
+  await nextFrame();
+  const nth = loupeNth(stacked);
+  const alpha = (y: number) => pixel(stacked, 40, y, nth)[3]!;
+  // A and B are drawn at one strength, L at the dim.
+  expect(alpha(80)).toBe(alpha(30));
+  expect(pixel(stacked, 40, 5, nth)[3]!).toBeGreaterThan(0);
+  expect(pixel(stacked, 40, 5, nth)[3]!).toBeLessThan(128);
+});
+
+test("the tooltip's box keeps its width whichever series the loupe follows", () => {
+  const el = host();
+  const marks = [0.8, 0.5, 0.2].map((y, i) =>
+    line({ x: [0, 10], y: [y, y], color: RED, label: ['A very long label', 'B', 'Cc'][i] }),
+  );
+  plot(el, { ...frame, width: 400, marks, use: [loupe(), tooltip(X_TIP)] });
+  const widths = [20, 50, 80].map(py => {
+    hover(el, 200, py);
+    return tipBoxOf(el)!.getBoundingClientRect().width;
+  });
+  expect(new Set(widths).size).toBe(1);
+  expect(boldRows(el)).toEqual(['Cc']);
+});
+
+test('without a loupe the tooltip writes no bold row and no twin, and asks for no frame', () => {
+  const el = host();
+  const frames = vi.spyOn(window, 'requestAnimationFrame');
+  const chart = { current: undefined as Internals | undefined };
+  plot(el, { ...frame, marks: levels(k => k), use: [tooltip(X_TIP), grab(c => (chart.current = c))] });
+  hover(el, 50, 50);
+  expect(boldRows(el)).toEqual([]);
+  expect(
+    tipRowsOf(el)
+      .slice(1)
+      .map(r => r.children.length),
+  ).toEqual([2, 2, 2]);
+  expect(loupes.has(chart.current!)).toBe(false);
+  expect(frames).not.toHaveBeenCalled();
 });
