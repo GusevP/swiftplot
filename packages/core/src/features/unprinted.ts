@@ -20,6 +20,66 @@ export const DIM = 0.3;
 /** Per chart that animate() eases, its reduced-motion query; what fades as the dim does reads it. */
 export const eases = new WeakMap<object, MediaQueryList>();
 
+/**
+ * A box that follows the pointer, shown as `display` and hidden as the dim eases on a chart that animate() eases
+ * with motion not reduced, else at once. `settle` stops a fade where it is.
+ */
+export function fader(chart: { readonly win: Window }, el: HTMLElement, display: string) {
+  const { win } = chart;
+  const { style } = el;
+  // The dim's ease, out(t) = 1 - (1 - t)³, as a curve CSS takes.
+  const FADE = `opacity ${EASE}ms cubic-bezier(0.33, 1, 0.68, 1)`;
+  let frame = 0;
+  let timer = 0;
+  const settle = () => {
+    if (frame) win.cancelAnimationFrame(frame);
+    win.clearTimeout(timer);
+    frame = 0;
+    timer = 0;
+  };
+  const fades = () => {
+    const motion = eases.get(chart);
+    return !!motion && !motion.matches;
+  };
+  const at = (opacity: string, transition = '', visibility = '') =>
+    Object.assign(style, { opacity, transition, visibility });
+  const gone = () => {
+    settle();
+    at('');
+    style.display = 'none';
+  };
+  return {
+    settle,
+    // Hiding is marked by visibility at once; its delay keeps the box seen through the wait and the ease.
+    conceal() {
+      if (!fades() || style.display === 'none' || frame) return gone();
+      if (style.visibility === 'hidden') return;
+      at('0', `${FADE} ${WAIT}ms, visibility 0s ${WAIT + EASE}ms`, 'hidden');
+      timer = win.setTimeout(gone, WAIT + EASE);
+    },
+    appear() {
+      if (!fades()) {
+        settle();
+        at('');
+      } else if (style.display === 'none') {
+        at('0');
+        // Input is handled in the frame's own turn before its callbacks, so one frame would set 1 before 0 is drawn.
+        // Not nextFrame(): whenSettled() of any chart in the window flushes its queue, which would skip the fade.
+        frame = win.requestAnimationFrame(() => {
+          frame = win.requestAnimationFrame(() => {
+            frame = 0;
+            at('1', FADE);
+          });
+        });
+      } else if (style.visibility === 'hidden') {
+        settle();
+        at('1', FADE);
+      }
+      style.display = display;
+    },
+  };
+}
+
 /** Per chart, what paints it again as a change of focus does, for one the chart does not see. */
 export const repaints = new WeakMap<object, () => void>();
 

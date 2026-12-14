@@ -25162,7 +25162,10 @@ test("the loupe on a barChart reads the focus' bar from a key step and with the 
     y: 'v',
     ...BOX,
   });
-  plot(el, { ...spec, use: [...spec.use!, loupe(), c => ((chart = c), { destroy() {} })] });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ size: [80, 60], place: 'top-left' }), c => ((chart = c), { destroy() {} })],
+  });
   const dotShown = async () => {
     await nextFrame();
     const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
@@ -25195,7 +25198,11 @@ test("the loupe's caption of a heatmapChart's cell by the nearest point is its c
   const spec = heatmapChart.spec({ data: loads(), x: 'hour', y: 'day', ...BOX });
   plot(el, {
     ...spec,
-    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+    use: [
+      ...spec.use!,
+      loupe({ mode: 'nearest', size: [80, 60], place: 'top-left' }),
+      c => ((chart = c), { destroy() {} }),
+    ],
   });
   hover(el, chart.xPx(1), chart.yPx(1));
   const [caption, badge] = loupeTexts(el);
@@ -25208,7 +25215,7 @@ test("the loupe's caption of a heatmapChart's cell by the nearest point is its c
   // On the cell hit, which the box centres.
   expect(dot.style.display).toBe('');
   expect([parseFloat(dot.style.left), parseFloat(dot.style.top)]).toEqual([
-    expect.closeTo(100, 0),
-    expect.closeTo(70, 0),
+    expect.closeTo(40, 0),
+    expect.closeTo(30, 0),
   ]);
 });

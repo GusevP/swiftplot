@@ -24,8 +24,9 @@ import {
   type ByX,
   type Near,
 } from './pointing.js';
-import { beside, nearTexts, type Grouped } from './tooltip.js';
-import { DIM, nextFrame, unprinted } from './unprinted.js';
+import { before, GAP } from '../place.js';
+import { beside, nearTexts, pairs, type Grouped, type Pair } from './tooltip.js';
+import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 
 export type LoupeOptions = {
   /** How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more. @default 8 */
@@ -44,9 +45,16 @@ export type LoupeOptions = {
   caption?: (x: number) => string | null;
   /** The badge's text for the point read, in real units, in place of the tooltip's value; `null` shows none. */
   badge?: (point: { x: number; y: number; label: string | undefined }) => string | null;
+  /**
+   * Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is
+   * none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.
+   * @default 'beside'
+   */
+  place?: 'beside' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 };
 
 const PARTS = ['line', 'dot', 'grid', 'caption', 'badge', 'window'] as const;
+const PLACES = ['beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
 /** Marks whose hit has no single value for the badge. */
 const UNVALUED = new Set(['candlestick', 'box', 'heatmap']);
 
@@ -212,6 +220,7 @@ export function loupeOf(
     parts = PARTS,
     caption: captionOf,
     badge: badgeOf,
+    place: where = 'beside',
   }: LoupeOptions,
   t?: Grouped,
   from: HoverFocusOptions | undefined = t,
@@ -223,6 +232,10 @@ export function loupeOf(
   if (!Array.isArray(parts) || ![...parts].every(p => (PARTS as readonly unknown[]).includes(p)))
     throw new TypeError(
       "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'",
+    );
+  if (!PLACES.includes(where))
+    throw new TypeError(
+      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'",
     );
   for (const [name, f] of [
     ['caption', captionOf],
@@ -241,6 +254,28 @@ export function loupeOf(
     const focus = (p: Along) => focusAt(chart, p);
     if (!nearest) loupes.set(chart, focus);
     const { doc } = chart;
+    let wrap: HTMLDivElement | undefined;
+    let fade: ReturnType<typeof fader> | undefined;
+    // In a corner the wrapper holds the loupe alone.
+    const wrapOf = () => {
+      if (!wrap) {
+        // Under both boxes. A y window wider than the chart's runs past the plot; the outline is cut there.
+        if (has.has('window')) {
+          plotted = chart.layer('div', 'display:none;overflow:hidden');
+          unprinted.add(plotted);
+          outline = plotted.appendChild(doc.createElement('div'));
+          outline.style.cssText = 'position:absolute;outline:1px solid;outline-offset:-1px';
+        }
+        wrap = chart.layer('div', `left:0;top:0;display:none;gap:${GAP}px;z-index:98`);
+        unprinted.add(wrap);
+        fade = fader(chart, wrap, 'flex');
+      }
+      return wrap;
+    };
+    const pair: Pair | undefined = where === 'beside' ? { wrap: wrapOf } : undefined;
+    if (pair) pairs.set(chart, pair);
+    /** The point a box beside it is placed by, as a tooltip in the loupe's mode would be. */
+    let anchor: readonly [number, number] = [0, 0];
     let box: HTMLDivElement | undefined;
     let canvas: HTMLCanvasElement | undefined;
     let rule: HTMLDivElement | undefined;
@@ -449,8 +484,43 @@ export function loupeOf(
     const hide = () => {
       at = undefined;
       stop();
-      if (box) box.style.display = 'none';
       if (plotted) plotted.style.display = 'none';
+    };
+    /**
+     * Once every reader is shown: beside a tooltip shown, both boxes in a row with the tooltip next to the point, else
+     * in a column, measured with what they hold; the loupe is left out where it does not fit the chart.
+     */
+    const layout = () => {
+      const tip = pair?.at && pair.tip;
+      if (!fade || (!at && !tip)) return fade?.conceal();
+      fade.appear();
+      if (pair?.tip) pair.tip.style.display = tip ? 'grid' : 'none';
+      if (box) box.style.display = at ? '' : 'none';
+      const { width, height } = chart.size();
+      const [x, y] = tip ? pair.at! : anchor;
+      let row = true;
+      if (at) {
+        const [lw, lh] = [box!.offsetWidth, box!.offsetHeight];
+        let fits = w <= width && h <= height;
+        if (fits && tip) {
+          row = tip.offsetWidth + GAP + lw <= width;
+          fits = row || tip.offsetHeight + GAP + lh <= height;
+        }
+        if (!fits) {
+          hide();
+          box!.style.display = 'none';
+          if (!tip) return fade.conceal();
+        }
+      }
+      const m = chart.margin();
+      const across = before(row ? y : x, row ? height : width);
+      Object.assign(wrap!.style, {
+        flexDirection: `${row ? 'row' : 'column'}${before(row ? x : y, row ? width : height) ? '-reverse' : ''}`,
+        alignItems: across ? 'flex-end' : 'flex-start',
+        transform: pair
+          ? beside(x, y, width, height)
+          : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
+      });
     };
     const show = (p: Along | Near) => {
       if (chart.frame() !== 'axes' || !chart.laid()) return hide();
@@ -468,15 +538,8 @@ export function loupeOf(
       span = { a, b };
       const theme = chart.theme();
       if (!box) {
-        if (has.has('window')) {
-          // A y window wider than the chart's runs past the plot; the outline is cut there.
-          plotted = chart.layer('div', 'display:none;overflow:hidden');
-          unprinted.add(plotted);
-          outline = plotted.appendChild(doc.createElement('div'));
-          outline.style.cssText = 'position:absolute;outline:1px solid;outline-offset:-1px';
-        }
-        box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99;overflow:hidden');
-        unprinted.add(box);
+        box = wrapOf().appendChild(doc.createElement('div'));
+        box.style.cssText = 'position:relative;flex:none;border:1px solid;z-index:99;overflow:hidden';
         canvas = box.appendChild(doc.createElement('canvas'));
         const ctx = context(canvas);
         if (ctx) extend(ctx, css => (typeof css === 'string' ? chart.color(css) : css));
@@ -558,13 +621,8 @@ export function loupeOf(
           transform: `translateX(clamp(0px, ${u}px - 50%, ${w}px - 100%))`,
         });
       }
-      Object.assign(box.style, {
-        display: '',
-        color: theme.text,
-        background: theme.surface,
-        borderColor: theme.border,
-        transform: beside(p.px, p.py ?? chart.margin().top, chart.size().width, chart.size().height),
-      });
+      Object.assign(box.style, { color: theme.text, background: theme.surface, borderColor: theme.border });
+      anchor = hit ? [chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark))] : [p.px, chart.margin().top];
       stop();
       cancel = nextFrame(chart.win, paint);
     };
@@ -577,6 +635,7 @@ export function loupeOf(
             reach: () => reachOf(chart, (t ?? nearTexts.get(chart))?.reach),
             show,
             hide,
+            done: layout,
           }
         : {
             mode: 'x',
@@ -589,19 +648,25 @@ export function loupeOf(
             hits: bolds,
             show,
             hide,
+            done: layout,
           },
     );
     return {
       ...following,
       update() {
-        if (chart.frame() !== 'axes') hide();
+        if (chart.frame() !== 'axes') {
+          hide();
+          layout();
+        }
         following.update();
       },
       destroy() {
         if (loupes.get(chart) === focus) loupes.delete(chart);
+        if (pairs.get(chart) === pair) pairs.delete(chart);
         following.destroy();
         stop();
-        box?.remove();
+        fade?.settle();
+        wrap?.remove();
         plotted?.remove();
       },
     };

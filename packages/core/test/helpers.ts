@@ -247,10 +247,20 @@ export const tipRow = (el: ParentNode, text: string) => tipRowsOf(el).find(r => 
 export const swatchOf = (row: Element | undefined) =>
   row?.querySelector<HTMLElement>(':scope > span, :scope > div > span') ?? undefined;
 
+const hidden = (e: HTMLElement) => e.style.display === 'none' || e.style.visibility === 'hidden';
+/**
+ * Whether a box that follows the pointer, the tooltip's or a loupe's, shows: neither it nor the loupe's layer it is laid
+ * out in is hidden or fading out. None shows no box.
+ */
+export const shows = (box: Element | null | undefined) => {
+  const layer = box?.parentElement;
+  return !!box && !hidden(box as HTMLElement) && !(layer?.style.position === 'absolute' && hidden(layer));
+};
+
 /** Whether the tooltip shows; a box fading out reads as hidden. */
 export const tipOf = (el: ParentNode) => {
   const tip = tipBoxOf(el)!;
-  return () => tip.style.display !== 'none' && tip.style.visibility !== 'hidden';
+  return () => shows(tip);
 };
 
 /** A fake whose update throws for every partial that sets label to 'B'. */

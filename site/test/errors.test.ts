@@ -409,6 +409,8 @@ const marks: Record<string, () => unknown> = {
   'loupe: zoom takes a number of 1 or more': () => loupe({ zoom: 0.5 }),
   'loupe: size takes two positive numbers': () => loupe({ size: [200, 0] }),
   "loupe: mode takes 'x' or 'nearest'": () => loupe({ mode: 'y' as never }),
+  "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'": () =>
+    loupe({ place: 'left' as never }),
   "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'": () =>
     loupe({ parts: 'line' as never }),
   'loupe: caption takes a function': () => loupe({ caption: 'x' as never }),
