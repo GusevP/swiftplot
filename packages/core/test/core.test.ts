@@ -30669,3 +30669,108 @@ test("loupe() writes a time axis' x as a date as its ticks do, with the time whe
         el.remove();
       }
 });
+
+/** The loupe's outline on the chart, and the plot it is cut to, each as [left, top, right, bottom] from the chart's corner. */
+const outlineOf = (el: HTMLElement) => {
+  const plotted = [...el.querySelectorAll('div')].find(d => d.style.overflow === 'hidden' && !d.style.zIndex);
+  if (!plotted) return undefined;
+  const o = el.firstElementChild!.getBoundingClientRect();
+  const edges = (e: Element) => {
+    const r = e.getBoundingClientRect();
+    return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top];
+  };
+  return { plotted, plot: edges(plotted), window: edges(plotted.firstElementChild!) };
+};
+const edgesNear = (got: number[], want: number[]) =>
+  expect(got.map(v => +v.toFixed(1))).toEqual(want.map(v => +v.toFixed(1)));
+const margined = { ...frame, width: 120, height: 120, margin: { top: 10, right: 0, bottom: 10, left: 20 } };
+
+test("loupe()'s window outlines on the chart the x and y it shows, in the theme's muted, under both boxes and cut to the plot", async () => {
+  const el = host();
+  let chart!: Internals;
+  plot(el, {
+    ...margined,
+    marks: [rising()],
+    use: [tooltip(X_TIP), loupe({ size: [80, 100] }), grab(c => (chart = c))],
+  });
+  hover(el, 70, 60);
+  await nextFrame();
+  const { plotted, plot: cut, window } = outlineOf(el)!;
+  // x 4.5 to 5.5 and y 0.4375 to 0.5625, as the loupe draws them.
+  edgesNear(window, [chart.xPx(4.5), chart.yPx(0.5625), chart.xPx(5.5), chart.yPx(0.4375)]);
+  edgesNear(cut, [20, 10, 120, 110]);
+  const outline = plotted.firstElementChild as HTMLElement;
+  expect(outline.style.borderColor).toBe('rgb(136, 136, 136)');
+  expect([plotted.style.pointerEvents, getComputedStyle(plotted).zIndex]).toEqual(['none', 'auto']);
+  const later = [...el.firstElementChild!.children];
+  expect(later.indexOf(plotted)).toBeLessThan(later.indexOf(loupeOf(el)!));
+  // At the plot's left edge the window stops there; near its top a line's y window runs past it, and is cut.
+  const high = host();
+  let top!: Internals;
+  plot(high, { ...margined, marks: [flat(0.98)], use: [loupe({ size: [80, 100] }), grab(c => (top = c))] });
+  hover(high, 20, 12);
+  await nextFrame();
+  const { plot: plotHigh, window: windowHigh } = outlineOf(high)!;
+  edgesNear(windowHigh, [20, top.yPx(1.0425), top.xPx(1), top.yPx(0.9175)]);
+  expect(windowHigh[1]).toBeLessThan(10);
+  edgesNear(plotHigh, [20, 10, 120, 110]);
+});
+
+test("loupe()'s window on a focus on y2 is placed by y2, and by the nearest point round the hit on both axes", async () => {
+  const el = host();
+  let chart!: Internals;
+  const marks = [
+    line({ x: [0, 10], y: [0, 100], color: RED, width: 2, label: 'R', yAxis: 'y2' }),
+    line({ x: [0, 10], y: [0.53, 0.53], color: BLUE, width: 2, label: 'F' }),
+  ];
+  plot(el, {
+    ...margined,
+    y2: { domain: [-100, 300], label: '' },
+    marks,
+    use: [loupe({ size: [80, 100] }), grab(c => (chart = c))],
+  });
+  // On R, y2 50: the loupe shows 50 of y2's 400 at 8 times.
+  hover(el, 70, 72.5);
+  await nextFrame();
+  edgesNear(outlineOf(el)!.window, [
+    chart.xPx(4.5),
+    chart.yPx(75, 'y2'),
+    chart.xPx(5.5),
+    chart.yPx(25, 'y2'),
+  ]);
+  const near = host();
+  let n!: Internals;
+  plot(near, {
+    ...margined,
+    marks: [dots({ x: [5], y: [0.5], r: [2], color: RED })],
+    use: [loupe({ mode: 'nearest', size: [80, 80] }), grab(c => (n = c))],
+  });
+  hover(near, 70, 60);
+  await nextFrame();
+  edgesNear(outlineOf(near)!.window, [n.xPx(4.5), n.yPx(0.55), n.xPx(5.5), n.yPx(0.45)]);
+});
+
+test("loupe()'s window is not in toBlob's picture, hides with the loupe, is gone on destroy, and is not made when parts leave it out", async () => {
+  const el = host();
+  const chart = plot(el, { ...margined, marks: [rising()], use: [loupe()] });
+  const before = (await decode(await toBlob(chart, { scale: 1 }))).all;
+  const root = hover(el, 70, 60);
+  await nextFrame();
+  const { plotted } = outlineOf(el)!;
+  expect(plotted.style.display).toBe('');
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+  root.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+  expect([plotted.style.display, loupeOf(el)!.style.display]).toEqual(['none', 'none']);
+  hover(el, 70, 60);
+  await nextFrame();
+  expect(plotted.style.display).toBe('');
+  chart.update({ frame: 'blank' });
+  expect(plotted.style.display).toBe('none');
+  chart.destroy();
+  expect(plotted.isConnected).toBe(false);
+  const bare = host();
+  plot(bare, { ...margined, marks: [rising()], use: [loupe({ parts: ['line', 'dot'] })] });
+  hover(bare, 70, 60);
+  await nextFrame();
+  expect([loupeOf(bare)!.style.display, outlineOf(bare)]).toEqual(['', undefined]);
+});

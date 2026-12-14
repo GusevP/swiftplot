@@ -1946,9 +1946,15 @@ test.each([
       .filter(e => e.style.display !== 'none' && e.textContent)
       .map(e => e.textContent);
     expect(texts).toEqual([expect.stringMatching(/^\d\.\d\d u$/), expect.stringMatching(/^x \d\.\d$/)]);
+    // The window on the chart is placed with no canvas too: 80 / 8 CSS px wide, round the x read.
+    const plotted = [...el.querySelectorAll('div')].find(
+      d => d.style.overflow === 'hidden' && !d.style.zIndex,
+    )!;
+    const outline = plotted.firstElementChild as HTMLElement;
+    expect([plotted.style.display, parseFloat(outline.style.width)]).toEqual(['', 10]);
     c.update({ marks: [marks[0]!] });
     root.dispatchEvent(new MouseEvent('pointerleave'));
-    expect(box.style.display).toBe('none');
+    expect([box.style.display, plotted.style.display]).toEqual(['none', 'none']);
     c.destroy();
     expect(el.childElementCount).toBe(0);
     if (name === 'no canvas') expect(seen).toEqual([]);

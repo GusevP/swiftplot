@@ -247,6 +247,8 @@ export function loupeOf(
     let dot: HTMLDivElement | undefined;
     let badge: HTMLDivElement | undefined;
     let caption: HTMLDivElement | undefined;
+    let plotted: HTMLDivElement | undefined;
+    let outline: HTMLDivElement | undefined;
     let at: Along | Near | undefined;
     /** The ends of the window shown, in the marks' space. */
     let span: { a: number; b: number } | undefined;
@@ -367,6 +369,32 @@ export function loupeOf(
         return { ky, oy: H + (lo + (c - s) * d) * ky };
       };
       const ys = { y: across(y), y2: y2 ? across(y2) : undefined };
+      if (plotted && outline) {
+        const m = chart.margin();
+        const { width, height } = chart.size();
+        const lens = hit?.mark ?? lit;
+        const axis = lens && ys.y2 ? chart.yAxis(lens) : 'y';
+        const { oy, ky } = ys[axis]!;
+        const [x0, x1] = [chart.xPx(a), chart.xPx(b)].sort((p, q) => p - q) as [number, number];
+        const [y0, y1] = [oy / ky, (oy - H) / ky].map(v => chart.yPx(v, axis)).sort((p, q) => p - q) as [
+          number,
+          number,
+        ];
+        Object.assign(plotted.style, {
+          display: '',
+          left: `${m.left}px`,
+          top: `${m.top}px`,
+          width: `${Math.max(width - m.left - m.right, 0)}px`,
+          height: `${Math.max(height - m.top - m.bottom, 0)}px`,
+        });
+        Object.assign(outline.style, {
+          left: `${x0 - m.left}px`,
+          top: `${y0 - m.top}px`,
+          width: `${x1 - x0}px`,
+          height: `${y1 - y0}px`,
+          borderColor: chart.theme().muted,
+        });
+      }
       // A row's dot is across it at the middle the loupe paints, which a gap or cap moves off its x, and along at its value.
       const place = (p: { x: number; y: number; py?: number } | null | undefined) => {
         if (!dot || !point || !p) return;
@@ -422,6 +450,7 @@ export function loupeOf(
       at = undefined;
       stop();
       if (box) box.style.display = 'none';
+      if (plotted) plotted.style.display = 'none';
     };
     const show = (p: Along | Near) => {
       if (chart.frame() !== 'axes' || !chart.laid()) return hide();
@@ -439,6 +468,13 @@ export function loupeOf(
       span = { a, b };
       const theme = chart.theme();
       if (!box) {
+        if (has.has('window')) {
+          // A y window wider than the chart's runs past the plot; the outline is cut there.
+          plotted = chart.layer('div', 'display:none;overflow:hidden');
+          unprinted.add(plotted);
+          outline = plotted.appendChild(doc.createElement('div'));
+          outline.style.cssText = 'position:absolute;box-sizing:border-box;border:1px solid';
+        }
         box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99;overflow:hidden');
         unprinted.add(box);
         canvas = box.appendChild(doc.createElement('canvas'));
@@ -566,6 +602,7 @@ export function loupeOf(
         following.destroy();
         stop();
         box?.remove();
+        plotted?.remove();
       },
     };
   });
