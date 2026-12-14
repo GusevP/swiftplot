@@ -10,6 +10,7 @@ const code = '[data-scope] code[data-live]:visible';
 // A tooltip and hoverColor show only on hover, and zoom on bars changes nothing until a gesture is made.
 const still = (id: string, key: string) =>
   key === 'tooltip' ||
+  key.startsWith('tooltip.') ||
   key === 'hoverColor' ||
   (id === 'line-brush' && key === 'axes') ||
   (id === 'bar-time-target' && key === 'zoom');

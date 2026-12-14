@@ -120,7 +120,7 @@ of your own, as below.
   A `value` that returns `null` leaves its row out of the box and the live region; the table, and the keys' "passed
   over", still write the value. On a band axis `title(x, category)` gets the index of the category the pointer is in, and the category.
   `missing` is the value of a series with none at that x, `'–'` by default, and `missing: null` leaves its row out; a
-  bar with no value there has no row at all. A row of a line or an upright bar with both error bar ends and no value
+  bar with no value there has no row at all. A row of a line or an upright bar with both error bar ends the axis can draw and no value
   keeps its row: `'–'` before the ends by default, the ends alone with `missing: null`. `after(x, series)` returns rows to put under the series', with no
   swatch, such as a total: `series` lists each series the tooltip reads at x as `{ label, y, axis, visible }`, `y` being
   `null` for a gap and `visible` false for a row left out. A series hidden through the legend is not in it.
