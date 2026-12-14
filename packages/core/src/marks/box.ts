@@ -85,7 +85,18 @@ export function box(o: BoxOptions): Mark {
   });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max], [x]),
-    drawnX: view => columns(bounds({ ...view, oy: 0, ky: 0 }), 4, 2, view),
+    // The outline and the whisker are stroked half a line past the box's edges and the unrounded centre.
+    drawnX(view) {
+      const edges = bounds({ ...view, oy: 0, ky: 0 });
+      const pen = 0.75 * view.dpr;
+      const ink = new Float64Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const c = view.ox + x[i]! * view.kx;
+        ink[i * 2] = Math.floor(Math.min(edges[i * 4]!, c) - pen);
+        ink[i * 2 + 1] = Math.ceil(Math.max(edges[i * 4 + 2]!, c) + pen);
+      }
+      return columns(ink, 2, 1, view);
+    },
     overhang: 0.75,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;

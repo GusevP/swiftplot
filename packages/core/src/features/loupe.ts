@@ -73,7 +73,6 @@ export function focusAt(chart: Internals, at: Along): Mark | null {
 }
 
 const LINES = new Set(['line', 'area']);
-const FITTED = new Set([...LINES, 'bar', 'candlestick', 'box']);
 
 /**
  * The least and greatest y the marks draw between a and b on x, in a view of this x origin and scale: a row counts only
@@ -112,7 +111,8 @@ function yFit(
   zoom: number,
   h: number,
 ): [number, number] | undefined {
-  const fits = (k: Mark) => !k.backdrop && FITTED.has(k.type) && (k.type !== 'bar' || !!k.drawnX);
+  // Besides lines, only marks that say which x they paint: a lying bar or error bar has none, and keeps y.
+  const fits = (k: Mark) => !k.backdrop && (LINES.has(k.type) || !!k.drawnX);
   const view = chart.view();
   const shares = (k: Mark) => {
     const axis = chart.yAxis(k);

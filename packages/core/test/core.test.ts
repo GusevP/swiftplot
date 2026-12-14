@@ -29707,7 +29707,9 @@ test("the loupe's extent counts a candle or a box by the pixels it paints, kept 
   for (const k of marks) {
     // Its body ends 0.1 px left of x 1, and is rounded up to the window's first column.
     expect(over([k], [1, 1.1])).toEqual(k.type === 'box' ? [0.2, 0.8] : [0.1, 0.9]);
-    expect(over([k], [1.003, 1.1])).toBeUndefined();
+    // A box's outline is stroked 0.75 px past its body, into the next column.
+    expect(over([k], [1.003, 1.1])).toEqual(k.type === 'box' ? [0.2, 0.8] : undefined);
+    expect(over([k], [1.02, 1.1])).toBeUndefined();
   }
 });
 
@@ -29745,6 +29747,104 @@ test("the loupe's extent counts a capped dodge's error bar where it is drawn, no
   expect(over(marks, [0.06, 0.08])).toEqual([0, 9]);
   expect(over(marks, [-0.25, -0.15])).toBeUndefined();
 });
+
+test.each(['marks', 'barChart'])(
+  'loupe() with an empty pinned set fits y to a bar and its error bar, the upper cap in the box (%s)',
+  async kind => {
+    const el = host();
+    const use = [loupe({ size: [80, 100] }), focusing([], { pin: true })];
+    const y = { domain: [0, 10] as [number, number], label: '' };
+    if (kind === 'marks')
+      plot(el, {
+        ...frame,
+        y,
+        marks: [
+          bar({ x: [5], y: [4], color: RED, label: 'A' }),
+          errorBars({ x: [5], y1: [2], y2: [8], color: BLUE, width: 2 }),
+        ],
+        use,
+      });
+    else {
+      const spec = barChart.spec({
+        data: [{ q: 'one', v: 4, low: 2, high: 8 }],
+        x: 'q',
+        y: 'v',
+        errorBars: { low: 'low', high: 'high' },
+      });
+      plot(el, { ...spec, ...frame, x: spec.x, y, use });
+    }
+    hover(el, 50, 50);
+    await nextFrame();
+    // Fitted to the bar alone, 0 to 4, the bar would fill the box and the cap at 8 be cut off.
+    const [top] = runOf(el, 10, loupeNth(el), p => p[3]! > 0, true);
+    nearRow(top, 50, 3);
+  },
+);
+
+// The fit's invariant: a mark counts in y exactly where its ink is in the window, wick, outline and whisker included.
+test.each([1, 2, 3])(
+  'loupe() at %i device pixels a CSS pixel fits y to a mark just when its ink reaches the window',
+  async dpr => {
+    const was = devicePixelRatio;
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    try {
+      // The window runs x 4.5 to 5.5 over 80 CSS px; at is the device pixel from its left edge, body the width in them.
+      const k = 80 * dpr;
+      const x = (at: number) => 4.5 + at / k;
+      const makes = {
+        bar: (at: number, body: number) =>
+          bar({ x1: [x(at - body / 2)], x2: [x(at + body / 2)], y: [0.7], color: RED }),
+        candlestick: (at: number, body: number) =>
+          candlestick({
+            x: [x(at)],
+            width: body / k,
+            open: [0.4],
+            close: [0.6],
+            low: [0.1],
+            high: [0.9],
+            color: RED,
+          }),
+        box: (at: number, body: number) =>
+          box({
+            x: [x(at)],
+            width: body / k,
+            min: [0.1],
+            q1: [0.3],
+            median: [0.5],
+            q3: [0.7],
+            max: [0.9],
+            color: RED,
+          }),
+        errorBars: (at: number) =>
+          errorBars({ x: [x(at)], y1: [0.2], y2: [0.8], color: RED, width: 1, cap: 1 }),
+      };
+      const seen: string[] = [];
+      for (const [type, make] of Object.entries(makes))
+        for (const body of [0.5, 1.2, 3])
+          for (const at of [-4.6, -3.4, -2.6, -2.1, -1.5, -0.9, -0.4, 0.3].flatMap(a => [a, k - a])) {
+            const el = host();
+            const mark = make(at, body);
+            const views: number[] = [];
+            const spied = {
+              ...mark,
+              prepare: (v: View, p?: Mark) => (v.aside && views.push(v.ky), mark.prepare(v, p)),
+            };
+            plot(el, { ...frame, marks: [spied as Mark], use: [loupe({ size: [80, 100] })] });
+            hover(el, 50, 50);
+            await nextFrame();
+            const canvas = loupeOf(el)!.querySelector('canvas')!;
+            const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+            const inked = data.some((v, i) => i % 4 === 3 && v > 0);
+            const fitted = views.at(-1) !== 100 * dpr;
+            if (inked !== fitted) seen.push(`${type} ${body} at ${at}: inked ${inked}, fitted ${fitted}`);
+            el.remove();
+          }
+      expect(seen).toEqual([]);
+    } finally {
+      Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+    }
+  },
+);
 
 test('loupe() draws a focused stack whole, from its top to the baseline', async () => {
   const el = host();

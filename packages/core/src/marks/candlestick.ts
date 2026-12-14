@@ -27,6 +27,8 @@ export type CandlestickOptions = Common & {
 
 // Per candle: the body's left and right, the wick's top and bottom, the body's top and bottom.
 const EDGES = 6;
+const wickOf = (dpr: number) => Math.max(1, Math.round(dpr));
+const wickLeft = (l: number, r: number, wick: number) => Math.round((l + r - wick) / 2);
 
 export function candlestick(o: CandlestickOptions): Mark {
   const { x, open, high, low, close, color, alpha = 1, width = 0.6 } = o;
@@ -90,7 +92,7 @@ export function candlestick(o: CandlestickOptions): Mark {
       const edges = bounded();
       const j = i * EDGES;
       const [l, r, high, low] = [edges[j]!, edges[j + 1]!, edges[j + 2]!, edges[j + 3]!];
-      const wick = Math.max(1, Math.round(view.dpr));
+      const wick = wickOf(view.dpr);
       const c = wickAt(i, l, r, wick);
       const at =
         inside(view, l, edges[j + 4]!, r, edges[j + 5]!) ??
@@ -100,11 +102,21 @@ export function candlestick(o: CandlestickOptions): Mark {
   });
   return {
     ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high], [x]),
-    drawnX: view => columns(bounds({ ...view, oy: 0, ky: 0 }), EDGES, 1, view),
+    drawnX(view) {
+      const edges = bounds({ ...view, oy: 0, ky: 0 });
+      const wick = wickOf(view.dpr);
+      const ink = new Float64Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const [l, r] = [edges[i * EDGES]!, edges[i * EDGES + 1]!];
+        const w = wickLeft(l, r, wick);
+        [ink[i * 2], ink[i * 2 + 1]] = [Math.min(l, w), Math.max(r, w + wick)];
+      }
+      return columns(ink, 2, 1, view);
+    },
     prepare(view) {
       const { ctx, dpr } = view;
       const edges = bounds(view);
-      const wick = Math.max(1, Math.round(dpr));
+      const wick = wickOf(dpr);
       // The rising candles and the falling ones, each one filled shape.
       const paths = (rows: (i: number) => boolean) => {
         const made = [new Path(), new Path()];
@@ -113,12 +125,7 @@ export function candlestick(o: CandlestickOptions): Mark {
           const [l, r] = [edges[j]!, edges[j + 1]!];
           if (!rows(i) || Number.isNaN(l)) continue;
           const path = made[+falls(i)]!;
-          path.rect(
-            Math.round((l + r - wick) / 2),
-            edges[j + 2]!,
-            wick,
-            Math.max(edges[j + 3]! - edges[j + 2]!, 1),
-          );
+          path.rect(wickLeft(l, r, wick), edges[j + 2]!, wick, Math.max(edges[j + 3]! - edges[j + 2]!, 1));
           path.rect(l, edges[j + 4]!, r - l, edges[j + 5]! - edges[j + 4]!);
         }
         return made;
@@ -142,7 +149,7 @@ export function candlestick(o: CandlestickOptions): Mark {
         ...answers(
           view,
           () => edges,
-          (_, l, r, wick) => Math.round((l + r - wick) / 2),
+          (_, l, r, wick) => wickLeft(l, r, wick),
         ),
       };
     },
@@ -158,7 +165,7 @@ export function candlestick(o: CandlestickOptions): Mark {
           return gpuRows(new WeakMap(), [x], [high, low, close, opened]);
         });
         const pens = sides.map((rows, at) => rows.on(view, gl, inks[at]!));
-        const wick = Math.max(1, Math.round(view.dpr));
+        const wick = wickOf(view.dpr);
         // Columns: x, then high, low, close and open, which is last so that its gaps do not set the rows' offset.
         // ponytail: a candle whose open equals its close shows only its wick here; give the body a pixel if it matters.
         const parts: Part[] = [
