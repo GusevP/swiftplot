@@ -14533,7 +14533,7 @@ test('the default text of mount() gives a total without the error of adding up, 
   expect(pointed(5, 50, { x: undefined, y: undefined, frame: 'blank', marks: [many] })).toEqual(['A: 7000']);
 });
 
-test('the default text of mount() keeps the cents of a sunburst or sankey total from 1e13 to 1e15 that the sum can hold', () => {
+test('the default text of mount() writes a sunburst, treemap or sankey total from 1e13 to 1e15 to the most decimals of its values', () => {
   const blank = { x: undefined, y: undefined, frame: 'blank' } as const;
   const root = (value: number[]) =>
     pointed(100, 50, {
@@ -14553,8 +14553,13 @@ test('the default text of mount() keeps the cents of a sunburst or sankey total 
   expect(root([1e13, 0.25])).toEqual(['root: 10000000000000.25']);
   expect(root([12345678901234.1, 0.2])).toEqual(['root: 12345678901234.3']);
   expect(root([99999999999999.9, 0.1])).toEqual(['root: 100000000000000']);
-  expect(root([123456789012345, 0.25])).toEqual(['root: 123456789012345.3']);
-  expect(root([999999999999999, 0.25])).toEqual(['root: 999999999999999']);
+  expect(root([123456789012345, 0.25])).toEqual(['root: 123456789012345.25']);
+  expect(root([300000000000000, 0.5])).toEqual(['root: 300000000000000.5']);
+  expect(root([999999999999999, 0.25])).toEqual([`root: ${999999999999999.25}`]);
+  expect(root([17592186044415, 0.99])).toEqual(['root: 17592186044415.99']);
+  expect(root([12345678901234, 0.1, 0.025])).toEqual(['root: 12345678901234.125']);
+  expect(root([1e14, 0.01, 0.02])).toEqual(['root: 100000000000000.03']);
+  expect(root([12345678901234, 1 / 3])).toEqual([`root: ${12345678901234 + 1 / 3}`]);
   expect(root([9999999999999, 0.25])).toEqual(['root: 9999999999999.25']);
   expect(root([12345678901234, 1])).toEqual(['root: 12345678901235']);
   const flow = swiftplot.sankey({
@@ -14567,6 +14572,15 @@ test('the default text of mount() keeps the cents of a sunburst or sankey total 
   });
   expect(pointed(5, 50, { ...blank, marks: [flow] })).toEqual(['A: 12345678901234.25']);
   expect(pointed(5, 50, { ...blank, locale: 'en-US', marks: [flow] })).toEqual(['A: 12,345,678,901,234.25']);
+  const crowd = 2000;
+  const tree = swiftplot.treemap({
+    nodes: ['r', 'q', 'p', ...Array.from({ length: crowd }, (_, i) => `p${i}`)],
+    parent: [-1, 0, 0, ...Array<number>(crowd).fill(2)],
+    value: [0, 111111111111110, 0, 12345678901234, 0.25, ...Array<number>(crowd - 2).fill(0)],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(190, 50, { ...blank, marks: [tree] })).toEqual(['p: 12345678901234.25']);
 });
 
 test('the default text of mount() writes every digit of a line value from 1e15 with an axis object and without', () => {

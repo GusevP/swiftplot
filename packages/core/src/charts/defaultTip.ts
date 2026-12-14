@@ -101,26 +101,39 @@ const titled = (
     ),
   );
 
-const totals = new WeakMap<Mark, Float64Array>();
-/** A row's total, from all of the mark's, added up on the first read of it: a mark's rows never change. */
+/** The decimals v is written with, 20 at most: from 1e13, where a sum is cut to them, a double holds 3 at most. */
+const decimalsOf = (v: number) => {
+  if (Number.isInteger(v)) return 0;
+  const [digits, power = 0] = String(v).split('e');
+  return Math.min(20, Math.max(0, (digits!.split('.')[1]?.length ?? 0) - +power));
+};
+const totals = new WeakMap<Mark, [sums: Float64Array, decimals: Uint8Array]>();
+/**
+ * A row's total and the most decimals of a value in it, from all of the mark's, worked out on the first read of
+ * them: a mark's rows never change.
+ */
 const totalOf = (k: Mark, row: number) => {
   let made = totals.get(k);
   if (!made) {
-    const sum = k.type === 'sankey' ? totalsOf : totalsUnder;
-    totals.set(k, (made = sum(k.options as SankeyOptions & TreeColumns)));
+    const o = k.options as SankeyOptions & TreeColumns;
+    const most = new Uint8Array(o.nodes.length);
+    for (let i = 0; i < o.value.length; i++) {
+      const d = decimalsOf(o.value[i]!);
+      if (k.type === 'sankey')
+        for (const end of [o.source[i]!, o.target[i]!]) most[end] = Math.max(most[end]!, d);
+      // Stops at a row that has as many, so a parent column that loops ends too.
+      else for (let at = i; most[at]! < d; at = o.parent[at]!) most[at] = d;
+    }
+    totals.set(k, (made = [(k.type === 'sankey' ? totalsOf : totalsUnder)(o), most]));
   }
-  return made[row]!;
+  return [made[0][row]!, made[1][row]!] as const;
 };
 /**
- * A sum of positive values without the error that writing them in binary leaves. From 1e13, where 15 digits cut the
- * cents, it keeps each decimal place over twice that error, which stays under 1.5 ulps.
+ * A sum of positive values without the error that writing them in binary leaves: from 1e13, where 15 digits cut the
+ * cents, to the most decimals of the values in it.
  */
-const summed = (v: number) =>
-  Number.isInteger(v) || v >= 1e15
-    ? v
-    : v < 1e13
-      ? +v.toPrecision(15)
-      : +v.toFixed(Math.floor(-Math.log10(3 * 2 ** (Math.floor(Math.log2(v)) - 52))));
+const summed = ([v, decimals]: readonly [number, number]) =>
+  Number.isInteger(v) || v >= 1e15 ? v : v < 1e13 ? +v.toPrecision(15) : +v.toFixed(decimals);
 
 /** The shortest number within `error` times `slack` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits; 0 within `error`. */
 const shortest = (v: number, error: number, digits: number, slack: number) => {
@@ -146,7 +159,7 @@ function partOf(k: Mark, row: number): [name?: string, value?: number, summed?: 
   if (type === 'treemap' || type === 'sunburst') {
     const o = options as TreeColumns;
     const total = totalOf(k, row);
-    return total === o.value[row] ? [o.nodes[row], total] : [o.nodes[row], summed(total), true];
+    return total[0] === o.value[row] ? [o.nodes[row], total[0]] : [o.nodes[row], summed(total), true];
   }
   return [undefined, (options as { values?: Col }).values?.[row]];
 }
