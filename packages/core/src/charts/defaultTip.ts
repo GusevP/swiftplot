@@ -158,21 +158,22 @@ const exactOf = (k: Totalled) => {
  * A row's total: from 1e13 to 1e15, where 15 digits cut the cents, the exact sum (exactOf) half up in the 21 significant
  * digits Intl writes, the range told by that sum; below it the double in 15 digits, without the error of adding in
  * binary; from 1e15 the double. Only a double near the range reads the exact sums. `v` is the double, where it is at hand.
+ * `cents` takes the whole exact sum below 1e15 as well, for a text Intl rounds to cents: 15 digits would round it twice.
  */
-export const summed = (k: Totalled, row: number, v = totalOf(k, row)): number | Decimal => {
-  if (v < 9.99999999e12 || v >= 1.000000001e15) return v < 1e13 ? +v.toPrecision(15) : v;
+export const summed = (k: Totalled, row: number, v = totalOf(k, row), cents = false): number | Decimal => {
+  if (v >= 1.000000001e15 || (!cents && v < 9.99999999e12)) return v < 1e13 ? +v.toPrecision(15) : v;
   const [sums, given] = exactOf(k);
   let [sum, scale] = [sums[row]!, given];
   const unit = 10n ** BigInt(scale);
-  if (sum < 10n ** 13n * unit) return +v.toPrecision(15);
+  if (!cents && sum < 10n ** 13n * unit) return +v.toPrecision(15);
   if (sum >= 10n ** 15n * unit) return v;
-  const cut = Math.min(scale, String(sum).length - 21);
+  const cut = cents ? 0 : Math.min(scale, String(sum).length - 21);
   if (cut > 0) {
     const step = 10n ** BigInt(cut);
     sum = sum / step + (2n * (sum % step) >= step ? 1n : 0n);
     scale -= cut;
   }
-  const text = String(sum);
+  const text = String(sum).padStart(scale + 1, '0');
   const [whole, part] = [
     text.slice(0, text.length - scale),
     text.slice(text.length - scale).replace(/0+$/, ''),

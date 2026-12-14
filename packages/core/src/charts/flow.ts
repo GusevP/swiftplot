@@ -54,7 +54,7 @@ function written(
   if (text === 'value') {
     const number = numbersIn(locale);
     const made = { type: 'sankey', options: picked };
-    return Array.from(totals, (v, i) => formatTotal(summed(made, i, v), { number, locale }));
+    return Array.from(totals, (v, i) => formatTotal(summed(made, i, v, true), { number, locale }));
   }
   const share = percent(locale || undefined);
   const firstOf = (sums: Float64Array) => sums.reduce((sum, s, i) => (column[i] ? sum : sum + s), 0);
@@ -207,7 +207,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     const { names, source, target, value, totals, number, made } = now;
     const link = row - names.length;
     return link < 0
-      ? [names[row]!, formatTotal(summed(made, row, totals[row]), now)]
+      ? [names[row]!, formatTotal(summed(made, row, totals[row], true), now)]
       : [names[source[link]!]!, names[target[link]!]!, number(worth(value[link]!))];
   };
   const text: Grouped = {
@@ -295,7 +295,10 @@ function trees(
       const { nodes, parent, totals, made } = ref.current!;
       const path: string[] = [];
       for (let i = row; i >= 0; i = parent[i]!) path.push(nodes[i]!);
-      return [path.reverse().join(' · '), formatTotal(summed(made, row, totals[row]), ref.current!)] as const;
+      return [
+        path.reverse().join(' · '),
+        formatTotal(summed(made, row, totals[row], true), ref.current!),
+      ] as const;
     };
     const text: Grouped = {
       mode: 'nearest',

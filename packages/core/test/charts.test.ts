@@ -8984,7 +8984,7 @@ test('a total from 1e13 to 1e15 keeps its cents in the tooltip of a parent and a
   sankeyChart(flow, { ...BOX, data, text: false });
   hover(flow, 97, 50);
   expect(tipRows(flow)).toEqual(['Out: 123,456,789,012,345.68']);
-  // Below 1e13 the total is the double in 15 digits: 0.01 and 0.075 make 0.085, where the binary sum is 0.08499999999999999.
+  // Below 1e13 the total is the exact sum too: 0.01 and 0.075 make 0.085, where the binary sum is 0.08499999999999999.
   const tie = host();
   sankeyChart(tie, {
     ...BOX,
@@ -8996,6 +8996,23 @@ test('a total from 1e13 to 1e15 keeps its cents in the tooltip of a parent and a
   });
   hover(tie, 97, 50);
   expect(tipRows(tie)).toEqual(['Out: 0.09']);
+  // One input is written as the link or the leaf: in 15 digits it would be .01 before the cents.
+  const one = host();
+  sankeyChart(one, { ...BOX, data: [{ from: 'a', to: 'b', n: 1234567890123.015 }], text: false });
+  hover(one, 3, 50);
+  expect(tipRows(one)).toEqual(['a: 1,234,567,890,123.02']);
+  hover(one, 97, 50);
+  expect(tipRows(one)).toEqual(['b: 1,234,567,890,123.02']);
+  hover(one, 50, 50);
+  expect(tipRows(one)).toEqual(['a → b: 1,234,567,890,123.02']);
+  const leaf = host();
+  treemapChart(leaf, { ...BOX, data: [{ name: 'a', value: 1234567890123.015 }] });
+  hover(leaf, 50, 50);
+  expect(tipRows(leaf)).toEqual(['a: 1,234,567,890,123.02']);
+  const lone = host();
+  sunburstChart(lone, { ...BOX, data: { name: 'All', children: [{ name: 'a', value: 1234567890123.015 }] } });
+  hover(lone, 50, 50);
+  expect(tipRows(lone)).toEqual(['All: 1,234,567,890,123.02']);
   const written = (rows: object[]) =>
     (linksOf(sankeyChart.spec({ data: rows, text: 'value' })).rest as { text?: string[] }).text!;
   expect(written(data)).toEqual(['123,456,789,012,345.67', '123,456,789,012,345.68', '0.01']);
@@ -9005,6 +9022,13 @@ test('a total from 1e13 to 1e15 keeps its cents in the tooltip of a parent and a
       { from: 'c', to: 'b', n: 0.2 },
     ]),
   ).toEqual(['0.1', '0.3', '0.2']);
+  expect(written([{ from: 'a', to: 'b', n: 1234567890123.015 }])).toEqual([
+    '1,234,567,890,123.02',
+    '1,234,567,890,123.02',
+  ]);
+  expect(written([{ from: 'a', to: 'b', n: 0.05 }])).toEqual(['0.05', '0.05']);
+  expect(written([{ from: 'a', to: 'b', n: 0 }])).toEqual(['0', '0']);
+  expect(written([{ from: 'a', to: 'b', n: 1e-300 }])).toEqual(['0', '0']);
   expect(
     written([
       { from: 'a', to: 'b', n: 1e15 },
