@@ -9037,6 +9037,48 @@ test('a total from 1e13 to 1e15 keeps its cents in the tooltip of a parent and a
   ).toBe('2,000,000,000,000,000');
 });
 
+test('an easy sankey and tree add up their exact totals once per data: an update that keeps the data adds up none', () => {
+  const spy = vi.spyOn(globalThis, 'BigInt');
+  onTestFinished(() => spy.mockRestore());
+  // The pass reads each value's text; a read of a total takes numbers alone.
+  const passes = () => spy.mock.calls.filter(([v]) => typeof v === 'string').length;
+  const kids = (cents: number) => [
+    { name: 'a', value: 123456789012345.67 },
+    { name: 'b', value: cents },
+  ];
+  const rows = (cents: number) => kids(cents).map(k => ({ from: k.name, to: 'Out', n: k.value }));
+  const flow = host();
+  const sankey = sankeyChart(flow, { ...BOX, data: rows(0.01), text: 'value' });
+  hover(flow, 97, 50);
+  expect(tipRows(flow)).toEqual(['Out: 123,456,789,012,345.68']);
+  const once = passes();
+  expect(once).toBeGreaterThan(0);
+  sankey.update({ colors: [BLUE, RED], labels: { Out: 'Total' } });
+  hover(flow, 97, 52);
+  expect(tipRows(flow)).toEqual(['Total: 123,456,789,012,345.68']);
+  expect(passes()).toBe(once);
+  sankey.update({ data: rows(0.02) });
+  hover(flow, 97, 50);
+  expect(tipRows(flow)).toEqual(['Total: 123,456,789,012,345.69']);
+  expect(passes()).toBeGreaterThan(once);
+
+  const ring = host();
+  const tree = sunburstChart(ring, { ...BOX, data: { name: 'All', children: kids(0.01) } });
+  spy.mockClear();
+  hover(ring, 50, 50);
+  expect(tipRows(ring)).toEqual(['All: 123,456,789,012,345.68']);
+  const read = passes();
+  expect(read).toBeGreaterThan(0);
+  tree.update({ colors: [BLUE], shade: 0.5, locale: 'de-DE' });
+  hover(ring, 51, 50);
+  expect(tipRows(ring)).toEqual(['All: 123.456.789.012.345,68']);
+  expect(passes()).toBe(read);
+  tree.update({ data: { name: 'All', children: kids(0.02) } });
+  hover(ring, 50, 50);
+  expect(tipRows(ring)).toEqual(['All: 123.456.789.012.345,69']);
+  expect(passes()).toBeGreaterThan(read);
+});
+
 test('types: sankeyChart checks field names; the tree charts take a nested tree and no fields', () => {
   const rows = flows();
   const columns = { a: ['x'], b: ['y'], n: new Float64Array([1]) };

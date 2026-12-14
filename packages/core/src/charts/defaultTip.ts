@@ -121,13 +121,13 @@ const unitsOf = (v: number) => {
   const [whole, part = ''] = digits!.split('.');
   return [BigInt(whole! + part), part.length - +power] as const;
 };
-const exact = new WeakMap<Totalled, [sums: bigint[], scale: number]>();
+const exact = new WeakMap<Totalled['options'], [sums: bigint[], scale: number]>();
 /**
  * Each row's total as the exact sum of the texts of the values it adds up, in units of 10^-scale: bottom-up for a tree,
- * the larger side for a sankey node. Made on the first read that needs it.
+ * the larger side for a sankey node. Made once per options object, which an easy chart keeps while its data is unchanged.
  */
 const exactOf = (k: Totalled) => {
-  let made = exact.get(k);
+  let made = exact.get(k.options);
   if (made) return made;
   const o = k.options as SankeyOptions & TreeColumns;
   const rows = k.type === 'sankey' ? o.source.length : o.nodes.length;
@@ -151,7 +151,7 @@ const exactOf = (k: Totalled) => {
       i => (sums[i] = units[i]!),
       (i, above) => (sums[above]! += sums[i]!),
     );
-  exact.set(k, (made = [sums, scale]));
+  exact.set(k.options, (made = [sums, scale]));
   return made;
 };
 /**
