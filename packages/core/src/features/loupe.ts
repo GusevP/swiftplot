@@ -498,10 +498,14 @@ export function loupeOf(
       if (box) box.style.display = at ? '' : 'none';
       const { width, height } = chart.size();
       const [x, y] = tip ? pair.at! : anchor;
+      const m = chart.margin();
       let row = true;
       if (at) {
-        const [lw, lh] = [box!.offsetWidth, box!.offsetHeight];
-        let fits = w <= width && h <= height;
+        // Without layout the box measures 0; its canvas is the least it takes.
+        const [lw, lh] = [Math.max(box!.offsetWidth, w), Math.max(box!.offsetHeight, h)];
+        let fits = pair
+          ? lw <= width && lh <= height
+          : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
         if (fits && tip) {
           row = tip.offsetWidth + GAP + lw <= width;
           fits = row || tip.offsetHeight + GAP + lh <= height;
@@ -512,11 +516,12 @@ export function loupeOf(
           if (!tip) return fade.conceal();
         }
       }
-      const m = chart.margin();
       const across = before(row ? y : x, row ? height : width);
+      // Flex lays the boxes along the inherited direction: in rtl a row and a column's cross axis start at the right.
+      const rtl = !!tip && chart.win.getComputedStyle(wrap!).direction === 'rtl';
       Object.assign(wrap!.style, {
-        flexDirection: `${row ? 'row' : 'column'}${before(row ? x : y, row ? width : height) ? '-reverse' : ''}`,
-        alignItems: across ? 'flex-end' : 'flex-start',
+        flexDirection: `${row ? 'row' : 'column'}${before(row ? x : y, row ? width : height) !== (row && rtl) ? '-reverse' : ''}`,
+        alignItems: across !== (!row && rtl) ? 'flex-end' : 'flex-start',
         transform: pair
           ? beside(x, y, width, height)
           : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,

@@ -25195,7 +25195,7 @@ test("the loupe on a barChart reads the focus' bar from a key step and with the 
 test("the loupe's caption of a heatmapChart's cell by the nearest point is its column's name, as its tooltip writes it", async () => {
   const el = host();
   let chart!: Internals;
-  const spec = heatmapChart.spec({ data: loads(), x: 'hour', y: 'day', ...BOX });
+  const spec = heatmapChart.spec({ data: loads(), x: 'hour', y: 'day', ...BOX, height: 200 });
   plot(el, {
     ...spec,
     use: [

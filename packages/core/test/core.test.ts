@@ -28781,7 +28781,7 @@ const rising = () => line({ x: [0, 10], y: [0, 1], color: RED, width: 2 });
 
 test('loupe() draws the marks again at 8 times the x scale round the x read, y fitted to them where none has a group', async () => {
   const el = host();
-  plot(el, { ...frame, marks: [rising()], use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), marks: [rising()], use: [loupe({ size: [80, 100] })] });
   hover(el, 50, 50);
   await nextFrame();
   const nth = loupeNth(el);
@@ -29320,7 +29320,7 @@ test("loupe() centres y on the focused line's value read, magnified no more than
     line({ x, y: x.map(v => v / 10), color: RED, width: 2, label: 'B' }),
     line({ x: [0, 10], y: [0.1, 0.1], color: BLUE, width: 2, label: 'C' }),
   ];
-  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), marks, use: [loupe({ size: [80, 100] })] });
   hover(el, 50, 50);
   await nextFrame();
   // x 4.5 to 5.5 and y 0.4375 to 0.5625: B climbs at the chart's slope, across the box.
@@ -29336,7 +29336,7 @@ test('loupe() shows two lines that cross inside its window, the faint one too', 
     line({ x: [0, 10], y: [0, 1], color: RED, width: 2, label: 'A' }),
     line({ x: [0, 10], y: [1, 0], color: BLUE, width: 2, label: 'B' }),
   ];
-  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), marks, use: [loupe({ size: [80, 100] })] });
   hover(el, 50, 50);
   await nextFrame();
   nearRow(inkAt(el, 10, redInk), 80, 2);
@@ -29366,7 +29366,7 @@ test('loupe() with an empty pinned set fits y to all the lines, the extent on th
     line({ x: [0, 10], y: [0.45, 0.45], color: RED, width: 2, label: 'A' }),
     line({ x: [0, 10], y: [0.55, 0.55], color: BLUE, width: 2, label: 'B' }),
   ];
-  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] }), focusing([], { pin: true })] });
+  plot(el, { ...roomy(frame), marks, use: [loupe({ size: [80, 100] }), focusing([], { pin: true })] });
   hover(el, 50, 50);
   await nextFrame();
   // y 0.4375 to 0.5625, as zoom allows.
@@ -29382,7 +29382,7 @@ test.each([false, true])(
     const low = line({ x: [0, 10], y: [0.2, 0.2], color: RED, width: 2, label: 'A' });
     const high = line({ x: [0, 10], y: [80, 80], color: BLUE, width: 2, label: 'B', yAxis: 'y2' });
     plot(el, {
-      ...frame,
+      ...roomy(frame),
       y2: { domain: [0, 100], label: '' },
       marks: flip ? [high, low] : [low, high],
       use: [loupe({ size: [80, 100] }), focusing([], { pin: true })],
@@ -29398,7 +29398,7 @@ test.each([false, true])(
 test('loupe() on an unstacked area holds its fill down to the baseline', async () => {
   const el = host();
   plot(el, {
-    ...frame,
+    ...roomy(frame),
     y: { domain: [0, 2], label: '' },
     marks: [area({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'A' })],
     use: [loupe({ size: [80, 100] })],
@@ -29424,7 +29424,7 @@ test('loupe() widens y to hold a spike in its window, inside the stroke', async 
     label: 'S',
   });
   const level = line({ x: [0, 10], y: [0.9, 0.9], color: BLUE, width: 2, label: 'L' });
-  plot(el, { ...frame, marks: [spike, level], use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), marks: [spike, level], use: [loupe({ size: [80, 100] })] });
   hover(el, 48, 50);
   await nextFrame();
   // x 4.3 to 5.3: the read 0.5 on the middle row, the peak at x 5, and so 0.9, half the stroke under the top.
@@ -29445,7 +29445,7 @@ test("loupe() holds a smooth line's straight value at its window's edge where th
   });
   expect(dense.sampleAtX!(0.245, true)).toBeGreaterThan(0.5 + (dense.sampleAtX!(0.245) as number));
   plot(el, {
-    ...frame,
+    ...roomy(frame),
     x: { domain: [0, 2], label: '' },
     y: { domain: [0, 10], label: '' },
     marks: [dense],
@@ -29462,7 +29462,7 @@ test("loupe() holds a smooth line's straight value at its window's edge where th
 test("loupe() counts two rows exactly on its window's lower edge", async () => {
   const el = host();
   const upright = line({ x: [0, 4.5, 4.5, 10], y: [0.5, 0.1, 0.95, 0.5], color: RED, width: 2, label: 'U' });
-  plot(el, { ...frame, marks: [upright], use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), marks: [upright], use: [loupe({ size: [80, 100] })] });
   // x 4.5 to 5.5: y holds 0.1, so the line falls 0.04 of its half range of about 0.83 across the box.
   hover(el, 50, 9);
   await nextFrame();
@@ -29473,7 +29473,7 @@ test("loupe() counts two rows exactly on its window's lower edge", async () => {
 test('loupe() draws the segment of a sparse line with no row in its window', async () => {
   const el = host();
   plot(el, {
-    ...frame,
+    ...roomy(frame),
     marks: [line({ x: [0, 10], y: [0.2, 0.8], color: RED, width: 2, label: 'S' })],
     use: [loupe({ size: [80, 100] })],
   });
@@ -29492,7 +29492,7 @@ test('loupe() at a gap in the only line has no focus: it centres y on the extent
     width: 2,
     label: 'G',
   });
-  plot(el, { ...frame, marks: [gapped], use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), marks: [gapped], use: [loupe({ size: [80, 100] })] });
   hover(el, 50, 50);
   await nextFrame();
   // The extent over x 4.5 to 5.5 is 0.21 to 0.25, so y is 0.1675 to 0.2925: the line, faint, is at 0.2225 at x 4.625.
@@ -29507,7 +29507,12 @@ test('loupe() fits a line on y2 on y2, and a faint line on y through y at the sa
     line({ x: [0, 10], y: [0, 100], color: RED, width: 2, label: 'R', yAxis: 'y2' }),
     line({ x: [0, 10], y: [0.53, 0.53], color: BLUE, width: 2, label: 'F' }),
   ];
-  plot(el, { ...frame, y2: { domain: [0, 100], label: '' }, marks, use: [loupe({ size: [80, 100] })] });
+  plot(el, {
+    ...roomy(frame),
+    y2: { domain: [0, 100], label: '' },
+    marks,
+    use: [loupe({ size: [80, 100] })],
+  });
   hover(el, 50, 50);
   await nextFrame();
   // y2 43.75 to 56.25 and so y 0.4375 to 0.5625.
@@ -29519,7 +29524,7 @@ test("loupe() centres y on a log axis in the marks' space", async () => {
   const el = host();
   const logY = log({ label: '', domain: [1, 1e4] });
   plot(el, {
-    ...frame,
+    ...roomy(frame),
     y: logY,
     marks: [line({ x: [0, 10], y: [...logY.col([10, 1000])], color: RED, width: 2, label: 'L' })],
     use: [loupe({ size: [80, 100] })],
@@ -29537,7 +29542,7 @@ test("loupe() on a chart zoomed in on y magnifies from the chart's own window", 
     line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'B' }),
     line({ x: [0, 10], y: [0.51, 0.51], color: BLUE, width: 2, label: 'A' }),
   ];
-  plot(el, { ...frame, view: { y: [0.4, 0.6] }, marks, use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), view: { y: [0.4, 0.6] }, marks, use: [loupe({ size: [80, 100] })] });
   hover(el, 50, 52);
   await nextFrame();
   // The chart shows 0.2 over 100 px: the loupe at most 8 times that, 0.025, so A is 40 px above B.
@@ -29753,7 +29758,7 @@ test("a lying bar's loupe keeps the chart's y window", async () => {
     ...lying,
     prepare: (v: View, p?: Mark) => (v.aside && views.push([v.ky, v.oy]), lying.prepare(v, p)),
   };
-  plot(el, { ...frame, marks: [spied as Mark], use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), marks: [spied as Mark], use: [loupe({ size: [80, 100] })] });
   hover(el, 40, 50);
   await nextFrame();
   expect(views).toEqual([[100, 100]]);
@@ -29788,7 +29793,7 @@ test.each(['marks', 'barChart'])(
     const y = { domain: [0, 10] as [number, number], label: '' };
     if (kind === 'marks')
       plot(el, {
-        ...frame,
+        ...roomy(frame),
         y,
         marks: [
           bar({ x: [5], y: [4], color: RED, label: 'A' }),
@@ -29803,7 +29808,7 @@ test.each(['marks', 'barChart'])(
         y: 'v',
         errorBars: { low: 'low', high: 'high' },
       });
-      plot(el, { ...spec, ...frame, x: spec.x, y, use });
+      plot(el, { ...spec, ...roomy(frame), x: spec.x, y, use });
     }
     hover(el, 50, 50);
     await nextFrame();
@@ -29861,7 +29866,11 @@ test.each([1, 2, 3])(
               ...mark,
               prepare: (v: View, p?: Mark) => (v.aside && views.push(v.ky), mark.prepare(v, p)),
             };
-            plot(el, { ...frame, marks: [spied as Mark], use: [loupe({ size: [80, 100], parts: [] })] });
+            plot(el, {
+              ...roomy(frame),
+              marks: [spied as Mark],
+              use: [loupe({ size: [80, 100], parts: [] })],
+            });
             hover(el, 50, 50);
             await nextFrame();
             const canvas = loupeOf(el)!.querySelector('canvas')!;
@@ -29883,7 +29892,7 @@ test('loupe() draws a focused stack whole, from its top to the baseline', async 
   const marks = [4, 7].map((y, i) =>
     bar({ x: [5], y: [y], stack: 's', color: [RED, BLUE][i]!, label: 'AB'[i] }),
   );
-  plot(el, { ...frame, y: { domain: [0, 20], label: '' }, marks, use: [loupe({ size: [80, 100] })] });
+  plot(el, { ...roomy(frame), y: { domain: [0, 20], label: '' }, marks, use: [loupe({ size: [80, 100] })] });
   // Inside B, which runs from 4 to 11.
   hover(el, 50, 60);
   await nextFrame();
@@ -30041,7 +30050,7 @@ test('loupe() by the nearest point: a line that wins the hit is fitted as a focu
   const el = host();
   const x = Array.from({ length: 11 }, (_, i) => i);
   plot(el, {
-    ...frame,
+    ...roomy(frame),
     marks: [
       line({ x, y: x.map(v => v / 10), color: RED, width: 2, hit: nearestOnLine }),
       dots({ x: [2], y: [0.8], r: [3], color: BLUE }),
@@ -30063,7 +30072,7 @@ test('loupe() by the nearest point fits an ungrouped line that wins the hit by i
   const el = host();
   const x = Array.from({ length: 11 }, (_, i) => i);
   plot(el, {
-    ...frame,
+    ...roomy(frame),
     marks: [
       line({ x, y: x.map(v => v / 10), color: RED, width: 2, hit: nearestOnLine }),
       dots({ x: [5], y: [0.9], r: [3], color: BLUE }),
@@ -30076,7 +30085,7 @@ test('loupe() by the nearest point fits an ungrouped line that wins the hit by i
   nearRow(inkAt(el, 2) ?? inkAt(el, 3), 88, 4);
   const two = host();
   plot(two, {
-    ...frame,
+    ...roomy(frame),
     marks: [
       line({ x: [0, 10], y: [0.1, 0.1], color: RED, width: 2, hit: nearestOnLine }),
       line({ x: [0, 10], y: [0.9, 0.9], color: BLUE, width: 2, hit: nearestOnLine }),
@@ -30288,7 +30297,7 @@ test("loupe() puts its dot on the read sample of a dense line, on the rule, whic
 test('loupe() draws its grid at ticks of a time and a log axis, and none for a hidden y axis', async () => {
   const lines = async (x: Axis, y: Axis) => {
     const el = host();
-    plot(el, { ...frame, x, y, marks: [], use: [loupe({ size: [80, 100], parts: ['grid'] })] });
+    plot(el, { ...roomy(frame), x, y, marks: [], use: [loupe({ size: [80, 100], parts: ['grid'] })] });
     hover(el, 50, 50);
     await nextFrame();
     const across = Array.from({ length: 80 }, (_, i) => gridGrey(pixel(el, i, 3, loupeNth(el))));
@@ -30430,7 +30439,7 @@ test('loupe() by the nearest point shows its dot on the dot hit at each corner o
   let chart!: Internals;
   const [x, y] = [corners.map(c => c[0]), corners.map(c => c[1])];
   plot(el, {
-    ...frame,
+    ...roomy(frame),
     marks: [dots({ x, y, r: x.map(() => 4), color: RED })],
     use: [loupe({ size: [80, 100], mode: 'nearest', parts: ['dot'] }), grab(c => (chart = c))],
   });
@@ -30834,30 +30843,51 @@ const pairOf = async (el: HTMLElement) => {
   return { tip: tipBoxOf(el)!, lens: loupeOf(el)! };
 };
 
-test('beside a tooltip the loupe is beyond it from the pointer, in a row, both in the chart and apart at its edges and corners', async () => {
-  const el = host();
-  plot(el, { ...wide, marks: [lineA()], use: [tooltip(X_TIP), loupe()] });
-  for (const [px, py] of [
-    [2, 2],
-    [598, 2],
-    [2, 398],
-    [598, 398],
-    [300, 2],
-    [300, 398],
-    [2, 200],
-    [598, 200],
-  ] as const) {
-    hover(el, px, py);
-    const { tip, lens } = await pairOf(el);
-    const [t, l] = [rectIn(el, tip), rectIn(el, lens)];
-    const where = `at ${px}, ${py}`;
-    expect([shows(tip), shows(lens)], where).toEqual([true, true]);
-    expect([within(t, 600, 400), within(l, 600, 400), apart(t, l)], where).toEqual([true, true, true]);
-    // One row at the top margin, GAP apart, the tooltip on the pointer's side.
-    expect([t.top, l.top], where).toEqual([12, 12]);
-    expect(px > 300 ? t.left - l.right : l.left - t.right, where).toBeCloseTo(GAP, 0);
-  }
-});
+test.each(['ltr', 'rtl'] as const)(
+  'beside a tooltip the loupe is beyond it from the pointer, in a row, both in the chart and apart at its edges and corners, in %s',
+  async dir => {
+    const el = host();
+    el.dir = dir;
+    plot(el, { ...wide, marks: [lineA()], use: [tooltip(X_TIP), loupe()] });
+    for (const [px, py] of [
+      [2, 2],
+      [598, 2],
+      [2, 398],
+      [598, 398],
+      [300, 2],
+      [300, 398],
+      [2, 200],
+      [598, 200],
+    ] as const) {
+      hover(el, px, py);
+      const { tip, lens } = await pairOf(el);
+      const [t, l] = [rectIn(el, tip), rectIn(el, lens)];
+      const where = `at ${px}, ${py}`;
+      expect([shows(tip), shows(lens)], where).toEqual([true, true]);
+      expect([within(t, 600, 400), within(l, 600, 400), apart(t, l)], where).toEqual([true, true, true]);
+      // One row at the top margin, GAP apart, the tooltip on the pointer's side.
+      expect([t.top, l.top], where).toEqual([12, 12]);
+      expect(px > 300 ? t.left - l.right : l.left - t.right, where).toBeCloseTo(GAP, 0);
+      expect(getComputedStyle(tip).direction).toBe(dir);
+    }
+  },
+);
+
+test.each(['ltr', 'rtl'] as const)(
+  'in %s a column lines both boxes up on the side of the point',
+  async dir => {
+    const el = host();
+    el.dir = dir;
+    plot(el, { ...wide, width: 260, marks: [lineA()], use: [tooltip(X_TIP), loupe()] });
+    for (const px of [78, 182]) {
+      hover(el, px, 40);
+      const { tip, lens } = await pairOf(el);
+      const [t, l] = [rectIn(el, tip), rectIn(el, lens)];
+      expect([shows(tip), shows(lens)], `at ${px}`).toEqual([true, true]);
+      expect(px > 130 ? l.right - t.right : l.left - t.left, `at ${px}`).toBeCloseTo(0, 0);
+    }
+  },
+);
 
 test('a tooltip whose title grows past the room for a row puts the loupe under it, and back in a row as it shrinks', async () => {
   const el = host();
@@ -30933,26 +30963,50 @@ test('a chart shorter than the column shows the tooltip alone, and no window on 
   ]);
 });
 
+test('a chart wide enough for the row but shorter than the loupe with its caption shows the tooltip alone', async () => {
+  const el = host();
+  plot(el, { ...wide, height: 150, marks: [lineA()], use: [tooltip(X_TIP), loupe()] });
+  hover(el, 100, 75);
+  const { tip, lens } = await pairOf(el);
+  expect([shows(tip), shows(lens), within(rectIn(el, tip), 600, 150)]).toEqual([true, false, true]);
+  expect(outlineOf(el)!.plotted.style.display).toBe('none');
+});
+
 test.each([
   ['beside', undefined],
   ['in a corner', 'top-right'],
-] as const)('a host smaller than size shows no loupe %s, and one as large as it does', async (_, corner) => {
-  for (const [size, shown] of [
-    [[101, 40], false],
-    [[40, 101], false],
-    [[100, 100], true],
-  ] as const) {
-    const el = host();
-    plot(el, { ...frame, marks: [lineA()], use: [loupe({ size, place: corner })] });
-    hover(el, 50, 50);
-    await nextFrame();
-    expect([shows(loupeOf(el)), outlineOf(el)!.plotted.style.display], String(size)).toEqual([
-      shown,
-      shown ? '' : 'none',
-    ]);
-    el.remove();
-  }
-});
+] as const)(
+  'a host smaller than the box shows no loupe %s, and one it fits does, all in it',
+  async (_, corner) => {
+    // A box is its canvas, a caption under it and a border; in a corner GAP from the plot's edges there.
+    for (const [size, beside, inCorner] of [
+      [[101, 40], false, false],
+      [[40, 101], false, false],
+      [[99, 40], false, false],
+      [[60, 90], false, false],
+      [[95, 40], true, false],
+      [[60, 70], true, false],
+      [[80, 60], true, true],
+    ] as const) {
+      const el = host();
+      plot(el, { ...frame, marks: [lineA()], use: [loupe({ size, place: corner })] });
+      hover(el, 50, 50);
+      await nextFrame();
+      const shown = corner ? inCorner : beside;
+      expect([shows(loupeOf(el)), outlineOf(el)!.plotted.style.display], String(size)).toEqual([
+        shown,
+        shown ? '' : 'none',
+      ]);
+      const [left, top, right, bottom] = outlineOf(el)!.window as [number, number, number, number];
+      if (shown)
+        expect(
+          [within(rectIn(el, loupeOf(el)!), 100, 100), within({ left, top, right, bottom }, 100, 100)],
+          String(size),
+        ).toEqual([true, true]);
+      el.remove();
+    }
+  },
+);
 
 test.each(['x', 'nearest'] as const)(
   'with no tooltip a loupe in mode %s goes where place() puts a tooltip, GAP from its point',
