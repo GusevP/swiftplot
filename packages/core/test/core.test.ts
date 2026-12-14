@@ -29345,6 +29345,27 @@ test('loupe() with an empty pinned set fits y to all the lines, the extent on th
   nearRow(inkAt(el, 40, blueInk), 10);
 });
 
+// The fit's invariant: every line it counts, each on its own axis, stays inside the box, y magnified no more than zoom.
+test.each([false, true])(
+  'loupe() with an empty pinned set fits a line on y and one on y2 together, both in the box (y2 first: %s)',
+  async flip => {
+    const el = host();
+    const low = line({ x: [0, 10], y: [0.2, 0.2], color: RED, width: 2, label: 'A' });
+    const high = line({ x: [0, 10], y: [80, 80], color: BLUE, width: 2, label: 'B', yAxis: 'y2' });
+    plot(el, {
+      ...frame,
+      y2: { domain: [0, 100], label: '' },
+      marks: flip ? [high, low] : [low, high],
+      use: [loupe({ size: [80, 100] }), focusing([], { pin: true })],
+    });
+    hover(el, 50, 50);
+    await nextFrame();
+    // Shares 0.2 and 0.8 round 0.5, held inside the 1 px overhang.
+    nearRow(inkAt(el, 40, redInk), 98, 2);
+    nearRow(inkAt(el, 40, blueInk), 2, 2);
+  },
+);
+
 test('loupe() on an unstacked area holds its fill down to the baseline', async () => {
   const el = host();
   plot(el, {

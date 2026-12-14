@@ -77,8 +77,8 @@ const LINES = new Set(['line', 'area']);
 /**
  * Where a focused line or unstacked area puts y: centred on its value read, else on its extent over the window; the half
  * range the larger of what holds that extent inside the marks' overhang and what keeps y's pixels per unit at or under
- * `zoom` times the chart's. With no focus, the same over every line and unstacked area on the first one's axis. As
- * shares of that axis' window [t, s]; none where it does not apply.
+ * `zoom` times the chart's. With no focus, the same over every line and unstacked area. Each mark counts on its own axis,
+ * as shares of that axis' window, so one [t, s] fits y and y2 alike; none where it does not apply.
  */
 function yFit(
   chart: Internals,
@@ -90,35 +90,40 @@ function yFit(
   h: number,
 ): [number, number] | undefined {
   const fits = (k: Mark) => LINES.has(k.type) && !chart.origin(k).arrange;
-  const by = lit ?? marks.find(fits);
-  if (!by || !fits(by)) return undefined;
-  const axis = chart.yAxis(by);
-  const span = chart.view()[axis];
-  if (!span) return undefined;
-  const d = span[1] - span[0];
-  if (!d) return undefined;
-  const room = Math.abs(chart.yPx(span[1], axis) - chart.yPx(span[0], axis));
+  const view = chart.view();
+  const shares = (k: Mark) => {
+    const axis = chart.yAxis(k);
+    const span = view[axis];
+    const d = span ? span[1] - span[0] : 0;
+    return d
+      ? ([span![0], d, Math.abs(chart.yPx(span![1], axis) - chart.yPx(span![0], axis))] as const)
+      : undefined;
+  };
+  const own = lit && shares(lit);
+  if (lit && !(fits(lit) && own)) return undefined;
   let lo = Infinity;
   let hi = -Infinity;
   let pad = 0;
-  for (const k of marks)
-    if ((lit ? withFocus(chart, lit, k) : fits(k)) && chart.yAxis(k) === axis) {
-      pad = Math.max(pad, k.overhang ?? 0);
-      extentIn(k, k.channels.x, k.channels.y, a, b, v => {
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
-      });
-    }
+  let room = Infinity;
+  for (const k of marks) {
+    const on = (lit ? withFocus(chart, lit, k) : fits(k)) && shares(k);
+    if (!on) continue;
+    const [o, d, r] = on;
+    room = Math.min(room, r);
+    pad = Math.max(pad, k.overhang ?? 0);
+    extentIn(k, k.channels.x, k.channels.y, a, b, v => {
+      const u = (v - o) / d;
+      if (u < lo) lo = u;
+      if (u > hi) hi = u;
+    });
+  }
   const read = lit ? at.samples.get(lit) : undefined;
   const v = typeof read === 'number' ? read : read?.y2;
-  const c = finite(v) ? v : (lo + hi) / 2;
+  const c = own && finite(v) ? (v - own[0]) / own[1] : (lo + hi) / 2;
   if (!finite(c)) return undefined;
   const need = lo <= hi ? Math.max(hi - c, c - lo, 0) : 0;
-  const half = Math.max(
-    h > 2 * pad ? (need * h) / (h - 2 * pad) : need,
-    (Math.abs(d) * h) / (2 * zoom * room),
-  );
-  return half > 0 && finite(half) ? [(c - span[0]) / d, half / Math.abs(d)] : undefined;
+  const half = Math.max(h > 2 * pad ? (need * h) / (h - 2 * pad) : need, h / (2 * zoom * room));
+  return half > 0 && finite(half) ? [c, half] : undefined;
 }
 
 /**
