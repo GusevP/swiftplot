@@ -227,18 +227,30 @@ export function fake<P>() {
   return { mount, calls };
 }
 
+/** Every tooltip box in the chart, to count them. */
+export const tipBoxesOf = (el: ParentNode) =>
+  [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
+/** The tooltip's box, if the chart has one. */
+export const tipBoxOf = (el: ParentNode) => tipBoxesOf(el)[0];
 /** The tooltip's rows, in order; empty when it has none. */
-export const tipRowsOf = (el: HTMLElement) =>
-  [...([...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')?.children ?? [])] as HTMLElement[];
+export const tipRowsOf = (el: ParentNode) => [...(tipBoxOf(el)?.children ?? [])] as HTMLElement[];
+/** A tooltip row as one line: "label: value" from its two cells, else its text. */
+export const lineOfRow = (row: HTMLElement) =>
+  row.style.display === 'contents'
+    ? `${row.children[0]!.textContent}: ${row.children[1]!.textContent}`
+    : row.textContent;
+/** The tooltip's rows, each as one line. */
+export const tipLines = (el: ParentNode) => tipRowsOf(el).map(lineOfRow);
 /** The tooltip's row that reads text. */
-export const tipRow = (el: HTMLElement, text: string) => tipRowsOf(el).find(r => r.textContent === text);
+export const tipRow = (el: ParentNode, text: string) => tipRowsOf(el).find(r => lineOfRow(r) === text);
 /** The swatch of the series' colour before a tooltip row's text, if it has one. */
 export const swatchOf = (row: Element | undefined) =>
-  row?.querySelector<HTMLElement>(':scope > span') ?? undefined;
+  row?.querySelector<HTMLElement>(':scope > span, :scope > div > span') ?? undefined;
 
-export const tipOf = (el: HTMLElement) => {
-  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
-  return () => tip.style.display !== 'none';
+/** Whether the tooltip shows; a box fading out reads as hidden. */
+export const tipOf = (el: ParentNode) => {
+  const tip = tipBoxOf(el)!;
+  return () => tip.style.display !== 'none' && tip.style.visibility !== 'hidden';
 };
 
 /** A fake whose update throws for every partial that sets label to 'B'. */

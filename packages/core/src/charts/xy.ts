@@ -1,5 +1,15 @@
 import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
+import {
+  bracketed,
+  categoryAt,
+  gapOf,
+  INTERVAL,
+  withEnds,
+  type Cell,
+  type Interval,
+  type Words,
+} from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
 import { bar, byX } from '../marks/bar.js';
@@ -25,6 +35,7 @@ import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
 import type { Axis, Col, DotShape, Mark, Prepared, View } from '../types.js';
 import {
+  BY_X,
   dates,
   defined,
   easyChart,
@@ -54,6 +65,7 @@ import {
   perSeries,
   timeTitle,
   topDown,
+  valueText,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import type {
@@ -65,8 +77,11 @@ import type {
   ScaledAxes,
   BarProps,
   ErrorBarsOn,
+  NearestTooltipProps,
   ScatterProps,
   SecondAxis,
+  TooltipInterval,
+  XTooltipProps,
   XValue,
 } from './types.js';
 
@@ -75,8 +90,9 @@ type XyProps = Axes &
   SecondAxis &
   ScaledAxes &
   Overlays &
-  Base &
+  Omit<Base, 'tooltip'> &
   Omit<FieldProps<never>, 'group'> & {
+    tooltip?: boolean | ((XTooltipProps | NearestTooltipProps) & { interval?: TooltipInterval });
     data?: unknown;
     curve?: LineProps<undefined>['curve'];
     join?: boolean;
@@ -124,10 +140,16 @@ type Text = {
   axis: (id: string) => 'y' | 'y2';
   /** The series' label: error bars carry none. */
   name: (id: string) => string;
-  /** A written row's error bar as ` (low – high)` in the format of the axis it runs along; '' without both ends. */
-  ends: (id: string, row?: number) => string;
-  /** A scatter's error bars lie along x, so each of its rows is a table row of its own, with its interval in the x cell. */
+  /** A row's error bar where both its ends are finite, written in the format of the axis it runs along. */
+  span: (id: string, row?: number) => Interval | undefined;
+  /** Whether the series have error bars, each of which the nearest table gives a low and a high cell. */
+  spread: boolean;
+  /** A scatter's error bars lie along x, so each of its rows is a table row of its own, with its interval's cells after x. */
   alongX: boolean;
+  /** The words round an error bar's ends and the headers of their cells. */
+  interval: Words;
+  /** The value of a row with no value of its own. */
+  gap: string;
   /** The series as the legend lists them, where that is not in their order: lying bars turned over stand bottom-up. */
   order?: string[];
   onBrush: Overlays['onBrush'];
@@ -540,6 +562,15 @@ export function xy(
     const lined = kind === 'line' || kind === 'combo';
     if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
     const lying = kind === 'bar' && !!p.horizontal;
+    const asked = p.tooltip;
+    const tip = typeof asked === 'object' && asked !== null && !Array.isArray(asked) ? asked : undefined;
+    // Upright bars read their column, unless the app asks for the bar nearest, by mode or by a text of its own.
+    const column =
+      kind === 'bar' &&
+      !lying &&
+      (tip?.mode === undefined
+        ? (tip as { text?: unknown } | undefined)?.text === undefined
+        : tip.mode !== 'nearest');
     if (kind === 'bar' && !lying && p.yAxis?.reverse)
       throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
     const across = lying ? 'yAxis' : 'xAxis';
@@ -549,6 +580,16 @@ export function xy(
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
         `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
+      );
+    const byX =
+      lying && tip
+        ? tip.mode === 'x'
+          ? "mode 'x'"
+          : BY_X.find(k => (tip as Record<string, unknown>)[k] !== undefined)
+        : undefined;
+    if (byX)
+      throw new Error(
+        `${name}: tooltip: ${byX} does not apply to horizontal bars, which show what is nearest`,
       );
     const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
     const combo = kind === 'combo';
@@ -768,6 +809,7 @@ export function xy(
 
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
+    const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
     const written = kind === 'bar' ? p.text : undefined;
     const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
     const ids = ys.map(r => r.name);
@@ -1025,7 +1067,7 @@ export function xy(
       return xs.length === 1 ? xs[0]! : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
     };
     const snapped =
-      kind !== 'bar' && (combo || cumulative || cmp)
+      kind !== 'bar' && (combo || cumulative || cmp || (kind === 'line' && spread))
         ? memo('snapped', [ys, !!cmp], () => union(cmp ? ys.slice(0, 1) : ys))
         : undefined;
     // Made on the first send of linked(), not at build.
@@ -1040,16 +1082,19 @@ export function xy(
       lying,
       ...(slots.size && { order: [...slots.values()].reverse().flat() }),
       xLabel: label,
-      x: (v: number) => (!banded && xa.format ? xa.format : text.title)(v),
-      title: banded || lying ? v => bandTitle(categories, v) : titled,
-      snap: v => (snapped || synced?.() ? (text.rowKey(v) ?? v) : v),
+      x: (v: number) => (banded ? text.title : (valueText(xa) ?? text.title))(v),
+      title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
+      // A column is read from the pointer's own x, which a reach can then never find too far.
+      snap: v => (!column && (snapped || synced?.()) ? (text.rowKey(v) ?? v) : v),
       rowKey: v => {
+        // A band's boundary is the category on its right, as its title and its bars read it.
+        if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
         const xs = snapped ?? (rowXs ??= union(ys));
         return xs[nearest(xs, v)];
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
-        const format = formatOn(axis);
+        const format = writeOn(axis);
         if ((axis === 'y2' ? p.y2Axis : ya)?.scale !== 'log') return format(v);
         const on = axis === 'y2' ? y2! : y;
         // A value back from its logarithm is off by a few ulps, so a row's own value is looked up.
@@ -1080,7 +1125,7 @@ export function xy(
           const r = placed.find(r => r.name === id);
           const own = r?.y[row];
           if (own === undefined || !Number.isFinite(own)) return '';
-          const format = formatOn(r!.yAxis);
+          const format = writeOn(r!.yAxis);
           return ` (${own < 0 ? '' : '+'}${format(own)})`;
         },
       }),
@@ -1109,15 +1154,21 @@ export function xy(
         return i < 0 ? id : labelOf(ys[i]!, i);
       },
       // From the data, not the axis' column: an end a log y cannot plot is still written as the number it is.
-      ends: (id, row) => {
-        if (!spread) return '';
-        const r = totals.find(r => r.name === id);
+      span: (id, row) => {
+        const i = spread ? totals.findIndex(r => r.name === id) : -1;
+        const r = totals[i];
         const [lo, hi] = [r?.low?.[row ?? -1], r?.high?.[row ?? -1]];
-        if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(text.at(id, row)[0])) return '';
-        const end = assigned.lying ? text.x : formatOn(r!.yAxis);
-        return ` (${end(lo!)} – ${end(hi!)})`;
+        if (!Number.isFinite(lo) || !Number.isFinite(hi)) return undefined;
+        const end = assigned.lying ? text.x : writeOn(r!.yAxis);
+        const drawn = Number.isFinite(ys[i]!.low![row!]) && Number.isFinite(ys[i]!.high![row!]);
+        const on = r!.yAxis ? y2! : y;
+        const mid = middle(lo!, hi!);
+        return { ends: [end(lo!), end(hi!)], ...(drawn && { at: on.to ? on.to(mid, on) : mid }) };
       },
+      spread: !!spread,
       alongX: !!assigned.lying,
+      interval: tip?.interval ? { ...INTERVAL, ...defined(tip.interval) } : INTERVAL,
+      gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
@@ -1127,6 +1178,7 @@ export function xy(
     const shown = featuresOf(p, ys.length);
     const features = {
       ...shown,
+      ...(column && { crosshair: false, columns: true }),
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
@@ -1139,46 +1191,64 @@ export function xy(
     const own = (id: string, v: number, row?: number) => {
       const seen = ref.current!.at(id, row);
       return seen.length && !Number.isFinite(seen[0])
-        ? '–'
+        ? ref.current!.gap
         : ref.current!.value(v, ref.current!.axis(id), () => seen);
     };
     const seriesOf = (label: string, id: string) => label || ref.current!.name(id);
-    const dotCells = (label: string, x: number, y: number, row: number | undefined, id: string) => {
-      const { x: at, xLabel, ends, alongX } = ref.current!;
-      const e = ends(id, row);
-      return [
-        { header: xLabel, value: at(x) + (alongX ? e : '') },
-        { header: seriesOf(label, id), value: own(id, y, row) + (alongX ? '' : e) },
-      ];
-    };
-    const barCells = (label: string, v: number, row: number | undefined, id: string) => [
-      { header: ref.current!.xLabel, value: ref.current!.title(row!) },
-      {
-        header: seriesOf(label, id),
-        value:
-          own(id, valueAt(id, row, v), row) +
-          ref.current!.ends(id, row) +
-          (ref.current!.added?.(id, row!) ?? ''),
-      },
-    ];
+    const plain = (v: number, axis: 'y' | 'y2') =>
+      ref.current!.value(v, axis, () => ref.current!.around(shownX, axis));
+    // A written row's error bar: its ends follow the value in the text and are cells of their own in the table.
+    const shownSpan = (id: string, row?: number) =>
+      Number.isFinite(ref.current!.at(id, row)[0]) ? ref.current!.span(id, row) : undefined;
+    const endCells = (span: Interval | undefined): Cell[] =>
+      ref.current!.spread
+        ? [
+            { header: ref.current!.interval.low, value: span?.ends[0] ?? '', own: true },
+            { header: ref.current!.interval.high, value: span?.ends[1] ?? '', own: true },
+          ]
+        : [];
+    const dotParts = (label: string, x: number, y: number, row: number | undefined, id: string) => ({
+      span: shownSpan(id, row),
+      at: { header: ref.current!.xLabel, value: ref.current!.x(x) },
+      of: { header: seriesOf(label, id), value: own(id, y, row) },
+    });
+    const barParts = (label: string, v: number, row: number | undefined, id: string) => ({
+      span: shownSpan(id, row),
+      at: { header: ref.current!.xLabel, value: ref.current!.title(row!) },
+      header: seriesOf(label, id),
+      value: own(id, valueAt(id, row, v), row),
+      added: ref.current!.added?.(id, row!) ?? '',
+    });
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
           text: (label, x, y, row, id) => {
-            const [at, value] = dotCells(label, x, y, row, id);
-            return `${value!.header}: ${at!.value}, ${value!.value}`;
+            const { span, at, of } = dotParts(label, x, y, row, id);
+            const { alongX: along, interval } = ref.current!;
+            const [first, second] = along
+              ? [at.value + (span ? bracketed(span, interval) : ''), of.value]
+              : [at.value, withEnds(of.value, span, interval)];
+            return `${of.header}: ${first}, ${second}`;
           },
-          cells: dotCells,
+          cells: (...args) => {
+            const { span, at, of } = dotParts(...args);
+            const ends = endCells(span);
+            // Error bars along x are x's ends, so their cells follow x.
+            return [at, ...(ref.current!.alongX ? [...ends, of] : [of, ...ends])];
+          },
           key: x => (ref.current!.alongX ? undefined : x),
         }
-      : kind === 'bar'
+      : kind === 'bar' && !column
         ? {
             mode: 'nearest',
             text: (label, _x, v, row, id) => {
-              const [at, value] = barCells(label, v, row, id);
-              return `${at!.value} · ${value!.header}: ${value!.value}`;
+              const { span, at, header, value, added } = barParts(label, v, row, id);
+              return `${at.value} · ${header}: ${withEnds(value, span, ref.current!.interval)}${added}`;
             },
-            cells: (label, _x, v, row, id) => barCells(label, v, row, id),
+            cells: (label, _x, v, row, id) => {
+              const { span, at, header, value, added } = barParts(label, v, row, id);
+              return [at, { header, value: value + added }, ...endCells(span)];
+            },
             key: (_x, row) => row!,
             lying: () => ref.current!.lying,
           }
@@ -1187,11 +1257,15 @@ export function xy(
             xLabel: () => ref.current!.xLabel,
             snap: v => ref.current!.snap(v),
             title: v => ref.current!.title((shownX = v)),
+            note: v => void (shownX = v),
+            plain,
             value: (v, axis, _label, id, at, paired) => {
-              const { value, around, added, row } = ref.current!;
-              const shown = value(v, axis, () => around(shownX, axis));
+              const { added, row } = ref.current!;
+              const shown = plain(v, axis);
               return added ? shown + added(id, at ?? row(id, shownX), paired) : shown;
             },
+            spans: (k, i) => ref.current!.span((k.group ?? k.label)!, i),
+            interval: () => ref.current!.interval,
           };
     return {
       options: {
@@ -1206,6 +1280,7 @@ export function xy(
       ...((lying || ay.categories) && { down }),
       ...(!lying && !s.length && { openX: true }),
       features,
+      texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat],
       text: said,
       rowKey: v => ref.current!.rowKey(v),
       rowOf: (m, row) => {

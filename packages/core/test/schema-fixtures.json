@@ -1123,6 +1123,31 @@
       }
     },
     {
+      "chart": "line",
+      "props": {
+        "data": [
+          {
+            "n": 1,
+            "v": 0.873
+          },
+          {
+            "n": 2,
+            "v": 0.2
+          }
+        ],
+        "x": "n",
+        "y": "v",
+        "yAxis": {
+          "format": {
+            "maximumFractionDigits": 1
+          },
+          "valueFormat": {
+            "maximumFractionDigits": 3
+          }
+        }
+      }
+    },
+    {
       "chart": "bar",
       "props": {
         "data": [
@@ -1464,6 +1489,73 @@
           "view": true
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [1, 3, 2],
+        "tooltip": {
+          "mode": "x",
+          "title": {
+            "prefix": "N: "
+          },
+          "reach": 10,
+          "missing": null
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "mode": "nearest",
+          "reach": 0,
+          "missing": ""
+        }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "mode": "x",
+          "title": {
+            "prefix": "N: "
+          }
+        }
+      }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [{ "t": 1, "v": 2, "lo": 1, "hi": 3 }],
+        "x": "t",
+        "y": "v",
+        "errorBars": { "low": "lo", "high": "hi" },
+        "tooltip": { "interval": { "to": " to ", "low": "min", "high": "max" } }
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+        "x": "c",
+        "y": "v",
+        "errorBars": { "low": "lo", "high": "hi" },
+        "tooltip": { "mode": "nearest", "interval": { "open": " [", "close": "]" } }
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [{ "x": 1, "v": 2, "lo": 1, "hi": 3 }],
+        "x": "x",
+        "y": "v",
+        "errorBars": { "low": "lo", "high": "hi" },
+        "tooltip": { "interval": {}, "missing": "n/a" }
+      }
     }
   ],
   "invalid": {
@@ -1615,6 +1707,15 @@
         "data": [1, 2],
         "yAxis": {
           "format": "v => v + \"%\""
+        }
+      }
+    },
+    "a function-shaped valueFormat": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "yAxis": {
+          "valueFormat": "v => v.toFixed(3)"
         }
       }
     },
@@ -2054,6 +2155,83 @@
       "props": {
         "data": [1, 2],
         "sync": 1
+      }
+    },
+    "a tooltip text as a string": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "text": "label => label"
+        }
+      }
+    },
+    "tooltip mode nearest on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "mode": "nearest"
+        }
+      }
+    },
+    "a tooltip title on nearest bars": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "mode": "nearest",
+          "title": {
+            "prefix": "N: "
+          }
+        }
+      }
+    },
+    "a tooltip prefix that is not text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "title": {
+            "prefix": 1
+          }
+        }
+      }
+    },
+    "a tooltip title on a pie": {
+      "chart": "pie",
+      "props": {
+        "data": [1, 2],
+        "tooltip": {
+          "title": {
+            "prefix": "N: "
+          }
+        }
+      }
+    },
+    "tooltip mode nearest on a combo": {
+      "chart": "combo",
+      "props": {
+        "data": [{ "x": 1, "a": 2 }],
+        "x": "x",
+        "lines": "a",
+        "tooltip": {
+          "mode": "nearest"
+        }
+      }
+    },
+    "a tooltip interval on an area": {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "tooltip": { "interval": { "to": " to " } }
+      }
+    },
+    "a tooltip interval word that is not text": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "tooltip": { "interval": { "to": 1 } }
       }
     }
   }

@@ -5,7 +5,7 @@ import { line } from 'swiftplot';
 import { contextMock, errors } from '../../../core/test/dom/errors.js';
 import { BarePlot } from '../../src/bare.js';
 import { BarChart, Plot } from '../../src/index.js';
-import { render } from '../helpers.js';
+import { render, tipBoxOf } from '../helpers.js';
 
 type Fruit = { name: string; visits: number };
 const fruit = (): Fruit[] => [
@@ -127,6 +127,6 @@ test('a Plot with its defaults mounts and unmounts under a canvas mock', () => {
   });
   const r = render(h(Plot, { marks, width: 300, height: 200 }));
   expect(r.el.querySelector('[role=group]')).not.toBeNull();
-  expect([...r.el.querySelectorAll('div')].some(d => d.style.zIndex === '100')).toBe(true);
+  expect(tipBoxOf(r.el)).toBeDefined();
   r.unmount();
 });

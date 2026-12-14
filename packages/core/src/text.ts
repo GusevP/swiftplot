@@ -108,7 +108,7 @@ export type Locale = string | readonly string[] | undefined;
 
 // ponytail: a new Intl.NumberFormat on each call, several per repaint with a locale; keep one per chart if a profile shows it.
 /** Every digit String writes, in the locale's separators; String itself with no locale. */
-export const numberText = (locale: Locale): ((v: number) => string) =>
+export const numberText = (locale: Locale): ((v: number | `${number}`) => string) =>
   locale !== undefined
     ? // oxlint-disable-next-line typescript/unbound-method -- format is a getter that returns a bound function; the arrow costs plot-line its 15.6 KB
       new Intl.NumberFormat(locale as string[], { maximumSignificantDigits: 21 }).format

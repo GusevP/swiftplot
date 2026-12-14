@@ -57,6 +57,7 @@ import {
 import { timeTitle } from '../../src/charts/defaults.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { contextMock, errors } from './errors.js';
+import { swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
@@ -491,6 +492,19 @@ test('mount() given a11y and table props writes the live region and the table', 
   expect(seen).toEqual([]);
 });
 
+test("mount()'s live region and table give a band axis' title its column's index and category", () => {
+  const el = host();
+  const tip = { mode: 'x', title: (x: number, c?: string) => `${x} ${c}`, value: String } as const;
+  const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
+  mount(el, { ...SIZE, x: band({ label: '', categories: ['A', 'B'] }), marks, a11y: tip, table: { tip } });
+  el.querySelector('[role=group]')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+  );
+  expect(el.querySelector('[aria-live]')!.textContent).toBe('0 Aa: 2');
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  expect([...el.querySelectorAll('tbody tr')].map(r => r.children[0]!.textContent)).toEqual(['0 A', '1 B']);
+});
+
 test.each([
   ['no canvas', () => {}],
   [
@@ -520,7 +534,7 @@ test.each([
     const el = host();
     const m = mount(el, { ...SIZE, marks: RED_LINE });
     expect(el.querySelector('[role=group]')).not.toBeNull();
-    expect([...el.querySelectorAll('div')].some(d => d.style.zIndex === '100')).toBe(true);
+    expect(tipBoxOf(el)).toBeDefined();
     m.update({ marks: [line({ label: 'a', x: [0, 1], y: [1, 0], color: 'red' })] });
     m.update({ defaults: false });
     expect(el.querySelector('[role=group]')).toBeNull();
@@ -533,10 +547,40 @@ test.each([
   },
 );
 
+test("mount()'s tooltip and table props take a nearest text of a title and rows, and an update to a string", () => {
+  const seen = errors();
+  const el = host();
+  const rows = {
+    mode: 'nearest',
+    text: (label: string, x: number) => ({ title: label, rows: [{ label: 'x', value: `<b>${x}</b>` }] }),
+  } as const;
+  const c = mount(el, {
+    ...SIZE,
+    defaults: false,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: 'red', label: 'a' })],
+    pointer: { x: 5, y: 0.5 },
+    tooltip: rows,
+    table: { tip: rows },
+  });
+  expect(tipLines(el)).toEqual(['a', 'x: <b>5</b>']);
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const cells = () => [...el.querySelectorAll('tbody td')].map(c => c.textContent);
+  expect(cells()).toEqual(['a\nx: <b>5</b>']);
+  const text = { mode: 'nearest', text: (label: string) => `**${label}**` } as const;
+  c.update({ tooltip: text, table: { tip: text }, pointer: { x: 5, y: 0.5 } });
+  expect(tipLines(el)).toEqual(['**a**']);
+  expect(tipBoxesOf(el)).toHaveLength(1);
+  expect(cells()).toEqual(['**a**']);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
 test('mount() given tooltip is made, given a new tip, one of the other mode and none, and destroyed without a canvas', () => {
   const seen = errors();
   const el = host();
-  const tips = () => [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100').length;
+  const tips = () => tipBoxesOf(el).length;
   const marks = [line({ label: 'a', x: [0, 1], y: [2, 3], color: 'red' })];
   const c = mount(el, {
     ...SIZE,
@@ -566,7 +610,7 @@ test('a tooltip row is made with its hidden, empty swatch of its colour without 
     pointer: { x: 5, y: 0.5 },
     use: [tooltip({ mode: 'nearest', text: label => label })],
   });
-  const tip = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
+  const tip = tipBoxOf(el)!;
   const swatch = tip.firstElementChild!.firstElementChild as HTMLElement;
   expect([
     tip.textContent,
@@ -574,6 +618,32 @@ test('a tooltip row is made with its hidden, empty swatch of its colour without 
     swatch.textContent,
     swatch.style.backgroundColor,
   ]).toEqual(['a', 'true', '', 'red']);
+  expect(seen).toEqual([]);
+});
+
+test('an x tooltip is made with its bold title and a label and a value cell per row without layout or a canvas', () => {
+  const seen = errors();
+  const el = host();
+  plot(el, {
+    ...SIZE,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: 'red', label: 'a' })],
+    pointer: { x: 5, y: 0.5 },
+    use: [tooltip({ mode: 'x', title: x => `at ${x}`, value: String })],
+  });
+  const [title, row] = tipRowsOf(el);
+  const [label, value] = row!.children as unknown as HTMLElement[];
+  expect([
+    title!.textContent,
+    title!.style.fontWeight,
+    row!.style.display,
+    label!.textContent,
+    swatchOf(row)!.style.backgroundColor,
+    value!.textContent,
+    value!.style.textAlign,
+  ]).toEqual(['at 5', 'bold', 'contents', 'a', 'red', '0.5', 'right']);
+  expect(tipLines(el)).toEqual(['at 5', 'a: 0.5']);
   expect(seen).toEqual([]);
 });
 
@@ -929,6 +999,24 @@ test('without requestAnimationFrame a zoomable chart mounts and is destroyed', (
   const { dom, el } = still();
   const seen = errors(dom);
   lineChart(el, { ...SIZE, data: ramp(5), zoom: true }).destroy();
+  expect(seen).toEqual([]);
+});
+
+test('without requestAnimationFrame a tooltip shows at once, hides and is destroyed', () => {
+  const { dom, win, el } = still();
+  const seen = errors(dom);
+  const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a' });
+  const root = el.firstElementChild as HTMLElement;
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+  const move = (type: string) =>
+    root.dispatchEvent(new win.MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
+  move('pointermove');
+  expect(tipBoxOf(el)!.style.display).toBe('grid');
+  expect(tipBoxOf(el)!.style.opacity).toBe('');
+  move('pointerleave');
+  expect(tipBoxOf(el)!.style.display).toBe('none');
+  move('pointermove');
+  c.destroy();
   expect(seen).toEqual([]);
 });
 
@@ -1555,7 +1643,9 @@ test('a line, a scatter and a candlestick chart on numbers in local time read no
     const charts = [
       lineChart(el, { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false }, table: true }),
     ];
-    charts.push(scatterChart(host(), { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false } }));
+    charts.push(
+      scatterChart(host(), { ...SIZE, data: numbers, x: 'x', y: 'y', xAxis: { utc: false } }) as never,
+    );
     candlestickChart(host(), {
       ...SIZE,
       data: [1, 2].map(x => ({ x, open: 1, high: 2, low: 0, close: 1 })),
@@ -1801,3 +1891,19 @@ test.each([
     expect(seen).toEqual([]);
   },
 );
+
+test('an upright bar chart steps its columns with the keys and is hovered without a canvas', () => {
+  const seen = errors();
+  const el = host();
+  barChart(el, { ...SIZE, data: fruit(), x: 'name', y: ['visits', 'visits'] });
+  const group = el.querySelector('[role=group]')!;
+  const step = () =>
+    group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  step();
+  expect(el.querySelector('[aria-live]')!.textContent).toMatch(/^apples.*3.*3/);
+  step();
+  expect(el.querySelector('[aria-live]')!.textContent).toMatch(/^pears.*1.*1/);
+  for (let x = 0; x < SIZE.width; x += 5)
+    el.firstElementChild!.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: 50 }));
+  expect(seen).toEqual([]);
+});

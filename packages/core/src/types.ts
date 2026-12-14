@@ -1,5 +1,6 @@
 import type { Font } from './text.js';
 import type { Theme } from './theme.js';
+import type { TooltipSeries } from './features/tooltip.js';
 
 export type Col = ArrayLike<number>;
 
@@ -220,6 +221,8 @@ export type Mark = {
    * `channels.x` when left out.
    */
   places?: Col[];
+  /** Where row i stands along its axis as last drawn, in the marks' space, which a slot or a cap can move off its data. */
+  stand?(i: number): number;
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.
@@ -498,6 +501,8 @@ export type Hover = {
   py: number;
   hit: (Hit & { mark: Mark; px: number; py: number }) | null;
   synced?: true;
+  /** With `mode: 'x'`, or where an easy chart's tooltip reads by x, each mark read at the x that tooltip reads; null outside the plot. */
+  rows?: TooltipSeries[] | null;
 };
 
 export type Options = {
@@ -747,12 +752,17 @@ export type Internals = {
   /** In CSS pixels, the app's `pointer` or the one given, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
   pointer(p?: Options['pointer']): { x: number; y?: number } | null;
   /**
-   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or in mode 'nearest' the row it
-   * matched, or null when there is none or it is outside the plot, shown one rung under `pointer`; `shown` is that x
+   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or in mode 'x' that and the x in
+   * the marks' space of the row its key matched, read there unsnapped, or in mode 'nearest' the row it matched, or null
+   * when there is none or it is outside the plot, shown one rung under `pointer`; `shown` is that x in CSS pixels
    * while it is what the pointer shows, for onHover.
    */
   linked?: {
-    at(): number | NonNullable<ReturnType<NonNullable<Internals['keyed']>>> | null;
+    at():
+      | number
+      | { px: number; x: number }
+      | NonNullable<ReturnType<NonNullable<Internals['keyed']>>>
+      | null;
     shown: number | null;
   };
   /**

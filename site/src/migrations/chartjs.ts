@@ -145,8 +145,8 @@ export const chartjs: Migration = {
         },
         {
           theirs: 'scales.x.time.tooltipFormat',
-          ours: ['xAxis.unit', 'locale'],
-          note: "The tooltip's title writes the date to `xAxis.unit` in the chart's `locale`; a format of your own is not taken.",
+          ours: ['xAxis.unit', 'locale', 'tooltip'],
+          note: "The tooltip's title writes the date to `xAxis.unit` in the chart's `locale`; `tooltip: { title: x => … }` writes it yourself.",
         },
         {
           theirs: 'scales.y.min, scales.y.max',
@@ -166,7 +166,7 @@ export const chartjs: Migration = {
         {
           theirs: 'scales.y.ticks.callback',
           ours: ['yAxis.format'],
-          note: "A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. It writes the tooltip's values too.",
+          note: "A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. It writes the tooltip's values too, unless `yAxis.valueFormat` gives them their own.",
         },
         {
           theirs: 'scales.x.ticks.callback',
@@ -218,13 +218,13 @@ export const chartjs: Migration = {
         },
         {
           theirs: 'plugins.tooltip.callbacks.label',
-          ours: ['yAxis.format'],
-          note: 'The tooltip writes each value in the format of its axis.',
+          ours: ['yAxis.valueFormat', 'tooltip'],
+          note: "`yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself.",
         },
         {
           theirs: 'plugins.tooltip.external',
-          ours: null,
-          note: "The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own, and `place()` puts it beside the point.",
+          ours: ['tooltip'],
+          note: "`after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it.",
         },
         {
           theirs: 'plugins.legend',
@@ -304,8 +304,8 @@ export const chartjs: Migration = {
         { theirs: 'scales.y.beginAtZero', ours: false, note: 'Bars start at zero.' },
         {
           theirs: "interaction: { mode: 'index' }",
-          ours: null,
-          note: "A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category.",
+          ours: ['tooltip'],
+          note: "What a bar's tooltip does already: anywhere in a category it lists every bar of the category, the bar under the pointer in bold. `tooltip: { mode: 'nearest' }` names the one bar nearest the pointer.",
         },
         {
           theirs: 'chartjs-plugin-datalabels',
@@ -348,7 +348,6 @@ export const chartjs: Migration = {
     'A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.',
     'A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.',
     'A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
-    "A bar tooltip that lists every bar of the category (`interaction.mode: 'index'`): swiftplot's names the bar nearest the pointer.",
     'Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.',
     'A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.',
     'A title and a subtitle drawn on the chart (`plugins.title`, `plugins.subtitle`): a heading in the page names the chart, and `description` is what assistive technology reads.',

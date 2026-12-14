@@ -2,8 +2,8 @@ import { lies, type Laid } from '../marks/bar.js';
 import { middle, nearest, worth } from '../marks/common.js';
 import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
-import { totalsUnder, type TreeColumns } from '../marks/tree.js';
-import { readable, xsOf } from '../features/describe.js';
+import { totalsUnder, upward, type TreeColumns } from '../marks/tree.js';
+import { MISSING, readable, xsOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
@@ -32,7 +32,7 @@ function textOf(a: Axis | undefined, locale: Options['locale']): Text {
   const [digits, ulp] = a?.from ? [13, 1e-13] : [15, Number.EPSILON];
   return (v, size = 0, slack = 1) =>
     number(
-      !a?.from && (Number.isInteger(v) || (!a && Math.abs(v) >= 1e15))
+      !a?.from && (Number.isInteger(v) || Math.abs(v) >= 1e15)
         ? v + 0
         : shortest(v, size * ulp, digits, slack),
     );
@@ -101,9 +101,11 @@ const titled = (
     ),
   );
 
-const totals = new WeakMap<Mark, Float64Array>();
+/** A tree's or a sankey's mark, or its type and options before it is made. */
+type Totalled = Pick<Mark, 'type' | 'options'>;
+const totals = new WeakMap<Totalled, Float64Array>();
 /** A row's total, from all of the mark's, added up on the first read of it: a mark's rows never change. */
-const totalOf = (k: Mark, row: number) => {
+const totalOf = (k: Totalled, row: number) => {
   let made = totals.get(k);
   if (!made) {
     const sum = k.type === 'sankey' ? totalsOf : totalsUnder;
@@ -111,8 +113,74 @@ const totalOf = (k: Mark, row: number) => {
   }
   return made[row]!;
 };
-/** A sum of positive values without the error that writing them in binary leaves. */
-const summed = (v: number) => (Number.isInteger(v) || v >= 1e15 ? v : +v.toPrecision(15));
+
+export type Decimal = `${number}`;
+/** v as an integer of units of 10^-decimals, as its text writes it. */
+const unitsOf = (v: number) => {
+  const [digits, power = 0] = String(v).split('e');
+  const [whole, part = ''] = digits!.split('.');
+  return [BigInt(whole! + part), part.length - +power] as const;
+};
+const exact = new WeakMap<object, [sums: bigint[], scale: number]>();
+/**
+ * Each row's total as the exact sum of the texts of the values it adds up, in units of 10^-scale: bottom-up for a tree,
+ * the larger side for a sankey node. Made once per `key`, which must stand for inputs that cannot change under it: a
+ * mark, whose options a caller may reassign before making the next mark, or an easy chart's options, made anew per data.
+ */
+const exactOf = (k: Totalled, key: object) => {
+  let made = exact.get(key);
+  if (made) return made;
+  const o = k.options as SankeyOptions & TreeColumns;
+  const rows = k.type === 'sankey' ? o.source.length : o.nodes.length;
+  const read = Array.from({ length: rows }, (_, i) =>
+    worth(o.value[i]!) ? unitsOf(o.value[i]!) : ([0n, 0] as const),
+  );
+  const scale = read.reduce((most, [, decimals]) => Math.max(most, decimals), 0);
+  const units = read.map(([n, decimals]) => n * 10n ** BigInt(scale - decimals));
+  const sums = o.nodes.map(() => 0n);
+  if (k.type === 'sankey') {
+    const into = [...sums];
+    units.forEach((u, i) => {
+      sums[o.source[i]!]! += u;
+      into[o.target[i]!]! += u;
+    });
+    into.forEach((u, i) => u > sums[i]! && (sums[i] = u));
+  } else
+    upward(
+      o.parent,
+      o.nodes.length,
+      i => (sums[i] = units[i]!),
+      (i, above) => (sums[above]! += sums[i]!),
+    );
+  exact.set(key, (made = [sums, scale]));
+  return made;
+};
+/**
+ * A row's total: from 1e13 to 1e15, where 15 digits cut the cents, the exact sum (exactOf) half up in the 21 significant
+ * digits Intl writes, the range told by that sum; below it the double in 15 digits, without the error of adding in
+ * binary; from 1e15 the double. Only a double near the range reads the exact sums. `v` is the double, where it is at hand.
+ * `cents` takes the whole exact sum below 1e15 as well, for a text Intl rounds to cents: 15 digits would round it twice.
+ */
+export const summed = (k: Totalled, row: number, v = totalOf(k, row), cents = false): number | Decimal => {
+  if (v >= 1.000000001e15 || (!cents && v < 9.99999999e12)) return v < 1e13 ? +v.toPrecision(15) : v;
+  const [sums, given] = exactOf(k, cents ? k.options : k);
+  let [sum, scale] = [sums[row]!, given];
+  const unit = 10n ** BigInt(scale);
+  if (!cents && sum < 10n ** 13n * unit) return +v.toPrecision(15);
+  if (sum >= 10n ** 15n * unit) return v;
+  const cut = cents ? 0 : Math.min(scale, String(sum).length - 21);
+  if (cut > 0) {
+    const step = 10n ** BigInt(cut);
+    sum = sum / step + (2n * (sum % step) >= step ? 1n : 0n);
+    scale -= cut;
+  }
+  const text = String(sum).padStart(scale + 1, '0');
+  const [whole, part] = [
+    text.slice(0, text.length - scale),
+    text.slice(text.length - scale).replace(/0+$/, ''),
+  ];
+  return (part ? `${whole}.${part}` : whole) as Decimal;
+};
 
 /** The shortest number within `error` times `slack` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits; 0 within `error`. */
 const shortest = (v: number, error: number, digits: number, slack: number) => {
@@ -124,21 +192,24 @@ const shortest = (v: number, error: number, digits: number, slack: number) => {
   return +v.toPrecision(digits);
 };
 
+const parentsOf = new WeakMap<Mark, Set<number>>();
 /** The name and the value of a row of a mark drawn without axes, where its options hold them. */
-function partOf(k: Mark, row: number): [name?: string, value?: number] {
+function partOf(k: Mark, row: number): [name?: string, value?: number | Decimal, summed?: boolean] {
   const { type, options } = k;
   if (type === 'sankey') {
     const o = options as SankeyOptions;
     const link = row - o.nodes.length;
     const name = (ends: Col) => o.nodes[ends[link]!]!;
     return link < 0
-      ? [o.nodes[row], summed(totalOf(k, row))]
+      ? [o.nodes[row], summed(k, row), true]
       : [`${name(o.source)} → ${name(o.target)}`, worth(o.value[link]!)];
   }
   if (type === 'treemap' || type === 'sunburst') {
     const o = options as TreeColumns;
-    const total = totalOf(k, row);
-    return [o.nodes[row], total === o.value[row] ? total : summed(total)];
+    let parents = parentsOf.get(k);
+    if (!parents) parentsOf.set(k, (parents = new Set(Array.from(o.parent))));
+    if (!parents.has(row)) return [o.nodes[row], worth(o.value[row]!)];
+    return [o.nodes[row], summed(k, row), true];
   }
   return [undefined, (options as { values?: Col }).values?.[row]];
 }
@@ -195,7 +266,7 @@ export function defaultTip(
   if (marks.some(lined) && (kept || marks.every(m => lined(m) || m.backdrop || m.type === 'errorBars'))) {
     return {
       mode: 'x',
-      title: x,
+      title: v => x(v),
       value: (v, axis, _label, _group, _row, _paired, size, slack) =>
         (axis === 'y2' ? y2 : y)(v, size, slack),
       snap: v => rowNear(v) ?? v,
@@ -203,6 +274,8 @@ export function defaultTip(
     };
   }
   const number = lazy(() => textOf(undefined, o.locale));
+  let writer: ReturnType<typeof numberText> | undefined;
+  const written = (v: number | Decimal) => (writer ??= numberText(o.locale))(v);
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
   return {
     mode: 'nearest',
@@ -212,12 +285,17 @@ export function defaultTip(
     },
     text: (label, atX, atY, row, _group, axis, hit) => {
       const { mark, value } = hit!;
-      const [part, own] = row === undefined ? [] : partOf(mark, row);
+      const [part, own, added] = row === undefined ? [] : partOf(mark, row);
       const held = value ?? own;
       const of = (name: string, v: string) => (name && v ? `${name}: ${v}` : name || v);
       // Without axes a hit is a place in the frame, which says nothing.
       if ((o.frame ?? 'axes') !== 'axes')
-        return of(part ?? label, held === undefined ? '' : number(held)) || '–';
+        return (
+          of(
+            part ?? label,
+            held === undefined ? '' : added && value === undefined ? written(held) : number(held as number),
+          ) || MISSING
+        );
       const onY = axis === 'y2' ? y2 : y;
       const place = isBar(mark) ? mark.options.slot?.at[row!] : undefined;
       if (down(mark)) {
@@ -227,7 +305,7 @@ export function defaultTip(
       const at = x(place === undefined ? atX : real('x', place));
       const said = onY(atY);
       return mark.type === 'heatmap' && held !== undefined
-        ? `${at} · ${said} · ${of(label, number(held))}`
+        ? `${at} · ${said} · ${of(label, number(held as number))}`
         : `${at} · ${of(label, said)}`;
     },
   };

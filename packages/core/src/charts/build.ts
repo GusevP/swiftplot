@@ -1,20 +1,21 @@
 import { annotate } from '../labels.js';
 import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
+import { INTERVAL } from '../features/describe.js';
 import { animate } from '../features/animate.js';
 import { crosshair } from '../features/crosshair.js';
 import { focusing } from '../features/focusing.js';
 import { follow } from '../features/follow.js';
-import { hoverFocus } from '../features/hoverFocus.js';
+import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
 import { linked, type LinkedOptions } from '../features/linked.js';
-import { onClick, onHover, onPointerChange } from '../features/onHover.js';
+import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
-import { reading } from '../features/pointing.js';
+import { reading, xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
-import { grouped, type Grouped } from '../features/tooltip.js';
+import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
@@ -52,6 +53,7 @@ import type {
   HoverColor,
   Input,
   LineProps,
+  NearestTooltipProps,
   PieProps,
   RadarProps,
   RadialBarProps,
@@ -61,6 +63,7 @@ import type {
   SunburstProps,
   TreemapProps,
   XAxisProps,
+  XTooltipProps,
   XValue,
   YAxisProps,
 } from './types.js';
@@ -73,7 +76,7 @@ export const on = <T extends object>(v: boolean | T | undefined): T | false =>
 
 export const dimOf = (p: Pick<Base, 'dim'>) => (p.dim === false ? 1 : (p.dim ?? 0.3));
 
-export const sizeOf = (p: Base) =>
+export const sizeOf = (p: Omit<Base, 'tooltip'>) =>
   defined({
     width: p.width,
     height: p.height,
@@ -84,8 +87,10 @@ export const sizeOf = (p: Base) =>
   });
 
 export const featuresOf = (
-  p: Pick<Base, 'tooltip' | 'dim' | 'a11y' | 'table' | 'legend' | 'animate'> &
-    Pick<Axes, 'zoom'> &
+  p: Pick<Base, 'dim' | 'a11y' | 'table' | 'legend' | 'animate'> & { tooltip?: unknown } & Pick<
+      Axes,
+      'zoom'
+    > &
     Following &
     Crosshair &
     HoverColor,
@@ -122,24 +127,147 @@ const listedIn = (feature: Feature, order?: () => readonly string[] | undefined)
         )
     : feature;
 
-/** The features that show what the pointer is over, all reading one text. */
+/** The features that show what the pointer is over, all reading one text; `box` is that text with the box's own reach. */
 export const hovers = (
-  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'>,
+  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'> & { columns?: boolean },
   tip: Grouped,
+  box = tip,
 ): Feature[] =>
   [
-    f.focus && hoverFocus(tip),
-    f.tooltip && grouped(tip),
+    f.focus && (f.columns ? columnFocus(tip) : hoverFocus(tip)),
+    f.tooltip && grouped(box, tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
     f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
   ].filter(x => !!x);
 
+type Tip = XTooltipProps | NearestTooltipProps;
+const FUNCTIONS = ['value', 'text', 'snap'] as const;
+export const BY_X = ['title', 'value', 'snap', 'after'] as const;
+
+/** An easy chart's `tooltip` checked against the one mode its text has: the options, or undefined for none. */
+const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | undefined => {
+  if (tooltip == null || typeof tooltip === 'boolean') return undefined;
+  if (typeof tooltip !== 'object' || Array.isArray(tooltip))
+    throw new TypeError(`${name}: tooltip takes true, false or an object`);
+  const t = tooltip as Partial<Record<string, unknown>>;
+  reachOfTip(`${name}: tooltip`, t);
+  if (t.mode !== undefined && t.mode !== 'x' && t.mode !== 'nearest')
+    throw new TypeError(`${name}: tooltip: mode takes 'x' or 'nearest'`);
+  const { title } = t as { title?: { prefix?: unknown } };
+  if (title !== undefined && typeof title !== 'function' && typeof title?.prefix !== 'string')
+    throw new TypeError(`${name}: tooltip: title takes a function or { prefix }`);
+  const { interval } = t;
+  if (
+    interval !== undefined &&
+    (typeof interval !== 'object' ||
+      interval === null ||
+      Array.isArray(interval) ||
+      Object.entries(interval).some(
+        ([k, v]) => !Object.hasOwn(INTERVAL, k) || (v !== undefined && typeof v !== 'string'),
+      ))
+  )
+    throw new TypeError(`${name}: tooltip: interval takes { open, to, close, low, high } as strings`);
+  for (const k of FUNCTIONS)
+    if (t[k] !== undefined && typeof t[k] !== 'function')
+      throw new TypeError(`${name}: tooltip: ${k} takes a function`);
+  const reads = `does not apply, as the tooltip ${mode === 'x' ? 'reads by x' : 'shows what is nearest'}`;
+  if (t.mode !== undefined && t.mode !== mode) throw new Error(`${name}: tooltip: mode '${t.mode}' ${reads}`);
+  for (const k of mode === 'x' ? ['text'] : BY_X)
+    if (t[k] !== undefined) throw new Error(`${name}: tooltip: ${k} ${reads}`);
+  return t as Tip;
+};
+
+export const live = (get: () => unknown) => ({ get, enumerable: true });
+
+/** A chart's own text with the app's options laid over, read as it runs: a function given replaces the chart's. */
+const laid = (own: Grouped, read: () => Tip | undefined): Grouped => {
+  const app = read as () => (XTooltipProps & NearestTooltipProps) | undefined;
+  const text: Grouped =
+    own.mode === 'x'
+      ? {
+          ...own,
+          title: (...args) => {
+            const t = app();
+            if (typeof t?.title !== 'function') return (t?.title?.prefix ?? '') + own.title(...args);
+            own.note?.(args[0]);
+            return t.title(...args);
+          },
+          value: (...args) => {
+            const t = app();
+            return t?.value ? t.value(args[0], args[1], args[2]) : own.value(...args);
+          },
+          snap: x => {
+            const t = app();
+            return (t?.snap ? t.snap(x) : own.snap?.(x)) ?? x;
+          },
+        }
+      : {
+          ...own,
+          text: (...args) => {
+            const t = app();
+            return t?.text ? t.text(args[0], args[1], args[2], args[3]) : own.text(...args);
+          },
+        };
+  return Object.defineProperties(text, {
+    missing: live(() => app()?.missing),
+    after: live(() => {
+      const t = app();
+      return t?.after && ((x: number, series: TooltipSeries[]) => t.after!(x, series));
+    }),
+  });
+};
+
+/** The texts install() puts in place of a chart's own: the one every reader gets, and the box's, with its reach. */
+const laidOn = new WeakMap<Grouped, [tip: Grouped, box: Grouped]>();
+
+/**
+ * Lays an easy chart's `tooltip` options over its own text, checked at every build. The options are read from the
+ * build last adopted, so a new function, `missing` or `reach` re-reads the text and rebuilds nothing.
+ */
+const withTip =
+  <P extends ControllerProps>(name: string, build: Build<P>): Build<P> =>
+  (p, context) => {
+    const b = build(p, context);
+    const own = b.text;
+    if (!own) return b;
+    const given = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
+    const ref = context.memo<{ current?: Tip }>('tooltip.given', [], () => ({}));
+    const read = () => ref.current;
+    const tip = laid(own, read);
+    laidOn.set(own, [
+      tip,
+      Object.defineProperty(
+        laid(own, read),
+        'reach',
+        live(() => read()?.reach),
+      ),
+    ]);
+    const { rowKey } = b;
+    const adopt = () => {
+      ref.current = given;
+      b.adopt?.();
+    };
+    return {
+      ...b,
+      features: [b.features, own.mode],
+      texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip],
+      text: tip,
+      ...(rowKey && { rowKey: (x: number) => (read() as XTooltipProps | undefined)?.snap?.(x) ?? rowKey(x) }),
+      adopt,
+      use: () => {
+        adopt();
+        return b.use();
+      },
+    };
+  };
+
 export const install = (
-  f: ReturnType<typeof featuresOf>,
-  tip: Grouped,
+  f: ReturnType<typeof featuresOf> & { columns?: boolean },
+  own: Grouped,
   order?: () => readonly string[] | undefined,
 ): Feature[] => {
-  const shown = hovers(f, tip);
+  const [tip, box] = laidOn.get(own) ?? [own, own];
+  const shown = hovers(f, tip, box);
   return [
     shown.length > 0 && preset(...shown),
     f.a11y && accessible(tip),
@@ -178,8 +306,13 @@ const withEmpty =
     return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
   };
 
-/** An axis whose `format` given as options has been made a function. */
-export type Formatted<A> = A extends object ? Omit<A, 'format'> & { format?: (v: number) => string } : A;
+/** An axis whose `format` and `valueFormat` given as options have been made functions. */
+export type Formatted<A> = A extends object
+  ? Omit<A, 'format' | 'valueFormat'> & {
+      format?: (v: number) => string;
+      valueFormat?: (v: number) => string;
+    }
+  : A;
 type Visible<P, K extends string> = P extends { [k in K]?: infer A }
   ? { [k in K]?: Formatted<Exclude<A, false>> }
   : unknown;
@@ -191,6 +324,7 @@ export type Shown<P> = P extends unknown
 const SHOWN = Object.freeze({});
 const FITTED = Object.freeze({ domain: 'data' });
 const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
+const FORMATS = ['format', 'valueFormat'] as const;
 const withAxes =
   <P extends ControllerProps>(name: string, build: Build<Shown<P>>, sparks: boolean): Build<P> =>
   (p, context) => {
@@ -209,17 +343,19 @@ const withAxes =
     };
     for (const k of ROLES)
       checkMost(`${name}: ${k}.maxTicks`, (shown[k] as YAxisProps | undefined)?.maxTicks);
-    const optioned = ROLES.filter(k => numberOptions((shown[k] as YAxisProps | undefined)?.format));
-    for (const k of optioned) {
-      const a = shown[k] as YAxisProps & { format: Intl.NumberFormatOptions };
-      shown[k] = { ...a, format: formatter(`${name}: ${k}.format`, a.format, p.locale, context.memo) };
+    const optioned = ROLES.flatMap(k =>
+      FORMATS.filter(f => numberOptions((shown[k] as YAxisProps | undefined)?.[f])).map(f => [k, f] as const),
+    );
+    for (const [k, f] of optioned) {
+      const a = shown[k] as Record<string, Intl.NumberFormatOptions>;
+      shown[k] = { ...a, [f]: formatter(`${name}: ${k}.${f}`, a[f]!, p.locale, context.memo) };
     }
     const b = build(shown as Shown<P>, context);
-    for (const k of optioned) {
+    for (const [k, f] of optioned) {
       const a = b.options[k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2'];
       if (a && ('utc' in a || 'categories' in a))
         throw new Error(
-          `${name}: ${k}.format as options does not apply to ${'utc' in a ? 'dates' : 'categories'}. Pass a function.`,
+          `${name}: ${k}.${f} as options does not apply to ${'utc' in a ? 'dates' : 'categories'}. Pass a function.`,
         );
     }
     const options = { ...b.options };
@@ -366,8 +502,9 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
   const use = b.use();
   if (p.onLayout) use.push(onLayout(p.onLayout));
-  if (p.onHover) use.push(onHover(p.onHover));
-  if (p.onClick) use.push(onClick(p.onClick));
+  const byX = () => xText(b.text);
+  if (p.onHover) use.push(reports(() => p.onHover, undefined, byX));
+  if (p.onClick) use.push(clicks(() => p.onClick, undefined, byX));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
   if (reach != null) use.push(reaching(() => reach as number));
   const { core, set } = focusOf(name, p.focused);
@@ -416,13 +553,14 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
   : EasyChart<Kinds<D>[K]>;
 
 export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
-  const build = withEmpty(withAxes(`${kind}Chart`, drawn as never, kind === 'line' || kind === 'area'));
+  const name = `${kind}Chart`;
+  const build = withTip(name, withEmpty(withAxes(name, drawn as never, kind === 'line' || kind === 'area')));
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
-      create(el, props as never, build as Build<never>, `${kind}Chart`) as unknown as ChartOf<K, D>,
+      create(el, props as never, build as Build<never>, name) as unknown as ChartOf<K, D>,
     {
       spec: <D extends Input | undefined = undefined>(props: Kinds<D>[K]) =>
-        specOf(`${kind}Chart`, build as Build<never>, props as never),
+        specOf(name, build as Build<never>, props as never),
     },
   );
 }

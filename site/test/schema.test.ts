@@ -52,7 +52,7 @@ describe('schema.json', () => {
     expect(at('$defs/combo/properties/y2Axis/properties/align')).toMatchObject({ const: 'zero' });
     expect(at('$defs/line/properties/yAxis/anyOf/1/properties/domain/anyOf')).toContainEqual({
       type: 'array',
-      prefixItems: [{ type: 'number' }, { enum: ['nice', 'data'] }],
+      prefixItems: [{ type: 'number' }, { enum: expect.arrayContaining(['nice', 'data']) }],
       minItems: 2,
       items: false,
     });

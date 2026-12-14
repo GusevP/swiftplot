@@ -11,6 +11,13 @@ export const replays = new WeakMap<object, (fresh?: boolean) => (() => void) | u
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();
 
+// The dim of a focus eases over this many ms; when focus is lost it waits first, so crossing a gap does not flicker.
+export const EASE = 150;
+export const WAIT = 50;
+
+/** Per chart that animate() eases, its reduced-motion query; what fades as the dim does reads it. */
+export const eases = new WeakMap<object, MediaQueryList>();
+
 /** Per chart, what paints it again as a change of focus does, for one the chart does not see. */
 export const repaints = new WeakMap<object, () => void>();
 

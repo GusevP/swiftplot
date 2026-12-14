@@ -8,6 +8,7 @@ import { plain } from '../equal.js';
 import { percent } from '../text.js';
 import type { Mark, Options } from '../types.js';
 import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
+import { summed, type Decimal } from './defaultTip.js';
 import type { Build } from './controller.js';
 import { asChart, bySeries, colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -27,10 +28,10 @@ const SANKEY = 'sankeyChart';
 
 // Only finite sizes are added up, so a total that is not finite is a sum past the largest number.
 const formatTotal = (
-  v: number,
-  { number, locale }: { number: (v: number) => string; locale: Base['locale'] },
+  v: number | Decimal,
+  { number, locale }: { number: (v: number | Decimal) => string; locale: Base['locale'] },
 ) => {
-  if (Number.isFinite(v)) return number(v);
+  if (typeof v === 'string' || Number.isFinite(v)) return number(v);
   const most = locale
     ? new Intl.NumberFormat(locale as string[], { notation: 'scientific' }).format(1.79e308)
     : '1.79e+308';
@@ -52,7 +53,8 @@ function written(
   const { totals } = picked;
   if (text === 'value') {
     const number = numbersIn(locale);
-    return Array.from(totals, v => formatTotal(v, { number, locale }));
+    const made = { type: 'sankey', options: picked };
+    return Array.from(totals, (v, i) => formatTotal(summed(made, i, v, true), { number, locale }));
   }
   const share = percent(locale || undefined);
   const firstOf = (sums: Float64Array) => sums.reduce((sum, s, i) => (column[i] ? sum : sum + s), 0);
@@ -190,16 +192,22 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     });
   });
   const features = featuresOf({ ...p, zoom: false }, 0);
-  const shown = picked && { ...picked, names: names!, number: numbersIn(p.locale), locale: p.locale };
+  const shown = picked && {
+    ...picked,
+    names: names!,
+    number: numbersIn(p.locale),
+    locale: p.locale,
+    made: { type: 'sankey', options: picked },
+  };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = shown);
   // A node's name and total, or a link's two ends and its value.
   const parts = (row: number) => {
     const now = ref.current!;
-    const { names, source, target, value, totals, number } = now;
+    const { names, source, target, value, totals, number, made } = now;
     const link = row - names.length;
     return link < 0
-      ? [names[row]!, formatTotal(totals[row]!, now)]
+      ? [names[row]!, formatTotal(summed(made, row, totals[row], true), now)]
       : [names[source[link]!]!, names[target[link]!]!, number(worth(value[link]!))];
   };
   const text: Grouped = {
@@ -275,14 +283,22 @@ function trees(
       ];
     });
     const features = featuresOf({ ...p, zoom: false }, 0);
-    const shown = tree && { ...tree, number: numbersIn(p.locale), locale: p.locale };
+    const shown = tree && {
+      ...tree,
+      number: numbersIn(p.locale),
+      locale: p.locale,
+      made: { type: kind, options: tree },
+    };
     const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
     const adopt = () => void (ref.current = shown);
     const parts = (row: number) => {
-      const { nodes, parent, totals } = ref.current!;
+      const { nodes, parent, totals, made } = ref.current!;
       const path: string[] = [];
       for (let i = row; i >= 0; i = parent[i]!) path.push(nodes[i]!);
-      return [path.reverse().join(' · '), formatTotal(totals[row]!, ref.current!)] as const;
+      return [
+        path.reverse().join(' · '),
+        formatTotal(summed(made, row, totals[row], true), ref.current!),
+      ] as const;
     };
     const text: Grouped = {
       mode: 'nearest',

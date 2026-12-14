@@ -9,6 +9,7 @@ import {
   type Mark,
   type Options,
   type TooltipOptions,
+  type TooltipSeries,
 } from 'swiftplot';
 import type {
   BarePlotOptions,
@@ -87,6 +88,26 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     // @ts-expect-error an accessor works on rows only
     <LineChart data={columns} x={() => 1} y="v" />,
     <LineChart data={[1, null, 3]} tooltip />,
+    <LineChart
+      data={rows}
+      x="date"
+      y="api"
+      tooltip={{ title: { prefix: 'N: ' }, value: y => `${y} u`, after: () => [], missing: null, reach: 10 }}
+    />,
+    // @ts-expect-error a line chart's tooltip reads by x
+    <LineChart data={rows} x="date" y="api" tooltip={{ text: () => '' }} />,
+    <BarChart
+      data={rows}
+      x="date"
+      y="api"
+      tooltip={{ mode: 'nearest', text: label => ({ rows: [{ label, value: '1' }] }) }}
+    />,
+    <BarChart data={rows} x="date" y="api" tooltip={{ title: { prefix: 'N: ' }, after: () => [] }} />,
+    // @ts-expect-error a bar chart's nearest tooltip has no title
+    <BarChart data={rows} x="date" y="api" tooltip={{ mode: 'nearest', title: { prefix: 'N: ' } }} />,
+    <BarChart data={rows} x="date" y="api" tooltip={{ text: label => label }} />,
+    // @ts-expect-error a text and a title make no mode of the tooltip
+    <BarChart data={rows} x="date" y="api" tooltip={{ text: label => label, title: { prefix: 'N: ' } }} />,
     // @ts-expect-error a number array has no fields to name
     <LineChart data={new Float32Array()} y="value" />,
     <LineChart data={[] as [number, number][]} zoom />,
@@ -413,7 +434,13 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
     ((pointer: { x: number; y: number; y2?: number } | null) => void) | undefined
   >();
   expectTypeOf<Parameters<NonNullable<PlotProps['onClick']>>>().toEqualTypeOf<
-    [hit: (Hit & { mark: Mark }) | null, at: { x: number; y: number; y2?: number }]
+    [
+      hit: (Hit & { mark: Mark }) | null,
+      at: { x: number; y: number; y2?: number; rows?: TooltipSeries[] | null },
+    ]
+  >();
+  expectTypeOf<NonNullable<Parameters<NonNullable<PlotProps['onHover']>>[0]>['rows']>().toEqualTypeOf<
+    TooltipSeries[] | null | undefined
   >();
   expectTypeOf<PlotOptions['a11y']>().toEqualTypeOf<TooltipOptions | false | undefined>();
   expectTypeOf<PlotProps['tooltip']>().toEqualTypeOf<TooltipOptions | false | undefined>();

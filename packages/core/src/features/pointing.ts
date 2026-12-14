@@ -1,11 +1,27 @@
 import { NEAREST_PX } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
-import { sampled, xsOf, type Samples } from './describe.js';
+import { atX, sampled, xsOf, type Samples } from './describe.js';
 import { owns, pick, position, released, strayed } from './pointer.js';
+import type { Grouped, TooltipSeries } from './tooltip.js';
 
 type Keyed = ReturnType<NonNullable<Internals['keyed']>>;
-/** Where the pointer is in mode 'x', the x to read in the marks' space and what each mark shows there. */
-export type Along = { px: number; py: number | undefined; key: Keyed; x: number; samples: Samples };
+
+/** An error bar's stroke, which the hit under the pointer passes by for the bar or dot it stands on. */
+export const isStem = (type: string) => type === 'errorBars';
+/**
+ * Where the pointer is in mode 'x', the x to read in the marks' space and what each mark shows there; `hit` is the
+ * mark the pointer is inside, made once a placement and none for the keys or a link.
+ */
+export type Along = {
+  px: number;
+  py: number | undefined;
+  key: Keyed;
+  x: number;
+  samples: Samples;
+  hit: () => (Hit & { mark: Mark }) | null;
+  /** The series the box listed here, which onHover's rows take at the same x and keyed row. */
+  series?: TooltipSeries[];
+};
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
 type Snaps = { snap?: (x: number) => number };
@@ -24,16 +40,141 @@ type Shown<P> = {
 };
 /** A feature that follows the pointer, and what it is told. */
 type Reader =
-  /** Readers given one `from`, which holds the snap, share a single call of it. */
-  | ({ mode: 'x'; from: Snaps } & Reaches & Shown<Along>)
+  /** Readers given one `from`, which holds the snap, share a single call of it; one whose `hits` says so reads `hit`. */
+  | ({ mode: 'x'; from: Snaps; hits?: (at: Along) => boolean } & Reaches & Shown<Along>)
   | ({ mode: 'nearest' } & Reaches & Shown<Near>)
   /** Anywhere over the plot, told its x in CSS pixels. */
   | ({ mode: 'plot' } & Shown<number>);
-type Pointing = { readers: Reader[]; update: () => void; letGo: () => void; destroy: () => void };
+type Pointing = {
+  readers: Reader[];
+  update: () => void;
+  letGo: () => void;
+  destroy: () => void;
+  /** The placement last shown, while one is. */
+  last: () => Placement | undefined;
+};
+type Placement = ReturnType<typeof placing>;
+type XText = Extract<Grouped, { mode: 'x' }>;
+/** A text in mode 'x' and what holds its snap, as a reader follows them. */
+export type ByX = { text: XText; from: Snaps };
+
+/** A text's own reading in mode 'x', or none for another mode. */
+export const xText = (t: Grouped | undefined): ByX | undefined =>
+  t?.mode === 'x' ? { text: t, from: t } : undefined;
+/** Each chart's tooltip text in mode 'x', which onHover's rows read where it is given none. */
+export const xTexts = new WeakMap<Internals, ByX>();
 
 const charts = new WeakMap<Internals, Pointing>();
 /** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
 export let reading: Internals | undefined;
+
+/** Where one placement reads: by snap, the x it reads, and by x, what each mark shows there, each made once. */
+function placing(
+  chart: Internals,
+  px: number,
+  py: number | undefined,
+  key: Keyed,
+  source: Source,
+  /** The x a link matched, read as it is. */
+  exact?: number,
+) {
+  let under: Near['hit'] | null | undefined;
+  const hit = () =>
+    under !== undefined
+      ? under
+      : (under = key || source === 'link' || py === undefined ? null : chart.hit(px, py, 0, isStem));
+  const snapped = new Map<Snaps, number>();
+  const read = new Map<number, Along>();
+  const inPlot = () => {
+    const m = chart.margin();
+    const { width, height } = chart.size();
+    const off = py !== undefined && (py < m.top || py > height - m.bottom);
+    return !!key || !(px < m.left || px > width - m.right || off);
+  };
+  const at = {
+    px,
+    py,
+    key,
+    source,
+    exact,
+    marks: chart.marks(),
+    // A reader whose snap keeps the pointer's own x is never too far, though xPx(xValue(px)) can miss px by an ulp.
+    free: undefined as number | undefined,
+    inPlot,
+    along(from: Snaps): Along | null {
+      if (!inPlot()) return null;
+      let x = key ? xsOf(key.mark)[key.row]! : (exact ?? snapped.get(from));
+      if (x === undefined) {
+        const free = (at.free = chart.xValue(px));
+        const was = reading;
+        reading = chart;
+        try {
+          x = from.snap?.(free) ?? free;
+        } finally {
+          reading = was;
+        }
+        snapped.set(from, x);
+      }
+      const had = read.get(x);
+      if (had) return had;
+      const made = { px, py, key, x, samples: sampled(chart, x), hit };
+      read.set(x, made);
+      return made;
+    },
+  };
+  return at;
+}
+
+const plain: ByX = { text: { mode: 'x', title: () => '', value: y => String(y) }, from: {} };
+/**
+ * The placements made while reports are read together, which each report at the same place shares; null until one is
+ * made. Reports read inside them mean the chart reported again, so the placements made before are dropped.
+ */
+let pool: Placement[] | null | undefined;
+export const together = (f: () => void) => {
+  const was = pool;
+  pool = null;
+  try {
+    f();
+  } finally {
+    pool = was === undefined ? undefined : null;
+  }
+};
+
+/**
+ * The series a tooltip in mode 'x' lists where a report is, as `after` is given them, or null outside the plot: read
+ * with `by`, else the chart's tooltip, else at the pointer's own x. A placement is reused only while the chart has not
+ * reported since it was made: the one just shown, and the box's list with it, unless `fresh`, or one made earlier in
+ * the same reports. Each report gets its own copy.
+ */
+export function seriesAt(
+  chart: Internals,
+  by: ByX | undefined,
+  px: number,
+  py: number | undefined,
+  key: Keyed,
+  source: Source,
+  fresh = false,
+  exact?: number,
+): TooltipSeries[] | null {
+  const { text, from } = by ?? xTexts.get(chart) ?? plain;
+  const fits = (p: Placement | undefined) =>
+    p?.marks === chart.marks() &&
+    p.px === px &&
+    (key
+      ? p.key?.mark === key.mark && p.key.row === key.row
+      : !p.key && p.source === source && p.py === py && p.exact === exact);
+  const last = fresh ? undefined : charts.get(chart)?.last();
+  let here = fits(last) ? last! : pool?.find(fits);
+  if (!here) {
+    here = placing(chart, px, py, key, source, exact);
+    if (pool !== undefined) (pool ??= []).push(here);
+  }
+  const along = here.along(from);
+  if (!along) return null;
+  const series = along.series ?? atX(chart, text, along.x, along.samples, along.key ?? undefined).series;
+  return series.map(s => ({ ...s }));
+}
 
 function pointing(chart: Internals): Pointing {
   const { root, doc } = chart;
@@ -49,13 +190,16 @@ function pointing(chart: Internals): Pointing {
   let aside = false;
   // The hits last shown, by reach: a pin refreshed under a legend's focus would hit the focused series first.
   let last = new Map<number, Near['hit'] | null>();
+  let placed: Placement | undefined;
   const hide = (quiet = false) => {
     shown = false;
+    placed = undefined;
     if (chart.linked) chart.linked.shown = null;
     for (const r of readers) r.hide(quiet);
     for (const r of readers) r.done?.();
   };
   const place = (quiet = false) => {
+    placed = undefined;
     const was = last;
     last = new Map();
     const pinned = (reach: number) => {
@@ -66,6 +210,7 @@ function pointing(chart: Internals): Pointing {
     let px: number;
     let py: number | undefined;
     let from: Source = 'keys';
+    let exact: number | undefined;
     if (key) {
       if (held) [held, at] = [false, null];
       fromApp = true;
@@ -74,8 +219,9 @@ function pointing(chart: Internals): Pointing {
       fromApp = false;
       from = 'own';
       const [x, y, left, top] = at;
-      const box = held ? root.getBoundingClientRect() : { left, top };
-      ({ px, py } = position(chart, x + box.left - left, y + box.top - top));
+      // Unheld, the page's own point, as onHover reads it: x + left - left can miss x by an ulp.
+      const box = held ? root.getBoundingClientRect() : undefined;
+      ({ px, py } = position(chart, box ? x + box.left - left : x, box ? y + box.top - top : y));
     } else {
       const app = inside ? null : chart.pointer();
       const heard = app || inside ? null : (chart.linked?.at() ?? null);
@@ -90,8 +236,9 @@ function pointing(chart: Internals): Pointing {
       fromApp = true;
       if (app) ({ x: px, y: py } = app);
       else if (typeof heard === 'number') px = heard;
-      // A row the link matched is shown wherever it is, as one the keys chose.
-      else ({ px, py } = key = heard!);
+      // A row the link matched is shown wherever it is, as one the keys chose; its x is not snapped again.
+      else if ('mark' in heard!) ({ px, py } = key = heard);
+      else ({ px, x: exact } = heard!);
     }
     if (chart.drag.active || chart.drag.child) return hide(quiet);
     const near = (reach = NEAREST_PX): Near | null => {
@@ -101,47 +248,20 @@ function pointing(chart: Internals): Pointing {
         last.set(reach, (hit = key ? key.hit : (pinned(reach) ?? pick(chart, px, py, reach))));
       return hit && { px, py, hit };
     };
-    const snapped = new Map<Snaps, number>();
-    const read = new Map<number, Along>();
-    // A reader whose snap keeps the pointer's own x is never too far, though xPx(xValue(px)) can miss px by an ulp.
-    let free: number | undefined;
-    const inPlot = () => {
-      const m = chart.margin();
-      const { width, height } = chart.size();
-      const off = py !== undefined && (py < m.top || py > height - m.bottom);
-      return !!key || !(px < m.left || px > width - m.right || off);
-    };
-    const along = (from: Snaps): Along | null => {
-      if (!inPlot()) return null;
-      let x = key ? xsOf(key.mark)[key.row]! : snapped.get(from);
-      if (x === undefined) {
-        free = chart.xValue(px);
-        const was = reading;
-        reading = chart;
-        try {
-          x = from.snap?.(free) ?? free;
-        } finally {
-          reading = was;
-        }
-        snapped.set(from, x);
-      }
-      const had = read.get(x);
-      if (had) return had;
-      const made = { px, py, key, x, samples: sampled(chart, x) };
-      read.set(x, made);
-      return made;
-    };
+    const here = (placed = placing(chart, px, py, key, from, exact));
     // Every reader's pick is made before any is shown, as a focus changes which of overlapping marks is hit.
     const shows = readers.map(r => {
       if (r.mode === 'nearest') {
         const p = near(r.reach?.());
         return p && (() => r.show(p, quiet, from));
       }
-      if (r.mode === 'plot') return inPlot() && (() => r.show(px, quiet, from));
-      const p = along(r.from);
+      if (r.mode === 'plot') return here.inPlot() && (() => r.show(px, quiet, from));
+      const p = here.along(r.from);
       const reach = r.reach?.();
       // A keyboard step shows its row wherever it is.
-      const far = !key && reach !== undefined && p && p.x !== free && Math.abs(chart.xPx(p.x) - px) > reach;
+      const far =
+        !key && reach !== undefined && p && p.x !== here.free && Math.abs(chart.xPx(p.x) - px) > reach;
+      if (p && !far && r.hits?.(p)) p.hit();
       return p && !far && (() => r.show(p, quiet, from));
     });
     shown = shows.some((show, i) => show && readers[i]!.pins !== false);
@@ -226,6 +346,7 @@ function pointing(chart: Internals): Pointing {
     readers,
     update: () => place(!chart.keyed && held && aside),
     letGo,
+    last: () => placed,
     destroy() {
       root.removeEventListener('pointerdown', move);
       root.removeEventListener('pointermove', move, true);

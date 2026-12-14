@@ -21,6 +21,7 @@ import barCounts from './bar-counts';
 import pieCenter from './pie-center';
 import pieSweep from './pie-sweep';
 import scatterGroups from './scatter-groups';
+import scatterRows from './scatter-rows';
 import scatterShapes from './scatter-shapes';
 import axisTicks from './axis-ticks';
 import barGrouped from './bar-grouped';
@@ -42,6 +43,7 @@ import guideTwoAxes from './guide-two-axes';
 import heatmap from './heatmap';
 import legendRows from './legend-rows';
 import lineGaps from './line-gaps';
+import lineRows from './line-rows';
 import histogram from './histogram';
 import landingFeatures from './landing-features';
 import lineAnnotated from './line-annotated';
@@ -78,6 +80,7 @@ export const examples = registry([
   lineAnnotated,
   lineLog,
   lineGaps,
+  lineRows,
   axisTicks,
   legendRows,
   lineLabels,
@@ -110,6 +113,7 @@ export const examples = registry([
   scatterLarge,
   bubbles,
   scatterGroups,
+  scatterRows,
   scatterShapes,
   pieDonut,
   pieSweep,

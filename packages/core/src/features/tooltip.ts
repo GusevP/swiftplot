@@ -1,12 +1,12 @@
 import { before, GAP } from '../place.js';
 import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
-import { atX, nearest, type Cell } from './describe.js';
+import { atX, nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows } from './pointing.js';
-import { unprinted } from './unprinted.js';
+import { follows, xTexts, type Along, type ByX } from './pointing.js';
+import { EASE, eases, unprinted, WAIT } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
 export type TooltipOptions =
@@ -15,19 +15,34 @@ export type TooltipOptions =
     | {
         /** Shows each labelled line, area and bar that is not hidden, at the pointer's x. */
         mode: 'x';
-        /** The first line of the tooltip, for the x at the pointer. */
-        title: (x: number) => string;
-        /** A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label. */
-        value: (y: number, axis: 'y' | 'y2', label: string) => string;
+        /**
+         * The first line of the tooltip, for the x at the pointer. On a band axis x is the index of the category the
+         * pointer is in, and the category comes second.
+         */
+        title: (x: number, category?: string) => string;
+        /**
+         * A mark's value as text, after its label, for its y on the axis it is drawn against; label is the mark's label.
+         * `null` leaves its row out of the box and the live region; the table still writes the value.
+         */
+        value: (y: number, axis: 'y' | 'y2', label: string) => string | null;
         /** The x to read the title and the marks at, such as the nearest row's, from the one at the pointer, both in the marks' space. */
         snap?: (x: number) => number;
+        /**
+         * Rows put under the marks' rows, such as a total, each written as text with no swatch. Given x as the title
+         * is, and every mark read there, its row shown or left out. Anything but a list adds none.
+         */
+        after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
       }
     /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
     | {
         /** Shows what is nearest the pointer, within `reach` (20 CSS pixels by default), or a dot the pointer is inside. */
         mode: 'nearest';
-        /** The tooltip's text, from the label of the mark or part hit, its x and y, and its row. */
-        text: (label: string, x: number, y: number, row?: number) => string;
+        /**
+         * The tooltip's text, from the label of the mark or part hit, its x and y, and its row: a string, or a title and
+         * rows that the box draws as a bold title over a label and a value a row. The live region reads the title, then
+         * "label: value" a row, and the table's one column holds those lines. Each part is written as text.
+         */
+        text: (label: string, x: number, y: number, row?: number) => string | TooltipText;
       }
   ) & {
     /**
@@ -38,7 +53,19 @@ export type TooltipOptions =
      * reads at any distance, and in mode `'nearest'` within 20. Anything but a number from 0 up throws.
      */
     reach?: number;
+    /**
+     * The value of a mark with none at the pointer: in mode `'x'` a line's gap, where `null` leaves its row out.
+     * Anything but a string or null throws.
+     * @default '–'
+     */
+    missing?: string | null;
   };
+
+/** A tooltip text of a title and rows, each a label and its value. */
+export type TooltipText = { title?: string; rows: { label: string; value: string }[] };
+
+/** A mark the tooltip reads at x, as `after` is given it: its value in real units, null for a gap, and whether its row is shown. */
+export type TooltipSeries = { label: string; y: number | null; axis: 'y' | 'y2'; visible: boolean };
 
 type Mode<M> = Extract<TooltipOptions, { mode: M }>;
 /** TooltipOptions whose formatters also get the mark's group, which tells apart marks of one label. */
@@ -59,9 +86,17 @@ export type Grouped =
         paired?: (group: string) => number | undefined,
         size?: number,
         slack?: number,
-      ) => string;
+      ) => string | null;
+      /** A value the tooltip leaves out as the table and "passed over" write it; String without. */
+      plain?: (y: number, axis: 'y' | 'y2') => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;
+      /** Takes the x read where an app's title stands in for this one's, so the values still read at it. */
+      note?: (x: number) => void;
+      /** A mark's error bar at its row i in x order, as xsOf() and sampleOf() read them; undefined without both ends. */
+      spans?: (mark: Mark, i: number) => Interval | undefined;
+      /** The words round an error bar's ends and the table's headers of them; the library's without. */
+      interval?: () => Words;
     })
   | (Omit<Mode<'nearest'>, 'text'> & {
       text: (
@@ -72,7 +107,7 @@ export type Grouped =
         group: string,
         axis?: 'y' | 'y2',
         hit?: Hit & { mark: Mark },
-      ) => string;
+      ) => string | TooltipText;
       /** The values the text holds, each under its header, from the same arguments. */
       cells?: (label: string, x: number, y: number, row: number | undefined, group: string) => Cell[];
       /** In a table, rows of different labels with the same key share a line; without it, or where it answers undefined, each row has its own. */
@@ -81,28 +116,58 @@ export type Grouped =
       lying?: () => boolean;
     });
 
-type Row = { text: string; color?: string };
+/**
+ * A line of the box: a title or a text across both columns, else a label and its value in a column each; `twin` keeps
+ * room for the row in bold.
+ */
+type Row = {
+  label?: string;
+  value?: string;
+  text?: string;
+  color?: string;
+  bold?: boolean;
+  title?: string;
+  twin?: boolean;
+};
+
+/** The reach of an app's tooltip options, once `reach`, `missing` and `after` are checked; `name` heads a throw. */
+export const reachOfTip = (name: string, t: { reach?: unknown; missing?: unknown; after?: unknown }) => {
+  const reach = reachIn(name, t.reach);
+  if (t.missing != null && typeof t.missing !== 'string')
+    throw new TypeError(`${name}: missing takes a string or null`);
+  if (t.after !== undefined && typeof t.after !== 'function')
+    throw new TypeError(`${name}: after takes a function`);
+  return reach;
+};
 
 /** The app's formatters, called with the arguments they declare and no more. */
 export const grouping = (t: TooltipOptions): Grouped => {
-  const reach = reachIn('tooltip', t.reach);
+  const reach = reachOfTip('tooltip', t);
+  const { missing } = t;
   return {
     ...(t.mode === 'x'
       ? {
           mode: 'x',
-          title: x => t.title(x),
+          title: (...given) => t.title(...given),
           value: (y, axis, label) => t.value(y, axis, label),
           ...(t.snap && { snap: (x: number) => t.snap!(x) }),
+          ...(t.after && { after: (x: number, series: TooltipSeries[]) => t.after!(x, series) }),
         }
       : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) }),
     ...(reach !== undefined && { reach }),
+    ...(missing !== undefined && { missing: missing as string | null }),
   };
 };
 
-/** The own reach of each chart's tooltip in mode 'nearest', which linked() reads in that mode. */
+/** The reach of the focus beside each chart's tooltip in mode 'nearest', which linked() reads in that mode. */
 export const tipReach = new WeakMap<Internals, () => number | undefined>();
 
 const given = new WeakMap<Feature, TooltipOptions>();
+/** Whether a row of the box can be bold: one of a bar read by its interval. */
+const bolds = ({ samples }: Along) => {
+  for (const k of samples.keys()) if (k.rows?.holding) return true;
+  return false;
+};
 /** The feature, which `tipOf` then gives this text for. */
 export const tipped = (feature: Feature, t: TooltipOptions): Feature => {
   given.set(feature, t);
@@ -120,7 +185,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     const { doc } = chart;
     const tip = chart.layer(
       'div',
-      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;z-index:100',
+      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100',
     );
     unprinted.add(tip);
     const restyle = () => {
@@ -128,37 +193,116 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       Object.assign(tip.style, { color: text, background: surface, borderColor: border });
     };
     restyle();
+    const { style } = tip;
+    // The dim's ease, out(t) = 1 - (1 - t)³, as a curve CSS takes.
+    const FADE = `opacity ${EASE}ms cubic-bezier(0.33, 1, 0.68, 1)`;
+    let frame = 0;
+    let timer = 0;
+    const settle = () => {
+      if (frame) chart.win.cancelAnimationFrame(frame);
+      chart.win.clearTimeout(timer);
+      frame = 0;
+      timer = 0;
+    };
+    const fades = () => {
+      const motion = eases.get(chart);
+      return !!motion && !motion.matches;
+    };
+    const at = (opacity: string, transition = '', visibility = '') =>
+      Object.assign(style, { opacity, transition, visibility });
+    const gone = () => {
+      settle();
+      at('');
+      style.display = 'none';
+    };
+    // Hiding is marked by visibility at once; its delay keeps the box seen through the wait and the ease.
     const conceal = () => {
-      tip.style.display = 'none';
+      if (!fades() || style.display === 'none' || frame) return gone();
+      if (style.visibility === 'hidden') return;
+      at('0', `${FADE} ${WAIT}ms, visibility 0s ${WAIT + EASE}ms`, 'hidden');
+      timer = chart.win.setTimeout(gone, WAIT + EASE);
+    };
+    const appear = () => {
+      if (!fades()) {
+        settle();
+        at('');
+      } else if (style.display === 'none') {
+        at('0');
+        // Input is handled in the frame's own turn before its callbacks, so one frame would set 1 before 0 is drawn.
+        // Not nextFrame(): whenSettled() of any chart in the window flushes its queue, which would skip the fade.
+        frame = chart.win.requestAnimationFrame(() => {
+          frame = chart.win.requestAnimationFrame(() => {
+            frame = 0;
+            at('1', FADE);
+          });
+        });
+      } else if (style.visibility === 'hidden') {
+        settle();
+        at('1', FADE);
+      }
+      style.display = 'grid';
     };
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
       const { border } = chart.theme();
+      // A twin shares its row's cells, so every cell of the box is placed where a twin is.
+      const placed = rows.some(r => r.twin);
+      const swatched = (e: HTMLElement, color: string | undefined) => {
+        if (!color) return;
+        // A flex row, as the line may break after an inline swatch and leave it alone above the text.
+        e.style.cssText = 'display:flex;align-items:baseline';
+        const swatch = e.appendChild(doc.createElement('span'));
+        swatch.setAttribute('aria-hidden', 'true');
+        swatch.style.cssText =
+          'flex:none;width:0.6em;height:0.6em;margin-right:0.4em;border-radius:1px;outline:1px solid;outline-offset:-1px;forced-color-adjust:none';
+        swatch.style.backgroundColor = chart.color(color);
+        swatch.style.outlineColor = border;
+      };
       tip.replaceChildren(
-        ...rows.map(r => {
+        ...rows.map((r, n) => {
           const e = doc.createElement('div');
-          if (r.color) {
-            // A flex row, as the line may break after an inline swatch and leave it alone above the text.
-            e.style.cssText = 'display:flex;align-items:baseline';
-            const swatch = e.appendChild(doc.createElement('span'));
-            swatch.setAttribute('aria-hidden', 'true');
-            swatch.style.cssText =
-              'flex:none;width:0.6em;height:0.6em;margin-right:0.4em;border-radius:1px;outline:1px solid;outline-offset:-1px;forced-color-adjust:none';
-            swatch.style.backgroundColor = chart.color(r.color);
-            swatch.style.outlineColor = border;
+          const at = (c: HTMLElement, column: string) => {
+            if (placed) Object.assign(c.style, { gridRow: String(n + 1), gridColumn: column });
+            return c;
+          };
+          if (r.label !== undefined) {
+            e.style.display = 'contents';
+            const cells = () => {
+              const first = doc.createElement('div');
+              swatched(first, r.color);
+              first.append(String(r.label));
+              const value = doc.createElement('div');
+              // break-word keeps a number whole; a length, not a percentage, caps its column 3em short of the box's content.
+              value.style.cssText = `text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:calc(${width - 18}px - 3em)`;
+              value.append(String(r.value ?? ''));
+              return [at(first, '1'), at(value, '2')];
+            };
+            e.append(...cells());
+            if (r.twin)
+              for (const c of cells()) {
+                c.setAttribute('aria-hidden', 'true');
+                Object.assign(c.style, { visibility: 'hidden', fontWeight: 'bold' });
+                e.append(c);
+              }
+          } else {
+            swatched(e, r.color);
+            e.style.gridColumn = '1 / -1';
+            at(e, '1 / -1').append(String(r.title ?? r.text ?? ''));
           }
-          e.append(r.text);
+          if (r.bold || r.title !== undefined) e.style.fontWeight = 'bold';
           return e;
         }),
       );
-      tip.style.display = '';
+      appear();
       // place()'s rule in CSS, which needs no measuring of the box.
       const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
       const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
       tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
     };
-    const reach = () => t.reach;
+    const reach = () => from.reach;
     if (t.mode === 'nearest') tipReach.set(chart, reach);
+    const by: ByX | undefined = t.mode === 'x' ? { text: t, from } : undefined;
+    if (by) xTexts.set(chart, by);
     const following = follows(
       chart,
       t.mode === 'nearest'
@@ -166,8 +310,17 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             mode: 'nearest',
             reach: () => reachOf(chart, t.reach),
             show({ hit }) {
-              const { text, color } = nearest(chart, t, hit);
-              show(chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark)), [{ text, color }]);
+              const { text, title, rows, color } = nearest(chart, t, hit);
+              show(
+                chart.xPx(hit.x),
+                chart.yPx(hit.y, chart.yAxis(hit.mark)),
+                rows
+                  ? [
+                      ...(title === undefined ? [] : [{ title, color }]),
+                      ...rows.map((r, i) => (i || title !== undefined ? r : { ...r, color })),
+                    ]
+                  : [{ text, color }],
+              );
             },
             hide: conceal,
           }
@@ -175,11 +328,19 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             mode: 'x',
             from,
             reach: () => reachOf(chart, t.reach),
-            show({ px, x, key, samples }) {
-              const { title, rows } = atX(chart, t, x, samples, key ?? undefined);
+            // The bar under the pointer, whose row is bold, is picked before any reader moves the focus.
+            hits: bolds,
+            show(at) {
+              const { px, x, key, samples, hit } = at;
+              const { title, rows, series } = atX(chart, t, x, samples, key ?? undefined);
+              at.series = series;
+              const h = bolds(at) ? hit() : null;
+              const on = h?.mark.rows?.holding ? h : undefined;
               show(px, chart.margin().top, [
-                { text: title },
-                ...rows.map(l => ({ text: `${l.label}: ${l.value}`, color: l.color })),
+                { title },
+                ...rows.map(({ mark, row, ...r }) =>
+                  mark ? { ...r, twin: true, bold: mark === on?.mark && row === on.row } : r,
+                ),
               ]);
             },
             hide: conceal,
@@ -193,7 +354,9 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       },
       destroy() {
         if (tipReach.get(chart) === reach) tipReach.delete(chart);
+        if (by && xTexts.get(chart) === by) xTexts.delete(chart);
         following.destroy();
+        settle();
         tip.remove();
       },
     };

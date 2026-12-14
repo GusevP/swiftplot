@@ -18,7 +18,8 @@ import { gradient, toBlob, whenSettled } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
-import { at, decode, entriesOf, middleOf, other, tipOf, wheel } from './helpers.js';
+import type { TooltipSeries } from '../src/features/tooltip.js';
+import { at, decode, entriesOf, middleOf, other, tipBoxOf, tipOf, wheel } from './helpers.js';
 import { ALL_SPECIMENS, CHARTS, answered, answers, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
@@ -56,7 +57,7 @@ const errorsOf = (el: HTMLElement) => {
 };
 
 /** What the chart function draws for these props, at the element's size. */
-function reference(chart: typeof lineChart, props: Record<string, unknown>) {
+function reference(chart: Kind, props: Record<string, unknown>) {
   const div = document.body.appendChild(document.createElement('div'));
   div.style.cssText = 'width:400px;height:300px';
   const c = chart(div, props as never);
@@ -492,7 +493,7 @@ test('toBlob of the element resolves the PNG of the chart it shows, also after a
   const div = document.body.appendChild(document.createElement('div'));
   div.style.cssText = 'width:400px;height:300px';
   made.push(div);
-  const expected = async (chart: typeof lineChart) => {
+  const expected = async (chart: Kind) => {
     const c = chart(div, base as never);
     const all = await png(c);
     c.destroy();
@@ -1174,10 +1175,8 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
     sendUnder(el, 'pointermove', 150, 140);
     const all = [...el.shadowRoot!.querySelectorAll('div')];
     const on = (found?: HTMLElement) => !!found && found.style.display !== 'none';
-    return [
-      on(all.find(d => d.style.borderLeftStyle === 'dashed')),
-      on(all.find(d => d.style.zIndex === '100')),
-    ];
+    const tip = !!tipBoxOf(el.shadowRoot!) && tipOf(el.shadowRoot!)();
+    return [on(all.find(d => d.style.borderLeftStyle === 'dashed')), tip];
   };
   el.spec = line({ crosshair: false });
   expect(shown()).toEqual([false, true]);
@@ -1187,6 +1186,33 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
   expect(drawn(el)).not.toBe(rest);
   el.spec = line();
   expect(shown()).toEqual([true, true]);
+});
+
+test('the spec attribute takes the tooltip options JSON can say and refuses a function as text; the spec property takes functions', () => {
+  define({ line: lineChart, scatter: scatterChart });
+  const el = element();
+  const errors = errorsOf(el);
+  const rowsAt = () => {
+    sendUnder(el, 'pointermove', 150, 140);
+    return [...(tipBoxOf(el.shadowRoot!)?.children ?? [])].map(r => r.textContent);
+  };
+  const dots = (reach: number) =>
+    JSON.stringify({
+      chart: 'scatter',
+      props: { data: rows, x: 'x', y: 'a', animate: false, tooltip: { reach } },
+    });
+  el.setAttribute('spec', dots(0));
+  expect(rowsAt()).toEqual([]);
+  el.setAttribute('spec', dots(1000));
+  expect(rowsAt()).not.toEqual([]);
+  const tooltip = { mode: 'x', title: { prefix: 'x = ' }, reach: 1000, missing: null };
+  el.setAttribute('spec', JSON.stringify(line({ tooltip })));
+  expect(errors).toEqual([]);
+  expect(rowsAt()[0]).toMatch(/^x = [\d.]+$/);
+  el.setAttribute('spec', JSON.stringify(line({ tooltip: { value: 'y => y + " u"' } })));
+  expect(errors).toEqual(['lineChart: tooltip: value takes a function']);
+  el.spec = line({ tooltip: { ...tooltip, value: (y: number) => `${y} u` } });
+  expect(rowsAt().slice(1)).toEqual(expect.arrayContaining([expect.stringMatching(/ u$/)]));
 });
 
 test('the element eases the dim of a focus, as the chart function does', () => {
@@ -1475,4 +1501,23 @@ test('callbacks given in an update that fails and is rolled back are not called,
   expect(cursorOf(el)).toBe('pointer');
   sendUnder(el, 'click', x, y);
   expect(onClick.mock.lastCall![0]).toMatchObject({ row: 1 });
+});
+
+test('the element hands onHover and onClick the rows its tooltip reads by x, also with tooltip: false', () => {
+  define({ line: lineChart });
+  for (const tooltip of [true, false]) {
+    const el = element(false);
+    document.body.prepend(el);
+    const [onHover, onClick] = [vi.fn(), vi.fn()];
+    el.spec = line({ tooltip, onHover, onClick });
+    sendUnder(el, 'pointermove', 200, 140);
+    sendUnder(el, 'click', 200, 140);
+    const read = onHover.mock.lastCall![0].rows;
+    expect(read.map((r: TooltipSeries) => [r.label, r.axis, r.visible])).toEqual([
+      ['a', 'y', true],
+      ['b', 'y', true],
+    ]);
+    expect(onClick.mock.lastCall![1].rows).toEqual(read);
+    el.remove();
+  }
 });

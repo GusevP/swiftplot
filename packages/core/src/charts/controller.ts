@@ -1,6 +1,7 @@
 import { plot } from '../chart.js';
 import { equal } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
+import { xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { focusing, track } from '../features/focusing.js';
 import { linked, relayed, type LinkedOptions } from '../features/linked.js';
@@ -202,8 +203,10 @@ export function create<P extends ControllerProps>(
   let internals: Internals | undefined;
   let overlay: HTMLElement | undefined;
   const laying = layouts(() => props.onLayout && onLayout);
-  const hovering = hovers(() => props.onHover && onHover);
-  const clicking = clicks(() => props.onClick && onClick);
+  // The build in hand, which an update in progress has already swapped in.
+  const byX = () => xText(wired?.text);
+  const hovering = hovers(() => props.onHover && onHover, undefined, byX);
+  const clicking = clicks(() => props.onClick && onClick, undefined, byX);
   const pointing = pointers(() => props.onPointerChange);
   const reached = reaching(() => props.reach ?? undefined);
   // Installed on a chart only while a list is given, as focusing() changes how the legend and the pointer share the

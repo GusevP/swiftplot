@@ -1,5 +1,19 @@
 // @vitest-environment jsdom
-import { area, bar, dots, line, linked, plot, sankey, sharedZero, ticked, time } from 'swiftplot';
+import {
+  area,
+  bar,
+  dots,
+  line,
+  linked,
+  onClick,
+  onHover,
+  plot,
+  sankey,
+  sharedZero,
+  ticked,
+  time,
+  tooltip,
+} from 'swiftplot';
 import * as charts from 'swiftplot/charts';
 import { describe, expect, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
@@ -304,12 +318,29 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes options Intl.NumberFormat accepts': () => ({ yAxis: { format: { style: 'currency' } } }),
   'format as options does not apply to': c =>
     c === 'scatterChart' ? { y: 't', yAxis: { format: {} } } : { xAxis: { format: {} } },
+  'valueFormat as options does not apply to': c =>
+    c === 'scatterChart' ? { y: 't', yAxis: { valueFormat: {} } } : { xAxis: { valueFormat: {} } },
   'rotate takes -90 to 90': () => ({ xAxis: { rotate: 180 } }),
   'utc and timeZone do not go together': () => ({ xAxis: { utc: true, timeZone: 'Europe/Paris' } }),
   'is not a time zone': () => ({ xAxis: { timeZone: 'Mars/Base' } }),
   "grid takes true, false, 'x', 'y' or 'both'": () => ({ grid: 'z' }),
   'strokeWidth takes 0 or more': () => ({ strokeWidth: -1 }),
   'reach takes 0 or more': () => ({ reach: -1 }),
+  'tooltip takes true, false or an object': () => ({ tooltip: 'x' }),
+  "tooltip: mode takes 'x' or 'nearest'": () => ({ tooltip: { mode: 'y' } }),
+  'tooltip: title takes a function or { prefix }': () => ({ tooltip: { title: { prefix: 1 } } }),
+  'tooltip: <name> takes a function': () => ({ tooltip: { value: 'v' } }),
+  'tooltip: interval takes { open, to, close, low, high } as strings': () => ({
+    tooltip: { interval: { to: 1 } },
+  }),
+  'does not apply, as the tooltip reads by x': c =>
+    c === 'barChart' ? { tooltip: { mode: 'x', text: String } } : { tooltip: { mode: 'nearest' } },
+  'does not apply, as the tooltip shows what is nearest': c =>
+    c === 'barChart' ? { tooltip: { mode: 'nearest', title: String } } : { tooltip: { mode: 'x' } },
+  'does not apply to horizontal bars, which show what is nearest': () => ({
+    horizontal: true,
+    tooltip: { mode: 'x' },
+  }),
   'sync does not apply, as there is no x axis': () => ({ sync: 'a' }),
   'sync takes a string, a link from sync() or { key, view }': () => ({ sync: { key: 1 } }),
   'by is an option of sync(), not of the sync prop': () => ({ sync: { key: 'a', by: (k: number) => k } }),
@@ -348,6 +379,8 @@ const marks: Record<string, () => unknown> = {
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onLayout() {} } as never),
   'plot: onHover is a feature: use: [onHover(cb)]': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onHover() {} } as never),
+  "onHover: mode takes 'x' or 'nearest'": () => onHover(() => {}, { mode: 'y' as never }),
+  "onClick: mode takes 'x' or 'nearest'": () => onClick(() => {}, { mode: 'y' as never }),
   'plot: onClick is a feature: use: [onClick(cb)]': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], onClick() {} } as never),
   'line: dash takes dashed()': () => line({ x: [0], y: [0], color: 'red', dash: [4, 4] as never }),
@@ -372,6 +405,10 @@ const marks: Record<string, () => unknown> = {
     } as never),
   'linked: takes a string or a link from sync()': () => linked(1 as never),
   'linked: by is an option of sync(), not of linked()': () => linked('a', { by: (k: number) => k } as never),
+  'tooltip: missing takes a string or null': () =>
+    tooltip({ mode: 'x', title: String, value: String, missing: 0 as never }),
+  'tooltip: after takes a function': () =>
+    tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
   'linked: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,

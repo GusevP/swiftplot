@@ -295,9 +295,8 @@ describe('what a literal port must be told', () => {
     expect(domain).toContain('With any value below zero leave `domain` out');
     expect(row('recharts', 'barChart', '<Tooltip />').ours).toEqual(['tooltip']);
     expect(row('recharts', 'barChart', '<Tooltip />').note).toMatch(/^On by default\. /);
-    const gaps = page('recharts').gaps.join('\n');
-    expect(gaps).toContain('lists every bar of the category');
-    expect(gaps).toContain('(`reversed`)');
+    expect(row('recharts', 'barChart', '<Tooltip />').note).toContain('lists every bar of the category');
+    expect(page('recharts').gaps.join('\n')).toContain('(`reversed`)');
   });
 
   test("Chart.js: rotation flips its sign, a unit outside swiftplot's is left out, a nested key is a function", () => {

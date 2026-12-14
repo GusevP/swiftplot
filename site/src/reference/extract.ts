@@ -75,6 +75,17 @@ export function extract(source: string): Record<ChartName, Entry[]> {
     if (ts.isUnionTypeNode(node)) return [...new Set(node.types.flatMap(t => render(t, shape, params)))];
     if (node.kind === ts.SyntaxKind.NeverKeyword) return [];
     if (ts.isParenthesizedTypeNode(node)) return render(node.type, shape, params);
+    if (ts.isIntersectionTypeNode(node)) {
+      // `{ key?: never }` only forbids keys, so the reference leaves it out.
+      const kept = node.types.filter(
+        t =>
+          !ts.isTypeLiteralNode(t) ||
+          !t.members.every(
+            m => ts.isPropertySignature(m) && m.questionToken && m.type?.kind === ts.SyntaxKind.NeverKeyword,
+          ),
+      );
+      if (kept.length === 1) return render(kept[0]!, shape, params);
+    }
     if (ts.isArrayTypeNode(node)) return [`${wrap(render(node.elementType, shape, params))}[]`];
     if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword)
       return render(node.type, shape, params).map(t => `readonly ${t}`);
@@ -117,14 +128,24 @@ export function extract(source: string): Record<ChartName, Entry[]> {
     return [node.getText()];
   };
 
-  /** The types a conditional chooses from by the shape of the data, but for those that check no fields. */
-  const branches = (node: ts.TypeNode): ts.TypeAliasDeclaration[] => {
-    if (ts.isConditionalTypeNode(node)) return [node.trueType, node.falseType].flatMap(branches);
+  /**
+   * The types a conditional chooses from by the shape of the data, but for those that check no fields, each with the
+   * keys an Omit around it leaves out.
+   */
+  const branches = (node: ts.TypeNode, left: string[] = []): [ts.TypeAliasDeclaration, string[]][] => {
+    if (ts.isConditionalTypeNode(node)) return [node.trueType, node.falseType].flatMap(n => branches(n));
+    if (isOmit(node)) {
+      const [from, keys] = node.typeArguments!;
+      return branches(
+        from!,
+        render(keys!, undefined, new Map()).map(k => k.slice(1, -1)),
+      );
+    }
     const decl = local(node) ?? fail(`cannot walk ${node.getText()}`);
     if (decl.name.text.startsWith('Loose')) return [];
     if (!Object.values(shapes).some(s => decl.name.text.endsWith(s)))
       fail(`${decl.name.text} is of no known shape`);
-    return [decl];
+    return [[decl, left]];
   };
 
   const extractChart = (chart: string): Entry[] => {
@@ -190,8 +211,10 @@ export function extract(source: string): Record<ChartName, Entry[]> {
         const found = branches(node);
         return Object.entries(shapes).forEach(([s, suffix]) =>
           found
-            .filter(d => d.name.text.endsWith(suffix))
-            .forEach(d => walk(d.type, s as Shape, prefix, omitted)),
+            .filter(([d]) => d.name.text.endsWith(suffix))
+            .forEach(([d, left]) =>
+              walk(d.type, s as Shape, prefix, new Set([...omitted, ...left.map(k => prefix + k)])),
+            ),
         );
       }
       if (ts.isTypeLiteralNode(node))

@@ -351,7 +351,9 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         const found = rows(axis, onY);
         const x = matched(heard as SyncMessage & { key: SyncKey }, found);
         if (x === undefined) return null;
-        return mode === 'nearest' ? rowAt(x, found) : (chart.pointer({ x: chart.real('x', x) })?.x ?? null);
+        if (mode === 'nearest') return rowAt(x, found);
+        const px = chart.pointer({ x: chart.real('x', x) })?.x;
+        return px === undefined ? null : { px, x };
       },
       shown: null,
     };

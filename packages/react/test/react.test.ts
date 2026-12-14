@@ -87,6 +87,8 @@ import {
   runOf,
   texts,
   themeIn,
+  tipBoxesOf,
+  tipLines,
   tipOf,
   twoFrames,
   varied,
@@ -660,10 +662,6 @@ test.each(DOORS)(
 test.each(DOORS)(
   'a %s rerendered with new data and a new inline tooltip writes the new text on the same chart',
   (_, Plot) => {
-    const tipRows = (el: HTMLElement) =>
-      [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
-        c => c.textContent,
-      );
     const view = (p: string, last: number) =>
       h(Plot, {
         width: 100,
@@ -682,12 +680,12 @@ test.each(DOORS)(
     const r = mount(view('p', 4));
     const canvas = canvasOf(r.el);
     hover(r.el, 99, 50);
-    expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
+    expect(tipLines(r.el)).toEqual(['p1', 'a: p4']);
     r.rerender(view('q', 5));
     expect(canvasOf(r.el)).toBe(canvas);
-    expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
+    expect(tipLines(r.el)).toEqual(['q1', 'a: q5']);
     hover(r.el, 50, 50);
-    expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
+    expect(tipLines(r.el)).toEqual(['q0.5', 'a: q3']);
   },
 );
 
@@ -2638,7 +2636,7 @@ const plotLined = {
 const plotParts = (el: HTMLElement) => {
   const divs = [...el.querySelectorAll('div')];
   return [
-    divs.filter(d => d.style.zIndex === '100').length,
+    tipBoxesOf(el).length,
     divs.filter(d => d.style.borderLeftStyle === 'dashed').length,
     el.querySelectorAll('[role=group]').length,
     red(pixel(el, 50, 50)),
@@ -2671,4 +2669,64 @@ test('a Plot rerendered with defaults: false drops them, and takes them again wi
   expect(plotParts(r.el)).toEqual([0, 0, 0, true]);
   r.rerender(h(Plot, { ...plotLined, animate: false }));
   expect(plotParts(r.el)).toEqual([1, 1, 1, true]);
+});
+
+test("a LineChart's onHover and onClick get the rows its tooltip reads by x, and an app setting state from them renders once a move", () => {
+  let renders = 0;
+  const onClick = vi.fn();
+  function App() {
+    const [rowsAt, setRows] = useState<Hover['rows']>();
+    renders++;
+    return h(LineChart<Row[]>, {
+      ...look,
+      data: rows(x => x / 10),
+      x: 'x',
+      y: 'a',
+      width: 100,
+      height: 100,
+      id: String(rowsAt?.[0]?.y),
+      onHover: v => setRows(v?.rows),
+      onClick,
+    });
+  }
+  const r = mount(h(App));
+  const settled = renders;
+  point(r.el, 30, 50);
+  expect(renders - settled).toBe(1);
+  point(r.el, 60, 50);
+  expect(renders - settled).toBe(2);
+  act(() => click(r.el, 60, 50));
+  expect(onClick.mock.lastCall![1].rows).toEqual([
+    { label: 'a', y: expect.closeTo(0.6), axis: 'y', visible: true },
+  ]);
+});
+
+test('LineChart and ScatterChart take the tooltip as an object with functions: a prefix, value and after by x, a text of a title and rows nearest', () => {
+  const data = [
+    { x: 0, a: 1 },
+    { x: 1, a: 2 },
+  ];
+  const box = {
+    data,
+    x: 'x',
+    y: 'a',
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    animate: false,
+    legend: false,
+  } as const;
+  const after = () => [{ label: 'sum', value: 's' }];
+  const lined = mount(
+    h(LineChart<typeof data>, {
+      ...box,
+      tooltip: { title: { prefix: 'N: ' }, value: v => `${v} u`, snap: Math.round, after },
+    }),
+  );
+  hover(lined.el, 99, 50);
+  expect(tipLines(lined.el)).toEqual(['N: 1', 'a: 2 u', 'sum: s']);
+  const text = () => ({ title: 'T', rows: [{ label: 'L', value: 'V' }] });
+  const dotted = mount(h(ScatterChart<typeof data>, { ...box, tooltip: { text, reach: Infinity } }));
+  hover(dotted.el, 50, 50);
+  expect(tipLines(dotted.el)).toEqual(['T', 'L: V']);
 });

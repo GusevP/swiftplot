@@ -93,7 +93,7 @@ const oneMark = {
   dataVersion: null,
   colors: null,
   theme: null,
-  tooltip: bool,
+  tooltip: flag,
   a11y: bool,
   table: bool,
   legend: flag,

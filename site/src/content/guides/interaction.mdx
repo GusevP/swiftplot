@@ -101,17 +101,111 @@ it shows at `dim: false` too. On a `comboChart` a line within 30 px of the point
 barChart(el, { data: rows, x: 'site', y: 'response', hoverColor: '#d97706' });
 ```
 
+A tooltip that reads by x, in mode `'x'`, has a title in bold and then a row per series: its label on the left, after a small swatch of its
+colour, and its value on the right in figures of one width, so the values line up. Three readers take the same text:
+the box; the live region the keyboard moves ([Accessibility](/guides/accessibility)), which reads the title and then
+`label: value`, a line each; and the View data table, which keeps the values of the data in columns of their own. Each
+string goes in as text, so markup in it shows as typed. A tooltip in mode `'nearest'` writes one line, or a title and rows
+of your own, as below.
+
 `tooltip()` comes in two modes:
 
 - `{ mode: 'nearest', text }` shows what is nearest the pointer, within `reach` (20 px by default), or a dot the pointer is inside.
   `text(label, x, y, row)` gets the label of the mark hit, its x and y, and its row, so you can read more values from
-  your own columns.
-- `{ mode: 'x', title, value }` shows a row for each labelled line and area at the pointer's x.
+  your own columns. It returns one line as a string, or a title and rows; the mark's swatch stands beside the title, or
+  beside the first row where there is none. A table that gives the shape no columns of its own, as in `plot()` and
+  `mount()`, writes the text in its one column, a line each.
+- `{ mode: 'x', title, value }` shows a row for each labelled line, area and bar at the pointer's x.
   `title(x)` writes the first line, and `value(y, axis, label)` each series' value, told whether it is on `y` or `y2` and the series' label.
+  A `value` that returns `null` leaves its row out of the box and the live region; the table, and the keys' "passed
+  over", still write the value. On a band axis `title(x, category)` gets the index of the category the pointer is in, and the category.
+  `missing` is the value of a series with none at that x, `'–'` by default, and `missing: null` leaves its row out; a
+  bar with no value there has no row at all. `after(x, series)` returns rows to put under the series', with no
+  swatch, such as a total: `series` lists each series the tooltip reads at x as `{ label, y, axis, visible }`, `y` being
+  `null` for a gap and `visible` false for a row left out. A series hidden through the legend is not in it.
 
-Each row is written in the theme's `text` colour after a small swatch of its series' colour, so a pale series stays
-readable on the tooltip's box; the title line of the x mode has none. The swatch is outlined in the theme's `border`,
-keeps its colour in forced-colours mode and is hidden from screen readers, which read the row's text.
+```js
+import { tooltip } from 'swiftplot';
+
+const nearest = tooltip({
+  mode: 'nearest',
+  text: (label, x, y) => ({
+    title: label,
+    rows: [
+      { label: 'Price', value: `$${x}` },
+      { label: 'Rating', value: String(y) },
+    ],
+  }),
+});
+const byX = tooltip({
+  mode: 'x',
+  title: x => `Day ${x}`,
+  value: v => v.toFixed(0),
+  missing: 'no reading',
+  after: (x, series) => [{ label: 'Total', value: String(series.reduce((sum, s) => sum + (s.y ?? 0), 0)) }],
+});
+```
+
+In a tooltip that reads by x, the row of the bar the pointer is inside is bold: on `barChart`,
+the bars of `comboChart` and `plot()`, never on a line. The box keeps its size as the pointer crosses the bars.
+
+[A text of a title and rows](/examples/scatter-rows) and [Rows left out and a total](/examples/line-rows) are both
+modes on a chart from data.
+
+### On the charts from data
+
+The charts from data take `tooltip` as `true`, `false` or the options above, which lay over the chart's own text: a
+function given replaces the chart's, and what is not given stays. Which mode a chart reads in is fixed by its kind, and
+the options of the other mode throw, at build and in `update()`:
+
+| Chart                                  | Reads                  | Also takes                                  | Throws on                                                                  |
+| -------------------------------------- | ---------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
+| `lineChart`, `areaChart`, `comboChart` | by x                   |                                             | `mode: 'nearest'`, `text`                                                  |
+| `barChart`, upright                    | by x, the whole column | `mode: 'nearest'`, or a `text` with no mode | `text` with `mode: 'x'`; `title`, `value`, `snap` and `after` when nearest |
+| `barChart` with `horizontal`           | what is nearest        |                                             | `mode: 'x'`, `title`, `value`, `snap`, `after`                             |
+| every other chart                      | what is nearest        |                                             | the same                                                                   |
+
+`title` also takes `{ prefix: 'N: ' }`, written before the x the chart writes. A `snap` given is also the row `sync`
+sends. `reach` is the box's alone: the focus, `onHover`, `onClick` and `sync` keep the chart's. A chart with error
+bars takes `interval: { open, to, close, low, high }`, the words round an error bar's ends in the box and the live
+region (`' ('`, `' – '`, `')'` by default) and the headers of the table's two columns of ends (`'low'`, `'high'`). A
+spec in JSON, the element's `spec` attribute among them, takes what is not a function: `mode`, `reach`, `missing`,
+`title: { prefix }` and `interval`.
+
+```js
+lineChart(el, { data: rows, tooltip: { title: { prefix: 'Week ' }, missing: null } });
+barChart(el, { data: rows, tooltip: { mode: 'nearest' } });
+```
+
+An upright `barChart` reads a bar over its whole column: anywhere in a category the tooltip shows the category and a
+row per series, the bar the pointer is inside in bold. That bar is lit, else the whole column; the keys step by
+category, the table has a column per series and a row per category, a click anywhere in the column pins the box, and
+`sync` sends and shows the column. `tooltip: { mode: 'nearest' }` gives back the tooltip of 0.15, the one bar within
+`reach`, beside it. Bars with `horizontal` show what is nearest. [Grouped and stacked bars](/examples/bar-grouped) has
+a switch between the two.
+
+A `lineChart` with `errorBars` snaps to its rows and writes a row's ends after its value, `7 (5 – 8)`; between rows
+there are no ends to write. `tooltip: { snap: x => x }` reads between the rows again, the value alone there. A row
+of a line or an upright bar with both ends the axis can draw and no value reads `mean: – (5 – 8)`, `missing` before
+the ends, the ends alone with `missing: null`, and the keys stop on it. The table gives each series with error bars a
+low and a high column, on a line, bar or scatter chart. In the nearest mode `missing` is the value of a radar's spoke
+or an error bar's row with nothing there, and `null` writes an empty value.
+
+An axis' `valueFormat` writes its values in the tooltip, the live region and the table, apart from the ticks and bar
+value labels, which keep `format`. Given
+`yAxis: { format: { maximumFractionDigits: 1 }, valueFormat: { maximumFractionDigits: 3 } }`, a tick reads 0.2 and the
+tooltip 0.873. The tooltip's own `title` and `value` win over it. Left out, `format` writes both, but for three
+values that keep their own text: the title of a line, area or combo chart's tooltip takes `xAxis.valueFormat` and
+not `xAxis.format`; a candlestick's x is written as its date or number, not by `xAxis.format`; and a cumulative
+histogram's share stays a percent with `yAxis.format` alone. `valueFormat` writes each of them.
+
+### The box
+
+The box is written in the theme's `text` colour, so a pale series stays readable on it. The swatch is outlined in the
+theme's `border`, keeps its colour in forced-colours mode and is hidden from screen readers, which read the row's text.
+Where the chart's dim eases, as on the charts from data and in `plot()` with `animate()`, the box fades in over the
+dim's 150 ms, and out over the same after waiting 50 ms, as the dim does. With `animate: false`, a duration of 0, a
+`plot()` with no `animate()` or the reduced motion setting it shows and hides at once.
 
 The candlesticks below are a `candlestickChart`, which comes with a tooltip in the nearest mode: it writes the date of the
 candle and its four prices. A pointer anywhere on a candle hits it, and a nearest tooltip in `plot()` gets its row, to
@@ -152,7 +246,7 @@ const chart = mount(el, { x, y, marks, ...texts(days) });
 chart.update({ marks: newMarks, ...texts(newDays) }); // the same mode: the chart stays, the text follows
 ```
 
-`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and stands in place of the prop's. The easy charts' `tooltip` is the `true` or `false` that turns theirs on; this one is a tip or `false`.
+`use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and stands in place of the prop's. The charts from data lay their `tooltip` over a text of their own; this one is the whole tip, or `false`.
 [React and Vue](/guides/react-and-vue#plot) has the same as props of `<Plot>`.
 
 ## Numbers in a locale
@@ -265,7 +359,7 @@ back, and also takes the 20 px from dots and lines. [How far the pointer reaches
 A tooltip that reads by x, `tooltip({ mode: 'x' })`, lists a row for each bar series too: the bar whose category, or
 histogram bin, holds the pointer's x, and none where no bar does, never a neighbour's. `hoverFocus()` in that mode
 lights that bar over its whole column, in its `hoverColor`, unless a line within 30 px, or `reach`, is lit first. That
-is `plot()`, `mount()` and `comboChart`; `barChart` reads in the nearest mode, by `reach`.
+is `plot()`, `mount()`, `comboChart` and an upright `barChart`, which reads its whole column.
 
 `pointer: { x, y }` makes `hover()` and each of its three parts show what they do as if the user's pointer were there, and
 `onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
@@ -328,6 +422,10 @@ corner.
   is inside. A line answers by default on `lineChart` and `comboChart` (`hit: false` turns it off) and on `line()` given
   `hit: nearestOnLine`, and within 20 px it answers ahead of a bar or another filled shape the pointer is inside; an
   area answers no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
+- `onHover(cb, { mode: 'x' })` and `onClick(cb, { mode: 'x' })` add `rows`, the list `after()` is given, read at the x
+  a tooltip by x reads: to the hover, and to a click's second argument beside x and y. Left out, nothing more is
+  read. The charts from data, `mount()`, `<Plot>`, the element, React and Vue have no place for the option and add
+  `rows` wherever their tooltip reads by x, also with `tooltip: false`.
 
 On `plot()` both are features in `use`, read once, and the first `onLayout` runs inside `plot()`, before you
 have the chart. Make your nodes first and put them in `chart.overlay` once it is there:

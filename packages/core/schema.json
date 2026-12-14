@@ -365,6 +365,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -373,7 +460,7 @@
                   "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -395,7 +482,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -405,7 +492,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -563,6 +650,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -571,7 +745,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -593,7 +767,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -603,7 +777,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -704,10 +878,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -882,6 +1052,77 @@
                 }
               },
               "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "tooltip": {
+          "description": "The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "const": "x"
+                },
+                "title": {
+                  "description": "The first line, for the x read: a function, given on a band axis the index of the column and its category, or `{ prefix }`, written before the title the chart writes.",
+                  "type": "object",
+                  "properties": {
+                    "prefix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["prefix"],
+                  "additionalProperties": false
+                },
+                "interval": {
+                  "description": "The words round an error bar's ends in the box and the live region, `open`, `to` and `close`, and the headers of the table's two columns of ends, `low` and `high`; one left out keeps its default. Anything but an object of these strings throws.",
+                  "type": "object",
+                  "properties": {
+                    "open": {
+                      "description": "Between a value and the low end.",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "Between the two ends.",
+                      "type": "string"
+                    },
+                    "close": {
+                      "description": "After the high end.",
+                      "type": "string"
+                    },
+                    "low": {
+                      "description": "The table's header of the low ends.",
+                      "type": "string"
+                    },
+                    "high": {
+                      "description": "The table's header of the high ends.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "additionalProperties": false
             }
           ]
@@ -1389,6 +1630,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -1397,7 +1725,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -1419,7 +1747,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -1429,7 +1757,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -1548,7 +1876,7 @@
               "type": "string"
             },
             "errorBars": {
-              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without.",
+              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
               "type": "object",
               "properties": {
                 "low": {
@@ -1704,6 +2032,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -1712,7 +2127,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -1734,7 +2149,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -1744,7 +2159,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -1863,7 +2278,7 @@
               "type": "string"
             },
             "errorBars": {
-              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without.",
+              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
               "type": "object",
               "properties": {
                 "low": {
@@ -2068,6 +2483,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -2076,7 +2578,7 @@
                   "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -2098,7 +2600,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -2108,7 +2610,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -2266,6 +2768,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -2274,7 +2863,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -2296,7 +2885,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -2306,7 +2895,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -2403,10 +2992,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -2581,6 +3166,50 @@
                 }
               },
               "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "tooltip": {
+          "description": "The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "const": "x"
+                },
+                "title": {
+                  "description": "The first line, for the x read: a function, given on a band axis the index of the column and its category, or `{ prefix }`, written before the title the chart writes.",
+                  "type": "object",
+                  "properties": {
+                    "prefix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["prefix"],
+                  "additionalProperties": false
+                }
+              },
               "additionalProperties": false
             }
           ]
@@ -2990,6 +3619,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -2998,7 +3714,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -3020,7 +3736,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -3030,7 +3746,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -3277,6 +3993,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -3285,7 +4088,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -3307,7 +4110,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -3317,7 +4120,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -3613,6 +4416,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -3621,7 +4511,7 @@
                   "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -3643,7 +4533,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -3653,7 +4543,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -3811,6 +4701,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -3819,7 +4796,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -3841,7 +4818,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -3851,7 +4828,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -3952,10 +4929,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -4130,6 +5103,129 @@
                 }
               },
               "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "tooltip": {
+          "description": "The hover tooltip, a title and a row per series for the column at the pointer, the bar the pointer is inside in bold, or its options; `mode: 'nearest'`, or a `text` given without a mode, shows the bar nearest the pointer instead. With `horizontal` only what is nearest: `mode: 'x'`, `title`, `value`, `snap` and `after` throw there.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "const": "x"
+                },
+                "title": {
+                  "description": "The first line, for the x read: a function, given on a band axis the index of the column and its category, or `{ prefix }`, written before the title the chart writes.",
+                  "type": "object",
+                  "properties": {
+                    "prefix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["prefix"],
+                  "additionalProperties": false
+                },
+                "interval": {
+                  "description": "The words round an error bar's ends in the box and the live region, `open`, `to` and `close`, and the headers of the table's two columns of ends, `low` and `high`; one left out keeps its default. Anything but an object of these strings throws.",
+                  "type": "object",
+                  "properties": {
+                    "open": {
+                      "description": "Between a value and the low end.",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "Between the two ends.",
+                      "type": "string"
+                    },
+                    "close": {
+                      "description": "After the high end.",
+                      "type": "string"
+                    },
+                    "low": {
+                      "description": "The table's header of the low ends.",
+                      "type": "string"
+                    },
+                    "high": {
+                      "description": "The table's header of the high ends.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                },
+                "interval": {
+                  "description": "The words round an error bar's ends in the box and the live region, `open`, `to` and `close`, and the headers of the table's two columns of ends, `low` and `high`; one left out keeps its default. Anything but an object of these strings throws.",
+                  "type": "object",
+                  "properties": {
+                    "open": {
+                      "description": "Between a value and the low end.",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "Between the two ends.",
+                      "type": "string"
+                    },
+                    "close": {
+                      "description": "After the high end.",
+                      "type": "string"
+                    },
+                    "low": {
+                      "description": "The table's header of the low ends.",
+                      "type": "string"
+                    },
+                    "high": {
+                      "description": "The table's header of the high ends.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
               "additionalProperties": false
             }
           ]
@@ -4592,6 +5688,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -4600,7 +5783,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -4622,7 +5805,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -4632,7 +5815,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -4762,7 +5945,7 @@
               ]
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -4922,6 +6105,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -4930,7 +6200,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -4952,7 +6222,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -4962,7 +6232,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -5092,7 +6362,7 @@
               ]
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -5169,25 +6439,6 @@
     "scatter": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
-            },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
-        },
         "grid": {
           "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
           "anyOf": [
@@ -5336,6 +6587,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -5344,7 +6682,7 @@
                   "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -5366,7 +6704,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -5376,7 +6714,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -5534,6 +6872,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -5542,7 +6967,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -5564,7 +6989,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -5574,7 +6999,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -5680,10 +7105,6 @@
             }
           ]
         },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
-        },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
@@ -5754,6 +7175,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -6057,6 +7497,66 @@
             }
           ]
         },
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                },
+                "interval": {
+                  "description": "The words round an error bar's ends in the box and the live region, `open`, `to` and `close`, and the headers of the table's two columns of ends, `low` and `high`; one left out keeps its default. Anything but an object of these strings throws.",
+                  "type": "object",
+                  "properties": {
+                    "open": {
+                      "description": "Between a value and the low end.",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "Between the two ends.",
+                      "type": "string"
+                    },
+                    "close": {
+                      "description": "After the high end.",
+                      "type": "string"
+                    },
+                    "low": {
+                      "description": "The table's header of the low ends.",
+                      "type": "string"
+                    },
+                    "high": {
+                      "description": "The table's header of the high ends.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "shape": {
           "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
           "enum": ["circle", "square", "triangle", "star", "dot", "tick"]
@@ -6103,14 +7603,6 @@
                 "type": "object"
               }
             },
-            "x": {
-              "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
-              "type": "string"
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
-            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -6232,6 +7724,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -6240,7 +7819,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -6262,7 +7841,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -6272,7 +7851,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -6293,6 +7872,10 @@
                 }
               },
               "additionalProperties": false
+            },
+            "x": {
+              "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
+              "type": "string"
             },
             "y2": {
               "description": "The field or fields of numbers drawn against a right-hand axis, one more series each, by name or accessor, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`.",
@@ -6338,6 +7921,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
               "anyOf": [
@@ -6371,7 +7958,7 @@
               ]
             },
             "errorBars": {
-              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip, the keys and the table write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format; lying, each dot has a table row of its own.",
+              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip and the keys write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format, and the table gives them low and high columns of their own; lying, each dot has a table row of its own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -6409,14 +7996,6 @@
               "additionalProperties": {
                 "type": "array"
               }
-            },
-            "x": {
-              "description": "The x column, by name; guessed when left out.",
-              "type": "string"
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
@@ -6539,6 +8118,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -6547,7 +8213,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -6569,7 +8235,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -6579,7 +8245,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -6600,6 +8266,10 @@
                 }
               },
               "additionalProperties": false
+            },
+            "x": {
+              "description": "The x column, by name; guessed when left out.",
+              "type": "string"
             },
             "y2": {
               "description": "The column or columns of numbers drawn against a right-hand axis, one more series each, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`.",
@@ -6645,6 +8315,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
               "anyOf": [
@@ -6678,7 +8352,7 @@
               ]
             },
             "errorBars": {
-              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip, the keys and the table write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format; lying, each dot has a table row of its own.",
+              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip and the keys write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format, and the table gives them low and high columns of their own; lying, each dot has a table row of its own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -6747,24 +8421,38 @@
     "pie": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
@@ -6813,10 +8501,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -6888,6 +8572,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -7052,24 +8755,38 @@
     "funnel": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
@@ -7118,10 +8835,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -7193,6 +8906,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -7336,24 +9068,38 @@
     "radialBar": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
@@ -7402,10 +9148,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -7477,6 +9219,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -7597,24 +9358,38 @@
     "radar": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
@@ -7663,10 +9438,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -7738,6 +9509,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -7967,24 +9757,38 @@
     "heatmap": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -8015,10 +9819,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -8090,6 +9890,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -8414,6 +10233,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -8422,7 +10328,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -8444,7 +10350,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -8454,7 +10360,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -8504,24 +10410,38 @@
             }
           ]
         },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -8552,10 +10472,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -8628,6 +10544,25 @@
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
         },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
           "type": "string"
@@ -8699,7 +10634,7 @@
                   "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -8721,7 +10656,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -8731,7 +10666,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -8785,6 +10720,93 @@
                 },
                 "format": {
                   "description": "On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -8959,24 +10981,38 @@
     "boxPlot": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -9007,10 +11043,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -9082,6 +11114,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -9348,6 +11399,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -9356,7 +11494,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -9378,7 +11516,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -9388,7 +11526,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -9640,6 +11778,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -9648,7 +11873,7 @@
                   "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -9670,7 +11895,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -9680,7 +11905,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -9838,6 +12063,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -9846,7 +12158,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -9868,7 +12180,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -9878,7 +12190,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -9932,24 +12244,38 @@
           "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data as without it. An x of text throws.",
           "type": "boolean"
         },
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "theme": {
           "description": "'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>` (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light. Except with a Theme object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` on the element replace those colours. A change to those two elements' attributes is followed, and re-reads CSS variables, whatever the theme.",
@@ -9980,10 +12306,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -10055,6 +12377,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -10345,6 +12686,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -10353,7 +12781,7 @@
                   "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -10375,7 +12803,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -10385,7 +12813,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -10543,6 +12971,93 @@
                   },
                   "additionalProperties": false
                 },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "fit": {
                   "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
                   "enum": ["shown", "all", "window"]
@@ -10551,7 +13066,7 @@
                   "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
                   "anyOf": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "array",
@@ -10573,7 +13088,7 @@
                           "type": "number"
                         },
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         }
                       ],
                       "minItems": 2,
@@ -10583,7 +13098,7 @@
                       "type": "array",
                       "prefixItems": [
                         {
-                          "enum": ["nice", "data"]
+                          "enum": ["data", "nice"]
                         },
                         {
                           "type": "number"
@@ -10762,6 +13277,93 @@
               },
               "additionalProperties": false
             },
+            "valueFormat": {
+              "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+              "type": "object",
+              "properties": {
+                "localeMatcher": {
+                  "enum": ["lookup", "best fit"]
+                },
+                "style": {
+                  "enum": ["decimal", "percent", "currency", "unit"]
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "currencyDisplay": {
+                  "enum": ["symbol", "code", "name", "narrowSymbol"]
+                },
+                "useGrouping": {
+                  "anyOf": [
+                    {
+                      "enum": ["min2", "auto", "always", "true", "false"]
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "minimumIntegerDigits": {
+                  "type": "number"
+                },
+                "minimumFractionDigits": {
+                  "type": "number"
+                },
+                "maximumFractionDigits": {
+                  "type": "number"
+                },
+                "minimumSignificantDigits": {
+                  "type": "number"
+                },
+                "maximumSignificantDigits": {
+                  "type": "number"
+                },
+                "numberingSystem": {
+                  "type": "string"
+                },
+                "compactDisplay": {
+                  "enum": ["short", "long"]
+                },
+                "notation": {
+                  "enum": ["standard", "scientific", "engineering", "compact"]
+                },
+                "signDisplay": {
+                  "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "unitDisplay": {
+                  "enum": ["short", "long", "narrow"]
+                },
+                "currencySign": {
+                  "enum": ["standard", "accounting"]
+                },
+                "roundingPriority": {
+                  "enum": ["auto", "morePrecision", "lessPrecision"]
+                },
+                "roundingIncrement": {
+                  "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                },
+                "roundingMode": {
+                  "enum": [
+                    "ceil",
+                    "floor",
+                    "expand",
+                    "trunc",
+                    "halfCeil",
+                    "halfFloor",
+                    "halfExpand",
+                    "halfTrunc",
+                    "halfEven"
+                  ]
+                },
+                "trailingZeroDisplay": {
+                  "enum": ["auto", "stripIfInteger"]
+                }
+              },
+              "additionalProperties": false
+            },
             "fit": {
               "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
               "enum": ["shown", "all", "window"]
@@ -10770,7 +13372,7 @@
               "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
               "anyOf": [
                 {
-                  "enum": ["nice", "data"]
+                  "enum": ["data", "nice"]
                 },
                 {
                   "type": "array",
@@ -10792,7 +13394,7 @@
                       "type": "number"
                     },
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     }
                   ],
                   "minItems": 2,
@@ -10802,7 +13404,7 @@
                   "type": "array",
                   "prefixItems": [
                     {
-                      "enum": ["nice", "data"]
+                      "enum": ["data", "nice"]
                     },
                     {
                       "type": "number"
@@ -11083,10 +13685,6 @@
             }
           ]
         },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
-        },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
           "type": "boolean"
@@ -11260,6 +13858,50 @@
                 }
               },
               "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "tooltip": {
+          "description": "The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "const": "x"
+                },
+                "title": {
+                  "description": "The first line, for the x read: a function, given on a band axis the index of the column and its category, or `{ prefix }`, written before the title the chart writes.",
+                  "type": "object",
+                  "properties": {
+                    "prefix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["prefix"],
+                  "additionalProperties": false
+                }
+              },
               "additionalProperties": false
             }
           ]
@@ -11762,24 +14404,38 @@
     "sankey": {
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "colors": {
           "description": "The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot.",
@@ -11828,10 +14484,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -11903,6 +14555,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -12047,24 +14718,38 @@
       },
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "colors": {
           "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
@@ -12113,10 +14798,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -12188,6 +14869,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",
@@ -12277,24 +14977,38 @@
       },
       "type": "object",
       "properties": {
-        "margin": {
-          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
-          "type": "object",
-          "properties": {
-            "top": {
-              "type": "number"
+        "tooltip": {
+          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
+          "anyOf": [
+            {
+              "type": "boolean"
             },
-            "right": {
-              "type": "number"
-            },
-            "bottom": {
-              "type": "number"
-            },
-            "left": {
-              "type": "number"
+            {
+              "type": "object",
+              "properties": {
+                "reach": {
+                  "description": "How far from the pointer, in CSS pixels, a mark answers the tooltip box, as `reach` takes it; the focus, `onHover`, `onClick` and `sync` keep the chart's `reach`. Anything but a number from 0 up throws.",
+                  "type": "number"
+                },
+                "missing": {
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "mode": {
+                  "description": "Shows what is nearest the pointer, as the chart does without it.",
+                  "const": "nearest"
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "colors": {
           "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
@@ -12343,10 +15057,6 @@
               "additionalProperties": false
             }
           ]
-        },
-        "tooltip": {
-          "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most.",
-          "type": "boolean"
         },
         "a11y": {
           "description": "Keyboard and screen-reader access: Tab focuses the plot, arrow keys step through the points, and a live region reads the tooltip's text.",
@@ -12418,6 +15128,25 @@
         "height": {
           "description": "Height in CSS pixels; the chart follows its container when it is left out.",
           "type": "number"
+        },
+        "margin": {
+          "description": "CSS pixels around the plot area; a side left out is sized from the labels.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         },
         "description": {
           "description": "What assistive technology reads for the chart; by default the axis labels and the series names.",

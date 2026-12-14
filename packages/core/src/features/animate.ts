@@ -1,13 +1,10 @@
 import { context } from '../blank.js';
 import type { Feature, Painter } from '../types.js';
 import { kinded } from './kinds.js';
-import { repaints, replays, settles } from './unprinted.js';
+import { EASE, eases, repaints, replays, settles, WAIT } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
 const REPAINT_BUDGET = 6;
-// The dim of a focus eases over this many ms; when focus is lost it waits first, so crossing a gap does not flicker.
-const EASE = 150;
-const WAIT = 50;
 const out = (t: number) => 1 - (1 - t) ** 3;
 
 export type AnimateOptions = {
@@ -39,6 +36,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     // jsdom with a canvas mock gives a context and neither of the others; happy-dom's OffscreenCanvas gives none.
     if (!ctx || !win.matchMedia || typeof OffscreenCanvas === 'undefined') return { destroy() {} };
     const motion = win.matchMedia('(prefers-reduced-motion: reduce)');
+    eases.set(chart, motion);
     const from = new OffscreenCanvas(0, 0);
     const to = new OffscreenCanvas(0, 0);
     let frame = 0;
@@ -248,6 +246,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
 
     return {
       destroy() {
+        if (eases.get(chart) === motion) eases.delete(chart);
         cancel();
         stop();
         chart.doc.removeEventListener('visibilitychange', hide);

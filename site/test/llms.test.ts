@@ -167,6 +167,17 @@ test('llms-full.txt has the props of 0.11: tooltip on <Plot> and mount(), tickWi
   expect(full).toContain('A text y is a list and reads from the top');
 });
 
+test('llms-full.txt has the tooltip of 0.16: valueFormat, a title and rows, after and missing, and the bar column', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
+  const row = (name: string) => props.split('\n').find(line => line.startsWith(`| \`${name}\` |`))!;
+  for (const axis of ['xAxis', 'yAxis']) expect(row(axis)).toContain('valueFormat');
+  const tooltip = row('tooltip');
+  for (const text of ['{ title?, rows: { label, value }[] }', 'after(x, series)', 'upright bar', '`missing`'])
+    expect(tooltip).toContain(text);
+  expect(full).not.toContain("swiftplot's names the bar nearest the pointer");
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(

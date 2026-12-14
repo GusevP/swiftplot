@@ -87,6 +87,8 @@ import {
   runOf,
   texts,
   themeIn,
+  tipBoxesOf,
+  tipLines,
   tipOf,
   twoFrames,
   varied,
@@ -891,10 +893,6 @@ test.each(DOORS)(
 test.each(DOORS)(
   'a %s given new data and a new inline tooltip writes the new text on the same chart',
   async (_, Plot) => {
-    const tipRows = (el: HTMLElement) =>
-      [...[...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!.children].map(
-        c => c.textContent,
-      );
     const p = ref('p');
     const last = ref(4);
     const r = mount(Plot, () => {
@@ -916,13 +914,13 @@ test.each(DOORS)(
     });
     const canvas = r.el.querySelector('canvas');
     hover(r.el, 99, 50);
-    expect(tipRows(r.el)).toEqual(['p1', 'a: p4']);
+    expect(tipLines(r.el)).toEqual(['p1', 'a: p4']);
     [p.value, last.value] = ['q', 5];
     await nextTick();
     expect(r.el.querySelector('canvas')).toBe(canvas);
-    expect(tipRows(r.el)).toEqual(['q1', 'a: q5']);
+    expect(tipLines(r.el)).toEqual(['q1', 'a: q5']);
     hover(r.el, 50, 50);
-    expect(tipRows(r.el)).toEqual(['q0.5', 'a: q3']);
+    expect(tipLines(r.el)).toEqual(['q0.5', 'a: q3']);
   },
 );
 
@@ -3642,7 +3640,7 @@ const plotLined = {
 const plotParts = (el: HTMLElement) => {
   const divs = [...el.querySelectorAll('div')];
   return [
-    divs.filter(d => d.style.zIndex === '100').length,
+    tipBoxesOf(el).length,
     divs.filter(d => d.style.borderLeftStyle === 'dashed').length,
     el.querySelectorAll('[role=group]').length,
     red(pixel(el, 50, 50)),
@@ -3678,4 +3676,42 @@ test('a Plot rendered with defaults: false drops them, and takes them again with
   given.value = {};
   await nextTick();
   expect(plotParts(r.el)).toEqual([1, 1, 1, true]);
+});
+
+test("a LineChart's onHover and onClick get the rows its tooltip reads by x", async () => {
+  const [onHover, onClick] = [vi.fn<(h: Hover | null) => void>(), vi.fn()];
+  const r = mount(LineChart, () => ({
+    ...look,
+    data: rows(x => x / 10),
+    x: 'x',
+    y: 'a',
+    width: 100,
+    height: 100,
+    onHover,
+    onClick,
+  }));
+  await point(r.el, 60, 50);
+  const read = [{ label: 'a', y: expect.closeTo(0.6), axis: 'y', visible: true }];
+  expect(onHover.mock.lastCall![0]!.rows).toEqual(read);
+  click(r.el, 60, 50);
+  expect(onClick.mock.lastCall![1].rows).toEqual(read);
+});
+
+test('LineChart and ScatterChart take the tooltip as an object with functions: a prefix, value and after by x, a text of a title and rows nearest', () => {
+  const data = [
+    { x: 0, a: 1 },
+    { x: 1, a: 2 },
+  ];
+  const box = { data, x: 'x', y: 'a', width: 100, height: 100, margin: ZERO, animate: false, legend: false };
+  const after = () => [{ label: 'sum', value: 's' }];
+  const lined = mount(LineChart, () => ({
+    ...box,
+    tooltip: { title: { prefix: 'N: ' }, value: (v: number) => `${v} u`, snap: Math.round, after },
+  }));
+  hover(lined.el, 99, 50);
+  expect(tipLines(lined.el)).toEqual(['N: 1', 'a: 2 u', 'sum: s']);
+  const text = () => ({ title: 'T', rows: [{ label: 'L', value: 'V' }] });
+  const dotted = mount(ScatterChart, () => ({ ...box, tooltip: { text, reach: Infinity } }));
+  hover(dotted.el, 50, 50);
+  expect(tipLines(dotted.el)).toEqual(['T', 'L: V']);
 });

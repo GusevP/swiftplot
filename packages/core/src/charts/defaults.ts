@@ -1,5 +1,6 @@
 import { windowOf } from '../color.js';
 import { equal } from '../equal.js';
+import { categoryAt } from '../features/describe.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
 import { dateText, styleOf } from '../text.js';
@@ -13,13 +14,17 @@ import type { Base, PerSeries, XAxisProps } from './types.js';
 export const DAY = 864e5;
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-export const formatNumber = (v: number) => numbers.format(v);
+export const formatNumber = (v: number | `${number}`) => numbers.format(v);
 /** An easy chart's values: two decimals at most, in the locale's separators. */
 export function numbersIn(locale: Base['locale']) {
   if (!locale) return formatNumber;
   const f = new Intl.NumberFormat(locale as string[], { maximumFractionDigits: 2 });
-  return (v: number) => f.format(v);
+  return (v: number | `${number}`) => f.format(v);
 }
+
+type Written = { format?: (v: number) => string; valueFormat?: (v: number) => string };
+/** How an easy chart writes a value of an axis apart from its ticks. */
+export const valueText = (a: Written | undefined) => a?.valueFormat ?? a?.format;
 
 export const numberOptions = (format: unknown): format is Intl.NumberFormatOptions =>
   typeof format === 'object' && format !== null;
@@ -190,8 +195,7 @@ export const namesOf = (
       ? timeTitle(columns, zone, true, locale, 'midnight')
       : String;
 
-export const bandTitle = (categories: readonly string[], x: number) =>
-  categories[Math.min(Math.max(Math.round(x), 0), categories.length - 1)]!;
+export const bandTitle = (categories: readonly string[], x: number) => categoryAt(categories, x)[1];
 
 export type ThemeProp = 'auto' | 'light' | 'dark' | Theme | undefined;
 

@@ -61,8 +61,8 @@ const props: [
     marks: pie,
     'onUpdate:view': v => v.x,
     onLayout: l => l.xPx?.(1),
-    onHover: h => h?.hit?.px,
-    onClick: (hit, at) => hit?.row ?? at.y2,
+    onHover: h => h?.hit?.px ?? h?.rows?.[0]?.y,
+    onClick: (hit, at) => hit?.row ?? at.y2 ?? at.rows?.find(r => r.visible)?.label,
     'onUpdate:pointer': p => p?.x,
   },
   { label: 'note', value: 'api' },
@@ -173,6 +173,24 @@ const hosts = [
   <!-- @vue-expect-error not a column -->
   <LineChart :data="columns" x="w" />
   <LineChart :data="[1, null, 3]" tooltip />
+  <LineChart
+    :data="rows"
+    x="date"
+    y="api"
+    :tooltip="{ mode: 'x', title: { prefix: 'N: ' }, missing: null, reach: 10 }"
+  />
+  <!-- @vue-expect-error a line chart's tooltip reads by x -->
+  <LineChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest' }" />
+  <PieChart :data="rows" label="note" value="api" :tooltip="{ mode: 'nearest', missing: '' }" />
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'x', title: { prefix: 'N: ' } }" />
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest', reach: 5 }" />
+  <!-- @vue-expect-error a bar chart's nearest tooltip has no title -->
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ mode: 'nearest', title: { prefix: 'N: ' } }" />
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ text: (l: string) => l }" />
+  <!-- @vue-expect-error a text and a title make no mode of the tooltip -->
+  <BarChart :data="rows" x="date" y="api" :tooltip="{ text: (l: string) => l, title: { prefix: 'N: ' } }" />
+  <!-- @vue-expect-error a pie's tooltip shows what is nearest -->
+  <PieChart :data="rows" label="note" value="api" :tooltip="{ title: { prefix: 'N: ' } }" />
   <!-- @vue-expect-error a number array has no fields to name -->
   <LineChart :data="[1, 2]" y="value" />
   <LineChart :data="pairs" zoom />
