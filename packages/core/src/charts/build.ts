@@ -177,7 +177,7 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
   return t as Tip;
 };
 
-const live = (get: () => unknown) => ({ get, enumerable: true });
+export const live = (get: () => unknown) => ({ get, enumerable: true });
 
 /** A chart's own text with the app's options laid over, read as it runs: a function given replaces the chart's. */
 const laid = (own: Grouped, read: () => Tip | undefined): Grouped => {

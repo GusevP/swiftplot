@@ -92,8 +92,8 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     running,
     total,
     share,
-    x: valueText(p.xAxis, picked && edgeFormat(picked.digits, p.locale)),
-    y: valueText(p.yAxis, number),
+    x: valueText(p.xAxis) ?? (picked && edgeFormat(picked.digits, p.locale)),
+    y: valueText(p.yAxis) ?? number,
     number,
     percent: (share && p.yAxis?.valueFormat) || percent,
   };
@@ -239,7 +239,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   const color = oneColor(BOX_PLOT, theme, p.colors, palette);
   const picked = memo('fields', [s, p.x, p.y, String(p.locale)], () => boxes(s, p, p.locale));
   const features = featuresOf({ ...p, zoom: false }, 1);
-  const text = { picked, value: valueText(p.yAxis, numbersIn(p.locale)) };
+  const text = { picked, value: valueText(p.yAxis) ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = text);
   const said: Grouped = {

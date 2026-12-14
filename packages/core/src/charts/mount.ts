@@ -7,7 +7,7 @@ import type { ClickReport, HoverReport, PointerReport } from '../features/onHove
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import { dimOf, featuresOf, hovers } from './build.js';
+import { dimOf, featuresOf, hovers, live } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
 import type { Base } from './types.js';
@@ -110,7 +110,6 @@ const current = (read: () => Grouped | undefined): Grouped => {
           text: (...given) => tip<'nearest'>().text(...given),
           lying: () => !!tip<'nearest'>().lying?.(),
         };
-  const live = (get: () => unknown) => ({ get, enumerable: true });
   return Object.defineProperties(text, {
     reach: live(() => read()?.reach),
     missing: live(() => read()?.missing),

@@ -4,10 +4,9 @@ import { NEAREST_PX, reachIn, same } from '../shared.js';
 import type { Feature, Hit, Hover, Internals, Mark } from '../types.js';
 import { owns, pick, position, reachOf, released, strayed } from './pointer.js';
 import { seriesAt, together, type ByX } from './pointing.js';
-import type { TooltipSeries } from './tooltip.js';
 
 type Values = { x: number; y: number; y2?: number };
-type Clicked = { x: number; y: number; y2?: number; rows?: TooltipSeries[] | null };
+type Clicked = Values & Pick<Hover, 'rows'>;
 /** Whether a report reads rows by x, and from which text: true for the chart's tooltip's, else none. */
 type Rows = () => ByX | boolean | undefined;
 type Picked = (Hit & { mark: Mark }) | null;

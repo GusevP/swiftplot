@@ -16,9 +16,6 @@ export const gapOf = (missing: string | null | undefined) => (missing === undefi
 /** The library's words for an error bar: round its ends after a value, and the table's headers of its two ends. */
 export const INTERVAL = { open: ' (', to: ' – ', close: ')', low: 'low', high: 'high' };
 export type Words = typeof INTERVAL;
-/** The words given, each one left out the library's. */
-export const worded = (given?: Partial<Words>): Words =>
-  Object.fromEntries(Object.entries(INTERVAL).map(([k, v]) => [k, given?.[k as keyof Words] ?? v])) as Words;
 /**
  * A row's error bar, both ends finite in the data: the ends as written, and where the axis can draw both, the middle
  * of the ends in the marks' space, which a row with no value of its own stands at.
@@ -113,7 +110,7 @@ export function inOrder(k: Mark, row: number) {
   return of[row] ?? -1;
 }
 /** Of a mark that reads at x, its row there in x order: the one whose interval holds x, else the last at x; -1 for none. */
-export function rowAt(chart: Internals, k: Mark, x: number) {
+function rowAt(chart: Internals, k: Mark, x: number) {
   if (k.rows?.holding) return holding(chart, k, x);
   const xs = xsOf(k);
   const i = upTo(xs, x) - 1;

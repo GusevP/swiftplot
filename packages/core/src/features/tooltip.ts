@@ -5,7 +5,7 @@ import { atX, nearest, type Cell, type Interval, type Words } from './describe.j
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, listed, xTexts, type Along, type ByX } from './pointing.js';
+import { follows, xTexts, type Along, type ByX } from './pointing.js';
 import { EASE, eases, unprinted, WAIT } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
@@ -168,7 +168,10 @@ export const tipReach = new WeakMap<Internals, () => number | undefined>();
 
 const given = new WeakMap<Feature, TooltipOptions>();
 /** Whether a row of the box can be bold: one of a bar read by its interval. */
-const bolds = ({ samples }: Pick<Along, 'samples'>) => [...samples.keys()].some(k => !!k.rows?.holding);
+const bolds = ({ samples }: Along) => {
+  for (const k of samples.keys()) if (k.rows?.holding) return true;
+  return false;
+};
 /** The feature, which `tipOf` then gives this text for. */
 export const tipped = (feature: Feature, t: TooltipOptions): Feature => {
   given.set(feature, t);
@@ -336,8 +339,8 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             show(at) {
               const { px, x, key, samples, hit } = at;
               const { title, rows, series } = atX(chart, t, x, samples, key ?? undefined);
-              listed.set(at, series);
-              const h = bolds({ samples }) ? hit() : null;
+              at.series = series;
+              const h = bolds(at) ? hit() : null;
               const on = h?.mark.rows?.holding ? h : undefined;
               show(px, chart.margin().top, [
                 { title },

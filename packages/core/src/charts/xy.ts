@@ -4,8 +4,8 @@ import {
   bracketed,
   categoryAt,
   gapOf,
+  INTERVAL,
   withEnds,
-  worded,
   type Cell,
   type Interval,
   type Words,
@@ -809,7 +809,7 @@ export function xy(
 
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
-    const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued, number);
+    const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
     const written = kind === 'bar' ? p.text : undefined;
     const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
     const ids = ys.map(r => r.name);
@@ -1082,7 +1082,7 @@ export function xy(
       lying,
       ...(slots.size && { order: [...slots.values()].reverse().flat() }),
       xLabel: label,
-      x: (v: number) => (banded ? text.title : valueText(xa, text.title))(v),
+      x: (v: number) => (banded ? text.title : (valueText(xa) ?? text.title))(v),
       title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
       // A column is read from the pointer's own x, which a reach can then never find too far.
       snap: v => (!column && (snapped || synced?.()) ? (text.rowKey(v) ?? v) : v),
@@ -1167,7 +1167,7 @@ export function xy(
       },
       spread: !!spread,
       alongX: !!assigned.lying,
-      interval: worded(tip?.interval),
+      interval: tip?.interval ? { ...INTERVAL, ...defined(tip.interval) } : INTERVAL,
       gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
     };
@@ -1207,52 +1207,48 @@ export function xy(
             { header: ref.current!.interval.high, value: span?.ends[1] ?? '', own: true },
           ]
         : [];
-    const dotParts = (label: string, x: number, y: number, row: number | undefined, id: string) => {
-      const { x: at, xLabel, alongX } = ref.current!;
-      const span = shownSpan(id, row);
-      const [of, ends] = [{ header: seriesOf(label, id), value: own(id, y, row) }, endCells(span)];
-      // Error bars along x are x's ends, so their cells follow x.
-      return { span, cells: [{ header: xLabel, value: at(x) }, ...(alongX ? [...ends, of] : [of, ...ends])] };
-    };
-    const barParts = (label: string, v: number, row: number | undefined, id: string) => {
-      const span = shownSpan(id, row);
-      const value = own(id, valueAt(id, row, v), row);
-      const added = ref.current!.added?.(id, row!) ?? '';
-      return {
-        span,
-        value,
-        added,
-        cells: [
-          { header: ref.current!.xLabel, value: ref.current!.title(row!) },
-          { header: seriesOf(label, id), value: value + added },
-          ...endCells(span),
-        ],
-      };
-    };
+    const dotParts = (label: string, x: number, y: number, row: number | undefined, id: string) => ({
+      span: shownSpan(id, row),
+      at: { header: ref.current!.xLabel, value: ref.current!.x(x) },
+      of: { header: seriesOf(label, id), value: own(id, y, row) },
+    });
+    const barParts = (label: string, v: number, row: number | undefined, id: string) => ({
+      span: shownSpan(id, row),
+      at: { header: ref.current!.xLabel, value: ref.current!.title(row!) },
+      header: seriesOf(label, id),
+      value: own(id, valueAt(id, row, v), row),
+      added: ref.current!.added?.(id, row!) ?? '',
+    });
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
           text: (label, x, y, row, id) => {
-            const { span, cells } = dotParts(label, x, y, row, id);
+            const { span, at, of } = dotParts(label, x, y, row, id);
             const { alongX: along, interval } = ref.current!;
-            const [at, value] = along ? [cells[0], cells.at(-1)] : cells;
             const [first, second] = along
-              ? [at!.value + (span ? bracketed(span, interval) : ''), value!.value]
-              : [at!.value, withEnds(value!.value, span, interval)];
-            return `${value!.header}: ${first}, ${second}`;
+              ? [at.value + (span ? bracketed(span, interval) : ''), of.value]
+              : [at.value, withEnds(of.value, span, interval)];
+            return `${of.header}: ${first}, ${second}`;
           },
-          cells: (...args) => dotParts(...args).cells,
+          cells: (...args) => {
+            const { span, at, of } = dotParts(...args);
+            const ends = endCells(span);
+            // Error bars along x are x's ends, so their cells follow x.
+            return [at, ...(ref.current!.alongX ? [...ends, of] : [of, ...ends])];
+          },
           key: x => (ref.current!.alongX ? undefined : x),
         }
       : kind === 'bar' && !column
         ? {
             mode: 'nearest',
             text: (label, _x, v, row, id) => {
-              const { span, value, added, cells } = barParts(label, v, row, id);
-              const [at, of] = cells;
-              return `${at!.value} · ${of!.header}: ${withEnds(value, span, ref.current!.interval)}${added}`;
+              const { span, at, header, value, added } = barParts(label, v, row, id);
+              return `${at.value} · ${header}: ${withEnds(value, span, ref.current!.interval)}${added}`;
             },
-            cells: (label, _x, v, row, id) => barParts(label, v, row, id).cells,
+            cells: (label, _x, v, row, id) => {
+              const { span, at, header, value, added } = barParts(label, v, row, id);
+              return [at, { header, value: value + added }, ...endCells(span)];
+            },
             key: (_x, row) => row!,
             lying: () => ref.current!.lying,
           }

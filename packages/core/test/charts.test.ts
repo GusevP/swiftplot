@@ -24555,14 +24555,11 @@ test('the easy charts, mount(), mountBare() and a spec report rows to onHover an
     const bars = reported((el, own) =>
       barChart(el, { ...look, data: [{ c: 'p', a: 2, b: 3 }], x: 'c', y: ['a', 'b'], tooltip, ...own }),
     );
-    expect(bars).toEqual(
-      [
-        [
-          { label: 'a', y: 2, axis: 'y', visible: true },
-          { label: 'b', y: 3, axis: 'y', visible: true },
-        ],
-      ].flatMap(r => [r, r]),
-    );
+    const twoBars = [
+      { label: 'a', y: 2, axis: 'y', visible: true },
+      { label: 'b', y: 3, axis: 'y', visible: true },
+    ];
+    expect(bars).toEqual([twoBars, twoBars]);
     const dots = reported((el, own) => scatterChart(el, { ...look, data, x: 'x', y: 'a', tooltip, ...own }));
     expect(dots).toEqual([undefined, undefined]);
   }

@@ -152,7 +152,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
   const named = !picked?.categories && p.xAxis?.valueFormat;
   const text = {
     picked,
-    value: valueText(p.yAxis, numbersIn(p.locale)),
+    value: valueText(p.yAxis) ?? numbersIn(p.locale),
     name: (row: number) =>
       named && Number.isFinite(picked!.x[row]) ? named(picked!.x[row]!) : picked!.nameAt(row),
   };

@@ -19,6 +19,8 @@ export type Along = {
   x: number;
   samples: Samples;
   hit: () => (Hit & { mark: Mark }) | null;
+  /** The series the box listed here, which onHover's rows take at the same x and keyed row. */
+  series?: TooltipSeries[];
 };
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
@@ -61,8 +63,6 @@ export const xText = (t: Grouped | undefined): ByX | undefined =>
   t?.mode === 'x' ? { text: t, from: t } : undefined;
 /** Each chart's tooltip text in mode 'x', which onHover's rows read where it is given none. */
 export const xTexts = new WeakMap<Internals, ByX>();
-/** The series the box listed for a reading, which onHover's rows take at the same x and keyed row. */
-export const listed = new WeakMap<Along, TooltipSeries[]>();
 
 const charts = new WeakMap<Internals, Pointing>();
 /** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
@@ -160,7 +160,7 @@ export function seriesAt(
   }
   const along = here.along(from);
   if (!along) return null;
-  const series = listed.get(along) ?? atX(chart, text, along.x, along.samples, along.key ?? undefined).series;
+  const series = along.series ?? atX(chart, text, along.x, along.samples, along.key ?? undefined).series;
   return series.map(s => ({ ...s }));
 }
 
