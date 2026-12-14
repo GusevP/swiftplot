@@ -1,5 +1,6 @@
 import { context } from '../blank.js';
 import { extend } from '../color.js';
+import { extentIn } from '../marks/common.js';
 import { place } from '../place.js';
 import type { Feature, Internals, Mark, View } from '../types.js';
 import { pinnedTest } from './focusing.js';
@@ -71,6 +72,49 @@ export function focusAt(chart: Internals, at: Along): Mark | null {
   return (at.focus = focus);
 }
 
+const LINES = new Set(['line', 'area']);
+
+/**
+ * Where a focused line or unstacked area puts y: centred on its value read, else on its extent over the window; the half
+ * range the larger of what holds that extent inside the marks' overhang and what keeps y's pixels per unit at or under
+ * x's magnification `mx` times the chart's. As shares of the focus axis' window [t, s]; none where it does not apply.
+ */
+function yFit(
+  chart: Internals,
+  marks: readonly Mark[],
+  lit: Mark,
+  at: Along,
+  [a, b]: readonly [number, number],
+  mx: number,
+  h: number,
+): [number, number] | undefined {
+  if (!LINES.has(lit.type) || chart.origin(lit).arrange) return undefined;
+  const axis = chart.yAxis(lit);
+  const span = chart.view()[axis];
+  if (!span) return undefined;
+  const d = span[1] - span[0];
+  if (!d) return undefined;
+  const room = Math.abs(chart.yPx(span[1], axis) - chart.yPx(span[0], axis));
+  let lo = Infinity;
+  let hi = -Infinity;
+  let pad = 0;
+  for (const k of marks)
+    if (withFocus(chart, lit, k) && chart.yAxis(k) === axis) {
+      pad = Math.max(pad, k.overhang ?? 0);
+      extentIn(k, k.channels.x, k.channels.y, a, b, v => {
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      });
+    }
+  const read = at.samples.get(lit);
+  const v = typeof read === 'number' ? read : read?.y2;
+  const c = finite(v) ? v : (lo + hi) / 2;
+  if (!finite(c)) return undefined;
+  const need = lo <= hi ? Math.max(hi - c, c - lo, 0) : 0;
+  const half = Math.max(h > 2 * pad ? (need * h) / (h - 2 * pad) : need, (Math.abs(d) * h) / (2 * mx * room));
+  return half > 0 && finite(half) ? [(c - span[0]) / d, half / Math.abs(d)] : undefined;
+}
+
 /**
  * A box beside the pointer that draws the chart's own marks again, `zoom` times wider, round the x the pointer reads.
  * It needs a chart with frame 'axes'; wrong options throw when it is called.
@@ -136,13 +180,16 @@ export function loupeOf(
         size: [W, H],
         aside: true,
       };
-      const across = ([lo, hi]: readonly [number, number]): View => {
-        const ky = H / (hi - lo);
-        return { ...base, ky, oy: H + lo * ky };
-      };
-      const views = { y: across(y), y2: y2 ? across(y2) : undefined };
       const marks = chart.marks();
       const lit = focusAt(chart, at!);
+      const [t, s] = (lit &&
+        yFit(chart, marks, lit, at!, [Math.min(a, b), Math.max(a, b)], w / (2 * half), h)) ?? [0.5, 0.5];
+      const across = ([lo, hi]: readonly [number, number]): View => {
+        const d = hi - lo;
+        const ky = H / (2 * s * d);
+        return { ...base, ky, oy: H + (lo + (t - s) * d) * ky };
+      };
+      const views = { y: across(y), y2: y2 ? across(y2) : undefined };
       const strong = (k: Mark) =>
         !!k.backdrop || (!!lit && withFocus(chart, lit, k)) || !marks.some(m => m.group !== undefined);
       for (const k of [...marks.filter(k => k.backdrop), ...marks.filter(k => !k.backdrop)]) {

@@ -29271,6 +29271,211 @@ test('the loupe paints a backdrop first and at full strength, and a stack as one
   expect(pixel(stacked, 40, 5, nth)[3]!).toBeLessThan(128);
 });
 
+/** The middle of the run of ink `is` picks down column x of the loupe's canvas, 100 CSS px tall. */
+const inkAt = (el: HTMLElement, x: number, is: (p: number[]) => boolean = reddish) => {
+  const [p, q] = runOf(el, x, loupeNth(el), is, true) as [number, number];
+  return p < 0 ? undefined : (p + q - 1) / 2;
+};
+const redInk = (p: number[]) => p[0]! > p[2]! && p[3]! > 0;
+const blueInk = (p: number[]) => p[2]! > p[0]! && p[3]! > 0;
+const nearRow = (got: number | undefined, want: number, by = 1.5) => {
+  expect(got).toBeDefined();
+  expect(Math.abs(got! - want), `${got} for ${want}`).toBeLessThanOrEqual(by);
+};
+
+test("loupe() centres y on the focused line's value read, magnified no more than x, the lines far off out of the box", async () => {
+  const el = host();
+  const x = Array.from({ length: 11 }, (_, i) => i);
+  const marks = [
+    line({ x: [0, 10], y: [0.9, 0.9], color: BLUE, width: 2, label: 'A' }),
+    line({ x, y: x.map(v => v / 10), color: RED, width: 2, label: 'B' }),
+    line({ x: [0, 10], y: [0.1, 0.1], color: BLUE, width: 2, label: 'C' }),
+  ];
+  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  // x 4.5 to 5.5 and y 0.4375 to 0.5625: B climbs at the chart's slope, across the box.
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 2), 88, 2);
+  nearRow(inkAt(el, 78), 12, 2);
+  expect(inkAt(el, 40, blueInk)).toBeUndefined();
+});
+
+test('loupe() shows two lines that cross inside its window, the faint one too', async () => {
+  const el = host();
+  const marks = [
+    line({ x: [0, 10], y: [0, 1], color: RED, width: 2, label: 'A' }),
+    line({ x: [0, 10], y: [1, 0], color: BLUE, width: 2, label: 'B' }),
+  ];
+  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  nearRow(inkAt(el, 10, redInk), 80, 2);
+  nearRow(inkAt(el, 10, blueInk), 20, 2);
+});
+
+test('loupe() magnifies a flat line no more than x: a line 0.05 above it is 40 px higher', async () => {
+  const el = host();
+  const marks = [
+    line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'B' }),
+    line({ x: [0, 10], y: [0.55, 0.55], color: BLUE, width: 2, label: 'A' }),
+  ];
+  plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] })] });
+  hover(el, 50, 52);
+  await nextFrame();
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 40, blueInk), 10);
+});
+
+test('loupe() on an unstacked area holds its fill down to the baseline', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    y: { domain: [0, 2], label: '' },
+    marks: [area({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'A' })],
+    use: [loupe({ size: [80, 100] })],
+  });
+  hover(el, 50, 75);
+  await nextFrame();
+  // y 0 to 1: the top, read, on the middle row, and the fill under it to the bottom.
+  const nth = loupeNth(el);
+  expect([
+    reddish(pixel(el, 40, 53, nth)),
+    reddish(pixel(el, 40, 98, nth)),
+    reddish(pixel(el, 40, 47, nth)),
+  ]).toEqual([true, true, false]);
+});
+
+test('loupe() widens y to hold a spike in its window, inside the stroke', async () => {
+  const el = host();
+  const spike = line({
+    x: [0, 4.9, 5, 5.1, 10],
+    y: [0.5, 0.5, 0.9, 0.5, 0.5],
+    color: RED,
+    width: 8,
+    label: 'S',
+  });
+  const level = line({ x: [0, 10], y: [0.9, 0.9], color: BLUE, width: 2, label: 'L' });
+  plot(el, { ...frame, marks: [spike, level], use: [loupe({ size: [80, 100] })] });
+  hover(el, 48, 50);
+  await nextFrame();
+  // x 4.3 to 5.3: the read 0.5 on the middle row, the peak at x 5, and so 0.9, half the stroke under the top.
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 20, blueInk), 4, 1);
+  expect(reddish(pixel(el, 56, 4, loupeNth(el)))).toBe(true);
+});
+
+test("loupe() holds a smooth line's straight value at its window's edge where the loupe draws its run straight", async () => {
+  const el = host();
+  const dense = line({
+    x: [0, 0.0001, 1, 2],
+    y: [0, 0, 10, 0],
+    curve: monotoneX,
+    color: RED,
+    width: 2,
+    label: 'D',
+  });
+  expect(dense.sampleAtX!(0.245, true)).toBeGreaterThan(0.5 + (dense.sampleAtX!(0.245) as number));
+  plot(el, {
+    ...frame,
+    x: { domain: [0, 2], label: '' },
+    y: { domain: [0, 10], label: '' },
+    marks: [dense],
+    use: [loupe({ size: [80, 100] })],
+  });
+  // The window is x 0.05 to 0.25, with no row in it; at its right edge the straight run is at 2.5, the top of y.
+  hover(el, 7.5, 90);
+  await nextFrame();
+  const [top] = runOf(el, 78, loupeNth(el), reddish, true);
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(top).toBeLessThanOrEqual(4);
+});
+
+test("loupe() counts two rows exactly on its window's lower edge", async () => {
+  const el = host();
+  const upright = line({ x: [0, 4.5, 4.5, 10], y: [0.5, 0.1, 0.95, 0.5], color: RED, width: 2, label: 'U' });
+  plot(el, { ...frame, marks: [upright], use: [loupe({ size: [80, 100] })] });
+  // x 4.5 to 5.5: y holds 0.1, so the line falls 0.04 of its half range of about 0.83 across the box.
+  hover(el, 50, 9);
+  await nextFrame();
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 78), 52.5, 2);
+});
+
+test('loupe() draws the segment of a sparse line with no row in its window', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 10], y: [0.2, 0.8], color: RED, width: 2, label: 'S' })],
+    use: [loupe({ size: [80, 100] })],
+  });
+  hover(el, 50, 50);
+  await nextFrame();
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 2), 72.8, 2);
+});
+
+test("loupe() at a gap in the only line has no focus: it keeps the chart's y and draws the line up to the gap", async () => {
+  const el = host();
+  const gapped = line({
+    x: [0, 4, 4.9, 5.1, 6, 10],
+    y: [0.4, 0.44, 0.49, NaN, 0.6, 1],
+    color: RED,
+    width: 2,
+    label: 'G',
+  });
+  plot(el, { ...frame, marks: [gapped], use: [loupe({ size: [80, 100] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  // x 4.5 to 5.5 at the chart's y, 0 to 1: the line, faint with no focus, is at 0.475 at x 4.625 and ends at 4.9.
+  nearRow(inkAt(el, 10, redInk), 52.5, 1.5);
+  expect(inkAt(el, 60, redInk)).toBeUndefined();
+});
+
+test('loupe() fits a line on y2 on y2, and a faint line on y through y at the same magnification', async () => {
+  const el = host();
+  const marks = [
+    line({ x: [0, 10], y: [0, 100], color: RED, width: 2, label: 'R', yAxis: 'y2' }),
+    line({ x: [0, 10], y: [0.53, 0.53], color: BLUE, width: 2, label: 'F' }),
+  ];
+  plot(el, { ...frame, y2: { domain: [0, 100], label: '' }, marks, use: [loupe({ size: [80, 100] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  // y2 43.75 to 56.25 and so y 0.4375 to 0.5625.
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 40, blueInk), 26);
+});
+
+test("loupe() centres y on a log axis in the marks' space", async () => {
+  const el = host();
+  const logY = log({ label: '', domain: [1, 1e4] });
+  plot(el, {
+    ...frame,
+    y: logY,
+    marks: [line({ x: [0, 10], y: [...logY.col([10, 1000])], color: RED, width: 2, label: 'L' })],
+    use: [loupe({ size: [80, 100] })],
+  });
+  hover(el, 50, 50);
+  await nextFrame();
+  // 1 to 3 over the 4 decades of the axis; the loupe shows half a decade, the slope as on the chart.
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 2), 69, 2);
+});
+
+test("loupe() on a chart zoomed in on y magnifies from the chart's own window", async () => {
+  const el = host();
+  const marks = [
+    line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'B' }),
+    line({ x: [0, 10], y: [0.51, 0.51], color: BLUE, width: 2, label: 'A' }),
+  ];
+  plot(el, { ...frame, view: { y: [0.4, 0.6] }, marks, use: [loupe({ size: [80, 100] })] });
+  hover(el, 50, 52);
+  await nextFrame();
+  // The chart shows 0.2 over 100 px: the loupe at most 8 times that, 0.025, so A is 40 px above B.
+  nearRow(inkAt(el, 40), 50, 1);
+  nearRow(inkAt(el, 40, blueInk), 10);
+});
+
 test("the tooltip's box keeps its width whichever series the loupe follows", () => {
   const el = host();
   const marks = [0.8, 0.5, 0.2].map((y, i) =>
