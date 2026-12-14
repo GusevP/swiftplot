@@ -30353,8 +30353,28 @@ test("loupe() reads the keys' own row where rows of a line share an x and one of
   ];
   for (const [x, y] of cases) {
     const el = host();
+    const link = sync();
     const marks = [line({ x, y, color: RED, width: 2, label: 'A', group: 'A' })];
-    plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] }), tooltip(X_TIP), a11y(X_TIP)] });
+    const sender = host();
+    plot(sender, { ...frame, marks: [flat(0.5)], use: [linked(link)] });
+    plot(el, {
+      ...frame,
+      marks,
+      use: [linked(link), loupe({ size: [80, 100] }), tooltip(X_TIP), a11y(X_TIP)],
+    });
+    // The pointer and a link read the sample at x 2, which the tooltip writes too; the dot shows where the badge does.
+    for (const on of [el, sender]) {
+      hover(on, 20, 50);
+      await nextFrame();
+      const { badge, dot } = loupeBits(el);
+      const value = /x=2A(\d\.\d\d)/.exec(tipBoxOf(el)?.textContent ?? '')?.[1] ?? null;
+      const where = `${on === el ? 'pointer' : 'link'} on ${y.join()}`;
+      const last = y[x.lastIndexOf(2)]!;
+      expect(value, where).toBe(Number.isFinite(last) ? last.toFixed(2) : null);
+      expect(shownText(badge), where).toBe(value);
+      expect(dot!.style.display === '', where).toBe(value !== null);
+      leave(on);
+    }
     groupOf(el).focus();
     // Home steps to the first row at x 2 with a value, which the sample at x 2 is not where a later row there is a gap.
     for (const [step, want] of [
@@ -30372,6 +30392,33 @@ test("loupe() reads the keys' own row where rows of a line share an x and one of
       expect(parseFloat(dot!.style.top), where).toBeCloseTo(50, 0);
     }
     el.remove();
+    sender.remove();
+  }
+});
+
+test('loupe() by the nearest point shows its dot on the dot hit at each corner of the plot, the box kept to the plot', async () => {
+  const corners: [number, number][] = [
+    [0, 0],
+    [10, 0],
+    [0, 1],
+    [10, 1],
+  ];
+  const el = host();
+  let chart!: Internals;
+  const [x, y] = [corners.map(c => c[0]), corners.map(c => c[1])];
+  plot(el, {
+    ...frame,
+    marks: [dots({ x, y, r: x.map(() => 4), color: RED })],
+    use: [loupe({ size: [80, 100], mode: 'nearest', parts: ['dot'] }), grab(c => (chart = c))],
+  });
+  for (const [cx, cy] of corners) {
+    hover(el, chart.xPx(cx) + (cx ? -0.5 : 0.5), chart.yPx(cy) + (cy ? 0.5 : -0.5));
+    await nextFrame();
+    const { dot } = loupeBits(el);
+    const where = `at ${cx}, ${cy}`;
+    expect(dot!.style.display, where).toBe('');
+    expect(parseFloat(dot!.style.left), where).toBeCloseTo(cx ? 80 : 0, 0);
+    expect(parseFloat(dot!.style.top), where).toBeCloseTo(cy ? 0 : 100, 0);
   }
 });
 
@@ -30414,7 +30461,7 @@ test('loupe() puts its dot on the middle of the dodged bar read as the loupe pai
         marks: pair,
         use: [
           linked(link),
-          loupe({ size: [80, 100], mode, parts: ['dot', 'badge'] }),
+          loupe({ size: [80, 100], mode, parts: ['line', 'dot', 'badge'] }),
           tooltip(mode === 'x' ? { ...X_TIP, snap: () => 5 } : { mode, text: () => 'hit' }),
           a11y(X_TIP),
           grab(c => (chart = c)),
@@ -30428,8 +30475,10 @@ test('loupe() puts its dot on the middle of the dodged bar read as the loupe pai
         await keys('{End}');
       } else hover(from === 'link' ? sender : el, px, py);
       await nextFrame();
-      const { dot, badge } = loupeBits(el);
+      expect(loupeOf(el)!.style.display).toBe('');
+      const { rule, dot, badge } = loupeBits(el);
       const said = shownText(badge);
+      if (from === 'pointer' || from === 'keys') expect(rule!.style.left).toBe('40px');
       const at = { left: parseFloat(dot!.style.left), top: parseFloat(dot!.style.top) };
       const where = `${from}, maxWidth ${String(maxWidth)}`;
       if (from === 'link') {

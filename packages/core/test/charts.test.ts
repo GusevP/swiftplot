@@ -25189,7 +25189,7 @@ test("the loupe on a barChart reads the focus' bar from a key step and with the 
   expect(loupeTexts(stacked)).toEqual(['a', '4']);
 });
 
-test("the loupe's caption of a heatmapChart's cell by the nearest point is its column's name, as its tooltip writes it", () => {
+test("the loupe's caption of a heatmapChart's cell by the nearest point is its column's name, as its tooltip writes it", async () => {
   const el = host();
   let chart!: Internals;
   const spec = heatmapChart.spec({ data: loads(), x: 'hour', y: 'day', ...BOX });
@@ -25202,4 +25202,13 @@ test("the loupe's caption of a heatmapChart's cell by the nearest point is its c
   expect(caption).toBe('01');
   expect(tipBoxOf(el)!.textContent).toContain('01');
   expect(badge).toBeNull();
+  await nextFrame();
+  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+  const dot = ([...box.children] as HTMLElement[]).find(k => k.style.borderRadius === '50%')!;
+  // On the cell hit, which the box centres.
+  expect(dot.style.display).toBe('');
+  expect([parseFloat(dot.style.left), parseFloat(dot.style.top)]).toEqual([
+    expect.closeTo(100, 0),
+    expect.closeTo(70, 0),
+  ]);
 });
