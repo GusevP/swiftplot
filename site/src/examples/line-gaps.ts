@@ -41,7 +41,7 @@ export default example({
   ],
   notes: [
     'A reading that is null, missing, an empty string or NaN is a gap: the line stops before it and starts again after it.',
-    'join draws straight across each gap, whatever the curve, and the tooltip has no value there.',
+    'join draws straight across each gap, whatever the curve, and the tooltip reads the value on that line there, so missing applies only to the gaps left open.',
     "tooltip: { missing } is what the tooltip and the live region write for a gap, '–' when left out; null leaves the row out, so the box holds the minute alone.",
     'Four readings are lost alone and three more in a row. Minute 8 stands alone between two gaps, so no line reaches it: Points puts a dot on each reading, and it shows.',
     'points takes true, or { r, shape } for the radius in pixels, 3 when left out, and a circle, square, triangle or star. The dots answer no pointer: the tooltip reads the line as before.',

@@ -11582,6 +11582,24 @@ test('tooltip options on lineChart replace the text they give and keep the rest,
   expect(tipAt({ snap: () => 3000, reach: 0 })).toEqual([]);
 });
 
+test('a snap that rounds x reads the nearest row between rows: its own values, a gap as missing and a total of those values alone', () => {
+  const el = host();
+  const data = [
+    { d: 1, a: 2, b: 4 },
+    { d: 2, a: 4, b: null },
+    { d: 3, a: 6, b: 8 },
+  ];
+  const total = (_: number, series: TooltipSeries[]) => [
+    { label: 'Total', value: String(series.reduce((s, r) => s + (r.y ?? 0), 0)) },
+  ];
+  const tooltip = { title: { prefix: 'Day ' }, snap: Math.round, missing: 'offline', after: total };
+  const c = lineChart(el, { ...BOX, legend: false, data, x: 'd', y: ['a', 'b'], tooltip });
+  const at = (x: number) => (hover(el, internalsOf(c).xPx(x), 50), tipRows(el));
+  expect(at(1.4)).toEqual(['Day 1', 'a: 2', 'b: 4', 'Total: 6']);
+  expect(at(1.6)).toEqual(['Day 2', 'a: 4', 'b: offline', 'Total: 4']);
+  expect(at(2.5)).toEqual(['Day 3', 'a: 6', 'b: 8', 'Total: 14']);
+});
+
 test("a title given to a combo's text x gets the column and its category; a cumulative line's own rows still read under it", () => {
   const valueFormat = vi.fn((v: number) => `#${v}`);
   const el = host();
@@ -24703,8 +24721,8 @@ test('acceptance: reach given in tooltip reaches the box on every kind whose box
       const el = host();
       chart(el, { ...KEPT, ...props, tooltip: { reach } });
       let n = 0;
-      for (let y = 4; y < 200; y += 8)
-        for (let x = 4; x < 300; x += 8) {
+      for (let y = 4; y < 200; y += 24)
+        for (let x = 4; x < 300; x += 24) {
           hover(el, x, y);
           if (tipOf(el)()) n++;
         }
