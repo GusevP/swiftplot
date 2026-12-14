@@ -73,23 +73,46 @@ export function focusAt(chart: Internals, at: Along): Mark | null {
 }
 
 const LINES = new Set(['line', 'area']);
+const FITTED = new Set([...LINES, 'bar', 'candlestick', 'box']);
 
 /**
- * Where a focused line or unstacked area puts y: centred on its value read, else on its extent over the window; the half
- * range the larger of what holds that extent inside the marks' overhang and what keeps y's pixels per unit at or under
- * `zoom` times the chart's. With no focus, the same over every line and unstacked area. Each mark counts on its own axis,
- * as shares of that axis' window, so one [t, s] fits y and y2 alike; none where it does not apply.
+ * The least and greatest y the marks draw between a and b on x, in a view of this x scale: a row counts only where it
+ * is drawn, from its `drawnX`, and a bar's baseline with it. None where no row is drawn there.
+ */
+export function extentOver(
+  marks: readonly Mark[],
+  [a, b]: readonly [number, number],
+  view: Pick<View, 'kx' | 'dpr'>,
+): [number, number] | undefined {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const k of marks)
+    extentIn(k, k.drawnX?.(view) ?? k.channels.x, k.channels.y, a, b, v => {
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    });
+  return lo <= hi ? [lo, hi] : undefined;
+}
+
+/**
+ * Where y goes. A focused line or unstacked area is centred on its value read, else on its extent over the window; a
+ * focused stack, dodge, bar, candle or box is centred on the extent of all its members, so it is whole with its
+ * baseline. The half range is the larger of what holds that extent inside the marks' overhang and what keeps y's pixels
+ * per unit at or under `zoom` times the chart's. With no focus, the same over every such mark. Each mark counts on its
+ * own axis, as shares of that axis' window, so one [t, s] fits y and y2 alike; none where it does not apply, or where
+ * nothing is drawn in the window.
  */
 function yFit(
   chart: Internals,
   marks: readonly Mark[],
   lit: Mark | null,
   at: Along,
-  [a, b]: readonly [number, number],
+  xs: readonly [number, number],
+  scale: Pick<View, 'kx' | 'dpr'>,
   zoom: number,
   h: number,
 ): [number, number] | undefined {
-  const fits = (k: Mark) => LINES.has(k.type) && !chart.origin(k).arrange;
+  const fits = (k: Mark) => !k.backdrop && FITTED.has(k.type);
   const view = chart.view();
   const shares = (k: Mark) => {
     const axis = chart.yAxis(k);
@@ -111,13 +134,13 @@ function yFit(
     const [o, d, r] = on;
     room = Math.min(room, r);
     pad = Math.max(pad, k.overhang ?? 0);
-    extentIn(k, k.channels.x, k.channels.y, a, b, v => {
+    for (const v of extentOver([k], xs, scale) ?? []) {
       const u = (v - o) / d;
       if (u < lo) lo = u;
       if (u > hi) hi = u;
-    });
+    }
   }
-  const read = lit ? at.samples.get(lit) : undefined;
+  const read = lit && LINES.has(lit.type) && !chart.origin(lit).arrange ? at.samples.get(lit) : undefined;
   const v = typeof read === 'number' ? read : read?.y2;
   const c = own && finite(v) ? (v - own[0]) / own[1] : (lo + hi) / 2;
   if (!finite(c)) return undefined;
@@ -193,7 +216,9 @@ export function loupeOf(
       };
       const marks = chart.marks();
       const lit = focusAt(chart, at!);
-      const [t, s] = yFit(chart, marks, lit, at!, [Math.min(a, b), Math.max(a, b)], zoom, h) ?? [0.5, 0.5];
+      const [t, s] = yFit(chart, marks, lit, at!, [Math.min(a, b), Math.max(a, b)], base, zoom, h) ?? [
+        0.5, 0.5,
+      ];
       const across = ([lo, hi]: readonly [number, number]): View => {
         const d = hi - lo;
         const ky = H / (2 * s * d);

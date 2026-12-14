@@ -94,6 +94,10 @@ export function capped(
   return lo ? [lo, hi!] : [a, b];
 }
 
+/** Each row's left and right in x units, `width` about its x, or NaN where `drawn` says it draws nothing. */
+export const spread = (x: Col, width: number, drawn: (i: number) => boolean): Col[] =>
+  [-width / 2, width / 2].map(d => Float64Array.from(x, (v, i) => (drawn(i) ? v + d : NaN)));
+
 /** Which columns give a rectangle its two x and two y, and how it is moved and grown in device pixels. */
 export type Part = {
   xa: number;

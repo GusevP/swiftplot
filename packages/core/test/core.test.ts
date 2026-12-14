@@ -100,7 +100,7 @@ import { calendar } from '../src/zone.js';
 import { fontFrom, textWidth } from '../src/text.js';
 import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
-import { loupeOf as loupeWith } from '../src/features/loupe.js';
+import { extentOver, loupeOf as loupeWith } from '../src/features/loupe.js';
 import { loupes } from '../src/features/pointing.js';
 import { grouped as groupedTip, grouping } from '../src/features/tooltip.js';
 import { tabled } from '../src/features/table.js';
@@ -29253,7 +29253,8 @@ test('the loupe paints a backdrop first and at full strength, and a stack as one
   const areas = ['A', 'B'].map((label, i) =>
     area({ x: [0, 10], y: [0.4, 0.4], stack: 's', color: [RED, BLUE][i]!, label }),
   );
-  const line_ = line({ x: [0, 10], y: [0.95, 0.95], color: '#00aa00', label: 'L', width: 2 });
+  const { seen: lined, traced: tracing } = loupePaints();
+  const line_ = tracing(line({ x: [0, 10], y: [0.95, 0.95], color: '#00aa00', label: 'L', width: 2 }));
   plot(stacked, {
     ...frame,
     marks: [...areas, line_],
@@ -29265,10 +29266,10 @@ test('the loupe paints a backdrop first and at full strength, and a stack as one
   await nextFrame();
   const nth = loupeNth(stacked);
   const alpha = (y: number) => pixel(stacked, 40, y, nth)[3]!;
-  // A and B are drawn at one strength, L at the dim.
+  // A and B are drawn at one strength, filling the box as the stack is fitted whole; L at the dim, above it.
   expect(alpha(80)).toBe(alpha(30));
-  expect(pixel(stacked, 40, 5, nth)[3]!).toBeGreaterThan(0);
-  expect(pixel(stacked, 40, 5, nth)[3]!).toBeLessThan(128);
+  expect(alpha(2)).toBe(alpha(30));
+  expect(lined).toEqual([['L', 0.3]]);
 });
 
 /** The middle of the run of ink `is` picks down column x of the loupe's canvas, 100 CSS px tall. */
@@ -29613,6 +29614,95 @@ test('a held line with no sample where the pointer is is let go: back between tw
   expect([at(30, 30), at(30, 52)]).toEqual(['A', 'A']);
   expect(at(80, 50)).toBeUndefined();
   expect(at(30, 52)).toBe('B');
+});
+
+/** The marks a chart of these lays and shows, which the loupe reads. */
+const laidOf = (marks: Mark[], more: Partial<Options> = {}) => {
+  let chart!: Internals;
+  plot(host(), { ...frame, marks, ...more, use: [grab(c => (chart = c))] });
+  return chart.marks();
+};
+/** The x scale of a loupe 100 device pixels a unit. */
+const LOUPE_X = { kx: 100, dpr: 1 };
+
+test("the loupe's extent holds a stack whole: 4 and 7 from 0 to 11, a negative one from its bottom to the baseline", () => {
+  const stacked = (ys: number[]) =>
+    laidOf(ys.map((y, i) => bar({ x: [5], y: [y], stack: 's', color: RED, label: 'AB'[i] })));
+  expect(extentOver(stacked([4, 7]), [4.9, 5.1], LOUPE_X)).toEqual([0, 11]);
+  expect(extentOver(stacked([-4, -7]), [4.9, 5.1], LOUPE_X)).toEqual([-11, 0]);
+});
+
+test("the loupe's extent counts a bar where it is drawn: capped, past its centre, and not in its category's gap", () => {
+  // A hidden, so B and C take half of the 0.8 each, capped to 4 px together about x 5: B 4.98 to 5, C 5 to 5.02.
+  const dodged = laidOf(
+    [0.9, 0.3, 0.6].map((y, i) =>
+      bar({ x: [5], y: [y], dodge: 'd', maxWidth: 2, color: RED, label: 'ABC'[i] }),
+    ),
+    { hidden: ['A'] },
+  );
+  expect(dodged.map(k => k.label)).toEqual(['B', 'C']);
+  expect(extentOver(dodged, [4, 6], LOUPE_X)).toEqual([0, 0.6]);
+  expect(extentOver(dodged, [5.005, 5.01], LOUPE_X)).toEqual([0, 0.6]);
+  expect(extentOver(dodged, [4.985, 4.99], LOUPE_X)).toEqual([0, 0.3]);
+  // Inside C's slot of 5 to 5.4, past what it draws.
+  expect(extentOver(dodged, [5.05, 5.3], LOUPE_X)).toBeUndefined();
+  const two = laidOf([bar({ x: [2, 5], y: [0.5, 0.7], dodge: 'd', color: RED, label: 'A' })]);
+  expect(extentOver(two, [5.2, 5.3], LOUPE_X)).toEqual([0, 0.7]);
+  expect(extentOver(two, [3, 4], LOUPE_X)).toBeUndefined();
+});
+
+test("the loupe's extent counts a candle or a box where its body is, and none that draws nothing", () => {
+  const candles = (n: number, open = [0.4, 0.5, 0.5]) =>
+    laidOf([
+      candlestick({
+        x: [1, 2, 3].slice(0, n),
+        open: open.slice(0, n),
+        close: [0.6, 0.7, 0.7].slice(0, n),
+        low: [0.1, 0.2, 0.2].slice(0, n),
+        high: [0.9, 0.8, 0.8].slice(0, n),
+        color: RED,
+        label: 'K',
+      }),
+    ]);
+  // Past the first candle's centre, in its body, which runs 0.7 to 1.3.
+  for (const n of [2, 3]) {
+    expect(extentOver(candles(n), [1.1, 1.2], LOUPE_X)).toEqual([0.1, 0.9]);
+    expect(extentOver(candles(n), [1.2, 1.2], LOUPE_X)).toEqual([0.1, 0.9]);
+    expect(extentOver(candles(n), [1.4, 1.6], LOUPE_X)).toBeUndefined();
+  }
+  expect(extentOver(candles(2, [NaN, 0.5]), [0.5, 2.5], LOUPE_X)).toEqual([0.2, 0.8]);
+  const boxes = laidOf([
+    box({
+      x: [1, 2],
+      min: [0.1, 0.2],
+      q1: [0.3, 0.3],
+      median: [NaN, 0.5],
+      q3: [0.7, 0.6],
+      max: [0.9, 0.8],
+      color: RED,
+      label: 'B',
+    }),
+  ]);
+  expect(extentOver(boxes, [0.5, 2.5], LOUPE_X)).toEqual([0.2, 0.8]);
+  expect(extentOver(boxes, [2.1, 2.2], LOUPE_X)).toEqual([0.2, 0.8]);
+  expect(extentOver(boxes, [1.1, 1.2], LOUPE_X)).toBeUndefined();
+});
+
+test('loupe() draws a focused stack whole, from its top to the baseline', async () => {
+  const el = host();
+  const marks = [4, 7].map((y, i) =>
+    bar({ x: [5], y: [y], stack: 's', color: [RED, BLUE][i]!, label: 'AB'[i] }),
+  );
+  plot(el, { ...frame, y: { domain: [0, 20], label: '' }, marks, use: [loupe({ size: [80, 100] })] });
+  // Inside B, which runs from 4 to 11.
+  hover(el, 50, 60);
+  await nextFrame();
+  const nth = loupeNth(el);
+  const [top, mid] = runOf(el, 40, nth, blueInk, true);
+  const [, bottom] = runOf(el, 40, nth, redInk, true);
+  nearRow(top, 0, 1);
+  nearRow(mid, 64, 1.5);
+  nearRow(bottom, 100, 1);
 });
 
 test('pinning, re-pinning and letting go of a set reads a still pointer again: the bold row and the loupe follow', async () => {

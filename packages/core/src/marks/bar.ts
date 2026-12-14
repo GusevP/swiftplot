@@ -241,14 +241,18 @@ const bounds = (o: BarOptions): Bounds => ({
 // The gap and the cap come off a bar's thickness: its width, or its height when it lies down.
 export const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
 
-/** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. */
-const cut = (o: BarOptions, own: Bounds, { kx, ky, dpr }: View): Bounds => {
+/** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. A lying bar needs `ky`. */
+const cut = (
+  o: BarOptions,
+  own: Bounds,
+  { kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>,
+): Bounds => {
   const flat = lies(o);
   const [a, b] = capped(
     flat ? own.y1 : own.x1,
     flat ? own.y2 : own.x2,
     o.maxWidth,
-    flat ? ky : kx,
+    flat ? ky! : kx,
     dpr,
     (o as Laid).slot,
   );
@@ -575,7 +579,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   };
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
-    ...(!flat && byX(() => spansOf(o, own, value))),
+    ...(!flat && {
+      ...byX(() => spansOf(o, own, value)),
+      drawnX(view: Pick<View, 'kx' | 'dpr'>) {
+        const { x1 = zero, x2 } = cut(o, own, view);
+        return [x1, x2];
+      },
+    }),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;

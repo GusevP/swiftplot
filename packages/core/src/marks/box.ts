@@ -3,7 +3,7 @@ import { painter, stops, type Paint } from '../paint.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
-import { focused, gpuRows, type Part } from './rects.js';
+import { focused, gpuRows, spread, type Part } from './rects.js';
 import { Path } from '../blank.js';
 
 /**
@@ -44,11 +44,13 @@ export function box(o: BoxOptions): Mark {
   // The axis must make room for the boxes, not only for their centres.
   const [first, last] = ends(x);
   const rows = gpuRows(new WeakMap(), [x], [min, q1, median, q3, max]);
+  let across: Col[] | undefined;
+  const drawn = (i: number) => [x, min, q1, median, q3, max].every(c => Number.isFinite(c[i]));
   // Each box's left, top, right and bottom in device pixels; a row with a number missing has none.
   const bounds = ({ ox, kx, oy, ky }: View) => {
     const edges = new Float64Array(n * 4).fill(NaN);
     for (let i = 0; i < n; i++) {
-      if (![x, min, q1, median, q3, max].every(c => Number.isFinite(c[i]))) continue;
+      if (!drawn(i)) continue;
       const mid = ox + x[i]! * kx;
       const l = Math.round(mid - (width * kx) / 2);
       const r = Math.max(Math.round(mid + (width * kx) / 2), l + 1);
@@ -85,6 +87,7 @@ export function box(o: BoxOptions): Mark {
   });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max], [x]),
+    drawnX: () => (across ??= spread(x, width, drawn)),
     overhang: 0.75,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
