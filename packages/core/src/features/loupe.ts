@@ -1,5 +1,6 @@
 import { context } from '../blank.js';
 import { extend } from '../color.js';
+import { lying } from '../marks/bar.js';
 import { extentIn } from '../marks/common.js';
 import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
@@ -366,13 +367,15 @@ export function loupeOf(
         return { ky, oy: H + (lo + (c - s) * d) * ky };
       };
       const ys = { y: across(y), y2: y2 ? across(y2) : undefined };
-      const place = (p: { x: number; y: number } | null | undefined) => {
+      // A row's dot is across it at the middle the loupe paints, which a gap or cap moves off its x, and along at its value.
+      const place = (p: { x: number; y: number; px?: number; py?: number } | null | undefined) => {
         if (!dot || !point || !p) return;
         const v = ys[chart.yAxis(point.mark)] ?? ys.y;
+        const lies = lying(point.mark);
         Object.assign(dot.style, {
           display: '',
-          left: `${(ox + p.x * kx) / dpr}px`,
-          top: `${(v.oy - p.y * v.ky) / dpr}px`,
+          left: `${p.px !== undefined && !lies ? p.px : (ox + p.x * kx) / dpr}px`,
+          top: `${p.py !== undefined && lies ? p.py : (v.oy - p.y * v.ky) / dpr}px`,
         });
       };
       if (!ctx) return place(point);

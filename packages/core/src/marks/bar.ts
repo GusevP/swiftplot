@@ -240,6 +240,7 @@ const bounds = (o: BarOptions): Bounds => ({
 
 // The gap and the cap come off a bar's thickness: its width, or its height when it lies down.
 export const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
+export const lying = (k: Mark) => k.type === 'bar' && lies(k.options as Laid);
 
 /** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. A lying bar needs `ky`. */
 const cut = (
