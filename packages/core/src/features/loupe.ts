@@ -23,7 +23,7 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
  */
 export function loupe({ zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions = {}): Feature {
   if (!finite(zoom) || zoom < 1) throw new TypeError('loupe: zoom takes a number of 1 or more');
-  if (!Array.isArray(size) || ![...size].every(v => v > 0 && finite(v)) || size.length - 2)
+  if (!Array.isArray(size) || size.length - 2 || ![size[0], size[1]].every(v => finite(v) && v > 0))
     throw new TypeError('loupe: size takes two positive numbers');
   if (mode !== 'x' && mode !== 'nearest') throw new TypeError("loupe: mode takes 'x' or 'nearest'");
   const [w, h] = size;

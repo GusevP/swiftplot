@@ -28983,7 +28983,14 @@ test('loupe() checks its options when called', () => {
     [200, 140, 1],
     Object.assign([], { length: 2 }),
     Object.assign([], { 1: 10 }),
+    [Symbol(), 10],
+    [10, Symbol()],
+    [10n, 10],
+    [{ valueOf: () => 10 }, 10],
+    ['200', 140],
+    Array.from({ length: 1e6 }).fill(10),
     '200',
+    Symbol(),
   ])
     expect(() => loupe({ size: size as never })).toThrow('loupe: size takes two positive numbers');
   expect(() => loupe({ mode: 'y' as never })).toThrow("loupe: mode takes 'x' or 'nearest'");
