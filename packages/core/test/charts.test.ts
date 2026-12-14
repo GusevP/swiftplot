@@ -25149,3 +25149,57 @@ test("the loupe's caption of a scatter's dot on a time axis is the dot's date, a
   expect(tipBoxOf(el)!.textContent).toContain(caption);
   expect(badge).toBe('3');
 });
+
+test("the loupe on a barChart reads the focus' bar from a key step and with the pointer above a short bar", async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', v: 2 },
+      { c: 'b', v: 8 },
+    ],
+    x: 'c',
+    y: 'v',
+    ...BOX,
+  });
+  plot(el, { ...spec, use: [...spec.use!, loupe(), c => ((chart = c), { destroy() {} })] });
+  const dotShown = async () => {
+    await nextFrame();
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const dot = ([...box.children] as HTMLElement[]).find(k => k.style.borderRadius === '50%')!;
+    return dot.style.display !== 'none';
+  };
+  hover(el, chart.xPx(0), chart.yPx(6));
+  expect(loupeTexts(el)).toEqual(['a', '2']);
+  expect(await dotShown()).toBe(true);
+  groupOf(el).focus();
+  await keys('{End}');
+  expect(loupeTexts(el)).toEqual(['b', '8']);
+  expect(await dotShown()).toBe(true);
+  const stacked = host();
+  const rows = [
+    { c: 'a', v: 4, s: 'p' },
+    { c: 'a', v: 7, s: 'q' },
+  ];
+  const two = barChart.spec({ data: rows, x: 'c', y: 'v', series: 's', stack: true, ...BOX });
+  plot(stacked, { ...two, use: [...two.use!, loupe()] });
+  groupOf(stacked).focus();
+  await keys('{Home}');
+  // The key names p's bar of the stack, which no pointer is in.
+  expect(loupeTexts(stacked)).toEqual(['a', '4']);
+});
+
+test("the loupe's caption of a heatmapChart's cell by the nearest point is its column's name, as its tooltip writes it", () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = heatmapChart.spec({ data: loads(), x: 'hour', y: 'day', ...BOX });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(1), chart.yPx(1));
+  const [caption, badge] = loupeTexts(el);
+  expect(caption).toBe('01');
+  expect(tipBoxOf(el)!.textContent).toContain('01');
+  expect(badge).toBeNull();
+});

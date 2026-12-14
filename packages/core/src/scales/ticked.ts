@@ -10,7 +10,8 @@ type Ticked = Axis & { tickList: string; wrapped: Scale };
 type Ticking = { readonly step?: number; readonly integer?: boolean; readonly maxTicks?: number };
 type Stepped = Axis & { tickStep?: number; tickWhole?: boolean; tickMost?: number };
 
-function dates(axis: TimeAxis, values: number[], locale: Locale): (t: number) => string {
+/** A time axis' dates as its ticks write them: with the time where any of values has one, in the axis' zone. */
+export function dates(axis: TimeAxis, values: number[], locale: Locale): (t: number) => string {
   const clock = calendar(axis.timeZone ?? axis.utc);
   const timed = values.some(t => clock.fields(t).slice(3).some(Boolean));
   const seconds = values.some(t => clock.fields(t)[5]);

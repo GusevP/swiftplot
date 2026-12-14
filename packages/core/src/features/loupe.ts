@@ -2,9 +2,11 @@ import { context } from '../blank.js';
 import { extend } from '../color.js';
 import { extentIn } from '../marks/common.js';
 import { scale } from '../scale.js';
+import { dates } from '../scales/ticked.js';
+import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
-import type { Feature, Hit, Internals, Mark, Sample, View } from '../types.js';
-import { kept, reading, titleArgs } from './describe.js';
+import type { Axis, Feature, Hit, Internals, Mark, Sample, View } from '../types.js';
+import { heldRow, kept, reading, sampleOf, titleArgs } from './describe.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
@@ -50,6 +52,8 @@ const UNVALUED = new Set(['candlestick', 'box', 'heatmap']);
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 /** Where a sample stands in y: its value, or a band's top. */
 const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
+/** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
+const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.key.row) : p.samples.get(k));
 
 /** How much nearer the pointer another line must be before the focus leaves the one it holds. */
 const NEARER_PX = 6;
@@ -213,7 +217,7 @@ export function loupeOf(
   if (!Array.isArray(size) || size.length - 2 || ![size[0], size[1]].every(v => finite(v) && v > 0))
     throw new TypeError('loupe: size takes two positive numbers');
   if (mode !== 'x' && mode !== 'nearest') throw new TypeError("loupe: mode takes 'x' or 'nearest'");
-  if (!Array.isArray(parts) || !parts.every(p => (PARTS as readonly unknown[]).includes(p)))
+  if (!Array.isArray(parts) || ![...parts].every(p => (PARTS as readonly unknown[]).includes(p)))
     throw new TypeError(
       "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'",
     );
@@ -262,10 +266,26 @@ export function loupeOf(
       e.style.display = none ? 'none' : '';
       e.textContent = none ? '' : String(text);
     };
-    /** The text of a value on an axis with no text of the chart's: its format, else the locale's number. */
+    let dated:
+      | { marks: readonly Mark[]; axis: Axis; locale: unknown; write: (t: number) => string }
+      | undefined;
+    /**
+     * The text of a value on an axis with no text of the chart's: its format, else on a time x axis a date as its
+     * ticks write one, with the time where the marks have one, else the locale's number.
+     */
     const axisText = (key: 'x' | 'y' | 'y2') => {
       const laid = chart.laid();
-      return (laid && laid.axes.find(a => a[0] === key)?.[1].format) || numberText(chart.locale());
+      const axis = laid ? laid.axes.find(a => a[0] === key)?.[1] : undefined;
+      if (axis?.format) return axis.format;
+      if (key !== 'x' || zoneOfAxis(axis) === undefined) return numberText(chart.locale());
+      const [marks, locale] = [chart.marks(), chart.locale()];
+      if (dated?.marks === marks && dated.axis === axis && dated.locale === locale) return dated.write;
+      const xs = marks.flatMap(k =>
+        (k.places ?? k.channels.x.filter(c => c.length === k.points)).flatMap(c => Array.from(c)),
+      );
+      const write = dates(axis as TimeAxis, xs, locale);
+      dated = { marks, axis: axis!, locale, write };
+      return write;
     };
     /**
      * x in the marks' space as a caption with no title writes it: its category, else what the text in mode 'nearest'
@@ -326,7 +346,7 @@ export function loupeOf(
       const marks = chart.marks();
       const hit = nearest ? (at as Near).hit : undefined;
       const lit = hit ? null : focusAt(chart, at as Along);
-      const sample = lit ? (at as Along).samples.get(lit) : undefined;
+      const sample = lit ? sampleAt(at as Along, lit) : undefined;
       const read = hit ? hit.y : yOf(sample);
       const [c, s] = yFit(
         chart,
@@ -429,12 +449,27 @@ export function loupeOf(
       }
       // The read x in the box's pixels: off its middle where the window stops at the plot's edge.
       const u = ((chart.xPx(x) - (c - half)) * w) / (2 * half);
-      if (rule) Object.assign(rule.style, { left: `${Math.round(u)}px`, background: theme.text });
+      // At the right end u is w, past the last column the box shows.
+      if (rule)
+        Object.assign(rule.style, {
+          left: `${Math.max(Math.min(Math.round(u), w - 1), 0)}px`,
+          background: theme.text,
+        });
       // The series read: the focus, or of a stack or dodge the bar the pointer is in; the mark hit by the nearest.
       const lit = along && focus(along);
-      const bar = along && lit?.rows?.holding ? litAt(chart, along, lit) : undefined;
+      /** Of a bar with no other bar of its stack, dodge or group to pick from, its row at x, the pointer in it or not. */
+      const held = () => {
+        const row = heldRow(chart, lit!, along!.x);
+        const alone = !chart.marks().some(k => k !== lit && !!k.rows?.holding && withFocus(chart, lit!, k));
+        const p = row < 0 || !alone ? null : chart.row(lit!, row);
+        return p ? { ...p, mark: lit!, row } : undefined;
+      };
+      const key = along?.key;
+      const keyed =
+        key && lit && key.mark.rows?.holding && withFocus(chart, lit, key.mark) ? key.hit : undefined;
+      const bar = along && lit?.rows?.holding ? (keyed ?? litAt(chart, along, lit) ?? held()) : undefined;
       const mark = hit?.mark ?? (lit?.rows?.holding ? bar?.mark : (lit ?? undefined));
-      const s = along && mark ? kept(along.samples.get(mark)) : undefined;
+      const s = along && mark ? sampleAt(along, mark) : undefined;
       const axis = mark && chart.yAxis(mark);
       const value = hit ? chart.real(axis!, hit.value ?? hit.y) : mark && reading(chart, mark, s);
       const placed = hit ?? bar;

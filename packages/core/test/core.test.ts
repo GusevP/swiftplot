@@ -28999,7 +28999,11 @@ test('loupe() checks its options when called', () => {
   expect(() => loupe({ mode: 'y' as never })).toThrow("loupe: mode takes 'x' or 'nearest'");
   expect(() => loupe({ zoom: 1, size: [0.5, 0.5], mode: 'nearest' })).not.toThrow();
   const parts = "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'";
-  for (const given of ['line', null, {}, ['line', 'lens'], [undefined]])
+  // Holes, which every() skips: one alone, and one between two parts.
+  const [hole, holed]: [string[], string[]] = [[], ['line']];
+  hole.length = 1;
+  holed[2] = 'dot';
+  for (const given of ['line', null, {}, ['line', 'lens'], [undefined], hole, holed])
     expect(() => loupe({ parts: given as never })).toThrow(parts);
   expect(() => loupe({ parts: [] })).not.toThrow();
   expect(() => loupe({ parts: ['dot', 'dot', 'window'] })).not.toThrow();
@@ -30304,4 +30308,99 @@ test("loupe() by the nearest point writes no badge on a candle, a box and a heat
     null,
   ]);
   expect(await read([dots({ x: [5], y: [0.5], r: [4], color: RED })])).toEqual(['5', '0.5']);
+});
+
+test("loupe() reads the keys' own row where two rows of a line share an x: its badge, the badge function's y and the fit", async () => {
+  for (const custom of [false, true]) {
+    const el = host();
+    const marks = [line({ x: [2, 2, 8], y: [0.2, 0.8, 0.5], color: RED, width: 2, label: 'A', group: 'A' })];
+    const badge = custom ? (p: { y: number }) => `y ${p.y}` : undefined;
+    plot(el, { ...frame, marks, use: [loupe({ size: [80, 100], badge }), tooltip(X_TIP), a11y(X_TIP)] });
+    groupOf(el).focus();
+    await keys('{Home}');
+    await nextFrame();
+    const { badge: said, dot } = loupeBits(el);
+    expect(shownText(said)).toBe(custom ? 'y 0.2' : '0.20');
+    // The box is centred on the row read, 0.2, so the stroke up to 0.8 at the same x runs from the middle to the top.
+    expect(parseFloat(dot!.style.top)).toBeCloseTo(50, 0);
+    nearRow(inkAt(el, parseFloat(dot!.style.left)), 25, 2);
+    el.remove();
+  }
+});
+
+test("loupe()'s line keeps to the box's last column at the plot's right end, read along x or by the nearest point", async () => {
+  for (const mode of ['x', 'nearest'] as const) {
+    const el = host();
+    const marks =
+      mode === 'x'
+        ? [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'A', group: 'A' })]
+        : [dots({ x: [10], y: [0.5], r: [4], color: RED })];
+    plot(el, { ...frame, marks, use: [loupe({ size: [80, 100], mode, parts: ['line'] })] });
+    hover(el, 99.95, 50);
+    expect(loupeBits(el).rule!.style.left).toBe('79px');
+    hover(el, 99.5, 50);
+    expect(loupeBits(el).rule!.style.left).toBe(mode === 'x' ? '76px' : '79px');
+    el.remove();
+  }
+});
+
+test("loupe() puts its dot on the middle of the dodged bar the pointer is in, off the line at the column's x", async () => {
+  const el = host();
+  let chart!: Internals;
+  const pair = [0.8, 0.4].map((y, i) =>
+    bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, label: 'AB'[i] }),
+  );
+  plot(el, {
+    ...frame,
+    marks: pair,
+    use: [
+      loupe({ size: [80, 100], parts: ['line', 'dot', 'badge'] }),
+      tooltip({ ...X_TIP, snap: () => 5 }),
+      grab(c => (chart = c)),
+    ],
+  });
+  const { px } = chart.row(chart.marks()[1]!, 0)!;
+  hover(el, px, 70);
+  await nextFrame();
+  const { rule, dot, badge } = loupeBits(el);
+  expect(shownText(badge)).toBe('0.40');
+  expect(rule!.style.left).toBe('40px');
+  expect(dot!.style.display).toBe('');
+  // B's middle is px - 50 CSS pixels right of x 5, magnified 8 times.
+  expect(parseFloat(dot!.style.left)).toBeCloseTo(40 + (px - 50) * 8, 0);
+  expect(parseFloat(dot!.style.left) - 40).toBeGreaterThan(1);
+});
+
+test("loupe() writes a time axis' x as a date as its ticks do, with the time where the data has one, in its zone and locale, by the nearest point or along x, with an app's tooltip or none", () => {
+  const start = Date.UTC(2026, 10, 3);
+  const cases = [
+    [864e5, undefined, undefined, 'Nov 4, 2026'],
+    [36e5, 'Asia/Kolkata', undefined, 'Nov 3, 2026 06:30'],
+    [864e5, undefined, 'de-DE', '4. Nov. 2026'],
+  ] as const;
+  for (const [step, timeZone, locale, want] of cases)
+    for (const mode of ['nearest', 'x'] as const)
+      for (const tip of mode === 'x' ? [false] : [false, true]) {
+        const el = host();
+        let chart!: Internals;
+        const x = [0, 1, 2].map(i => start + i * step);
+        const marks =
+          mode === 'nearest'
+            ? [dots({ x, y: [0.2, 0.5, 0.8], r: [4, 4, 4], color: RED })]
+            : [line({ x, y: [0.2, 0.5, 0.8], color: RED })];
+        plot(el, {
+          ...frame,
+          locale,
+          x: time({ label: '', ...(timeZone && { timeZone }) }),
+          marks,
+          use: [
+            ...(tip ? [tooltip({ mode: 'nearest', text: () => 'hit' })] : []),
+            loupe({ mode, parts: ['caption'] }),
+            grab(c => (chart = c)),
+          ],
+        });
+        hover(el, chart.xPx(x[1]!) + 0.2, chart.yPx(0.5));
+        expect(shownText(loupeBits(el).caption)).toBe(want);
+        el.remove();
+      }
 });
