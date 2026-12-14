@@ -29890,3 +29890,175 @@ test('pinning, re-pinning and letting go of a set reads a still pointer again: t
     ['C', 0.3],
   ]);
 });
+
+/** The dots' hit, counted on the chart's own views. */
+const hitCounted = (k: Mark) => {
+  const seen = { hits: 0 };
+  return {
+    seen,
+    mark: {
+      ...k,
+      prepare: (v: View, p?: Mark) => {
+        const r = k.prepare(v, p);
+        return v.aside
+          ? r
+          : {
+              ...r,
+              hit: ((...a: Parameters<NonNullable<Prepared['hit']>>) => (
+                seen.hits++,
+                r.hit!(...a)
+              )) as Prepared['hit'],
+            };
+      },
+    } as Mark,
+  };
+};
+const NEAR_TIP: TooltipOptions = { mode: 'nearest', text: label => label, reach: 5 };
+
+test('loupe() by the nearest point magnifies a scatter zoom times on both axes round the hit, every mark at full strength', async () => {
+  const el = host();
+  const { seen, traced } = loupePaints();
+  const marks = [
+    traced(dots({ x: [5], y: [0.5], r: [2], color: RED, label: 'A' })),
+    traced(dots({ x: [5.25], y: [0.525], r: [2], color: BLUE, label: 'B' })),
+  ];
+  plot(el, { ...frame, marks, use: [loupe({ mode: 'nearest', size: [80, 80] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  const nth = loupeNth(el);
+  // B is 2.5 CSS px right of A and 2.5 up on the chart, 20 and 20 in the loupe.
+  expect([
+    reddish(pixel(el, 40, 40, nth)),
+    bluish(pixel(el, 60, 20, nth)),
+    bluish(pixel(el, 50, 30, nth)),
+  ]).toEqual([true, true, false]);
+  expect(seen).toEqual([
+    ['A', 1],
+    ['B', 1],
+  ]);
+});
+
+test("loupe() by the nearest point makes a heatmap's cell zoom times as wide and as high", async () => {
+  const el = host();
+  const values = Array.from({ length: 100 }, (_, i) => (i + Math.floor(i / 10)) % 2);
+  const color = sequential({ stops: [RED, BLUE] });
+  plot(el, {
+    ...frame,
+    marks: [heatmap({ values, columns: 10, x: [0, 10], y: [0, 1], color })],
+    use: [loupe({ mode: 'nearest', size: [200, 200] })],
+  });
+  // The cell of column 5, row 4: 10 CSS px square, centred at (55, 55).
+  hover(el, 55, 55);
+  await nextFrame();
+  const nth = loupeNth(el);
+  const [l, r] = runOf(el, 100, nth, bluish, false, 200);
+  const [t, b] = runOf(el, 100, nth, bluish, true, 200);
+  nearRow(l, 60, 2);
+  nearRow(r, 140, 2);
+  nearRow(t, 60, 2);
+  nearRow(b, 140, 2);
+});
+
+test('loupe() by the nearest point keeps both windows inside the plot at its corner, and inside a plot smaller than them', async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [dots({ x: [0], y: [0], r: [3], color: RED })],
+    use: [loupe({ mode: 'nearest', size: [80, 80] })],
+  });
+  hover(el, 1, 99);
+  await nextFrame();
+  const nth = loupeNth(el);
+  // x 0 to 1 and y 0 to 0.1: the dot at the loupe's bottom left.
+  expect([reddish(pixel(el, 1, 78, nth)), reddish(pixel(el, 40, 40, nth))]).toEqual([true, false]);
+  const tall = host();
+  plot(tall, {
+    ...frame,
+    marks: [dots({ x: [5], y: [0.25], r: [3], color: RED })],
+    use: [loupe({ mode: 'nearest', size: [80, 1600] })],
+  });
+  hover(tall, 50, 75);
+  await nextFrame();
+  // 1600 / 8 is taller than the plot's 100 px: the loupe shows y 0 to 1 at 16 times.
+  expect([
+    reddish(pixel(tall, 40, 1200, loupeNth(tall))),
+    reddish(pixel(tall, 40, 800, loupeNth(tall))),
+  ]).toEqual([true, false]);
+});
+
+test('loupe() by the nearest point shows while there is a hit and hides with it, and on an update that takes the mark away', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED })],
+    use: [loupe({ mode: 'nearest' })],
+  });
+  hover(el, 90, 10);
+  expect(loupeOf(el)).toBeUndefined();
+  hover(el, 52, 50);
+  expect(loupeOf(el)!.style.display).toBe('');
+  hover(el, 90, 10);
+  expect(loupeOf(el)!.style.display).toBe('none');
+  hover(el, 52, 50);
+  chart.update({ marks: [] });
+  await nextFrame();
+  expect(loupeOf(el)!.style.display).toBe('none');
+});
+
+test('loupe() by the nearest point: a line that wins the hit is fitted as a focused line round the hit, a dot that wins it on both axes', async () => {
+  const el = host();
+  const x = Array.from({ length: 11 }, (_, i) => i);
+  plot(el, {
+    ...frame,
+    marks: [
+      line({ x, y: x.map(v => v / 10), color: RED, width: 2, hit: nearestOnLine }),
+      dots({ x: [2], y: [0.8], r: [3], color: BLUE }),
+    ],
+    use: [loupe({ mode: 'nearest', size: [80, 100] })],
+  });
+  // 4 px above the line at x 5: the hit is on the line, at the loupe's middle row, at the chart's slope.
+  hover(el, 50, 46);
+  await nextFrame();
+  nearRow(inkAt(el, 40), 50, 3);
+  nearRow(inkAt(el, 2) ?? inkAt(el, 3), 88, 4);
+  // On the dot: magnified on both axes round it, the line far off.
+  hover(el, 20, 20);
+  await nextFrame();
+  expect([bluish(pixel(el, 40, 50, loupeNth(el))), inkAt(el, 40)]).toEqual([true, undefined]);
+});
+
+test.each([
+  ['tooltip() then loupe()', () => [tooltip(NEAR_TIP), loupe({ mode: 'nearest' })]],
+  ['loupe() then tooltip()', () => [loupe({ mode: 'nearest' }), tooltip(NEAR_TIP)]],
+  [
+    "the internal entry of a nearest tooltip's text",
+    () => {
+      const t = grouping(NEAR_TIP);
+      return [groupedTip(t), loupeWith({}, t)];
+    },
+  ],
+] as [string, () => Feature[]][])(
+  "%s: a nearest tooltip and a loupe read one hit, at the tooltip's reach",
+  async (_, use) => {
+    const el = host();
+    const both = hitCounted(dots({ x: [5], y: [0.5], r: [2], color: RED, label: 'A' }));
+    plot(el, { ...frame, marks: [both.mark], use: use() });
+    // 8 px off: within the default 20, past the tooltip's 5.
+    hover(el, 58, 50);
+    expect([tipBoxOf(el)?.style.display ?? 'none', loupeOf(el)?.style.display ?? 'none']).toEqual([
+      'none',
+      'none',
+    ]);
+    both.seen.hits = 0;
+    hover(el, 52, 50);
+    expect([tipBoxOf(el)!.style.display, loupeOf(el)!.style.display]).not.toContain('none');
+    await nextFrame();
+    expect(reddish(pixel(el, 100, 70, loupeNth(el)))).toBe(true);
+    const solo = host();
+    const alone = hitCounted(dots({ x: [5], y: [0.5], r: [2], color: RED, label: 'A' }));
+    plot(solo, { ...frame, marks: [alone.mark], use: [tooltip(NEAR_TIP)] });
+    alone.seen.hits = 0;
+    hover(solo, 52, 50);
+    expect(both.seen.hits).toBe(alone.seen.hits);
+  },
+);

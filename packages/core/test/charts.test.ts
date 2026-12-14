@@ -47,7 +47,7 @@ import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
-import { extentOver } from '../src/features/loupe.js';
+import { extentOver, loupe } from '../src/features/loupe.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
@@ -25018,4 +25018,35 @@ test("the loupe's extent over an easy chart's laid marks: a stack whole with its
   // The body runs 4.7 to 5.3.
   expect(over(candle, [5.1, 5.2])).toEqual([10, 90]);
   expect(over(candle, [5.4, 5.5])).toBeUndefined();
+});
+
+test("the loupe by the nearest point reads a histogram's bar and a candle from a hit, y fitted to what its window draws", async () => {
+  const shown = async (o: Options, at: (chart: Internals) => [number, number]) => {
+    const el = host();
+    let chart!: Internals;
+    plot(el, {
+      ...o,
+      use: [loupe({ mode: 'nearest', size: [80, 80] }), c => ((chart = c), { destroy() {} })],
+    });
+    const [px, py] = at(chart);
+    hover(el, px, py);
+    await nextFrame();
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const nth = [...el.querySelectorAll('canvas')].indexOf(box.querySelector('canvas')!);
+    return runOf(el, 40, nth, p => p[3]! > 0, true, 80);
+  };
+  // One bin of 9 in the middle, 10 CSS px of it in the loupe: from its top to the baseline.
+  const [top, bottom] = await shown(histogramChart.spec({ data: [1, 3, 5, 5, 5, 7, 9], ...BOX }), c => [
+    50,
+    c.yPx(1),
+  ]);
+  expect([top, bottom]).toEqual([expect.toBeOneOf([0, 1, 2, 3, 4, 5, 6, 7, 8]), expect.toBeOneOf([79, 80])]);
+  // The middle candle runs from 15 to 85: its wick spans the loupe.
+  const data = candles().map((c, i) => ({ ...c, n: [2, 8, 5][i]! }));
+  const [high, low] = await shown(candlestickChart.spec({ data, x: 'n', ...BOX }), c => [
+    c.xPx(5),
+    c.yPx(50),
+  ]);
+  expect(high).toBeLessThan(12);
+  expect(low).toBeGreaterThan(68);
 });

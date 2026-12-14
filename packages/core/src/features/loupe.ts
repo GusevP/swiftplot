@@ -7,8 +7,8 @@ import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, loupes, withFocus, xTexts, type Along, type ByX } from './pointing.js';
-import type { Grouped } from './tooltip.js';
+import { follows, loupes, withFocus, xTexts, type Along, type ByX, type Near } from './pointing.js';
+import { tipReach, type Grouped } from './tooltip.js';
 import { DIM, nextFrame, unprinted } from './unprinted.js';
 
 export type LoupeOptions = {
@@ -73,6 +73,8 @@ export function focusAt(chart: Internals, at: Along): Mark | null {
 }
 
 const LINES = new Set(['line', 'area']);
+/** Marks read by the nearest point, which the loupe magnifies on both axes round the one hit. */
+const POINTS = new Set(['dots', 'heatmap']);
 
 /**
  * The least and greatest y the marks draw between a and b on x, in a view of this x origin and scale: a row counts only
@@ -93,11 +95,22 @@ export function extentOver(
   return lo <= hi ? [lo, hi] : undefined;
 }
 
+/** k's y axis window as its start, its span and its height in CSS pixels; none for an empty one. */
+const sharesOf = (chart: Internals, k: Mark) => {
+  const axis = chart.yAxis(k);
+  const span = chart.view()[axis];
+  const d = span ? span[1] - span[0] : 0;
+  return d
+    ? ([span![0], d, Math.abs(chart.yPx(span![1], axis) - chart.yPx(span![0], axis))] as const)
+    : undefined;
+};
+
 /**
  * Where y goes. A focused line or unstacked area is centred on its value read, else on its extent over the window; a
  * focused stack, dodge, bar, candle or box is centred on the extent of all its members, so it is whole with its
  * baseline. The half range is the larger of what holds that extent inside the marks' overhang and what keeps y's pixels
- * per unit at or under `zoom` times the chart's. With no focus, the same over every such mark. Each mark counts on its
+ * per unit at or under `zoom` times the chart's. With no focus, the same over every such mark. A dot or a heatmap
+ * cell hit is magnified `zoom` times round its read value, the window kept inside the chart's. Each mark counts on its
  * own axis, as shares of that axis' window, so one [t, s] fits y and y2 alike; none where it does not apply, or where
  * nothing is drawn in the window.
  */
@@ -105,7 +118,7 @@ function yFit(
   chart: Internals,
   marks: readonly Mark[],
   lit: Mark | null,
-  at: Along,
+  read: number | undefined,
   xs: readonly [number, number],
   scale: Pick<View, 'ox' | 'kx' | 'dpr'>,
   zoom: number,
@@ -113,16 +126,13 @@ function yFit(
 ): [number, number] | undefined {
   // Besides lines, only marks that say which x they paint: a lying bar or error bar has none, and keeps y.
   const fits = (k: Mark) => !k.backdrop && (LINES.has(k.type) || !!k.drawnX);
-  const view = chart.view();
-  const shares = (k: Mark) => {
-    const axis = chart.yAxis(k);
-    const span = view[axis];
-    const d = span ? span[1] - span[0] : 0;
-    return d
-      ? ([span![0], d, Math.abs(chart.yPx(span![1], axis) - chart.yPx(span![0], axis))] as const)
-      : undefined;
-  };
+  const shares = (k: Mark) => sharesOf(chart, k);
   const own = lit && shares(lit);
+  if (lit && POINTS.has(lit.type)) {
+    if (!own || !finite(read)) return undefined;
+    const s = Math.min(h / (2 * zoom * own[2]), 0.5);
+    return [Math.min(Math.max((read - own[0]) / own[1], s), 1 - s), s];
+  }
   if (lit && !(fits(lit) && own)) return undefined;
   let lo = Infinity;
   let hi = -Infinity;
@@ -140,8 +150,7 @@ function yFit(
       if (u > hi) hi = u;
     }
   }
-  const read = lit && LINES.has(lit.type) && !chart.origin(lit).arrange ? at.samples.get(lit) : undefined;
-  const v = typeof read === 'number' ? read : read?.y2;
+  const v = lit && LINES.has(lit.type) && !chart.origin(lit).arrange ? read : undefined;
   const c = own && finite(v) ? (v - own[0]) / own[1] : (lo + hi) / 2;
   if (!finite(c)) return undefined;
   const need = lo <= hi ? Math.max(hi - c, c - lo, 0) : 0;
@@ -150,7 +159,8 @@ function yFit(
 }
 
 /**
- * A box beside the pointer that draws the chart's own marks again, `zoom` times wider, round the x the pointer reads.
+ * A box beside the pointer that draws the chart's own marks again, `zoom` times wider, round the x the pointer reads,
+ * or in mode 'nearest' round the point hit, a dot or a heatmap's cell `zoom` times higher too.
  * It needs a chart with frame 'axes'; wrong options throw when it is called.
  */
 export function loupe(options: LoupeOptions = {}): Feature {
@@ -173,11 +183,13 @@ export function loupeOf(
     const own: ByX | undefined = t?.mode === 'x' ? { text: t, from: from! } : undefined;
     const by = () => own ?? xTexts.get(chart);
     const free = {};
+    const nearest = (t?.mode ?? mode) === 'nearest';
+    // A loupe by the nearest point has no focus, so a tooltip beside it makes no row bold.
     const focus = (p: Along) => focusAt(chart, p);
-    loupes.set(chart, focus);
+    if (!nearest) loupes.set(chart, focus);
     let box: HTMLDivElement | undefined;
     let canvas: HTMLCanvasElement | undefined;
-    let at: Along | undefined;
+    let at: Along | Near | undefined;
     let cancel: (() => void) | undefined;
     const stop = () => {
       cancel?.();
@@ -195,7 +207,8 @@ export function loupeOf(
       const [l, r] = [chart.xPx(x[0]), chart.xPx(x[1])].sort((a, b) => a - b) as [number, number];
       // The window keeps to the plot: near its edge it stops there, off centre from the x read.
       const half = Math.min(w / zoom, r - l) / 2;
-      const c = Math.min(Math.max(chart.xPx(at!.x), l + half), r - half);
+      const hit = nearest ? (at as Near).hit : undefined;
+      const c = Math.min(Math.max(chart.xPx(hit ? hit.x : (at as Along).x), l + half), r - half);
       const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
       if (!(a !== b && finite(a) && finite(b))) return;
       const kx = W / (b - a);
@@ -215,10 +228,19 @@ export function loupeOf(
         aside: true,
       };
       const marks = chart.marks();
-      const lit = focusAt(chart, at!);
-      const [t, s] = yFit(chart, marks, lit, at!, [Math.min(a, b), Math.max(a, b)], base, zoom, h) ?? [
-        0.5, 0.5,
-      ];
+      const lit = hit ? null : focusAt(chart, at as Along);
+      const sample = lit ? (at as Along).samples.get(lit) : undefined;
+      const read = hit ? hit.y : typeof sample === 'number' ? sample : sample?.y2;
+      const [t, s] = yFit(
+        chart,
+        marks,
+        hit?.mark ?? lit,
+        read,
+        [Math.min(a, b), Math.max(a, b)],
+        base,
+        zoom,
+        h,
+      ) ?? [0.5, 0.5];
       const across = ([lo, hi]: readonly [number, number]): View => {
         const d = hi - lo;
         const ky = H / (2 * s * d);
@@ -226,7 +248,10 @@ export function loupeOf(
       };
       const views = { y: across(y), y2: y2 ? across(y2) : undefined };
       const strong = (k: Mark) =>
-        !!k.backdrop || (!!lit && withFocus(chart, lit, k)) || !marks.some(m => m.group !== undefined);
+        nearest ||
+        !!k.backdrop ||
+        (!!lit && withFocus(chart, lit, k)) ||
+        !marks.some(m => m.group !== undefined);
       for (const k of [...marks.filter(k => k.backdrop), ...marks.filter(k => !k.backdrop)]) {
         ctx.save();
         try {
@@ -241,38 +266,50 @@ export function loupeOf(
       stop();
       if (box) box.style.display = 'none';
     };
-    const following = follows(chart, {
-      mode: 'x',
-      // Read at each place, so a tooltip installed after the loupe still shares its snap.
-      get from() {
-        return by()?.from ?? free;
-      },
-      reach: () => reachOf(chart, by()?.text.reach),
-      show(p) {
-        if (chart.frame() !== 'axes' || !chart.laid()) return hide();
-        at = p;
-        focus(p);
-        if (!box) {
-          box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99');
-          unprinted.add(box);
-          canvas = box.appendChild(chart.doc.createElement('canvas'));
-          const ctx = context(canvas);
-          if (ctx) extend(ctx, css => (typeof css === 'string' ? chart.color(css) : css));
-          canvas.style.cssText = `display:block;width:${w}px;height:${h}px`;
-        }
-        const { surface, border } = chart.theme();
-        const { left, top } = place(p.px, p.py ?? chart.margin().top, w + 2, h + 2, chart.size());
-        Object.assign(box.style, {
-          display: '',
-          background: surface,
-          borderColor: border,
-          transform: `translate(${left}px, ${top}px)`,
-        });
-        stop();
-        cancel = nextFrame(chart.win, paint);
-      },
-      hide,
-    });
+    const show = (p: Along | Near) => {
+      if (chart.frame() !== 'axes' || !chart.laid()) return hide();
+      at = p;
+      if (!nearest) focus(p as Along);
+      if (!box) {
+        box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99');
+        unprinted.add(box);
+        canvas = box.appendChild(chart.doc.createElement('canvas'));
+        const ctx = context(canvas);
+        if (ctx) extend(ctx, css => (typeof css === 'string' ? chart.color(css) : css));
+        canvas.style.cssText = `display:block;width:${w}px;height:${h}px`;
+      }
+      const { surface, border } = chart.theme();
+      const { left, top } = place(p.px, p.py ?? chart.margin().top, w + 2, h + 2, chart.size());
+      Object.assign(box.style, {
+        display: '',
+        background: surface,
+        borderColor: border,
+        transform: `translate(${left}px, ${top}px)`,
+      });
+      stop();
+      cancel = nextFrame(chart.win, paint);
+    };
+    const following = follows(
+      chart,
+      nearest
+        ? {
+            mode: 'nearest',
+            // The tooltip's reach, so both read the one hit.
+            reach: () => reachOf(chart, t ? t.reach : tipReach.get(chart)?.()),
+            show,
+            hide,
+          }
+        : {
+            mode: 'x',
+            // Read at each place, so a tooltip installed after the loupe still shares its snap.
+            get from() {
+              return by()?.from ?? free;
+            },
+            reach: () => reachOf(chart, by()?.text.reach),
+            show,
+            hide,
+          },
+    );
     return {
       ...following,
       update() {
