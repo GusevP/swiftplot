@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-14
+
 ### Behaviour that changes
 
 - A tooltip in mode `'x'` draws its title in bold and its rows as two columns, each label on the left after its swatch and each value on the right in figures of one width, where each row was one line "label: value". The live region reads as before.
