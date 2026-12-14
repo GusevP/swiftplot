@@ -32,7 +32,9 @@ gets it, until the pointer moves again. Only those keys, and only while the plot
 
 A polite live region reads what the tooltip shows at the point: the title, such as the date, then a line per series
 with its label and value, written as the tooltip writes them, so `locale` and a `format` reach it too. In the
-nearest mode it reads the text of the shape. When a step passes over rows closer than a pixel, a last line gives the
+nearest mode it reads the text of the shape, a title and rows a line each. It reads the rows the box shows: a row
+the tooltip's `value` leaves out is not read, though the keys still stop on it, and rows from `after` are. On an
+upright bar chart the keys step by category and read its column. When a step passes over rows closer than a pixel, a last line gives the
 least and the greatest of their values, `api, passed over: 120 to 164`, so a spike the line shows is heard. Moving to
 another series starts with its name. With `errorBars`, a value is followed by the ends of its bar, in the format of
 the axis the bar runs along: `Mean: some, 7 (5 – 8)`. On a line chart and an upright bar chart the keys also stop on a

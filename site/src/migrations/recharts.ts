@@ -36,18 +36,18 @@ export const recharts: Migration = {
         { theirs: '<Tooltip />', ours: ['tooltip'], note: 'On by default.' },
         {
           theirs: '<Tooltip formatter>',
-          ours: ['yAxis.format'],
-          note: 'The tooltip writes each value in the format of its axis.',
+          ours: ['yAxis.valueFormat', 'tooltip'],
+          note: "`yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself.",
         },
         {
           theirs: '<Tooltip labelFormatter>',
-          ours: ['locale'],
-          note: "Dates in the tooltip title are written in the chart's `locale`; a function of your own is not taken.",
+          ours: ['tooltip', 'locale'],
+          note: "`tooltip: { title: x => … }` writes the title, or `{ prefix: 'Week ' }` goes before the chart's own; dates are written in the chart's `locale`.",
         },
         {
           theirs: '<Tooltip content>',
-          ours: null,
-          note: "The tooltip's content is fixed; `onHover` reports what is under the pointer, for a tooltip of your own, and `place()` puts it beside the point.",
+          ours: ['tooltip'],
+          note: "`after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it.",
         },
         {
           theirs: '<Tooltip cursor>',
@@ -152,7 +152,7 @@ export const recharts: Migration = {
         {
           theirs: '<Tooltip />',
           ours: ['tooltip'],
-          note: "On by default. A bar's tooltip names the bar nearest the pointer and its category, not every bar of the category.",
+          note: "On by default. Anywhere in a category it lists every bar of the category, as Recharts' does, the bar under the pointer in bold; `tooltip: { mode: 'nearest' }` names the one bar nearest the pointer.",
         },
         { theirs: '<BarChart layout="vertical">', ours: ['horizontal'] },
         { theirs: '<Bar maxBarSize>', ours: ['maxBarWidth'] },
@@ -194,7 +194,6 @@ export const recharts: Migration = {
     'Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.',
     '`<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.',
     'A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.',
-    "A bar tooltip that lists every bar of the category, as Recharts' does by default: swiftplot's names the bar nearest the pointer.",
     'A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.',
     'A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
   ],

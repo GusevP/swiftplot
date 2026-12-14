@@ -69,8 +69,9 @@ the focus dims.
 a chart, or a validator checking one before it is drawn. The whole schema takes `{ "chart": "line", "props": { … } }`,
 `chart` being the easy chart's name without `Chart`; `#/$defs/line`, and the same for each kind, is the props of
 that chart alone. It holds what JSON can say: data as rows, columns, numbers or pairs, or a tree for `treemap` and
-`sunburst`, fields by name, and the settings of the axes, zoom, the legend, rules and zones. It leaves out what JSON
-cannot say, accessors, `format` and `text` as functions and every callback, `Date`s and typed arrays, and with them `view`, `selected`,
+`sunburst`, fields by name, the settings of the axes, zoom, the legend, rules and zones, and the tooltip's `mode`,
+`reach`, `missing`, `title: { prefix }` and `interval`, each on the kinds that take it. It leaves out what JSON
+cannot say, accessors, `format`, `valueFormat` and `text` as functions, the functions of `tooltip` and every callback, `Date`s and typed arrays, and with them `view`, `selected`,
 `pointer`, `dataVersion` and a heatmap's `color`. A prop it does not list is an error.
 
 ```js

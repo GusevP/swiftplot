@@ -2700,3 +2700,33 @@ test("a LineChart's onHover and onClick get the rows its tooltip reads by x, and
     { label: 'a', y: expect.closeTo(0.6), axis: 'y', visible: true },
   ]);
 });
+
+test('LineChart and ScatterChart take the tooltip as an object with functions: a prefix, value and after by x, a text of a title and rows nearest', () => {
+  const data = [
+    { x: 0, a: 1 },
+    { x: 1, a: 2 },
+  ];
+  const box = {
+    data,
+    x: 'x',
+    y: 'a',
+    width: 100,
+    height: 100,
+    margin: ZERO,
+    animate: false,
+    legend: false,
+  } as const;
+  const after = () => [{ label: 'sum', value: 's' }];
+  const lined = mount(
+    h(LineChart<typeof data>, {
+      ...box,
+      tooltip: { title: { prefix: 'N: ' }, value: v => `${v} u`, snap: Math.round, after },
+    }),
+  );
+  hover(lined.el, 99, 50);
+  expect(tipLines(lined.el)).toEqual(['N: 1', 'a: 2 u', 'sum: s']);
+  const text = () => ({ title: 'T', rows: [{ label: 'L', value: 'V' }] });
+  const dotted = mount(h(ScatterChart<typeof data>, { ...box, tooltip: { text, reach: Infinity } }));
+  hover(dotted.el, 50, 50);
+  expect(tipLines(dotted.el)).toEqual(['T', 'L: V']);
+});

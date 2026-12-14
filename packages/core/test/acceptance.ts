@@ -198,7 +198,34 @@ export const SPECIMENS_15: readonly Specimen[] = [
     return [kind, `${kind} reach`, { ...p, reach }, p];
   }),
 ];
-export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14, ...SPECIMENS_15];
+/** The tooltip's JSON options and valueFormat on each kind and axis that takes them, beside the same chart without. */
+export const SPECIMENS_16: readonly Specimen[] = [
+  ...(['line', 'area', 'combo', 'bar'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} tooltip title prefix`,
+    { ...BASES[kind], tooltip: { mode: 'x', title: { prefix: 'N: ' }, missing: null } },
+    BASES[kind],
+  ]),
+  ['bar', 'bar tooltip nearest', { ...BASES.bar, tooltip: { mode: 'nearest' } }, BASES.bar],
+  [
+    'scatter',
+    'scatter tooltip reach',
+    { ...BASES.scatter, tooltip: { mode: 'nearest', reach: 0 } },
+    BASES.scatter,
+  ],
+  ...COUNTED.map(([kind, name, p, axes]): Specimen => {
+    const axis = { valueFormat: { style: 'percent' } };
+    // A box or a candle of one value draws too thin for answers() to meet.
+    const drawn = kind === 'boxPlot' || kind === 'candlestick' ? BASES[kind] : p;
+    return [
+      kind,
+      `${name} valueFormat`,
+      { ...drawn, ...Object.fromEntries(axes.map(a => [a, axis])) },
+      drawn,
+    ];
+  }),
+];
+export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14, ...SPECIMENS_15, ...SPECIMENS_16];
 
 /** The chart function of each specimen's kind. */
 export const CHARTS = {

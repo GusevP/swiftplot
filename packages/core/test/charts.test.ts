@@ -138,6 +138,7 @@ import {
   SPECIMENS,
   SPECIMENS_14,
   SPECIMENS_15,
+  SPECIMENS_16,
   answered,
   specOf,
 } from './acceptance.js';
@@ -24554,4 +24555,165 @@ test('the easy charts, mount(), mountBare() and a spec report rows to onHover an
   const y = bare![0]!.y!;
   expect(Math.round(y * 10) / 10).toBe(y);
   expect(reported((el, own) => mountBare(el, { ...look, marks, ...own }))).toEqual([undefined, undefined]);
+});
+
+test('acceptance: the specimens of 0.16 give valueFormat to every kind and axis the schema gives it, and each shows what its option does', () => {
+  const covered = new Map<string, Set<string>>();
+  for (const [kind, , props] of SPECIMENS_16.filter(([, name]) => name.endsWith(' valueFormat')))
+    covered.set(kind, new Set([...(covered.get(kind) ?? []), ...AXES.filter(a => `${a}Axis` in props)]));
+  const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
+  expect(rows.sort()).toEqual(takers('valueFormat').sort());
+  for (const [kind, name, props, without] of SPECIMENS_16) {
+    const [on, off] = [props, without].map(p =>
+      answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls })),
+    ) as [ReturnType<typeof answered>, ReturnType<typeof answered>];
+    const lit = (r: typeof on) => r.seen.lit.map(l => l.text).join('|');
+    if (name.endsWith('valueFormat')) {
+      expect(lit(on), name).toContain('%');
+      expect(lit(off), name).not.toContain('%');
+      const ticks = [on, off].map(({ calls }) => {
+        const layout = calls.onLayout.mock.lastCall![0] as Layout;
+        return AXES.map(a => layout[a]?.ticks.map(t => t.label));
+      });
+      expect(ticks[0], name).toEqual(ticks[1]);
+    }
+    if (name.endsWith('prefix')) expect(lit(on), name).toContain('N: ');
+    if (name.endsWith('reach')) expect(lit(on).length, name).toBeLessThan(lit(off).length);
+  }
+});
+
+const STRUCTURED = { title: 'T', rows: [{ label: 'L', value: 'V' }] };
+/** Rows of two series, b with a gap at x 1. */
+const HOLED_ROWS = [
+  { x: 0, a: 1, b: 2 },
+  { x: 1, a: 2, b: null },
+  { x: 2, a: 3, b: 4 },
+];
+const READ_BY_X = [
+  ['lineChart', lineChart, { x: 'x', y: ['a', 'b'] }],
+  ['areaChart', areaChart, { x: 'x', y: ['a', 'b'] }],
+  ['comboChart', comboChart, { x: 'x', lines: ['a', 'b'] }],
+  [
+    'barChart',
+    barChart,
+    { data: HOLED_ROWS.map(({ x, ...r }) => ({ c: 'pqr'[x], ...r })), x: 'c', y: ['a', 'b'] },
+  ],
+] as const;
+const summed = (_: number, series: TooltipSeries[]) => [
+  { label: 'sum', value: String(series.reduce((s, r) => s + (r.y ?? 0), 0)) },
+];
+
+test('acceptance: every easy kind takes the tooltip modes the schema gives it and refuses the other, as the types do', () => {
+  type Part = { properties?: Record<string, Part>; anyOf?: Part[]; const?: string };
+  const parts = (p: Part | undefined): Part[] => (p ? [p, ...(p.anyOf ?? []).flatMap(parts)] : []);
+  for (const [name, chart, props] of LOCALE_KINDS) {
+    if (name === 'mount') continue;
+    const def = (schema.$defs as unknown as Record<string, Part>)[name.replace(/Chart$/, '')];
+    const tip = parts(def).flatMap(p => p.properties?.tooltip ?? []);
+    const modes = parts(tip[0]).flatMap(p => p.properties?.mode?.const ?? []);
+    expect(modes.length, name).toBeGreaterThan(0);
+    for (const mode of ['x', 'nearest']) {
+      const make = () =>
+        (chart as unknown as Loose)(host(), { ...BOX, ...props, tooltip: { mode } }).destroy();
+      if (modes.includes(mode)) expect(make, `${name} ${mode}`).not.toThrow();
+      else expect(make, `${name} ${mode}`).toThrow(/does not apply, as the tooltip/);
+    }
+  }
+  const data = [{ c: 'p', v: 1 }];
+  expect(() => barChart.spec({ data, horizontal: true, tooltip: { mode: 'x' } })).toThrow(
+    'does not apply to horizontal bars',
+  );
+  // @ts-expect-error a line's tooltip reads by x
+  expect(() => lineChart.spec({ data, tooltip: { mode: 'nearest' } })).toThrow('does not apply');
+  const dotted = [{ a: 1, b: 2 }];
+  // @ts-expect-error a scatter's tooltip shows what is nearest
+  expect(() => scatterChart.spec({ data: dotted, tooltip: { mode: 'x' } })).toThrow('does not apply');
+  // @ts-expect-error a line's tooltip writes no text
+  expect(() => lineChart.spec({ data, tooltip: { text: String } })).toThrow('does not apply');
+  for (const mode of ['x', 'nearest'] as const)
+    expect(() => barChart.spec({ data, tooltip: { mode } })).not.toThrow();
+});
+
+test('acceptance: on every kind that shows what is nearest, a text of a title and rows reaches the box and the live region, and the table stays on the data', async () => {
+  const text = () => STRUCTURED;
+  for (const [name, chart, props] of LOCALE_KINDS) {
+    if (name === 'mount') continue;
+    if (
+      name !== 'barChart' &&
+      !/scatter|pie|funnel|radial|radar|heat|histo|box|candle|sankey|tree|sun/.test(name)
+    )
+      continue;
+    const shown = (tooltip?: object) => {
+      const el = host();
+      (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, table: true, tooltip });
+      return el;
+    };
+    const el = shown({ mode: 'nearest', text });
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect([tipRows(el), said(el).slice(0, 2)], name).toEqual([
+      ['T', 'L: V'],
+      ['T', 'L: V'],
+    ]);
+    viewData(el).click();
+    const own = shown();
+    viewData(own).click();
+    expect(dataOf(el), name).toEqual(dataOf(own));
+  }
+  // mount() gives no cells: the table's one column holds the text written flat.
+  const el = host();
+  const tip = { mode: 'nearest', text } as const;
+  const marks = [dots({ x: [1, 2], y: [1, 2], r: [3, 3], color: RED, label: 'a' })];
+  mount(el, { ...A11Y_BOX, defaults: false, marks, a11y: tip, tooltip: tip, table: { tip } });
+  groupOf(el).focus();
+  await keys('{ArrowRight}');
+  expect([tipRows(el), said(el).slice(0, 2)]).toEqual([
+    ['T', 'L: V'],
+    ['T', 'L: V'],
+  ]);
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r.at(-1))).toEqual(['T\nL: V', 'T\nL: V']);
+});
+
+test('acceptance: on every kind that reads by x, missing and after reach the box and the live region', async () => {
+  const tooltip = { missing: 'n/a', after: summed };
+  for (const [name, chart, props] of READ_BY_X) {
+    const el = host();
+    const c = (chart as unknown as Loose)(el, {
+      ...A11Y_BOX,
+      legend: false,
+      data: HOLED_ROWS,
+      ...props,
+      tooltip,
+    });
+    hover(el, internalsOf(c).xPx(1), 100);
+    const box = tipRows(el);
+    groupOf(el).focus();
+    await keys('{Home}', '{ArrowRight}');
+    // A column with no bar of b has no row of b: missing is the text of a line's gap.
+    const rows = name === 'barChart' ? ['q', 'a: 2', 'sum: 2'] : ['1', 'a: 2', 'b: n/a', 'sum: 2'];
+    expect([box, said(el)], name).toEqual([rows, rows]);
+  }
+});
+
+test('acceptance: reach given in tooltip reaches the box on every kind whose box reads a distance', () => {
+  const counts: Record<string, number[]> = {};
+  for (const [name, chart, props] of HOVER_KINDS) {
+    counts[name] = [0, undefined, Infinity].map(reach => {
+      const el = host();
+      chart(el, { ...KEPT, ...props, tooltip: { reach } });
+      let n = 0;
+      for (let y = 4; y < 200; y += 8)
+        for (let x = 4; x < 300; x += 8) {
+          hover(el, x, y);
+          if (tipOf(el)()) n++;
+        }
+      return n;
+    });
+  }
+  // A line, an area and a bar column read at the pointer's x, and the shapes answer inside themselves, at any reach.
+  const moved = Object.keys(counts).filter(name => new Set(counts[name]).size > 1);
+  expect(moved.sort()).toEqual(['comboChart', 'histogramChart', 'radarChart', 'scatterChart']);
+  for (const [none, given, far] of Object.values(counts))
+    expect(none! <= given! && given! <= far!).toBe(true);
 });

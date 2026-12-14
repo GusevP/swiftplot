@@ -46,7 +46,9 @@ the two wins:
 
 JSON holds no functions, so a formatter, an accessor or a callback such as `onClick` goes through the property only.
 A `format` of number options is JSON, though: `"yAxis": { "format": { "style": "currency", "currency": "EUR" } }`
-writes a currency from the attribute, in the spec's `locale`, else in en-US.
+writes a currency from the attribute, in the spec's `locale`, else in en-US. So does a `tooltip` of `mode`, `reach`,
+`missing`, `title: { prefix }` and `interval`, `"tooltip": { "title": { "prefix": "Week " } }`, while its `text`,
+`value`, `snap`, `after` and a `title` function go through the property only.
 The two do not mix: a spec set through the attribute replaces one set through the property, functions and all.
 
 - In React 19, `<swift-plot spec={spec} />` sets the property. React 18 sets attributes only, so give it
