@@ -32,7 +32,7 @@ function textOf(a: Axis | undefined, locale: Options['locale']): Text {
   const [digits, ulp] = a?.from ? [13, 1e-13] : [15, Number.EPSILON];
   return (v, size = 0, slack = 1) =>
     number(
-      !a?.from && (Number.isInteger(v) || (!a && Math.abs(v) >= 1e15))
+      !a?.from && (Number.isInteger(v) || Math.abs(v) >= 1e15)
         ? v + 0
         : shortest(v, size * ulp, digits, slack),
     );
@@ -111,8 +111,16 @@ const totalOf = (k: Mark, row: number) => {
   }
   return made[row]!;
 };
-/** A sum of positive values without the error that writing them in binary leaves. */
-const summed = (v: number) => (Number.isInteger(v) || v >= 1e15 ? v : +v.toPrecision(15));
+/**
+ * A sum of positive values without the error that writing them in binary leaves. From 1e13, where 15 digits cut the
+ * cents, it keeps each decimal place over twice that error, which stays under 1.5 ulps.
+ */
+const summed = (v: number) =>
+  Number.isInteger(v) || v >= 1e15
+    ? v
+    : v < 1e13
+      ? +v.toPrecision(15)
+      : +v.toFixed(Math.floor(-Math.log10(3 * 2 ** (Math.floor(Math.log2(v)) - 52))));
 
 /** The shortest number within `error` times `slack` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits; 0 within `error`. */
 const shortest = (v: number, error: number, digits: number, slack: number) => {
@@ -125,20 +133,20 @@ const shortest = (v: number, error: number, digits: number, slack: number) => {
 };
 
 /** The name and the value of a row of a mark drawn without axes, where its options hold them. */
-function partOf(k: Mark, row: number): [name?: string, value?: number] {
+function partOf(k: Mark, row: number): [name?: string, value?: number, summed?: boolean] {
   const { type, options } = k;
   if (type === 'sankey') {
     const o = options as SankeyOptions;
     const link = row - o.nodes.length;
     const name = (ends: Col) => o.nodes[ends[link]!]!;
     return link < 0
-      ? [o.nodes[row], summed(totalOf(k, row))]
+      ? [o.nodes[row], summed(totalOf(k, row)), true]
       : [`${name(o.source)} → ${name(o.target)}`, worth(o.value[link]!)];
   }
   if (type === 'treemap' || type === 'sunburst') {
     const o = options as TreeColumns;
     const total = totalOf(k, row);
-    return [o.nodes[row], total === o.value[row] ? total : summed(total)];
+    return total === o.value[row] ? [o.nodes[row], total] : [o.nodes[row], summed(total), true];
   }
   return [undefined, (options as { values?: Col }).values?.[row]];
 }
@@ -203,6 +211,7 @@ export function defaultTip(
     };
   }
   const number = lazy(() => textOf(undefined, o.locale));
+  const written = lazy(() => numberText(o.locale));
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
   return {
     mode: 'nearest',
@@ -212,12 +221,17 @@ export function defaultTip(
     },
     text: (label, atX, atY, row, _group, axis, hit) => {
       const { mark, value } = hit!;
-      const [part, own] = row === undefined ? [] : partOf(mark, row);
+      const [part, own, added] = row === undefined ? [] : partOf(mark, row);
       const held = value ?? own;
       const of = (name: string, v: string) => (name && v ? `${name}: ${v}` : name || v);
       // Without axes a hit is a place in the frame, which says nothing.
       if ((o.frame ?? 'axes') !== 'axes')
-        return of(part ?? label, held === undefined ? '' : number(held)) || MISSING;
+        return (
+          of(
+            part ?? label,
+            held === undefined ? '' : (added && value === undefined ? written : number)(held),
+          ) || MISSING
+        );
       const onY = axis === 'y2' ? y2 : y;
       const place = isBar(mark) ? mark.options.slot?.at[row!] : undefined;
       if (down(mark)) {

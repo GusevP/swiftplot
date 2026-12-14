@@ -14533,6 +14533,54 @@ test('the default text of mount() gives a total without the error of adding up, 
   expect(pointed(5, 50, { x: undefined, y: undefined, frame: 'blank', marks: [many] })).toEqual(['A: 7000']);
 });
 
+test('the default text of mount() keeps the cents of a sunburst or sankey total from 1e13 to 1e15 that the sum can hold', () => {
+  const blank = { x: undefined, y: undefined, frame: 'blank' } as const;
+  const root = (value: number[]) =>
+    pointed(100, 50, {
+      ...blank,
+      frame: 'polar',
+      marks: [
+        swiftplot.sunburst({
+          nodes: ['root', ...value.map((_, i) => `n${i}`)],
+          parent: [-1, ...value.map(() => 0)],
+          value: [0, ...value],
+          colors: [RED],
+          text: false,
+        }),
+      ],
+    });
+  expect(root([12345678901234, 0.25])).toEqual(['root: 12345678901234.25']);
+  expect(root([1e13, 0.25])).toEqual(['root: 10000000000000.25']);
+  expect(root([12345678901234.1, 0.2])).toEqual(['root: 12345678901234.3']);
+  expect(root([99999999999999.9, 0.1])).toEqual(['root: 100000000000000']);
+  expect(root([123456789012345, 0.25])).toEqual(['root: 123456789012345.3']);
+  expect(root([999999999999999, 0.25])).toEqual(['root: 999999999999999']);
+  expect(root([9999999999999, 0.25])).toEqual(['root: 9999999999999.25']);
+  expect(root([12345678901234, 1])).toEqual(['root: 12345678901235']);
+  const flow = swiftplot.sankey({
+    nodes: ['A', 'B', 'C'],
+    source: [0, 0],
+    target: [1, 2],
+    value: [12345678901234, 0.25],
+    colors: [RED],
+    text: false,
+  });
+  expect(pointed(5, 50, { ...blank, marks: [flow] })).toEqual(['A: 12345678901234.25']);
+  expect(pointed(5, 50, { ...blank, locale: 'en-US', marks: [flow] })).toEqual(['A: 12,345,678,901,234.25']);
+});
+
+test('the default text of mount() writes every digit of a line value from 1e15 with an axis object and without', () => {
+  const v = 1234567890123456.5;
+  const read = (y: Axis | undefined, at = v, locale?: string) =>
+    pointed(100, 50, { y, locale, marks: [line({ label: 'a', x: [5], y: [at], color: RED })] });
+  const axis = { domain: [-2e15, 2e15] as Span, label: '' };
+  expect(read(axis)).toEqual(['5', `a: ${v}`]);
+  expect(read(undefined)).toEqual(['5', `a: ${v}`]);
+  expect(read(axis, -v)).toEqual(['5', `a: ${-v}`]);
+  expect(read(axis, v, 'en-US')).toEqual(['5', 'a: 1,234,567,890,123,456.5']);
+  expect(read(axis, 123456789012.25)).toEqual(['5', 'a: 123456789012.25']);
+});
+
 /** Each easy kind with two things or more to point at, and whether its tooltip is in mode x. */
 const HOVER_KINDS: [string, Loose, object, boolean][] = LOCALE_KINDS.flatMap(([name, chart, given]) => {
   const several: Record<string, object> = {
