@@ -5,7 +5,7 @@ import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
-import type { Axis, Feature, Hit, Internals, Mark, Sample, View } from '../types.js';
+import type { Axis, Feature, Hit, Internals, Mark, Prepared, Sample, View } from '../types.js';
 import { heldRow, kept, reading, sampleOf, titleArgs } from './describe.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
@@ -69,7 +69,9 @@ export function focusAt(chart: Internals, at: Along): Mark | null {
   if (at.focus !== undefined) return at.focus;
   const pinned = pinnedTest(chart);
   const samples = new Map(
-    [...at.samples].filter(([k, s]) => s !== undefined && k.group !== undefined && (!pinned || pinned(k))),
+    [...at.samples.keys()]
+      .map(k => [k, sampleAt(at, k)] as const)
+      .filter(([k, s]) => s !== undefined && k.group !== undefined && (!pinned || pinned(k))),
   );
   const marks = [...samples.keys()];
   const gap = (k: Mark) => {
@@ -247,8 +249,8 @@ export function loupeOf(
     let at: Along | Near | undefined;
     /** The ends of the window shown, in the marks' space. */
     let span: { a: number; b: number } | undefined;
-    /** The point read, in the marks' space, which the dot is put on. */
-    let point: { mark: Mark; x: number; y: number } | undefined;
+    /** The point read, in the marks' space, which the dot is put on: of a row, where the loupe paints it. */
+    let point: { mark: Mark; x: number; y: number; row?: number } | undefined;
     let cancel: (() => void) | undefined;
     const stop = () => {
       cancel?.();
@@ -364,15 +366,16 @@ export function loupeOf(
         return { ky, oy: H + (lo + (c - s) * d) * ky };
       };
       const ys = { y: across(y), y2: y2 ? across(y2) : undefined };
-      if (dot && point) {
+      const place = (p: { x: number; y: number } | null | undefined) => {
+        if (!dot || !point || !p) return;
         const v = ys[chart.yAxis(point.mark)] ?? ys.y;
         Object.assign(dot.style, {
           display: '',
-          left: `${(ox + point.x * kx) / dpr}px`,
-          top: `${(v.oy - point.y * v.ky) / dpr}px`,
+          left: `${(ox + p.x * kx) / dpr}px`,
+          top: `${(v.oy - p.y * v.ky) / dpr}px`,
         });
-      }
-      if (!ctx) return;
+      };
+      if (!ctx) return place(point);
       if (canvas.width !== W || canvas.height !== H) [canvas.width, canvas.height] = [W, H];
       ctx.clearRect(0, 0, W, H);
       const base: Omit<View, 'ky' | 'oy'> = {
@@ -397,14 +400,18 @@ export function loupeOf(
         !!k.backdrop ||
         (!!lit && withFocus(chart, lit, k)) ||
         !marks.some(m => m.group !== undefined);
+      let drawn: Prepared | undefined;
       for (const k of [...marks.filter(k => k.backdrop), ...marks.filter(k => !k.backdrop)]) {
         ctx.save();
         try {
-          k.prepare(views[chart.yAxis(k)] ?? views.y).paint(strong(k) ? 1 : DIM);
+          const made = k.prepare(views[chart.yAxis(k)] ?? views.y);
+          if (k === point?.mark) drawn = made;
+          made.paint(strong(k) ? 1 : DIM);
         } finally {
           ctx.restore();
         }
       }
+      place(point?.row !== undefined && drawn?.row ? drawn.row(point.row) : point);
     };
     const hide = () => {
       at = undefined;
@@ -474,7 +481,10 @@ export function loupeOf(
       const value = hit ? chart.real(axis!, hit.value ?? hit.y) : mark && reading(chart, mark, s);
       const placed = hit ?? bar;
       const y = placed ? placed.y : yOf(s);
-      point = mark && finite(value) && finite(y) ? { mark, x: placed ? placed.x : x, y } : undefined;
+      point =
+        mark && finite(value) && finite(y)
+          ? { mark, x: placed ? placed.x : x, y, row: placed?.row }
+          : undefined;
       if (dot) {
         dot.style.display = 'none';
         if (point)

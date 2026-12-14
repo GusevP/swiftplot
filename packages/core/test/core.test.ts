@@ -30328,6 +30328,53 @@ test("loupe() reads the keys' own row where two rows of a line share an x: its b
   }
 });
 
+test("loupe() reads the keys' own row where rows of a line share an x and one of them is a gap, first, between or last: its focus, badge, dot and fit", async () => {
+  const cases: [number[], number[]][] = [
+    [
+      [2, 2, 8],
+      [0.2, NaN, 0.5],
+    ],
+    [
+      [2, 2, 8],
+      [NaN, 0.8, 0.5],
+    ],
+    [
+      [2, 2, 2, 8],
+      [NaN, 0.3, 0.7, 0.5],
+    ],
+    [
+      [2, 2, 2, 8],
+      [0.3, NaN, 0.7, 0.5],
+    ],
+    [
+      [2, 2, 2, 8],
+      [0.3, 0.7, NaN, 0.5],
+    ],
+  ];
+  for (const [x, y] of cases) {
+    const el = host();
+    const marks = [line({ x, y, color: RED, width: 2, label: 'A', group: 'A' })];
+    plot(el, { ...frame, marks, use: [loupe({ size: [80, 100] }), tooltip(X_TIP), a11y(X_TIP)] });
+    groupOf(el).focus();
+    // Home steps to the first row at x 2 with a value, which the sample at x 2 is not where a later row there is a gap.
+    for (const [step, want] of [
+      ['{Home}', y.find(Number.isFinite)!.toFixed(2)],
+      ['{End}', '0.50'],
+    ] as const) {
+      await keys(step);
+      await nextFrame();
+      const { badge, dot } = loupeBits(el);
+      const where = `${step} on ${y.join()}`;
+      expect(tipBoxOf(el)!.textContent, where).toContain(`A${want}`);
+      expect(shownText(badge), where).toBe(want);
+      expect(dot!.style.display, where).toBe('');
+      // The box is centred on the row read.
+      expect(parseFloat(dot!.style.top), where).toBeCloseTo(50, 0);
+    }
+    el.remove();
+  }
+});
+
 test("loupe()'s line keeps to the box's last column at the plot's right end, read along x or by the nearest point", async () => {
   for (const mode of ['x', 'nearest'] as const) {
     const el = host();
@@ -30344,31 +30391,61 @@ test("loupe()'s line keeps to the box's last column at the plot's right end, rea
   }
 });
 
-test("loupe() puts its dot on the middle of the dodged bar the pointer is in, off the line at the column's x", async () => {
-  const el = host();
-  let chart!: Internals;
-  const pair = [0.8, 0.4].map((y, i) =>
-    bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, label: 'AB'[i] }),
-  );
-  plot(el, {
-    ...frame,
-    marks: pair,
-    use: [
-      loupe({ size: [80, 100], parts: ['line', 'dot', 'badge'] }),
-      tooltip({ ...X_TIP, snap: () => 5 }),
-      grab(c => (chart = c)),
-    ],
-  });
-  const { px } = chart.row(chart.marks()[1]!, 0)!;
-  hover(el, px, 70);
-  await nextFrame();
-  const { rule, dot, badge } = loupeBits(el);
-  expect(shownText(badge)).toBe('0.40');
-  expect(rule!.style.left).toBe('40px');
-  expect(dot!.style.display).toBe('');
-  // B's middle is px - 50 CSS pixels right of x 5, magnified 8 times.
-  expect(parseFloat(dot!.style.left)).toBeCloseTo(40 + (px - 50) * 8, 0);
-  expect(parseFloat(dot!.style.left) - 40).toBeGreaterThan(1);
+/** Of the loupe's canvas in el, the middle and the top of the run of ink `is` picks along the row y, 80 CSS px wide. */
+const barInk = (el: HTMLElement, y: number, is: (p: number[]) => boolean) => {
+  const xs = Array.from({ length: 80 }, (_, x) => x).filter(x => is(pixel(el, x, y, loupeNth(el))));
+  if (!xs.length) return undefined;
+  const mid = (xs[0]! + xs.at(-1)! + 1) / 2;
+  return { mid, top: runOf(el, Math.floor(mid), loupeNth(el), is, true)[0] as number };
+};
+
+test('loupe() puts its dot on the middle of the dodged bar read as the loupe paints it, capped or not, by the pointer, the keys, the nearest point or a link', async () => {
+  for (const maxWidth of [undefined, 4])
+    for (const from of ['pointer', 'keys', 'nearest', 'link'] as const) {
+      const el = host();
+      let chart!: Internals;
+      const link = sync();
+      const pair = [0.8, 0.4].map((y, i) =>
+        bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, label: 'AB'[i], maxWidth }),
+      );
+      const mode = from === 'nearest' ? 'nearest' : 'x';
+      plot(el, {
+        ...frame,
+        marks: pair,
+        use: [
+          linked(link),
+          loupe({ size: [80, 100], mode, parts: ['dot', 'badge'] }),
+          tooltip(mode === 'x' ? { ...X_TIP, snap: () => 5 } : { mode, text: () => 'hit' }),
+          a11y(X_TIP),
+          grab(c => (chart = c)),
+        ],
+      });
+      const sender = host();
+      plot(sender, { ...frame, marks: [flat(0.5)], use: [linked(link)] });
+      const { px, py } = chart.row(chart.marks()[1]!, 0)!;
+      if (from === 'keys') {
+        groupOf(el).focus();
+        await keys('{End}');
+      } else hover(from === 'link' ? sender : el, px, py);
+      await nextFrame();
+      const { dot, badge } = loupeBits(el);
+      const said = shownText(badge);
+      const at = { left: parseFloat(dot!.style.left), top: parseFloat(dot!.style.top) };
+      const where = `${from}, maxWidth ${String(maxWidth)}`;
+      if (from === 'link') {
+        // A link names no bar of the two, so neither part shows.
+        expect([said, dot!.style.display], where).toEqual([null, 'none']);
+      } else {
+        expect(said, where).toBe({ pointer: '0.40', keys: '0.80', nearest: '0.4' }[from]);
+        const ink = said === '0.80' ? redInk : blueInk;
+        const drawn = barInk(el, at.top + 3, ink)!;
+        expect(drawn, where).toBeDefined();
+        expect(Math.abs(at.left - drawn.mid), `${where}: ${at.left} for ${drawn.mid}`).toBeLessThanOrEqual(1);
+        nearRow(drawn.top, at.top, 1.5);
+      }
+      el.remove();
+      sender.remove();
+    }
 });
 
 test("loupe() writes a time axis' x as a date as its ticks do, with the time where the data has one, in its zone and locale, by the nearest point or along x, with an app's tooltip or none", () => {
