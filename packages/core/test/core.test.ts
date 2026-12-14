@@ -29300,3 +29300,79 @@ test('without a loupe the tooltip writes no bold row and no twin, and asks for n
   expect(loupes.has(chart.current!)).toBe(false);
   expect(frames).not.toHaveBeenCalled();
 });
+
+test('without hoverFocus a bar is not a line: the loupe follows the bar the pointer is in, as the bold row, or its column', async () => {
+  const followedOn = (c: Internals) => {
+    const f = loupes.get(c)!;
+    loupes.set(c, at => {
+      const k = f(at);
+      followed.label = k?.label;
+      return k;
+    });
+  };
+  const followed = { label: undefined as string | undefined };
+  const el = host();
+  const { seen, traced } = loupePaints();
+  const two = [0.8, 0.4].map((y, i) =>
+    traced(bar({ x: [5], y: [y], color: [RED, BLUE][i]!, label: 'AB'[i] })),
+  );
+  let chart!: Internals;
+  plot(el, { ...frame, marks: two, use: [loupe(), tooltip(X_TIP), grab(c => (followedOn(c), (chart = c)))] });
+  // 45 px down, inside the taller bar only, and nearer the shorter bar's top at 60 px than the taller's at 20.
+  const { px } = chart.row(chart.marks()[0]!, 0)!;
+  hover(el, px, 45);
+  expect([followed.label, boldRows(el)]).toEqual(['A', ['A']]);
+  await nextFrame();
+  expect(seen).toEqual([
+    ['A', 1],
+    ['B', 0.3],
+  ]);
+  const dodged = host();
+  const pair = [0.8, 0.4].map((y, i) =>
+    bar({ x: [5], y: [y], dodge: 'd', color: [RED, BLUE][i]!, label: 'AB'[i] }),
+  );
+  plot(dodged, { ...frame, marks: pair, use: [loupe(), tooltip(X_TIP), grab(followedOn)] });
+  // B's column, at 52 px, with the pointer at the height of A's top, then inside B.
+  hover(dodged, 53, 22);
+  expect([followed.label, boldRows(dodged)]).toEqual(['B', []]);
+  hover(dodged, 53, 70);
+  expect([followed.label, boldRows(dodged)]).toEqual(['B', ['B']]);
+});
+
+test('a held line with no sample where the pointer is is let go: back between two lines, the nearer wins', () => {
+  const el = host();
+  const marks = [0.7, 0.3].map((y, i) => line({ x: [0, 5], y: [y, y], color: RED, label: 'AB'[i] }));
+  plot(el, { ...frame, marks, use: [loupe(), tooltip(X_TIP)] });
+  const at = (px: number, py: number) => (hover(el, px, py), boldRows(el)[0]);
+  expect([at(30, 30), at(30, 52)]).toEqual(['A', 'A']);
+  expect(at(80, 50)).toBeUndefined();
+  expect(at(30, 52)).toBe('B');
+});
+
+test('pinning, re-pinning and letting go of a set reads a still pointer again: the bold row and the loupe follow', async () => {
+  const el = host();
+  const { seen, traced } = loupePaints();
+  const pin = focusing(null);
+  plot(el, { ...frame, marks: levels(traced), use: [loupe(), tooltip(X_TIP), pin] });
+  hover(el, 50, 20);
+  pin.set(['B'], { pin: true });
+  expect(boldRows(el)).toEqual(['B']);
+  seen.length = 0;
+  await nextFrame();
+  expect(seen).toEqual([
+    ['A', 0.3],
+    ['B', 1],
+    ['C', 0.3],
+  ]);
+  pin.set([], { pin: true });
+  expect(boldRows(el)).toEqual([]);
+  pin.set(null);
+  expect(boldRows(el)).toEqual(['A']);
+  seen.length = 0;
+  await nextFrame();
+  expect(seen).toEqual([
+    ['A', 1],
+    ['B', 0.3],
+    ['C', 0.3],
+  ]);
+});

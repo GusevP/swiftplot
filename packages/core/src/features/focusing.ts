@@ -1,6 +1,7 @@
 import { idOf } from '../chart.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import { lightBar } from './hoverFocus.js';
+import { loupes, reread } from './pointing.js';
 
 export type FocusingOptions = {
   /** Whether the set is lit over what the pointer or the legend focuses. @default false */
@@ -90,6 +91,7 @@ export function focusing(ids: readonly string[] | null = null, options: Focusing
   const writer = {};
   const on = new Set<Internals>();
   const put = (chart: Internals, t: Tiers) => {
+    const was = pinnedTest(chart);
     if (now.ids) t.sets.set(writer, { ids: now.ids, pin: now.pin });
     else t.sets.delete(writer);
     gather(t);
@@ -97,6 +99,8 @@ export function focusing(ids: readonly string[] | null = null, options: Focusing
     lightBar(chart, t.pinned ? undefined : t.hovers.find(h => h.by === 'pointer')?.row, () =>
       apply(chart, t),
     );
+    // The loupe's focus and the bold row are chosen within the pinned set, so a still pointer is read again.
+    if (loupes.has(chart) && pinnedTest(chart) !== was) reread(chart);
   };
   const feature = ((chart: Internals) => {
     const tiers = tiersOf(chart);

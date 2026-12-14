@@ -57,7 +57,7 @@ export function focusAt(chart: Internals, at: Along): Mark | null {
     const chosen = lit && named(groupAt(chart, at, lit.reach(), lit.columns));
     if (chosen) return chosen;
     if (at.py === undefined) return was && samples.has(was) ? was : marks[0];
-    const lines = marks.filter(k => typeof samples.get(k) === 'number');
+    const lines = marks.filter(k => typeof samples.get(k) === 'number' && !k.rows?.holding);
     if (lines.length) {
       const best = nearest(lines);
       return was && lines.includes(was) && gap(was) - gap(best) < NEARER_PX ? was : best;
@@ -67,6 +67,7 @@ export function focusAt(chart: Internals, at: Along): Mark | null {
   };
   const focus = pick() ?? null;
   if (focus) held.set(chart, focus);
+  else held.delete(chart);
   return (at.focus = focus);
 }
 

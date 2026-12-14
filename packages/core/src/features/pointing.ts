@@ -78,6 +78,8 @@ export const readAt = (chart: Internals, text: XText, at: Along) => {
 };
 
 const charts = new WeakMap<Internals, Pointing>();
+/** Reads the chart's pointer again where it is, as when the chart updates. */
+export const reread = (chart: Internals) => charts.get(chart)?.update();
 /** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
 export let reading: Internals | undefined;
 
