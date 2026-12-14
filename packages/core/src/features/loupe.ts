@@ -392,7 +392,7 @@ export function loupeOf(
           top: `${y0 - m.top}px`,
           width: `${x1 - x0}px`,
           height: `${y1 - y0}px`,
-          borderColor: chart.theme().muted,
+          outlineColor: chart.theme().muted,
         });
       }
       // A row's dot is across it at the middle the loupe paints, which a gap or cap moves off its x, and along at its value.
@@ -473,7 +473,7 @@ export function loupeOf(
           plotted = chart.layer('div', 'display:none;overflow:hidden');
           unprinted.add(plotted);
           outline = plotted.appendChild(doc.createElement('div'));
-          outline.style.cssText = 'position:absolute;box-sizing:border-box;border:1px solid';
+          outline.style.cssText = 'position:absolute;outline:1px solid;outline-offset:-1px';
         }
         box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99;overflow:hidden');
         unprinted.add(box);

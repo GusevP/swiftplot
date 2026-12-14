@@ -30700,7 +30700,7 @@ test("loupe()'s window outlines on the chart the x and y it shows, in the theme'
   edgesNear(window, [chart.xPx(4.5), chart.yPx(0.5625), chart.xPx(5.5), chart.yPx(0.4375)]);
   edgesNear(cut, [20, 10, 120, 110]);
   const outline = plotted.firstElementChild as HTMLElement;
-  expect(outline.style.borderColor).toBe('rgb(136, 136, 136)');
+  expect(outline.style.outlineColor).toBe('rgb(136, 136, 136)');
   expect([plotted.style.pointerEvents, getComputedStyle(plotted).zIndex]).toEqual(['none', 'auto']);
   const later = [...el.firstElementChild!.children];
   expect(later.indexOf(plotted)).toBeLessThan(later.indexOf(loupeOf(el)!));
@@ -30748,6 +30748,19 @@ test("loupe()'s window on a focus on y2 is placed by y2, and by the nearest poin
   hover(near, 70, 60);
   await nextFrame();
   edgesNear(outlineOf(near)!.window, [n.xPx(4.5), n.yPx(0.55), n.xPx(5.5), n.yPx(0.45)]);
+  // At zoom 160 the window is under a pixel each way, which a border would widen to two.
+  const fine = host();
+  let f!: Internals;
+  plot(fine, {
+    ...margined,
+    marks: [dots({ x: [5], y: [0.5], r: [2], color: RED })],
+    use: [loupe({ mode: 'nearest', size: [80, 100], zoom: 160 }), grab(c => (f = c))],
+  });
+  hover(fine, 70, 60);
+  await nextFrame();
+  const [l, t, r, b] = outlineOf(fine)!.window as [number, number, number, number];
+  expect([r - l, b - t].map(v => +v.toFixed(3))).toEqual([0.5, 0.625]);
+  edgesNear([l, t], [f.xPx(5) - 0.25, f.yPx(0.5) - 0.3125]);
 });
 
 test("loupe()'s window is not in toBlob's picture, hides with the loupe, is gone on destroy, and is not made when parts leave it out", async () => {
