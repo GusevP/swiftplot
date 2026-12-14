@@ -28974,7 +28974,17 @@ test('loupe() throws when installed on a chart without axes, and hides on an upd
 test('loupe() checks its options when called', () => {
   for (const zoom of [0.5, 0, -1, Number.NaN, Infinity, '8'])
     expect(() => loupe({ zoom: zoom as number })).toThrow('loupe: zoom takes a number of 1 or more');
-  for (const size of [[200], [200, 0], [-1, 10], [Number.NaN, 10], [Infinity, 10], [200, 140, 1], '200'])
+  for (const size of [
+    [200],
+    [200, 0],
+    [-1, 10],
+    [Number.NaN, 10],
+    [Infinity, 10],
+    [200, 140, 1],
+    Object.assign([], { length: 2 }),
+    Object.assign([], { 1: 10 }),
+    '200',
+  ])
     expect(() => loupe({ size: size as never })).toThrow('loupe: size takes two positive numbers');
   expect(() => loupe({ mode: 'y' as never })).toThrow("loupe: mode takes 'x' or 'nearest'");
   expect(() => loupe({ zoom: 1, size: [0.5, 0.5], mode: 'nearest' })).not.toThrow();
