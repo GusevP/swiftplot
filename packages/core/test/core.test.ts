@@ -30963,6 +30963,57 @@ test('a chart shorter than the column shows the tooltip alone, and no window on 
   ]);
 });
 
+test('beside a tooltip the boxes take a row, a column or leave the tooltip alone by their fractional sums', async () => {
+  const text: TooltipOptions = { ...X_TIP, title: () => 'x', value: () => '0.50' };
+  const pairAt = async (width: number, size: [number, number]) => {
+    const el = host();
+    plot(el, { ...wide, width, marks: [lineA()], use: [tooltip(text), loupe({ size })] });
+    hover(el, 50, 50);
+    const { tip, lens } = await pairOf(el);
+    const got = {
+      t: rectIn(el, tip),
+      l: rectIn(el, lens),
+      shown: shows(lens),
+      outline: outlineOf(el)!.plotted.style.display,
+    };
+    el.remove();
+    return got;
+  };
+  // The tooltip's box, and what the loupe's adds to its canvas: the border, and the caption under it.
+  const { t, l } = await pairAt(600, [100, 100]);
+  const [tw, th, bw, bh] = [
+    t.right - t.left,
+    t.bottom - t.top,
+    l.right - l.left - 100,
+    l.bottom - l.top - 100,
+  ];
+  const across = 400 - tw - GAP - bw;
+  for (const [w, row] of [
+    [across - 0.375, true],
+    [across, true],
+    [across + 0.375, false],
+  ] as const) {
+    const r = await pairAt(400, [w, 100]);
+    expect([r.shown, r.l.top === r.t.top, r.l.top >= r.t.bottom], String(w)).toEqual([true, row, !row]);
+  }
+  // Too narrow for the row at any size of the tooltip.
+  const narrow = Math.ceil(Math.max(tw, 100 + bw)) + GAP;
+  const down = 400 - th - GAP - bh;
+  for (const [h, shown] of [
+    [down, true],
+    [down + 0.375, false],
+  ] as const) {
+    const r = await pairAt(narrow, [100, h]);
+    expect([r.shown, r.outline, within(r.t, narrow, 400)], String(h)).toEqual([
+      shown,
+      shown ? '' : 'none',
+      true,
+    ]);
+    if (shown)
+      expect([within(r.l, narrow, 400), r.l.top - r.t.bottom]).toEqual([true, expect.closeTo(GAP, 3)]);
+  }
+});
+
 test('a chart wide enough for the row but shorter than the loupe with its caption shows the tooltip alone', async () => {
   const el = host();
   plot(el, { ...wide, height: 150, marks: [lineA()], use: [tooltip(X_TIP), loupe()] });
@@ -30978,8 +31029,10 @@ test.each([
 ] as const)(
   'a host smaller than the box shows no loupe %s, and one it fits does, all in it',
   async (_, corner) => {
-    // A box is its canvas, a caption under it and a border; in a corner GAP from the plot's edges there.
-    for (const [size, beside, inCorner] of [
+    // A box is its canvas, a caption under it and a border; in a corner GAP from the plot's edges there. Its fractional
+    // size counts: 98.375 and two borders are 100.375, past the chart, which offsetWidth rounds to 100.
+    const bare = ['line', 'window'] as const;
+    for (const [size, beside, inCorner, parts] of [
       [[101, 40], false, false],
       [[40, 101], false, false],
       [[99, 40], false, false],
@@ -30987,9 +31040,17 @@ test.each([
       [[95, 40], true, false],
       [[60, 70], true, false],
       [[80, 60], true, true],
+      [[98.375, 40], false, false],
+      [[97.875, 40], true, false],
+      [[86.375, 40], true, false],
+      [[85.875, 40], true, true],
+      [[40, 98.375], false, false, bare],
+      [[40, 98], true, false, bare],
+      [[40, 86.375], true, false, bare],
+      [[40, 86], true, true, bare],
     ] as const) {
       const el = host();
-      plot(el, { ...frame, marks: [lineA()], use: [loupe({ size, place: corner })] });
+      plot(el, { ...frame, marks: [lineA()], use: [loupe({ size, place: corner, parts })] });
       hover(el, 50, 50);
       await nextFrame();
       const shown = corner ? inCorner : beside;

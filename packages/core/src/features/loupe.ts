@@ -266,7 +266,8 @@ export function loupeOf(
           outline = plotted.appendChild(doc.createElement('div'));
           outline.style.cssText = 'position:absolute;outline:1px solid;outline-offset:-1px';
         }
-        wrap = chart.layer('div', `left:0;top:0;display:none;gap:${GAP}px;z-index:98`);
+        // Unstretched from the first layout, as layout() measures each box at its own size.
+        wrap = chart.layer('div', `left:0;top:0;display:none;gap:${GAP}px;z-index:98;align-items:flex-start`);
         unprinted.add(wrap);
         fade = fader(chart, wrap, 'flex');
       }
@@ -501,14 +502,24 @@ export function loupeOf(
       const m = chart.margin();
       let row = true;
       if (at) {
-        // Without layout the box measures 0; its canvas is the least it takes.
-        const [lw, lh] = [Math.max(box!.offsetWidth, w), Math.max(box!.offsetHeight, h)];
+        // Every box shown is inside the chart, a corner's inside the plot GAP from its edges, summed from fractional
+        // border boxes in the chart's CSS px: offsetWidth rounds each. Without layout every rect is 0.
+        const root = chart.root.getBoundingClientRect();
+        const [sx, sy] = [root.width ? width / root.width : 0, root.height ? height / root.height : 0];
+        const measure = (e: HTMLElement) => {
+          const r = e.getBoundingClientRect();
+          return [r.width * sx, r.height * sy] as const;
+        };
+        const [bw, bh] = measure(box!);
+        // Its canvas is the least it takes.
+        const [lw, lh] = [Math.max(bw, w), Math.max(bh, h)];
         let fits = pair
           ? lw <= width && lh <= height
           : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
         if (fits && tip) {
-          row = tip.offsetWidth + GAP + lw <= width;
-          fits = row || tip.offsetHeight + GAP + lh <= height;
+          const [tw, th] = measure(tip);
+          row = tw + GAP + lw <= width;
+          fits = row || th + GAP + lh <= height;
         }
         if (!fits) {
           hide();
