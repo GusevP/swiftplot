@@ -47,7 +47,8 @@ import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
-import { extentOver, loupe } from '../src/features/loupe.js';
+import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
+import { nearTexts } from '../src/features/tooltip.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
@@ -25049,4 +25050,102 @@ test("the loupe by the nearest point reads a histogram's bar and a candle from a
   ]);
   expect(high).toBeLessThan(12);
   expect(low).toBeGreaterThan(68);
+});
+
+/** The loupe's caption and badge, each null where hidden. */
+const loupeTexts = (el: HTMLElement) => {
+  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+  const said = (f: (s: CSSStyleDeclaration) => boolean) => {
+    const e = ([...box.children] as HTMLElement[]).find(k => f(k.style));
+    return e && e.style.display !== 'none' ? e.textContent : null;
+  };
+  return [said(s => s.padding === '2px 6px'), said(s => s.top === '2px')];
+};
+
+test.each([
+  ['hourly', (i: number) => `2024-03-10T${String(i).padStart(2, '0')}:00:00Z`, true],
+  ['daily', (i: number) => `2024-03-${String(i + 1).padStart(2, '0')}`, false],
+] as const)(
+  "the loupe's caption is the tooltip's title and its badge the focus' row, unit, locale and zone included (%s)",
+  async (_, at, timed) => {
+    const el = host();
+    let chart!: Internals;
+    const data = Array.from({ length: 10 }, (_, i) => ({ t: at(i), v: i * 1000.5, w: 20000 - i }));
+    const spec = lineChart.spec({
+      data,
+      x: 't',
+      y: ['v', 'w'],
+      locale: 'de-DE',
+      xAxis: { timeZone: 'Asia/Kolkata' },
+      yAxis: { valueFormat: v => `${v} / day` },
+      ...BOX,
+    });
+    plot(el, { ...spec, use: [...spec.use!, loupe(), c => ((chart = c), { destroy() {} })] });
+    const x = chart.marks()[0]!.channels.x[0]![4]!;
+    hover(el, chart.xPx(x), chart.yPx(4 * 1000.5));
+    const tip = tipBoxOf(el)!;
+    const bold = [...tip.children].find(
+      r => (r as HTMLElement).style.display === 'contents' && (r as HTMLElement).style.fontWeight === 'bold',
+    )!;
+    const [caption, badge] = loupeTexts(el);
+    expect(caption).toBe(tip.children[0]!.textContent);
+    expect(badge).toBe(bold.children[1]!.textContent);
+    expect(badge).toBe('4002 / day');
+    expect(caption!.includes(':')).toBe(timed);
+  },
+);
+
+test("the loupe by the nearest point writes a stacked bar's own value, not its stack's top", () => {
+  const el = host();
+  let chart!: Internals;
+  const data = [
+    { c: 'a', v: 4, s: 'p' },
+    { c: 'a', v: 7, s: 'q' },
+  ];
+  const spec = barChart.spec({ data, x: 'c', y: 'v', series: 's', stack: true, ...BOX });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(0), chart.yPx(9));
+  expect(loupeTexts(el)).toEqual(['a', '7']);
+});
+
+test("the loupe's caption of a time candle is the row's date, the tooltip's text on or off", () => {
+  const data = candles();
+  const spec = candlestickChart.spec({ data, x: 'date', ...BOX });
+  const shown = (use: Options['use']) => {
+    const el = host();
+    let chart!: Internals;
+    plot(el, { ...spec, use: [...use!, c => ((chart = c), { destroy() {} })] });
+    const x = Date.UTC(2026, 10, 5);
+    hover(el, chart.xPx(x), chart.yPx(40));
+    return { el, chart, said: loupeTexts(el) };
+  };
+  const on = shown([...spec.use!, loupe({ mode: 'nearest' })]);
+  const [caption, badge] = on.said;
+  expect(caption).toMatch(/2026/);
+  expect(tipBoxOf(on.el)!.textContent!.startsWith(caption!)).toBe(true);
+  expect(badge).toBeNull();
+  const t = nearTexts.get(on.chart)!;
+  expect(shown([loupeWith({ mode: 'nearest' }, t)]).said).toEqual([caption, null]);
+});
+
+test("the loupe's caption of a scatter's dot on a time axis is the dot's date, as its tooltip writes it", () => {
+  const el = host();
+  let chart!: Internals;
+  const data = [
+    { d: '2026-11-03', v: 1 },
+    { d: '2026-11-05', v: 3 },
+  ];
+  const spec = scatterChart.spec({ data, x: 'd', y: 'v', ...BOX });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(Date.UTC(2026, 10, 5)), chart.yPx(3));
+  const [caption, badge] = loupeTexts(el);
+  expect(caption).toMatch(/2026/);
+  expect(tipBoxOf(el)!.textContent).toContain(caption);
+  expect(badge).toBe('3');
 });

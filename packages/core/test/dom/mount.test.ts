@@ -1925,16 +1925,27 @@ test.each([
     const seen = errors();
     const el = host();
     const marks = [
-      line({ x: [0, 10], y: [0, 1], color: 'red' }),
+      line({ x: [0, 10], y: [0, 1], color: 'red', label: 'a', group: 'a' }),
       bar({ x: [2, 4], y: [1, 2], color: 'blue' }),
     ];
-    const c = plot(el, { ...SIZE, marks, use: [loupe({ size: [80, 60] })] });
+    const c = plot(el, {
+      ...SIZE,
+      x: { domain: [0, 10], label: '', format: v => `x ${v.toFixed(1)}` },
+      y: { domain: [0, 2], label: '', format: v => `${v.toFixed(2)} u` },
+      marks,
+      use: [loupe({ size: [80, 60] })],
+    });
     const root = el.firstElementChild as HTMLElement;
     root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
     root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
     await new Promise(r => setTimeout(r, 50));
     const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
     expect([box.style.display, box.querySelector('canvas')!.style.width]).toEqual(['', '80px']);
+    // Caption and badge are written without a 2D context, as text.
+    const texts = ([...box.children] as HTMLElement[])
+      .filter(e => e.style.display !== 'none' && e.textContent)
+      .map(e => e.textContent);
+    expect(texts).toEqual([expect.stringMatching(/^\d\.\d\d u$/), expect.stringMatching(/^x \d\.\d$/)]);
     c.update({ marks: [marks[0]!] });
     root.dispatchEvent(new MouseEvent('pointerleave'));
     expect(box.style.display).toBe('none');

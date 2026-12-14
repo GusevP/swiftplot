@@ -5,7 +5,7 @@ import { nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, loupes, readAt, withFocus, xTexts, type Along, type ByX } from './pointing.js';
+import { bolds, follows, litAt, loupes, readAt, xTexts, type ByX } from './pointing.js';
 import { EASE, eases, unprinted, WAIT } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
@@ -114,6 +114,8 @@ export type Grouped =
       key?: (x: number, row: number | undefined) => number | undefined;
       /** Whether the rows run down the chart, as lying bars' categories do: up and down arrows step them. */
       lying?: () => boolean;
+      /** A hit's x as the text writes it, from its x in real units and its row, which a loupe's caption takes. */
+      xTitle?: (x: number, row: number | undefined) => string;
     });
 
 /**
@@ -164,12 +166,14 @@ export const tipReach = new WeakMap<Internals, () => number | undefined>();
 /** Each chart's tooltip text in mode 'nearest', whose reach a loupe by the nearest point reads. */
 export const nearTexts = new WeakMap<Internals, Grouped>();
 
-const given = new WeakMap<Feature, TooltipOptions>();
-/** Whether a row of the box can be bold: one of a bar read by its interval. */
-const bolds = ({ samples }: Along) => {
-  for (const k of samples.keys()) if (k.rows?.holding) return true;
-  return false;
+/** place()'s rule as a CSS transform of a box beside x, y, which needs no measuring of the box. */
+export const beside = (x: number, y: number, width: number, height: number) => {
+  const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
+  const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
+  return `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
 };
+
+const given = new WeakMap<Feature, TooltipOptions>();
 /** The feature, which `tipOf` then gives this text for. */
 export const tipped = (feature: Feature, t: TooltipOptions): Feature => {
   given.set(feature, t);
@@ -296,10 +300,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
         }),
       );
       appear();
-      // place()'s rule in CSS, which needs no measuring of the box.
-      const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
-      const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
-      tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
+      tip.style.transform = beside(x, y, width, height);
     };
     const reach = () => from.reach;
     if (t.mode === 'nearest') {
@@ -339,11 +340,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               const { title, rows, series } = readAt(chart, t, at);
               at.series = series;
               const focus = loupes.get(chart)?.(at);
-              const h = bolds(at) ? at.hit() : null;
-              const on =
-                h?.mark.rows?.holding && (focus === undefined || (!!focus && withFocus(chart, focus, h.mark)))
-                  ? h
-                  : undefined;
+              const on = litAt(chart, at, focus);
               show(at.px, chart.margin().top, [
                 { title },
                 // A bar's row is bold for the bar the pointer is in, if of any loupe's focus; a series' for the focus.

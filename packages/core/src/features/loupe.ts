@@ -1,14 +1,27 @@
 import { context } from '../blank.js';
 import { extend } from '../color.js';
 import { extentIn } from '../marks/common.js';
-import { place } from '../place.js';
-import type { Feature, Internals, Mark, View } from '../types.js';
+import { scale } from '../scale.js';
+import { numberText } from '../text.js';
+import type { Feature, Hit, Internals, Mark, Sample, View } from '../types.js';
+import { kept, reading, titleArgs } from './describe.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, loupes, withFocus, xTexts, type Along, type ByX, type Near } from './pointing.js';
-import { nearTexts, type Grouped } from './tooltip.js';
+import {
+  bolds,
+  follows,
+  litAt,
+  loupes,
+  readAt,
+  withFocus,
+  xTexts,
+  type Along,
+  type ByX,
+  type Near,
+} from './pointing.js';
+import { beside, nearTexts, type Grouped } from './tooltip.js';
 import { DIM, nextFrame, unprinted } from './unprinted.js';
 
 export type LoupeOptions = {
@@ -18,9 +31,25 @@ export type LoupeOptions = {
   size?: readonly [number, number];
   /** `'x'`: the loupe follows the x the pointer reads. `'nearest'`: the point nearest the pointer. Give the mode of the tooltip beside it. @default 'x' */
   mode?: 'x' | 'nearest';
+  /**
+   * What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`,
+   * lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the
+   * top of the line; `'window'`, an outline on the chart of what the loupe shows. @default all six
+   */
+  parts?: readonly ('line' | 'dot' | 'grid' | 'caption' | 'badge' | 'window')[];
+  /** The caption's text for the x read, in real units, in place of the tooltip's title; `null` shows none. */
+  caption?: (x: number) => string | null;
+  /** The badge's text for the point read, in real units, in place of the tooltip's value; `null` shows none. */
+  badge?: (point: { x: number; y: number; label: string | undefined }) => string | null;
 };
 
+const PARTS = ['line', 'dot', 'grid', 'caption', 'badge', 'window'] as const;
+/** Marks whose hit has no single value for the badge. */
+const UNVALUED = new Set(['candlestick', 'box', 'heatmap']);
+
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** Where a sample stands in y: its value, or a band's top. */
+const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
 
 /** How much nearer the pointer another line must be before the focus leaves the one it holds. */
 const NEARER_PX = 6;
@@ -169,7 +198,14 @@ export function loupe(options: LoupeOptions = {}): Feature {
 
 /** loupe() reading the chart's own text: its snap is `from`'s, as a tooltip of the same text, and its reach `t`'s. */
 export function loupeOf(
-  { zoom = 8, size = [200, 140], mode = 'x' }: LoupeOptions,
+  {
+    zoom = 8,
+    size = [200, 140],
+    mode = 'x',
+    parts = PARTS,
+    caption: captionOf,
+    badge: badgeOf,
+  }: LoupeOptions,
   t?: Grouped,
   from: HoverFocusOptions | undefined = t,
 ): Feature {
@@ -177,6 +213,16 @@ export function loupeOf(
   if (!Array.isArray(size) || size.length - 2 || ![size[0], size[1]].every(v => finite(v) && v > 0))
     throw new TypeError('loupe: size takes two positive numbers');
   if (mode !== 'x' && mode !== 'nearest') throw new TypeError("loupe: mode takes 'x' or 'nearest'");
+  if (!Array.isArray(parts) || !parts.every(p => (PARTS as readonly unknown[]).includes(p)))
+    throw new TypeError(
+      "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'",
+    );
+  for (const [name, f] of [
+    ['caption', captionOf],
+    ['badge', badgeOf],
+  ] as const)
+    if (f !== undefined && typeof f !== 'function') throw new TypeError(`loupe: ${name} takes a function`);
+  const has = new Set<string>(parts);
   const [w, h] = size;
   return kinded('loupe', chart => {
     if (chart.frame() !== 'axes') throw new Error("loupe: needs frame 'axes'");
@@ -187,34 +233,131 @@ export function loupeOf(
     // A loupe by the nearest point has no focus, so a tooltip beside it makes no row bold.
     const focus = (p: Along) => focusAt(chart, p);
     if (!nearest) loupes.set(chart, focus);
+    const { doc } = chart;
     let box: HTMLDivElement | undefined;
     let canvas: HTMLCanvasElement | undefined;
+    let rule: HTMLDivElement | undefined;
+    let dot: HTMLDivElement | undefined;
+    let badge: HTMLDivElement | undefined;
+    let caption: HTMLDivElement | undefined;
     let at: Along | Near | undefined;
+    /** The ends of the window shown, in the marks' space. */
+    let span: { a: number; b: number } | undefined;
+    /** The point read, in the marks' space, which the dot is put on. */
+    let point: { mark: Mark; x: number; y: number } | undefined;
     let cancel: (() => void) | undefined;
     const stop = () => {
       cancel?.();
       cancel = undefined;
     };
+    const part = (css: string) => {
+      const e = box!.appendChild(doc.createElement('div'));
+      e.style.cssText = `pointer-events:none;${css}`;
+      return e;
+    };
+    /** Text in a part, or the part hidden for none. */
+    const write = (e: HTMLElement | undefined, text: string | null | undefined) => {
+      if (!e) return;
+      const none = text == null || text === '';
+      e.style.display = none ? 'none' : '';
+      e.textContent = none ? '' : String(text);
+    };
+    /** The text of a value on an axis with no text of the chart's: its format, else the locale's number. */
+    const axisText = (key: 'x' | 'y' | 'y2') => {
+      const laid = chart.laid();
+      return (laid && laid.axes.find(a => a[0] === key)?.[1].format) || numberText(chart.locale());
+    };
+    /**
+     * x in the marks' space as a caption with no title writes it: its category, else what the text in mode 'nearest'
+     * names the row hit, else the axis' text.
+     */
+    const named = (x: number, row?: number) => {
+      const [v, category] = titleArgs(chart, x);
+      const near = nearest ? (t ?? nearTexts.get(chart)) : undefined;
+      return category ?? (near?.mode === 'nearest' ? near.xTitle?.(v, row) : undefined) ?? axisText('x')(v);
+    };
+    const grid = (
+      ctx: CanvasRenderingContext2D,
+      { ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>,
+      W: number,
+      H: number,
+      dpr: number,
+    ) => {
+      const laid = chart.laid();
+      if (!laid) return;
+      const number = numberText(chart.locale());
+      ctx.lineWidth = dpr;
+      ctx.strokeStyle = chart.theme().grid;
+      ctx.beginPath();
+      // As the chart's, from y and not y2.
+      for (const [key, axis] of laid.axes) {
+        if (axis.hidden || key === 'y2') continue;
+        const along = key === 'x';
+        const ends = along ? [-ox / kx, (W - ox) / kx] : [(oy - H) / ky, oy / ky];
+        const of = ends.sort((p, q) => p - q) as [number, number];
+        const room = { length: along ? w : h, horizontal: along, font: chart.font() };
+        const r = axis.scale
+          ? axis.scale({ ...axis, domain: of }, () => of, room, number, chart.locale())
+          : scale(of, of, room, axis.format ?? number);
+        for (const tick of r.lines ?? r.ticks) {
+          const v = typeof tick === 'number' ? tick : tick.value;
+          const p = Math.round(along ? ox + v * kx : oy - v * ky) + dpr / 2;
+          if (along) {
+            ctx.moveTo(p, 0);
+            ctx.lineTo(p, H);
+          } else {
+            ctx.moveTo(0, p);
+            ctx.lineTo(W, p);
+          }
+        }
+      }
+      ctx.stroke();
+    };
     const paint = () => {
       cancel = undefined;
-      const ctx = at && canvas && context(canvas);
-      if (!ctx || !chart.laid()) return;
+      if (!at || !canvas || !span || !chart.laid()) return;
+      const ctx = context(canvas);
       const dpr = chart.win.devicePixelRatio || 1;
       const [W, H] = [Math.round(w * dpr), Math.round(h * dpr)];
-      if (canvas!.width !== W || canvas!.height !== H) [canvas!.width, canvas!.height] = [W, H];
-      ctx.clearRect(0, 0, W, H);
-      const { x, y, y2 } = chart.view();
-      const [l, r] = [chart.xPx(x[0]), chart.xPx(x[1])].sort((a, b) => a - b) as [number, number];
-      // The window keeps to the plot: near its edge it stops there, off centre from the x read.
-      const half = Math.min(w / zoom, r - l) / 2;
-      const hit = nearest ? (at as Near).hit : undefined;
-      const c = Math.min(Math.max(chart.xPx(hit ? hit.x : (at as Along).x), l + half), r - half);
-      const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
-      if (!(a !== b && finite(a) && finite(b))) return;
+      const { a, b } = span;
       const kx = W / (b - a);
+      const ox = -a * kx;
+      const { y, y2 } = chart.view();
+      const marks = chart.marks();
+      const hit = nearest ? (at as Near).hit : undefined;
+      const lit = hit ? null : focusAt(chart, at as Along);
+      const sample = lit ? (at as Along).samples.get(lit) : undefined;
+      const read = hit ? hit.y : yOf(sample);
+      const [c, s] = yFit(
+        chart,
+        marks,
+        hit?.mark ?? lit,
+        read,
+        [Math.min(a, b), Math.max(a, b)],
+        { kx, ox, dpr },
+        zoom,
+        h,
+      ) ?? [0.5, 0.5];
+      const across = ([lo, hi]: readonly [number, number]) => {
+        const d = hi - lo;
+        const ky = H / (2 * s * d);
+        return { ky, oy: H + (lo + (c - s) * d) * ky };
+      };
+      const ys = { y: across(y), y2: y2 ? across(y2) : undefined };
+      if (dot && point) {
+        const v = ys[chart.yAxis(point.mark)] ?? ys.y;
+        Object.assign(dot.style, {
+          display: '',
+          left: `${(ox + point.x * kx) / dpr}px`,
+          top: `${(v.oy - point.y * v.ky) / dpr}px`,
+        });
+      }
+      if (!ctx) return;
+      if (canvas.width !== W || canvas.height !== H) [canvas.width, canvas.height] = [W, H];
+      ctx.clearRect(0, 0, W, H);
       const base: Omit<View, 'ky' | 'oy'> = {
         kx,
-        ox: -a * kx,
+        ox,
         left: 0,
         top: 0,
         width: W,
@@ -227,26 +370,8 @@ export function loupeOf(
         size: [W, H],
         aside: true,
       };
-      const marks = chart.marks();
-      const lit = hit ? null : focusAt(chart, at as Along);
-      const sample = lit ? (at as Along).samples.get(lit) : undefined;
-      const read = hit ? hit.y : typeof sample === 'number' ? sample : sample?.y2;
-      const [t, s] = yFit(
-        chart,
-        marks,
-        hit?.mark ?? lit,
-        read,
-        [Math.min(a, b), Math.max(a, b)],
-        base,
-        zoom,
-        h,
-      ) ?? [0.5, 0.5];
-      const across = ([lo, hi]: readonly [number, number]): View => {
-        const d = hi - lo;
-        const ky = H / (2 * s * d);
-        return { ...base, ky, oy: H + (lo + (t - s) * d) * ky };
-      };
-      const views = { y: across(y), y2: y2 ? across(y2) : undefined };
+      if (has.has('grid')) grid(ctx, { kx, ox, ...ys.y }, W, H, dpr);
+      const views = { y: { ...base, ...ys.y }, y2: ys.y2 && { ...base, ...ys.y2 } };
       const strong = (k: Mark) =>
         nearest ||
         !!k.backdrop ||
@@ -268,23 +393,91 @@ export function loupeOf(
     };
     const show = (p: Along | Near) => {
       if (chart.frame() !== 'axes' || !chart.laid()) return hide();
+      const hit: (Hit & { mark: Mark }) | undefined = nearest ? (p as Near).hit : undefined;
+      const along = hit ? undefined : (p as Along);
+      const x = hit ? hit.x : along!.x;
+      const { x: view } = chart.view();
+      const [l, r] = [chart.xPx(view[0]), chart.xPx(view[1])].sort((a, b) => a - b) as [number, number];
+      // The window keeps to the plot: near its edge it stops there, off centre from the x read.
+      const half = Math.min(w / zoom, r - l) / 2;
+      const c = Math.min(Math.max(chart.xPx(x), l + half), r - half);
+      const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
+      if (!(a !== b && finite(a) && finite(b))) return hide();
       at = p;
-      if (!nearest) focus(p as Along);
+      span = { a, b };
+      const theme = chart.theme();
       if (!box) {
-        box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99');
+        box = chart.layer('div', 'left:0;top:0;border:1px solid;z-index:99;overflow:hidden');
         unprinted.add(box);
-        canvas = box.appendChild(chart.doc.createElement('canvas'));
+        canvas = box.appendChild(doc.createElement('canvas'));
         const ctx = context(canvas);
         if (ctx) extend(ctx, css => (typeof css === 'string' ? chart.color(css) : css));
         canvas.style.cssText = `display:block;width:${w}px;height:${h}px`;
+        if (has.has('line')) rule = part(`position:absolute;top:0;width:1px;height:${h}px`);
+        if (has.has('dot'))
+          dot = part(
+            'position:absolute;width:7px;height:7px;box-sizing:border-box;border:1px solid;border-radius:50%;transform:translate(-50%,-50%)',
+          );
+        if (has.has('badge'))
+          badge = part(
+            'position:absolute;top:2px;left:0;padding:0 4px;border:1px solid;border-radius:2px;white-space:nowrap;font-variant-numeric:tabular-nums',
+          );
+        if (has.has('caption'))
+          caption = part(
+            `width:${w}px;box-sizing:border-box;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis`,
+          );
       }
-      const { surface, border } = chart.theme();
-      const { left, top } = place(p.px, p.py ?? chart.margin().top, w + 2, h + 2, chart.size());
+      // The read x in the box's pixels: off its middle where the window stops at the plot's edge.
+      const u = ((chart.xPx(x) - (c - half)) * w) / (2 * half);
+      if (rule) Object.assign(rule.style, { left: `${Math.round(u)}px`, background: theme.text });
+      // The series read: the focus, or of a stack or dodge the bar the pointer is in; the mark hit by the nearest.
+      const lit = along && focus(along);
+      const bar = along && lit?.rows?.holding ? litAt(chart, along, lit) : undefined;
+      const mark = hit?.mark ?? (lit?.rows?.holding ? bar?.mark : (lit ?? undefined));
+      const s = along && mark ? kept(along.samples.get(mark)) : undefined;
+      const axis = mark && chart.yAxis(mark);
+      const value = hit ? chart.real(axis!, hit.value ?? hit.y) : mark && reading(chart, mark, s);
+      const placed = hit ?? bar;
+      const y = placed ? placed.y : yOf(s);
+      point = mark && finite(value) && finite(y) ? { mark, x: placed ? placed.x : x, y } : undefined;
+      if (dot) {
+        dot.style.display = 'none';
+        if (point)
+          Object.assign(dot.style, {
+            background: chart.color(placed?.color ?? mark!.color),
+            borderColor: theme.surface,
+          });
+      }
+      const text = along && by()?.text;
+      const wants = (name: string, f: unknown) => has.has(name) && f === undefined;
+      const read =
+        text && (wants('caption', captionOf) || wants('badge', badgeOf))
+          ? readAt(chart, text, along!)
+          : undefined;
+      if (caption)
+        write(caption, captionOf ? captionOf(chart.real('x', x)) : read ? read.title : named(x, hit?.row));
+      if (badge) {
+        const said =
+          !point || (hit && UNVALUED.has(hit.mark.type))
+            ? null
+            : badgeOf
+              ? badgeOf({ x: chart.real('x', x), y: value!, label: mark!.label })
+              : read
+                ? (read.rows.find(r => r.mark === mark && r.row === bar?.row)?.value ?? null)
+                : axisText(axis!)(value!);
+        write(badge, said);
+        Object.assign(badge.style, {
+          background: theme.surface,
+          borderColor: theme.border,
+          transform: `translateX(clamp(0px, ${u}px - 50%, ${w}px - 100%))`,
+        });
+      }
       Object.assign(box.style, {
         display: '',
-        background: surface,
-        borderColor: border,
-        transform: `translate(${left}px, ${top}px)`,
+        color: theme.text,
+        background: theme.surface,
+        borderColor: theme.border,
+        transform: beside(p.px, p.py ?? chart.margin().top, chart.size().width, chart.size().height),
       });
       stop();
       cancel = nextFrame(chart.win, paint);
@@ -306,6 +499,8 @@ export function loupeOf(
               return by()?.from ?? free;
             },
             reach: () => reachOf(chart, by()?.text.reach),
+            // The bar under the pointer, whose row the badge reads, is picked before any reader moves the focus.
+            hits: bolds,
             show,
             hide,
           },

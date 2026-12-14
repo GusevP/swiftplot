@@ -28998,6 +28998,15 @@ test('loupe() checks its options when called', () => {
     expect(() => loupe({ size: size as never })).toThrow('loupe: size takes two positive numbers');
   expect(() => loupe({ mode: 'y' as never })).toThrow("loupe: mode takes 'x' or 'nearest'");
   expect(() => loupe({ zoom: 1, size: [0.5, 0.5], mode: 'nearest' })).not.toThrow();
+  const parts = "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'";
+  for (const given of ['line', null, {}, ['line', 'lens'], [undefined]])
+    expect(() => loupe({ parts: given as never })).toThrow(parts);
+  expect(() => loupe({ parts: [] })).not.toThrow();
+  expect(() => loupe({ parts: ['dot', 'dot', 'window'] })).not.toThrow();
+  for (const given of ['x', null, 1]) {
+    expect(() => loupe({ caption: given as never })).toThrow('loupe: caption takes a function');
+    expect(() => loupe({ badge: given as never })).toThrow('loupe: badge takes a function');
+  }
 });
 
 test('a hide and a destroy before the frame leave no frame drawn', async () => {
@@ -29752,7 +29761,7 @@ test.each(['marks', 'barChart'])(
   'loupe() with an empty pinned set fits y to a bar and its error bar, the upper cap in the box (%s)',
   async kind => {
     const el = host();
-    const use = [loupe({ size: [80, 100] }), focusing([], { pin: true })];
+    const use = [loupe({ size: [80, 100], parts: [] }), focusing([], { pin: true })];
     const y = { domain: [0, 10] as [number, number], label: '' };
     if (kind === 'marks')
       plot(el, {
@@ -29829,7 +29838,7 @@ test.each([1, 2, 3])(
               ...mark,
               prepare: (v: View, p?: Mark) => (v.aside && views.push(v.ky), mark.prepare(v, p)),
             };
-            plot(el, { ...frame, marks: [spied as Mark], use: [loupe({ size: [80, 100] })] });
+            plot(el, { ...frame, marks: [spied as Mark], use: [loupe({ size: [80, 100], parts: [] })] });
             hover(el, 50, 50);
             await nextFrame();
             const canvas = loupeOf(el)!.querySelector('canvas')!;
@@ -30117,3 +30126,182 @@ test.each([
     expect(both.seen.hits).toBe(alone.seen.hits);
   },
 );
+
+/** The loupe's DOM parts, each undefined where it is not made. */
+const loupeBits = (el: ParentNode) => {
+  const kids = [...loupeOf(el)!.children].slice(1) as HTMLElement[];
+  const find = (f: (s: CSSStyleDeclaration) => boolean) => kids.find(k => f(k.style));
+  return {
+    rule: find(s => s.width === '1px'),
+    dot: find(s => s.borderRadius === '50%'),
+    badge: find(s => s.top === '2px'),
+    caption: find(s => s.padding === '2px 6px'),
+  };
+};
+/** A part's text while it shows, null where it is hidden. */
+const shownText = (e: HTMLElement | undefined) => (e && e.style.display !== 'none' ? e.textContent : null);
+const gridGrey = (p: number[]) => p[3]! > 0 && Math.abs(p[0]! - p[2]!) < 8 && p[0]! > 150 && p[0]! < 245;
+
+test.each(['line', 'dot', 'grid', 'caption', 'badge'] as const)(
+  'loupe() shows every part by default, and no %s where parts leaves it out',
+  async left => {
+    for (const parts of [
+      undefined,
+      (['line', 'dot', 'grid', 'caption', 'badge', 'window'] as const).filter(p => p !== left),
+    ]) {
+      const el = host();
+      const marks = [line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'A', group: 'A' })];
+      plot(el, { ...frame, marks, use: [loupe({ size: [80, 100], parts }), tooltip(X_TIP)] });
+      hover(el, 50, 50);
+      await nextFrame();
+      const bits = loupeBits(el);
+      const made = {
+        line: !!bits.rule,
+        dot: !!bits.dot && bits.dot.style.display !== 'none',
+        caption: shownText(bits.caption) !== null,
+        badge: shownText(bits.badge) !== null,
+        // A grid line of the window 4.5 to 5.5 stands at 5, in the middle, under the line's stroke only at its middle row.
+        grid: runOf(el, 20, loupeNth(el), gridGrey, true)[0]! >= 0,
+      };
+      expect(made).toEqual({
+        line: true,
+        dot: true,
+        caption: true,
+        badge: true,
+        grid: true,
+        ...(parts && { [left]: false }),
+      });
+      el.remove();
+    }
+  },
+);
+
+test('loupe() writes the tooltip row of its focus as the badge and the title as the caption, in both orders of use', async () => {
+  for (const order of [0, 1]) {
+    const el = host();
+    const { traced } = loupePaints();
+    const { t } = countedTip();
+    const use = [loupe({ size: [80, 100] }), tooltip(t)];
+    plot(el, { ...frame, marks: levels(traced), use: order ? use.reverse() : use });
+    hover(el, 52, 47);
+    const { caption, badge, rule } = loupeBits(el);
+    expect([shownText(caption), shownText(badge)]).toEqual(['5', '0.5']);
+    expect(rule!.style.left).toBe('40px');
+    // C's value is null: no badge, and the caption still.
+    hover(el, 61, 76);
+    expect([shownText(caption), shownText(badge)]).toEqual(['6', null]);
+    el.remove();
+  }
+});
+
+test('loupe() with no text on the chart writes the caption and the badge through the axes, else as numbers in its locale', async () => {
+  const marks = [line({ x: [0, 10], y: [0.25, 0.75], color: RED, width: 2, label: 'A', group: 'A' })];
+  const el = host();
+  plot(el, {
+    ...frame,
+    x: { ...frame.x, format: v => `x ${v}` },
+    y: { ...frame.y, format: v => `${v} u` },
+    marks,
+    use: [loupe()],
+  });
+  hover(el, 50, 50);
+  expect([shownText(loupeBits(el).caption), shownText(loupeBits(el).badge)]).toEqual(['x 5', '0.5 u']);
+  const plain = host();
+  plot(plain, { ...frame, locale: 'de-DE', marks, use: [loupe()] });
+  hover(plain, 30, 50);
+  expect([shownText(loupeBits(plain).caption), shownText(loupeBits(plain).badge)]).toEqual(['3', '0,4']);
+});
+
+test("loupe()'s functions replace the caption and the badge, and null from either hides it", async () => {
+  const marks = [line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'A', group: 'A' })];
+  const seen: unknown[] = [];
+  for (const none of [false, true]) {
+    const el = host();
+    plot(el, {
+      ...frame,
+      marks,
+      use: [
+        tooltip(X_TIP),
+        loupe({
+          caption: x => (seen.push(x), none ? null : `<b>${x}</b>`),
+          badge: p => (seen.push(p), none ? null : `${p.label} ${p.y}`),
+        }),
+      ],
+    });
+    hover(el, 50, 50);
+    const { caption, badge } = loupeBits(el);
+    expect([shownText(caption), shownText(badge)]).toEqual(none ? [null, null] : ['<b>5</b>', 'A 0.5']);
+    // App text is a text node.
+    expect(caption!.children).toHaveLength(0);
+  }
+  expect(seen.slice(0, 2)).toEqual([5, { x: 5, y: 0.5, label: 'A' }]);
+});
+
+test("loupe() puts its dot on the read sample of a dense line, on the rule, which stops off the middle at the plot's edge", async () => {
+  const el = host();
+  const x = Array.from({ length: 2001 }, (_, i) => i / 200);
+  const marks = [
+    line({ x, y: x.map(v => 0.5 + 0.3 * Math.sin(v * 7)), color: RED, width: 2, label: 'A', group: 'A' }),
+  ];
+  plot(el, {
+    ...frame,
+    marks,
+    use: [
+      loupe({ size: [80, 100], parts: ['line', 'dot'] }),
+      tooltip({ ...X_TIP, snap: v => Math.round(v * 200) / 200 }),
+    ],
+  });
+  hover(el, 2, 50);
+  await nextFrame();
+  const { rule, dot } = loupeBits(el);
+  const left = parseFloat(rule!.style.left);
+  // The window is 0 to 1, so x 0.2 is 16 px in, not the middle.
+  expect(left).toBe(16);
+  expect(Math.abs(parseFloat(dot!.style.left) - left)).toBeLessThan(1);
+  const ink = inkAt(el, left);
+  nearRow(ink, parseFloat(dot!.style.top), 2);
+});
+
+test('loupe() draws its grid at ticks of a time and a log axis, and none for a hidden y axis', async () => {
+  const lines = async (x: Axis, y: Axis) => {
+    const el = host();
+    plot(el, { ...frame, x, y, marks: [], use: [loupe({ size: [80, 100], parts: ['grid'] })] });
+    hover(el, 50, 50);
+    await nextFrame();
+    const across = Array.from({ length: 80 }, (_, i) => gridGrey(pixel(el, i, 3, loupeNth(el))));
+    const down = Array.from({ length: 100 }, (_, i) => gridGrey(pixel(el, 1, i, loupeNth(el))));
+    el.remove();
+    return [across.filter(Boolean).length, down.filter(Boolean).length];
+  };
+  const [timeV, timeH] = await lines(time({ label: '', domain: [0, 10 * 36e5] }) as Axis, frame.y);
+  expect(timeV).toBeGreaterThan(0);
+  expect(timeH).toBeGreaterThan(0);
+  const [logV] = await lines(logX as Axis, frame.y);
+  expect(logV).toBeGreaterThan(0);
+  const [, hiddenH] = await lines(frame.x, { ...frame.y, hidden: true });
+  expect(hiddenH).toBe(0);
+});
+
+test("loupe() by the nearest point writes no badge on a candle, a box and a heatmap cell, and a dot's y", async () => {
+  const read = async (marks: Mark[], x: Axis = frame.x) => {
+    const el = host();
+    plot(el, { ...frame, x, marks, use: [loupe({ mode: 'nearest' })] });
+    hover(el, 50, 50);
+    const { caption, badge } = loupeBits(el);
+    const said = [shownText(caption), shownText(badge)];
+    el.remove();
+    return said;
+  };
+  expect(
+    await read([candlestick({ x: [5], open: [0.4], close: [0.6], low: [0.1], high: [0.9], color: RED })]),
+  ).toEqual(['5', null]);
+  expect(
+    await read([box({ x: [5], min: [0.1], q1: [0.3], median: [0.5], q3: [0.7], max: [0.9], color: RED })]),
+  ).toEqual(['5', null]);
+  const cells = heatmap({ values: [1, 2, 3], columns: 3, y: [0, 1] });
+  expect(await read([cells], band({ label: '', categories: ['mon', 'tue', 'wed'] }) as Axis)).toEqual([
+    'tue',
+    null,
+  ]);
+  expect(await read([dots({ x: [5], y: [0.5], r: [4], color: RED })])).toEqual(['5', '0.5']);
+});

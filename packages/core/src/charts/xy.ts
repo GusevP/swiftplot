@@ -1223,6 +1223,7 @@ export function xy(
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
+          xTitle: x => ref.current!.x(x),
           text: (label, x, y, row, id) => {
             const { span, at, of } = dotParts(label, x, y, row, id);
             const { alongX: along, interval } = ref.current!;

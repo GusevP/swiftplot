@@ -279,6 +279,7 @@ export function defaultTip(
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
   return {
     mode: 'nearest',
+    xTitle: v => x(v),
     lying: () => {
       const bars = shown().filter(isBar);
       return bars.length > 0 && bars.every(down);

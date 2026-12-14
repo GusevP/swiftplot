@@ -79,6 +79,19 @@ export const withFocus = (chart: Internals, focus: Mark, k: Mark) => {
   );
 };
 
+/** Whether a row of the box can be bold: one of a bar read by its interval. */
+export const bolds = ({ samples }: Along) => {
+  for (const k of samples.keys()) if (k.rows?.holding) return true;
+  return false;
+};
+/** The bar the pointer is in at a place, where its row is bold: of the loupe's focus, if one is given. */
+export const litAt = (chart: Internals, at: Along, focus: Mark | null | undefined) => {
+  const h = bolds(at) ? at.hit() : null;
+  return h?.mark.rows?.holding && (focus === undefined || (!!focus && withFocus(chart, focus, h.mark)))
+    ? h
+    : undefined;
+};
+
 /** The text at a place, read once for all who ask by the same text; with a loupe, every line holds its mark. */
 export const readAt = (chart: Internals, text: XText, at: Along) => {
   if (at.read?.[0] !== text)
