@@ -29339,6 +29339,27 @@ test('without hoverFocus a bar is not a line: the loupe follows the bar the poin
   expect([followed.label, boldRows(dodged)]).toEqual(['B', ['B']]);
 });
 
+test("with a loupe a bar's row is bold only if the bar is of the focus: not under a followed line, nor in an empty pinned set", () => {
+  const marks = [
+    line({ x: [0, 10], y: [0.9, 0.9], color: RED, label: 'L' }),
+    bar({ x: [5], y: [0.4], color: BLUE, label: 'B' }),
+  ];
+  const boldAt = (use: Feature[]) => {
+    const el = host();
+    let chart!: Internals;
+    plot(el, { ...frame, marks, use: [...use, grab(c => (chart = c))] });
+    // Inside the bar, at 0.2.
+    hover(el, chart.row(chart.marks()[1]!, 0)!.px, 80);
+    return boldRows(el);
+  };
+  expect(boldAt([loupe(), tooltip(X_TIP)])).toEqual(['L']);
+  expect(boldAt([tooltip(X_TIP), loupe()])).toEqual(['L']);
+  expect(boldAt([loupe(), tooltip(X_TIP), focusing([], { pin: true })])).toEqual([]);
+  expect(boldAt([loupe(), tooltip(X_TIP), focusing(['B'], { pin: true })])).toEqual(['B']);
+  expect(boldAt([tooltip(X_TIP)])).toEqual(['B']);
+  expect(boldAt([tooltip(X_TIP), focusing([], { pin: true })])).toEqual(['B']);
+});
+
 test('a held line with no sample where the pointer is is let go: back between two lines, the nearer wins', () => {
   const el = host();
   const marks = [0.7, 0.3].map((y, i) => line({ x: [0, 5], y: [y, y], color: RED, label: 'AB'[i] }));

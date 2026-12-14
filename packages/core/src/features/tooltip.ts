@@ -5,7 +5,7 @@ import { nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, loupes, readAt, xTexts, type Along, type ByX } from './pointing.js';
+import { follows, loupes, readAt, withFocus, xTexts, type Along, type ByX } from './pointing.js';
 import { EASE, eases, unprinted, WAIT } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
@@ -335,10 +335,13 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               at.series = series;
               const focus = loupes.get(chart)?.(at);
               const h = bolds(at) ? at.hit() : null;
-              const on = h?.mark.rows?.holding ? h : undefined;
+              const on =
+                h?.mark.rows?.holding && (focus === undefined || (!!focus && withFocus(chart, focus, h.mark)))
+                  ? h
+                  : undefined;
               show(at.px, chart.margin().top, [
                 { title },
-                // A bar's row is bold for the bar the pointer is in, a series' for the loupe's focus.
+                // A bar's row is bold for the bar the pointer is in, if of any loupe's focus; a series' for the focus.
                 ...rows.map(({ mark, row, ...r }) =>
                   mark
                     ? {

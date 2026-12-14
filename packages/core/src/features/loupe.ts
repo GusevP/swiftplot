@@ -6,7 +6,7 @@ import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, loupes, xTexts, type Along, type ByX } from './pointing.js';
+import { follows, loupes, withFocus, xTexts, type Along, type ByX } from './pointing.js';
 import type { Grouped } from './tooltip.js';
 import { DIM, nextFrame, unprinted } from './unprinted.js';
 
@@ -143,13 +143,8 @@ export function loupeOf(
       const views = { y: across(y), y2: y2 ? across(y2) : undefined };
       const marks = chart.marks();
       const lit = focusAt(chart, at!);
-      // A stack or a dodge is one focus.
-      const key = lit && chart.origin(lit).arrange?.key;
       const strong = (k: Mark) =>
-        !!k.backdrop ||
-        (!!lit && k.group === lit.group) ||
-        (key !== undefined && chart.origin(k).arrange?.key === key) ||
-        !marks.some(m => m.group !== undefined);
+        !!k.backdrop || (!!lit && withFocus(chart, lit, k)) || !marks.some(m => m.group !== undefined);
       for (const k of [...marks.filter(k => k.backdrop), ...marks.filter(k => !k.backdrop)]) {
         ctx.save();
         try {

@@ -69,6 +69,11 @@ export const xText = (t: Grouped | undefined): ByX | undefined =>
 export const xTexts = new WeakMap<Internals, ByX>();
 /** Per chart with a loupe, the series it follows at a place, which the tooltip writes in bold. */
 export const loupes = new WeakMap<Internals, (at: Along) => Mark | null>();
+/** Whether k is drawn with a loupe's focus: of its group, or of its stack or dodge, which is one focus. */
+export const withFocus = (chart: Internals, focus: Mark, k: Mark) => {
+  const key = chart.origin(focus).arrange?.key;
+  return k.group === focus.group || (key !== undefined && chart.origin(k).arrange?.key === key);
+};
 
 /** The text at a place, read once for all who ask by the same text; with a loupe, every line holds its mark. */
 export const readAt = (chart: Internals, text: XText, at: Along) => {
