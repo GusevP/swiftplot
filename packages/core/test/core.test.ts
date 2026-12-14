@@ -30027,6 +30027,61 @@ test('loupe() by the nearest point: a line that wins the hit is fitted as a focu
   expect([bluish(pixel(el, 40, 50, loupeNth(el))), inkAt(el, 40)]).toEqual([true, undefined]);
 });
 
+test('loupe() by the nearest point fits an ungrouped line that wins the hit by itself, not with the other ungrouped marks in the window', async () => {
+  const el = host();
+  const x = Array.from({ length: 11 }, (_, i) => i);
+  plot(el, {
+    ...frame,
+    marks: [
+      line({ x, y: x.map(v => v / 10), color: RED, width: 2, hit: nearestOnLine }),
+      dots({ x: [5], y: [0.9], r: [3], color: BLUE }),
+    ],
+    use: [loupe({ mode: 'nearest', size: [80, 100] })],
+  });
+  hover(el, 50, 46);
+  await nextFrame();
+  nearRow(inkAt(el, 40), 50, 3);
+  nearRow(inkAt(el, 2) ?? inkAt(el, 3), 88, 4);
+  const two = host();
+  plot(two, {
+    ...frame,
+    marks: [
+      line({ x: [0, 10], y: [0.1, 0.1], color: RED, width: 2, hit: nearestOnLine }),
+      line({ x: [0, 10], y: [0.9, 0.9], color: BLUE, width: 2, hit: nearestOnLine }),
+    ],
+    use: [loupe({ mode: 'nearest', size: [80, 100] })],
+  });
+  hover(two, 50, 88);
+  await nextFrame();
+  expect(inkAt(two, 40, blueInk)).toBeUndefined();
+  nearRow(inkAt(two, 40), 50, 3);
+});
+
+test.each([
+  ['a box reach under the focus reach, loupe() after', 5, undefined, false, false],
+  ['a box reach under the focus reach, loupe() first', 5, undefined, false, true],
+  ['a box reach over the focus reach, loupe() after', undefined, 5, true, false],
+  ['a box reach over the focus reach, loupe() first', undefined, 5, true, true],
+] as const)(
+  "%s: a nearest loupe reads the tooltip box's reach, not its focus'",
+  (_, box, focus, shown, first) => {
+    const el = host();
+    const both = hitCounted(dots({ x: [5], y: [0.5], r: [2], color: RED, label: 'A' }));
+    const tip = groupedTip(grouping({ mode: 'nearest', text: label => label, ...(box && { reach: box }) }), {
+      mode: 'nearest',
+      ...(focus && { reach: focus }),
+    });
+    const lens = loupe({ mode: 'nearest' });
+    plot(el, { ...frame, marks: [both.mark], use: first ? [lens, tip] : [tip, lens] });
+    both.seen.hits = 0;
+    // 8 px off: within the default 20, past 5.
+    hover(el, 58, 50);
+    const seen = (box?: HTMLElement) => (box?.style.display ?? 'none') !== 'none';
+    expect([seen(tipBoxOf(el)), seen(loupeOf(el))]).toEqual([shown, shown]);
+    expect(both.seen.hits).toBe(1);
+  },
+);
+
 test.each([
   ['tooltip() then loupe()', () => [tooltip(NEAR_TIP), loupe({ mode: 'nearest' })]],
   ['loupe() then tooltip()', () => [loupe({ mode: 'nearest' }), tooltip(NEAR_TIP)]],

@@ -161,6 +161,8 @@ export const grouping = (t: TooltipOptions): Grouped => {
 
 /** The reach of the focus beside each chart's tooltip in mode 'nearest', which linked() reads in that mode. */
 export const tipReach = new WeakMap<Internals, () => number | undefined>();
+/** Each chart's tooltip text in mode 'nearest', whose reach a loupe by the nearest point reads. */
+export const nearTexts = new WeakMap<Internals, Grouped>();
 
 const given = new WeakMap<Feature, TooltipOptions>();
 /** Whether a row of the box can be bold: one of a bar read by its interval. */
@@ -300,7 +302,10 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
     };
     const reach = () => from.reach;
-    if (t.mode === 'nearest') tipReach.set(chart, reach);
+    if (t.mode === 'nearest') {
+      tipReach.set(chart, reach);
+      nearTexts.set(chart, t);
+    }
     const by: ByX | undefined = t.mode === 'x' ? { text: t, from } : undefined;
     if (by) xTexts.set(chart, by);
     const following = follows(
@@ -364,6 +369,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       },
       destroy() {
         if (tipReach.get(chart) === reach) tipReach.delete(chart);
+        if (nearTexts.get(chart) === t) nearTexts.delete(chart);
         if (by && xTexts.get(chart) === by) xTexts.delete(chart);
         following.destroy();
         settle();

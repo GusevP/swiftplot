@@ -8,7 +8,7 @@ import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
 import { follows, loupes, withFocus, xTexts, type Along, type ByX, type Near } from './pointing.js';
-import { tipReach, type Grouped } from './tooltip.js';
+import { nearTexts, type Grouped } from './tooltip.js';
 import { DIM, nextFrame, unprinted } from './unprinted.js';
 
 export type LoupeOptions = {
@@ -295,7 +295,7 @@ export function loupeOf(
         ? {
             mode: 'nearest',
             // The tooltip's reach, so both read the one hit.
-            reach: () => reachOf(chart, t ? t.reach : tipReach.get(chart)?.()),
+            reach: () => reachOf(chart, (t ?? nearTexts.get(chart))?.reach),
             show,
             hide,
           }
