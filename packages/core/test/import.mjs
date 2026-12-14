@@ -43,6 +43,7 @@ deepStrictEqual(
     'line',
     'linked',
     'log',
+    'loupe',
     'monotoneX',
     'nearestOnLine',
     'onClick',

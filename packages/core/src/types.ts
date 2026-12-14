@@ -24,6 +24,8 @@ export type View = {
   size: readonly [number, number];
   /** With frame 'polar', whether the mark is the only one drawn, and so may move its circle to make room beside it. */
   alone?: boolean;
+  /** A second drawing of the chart's marks, as loupe()'s: a mark keeps nothing of it outside the view. */
+  aside?: boolean;
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */

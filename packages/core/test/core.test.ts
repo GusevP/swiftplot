@@ -38,6 +38,7 @@ import {
   line,
   linked,
   log,
+  loupe,
   monotoneX,
   nearestOnLine,
   onClick as onClickOf,
@@ -101,7 +102,14 @@ import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
-import { histogramChart, lineChart, mount, scatterChart, type PlotOptions } from '../src/charts/index.js';
+import {
+  barChart,
+  histogramChart,
+  lineChart,
+  mount,
+  scatterChart,
+  type PlotOptions,
+} from '../src/charts/index.js';
 import {
   host,
   uiHost,
@@ -136,6 +144,7 @@ import {
   reddish,
   bluish,
   runOf,
+  other,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -28739,4 +28748,266 @@ test("a listener that zooms leaves the next onHover and onClick with mode 'x' th
   z.at(chart);
   click(el, 40, 50);
   expect(clicked.mock.lastCall![1]).toEqual({ x: expect.closeTo(6), y: 0.5, rows: zoomed });
+});
+
+const loupeOf = (el: ParentNode) =>
+  [...el.querySelectorAll('div')].find(
+    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
+  );
+/** The nth canvas of the chart in el that is the loupe's. */
+const loupeNth = (el: HTMLElement) =>
+  [...el.querySelectorAll('canvas')].indexOf(loupeOf(el)!.querySelector('canvas')!);
+/** A mark that counts the views it is prepared in aside. */
+const asideCounted = (k: Mark) => {
+  const seen = { aside: 0 };
+  return {
+    seen,
+    mark: { ...k, prepare: (v: View, p?: Mark) => (v.aside && seen.aside++, k.prepare(v, p)) } as Mark,
+  };
+};
+const rising = () => line({ x: [0, 10], y: [0, 1], color: RED, width: 2 });
+
+test('loupe() draws the marks again at 8 times the x scale round the x read, at the y window of the chart', async () => {
+  const el = host();
+  plot(el, { ...frame, marks: [rising()], use: [loupe({ size: [80, 100] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  const nth = loupeNth(el);
+  // x 4.5 to 5.5 over 80 px, y 0.45 to 0.55: the stroke climbs 10 px across the box.
+  expect([
+    reddish(pixel(el, 1, 55, nth)),
+    reddish(pixel(el, 40, 50, nth)),
+    reddish(pixel(el, 78, 45, nth)),
+  ]).toEqual([true, true, true]);
+  expect([reddish(pixel(el, 1, 45, nth)), reddish(pixel(el, 78, 55, nth))]).toEqual([false, false]);
+});
+
+const logX = log({ label: '', domain: [1, 1e10] });
+test.each([
+  ['linear', { domain: [0, 10], label: '' } as Axis, [0, 6]],
+  ['log', logX as Axis, [...logX.col([1, 1e6])]],
+  ['time', time({ label: '', domain: [0, 10] }) as Axis, [0, 6]],
+  ['band', band({ label: '', categories: ['a', 'b', 'c', 'd', 'e'] }) as Axis, [0, 2]],
+] as [string, Axis, [number, number]][])(
+  'loupe() maps the x of a %s axis as the chart does',
+  async (_, x, [a, b]) => {
+    const el = host();
+    let internals!: Internals;
+    plot(el, {
+      ...frame,
+      x,
+      marks: [line({ x: [a, b], y: [0.5, 0.5], color: RED, width: 4 })],
+      use: [loupe({ size: [80, 40] }), grab(c => (internals = c))],
+    });
+    hover(el, internals.xPx(b) - 3, 50);
+    await nextFrame();
+    const nth = loupeNth(el);
+    // The line ends 3 chart pixels right of the x read, 24 in the loupe.
+    expect([reddish(pixel(el, 40 + 20, 20, nth)), reddish(pixel(el, 40 + 28, 20, nth))]).toEqual([
+      true,
+      false,
+    ]);
+  },
+);
+
+test("loupe()'s window stops at the edge of the plot, and is the whole plot where the plot is narrower", async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [flat(0.5)], use: [loupe({ size: [80, 40] })] });
+  hover(el, 1, 50);
+  await nextFrame();
+  expect(reddish(pixel(el, 2, 20, loupeNth(el)))).toBe(true);
+  hover(el, 99, 50);
+  await nextFrame();
+  expect(reddish(pixel(el, 78, 20, loupeNth(el)))).toBe(true);
+  chart.destroy();
+
+  const wide = host();
+  plot(wide, {
+    ...frame,
+    marks: [line({ x: [2, 8], y: [0.5, 0.5], color: RED, width: 4 })],
+    use: [loupe({ size: [1000, 40] })],
+  });
+  hover(wide, 50, 50);
+  await nextFrame();
+  // 1000 / 8 is wider than the plot's 100 px, so the loupe shows 0 to 10 at 10 times.
+  const read = (x: number) => reddish(pixel(wide, x, 20, loupeNth(wide)));
+  expect([180, 220, 780, 820].map(read)).toEqual([false, true, true, false]);
+});
+
+test("loupe() resolves a mark's CSS variable colour as the chart does", async () => {
+  const el = host();
+  el.style.setProperty('--loupe-red', RED);
+  plot(el, {
+    ...frame,
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: 'var(--loupe-red)', width: 4 })],
+    use: [loupe({ size: [80, 40] })],
+  });
+  hover(el, 50, 50);
+  await nextFrame();
+  expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+});
+
+test('loupe() sizes its canvas by the device pixel ratio of its window, and again on an update that finds another', async () => {
+  const was = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  onTestFinished(() => {
+    if (was) Object.defineProperty(window, 'devicePixelRatio', was);
+    else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+  });
+  const ratio = (dpr: number) =>
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+  ratio(1);
+  const el = host();
+  const marks = [flat(0.5)];
+  const chart = plot(el, { ...frame, marks, use: [loupe({ size: [80, 40] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  const canvas = () => loupeOf(el)!.querySelector('canvas')!;
+  expect([canvas().width, canvas().height, canvas().style.width]).toEqual([80, 40, '80px']);
+  expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+  ratio(2);
+  chart.update({ marks: [flat(0.5)] });
+  await nextFrame();
+  expect([canvas().width, canvas().height, canvas().style.width]).toEqual([160, 80, '80px']);
+  expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+});
+
+test("loupe() draws in the chart's own window, sized by its device pixel ratio", async () => {
+  const { view, el } = await other();
+  plot(el, { ...frame, marks: [flat(0.5)], use: [loupe({ size: [80, 40] })] });
+  const root = el.firstElementChild as HTMLElement;
+  const box = root.getBoundingClientRect();
+  root.dispatchEvent(new view.PointerEvent('pointermove', { clientX: box.left + 50, clientY: box.top + 50 }));
+  await new Promise(r => view.requestAnimationFrame(r));
+  const canvas = loupeOf(el)!.querySelector('canvas')!;
+  expect(canvas.ownerDocument).toBe(el.ownerDocument);
+  expect(canvas.width).toBe(Math.round(80 * view.devicePixelRatio));
+  const copy = document.createElement('canvas').getContext('2d')!;
+  copy.drawImage(canvas, 40 * view.devicePixelRatio, 20 * view.devicePixelRatio, 1, 1, 0, 0, 1, 1);
+  expect(reddish([...copy.getImageData(0, 0, 1, 1).data])).toBe(true);
+});
+
+test("a loupe frame leaves a capped dodge's error bars standing where they stood, for stand() and a key step", async () => {
+  const el = host();
+  const spec = barChart.spec({
+    data: [
+      { q: 'one', s: 'a', v: 4, low: 2, high: 8 },
+      { q: 'one', s: 'b', v: 4, low: 2, high: 8 },
+    ],
+    x: 'q',
+    y: 'v',
+    series: 's',
+    errorBars: { low: 'low', high: 'high' },
+    maxBarWidth: 10,
+  });
+  let internals!: Internals;
+  plot(el, { ...spec, ...frame, x: spec.x, use: [loupe(), grab(c => (internals = c))] });
+  const bars = internals.marks().filter(k => k.type === 'errorBars');
+  expect(bars).toHaveLength(2);
+  const read = () => bars.map(k => [k.stand!(0), internals.row(k, 0)?.x]);
+  const before = read();
+  hover(el, 50, 50);
+  await nextFrame();
+  expect(read()).toEqual(before);
+});
+
+test("a loupe frame leaves the strength a stack's total is inked at, which every member last drew at on the chart", async () => {
+  const el = uiHost();
+  const member = (label: string, color: string, y: number) =>
+    bar({ x: [5], y: [y], width: 4, stack: 's', color, label, text: () => 'ab' });
+  let internals!: Internals;
+  plot(el, {
+    ...frame,
+    y: { domain: [-1, 1], label: '' },
+    theme: dark,
+    dim: 0.3,
+    focused: 'B',
+    marks: [member('A', PALE, 1), member('B', NAVY, -0.4)],
+    use: [loupe(), grab(c => (internals = c))],
+  });
+  expect(barLabels(el)[0]!.color).toBe(WHITE_TEXT);
+  const dpr = devicePixelRatio;
+  const [w, h] = [100 * dpr, 100 * dpr];
+  const view: View = {
+    kx: w / 10,
+    ox: 0,
+    ky: h / 2,
+    oy: h / 2,
+    left: 0,
+    top: 0,
+    width: w,
+    height: h,
+    dpr,
+    ctx: document.createElement('canvas').getContext('2d')!,
+    theme: dark,
+    font: internals.font(),
+    size: [w, h],
+  };
+  // The inks the members' labels would be written in now, each read from the strength the others last drew at.
+  const inks = () => internals.marks().flatMap(k => (k.prepare(view).labels ?? []).map(l => l.color));
+  const before = inks();
+  hover(el, 50, 50);
+  await nextFrame();
+  expect(inks()).toEqual(before);
+  expect(barLabels(el)[0]!.color).toBe(WHITE_TEXT);
+});
+test('loupe() throws when installed on a chart without axes, and hides on an update to one', async () => {
+  expect(() =>
+    plot(host(), {
+      ...frame,
+      frame: 'polar',
+      marks: [arcs({ values: [1, 2], colors: [RED, BLUE] })],
+      use: [loupe()],
+    }),
+  ).toThrow("loupe: needs frame 'axes'");
+  const el = host();
+  const { seen, mark } = asideCounted(flat(0.5));
+  const chart = plot(el, { ...frame, marks: [mark], use: [loupe()] });
+  hover(el, 50, 50);
+  await nextFrame();
+  expect([seen.aside, loupeOf(el)!.style.display]).toEqual([1, '']);
+  chart.update({ frame: 'polar', marks: [arcs({ values: [1, 2], colors: [RED, BLUE] })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  expect([seen.aside, loupeOf(el)!.style.display]).toEqual([1, 'none']);
+});
+
+test('loupe() checks its options when called', () => {
+  for (const zoom of [0.5, 0, -1, Number.NaN, Infinity, '8'])
+    expect(() => loupe({ zoom: zoom as number })).toThrow('loupe: zoom takes a number of 1 or more');
+  for (const size of [[200], [200, 0], [-1, 10], [Number.NaN, 10], [Infinity, 10], [200, 140, 1], '200'])
+    expect(() => loupe({ size: size as never })).toThrow('loupe: size takes two positive numbers');
+  expect(() => loupe({ mode: 'y' as never })).toThrow("loupe: mode takes 'x' or 'nearest'");
+  expect(() => loupe({ zoom: 1, size: [0.5, 0.5], mode: 'nearest' })).not.toThrow();
+});
+
+test('a hide and a destroy before the frame leave no frame drawn', async () => {
+  const el = host();
+  const { seen, mark } = asideCounted(flat(0.5));
+  const chart = plot(el, { ...frame, marks: [mark], use: [loupe()] });
+  hover(el, 50, 50);
+  leave(el);
+  await nextFrame();
+  expect([seen.aside, loupeOf(el)!.style.display]).toEqual([0, 'none']);
+  hover(el, 50, 50);
+  chart.destroy();
+  await nextFrame();
+  expect([seen.aside, loupeOf(el)]).toEqual([0, undefined]);
+});
+
+test('a chart with no size shows no loupe, and shows one once it has a size', async () => {
+  const el = host();
+  const { seen, mark } = asideCounted(flat(0.5));
+  const chart = plot(el, {
+    ...frame,
+    width: 0,
+    height: 0,
+    marks: [mark],
+    pointer: { x: 5, y: 0.5 },
+    use: [loupe()],
+  });
+  await nextFrame();
+  expect([seen.aside, loupeOf(el)?.style.display ?? 'none']).toEqual([0, 'none']);
+  chart.update({ width: 100, height: 100 });
+  await nextFrame();
+  expect([seen.aside, loupeOf(el)!.style.display]).toEqual([1, '']);
 });

@@ -112,7 +112,8 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
     stand: i => at[i]! + moved,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
-      moved = place?.(view) ?? 0;
+      const shift = place?.(view) ?? 0;
+      if (!view.aside) moved = shift;
       const c = cap * dpr;
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
@@ -120,7 +121,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
         if (!isWhole(i)) continue;
         // A stem between the two ends, and a cap across each end.
         if (upright) {
-          const px = ox + (at[i]! + moved) * kx;
+          const px = ox + (at[i]! + shift) * kx;
           const [a, b] = [oy - from[i]! * ky, oy - to[i]! * ky];
           path.moveTo(px, a);
           path.lineTo(px, b);
@@ -129,7 +130,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
           path.moveTo(px - c, b);
           path.lineTo(px + c, b);
         } else {
-          const py = oy - (at[i]! + moved) * ky;
+          const py = oy - (at[i]! + shift) * ky;
           const [a, b] = [ox + from[i]! * kx, ox + to[i]! * kx];
           path.moveTo(a, py);
           path.lineTo(b, py);
@@ -146,7 +147,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        ...answers(view, moved),
+        ...answers(view, shift),
       };
     },
     gl: {

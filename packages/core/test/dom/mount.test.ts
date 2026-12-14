@@ -17,6 +17,7 @@ import {
   light,
   line,
   linked,
+  loupe,
   sync,
   monotoneX,
   nearestOnLine,
@@ -1907,3 +1908,38 @@ test('an upright bar chart steps its columns with the keys and is hovered withou
     el.firstElementChild!.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: 50 }));
   expect(seen).toEqual([]);
 });
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, a loupe is made after a pointermove, updated, hidden and destroyed',
+  async (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    const marks = [
+      line({ x: [0, 10], y: [0, 1], color: 'red' }),
+      bar({ x: [2, 4], y: [1, 2], color: 'blue' }),
+    ];
+    const c = plot(el, { ...SIZE, marks, use: [loupe({ size: [80, 60] })] });
+    const root = el.firstElementChild as HTMLElement;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    await new Promise(r => setTimeout(r, 50));
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    expect([box.style.display, box.querySelector('canvas')!.style.width]).toEqual(['', '80px']);
+    c.update({ marks: [marks[0]!] });
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(box.style.display).toBe('none');
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);

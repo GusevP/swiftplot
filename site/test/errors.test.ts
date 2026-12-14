@@ -5,6 +5,7 @@ import {
   dots,
   line,
   linked,
+  loupe,
   onClick,
   onHover,
   plot,
@@ -405,6 +406,17 @@ const marks: Record<string, () => unknown> = {
     } as never),
   'linked: takes a string or a link from sync()': () => linked(1 as never),
   'linked: by is an option of sync(), not of linked()': () => linked('a', { by: (k: number) => k } as never),
+  'loupe: zoom takes a number of 1 or more': () => loupe({ zoom: 0.5 }),
+  'loupe: size takes two positive numbers': () => loupe({ size: [200, 0] }),
+  "loupe: mode takes 'x' or 'nearest'": () => loupe({ mode: 'y' as never }),
+  "loupe: needs frame 'axes'": () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      frame: 'polar',
+      marks: [],
+      use: [loupe()],
+    }),
   'tooltip: missing takes a string or null': () =>
     tooltip({ mode: 'x', title: String, value: String, missing: 0 as never }),
   'tooltip: after takes a function': () =>

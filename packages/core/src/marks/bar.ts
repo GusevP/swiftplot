@@ -133,10 +133,13 @@ type Strength = (row: number) => number;
 /** The strength each member of a stack last drew its rows at, by its laid options, for a total written on another member. */
 const strengths = new WeakMap<BarOptions | Arranged, Strength>();
 
-/** The strength paint() and select() last drew each row at, the chart's dim included. */
-const drawing = (o: BarOptions, n: number) => {
+/** The strength paint() and select() last drew each row at, the chart's dim included; kept for the totals unless aside. */
+const drawing = (o: BarOptions, n: number, aside?: boolean) => {
   let at: Strength = () => 1;
-  const set = (s: Strength) => void strengths.set(o, (at = s));
+  const set = (s: Strength) => {
+    at = s;
+    if (!aside) strengths.set(o, s);
+  };
   return {
     at: (i: number) => at(i),
     paint: (k: number, row?: number, rest = 1) =>
@@ -418,8 +421,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   let fit: [k: number, dpr: number, Bounds] | undefined;
   const fitted = (view: View) => {
     const k = flat ? view.ky : view.kx;
-    if (fit?.[0] !== k || fit[1] !== view.dpr) fit = [k, view.dpr, cut(o, own, view)];
-    return fit[2];
+    if (fit?.[0] === k && fit[1] === view.dpr) return fit[2];
+    const made = cut(o, own, view);
+    if (!view.aside) fit = [k, view.dpr, made];
+    return made;
   };
   const said: Said | undefined =
     stacked ??
@@ -579,7 +584,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const full = shaped(box, view);
       const inks = new Map([...hues].map(c => [c, painter(ctx, o.fill, c)]));
       const ink = (i: number) => inks.get(shade(i))!;
-      const drawn = drawing(o, n);
+      const drawn = drawing(o, n, view.aside);
       const fill = (made: [string, Path2D][]) => {
         for (const [c, path] of made) {
           ctx.fillStyle = inks.get(c)!([]);
