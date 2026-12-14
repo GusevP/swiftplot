@@ -9079,6 +9079,35 @@ test('an easy sankey and tree add up their exact totals once per data: an update
   expect(passes()).toBeGreaterThan(read);
 });
 
+test('a mark adds up its own exact totals: a new sankey or sunburst on options reassigned since the last reads the new values', () => {
+  const blank = { x: undefined, y: undefined, frame: 'blank' } as const;
+  const links = {
+    nodes: ['A', 'B'],
+    source: [0],
+    target: [1],
+    value: [2e13 + 0.25],
+    colors: [RED],
+    text: false,
+  };
+  expect(pointed(5, 50, { ...blank, marks: [swiftplot.sankey(links)] })).toEqual(['A: 20000000000000.25']);
+  links.value = [3e13 + 0.5];
+  expect(pointed(5, 50, { ...blank, marks: [swiftplot.sankey(links)] })).toEqual(['A: 30000000000000.5']);
+  const tree = {
+    nodes: ['root', 'a'],
+    parent: [-1, 0],
+    value: [0, 2e13 + 0.25],
+    colors: [RED],
+    text: false as const,
+  };
+  expect(pointed(100, 50, { ...blank, frame: 'polar', marks: [swiftplot.sunburst(tree)] })).toEqual([
+    'root: 20000000000000.25',
+  ]);
+  tree.value = [0, 3e13 + 0.5];
+  expect(pointed(100, 50, { ...blank, frame: 'polar', marks: [swiftplot.sunburst(tree)] })).toEqual([
+    'root: 30000000000000.5',
+  ]);
+});
+
 test('types: sankeyChart checks field names; the tree charts take a nested tree and no fields', () => {
   const rows = flows();
   const columns = { a: ['x'], b: ['y'], n: new Float64Array([1]) };

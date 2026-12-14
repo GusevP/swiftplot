@@ -121,13 +121,14 @@ const unitsOf = (v: number) => {
   const [whole, part = ''] = digits!.split('.');
   return [BigInt(whole! + part), part.length - +power] as const;
 };
-const exact = new WeakMap<Totalled['options'], [sums: bigint[], scale: number]>();
+const exact = new WeakMap<object, [sums: bigint[], scale: number]>();
 /**
  * Each row's total as the exact sum of the texts of the values it adds up, in units of 10^-scale: bottom-up for a tree,
- * the larger side for a sankey node. Made once per options object, which an easy chart keeps while its data is unchanged.
+ * the larger side for a sankey node. Made once per `key`, which must stand for inputs that cannot change under it: a
+ * mark, whose options a caller may reassign before making the next mark, or an easy chart's options, made anew per data.
  */
-const exactOf = (k: Totalled) => {
-  let made = exact.get(k.options);
+const exactOf = (k: Totalled, key: object) => {
+  let made = exact.get(key);
   if (made) return made;
   const o = k.options as SankeyOptions & TreeColumns;
   const rows = k.type === 'sankey' ? o.source.length : o.nodes.length;
@@ -151,7 +152,7 @@ const exactOf = (k: Totalled) => {
       i => (sums[i] = units[i]!),
       (i, above) => (sums[above]! += sums[i]!),
     );
-  exact.set(k.options, (made = [sums, scale]));
+  exact.set(key, (made = [sums, scale]));
   return made;
 };
 /**
@@ -162,7 +163,7 @@ const exactOf = (k: Totalled) => {
  */
 export const summed = (k: Totalled, row: number, v = totalOf(k, row), cents = false): number | Decimal => {
   if (v >= 1.000000001e15 || (!cents && v < 9.99999999e12)) return v < 1e13 ? +v.toPrecision(15) : v;
-  const [sums, given] = exactOf(k);
+  const [sums, given] = exactOf(k, cents ? k.options : k);
   let [sum, scale] = [sums[row]!, given];
   const unit = 10n ** BigInt(scale);
   if (!cents && sum < 10n ** 13n * unit) return +v.toPrecision(15);
