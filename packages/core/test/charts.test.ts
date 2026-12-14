@@ -14533,17 +14533,18 @@ test('the default text of mount() gives a total without the error of adding up, 
   expect(pointed(5, 50, { x: undefined, y: undefined, frame: 'blank', marks: [many] })).toEqual(['A: 7000']);
 });
 
-test('the default text of mount() writes a sunburst, treemap or sankey total from 1e13 to 1e15 to the most decimals of its values', () => {
+test('the default text of mount() writes a sunburst, treemap or sankey total from 1e13 to 1e15 as the exact sum of the values it adds up', () => {
   const blank = { x: undefined, y: undefined, frame: 'blank' } as const;
-  const root = (value: number[]) =>
+  const root = (value: number[], own = 0, locale?: string) =>
     pointed(100, 50, {
       ...blank,
       frame: 'polar',
+      locale,
       marks: [
         swiftplot.sunburst({
           nodes: ['root', ...value.map((_, i) => `n${i}`)],
           parent: [-1, ...value.map(() => 0)],
-          value: [0, ...value],
+          value: [own, ...value],
           colors: [RED],
           text: false,
         }),
@@ -14555,7 +14556,16 @@ test('the default text of mount() writes a sunburst, treemap or sankey total fro
   expect(root([99999999999999.9, 0.1])).toEqual(['root: 100000000000000']);
   expect(root([123456789012345, 0.25])).toEqual(['root: 123456789012345.25']);
   expect(root([300000000000000, 0.5])).toEqual(['root: 300000000000000.5']);
-  expect(root([999999999999999, 0.25])).toEqual([`root: ${999999999999999.25}`]);
+  expect(root([999999999999999, 0.25])).toEqual(['root: 999999999999999.25']);
+  expect(root([999999999999999, 0.25], 0, 'en-US')).toEqual(['root: 999,999,999,999,999.25']);
+  expect(root([999999999999999, 0.06])).toEqual(['root: 999999999999999.06']);
+  expect(root([12345678901234, 0.075], 0, 'en-US')).toEqual(['root: 12,345,678,901,234.075']);
+  expect(root([12345678901234.1, 0.2], 0.001)).toEqual(['root: 12345678901234.3']);
+  expect(root([12345678901234, 0.1, 0.2], 12345678901234.299)).toEqual(['root: 12345678901234.3']);
+  expect(root([12345678901234, 0.1, 0.2, -0.125, NaN])).toEqual(['root: 12345678901234.3']);
+  expect(root([12345678901234, 0.25], 12345678901234.25)).toEqual(['root: 12345678901234.25']);
+  expect(root([12345678901234, 1e-7])).toEqual(['root: 12345678901234.0000001']);
+  expect(root([12345678901234, 1e-8])).toEqual(['root: 12345678901234']);
   expect(root([17592186044415, 0.99])).toEqual(['root: 17592186044415.99']);
   expect(root([12345678901234, 0.1, 0.025])).toEqual(['root: 12345678901234.125']);
   expect(root([1e14, 0.01, 0.02])).toEqual(['root: 100000000000000.03']);
@@ -14572,6 +14582,24 @@ test('the default text of mount() writes a sunburst, treemap or sankey total fro
   });
   expect(pointed(5, 50, { ...blank, marks: [flow] })).toEqual(['A: 12345678901234.25']);
   expect(pointed(5, 50, { ...blank, locale: 'en-US', marks: [flow] })).toEqual(['A: 12,345,678,901,234.25']);
+  const through = (into: number[], out: number[], locale?: string) =>
+    pointed(100, 50, {
+      ...blank,
+      locale,
+      marks: [
+        swiftplot.sankey({
+          nodes: ['S', 'A', 'T'],
+          source: [...into.map(() => 0), ...out.map(() => 1)],
+          target: [...into.map(() => 1), ...out.map(() => 2)],
+          value: [...into, ...out],
+          colors: [RED],
+          text: false,
+        }),
+      ],
+    });
+  expect(through([0.001], [12345678901234.1, 0.2])).toEqual(['A: 12345678901234.3']);
+  expect(through([12345678901234.1, 0.2], [0.125])).toEqual(['A: 12345678901234.3']);
+  expect(through([999999999999999, 0.25], [0.5], 'en-US')).toEqual(['A: 999,999,999,999,999.25']);
   const crowd = 2000;
   const tree = swiftplot.treemap({
     nodes: ['r', 'q', 'p', ...Array.from({ length: crowd }, (_, i) => `p${i}`)],
