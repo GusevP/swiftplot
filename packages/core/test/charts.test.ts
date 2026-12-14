@@ -14446,14 +14446,46 @@ test('the default text of mount() adds up a tree and a sankey once for all reads
   const source = counted([0, 0]);
   const flow = (value: number[]) =>
     swiftplot.sankey({ nodes: ['A', 'B', 'C'], source, target: [1, 2], value, colors: [RED], text: false });
-  m.update({ marks: [flow([5, 3])] });
-  expect(text(5, 50)).toBe('A: 8');
+  m.update({ marks: [flow([12345678901234, 0.25])] });
+  expect(text(5, 50)).toBe('A: 12345678901234.25');
   reads = 0;
-  expect(text(5, 52)).toBe('A: 8');
+  expect(text(5, 52)).toBe('A: 12345678901234.25');
   const unread = reads;
-  m.update({ marks: [flow([6, 3])] });
-  expect(text(5, 50)).toBe('A: 9');
+  m.update({ marks: [flow([12345678901234, 0.5])] });
+  expect(text(5, 50)).toBe('A: 12345678901234.5');
   expect(unread).toBe(0);
+
+  // A chain 200 deep over 200 leaves: walking each leaf's parents would read the column 40000 times.
+  const depth = 200;
+  const chain = counted([
+    -1,
+    ...Array.from({ length: depth }, (_, i) => i),
+    ...Array<number>(depth).fill(depth),
+  ]);
+  const n = chain.length;
+  const deep = swiftplot.sunburst({
+    nodes: Array.from({ length: n }, (_, i) => `n${i}`),
+    parent: chain,
+    value: [
+      ...Array<number>(depth + 1).fill(0),
+      12345678901234,
+      0.25,
+      ...Array<number>(depth - 2).fill(1e-9),
+    ],
+    colors: [RED],
+    text: false,
+  });
+  const round = host();
+  mount(round, framed({ ...bare, frame: 'polar', marks: [deep] }));
+  reads = 0;
+  hover(round, 100, 50);
+  expect(tipRows(round)).toEqual(['n0: 12345678901234.2500002']);
+  expect(reads).toBeGreaterThan(0);
+  expect(reads).toBeLessThan(10 * n);
+  reads = 0;
+  hover(round, 101, 50);
+  expect(tipRows(round)).toEqual(['n0: 12345678901234.2500002']);
+  expect(reads).toBe(0);
 });
 
 test('the default text of mount() gives a total without the error of adding up, and one value in full', () => {
@@ -14559,6 +14591,17 @@ test('the default text of mount() writes a sunburst, treemap or sankey total fro
   expect(root([999999999999999, 0.25])).toEqual(['root: 999999999999999.25']);
   expect(root([999999999999999, 0.25], 0, 'en-US')).toEqual(['root: 999,999,999,999,999.25']);
   expect(root([999999999999999, 0.06])).toEqual(['root: 999999999999999.06']);
+  expect(root([999999999999999, 0.99])).toEqual(['root: 999999999999999.99']);
+  expect(root([999999999999999, 0.99], 0, 'en-US')).toEqual(['root: 999,999,999,999,999.99']);
+  expect(root([999999999999999.9, 0.1])).toEqual(['root: 1000000000000000']);
+  expect(root([9999999999999.99, 0.01])).toEqual(['root: 10000000000000']);
+  expect(root([9999999999999.9, 0.09])).toEqual(['root: 9999999999999.99']);
+  expect(root([12345678901234.1, 0.2, 0.1 * 0.1])).toEqual(['root: 12345678901234.31']);
+  expect(root([12345678901234.1, 0.2, 0.1 * 0.1], 0, 'en-US')).toEqual(['root: 12,345,678,901,234.31']);
+  expect(root([12345678901234.1, 0.2, 1e-8])).toEqual(['root: 12345678901234.3']);
+  expect(root([12345678901234, 5e-8])).toEqual(['root: 12345678901234.0000001']);
+  expect(root([12345678901234, 4.9e-8])).toEqual(['root: 12345678901234']);
+  expect(root([99999999999999, 0.99999995])).toEqual(['root: 100000000000000']);
   expect(root([12345678901234, 0.075], 0, 'en-US')).toEqual(['root: 12,345,678,901,234.075']);
   expect(root([12345678901234.1, 0.2], 0.001)).toEqual(['root: 12345678901234.3']);
   expect(root([12345678901234, 0.1, 0.2], 12345678901234.299)).toEqual(['root: 12345678901234.3']);
@@ -14569,7 +14612,7 @@ test('the default text of mount() writes a sunburst, treemap or sankey total fro
   expect(root([17592186044415, 0.99])).toEqual(['root: 17592186044415.99']);
   expect(root([12345678901234, 0.1, 0.025])).toEqual(['root: 12345678901234.125']);
   expect(root([1e14, 0.01, 0.02])).toEqual(['root: 100000000000000.03']);
-  expect(root([12345678901234, 1 / 3])).toEqual([`root: ${12345678901234 + 1 / 3}`]);
+  expect(root([12345678901234, 1 / 3])).toEqual(['root: 12345678901234.3333333']);
   expect(root([9999999999999, 0.25])).toEqual(['root: 9999999999999.25']);
   expect(root([12345678901234, 1])).toEqual(['root: 12345678901235']);
   const flow = swiftplot.sankey({
@@ -14600,6 +14643,9 @@ test('the default text of mount() writes a sunburst, treemap or sankey total fro
   expect(through([0.001], [12345678901234.1, 0.2])).toEqual(['A: 12345678901234.3']);
   expect(through([12345678901234.1, 0.2], [0.125])).toEqual(['A: 12345678901234.3']);
   expect(through([999999999999999, 0.25], [0.5], 'en-US')).toEqual(['A: 999,999,999,999,999.25']);
+  expect(through([0.5], [999999999999999, 0.99])).toEqual(['A: 999999999999999.99']);
+  expect(through([12345678901234.1, 0.2, 0.1 * 0.1], [0.125])).toEqual(['A: 12345678901234.31']);
+  expect(through([0.125], [12345678901234.1, 0.2, 1e-8])).toEqual(['A: 12345678901234.3']);
   const crowd = 2000;
   const tree = swiftplot.treemap({
     nodes: ['r', 'q', 'p', ...Array.from({ length: crowd }, (_, i) => `p${i}`)],

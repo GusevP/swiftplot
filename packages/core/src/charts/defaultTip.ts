@@ -2,7 +2,7 @@ import { lies, type Laid } from '../marks/bar.js';
 import { middle, nearest, worth } from '../marks/common.js';
 import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
-import { totalsUnder, type TreeColumns } from '../marks/tree.js';
+import { totalsUnder, upward, type TreeColumns } from '../marks/tree.js';
 import { MISSING, readable, xsOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
@@ -113,37 +113,70 @@ const totalOf = (k: Mark, row: number) => {
 };
 
 type Decimal = `${number}`;
-/** The largest of the exact sums of each list of values as their texts write them; undefined past the 21 digits Intl writes. */
-const exactSum = (lists: number[][]) => {
-  const read = lists.map(list =>
-    list.map(v => {
-      const [digits, power = 0] = String(v).split('e');
-      const [whole, part = ''] = digits!.split('.');
-      return [BigInt(whole! + part), part.length - +power] as const;
-    }),
+/** v as an integer of units of 10^-decimals, as its text writes it. */
+const unitsOf = (v: number) => {
+  const [digits, power = 0] = String(v).split('e');
+  const [whole, part = ''] = digits!.split('.');
+  return [BigInt(whole! + part), part.length - +power] as const;
+};
+const exact = new WeakMap<Mark, [sums: bigint[], scale: number]>();
+/**
+ * Each row's total as the exact sum of the texts of the values it adds up, in units of 10^-scale: bottom-up for a tree,
+ * the larger side for a sankey node. Made on the first read that needs it.
+ */
+const exactOf = (k: Mark) => {
+  let made = exact.get(k);
+  if (made) return made;
+  const o = k.options as SankeyOptions & TreeColumns;
+  const rows = k.type === 'sankey' ? o.source.length : o.nodes.length;
+  const read = Array.from({ length: rows }, (_, i) =>
+    worth(o.value[i]!) ? unitsOf(o.value[i]!) : ([0n, 0] as const),
   );
-  const scale = read.flat().reduce((most, [, decimals]) => Math.max(most, decimals), 0);
-  const sums = read.map(list =>
-    list.reduce((sum, [n, decimals]) => sum + n * 10n ** BigInt(scale - decimals), 0n),
-  );
-  const text = String(sums.reduce((most, sum) => (sum > most ? sum : most))).padStart(scale + 1, '0');
+  const scale = read.reduce((most, [, decimals]) => Math.max(most, decimals), 0);
+  const units = read.map(([n, decimals]) => n * 10n ** BigInt(scale - decimals));
+  const sums = o.nodes.map(() => 0n);
+  if (k.type === 'sankey') {
+    const into = [...sums];
+    units.forEach((u, i) => {
+      sums[o.source[i]!]! += u;
+      into[o.target[i]!]! += u;
+    });
+    into.forEach((u, i) => u > sums[i]! && (sums[i] = u));
+  } else
+    upward(
+      o.parent,
+      o.nodes.length,
+      i => (sums[i] = units[i]!),
+      (i, above) => (sums[above]! += sums[i]!),
+    );
+  exact.set(k, (made = [sums, scale]));
+  return made;
+};
+/**
+ * A row's total: from 1e13 to 1e15, where 15 digits cut the cents, the exact sum (exactOf) half up in the 21 significant
+ * digits Intl writes, the range told by that sum; below it the double in 15 digits, without the error of adding in
+ * binary; from 1e15 the double. Only a double near the range reads the exact sums.
+ */
+const summed = (k: Mark, row: number): number | Decimal => {
+  const v = totalOf(k, row);
+  if (v < 9.99999999e12 || v >= 1.000000001e15) return v < 1e13 ? +v.toPrecision(15) : v;
+  const [sums, given] = exactOf(k);
+  let [sum, scale] = [sums[row]!, given];
+  const unit = 10n ** BigInt(scale);
+  if (sum < 10n ** 13n * unit) return +v.toPrecision(15);
+  if (sum >= 10n ** 15n * unit) return v;
+  const cut = Math.min(scale, String(sum).length - 21);
+  if (cut > 0) {
+    const step = 10n ** BigInt(cut);
+    sum = sum / step + (2n * (sum % step) >= step ? 1n : 0n);
+    scale -= cut;
+  }
+  const text = String(sum);
   const [whole, part] = [
     text.slice(0, text.length - scale),
     text.slice(text.length - scale).replace(/0+$/, ''),
   ];
-  return whole.length + part.length > 21 ? undefined : ((part ? `${whole}.${part}` : whole) as Decimal);
-};
-/**
- * A node's total, the largest sum of `lists`: from 1e13, where 15 digits cut the cents, the exact sum of the values'
- * texts while Intl can write it, else the double; below it in 15 digits, without the error of adding in binary.
- */
-const summed = (v: number, lists: () => number[][]): number | Decimal =>
-  v < 1e13 ? +v.toPrecision(15) : v >= 1e15 ? v : (exactSum(lists()) ?? v);
-/** The values of the first `rows` rows that `has`, which count for a total: positive ones, as worth() has it. */
-const counted = (value: Col, rows: number, has: (row: number) => boolean) => {
-  const out: number[] = [];
-  for (let i = 0; i < rows; i++) if (worth(value[i]!) && has(i)) out.push(value[i]!);
-  return out;
+  return (part ? `${whole}.${part}` : whole) as Decimal;
 };
 
 /** The shortest number within `error` times `slack` of v, such as 0.2 for 100.3 - 100.1, else v in `digits` digits; 0 within `error`. */
@@ -164,10 +197,8 @@ function partOf(k: Mark, row: number): [name?: string, value?: number | Decimal,
     const o = options as SankeyOptions;
     const link = row - o.nodes.length;
     const name = (ends: Col) => o.nodes[ends[link]!]!;
-    const sides = () =>
-      [o.source, o.target].map(ends => counted(o.value, o.source.length, i => ends[i] === row));
     return link < 0
-      ? [o.nodes[row], summed(totalOf(k, row), sides), true]
+      ? [o.nodes[row], summed(k, row), true]
       : [`${name(o.source)} → ${name(o.target)}`, worth(o.value[link]!)];
   }
   if (type === 'treemap' || type === 'sunburst') {
@@ -175,12 +206,7 @@ function partOf(k: Mark, row: number): [name?: string, value?: number | Decimal,
     let parents = parentsOf.get(k);
     if (!parents) parentsOf.set(k, (parents = new Set(Array.from(o.parent))));
     if (!parents.has(row)) return [o.nodes[row], worth(o.value[row]!)];
-    const under = (leaf: number) => {
-      for (let at = leaf; at >= 0; at = o.parent[at]!) if (at === row) return true;
-      return false;
-    };
-    const leaves = () => [counted(o.value, o.nodes.length, i => !parents.has(i) && under(i))];
-    return [o.nodes[row], summed(totalOf(k, row), leaves), true];
+    return [o.nodes[row], summed(k, row), true];
   }
   return [undefined, (options as { values?: Col }).values?.[row]];
 }

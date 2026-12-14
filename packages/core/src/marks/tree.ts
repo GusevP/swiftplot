@@ -58,25 +58,41 @@ export function fromTree(tree: Nested | Nested[]) {
  * Each row is added up once at most, so it ends on any columns.
  */
 export function totalsUnder({ nodes, parent, value }: TreeColumns) {
-  const n = nodes.length;
+  const totals = new Float64Array(nodes.length);
+  const lost = new Float64Array(nodes.length);
+  upward(
+    parent,
+    nodes.length,
+    i => (totals[i] = worth(value[i]!)),
+    (i, above) => {
+      addTo(totals, lost, above, totals[i]!);
+      lost[above]! += lost[i]!;
+    },
+  );
+  return totals.map((v, i) => v + lost[i]!);
+}
+
+/** Calls `leaf` on each row without children, then `up` on each row and its parent once every row under it is done. */
+export function upward(
+  parent: Col,
+  n: number,
+  leaf: (i: number) => void,
+  up: (i: number, above: number) => void,
+) {
   const left = new Uint32Array(n);
   for (let i = 0; i < n; i++) if (parent[i]! >= 0) left[parent[i]!]!++;
-  const totals = new Float64Array(n);
-  const lost = new Float64Array(n);
   const done: number[] = [];
   left.forEach((kids, i) => {
     if (kids) return;
-    totals[i] = worth(value[i]!);
+    leaf(i);
     done.push(i);
   });
   for (let k = 0; k < done.length; k++) {
     const above = parent[done[k]!]!;
     if (!left[above]) continue;
-    addTo(totals, lost, above, totals[done[k]!]!);
-    lost[above]! += lost[done[k]!]!;
+    up(done[k]!, above);
     if (!--left[above]!) done.push(above);
   }
-  return totals.map((v, i) => v + lost[i]!);
 }
 
 /** The `count` first of `list` in the order `before` gives, without sorting all of it. */
