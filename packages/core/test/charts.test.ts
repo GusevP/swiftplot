@@ -4496,14 +4496,17 @@ test('error bar ends: update() taking errorBars away and back rewrites the open 
   expect(said(el)).toEqual(['0', 'v: 2 (1 – 3)']);
 });
 
-test('mount() passes a text with error bars on to its tooltip and its table', () => {
+const WORDS = { open: ' [', to: ' to ', close: ']', low: 'min', high: 'max' };
+
+test("mount() and tooltip() take no chart's error bar ends from an app's options", () => {
   const el = host();
   const tip = {
     mode: 'x',
     title: String,
     value: String,
     snap: Math.round,
-    spans: (k: Mark, i: number) => (i === 1 ? { ends: ['3', '5'] } : undefined),
+    spans: () => ({ ends: ['3', '5'] }),
+    interval: () => WORDS,
   } as never;
   mount(el, {
     marks: [line({ x: [0, 1, 2], y: [2, 4, 6], label: 'v', color: RED })],
@@ -4515,19 +4518,20 @@ test('mount() passes a text with error bars on to its tooltip and its table', ()
     table: { tip },
   });
   hover(el, 52, 50);
-  expect(tipRows(el)).toEqual(['1', 'v: 4 (3 – 5)']);
+  expect(tipRows(el)).toEqual(['1', 'v: 4']);
   viewData(el).click();
-  expect(dataOf(el)).toMatchObject({
-    head: ['', 'v', 'low', 'high'],
-    body: [
-      ['0', '2', '', ''],
-      ['1', '4', '3', '5'],
-      ['2', '6', '', ''],
-    ],
+  expect(dataOf(el)!.head).toEqual(['', 'v']);
+  const core = host();
+  plot(core, {
+    marks: [line({ x: [0, 1, 2], y: [2, 4, 6], label: 'v', color: RED })],
+    x: { domain: [0, 2], label: '' },
+    y: { domain: [0, 10], label: '' },
+    ...SIZE,
+    use: [tooltip(tip)],
   });
+  hover(core, 52, 50);
+  expect(tipRows(core)).toEqual(['1', 'v: 4']);
 });
-
-const WORDS = { open: ' [', to: ' to ', close: ']', low: 'min', high: 'max' };
 
 test("tooltip interval on a lineChart: to alone reads the same in the box and the live region, and low and high head the table's columns", async () => {
   const { el } = lineSpans({ tooltip: { interval: { to: ' to ' } } });
@@ -4739,31 +4743,6 @@ test('a wrong tooltip interval throws at build and at update(), and the chart be
   expect(chart.chart).toBe(core);
   hover(el, 25, 50);
   expect(tipRows(el)).toEqual(['1', 'v: 4 (3 – 5)']);
-});
-
-test('mount() passes the words round error bar ends on to its tooltip and its table', () => {
-  const el = host();
-  const tip = {
-    mode: 'x',
-    title: String,
-    value: String,
-    snap: Math.round,
-    spans: (k: Mark, i: number) => (i === 1 ? { ends: ['3', '5'] } : undefined),
-    interval: () => WORDS,
-  } as never;
-  mount(el, {
-    marks: [line({ x: [0, 1, 2], y: [2, 4, 6], label: 'v', color: RED })],
-    x: { domain: [0, 2], label: '' },
-    y: { domain: [0, 10], label: '' },
-    animate: false,
-    ...SIZE,
-    tooltip: tip,
-    table: { tip },
-  });
-  hover(el, 52, 50);
-  expect(tipRows(el)).toEqual(['1', 'v: 4 [3 to 5]']);
-  viewData(el).click();
-  expect(dataOf(el)!.head).toEqual(['', 'v', 'min', 'max']);
 });
 
 test('types: errorBars check field names, and alpha and ring are for scatter', () => {
@@ -8971,6 +8950,42 @@ test('a total past the largest number says so in the tooltip of a parent and of 
   expect(tipRows(laterTree)).toEqual(['All: over 1,79E308']);
 });
 
+test('a total from 1e13 to 1e15 keeps its cents in the tooltip of a parent and a flow node and in a sankey text', () => {
+  // Added in binary, the two make 123456789012345.69.
+  const kids = [
+    { name: 'a', value: 123456789012345.67 },
+    { name: 'b', value: 0.01 },
+  ];
+  const parent = (locale?: string) => {
+    const el = host();
+    sunburstChart(el, { ...BOX, data: { name: 'All', children: kids }, locale });
+    hover(el, 50, 50);
+    return tipRows(el);
+  };
+  expect(parent()).toEqual(['All: 123,456,789,012,345.68']);
+  expect(parent('de-DE')).toEqual(['All: 123.456.789.012.345,68']);
+  const flow = host();
+  const data = kids.map(k => ({ from: k.name, to: 'Out', n: k.value }));
+  sankeyChart(flow, { ...BOX, data, text: false });
+  hover(flow, 97, 50);
+  expect(tipRows(flow)).toEqual(['Out: 123,456,789,012,345.68']);
+  const written = (rows: object[]) =>
+    (linksOf(sankeyChart.spec({ data: rows, text: 'value' })).rest as { text?: string[] }).text!;
+  expect(written(data)).toEqual(['123,456,789,012,345.67', '123,456,789,012,345.68', '0.01']);
+  expect(
+    written([
+      { from: 'a', to: 'b', n: 0.1 },
+      { from: 'c', to: 'b', n: 0.2 },
+    ]),
+  ).toEqual(['0.1', '0.3', '0.2']);
+  expect(
+    written([
+      { from: 'a', to: 'b', n: 1e15 },
+      { from: 'c', to: 'b', n: 1e15 },
+    ])[1],
+  ).toBe('2,000,000,000,000,000');
+});
+
 test('types: sankeyChart checks field names; the tree charts take a nested tree and no fields', () => {
   const rows = flows();
   const columns = { a: ['x'], b: ['y'], n: new Float64Array([1]) };
@@ -12794,6 +12809,27 @@ test('a combo chart of an unsorted x with gaps reads, rings and reports the same
       expect(hit.row).toBe(row);
       expect(parseFloat(ring.style.left)).toBeCloseTo(hit.px, 0);
     }
+  }
+});
+
+test('the keys reach a line where no bar listed before it is drawn, from the first key, Home and End', async () => {
+  const el = host();
+  comboChart(el, {
+    ...A11Y_BOX,
+    data: { n: [1, 2, 3], a: [null, null, null], l: [5, 6, 7] },
+    x: 'n',
+    bars: 'a',
+    lines: 'l',
+  });
+  groupOf(el).focus();
+  for (const [key, row] of [
+    ['{ArrowRight}', 0],
+    ['{ArrowRight}', 1],
+    ['{End}', 2],
+    ['{Home}', 0],
+  ] as const) {
+    await keys(key);
+    expect(said(el).at(-1)).toBe(`l: ${row + 5}`);
   }
 });
 
@@ -22616,6 +22652,35 @@ test("a snap given to an easy line's tooltip reads the box there and is the row 
   expect(got).toEqual([{ x: 1000, key: 3000 }]);
 });
 
+test("a synced chart shows the row the sender's snap chose and does not snap it again, in the box and onHover's rows", () => {
+  const link = sync();
+  const rows = [
+    { n: 0, a: 10 },
+    { n: 1, a: 11 },
+    { n: 2, a: 12 },
+  ];
+  const onHover = vi.fn();
+  const [a, b] = [host(), host()];
+  const chart = (el: HTMLElement, more = {}) =>
+    lineChart(el, {
+      ...BOX,
+      data: rows,
+      x: 'n',
+      y: 'a',
+      sync: link,
+      tooltip: { snap: x => Math.floor(x) + 1 },
+      ...more,
+    });
+  const sender = chart(a);
+  chart(b, { onHover });
+  hover(a, internalsOf(sender).xPx(0.25), 50);
+  expect([tipRows(a), tipRows(b)]).toEqual([
+    ['1', 'a: 11'],
+    ['1', 'a: 11'],
+  ]);
+  expect(onHover.mock.lastCall![0].rows).toEqual([expect.objectContaining({ label: 'a', y: 11 })]);
+});
+
 test("a lineChart above a barChart of the same days: the bars show the tip and the lit bar of the line's day, the line its crosshair and tip at the day of the bar", () => {
   const link = sync();
   const a = linkedLineOf(link, FOUR);
@@ -24067,6 +24132,46 @@ test('an upright barChart writes the bar under the pointer in bold, with no row 
   lineChart(line, { ...BOX, data: [1, 2] });
   hover(line, 50, 50);
   expect(tipBoxOf(line)!.querySelectorAll('[style*="hidden"]')).toHaveLength(0);
+});
+
+test("the tooltip's box is as wide as its widest row, so no name breaks inside a word", () => {
+  // The lines of a cell's text, by the tops of the boxes a range over it gives.
+  const lines = (cell: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell.lastChild!);
+    return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
+  };
+  const oneLine = (el: HTMLElement) => {
+    const cells = shownRows(el).flatMap(r => [...r.children]);
+    expect(cells.length).toBeGreaterThan(0);
+    expect(cells.map(lines)).toEqual(cells.map(() => 1));
+  };
+  const bars = host();
+  barChart(bars, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [{ q: 'Q1', north: 120.5, south: 98.25, west: 1040.75 }],
+    x: 'q',
+    y: ['north', 'south', 'west'],
+  });
+  hover(bars, 150, 100);
+  oneLine(bars);
+  const line = host();
+  lineChart(line, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: [
+      { x: 0, south: 1.5, celsius: -12.25 },
+      { x: 1, south: 2, celsius: 3 },
+    ],
+    x: 'x',
+    y: ['south', 'celsius'],
+    tooltip: { value: (v: number) => `${v} mm` },
+  });
+  hover(line, 50, 100);
+  oneLine(line);
 });
 
 test('one containment query per placement serves the bold row and the lit bar, with the tooltip and the focus both on', () => {

@@ -144,8 +144,6 @@ export const reachOfTip = (name: string, t: { reach?: unknown; missing?: unknown
 export const grouping = (t: TooltipOptions): Grouped => {
   const reach = reachOfTip('tooltip', t);
   const { missing } = t;
-  // Not an app's option: a chart's own text passed on as tooltip options, as <Plot> passes its table's.
-  const { spans, interval } = t as Partial<Extract<Grouped, { mode: 'x' }>>;
   return {
     ...(t.mode === 'x'
       ? {
@@ -154,8 +152,6 @@ export const grouping = (t: TooltipOptions): Grouped => {
           value: (y, axis, label) => t.value(y, axis, label),
           ...(t.snap && { snap: (x: number) => t.snap!(x) }),
           ...(t.after && { after: (x: number, series: TooltipSeries[]) => t.after!(x, series) }),
-          ...(spans && { spans }),
-          ...(typeof interval === 'function' && { interval }),
         }
       : { mode: 'nearest', text: (label, x, y, row) => t.text(label, x, y, row) }),
     ...(reach !== undefined && { reach }),
@@ -187,10 +183,9 @@ export function tooltip(t: TooltipOptions): Feature {
 export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
   return kinded('tooltip', chart => {
     const { doc } = chart;
-    // The value column stops 3em short of the box, room for the gap, a swatch and a letter, so an unbroken value breaks.
     const tip = chart.layer(
       'div',
-      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto minmax(auto,calc(100% - 3em));column-gap:1em;align-items:baseline;z-index:100',
+      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100',
     );
     unprinted.add(tip);
     const restyle = () => {
@@ -277,9 +272,9 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               swatched(first, r.color);
               first.append(String(r.label));
               const value = doc.createElement('div');
-              // break-word, unlike the box's anywhere, keeps a number whole while a long label wraps.
-              value.style.cssText =
-                'text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word';
+              // break-word, unlike the box's anywhere, keeps a number whole while a long label wraps; a length, as a
+              // percentage would not cap its column, keeps an unbroken value 3em short of the box's content (less padding and border).
+              value.style.cssText = `text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:calc(${width - 18}px - 3em)`;
               value.append(String(r.value ?? ''));
               return [at(first, '1'), at(value, '2')];
             };

@@ -752,12 +752,17 @@ export type Internals = {
   /** In CSS pixels, the app's `pointer` or the one given, or null when there is none or its x is outside the plot; a y outside the plot is dropped. */
   pointer(p?: Options['pointer']): { x: number; y?: number } | null;
   /**
-   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or in mode 'nearest' the row it
-   * matched, or null when there is none or it is outside the plot, shown one rung under `pointer`; `shown` is that x
+   * Set by linked(): `at()` is the x in CSS pixels where another chart's pointer is, or in mode 'x' that and the x in
+   * the marks' space of the row its key matched, read there unsnapped, or in mode 'nearest' the row it matched, or null
+   * when there is none or it is outside the plot, shown one rung under `pointer`; `shown` is that x in CSS pixels
    * while it is what the pointer shows, for onHover.
    */
   linked?: {
-    at(): number | NonNullable<ReturnType<NonNullable<Internals['keyed']>>> | null;
+    at():
+      | number
+      | { px: number; x: number }
+      | NonNullable<ReturnType<NonNullable<Internals['keyed']>>>
+      | null;
     shown: number | null;
   };
   /**

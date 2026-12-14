@@ -69,7 +69,15 @@ const charts = new WeakMap<Internals, Pointing>();
 export let reading: Internals | undefined;
 
 /** Where one placement reads: by snap, the x it reads, and by x, what each mark shows there, each made once. */
-function placing(chart: Internals, px: number, py: number | undefined, key: Keyed, source: Source) {
+function placing(
+  chart: Internals,
+  px: number,
+  py: number | undefined,
+  key: Keyed,
+  source: Source,
+  /** The x a link matched, read as it is. */
+  exact?: number,
+) {
   let under: Near['hit'] | null | undefined;
   const hit = () =>
     under !== undefined
@@ -88,13 +96,14 @@ function placing(chart: Internals, px: number, py: number | undefined, key: Keye
     py,
     key,
     source,
+    exact,
     marks: chart.marks(),
     // A reader whose snap keeps the pointer's own x is never too far, though xPx(xValue(px)) can miss px by an ulp.
     free: undefined as number | undefined,
     inPlot,
     along(from: Snaps): Along | null {
       if (!inPlot()) return null;
-      let x = key ? xsOf(key.mark)[key.row]! : snapped.get(from);
+      let x = key ? xsOf(key.mark)[key.row]! : (exact ?? snapped.get(from));
       if (x === undefined) {
         const free = (at.free = chart.xValue(px));
         const was = reading;
@@ -146,16 +155,19 @@ export function seriesAt(
   key: Keyed,
   source: Source,
   fresh = false,
+  exact?: number,
 ): TooltipSeries[] | null {
   const { text, from } = by ?? xTexts.get(chart) ?? plain;
   const fits = (p: Placement | undefined) =>
     p?.marks === chart.marks() &&
     p.px === px &&
-    (key ? p.key?.mark === key.mark && p.key.row === key.row : !p.key && p.source === source && p.py === py);
+    (key
+      ? p.key?.mark === key.mark && p.key.row === key.row
+      : !p.key && p.source === source && p.py === py && p.exact === exact);
   const last = fresh ? undefined : charts.get(chart)?.last();
   let here = fits(last) ? last! : pool?.find(fits);
   if (!here) {
-    here = placing(chart, px, py, key, source);
+    here = placing(chart, px, py, key, source, exact);
     if (pool !== undefined) (pool ??= []).push(here);
   }
   const along = here.along(from);
@@ -198,6 +210,7 @@ function pointing(chart: Internals): Pointing {
     let px: number;
     let py: number | undefined;
     let from: Source = 'keys';
+    let exact: number | undefined;
     if (key) {
       if (held) [held, at] = [false, null];
       fromApp = true;
@@ -223,8 +236,9 @@ function pointing(chart: Internals): Pointing {
       fromApp = true;
       if (app) ({ x: px, y: py } = app);
       else if (typeof heard === 'number') px = heard;
-      // A row the link matched is shown wherever it is, as one the keys chose.
-      else ({ px, py } = key = heard!);
+      // A row the link matched is shown wherever it is, as one the keys chose; its x is not snapped again.
+      else if ('mark' in heard!) ({ px, py } = key = heard);
+      else ({ px, x: exact } = heard!);
     }
     if (chart.drag.active || chart.drag.child) return hide(quiet);
     const near = (reach = NEAREST_PX): Near | null => {
@@ -234,7 +248,7 @@ function pointing(chart: Internals): Pointing {
         last.set(reach, (hit = key ? key.hit : (pinned(reach) ?? pick(chart, px, py, reach))));
       return hit && { px, py, hit };
     };
-    const here = (placed = placing(chart, px, py, key, from));
+    const here = (placed = placing(chart, px, py, key, from, exact));
     // Every reader's pick is made before any is shown, as a focus changes which of overlapping marks is hit.
     const shows = readers.map(r => {
       if (r.mode === 'nearest') {

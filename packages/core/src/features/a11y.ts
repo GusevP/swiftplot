@@ -230,20 +230,21 @@ export function accessible(t: Grouped): Feature {
     /**
      * Of the columns any bar of the list is drawn in, the first from x in dir at least px pixels away, else the last
      * there; from none, the first or the last. Shown on a bar of `on` there with a height, else another's, else on a bar
-     * of zero height there.
+     * of zero height there. False where no bar of the list is drawn.
      */
     const column = (list: Mark[], on: Mark, dir: 1 | -1, px: number, x?: number) => {
       const rows = list
         .filter(columned)
         .flatMap(k => Array.from(xs(k), (c, i) => ({ k, i, c })).filter(({ k, i }) => drawn(k, i)));
       const cols = [...new Set(rows.map(r => r.c))].sort((a, b) => (a - b) * dir);
+      if (!cols.length) return false;
       let to: number | undefined;
       for (const c of cols) {
         if (x !== undefined && (c - x) * dir <= 0) continue;
         to = c;
         if (x === undefined || !(Math.abs(chart.xPx(c) - chart.xPx(x)) < px)) break;
       }
-      if (to === undefined) return;
+      if (to === undefined) return true;
       const there = rows.filter(r => r.c === to);
       const tall = ({ k, i }: (typeof there)[number]) => !!anchor(k, i).hit;
       // Of a mark's rows at one x, the later is the one the pointer reads there.
@@ -252,6 +253,7 @@ export function accessible(t: Grouped): Feature {
       const { k, i } =
         last(on, true) ?? last(there.find(tall)?.k, true) ?? last(on, false) ?? last(there[0]!.k, false)!;
       say(list, list.indexOf(k), i, null, false, on);
+      return true;
     };
     // The rows of the next series nearest `to` across the steps: along x, or along y where the rows run down.
     const across = (list: Mark[], s: number, dir: 1 | -1, to: number, down: boolean) => {
@@ -298,16 +300,20 @@ export function accessible(t: Grouped): Feature {
       const sideways = down
         ? e.key === 'ArrowLeft' || e.key === 'ArrowRight'
         : e.key === 'ArrowUp' || e.key === 'ArrowDown';
-      if (columned(k) && !(at && sideways)) {
-        const page = e.key === 'PageUp' || e.key === 'PageDown';
+      const page = e.key === 'PageUp' || e.key === 'PageDown';
+      const barred = columned(k) && !(at && sideways);
+      if (barred) {
         const ends = !at || e.key === 'Home' || e.key === 'End';
         const x = ends ? undefined : xs(at!.k)[at!.row];
         const px = page ? (edge - m.left) / 10 : e.shiftKey ? 0 : 1;
-        column(list, k, ends ? (e.key === 'End' ? -1 : 1) : dir, px, x);
-      } else if (!at || e.key === 'Home' || e.key === 'End') {
+        if (column(list, k, ends ? (e.key === 'End' ? -1 : 1) : dir, px, x)) return;
+        // With no bar drawn, the keys start over on the other marks.
+        at = null;
+      }
+      if (!at || e.key === 'Home' || e.key === 'End') {
         const back = e.key === 'End';
         const end = (j: number) => go(list[j]!, back ? count(list[j]!) : -1, back ? -1 : 1, 0);
-        let j = s;
+        let j = barred ? 0 : s;
         let to = end(j);
         while (!at && !to && ++j < list.length) to = end(j);
         if (to) say(list, j, to.row, null, j !== s);
@@ -317,7 +323,6 @@ export function accessible(t: Grouped): Feature {
         const from = down ? py : px;
         across(list, s, dir, Number.isNaN(from) ? (down ? ringY : ringX) : from, down);
       } else {
-        const page = e.key === 'PageUp' || e.key === 'PageDown';
         const far = rowed ? Math.max(1, k.points / 10) : (edge - m.left) / 10;
         const to = go(k, at.row, dir, page ? far : e.shiftKey ? 0 : 1);
         if (to) say(list, s, to.row, to.passed);

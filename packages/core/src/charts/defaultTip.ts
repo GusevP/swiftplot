@@ -101,9 +101,11 @@ const titled = (
     ),
   );
 
-const totals = new WeakMap<Mark, Float64Array>();
+/** A tree's or a sankey's mark, or its type and options before it is made. */
+type Totalled = Pick<Mark, 'type' | 'options'>;
+const totals = new WeakMap<Totalled, Float64Array>();
 /** A row's total, from all of the mark's, added up on the first read of it: a mark's rows never change. */
-const totalOf = (k: Mark, row: number) => {
+const totalOf = (k: Totalled, row: number) => {
   let made = totals.get(k);
   if (!made) {
     const sum = k.type === 'sankey' ? totalsOf : totalsUnder;
@@ -112,19 +114,19 @@ const totalOf = (k: Mark, row: number) => {
   return made[row]!;
 };
 
-type Decimal = `${number}`;
+export type Decimal = `${number}`;
 /** v as an integer of units of 10^-decimals, as its text writes it. */
 const unitsOf = (v: number) => {
   const [digits, power = 0] = String(v).split('e');
   const [whole, part = ''] = digits!.split('.');
   return [BigInt(whole! + part), part.length - +power] as const;
 };
-const exact = new WeakMap<Mark, [sums: bigint[], scale: number]>();
+const exact = new WeakMap<Totalled, [sums: bigint[], scale: number]>();
 /**
  * Each row's total as the exact sum of the texts of the values it adds up, in units of 10^-scale: bottom-up for a tree,
  * the larger side for a sankey node. Made on the first read that needs it.
  */
-const exactOf = (k: Mark) => {
+const exactOf = (k: Totalled) => {
   let made = exact.get(k);
   if (made) return made;
   const o = k.options as SankeyOptions & TreeColumns;
@@ -155,10 +157,9 @@ const exactOf = (k: Mark) => {
 /**
  * A row's total: from 1e13 to 1e15, where 15 digits cut the cents, the exact sum (exactOf) half up in the 21 significant
  * digits Intl writes, the range told by that sum; below it the double in 15 digits, without the error of adding in
- * binary; from 1e15 the double. Only a double near the range reads the exact sums.
+ * binary; from 1e15 the double. Only a double near the range reads the exact sums. `v` is the double, where it is at hand.
  */
-const summed = (k: Mark, row: number): number | Decimal => {
-  const v = totalOf(k, row);
+export const summed = (k: Totalled, row: number, v = totalOf(k, row)): number | Decimal => {
   if (v < 9.99999999e12 || v >= 1.000000001e15) return v < 1e13 ? +v.toPrecision(15) : v;
   const [sums, given] = exactOf(k);
   let [sum, scale] = [sums[row]!, given];

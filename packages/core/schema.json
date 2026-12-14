@@ -1070,7 +1070,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -3184,7 +3184,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -5121,7 +5121,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -5184,7 +5184,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -5945,7 +5945,7 @@
               ]
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -6362,7 +6362,7 @@
               ]
             },
             "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format.",
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -7511,7 +7511,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -7958,7 +7958,7 @@
               ]
             },
             "errorBars": {
-              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip, the keys and the table write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format; lying, each dot has a table row of its own.",
+              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip and the keys write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format, and the table gives them low and high columns of their own; lying, each dot has a table row of its own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -8352,7 +8352,7 @@
               ]
             },
             "errorBars": {
-              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip, the keys and the table write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format; lying, each dot has a table row of its own.",
+              "description": "A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip and the keys write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format, and the table gives them low and high columns of their own; lying, each dot has a table row of its own.",
               "type": "object",
               "properties": {
                 "low": {
@@ -8435,7 +8435,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -8769,7 +8769,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -9082,7 +9082,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -9372,7 +9372,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -9771,7 +9771,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -10424,7 +10424,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -10995,7 +10995,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -12258,7 +12258,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -13876,7 +13876,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -14418,7 +14418,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -14732,7 +14732,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"
@@ -14991,7 +14991,7 @@
                   "type": "number"
                 },
                 "missing": {
-                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with an error bar; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
+                  "description": "The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes the ends alone on a row with both error bar ends the axis can draw; in mode `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or null throws.",
                   "anyOf": [
                     {
                       "type": "null"

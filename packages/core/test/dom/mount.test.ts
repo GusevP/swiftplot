@@ -1008,14 +1008,13 @@ test('without requestAnimationFrame a tooltip shows at once, hides and is destro
   const c = lineChart(el, { ...SIZE, data: ramp(5), x: 'x', y: 'a' });
   const root = el.firstElementChild as HTMLElement;
   root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
-  const box = () => [...el.querySelectorAll('div')].find(d => d.style.zIndex === '100')!;
   const move = (type: string) =>
     root.dispatchEvent(new win.MouseEvent(type, { bubbles: true, clientX: 150, clientY: 100 }));
   move('pointermove');
-  expect(box().style.display).toBe('grid');
-  expect(box().style.opacity).toBe('');
+  expect(tipBoxOf(el)!.style.display).toBe('grid');
+  expect(tipBoxOf(el)!.style.opacity).toBe('');
   move('pointerleave');
-  expect(box().style.display).toBe('none');
+  expect(tipBoxOf(el)!.style.display).toBe('none');
   move('pointermove');
   c.destroy();
   expect(seen).toEqual([]);

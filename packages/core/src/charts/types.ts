@@ -196,7 +196,7 @@ type TooltipBase = {
   reach?: number;
   /**
    * The value of a mark with none at the pointer: a line's gap in mode `'x'`, where `null` leaves its row out, or writes
-   * the ends alone on a row with an error bar; in mode
+   * the ends alone on a row with both error bar ends the axis can draw; in mode
    * `'nearest'` a radar's spoke or an error bar's row with no value, where `null` writes an empty value. Anything but a string or
    * null throws. @default '–'
    */
@@ -596,7 +596,7 @@ export type BarProps<D> = Untipped<D> &
     text?: boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions;
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
-    /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip, the keys and the table write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format. */
+    /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own. */
     errorBars?: ErrorBars<SeriesField<D>>;
     /** Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square. */
     color?: ColorField<D>;
@@ -647,7 +647,7 @@ export type ScatterProps<D> = {
     alpha?: number;
     /** Draws each dot as a ring of its colour this many CSS pixels wide; filled when left out. */
     ring?: number;
-    /** A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip, the keys and the table write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format; lying, each dot has a table row of its own. */
+    /** A bar from low to high at each dot, under the dots and in their colour: upright, or lying down with `axis: 'x'` or a text y, where low and high are values on the x axis and x is numbers; takes one y, with series or without. The tooltip and the keys write a dot's ends after the value they belong to, as `7 (5 – 8)` in that axis' format, and the table gives them low and high columns of their own; lying, each dot has a table row of its own. */
     errorBars?: ErrorBarsOn<SeriesField<D>>;
     /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | (ScaledYAxisProps & Reversed);

@@ -14,12 +14,12 @@ import type { Base, PerSeries, XAxisProps } from './types.js';
 export const DAY = 864e5;
 
 const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-export const formatNumber = (v: number) => numbers.format(v);
+export const formatNumber = (v: number | `${number}`) => numbers.format(v);
 /** An easy chart's values: two decimals at most, in the locale's separators. */
 export function numbersIn(locale: Base['locale']) {
   if (!locale) return formatNumber;
   const f = new Intl.NumberFormat(locale as string[], { maximumFractionDigits: 2 });
-  return (v: number) => f.format(v);
+  return (v: number | `${number}`) => f.format(v);
 }
 
 type Written = { format?: (v: number) => string; valueFormat?: (v: number) => string };

@@ -228,13 +228,17 @@ export const hovers =
       const by = next && rows();
       if (next && by) {
         const matched = own ? null : chart.linked?.at();
+        const heardAt = matched && typeof matched === 'object' ? matched : null;
+        const row = heardAt && 'mark' in heardAt ? heardAt : null;
         next.rows = seriesAt(
           chart,
           by === true ? undefined : by,
           next.px,
           own ? next.py : undefined,
-          keyed ?? (typeof matched === 'object' ? matched : null),
+          keyed ?? row,
           keyed ? 'keys' : own ? 'own' : 'link',
+          false,
+          heardAt && !('mark' in heardAt) ? heardAt.x : undefined,
         );
       }
       // By content, so an app that redraws from the report is not told again.
