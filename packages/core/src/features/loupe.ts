@@ -76,13 +76,13 @@ const LINES = new Set(['line', 'area']);
 const FITTED = new Set([...LINES, 'bar', 'candlestick', 'box']);
 
 /**
- * The least and greatest y the marks draw between a and b on x, in a view of this x scale: a row counts only where it
- * is drawn, from its `drawnX`, and a bar's baseline with it. None where no row is drawn there.
+ * The least and greatest y the marks draw between a and b on x, in a view of this x origin and scale: a row counts only
+ * where it is drawn, from its `drawnX`, and a bar's baseline with it. None where no row is drawn there.
  */
 export function extentOver(
   marks: readonly Mark[],
   [a, b]: readonly [number, number],
-  view: Pick<View, 'kx' | 'dpr'>,
+  view: Pick<View, 'ox' | 'kx' | 'dpr'>,
 ): [number, number] | undefined {
   let lo = Infinity;
   let hi = -Infinity;
@@ -108,11 +108,11 @@ function yFit(
   lit: Mark | null,
   at: Along,
   xs: readonly [number, number],
-  scale: Pick<View, 'kx' | 'dpr'>,
+  scale: Pick<View, 'ox' | 'kx' | 'dpr'>,
   zoom: number,
   h: number,
 ): [number, number] | undefined {
-  const fits = (k: Mark) => !k.backdrop && FITTED.has(k.type);
+  const fits = (k: Mark) => !k.backdrop && FITTED.has(k.type) && (k.type !== 'bar' || !!k.drawnX);
   const view = chart.view();
   const shares = (k: Mark) => {
     const axis = chart.yAxis(k);

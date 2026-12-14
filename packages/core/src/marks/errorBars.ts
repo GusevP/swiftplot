@@ -39,7 +39,10 @@ export function errorBars(o: ErrorBarsOptions): Mark {
 }
 
 /** Error bars moved, in each view, as many units along as `place` says, such as onto bars that shrink under a cap. */
-export function standing(o: ErrorBarsOptions, place?: (view: View) => number): Mark {
+export function standing(
+  o: ErrorBarsOptions,
+  place?: (view: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) => number,
+): Mark {
   const { color, alpha = 1, width = 1, cap = 4, point, hitColor } = o;
   const upright = 'x' in o;
   // `at` is the position the bar stands on; `from` and `to` are its ends along the other axis.
@@ -107,6 +110,17 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
     get places() {
       return upright ? wholeRows().places : [];
     },
+    ...(upright && {
+      drawnX({ kx, dpr }: Pick<View, 'ox' | 'kx' | 'dpr'>) {
+        const [shift, reach] = [place?.({ kx, dpr }) ?? 0, (Math.max(cap, width / 2) * dpr) / kx];
+        const [lo, hi] = [new Float64Array(at.length), new Float64Array(at.length)];
+        for (let i = 0; i < at.length; i++) {
+          const s = isWhole(i) ? at[i]! + shift : NaN;
+          [lo[i], hi[i]] = [s - reach, s + reach];
+        }
+        return [lo, hi];
+      },
+    }),
     oneShape: true,
     overhang: Math.max(cap, width / 2),
     stand: i => at[i]! + moved,

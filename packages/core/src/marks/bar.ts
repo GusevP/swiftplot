@@ -7,7 +7,7 @@ import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
-import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
+import { across, capped, columns, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
 import { Path } from '../blank.js';
 
 /**
@@ -265,7 +265,11 @@ const MORPH_MAX = 2000;
 
 // Edges are snapped to device pixels so neighbours meet without a seam. Holds l, t, r, b per bar,
 // as doubles: a bar far outside the domain must not wrap round into view as a 32-bit integer would.
-function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY] = [0, 0]) {
+function boxes(
+  { x1, x2, y1, y2 }: Bounds,
+  { ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>,
+  [gapX, gapY] = [0, 0],
+) {
   const box = new Float64Array(x2.length * 4);
   for (let i = 0, j = 0; j < box.length; i++, j += 4) {
     const xa = x1 ? x1[i]! : 0;
@@ -581,10 +585,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
     ...(!flat && {
       ...byX(() => spansOf(o, own, value)),
-      drawnX(view: Pick<View, 'kx' | 'dpr'>) {
-        const { x1 = zero, x2 } = cut(o, own, view);
-        return [x1, x2];
-      },
+      drawnX: (view: Pick<View, 'ox' | 'kx' | 'dpr'>) =>
+        columns(boxes(cut(o, own, view), { ...view, oy: 0, ky: 0 }, gaps(view.dpr)), 4, 2, view),
     }),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {

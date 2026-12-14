@@ -226,10 +226,10 @@ export type Mark = {
   /** Where row i stands along its axis as last drawn, in the marks' space, which a slot or a cap can move off its data. */
   stand?(i: number): number;
   /**
-   * Where each row is drawn along x in a view of this x scale, from and to in the marks' space, NaN where a row draws
-   * nothing: what a loupe fits y over, as `channels.x` can reach past it. `channels.x` when left out.
+   * Where each row is drawn along x in a view of this x origin and scale, from and to in the marks' space, NaN where a
+   * row draws nothing: what a loupe fits y over, as `channels.x` can reach past it. `channels.x` when left out.
    */
-  drawnX?(view: Pick<View, 'kx' | 'dpr'>): Col[];
+  drawnX?(view: Pick<View, 'ox' | 'kx' | 'dpr'>): Col[];
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.

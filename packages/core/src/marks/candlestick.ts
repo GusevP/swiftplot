@@ -2,7 +2,7 @@ import { glLayer, webgl } from '../gl.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
-import { focused, gpuRows, spread, type Part } from './rects.js';
+import { columns, focused, gpuRows, type Part } from './rects.js';
 import { Path } from '../blank.js';
 
 /** A candle per x: a wick from low to high and a body from open to close. */
@@ -35,14 +35,12 @@ export function candlestick(o: CandlestickOptions): Mark {
   const falls = (i: number) => close[i]! < open[i]!;
   const [first, last] = ends(x);
   let sides: ReturnType<typeof gpuRows>[] | undefined;
-  let across: Col[] | undefined;
-  const drawn = (i: number) => [x, open, high, low, close].every(c => Number.isFinite(c[i]));
   // In device pixels; a row with a number missing has none.
-  const bounds = ({ ox, kx, oy, ky }: View) => {
+  const bounds = ({ ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>) => {
     const edges = new Float64Array(n * EDGES).fill(NaN);
     const y = (v: number) => Math.round(oy - v * ky);
     for (let i = 0; i < n; i++) {
-      if (!drawn(i)) continue;
+      if (![x, open, high, low, close].every(c => Number.isFinite(c[i]))) continue;
       const mid = ox + x[i]! * kx;
       const l = Math.round(mid - (width * kx) / 2);
       const top = y(Math.max(open[i]!, close[i]!));
@@ -102,7 +100,7 @@ export function candlestick(o: CandlestickOptions): Mark {
   });
   return {
     ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high], [x]),
-    drawnX: () => (across ??= spread(x, width, drawn)),
+    drawnX: view => columns(bounds({ ...view, oy: 0, ky: 0 }), EDGES, 1, view),
     prepare(view) {
       const { ctx, dpr } = view;
       const edges = bounds(view);

@@ -25004,17 +25004,18 @@ test("the loupe's extent over an easy chart's laid marks: a stack whole with its
     plot(host(), { ...o, use: [c => ((chart = c), { destroy() {} })] });
     return chart.marks();
   };
-  const scale = { kx: 100, dpr: 1 };
+  const over = (marks: readonly Mark[], [a, b]: [number, number]) =>
+    extentOver(marks, [a, b], { ox: -a * 100, kx: 100, dpr: 1 });
   const data = [
     { c: 'a', v: 4, s: 'p' },
     { c: 'a', v: 7, s: 'q' },
   ];
   const stack = laid(barChart.spec({ data, x: 'c', y: 'v', series: 's', stack: true, ...BOX }));
   expect(stack).toHaveLength(2);
-  expect(extentOver(stack, [-0.1, 0.1], scale)).toEqual([0, 11]);
+  expect(over(stack, [-0.1, 0.1])).toEqual([0, 11]);
   const one = { ...candles()[0]!, n: 5 };
   const candle = laid(candlestickChart.spec({ data: [one], x: 'n', ...BOX }));
   // The body runs 4.7 to 5.3.
-  expect(extentOver(candle, [5.1, 5.2], scale)).toEqual([10, 90]);
-  expect(extentOver(candle, [5.4, 5.5], scale)).toBeUndefined();
+  expect(over(candle, [5.1, 5.2])).toEqual([10, 90]);
+  expect(over(candle, [5.4, 5.5])).toBeUndefined();
 });

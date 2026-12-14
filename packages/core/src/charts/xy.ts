@@ -415,7 +415,8 @@ const dodged = (o: Spread): Mark => {
           const [from, to] = bands(at, slot);
           const mid = from.map((v, j) => (v + to[j]!) / 2);
           // On the middle of its bar as drawn, which a cap moves towards the category's.
-          const place = ({ kx, ky, dpr }: View) => slid(own.maxWidth, lying ? ky : kx, dpr, slot);
+          const place = ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
+            slid(own.maxWidth, lying ? ky! : kx, dpr, slot);
           return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
         }),
       arranger,

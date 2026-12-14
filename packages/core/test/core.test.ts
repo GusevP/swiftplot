@@ -29622,14 +29622,15 @@ const laidOf = (marks: Mark[], more: Partial<Options> = {}) => {
   plot(host(), { ...frame, marks, ...more, use: [grab(c => (chart = c))] });
   return chart.marks();
 };
-/** The x scale of a loupe 100 device pixels a unit. */
-const LOUPE_X = { kx: 100, dpr: 1 };
+/** The extent over a to b in a loupe 100 device pixels a unit whose window starts at a. */
+const over = (marks: readonly Mark[], [a, b]: [number, number]) =>
+  extentOver(marks, [a, b], { ox: -a * 100, kx: 100, dpr: 1 });
 
 test("the loupe's extent holds a stack whole: 4 and 7 from 0 to 11, a negative one from its bottom to the baseline", () => {
   const stacked = (ys: number[]) =>
     laidOf(ys.map((y, i) => bar({ x: [5], y: [y], stack: 's', color: RED, label: 'AB'[i] })));
-  expect(extentOver(stacked([4, 7]), [4.9, 5.1], LOUPE_X)).toEqual([0, 11]);
-  expect(extentOver(stacked([-4, -7]), [4.9, 5.1], LOUPE_X)).toEqual([-11, 0]);
+  expect(over(stacked([4, 7]), [4.9, 5.1])).toEqual([0, 11]);
+  expect(over(stacked([-4, -7]), [4.9, 5.1])).toEqual([-11, 0]);
 });
 
 test("the loupe's extent counts a bar where it is drawn: capped, past its centre, and not in its category's gap", () => {
@@ -29641,14 +29642,14 @@ test("the loupe's extent counts a bar where it is drawn: capped, past its centre
     { hidden: ['A'] },
   );
   expect(dodged.map(k => k.label)).toEqual(['B', 'C']);
-  expect(extentOver(dodged, [4, 6], LOUPE_X)).toEqual([0, 0.6]);
-  expect(extentOver(dodged, [5.005, 5.01], LOUPE_X)).toEqual([0, 0.6]);
-  expect(extentOver(dodged, [4.985, 4.99], LOUPE_X)).toEqual([0, 0.3]);
+  expect(over(dodged, [4, 6])).toEqual([0, 0.6]);
+  expect(over(dodged, [5.005, 5.01])).toEqual([0, 0.6]);
+  expect(over(dodged, [4.985, 4.99])).toEqual([0, 0.3]);
   // Inside C's slot of 5 to 5.4, past what it draws.
-  expect(extentOver(dodged, [5.05, 5.3], LOUPE_X)).toBeUndefined();
+  expect(over(dodged, [5.05, 5.3])).toBeUndefined();
   const two = laidOf([bar({ x: [2, 5], y: [0.5, 0.7], dodge: 'd', color: RED, label: 'A' })]);
-  expect(extentOver(two, [5.2, 5.3], LOUPE_X)).toEqual([0, 0.7]);
-  expect(extentOver(two, [3, 4], LOUPE_X)).toBeUndefined();
+  expect(over(two, [5.2, 5.3])).toEqual([0, 0.7]);
+  expect(over(two, [3, 4])).toBeUndefined();
 });
 
 test("the loupe's extent counts a candle or a box where its body is, and none that draws nothing", () => {
@@ -29666,11 +29667,11 @@ test("the loupe's extent counts a candle or a box where its body is, and none th
     ]);
   // Past the first candle's centre, in its body, which runs 0.7 to 1.3.
   for (const n of [2, 3]) {
-    expect(extentOver(candles(n), [1.1, 1.2], LOUPE_X)).toEqual([0.1, 0.9]);
-    expect(extentOver(candles(n), [1.2, 1.2], LOUPE_X)).toEqual([0.1, 0.9]);
-    expect(extentOver(candles(n), [1.4, 1.6], LOUPE_X)).toBeUndefined();
+    expect(over(candles(n), [1.1, 1.2])).toEqual([0.1, 0.9]);
+    expect(over(candles(n), [1.2, 1.2])).toEqual([0.1, 0.9]);
+    expect(over(candles(n), [1.4, 1.6])).toBeUndefined();
   }
-  expect(extentOver(candles(2, [NaN, 0.5]), [0.5, 2.5], LOUPE_X)).toEqual([0.2, 0.8]);
+  expect(over(candles(2, [NaN, 0.5]), [0.5, 2.5])).toEqual([0.2, 0.8]);
   const boxes = laidOf([
     box({
       x: [1, 2],
@@ -29683,9 +29684,66 @@ test("the loupe's extent counts a candle or a box where its body is, and none th
       label: 'B',
     }),
   ]);
-  expect(extentOver(boxes, [0.5, 2.5], LOUPE_X)).toEqual([0.2, 0.8]);
-  expect(extentOver(boxes, [2.1, 2.2], LOUPE_X)).toEqual([0.2, 0.8]);
-  expect(extentOver(boxes, [1.1, 1.2], LOUPE_X)).toBeUndefined();
+  expect(over(boxes, [0.5, 2.5])).toEqual([0.2, 0.8]);
+  expect(over(boxes, [2.1, 2.2])).toEqual([0.2, 0.8]);
+  expect(over(boxes, [1.1, 1.2])).toBeUndefined();
+});
+
+test("the loupe's extent counts a bar up to where its gap starts", () => {
+  // Paint ends at x 0.9, 10 px of gap short of 1.
+  const gapped = laidOf([bar({ x1: [0], x2: [1], y: [7], gap: 10, color: RED, label: 'G' })]);
+  expect(over(gapped, [0.85, 0.89])).toEqual([0, 7]);
+  expect(over(gapped, [0.89, 0.95])).toEqual([0, 7]);
+  expect(over(gapped, [0.9, 0.95])).toBeUndefined();
+  expect(over(gapped, [0.95, 1.05])).toBeUndefined();
+});
+
+test("the loupe's extent counts a candle or a box by the pixels it paints, kept to one past its width", () => {
+  const thin = { x: [0.998], width: 0.002, color: RED, label: 'T' };
+  const marks = laidOf([
+    candlestick({ ...thin, open: [0.4], close: [0.6], low: [0.1], high: [0.9] }),
+    box({ ...thin, label: 'U', min: [0.2], q1: [0.3], median: [0.5], q3: [0.7], max: [0.8] }),
+  ]);
+  for (const k of marks) {
+    // Its body ends 0.1 px left of x 1, and is rounded up to the window's first column.
+    expect(over([k], [1, 1.1])).toEqual(k.type === 'box' ? [0.2, 0.8] : [0.1, 0.9]);
+    expect(over([k], [1.003, 1.1])).toBeUndefined();
+  }
+});
+
+test("a lying bar's loupe keeps the chart's y window", async () => {
+  const el = host();
+  const views: [number, number][] = [];
+  const lying = bar({ x: [8], y1: [0.4], y2: [0.6], horizontal: true, color: RED, label: 'L' });
+  const spied = {
+    ...lying,
+    prepare: (v: View, p?: Mark) => (v.aside && views.push([v.ky, v.oy]), lying.prepare(v, p)),
+  };
+  plot(el, { ...frame, marks: [spied as Mark], use: [loupe({ size: [80, 100] })] });
+  hover(el, 40, 50);
+  await nextFrame();
+  expect(views).toEqual([[100, 100]]);
+});
+
+test("the loupe's extent counts a capped dodge's error bar where it is drawn, not at its slot's middle", () => {
+  const spec = barChart.spec({
+    data: [
+      { q: 'one', s: 'a', v: 4, low: 2, high: 8 },
+      { q: 'one', s: 'b', v: 5, low: 1, high: 9 },
+    ],
+    x: 'q',
+    y: 'v',
+    series: 's',
+    errorBars: { low: 'low', high: 'high' },
+    maxBarWidth: 10,
+  });
+  let chart!: Internals;
+  plot(host(), { ...spec, ...frame, x: spec.x, use: [grab(c => (chart = c))] });
+  const marks = chart.marks();
+  // At 100 px a unit the bars are capped to x -0.1 to 0 and 0 to 0.1, their slots' middles at -0.2 and 0.2.
+  expect(over(marks, [-0.08, -0.06])).toEqual([0, 8]);
+  expect(over(marks, [0.06, 0.08])).toEqual([0, 9]);
+  expect(over(marks, [-0.25, -0.15])).toBeUndefined();
 });
 
 test('loupe() draws a focused stack whole, from its top to the baseline', async () => {
