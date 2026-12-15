@@ -33,7 +33,10 @@ export type TooltipOptions =
          */
         after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
       }
-    /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
+    /**
+     * x and y are where the mark says it was hit, y being the row's own value where it has one on y; a hit whose value
+     * is on x, as a lying bar's or a level error bar's is, gives its place on y. row is its row there.
+     */
     | {
         /** Shows what is nearest the pointer, within `reach` (20 CSS pixels by default), or a dot the pointer is inside. */
         mode: 'nearest';
@@ -114,8 +117,8 @@ export type Grouped =
       key?: (x: number, row: number | undefined) => number | undefined;
       /** Whether the rows run down the chart, as lying bars' categories do: up and down arrows step them. */
       lying?: () => boolean;
-      /** A hit's x as the text writes it, from its x in real units and its row, which a loupe's caption takes. */
-      xTitle?: (x: number, row: number | undefined) => string;
+      /** A hit's x as the text writes it, from its x in real units, its row and the hit, which a loupe's caption takes. */
+      xTitle?: (x: number, row: number | undefined, hit?: Hit & { mark: Mark }) => string;
       /** A hit's value as the text writes it, from its value in real units on the axis its `valueAxis` declares, that axis, its row, group and the hit, which a loupe's badge takes. */
       valueText?: (
         value: number,

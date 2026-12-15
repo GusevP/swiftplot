@@ -1228,7 +1228,7 @@ test('the spec attribute takes the tooltip options JSON can say and refuses a fu
   expect(rowsAt().slice(1)).toEqual(expect.arrayContaining([expect.stringMatching(/ u$/)]));
 });
 
-test('the spec attribute takes loupe and the options JSON can give, and refuses a function as text and lying bars; the spec property takes functions', () => {
+test('the spec attribute takes loupe and the options JSON can give, refuses a function as text, takes lying bars; the spec property takes functions', () => {
   define({ line: lineChart, bar: barChart });
   const el = element();
   const errors = errorsOf(el);

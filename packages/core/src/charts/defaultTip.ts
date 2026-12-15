@@ -278,14 +278,17 @@ export function defaultTip(
   const written = (v: number | Decimal) => (writer ??= numberText(o.locale))(v);
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
   const write = (v: number, axis?: 'x' | 'y' | 'y2') => (axis === 'x' ? x : axis === 'y2' ? y2 : y)(v);
-  /** A hit's own value as written: on x where it declares x, else at atY on its y axis. */
-  const valued = (atY: number, axis: 'y' | 'y2' | undefined, hit?: Hit & { mark: Mark }) => {
-    const along = hit && valueOf(hit, axis ?? 'y');
-    return along?.[1] === 'x' ? x(real('x', along[0])) : write(atY, axis);
-  };
+  /** Where a hit whose value is on x stands on its y axis, written: a dodged bar's own place, else its y. */
+  const placeOn = (hit: Hit & { mark: Mark }, axis: 'y' | 'y2') =>
+    (axis === 'y2' ? y2 : y)(
+      real(axis, (isBar(hit.mark) ? hit.mark.options.slot?.at[hit.row!] : undefined) ?? hit.y),
+    );
   return {
     mode: 'nearest',
-    xTitle: v => x(v),
+    xTitle: (v, _row, hit) => {
+      const axis = hit?.mark.yAxis === 'y2' && o.y2 ? 'y2' : 'y';
+      return hit && valueOf(hit, axis)?.[1] === 'x' ? placeOn(hit, axis) : x(v);
+    },
     valueText: write,
     lying: () => {
       const bars = shown().filter(isBar);
@@ -304,14 +307,11 @@ export function defaultTip(
             held === undefined ? '' : added && value === undefined ? written(held) : number(held as number),
           ) || MISSING
         );
-      const onY = axis === 'y2' ? y2 : y;
+      const along = valueOf(hit!, axis ?? 'y');
+      if (along?.[1] === 'x') return `${placeOn(hit!, axis ?? 'y')} · ${of(label, x(real('x', along[0])))}`;
       const place = isBar(mark) ? mark.options.slot?.at[row!] : undefined;
-      if (down(mark)) {
-        const at = place === undefined ? atY : real(axis ?? 'y', place);
-        return `${onY(at)} · ${of(label, valued(atY, axis, hit))}`;
-      }
       const at = x(place === undefined ? atX : real('x', place));
-      const said = valued(atY, axis, hit);
+      const said = write(atY, axis);
       return mark.type === 'heatmap' && held !== undefined
         ? `${at} · ${said} · ${of(label, number(held as number))}`
         : `${at} · ${of(label, said)}`;

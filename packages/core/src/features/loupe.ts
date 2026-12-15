@@ -14,6 +14,7 @@ import {
   kept,
   reading,
   realHit,
+  rowAt,
   sampleOf,
   titleArgs,
   valueOf,
@@ -57,8 +58,9 @@ export type LoupeOptions = {
   caption?: (x: number) => string | null;
   /**
    * The badge's text in place of the tooltip's value, given what is read in real units: the hit, or along x the focus'
-   * row, with `x` the x read, `value` the value read on the axis `valueAxis` names (the mark's y axis where absent,
-   * none where the mark has no single value), the mark as the app gave it and its label. `null` shows none.
+   * row, with `x` the x read, `y` where the point read stands on its y axis, `value` the value read on the axis
+   * `valueAxis` names (the mark's y axis where absent, none where the mark has no single value), `row` where a row
+   * stands there, the mark as the app gave it and its label. `null` shows none.
    */
   badge?: (read: Omit<Hit, 'distance'> & { mark: Mark; label: string | undefined }) => string | null;
   /**
@@ -79,6 +81,11 @@ const finite = (v: unknown): v is number => Number.isFinite(v);
 const ordered = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
 /** Where a sample stands in y: its value, or a band's top. */
 const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
+/** The row read along x, as chart.row() numbers it: the one the keys chose on this mark, else its row at x. */
+const rowOf = (chart: Internals, p: Along, k: Mark) => {
+  const i = p.key?.mark === k ? p.key.row : rowAt(chart, k, p.x);
+  return i < 0 ? undefined : { row: k.rows?.row?.(i) ?? i };
+};
 /** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
 const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.key.row) : p.samples.get(k));
 
@@ -389,9 +396,9 @@ export function loupeOf(
      * x in the marks' space as a caption with no title writes it: its category, else what the text in mode 'nearest'
      * names the row hit, else the axis' text.
      */
-    const named = (x: number, row?: number) => {
+    const named = (x: number, hit?: Hit & { mark: Mark }) => {
       const [v, category] = titleArgs(chart, x);
-      return category ?? nearText()?.xTitle?.(v, row) ?? axisText('x')(v);
+      return category ?? nearText()?.xTitle?.(v, hit?.row, hit) ?? axisText('x')(v);
     };
     const grid = (
       ctx: CanvasRenderingContext2D,
@@ -689,13 +696,16 @@ export function loupeOf(
           ? readAt(chart, text, along!)
           : undefined;
       if (caption)
-        write(caption, captionOf ? captionOf(chart.real('x', x)) : read ? read.title : named(x, hit?.row));
+        write(caption, captionOf ? captionOf(chart.real('x', x)) : read ? read.title : named(x, hit));
       if (badge) {
         const said = !point
           ? null
           : badgeOf
             ? badgeOf({
-                ...(placed ? realHit(chart, placed) : { y: value!, mark: chart.origin(mark!) }),
+                ...(placed
+                  ? realHit(chart, placed)
+                  : { y: chart.real(axis!, y!), mark: chart.origin(mark!) }),
+                ...(!placed && rowOf(chart, along!, mark!)),
                 x: chart.real('x', x),
                 value: finite(value) ? value : undefined,
                 label: mark!.label,

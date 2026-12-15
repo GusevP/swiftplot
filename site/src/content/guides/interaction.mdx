@@ -288,9 +288,11 @@ slope is never steeper than on the chart.
 - `'window'`, an outline on the chart of what the loupe shows.
 
 `caption` and `badge` take a function in JavaScript that returns the text or `null` for none. `caption` is given the x
-read; `badge` what is read, in the data's own units: the hit, or along x the focused row, with `x` the x read, `y`,
-`value` the value read on the axis `valueAxis` names (x for a lying bar, else the mark's y axis), none where the
-mark has no single value, `row`, the `mark` and its `label`, so a dot can show both its coordinates.
+read; `badge` what is read, in the data's own units: the hit, or along x the focused row, with `x` the x read, `y`
+where the point read stands on its y axis, `value` the value read on the axis `valueAxis` names (x for a lying bar or
+a level error bar, else the mark's y axis, a band's thickness), none where the mark has no single value, `row` the
+hit's or the bar's, or along x the row the keys chose, else the focused series' row at the x read (none where no row
+stands there), the `mark` and its `label`, so a dot can show both its coordinates.
 [A loupe with a badge of your own](/examples/loupe-own-badge) writes the rate of the minute read.
 
 `place` is `'beside'` by default: the tooltip stays next to the pointer and the loupe goes beyond it, the two side by

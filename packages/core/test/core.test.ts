@@ -30379,6 +30379,56 @@ test('loupe() with no text on the chart writes the caption and the badge through
   expect([shownText(loupeBits(plain).caption), shownText(loupeBits(plain).badge)]).toEqual(['3', '0,4']);
 });
 
+test("loupe()'s badge function along x gets where the point read stands as y, a band's thickness as value, and the row the keys chose or the one at x", async () => {
+  const marks = [
+    area({ x: [0, 5, 10], y1: [0.25, 0.25, 0.25], y2: [0.5, 0.75, 0.5], color: RED, label: 'A', group: 'A' }),
+  ];
+  const seen: Record<string, unknown>[] = [];
+  const el = host();
+  let chart!: Internals;
+  plot(el, {
+    ...roomy(frame),
+    marks,
+    use: [
+      loupe({ size: [80, 100], badge: p => (seen.push(p), 'b') }),
+      tooltip(X_TIP),
+      a11y(X_TIP),
+      c => ((chart = c), { destroy() {} }),
+    ],
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  await keys('{ArrowRight}');
+  const read = { mark: marks[0], label: 'A' };
+  expect(seen.at(-1)).toEqual({ ...read, x: 5, y: 0.75, value: 0.5, row: 1 });
+  hover(el, chart.xPx(0), chart.yPx(0.4));
+  expect(seen.at(-1)).toEqual({ ...read, x: 0, y: 0.5, value: 0.25, row: 0 });
+  // Between rows no row stands at the x read.
+  hover(el, chart.xPx(2.5), chart.yPx(0.4));
+  expect(seen.at(-1)).toMatchObject({ ...read, x: 2.5 });
+  expect(seen.at(-1)).not.toHaveProperty('row');
+});
+
+test("a nearest tooltip's text gets a lying bar's place on y, stacked or not, and its hit the value on x", () => {
+  const text = vi.fn((label: string) => label);
+  const el = host();
+  const marks = [
+    bar({ label: 'a', x: [3], y: [5], horizontal: true, stack: 's', color: RED }),
+    bar({ label: 'b', x: [4], y: [5], horizontal: true, stack: 's', color: RED }),
+  ];
+  let chart!: Internals;
+  plot(el, {
+    ...frame,
+    y: { domain: [0, 10], label: '' },
+    marks,
+    use: [tooltip({ mode: 'nearest', text }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(6), chart.yPx(5));
+  expect(text.mock.lastCall!.slice(0, 4)).toEqual(['b', 7, 5, 0]);
+  hover(el, chart.xPx(2), chart.yPx(5));
+  expect(text.mock.lastCall!.slice(0, 4)).toEqual(['a', 3, 5, 0]);
+});
+
 test("loupe()'s functions replace the caption and the badge, and null from either hides it", async () => {
   const marks = [line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 2, label: 'A', group: 'A' })];
   const seen: unknown[] = [];

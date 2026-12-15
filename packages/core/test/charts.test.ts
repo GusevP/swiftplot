@@ -14070,7 +14070,7 @@ test('the default title of a heatmap and of level error bars has the time where 
     x2: [t + 12 * H, t + 16 * H],
     color: RED,
   });
-  expect(pointed(100, 50, { x, marks: [level] })![0]).toMatch(/^2026-01-01 12:30/);
+  expect(pointed(100, 50, { x, marks: [level] })![0]).toBe('2 kg · 2026-01-01 12:30');
 });
 
 const HOUR = 36e5;
@@ -14177,7 +14177,7 @@ test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?
   ['a heatmap over a clock change', 'y', () => [grid(1, 100, { y: FOLD, x: [0, 10] })], 'fold'],
 ])(
   'the default titles over %s on %s are those of the times its hits report, no two alike',
-  (name, on, marks, at) => {
+  (_name, on, marks, at) => {
     const t = Date.UTC(2026, 0, 1);
     const domain = (
       at === 'minutes'
@@ -14198,16 +14198,21 @@ test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?
         onHover,
       }),
     );
-    const titles = new Map<number, string[]>();
+    const titles = new Map<number, string>();
     for (let px = 3; px < 200; px += 10)
       for (let py = 2; py < 100; py += 5) {
         hover(el, px, py);
         const hit = lastHit(onHover);
-        if (hit) titles.set(hit[on], tipRows(el)![0]!.split(' · '));
+        // A hit whose value is on x writes its place on y first.
+        if (hit)
+          titles.set(
+            hit[on],
+            tipRows(el)![0]!.split(' · ')[(on === 'x') === (hit.valueAxis === 'x') ? 1 : 0]!,
+          );
       }
     expect(titles.size).toBeGreaterThan(1);
     const times = [...titles.keys()];
-    const read = times.map(v => titles.get(v)![(on === 'x') === name.startsWith('lying') ? 1 : 0]!);
+    const read = times.map(v => titles.get(v)!);
     expect(new Set(read).size).toBe(times.length);
     expect(read).toEqual(times.map(timeTitle([times], zone, true)));
   },
@@ -25301,6 +25306,44 @@ test("mount's loupe writes a lying bar's badge on x as its tooltip does, and an 
     el.remove();
   }
 });
+test("mount's nearest tooltip and loupe over a level error bar or a stacked lying bar write its place on y, then its value on x", () => {
+  for (const [marks, at, title, said] of [
+    [
+      [
+        dots({ x: [5], y: [7], r: [3], color: RED }),
+        errorBars({ label: 'a', y: [7], x1: [2], x2: [8], point: [5], color: RED }),
+      ],
+      [7.5, 7],
+      '7 m',
+      'a: 5 kg',
+    ],
+    [
+      [
+        bar({ label: 'a', x: [3], y: [5], horizontal: true, stack: 's', color: RED }),
+        bar({ label: 'b', x: [4], y: [5], horizontal: true, stack: 's', color: RED }),
+      ],
+      [6, 5],
+      '5 m',
+      'b: 4 kg',
+    ],
+  ] as const) {
+    const el = host();
+    let chart!: Internals;
+    mount(el, {
+      width: 400,
+      height: 300,
+      x: { label: '', domain: [0, 10], format: v => `${v} kg` },
+      y: { label: '', domain: [0, 10], format: v => `${v} m` },
+      marks: [...marks],
+      loupe: true,
+      use: [c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(at[0]), chart.yPx(at[1]));
+    expect(tipRows(el)).toEqual([`${title} · ${said}`]);
+    expect(loupeTexts(el)).toEqual([title, said.slice(3)]);
+    el.remove();
+  }
+});
 const KG = { label: '', domain: [0, 10] as [number, number], format: (v: number) => `${v} kg` };
 const METRES = { label: '', domain: [0, 10] as [number, number], format: (v: number) => `${v} m` };
 test.each<[string, () => Mark[], [number, number], string | null]>([
@@ -25758,7 +25801,8 @@ test("a horizontal barChart with loupe writes the bar's value in xAxis' valueFor
     const c = barChart(el, { ...props, horizontal: !lay, loupe: true, onLayout } as never);
     if (lay) c.update({ ...props, horizontal: true, loupe: true, onLayout } as never);
     hover(el, layout.xPx!(5), layout.yPx!(1));
-    const [, badge] = loupeTexts(el);
+    const [caption, badge] = loupeTexts(el);
+    expect(caption, String(lay)).toBe('b');
     expect(badge, String(lay)).toBe('7 kg');
     expect(tipBoxOf(el)!.textContent).toContain(badge);
     expect(boxShows(loupeBox(el))).toBe(true);

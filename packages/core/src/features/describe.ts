@@ -134,7 +134,7 @@ export function inOrder(k: Mark, row: number) {
   return of[row] ?? -1;
 }
 /** Of a mark that reads at x, its row there in x order: the one whose interval holds x, else the last at x; -1 for none. */
-function rowAt(chart: Internals, k: Mark, x: number) {
+export function rowAt(chart: Internals, k: Mark, x: number) {
   if (k.rows?.holding) return holding(chart, k, x);
   const xs = xsOf(k);
   const i = upTo(xs, x) - 1;
@@ -269,10 +269,11 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
   const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
   const { label = '', color } = part ?? hit.mark;
   const on = chart.yAxis(hit.mark);
+  const value = valueOf(hit, on);
   const args = [
     label,
     chart.real('x', hit.x),
-    chart.real(on, hit.value ?? hit.y),
+    chart.real(on, value?.[1] === on ? value[0] : hit.y),
     hit.row,
     hit.mark.group ?? label,
   ] as const;
